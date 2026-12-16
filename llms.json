@@ -1865,6 +1865,33 @@
         "CurrencyTotals"
       ],
       "notes": "Match records and report discrepancies: bucket by key fields and currency, pair within an inclusive amount tolerance, and return every outcome sorted with per-currency totals that balance."
+    },
+    {
+      "id": "AnointedAutomation.StateMachines",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Define states, triggers, guarded transitions and terminal states once, then ask Fire(currentState, trigger) for an explicit result. The library never stores or advances state itself. Pure, in-memory, no I/O and no clock reads.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.StateMachines",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.StateMachines",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.StateMachines/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.StateMachines"
+      ],
+      "keyTypes": [
+        "StateMachineBuilder",
+        "StateMachineDefinition",
+        "TransitionResult",
+        "TransitionOutcome",
+        "StateMachineDefinitionException",
+        "DefinitionProblem"
+      ],
+      "notes": "StateMachineBuilder<TState, TTrigger> collects states (AddState(state, isTerminal)) and transitions (AddTransition(transitionId, source, trigger, target) with an optional guard); Build() collects every definition problem in one pass (no-states, duplicate-state, duplicate-transition-id, unknown-source, unknown-target, ambiguous-transition, terminal-source) and throws StateMachineDefinitionException with Problems. Fire(current, trigger) returns a TransitionResult with PreviousState, ResultingState, Trigger, Outcome, TransitionId (null when no transition matched) and GuardException; outcomes are Accepted, Unhandled, GuardRejected, GuardFailed and TerminalState. A throwing guard is caught, logged at Warning through AnointedAutomation.Logging and returned as GuardFailed with the exception attached; the state is unchanged."
     }
   ],
   "support": {
