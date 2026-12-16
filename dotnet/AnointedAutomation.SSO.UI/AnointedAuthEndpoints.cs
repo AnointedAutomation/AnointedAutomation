@@ -138,7 +138,7 @@ namespace AnointedAutomation.SSO.UI
                 context.Response.StatusCode = StatusCodes.Status204NoContent;
                 return;
             }
-            context.Response.Redirect(target);
+            await Results.LocalRedirect(target).ExecuteAsync(context).ConfigureAwait(false);
         }
 
         /// <summary>
