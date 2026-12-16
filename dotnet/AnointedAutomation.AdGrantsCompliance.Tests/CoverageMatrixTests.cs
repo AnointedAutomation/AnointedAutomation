@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using AnointedAutomation.AdGrantsCompliance;
@@ -18,6 +19,15 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
     {
         /// <summary>The first matrix column: the rule id.</summary>
         private const int RuleColumn = 0;
+
+        /// <summary>The policy source URL column.</summary>
+        private const int SourceColumn = 1;
+
+        /// <summary>The date the policy source was verified.</summary>
+        private const int VerifiedColumn = 2;
+
+        /// <summary>The finding confidence column.</summary>
+        private const int ConfidenceColumn = 3;
 
         /// <summary>The first test column: the pass test.</summary>
         private const int FirstTestColumn = 4;
@@ -59,6 +69,44 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 }
 
                 Assert.True(known, "The coverage matrix names the rule '" + rows[j][RuleColumn] + "', which no rule has.");
+            }
+        }
+
+        /// <summary>
+        /// Proves that each matrix row's policy source URL, verified date and confidence are the values the rule itself
+        /// carries, so the table cannot drift from the registry that produces findings. Every finding cites the source
+        /// and date shown here, so a stale or copied row would tell a reader the wrong page or day.
+        /// </summary>
+        [Fact]
+        public void EveryRuleSourceAndConfidenceMatchRegistry()
+        {
+            IReadOnlyList<AdGrantsRule> rules = Rules();
+            List<string[]> rows = Rows();
+
+            for (int i = 0; i < rules.Count; i++)
+            {
+                AdGrantsRule rule = rules[i];
+                int found = -1;
+                for (int j = 0; j < rows.Count; j++)
+                {
+                    if (string.Equals(rows[j][RuleColumn], rule.Id, StringComparison.Ordinal))
+                    {
+                        found = j;
+                        break;
+                    }
+                }
+
+                Assert.True(found >= 0, "The coverage matrix has no row for the rule '" + rule.Id + "'.");
+
+                string[] row = rows[found];
+                Assert.True(
+                    row.Length > ConfidenceColumn,
+                    "The coverage row for '" + rule.Id + "' is too short: " + row.Length + ".");
+                Assert.Equal(rule.Source.Url, row[SourceColumn]);
+                Assert.Equal(
+                    rule.Source.verifiedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    row[VerifiedColumn]);
+                Assert.Equal(rule.confidence.ToString(), row[ConfidenceColumn]);
             }
         }
 
