@@ -131,7 +131,9 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         private static InterpretationRejected LogRejection(string reason, string reply, Exception inner, string promptId, string model)
         {
             InterpretationRejected rejected = new InterpretationRejected(reason, reply, inner);
-            LogRejected(rejected, promptId, model);
+            LogMessage.Error(
+                "Free-text reply rejected for prompt " + promptId + " from model " + model + ": " + rejected.Reason + ". Reply: " + rejected.Reply,
+                rejected);
             return rejected;
         }
 

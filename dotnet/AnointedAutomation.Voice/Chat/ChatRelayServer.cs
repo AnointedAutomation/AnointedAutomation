@@ -289,6 +289,10 @@ namespace AnointedAutomation.Voice.Chat
                     LogMessage.Warning("Chat connection pre-auth timed out or server stopped", ex, ("connectionId", connectionId), ("userId", string.Empty), ("deviceId", string.Empty));
                     await TrySendClosingAsync(ssl, VoiceCloseReason.AuthTimeout).ConfigureAwait(false);
                 }
+                else
+                {
+                    LogMessage.Warning("Chat connection canceled while active", ex, ("connectionId", connectionId), ("userId", string.Empty), ("deviceId", string.Empty));
+                }
             }
             catch (AuthenticationException ex)
             {
