@@ -392,14 +392,24 @@ namespace AnointedAutomation.Shopify.GraphQL
                         catch (JsonException ex)
                         {
                             string snippet = Snippet(body);
-                            LogEvent(ShopifyGraphQlLogKind.NonJsonBody, MessageType.Warning, request.OperationName, status,
-                                $"Shopify GraphQL {request.OperationName} HTTP {status} body is not JSON: {snippet}", snippet, ex);
+                            LogNonJsonBody(request.OperationName, status, snippet, ex);
                             parseError = ex;
                         }
                     }
                     return new Attempt(status, body, parsed, response.Headers.RetryAfter, null, parseError);
                 }
             }
+        }
+
+        private void LogNonJsonBody(string operation, int status, string snippet, JsonException ex)
+        {
+            string message = $"Shopify GraphQL {operation} HTTP {status} body is not JSON: {snippet}";
+            if (_options.LogSink != null)
+            {
+                _options.LogSink.Write(new ShopifyGraphQlLogEvent(ShopifyGraphQlLogKind.NonJsonBody, MessageType.Warning, operation, status, message, snippet, ex));
+                return;
+            }
+            LogMessage.Warning(message, ex, ("operation", operation), ("httpStatus", status));
         }
 
         internal static string Snippet(string? body)

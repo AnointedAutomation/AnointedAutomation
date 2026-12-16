@@ -41,24 +41,16 @@ namespace AnointedAutomation.APIMiddleware.Security
             }
             using (PeriodicTimer timer = new PeriodicTimer(_state.Options.RefreshInterval))
             {
-                try
+                while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
                 {
-                    while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+                    try
                     {
-                        try
-                        {
-                            await _refresher.RefreshAllAsync(stoppingToken).ConfigureAwait(false);
-                        }
-                        catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
-                        {
-                            IPBlacklistMiddleware.AddLog(LogMessage.Error("IpAllowlist refresh cycle crashed; will retry next interval.", ex));
-                        }
+                        await _refresher.RefreshAllAsync(stoppingToken).ConfigureAwait(false);
                     }
-                }
-                catch (OperationCanceledException)
-                {
-                    // Shutdown: the one quiet case. The loop has ended, so there is nothing left to do.
-                    return;
+                    catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+                    {
+                        IPBlacklistMiddleware.AddLog(LogMessage.Error("IpAllowlist refresh cycle crashed; will retry next interval.", ex));
+                    }
                 }
             }
         }

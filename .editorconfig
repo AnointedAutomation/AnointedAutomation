@@ -36,24 +36,25 @@ dotnet_naming_rule.methods_and_events_are_pascal_case.style = pascal_case_style
 dotnet_naming_rule.methods_and_events_are_pascal_case.severity = warning
 
 # Anointed Automation analyzers (dotnet/AnointedAutomation.Analyzers, adopted by #818 in epic #810). AA0002 (string
-# equality, #930), AA0003 (no is constant comparison, #931), AA0004 (no fallback default) and AA0006 (no empty catch)
-# are errors with zero hits in this repository; every other rule is a warning until its own adoption issue takes the
-# count to zero. AA0007 (the hybrid member casing) is off here until the adoption issue renames the members that predate
-# it, so this repository still builds.
+# equality, #930), AA0003 (no is constant comparison, #931), AA0004 (no fallback default), AA0005 (log or rethrow,
+# #934) and AA0006 (no empty catch) are errors with zero hits in this repository; AA0001 is a warning until its own
+# adoption issue takes the count to zero. AA0007 (the hybrid member casing) is off here until the adoption issue renames
+# the members that predate it, so this repository still builds.
 # The per-rule counts and the plan that turns the rest into errors are in
 # dotnet/AnointedAutomation.Analyzers/docs/ADOPTION.md.
 dotnet_diagnostic.AA0001.severity = warning
 dotnet_diagnostic.AA0002.severity = error
 dotnet_diagnostic.AA0003.severity = error
 dotnet_diagnostic.AA0004.severity = error
-dotnet_diagnostic.AA0005.severity = warning
+dotnet_diagnostic.AA0005.severity = error
 dotnet_diagnostic.AA0006.severity = error
 dotnet_diagnostic.AA0007.severity = none
 
-# This repository's compliant shapes for AA0005: the CLI writes its errors to stderr, and the cryptography library
-# never logs why a decryption failed (it logs only that an open did not authenticate, with no key, nonce or plaintext),
-# so a catch there that only returns a constant is compliant.
-aa0005.stderr_assemblies = *.Cli
+# This repository's compliant shapes for AA0005: the CLI writes its errors to stderr, the logging pipeline's own
+# last-resort catch writes to stderr, and the cryptography library never logs why a decryption failed (it logs only that
+# an open did not authenticate, with no key, nonce or plaintext), so a catch there that only returns a constant is
+# compliant.
+aa0005.stderr_assemblies = *.Cli, AnointedAutomation.Logging
 aa0005.no_oracle_namespaces = AnointedAutomation.Cryptography
 
 # File header standard (owner directive 2026-09-30). Every source file starts with this line.

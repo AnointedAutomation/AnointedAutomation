@@ -150,25 +150,17 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 return;
             }
-            try
+            while (!stoppingToken.IsCancellationRequested)
             {
-                while (!stoppingToken.IsCancellationRequested)
+                try
                 {
-                    try
-                    {
-                        await _refresher.RefreshAsync(stoppingToken).ConfigureAwait(false);
-                    }
-                    catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
-                    {
-                        IPBlacklistMiddleware.AddLog(LogMessage.Error("CountryBlock refresh cycle crashed; will retry.", ex));
-                    }
-                    await Task.Delay(_state.HasData ? _options.RefreshInterval : _options.RetryInterval, stoppingToken).ConfigureAwait(false);
+                    await _refresher.RefreshAsync(stoppingToken).ConfigureAwait(false);
                 }
-            }
-            catch (OperationCanceledException)
-            {
-                // Shutdown: the one quiet case. The loop has ended, so there is nothing left to do.
-                return;
+                catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+                {
+                    IPBlacklistMiddleware.AddLog(LogMessage.Error("CountryBlock refresh cycle crashed; will retry.", ex));
+                }
+                await Task.Delay(_state.HasData ? _options.RefreshInterval : _options.RetryInterval, stoppingToken).ConfigureAwait(false);
             }
         }
     }

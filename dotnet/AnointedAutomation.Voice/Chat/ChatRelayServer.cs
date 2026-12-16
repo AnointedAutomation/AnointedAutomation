@@ -205,9 +205,9 @@ namespace AnointedAutomation.Voice.Chat
         {
             SslStream ssl = new SslStream(new NetworkStream(socket, true), false);
             bool handedOff = false;
+            VoiceToken? token = null;
             try
             {
-                VoiceToken? token;
                 using (CancellationTokenSource preAuth = CancellationTokenSource.CreateLinkedTokenSource(_stopCts.Token))
                 {
                     preAuth.CancelAfter(_options.PreAuthTimeout);
@@ -288,6 +288,10 @@ namespace AnointedAutomation.Voice.Chat
                     Metrics.CountAuthFailure();
                     LogMessage.Warning("Chat connection pre-auth timed out or server stopped", ex, ("connectionId", connectionId), ("userId", string.Empty), ("deviceId", string.Empty));
                     await TrySendClosingAsync(ssl, VoiceCloseReason.AuthTimeout).ConfigureAwait(false);
+                }
+                else
+                {
+                    LogMessage.Warning("Chat connection canceled while active", ex, ("connectionId", connectionId), ("userId", token!.UserId), ("deviceId", token!.RoomId));
                 }
             }
             catch (AuthenticationException ex)

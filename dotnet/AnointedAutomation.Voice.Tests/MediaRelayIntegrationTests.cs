@@ -284,13 +284,14 @@ namespace AnointedAutomation.Voice.Tests
                 {
                     while (true)
                     {
-                        VoiceReceivedFrame frame;
-                        try
+                        VoiceReceivedFrame frame = default(VoiceReceivedFrame);
+                        Exception? timeout = await Record.ExceptionAsync(async () =>
                         {
                             frame = await listener.ReceiveAsync(buffer, drain.Token);
-                        }
-                        catch (OperationCanceledException)
+                        });
+                        if (timeout != null)
                         {
+                            Assert.IsType<OperationCanceledException>(timeout);
                             break;
                         }
 
