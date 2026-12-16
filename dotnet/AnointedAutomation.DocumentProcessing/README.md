@@ -6,6 +6,15 @@ Offline plain-text document parsing with no dependencies: numbered lines, blank-
 
 MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomation.DocumentProcessing`.
 
+## Installation
+
+```bash
+dotnet add package AnointedAutomation.DocumentProcessing
+```
+
+- Target framework: `net10.0`
+- Dependencies: none
+
 ## Quick start
 
 ```csharp
@@ -41,6 +50,26 @@ foreach (ExtractionProblem problem in result.Problems)
 ```
 
 The parser handles `\r\n`, `\n` and `\r` line endings. Blank lines (empty or whitespace only) separate sections. Leading and trailing blank lines create no section.
+
+## API overview
+
+Namespace: `AnointedAutomation.DocumentProcessing`.
+
+| Type | Kind | Purpose |
+|---|---|---|
+| `TextDocument` | sealed class | A parsed plain-text document with numbered `Lines` and blank-line separated `Sections`; `Parse(string)` and `Parse(Stream, Encoding)` build one. |
+| `DocumentLine` | sealed class | One line: its 1-based `LineNumber` and its `Text` without the line break. |
+| `DocumentSection` | sealed class | One run of non-blank lines between blank lines, with its 0-based `Index` and `Lines`. |
+| `FieldExtractor` | static class | `Extract(document, fields)` matches labeled lines and returns an `ExtractionResult`. |
+| `FieldDefinition` | sealed class | One field to extract: `FieldName`, `Label`, `Required` and its `IFieldConverter`. |
+| `IFieldConverter` | interface | `Convert(text)` turns a field's raw text into a typed `ConversionResult`; implement it for any type. |
+| `TextConverter` | sealed class | Returns the field text unchanged as a string. |
+| `DecimalConverter` | sealed class | Parses a decimal number with the invariant culture. |
+| `DateConverter` | sealed class | Parses a date with one exact format and the invariant culture (e.g. `yyyy-MM-dd`). |
+| `ConversionResult` | sealed class | The outcome of a conversion: `Success(value)` or `Failure(message)`. |
+| `ExtractionResult` | sealed class | The extracted `Fields` in definition order and the `Problems` found. |
+| `ExtractedField` | sealed class | One extracted field: `FieldName`, `Value`, `RawText` and `LineNumber`. |
+| `ExtractionProblem` | sealed class | One problem found: `FieldName`, `Code` (`missing-required`, `duplicate-label` or `invalid-value`) and `LineNumbers`. |
 
 ## TextDocument
 
@@ -142,7 +171,9 @@ The stream is read to its end and is never disposed; the caller owns it.
 - A converter that succeeds with a null value throws `InvalidOperationException` (this is a converter bug).
 - Problems in the document data (missing, duplicate, invalid) are returned in `ExtractionResult.Problems` and never thrown.
 
-## Release notes 1.0.0
+## Release notes
+
+### 1.0.0
 
 First release. Includes `TextDocument`, `FieldExtractor`, `TextConverter`, `DecimalConverter`, `DateConverter`, and the result and problem types.
 
