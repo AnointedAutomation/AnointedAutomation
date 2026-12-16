@@ -315,6 +315,24 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Product source makes a network call and only a test project's file mentions HTTPS, so the transit check
+        /// fails on the product call. This proves TLS evidence is read from product source only: a stub's scheme in a
+        /// fixture cannot pass a product endpoint that shows no TLS use of its own.
+        /// </summary>
+        [Fact]
+        public void EncryptionInTransitCollector_IgnoresTlsEvidenceInTestsProject()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("src/Client.cs", "public class Client { private HttpClient client; }\n");
+            root.Write("AnointedAutomation.API.Tests/Stub.cs", "public class Stub { public string Url = \"https://records.partner-service.io/v1\"; }\n");
+
+            ControlResult result = CollectResult(new SharedEncryptionInTransitCollector(Scan(root), TestDefinition()));
+
+            Assert.Equal(ControlStatus.Fail, result.status);
+            Assert.Equal("src/Client.cs", Assert.Single(result.Findings).FilePath);
+        }
+
+        /// <summary>
         /// The only file that mentions personal data is a test project's own file, so the inventory check does not apply.
         /// This proves a test fixture no longer claims that the product handles data it never touches.
         /// </summary>
