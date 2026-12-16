@@ -121,7 +121,7 @@ namespace AnointedAutomation.AdGrantsCompliance
                 string scoreText = Required(row, columns, "Quality Score", "keywords");
                 int score = ParseQualityScore(scoreText, row.line);
                 AdGroupDraft adGroup = AdGroup(adGroupId, campaignId, row.line, "keywords");
-                adGroup.Keywords.Add(new KeywordData(text, score));
+                adGroup.Keywords.Add(new KeywordData(text, score, null, null));
             }
 
             return this;
@@ -294,7 +294,9 @@ namespace AnointedAutomation.AdGrantsCompliance
                     draft.Name,
                     draft.Setting,
                     draft.GeoTargets.AsReadOnly(),
-                    adGroups.AsReadOnly()));
+                    adGroups.AsReadOnly(),
+                    EntityStatus.Unknown,
+                    CampaignType.Unknown));
             }
 
             List<MonthlyPerformance> months = new List<MonthlyPerformance>(_months);

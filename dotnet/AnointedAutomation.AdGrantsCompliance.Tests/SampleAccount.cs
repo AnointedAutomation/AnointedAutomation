@@ -30,7 +30,18 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         /// <returns>The keyword.</returns>
         internal static KeywordData Keyword(string text, int score)
         {
-            return new KeywordData(text, score);
+            return new KeywordData(text, score, null, null);
+        }
+
+        /// <summary>A keyword with a Quality Score and the impressions and clicks the export reports.</summary>
+        /// <param name="text">The keyword text.</param>
+        /// <param name="score">The Quality Score, 0 for none.</param>
+        /// <param name="impressions">The impressions, or null when the export reports none.</param>
+        /// <param name="clicks">The clicks, or null when the export reports none.</param>
+        /// <returns>The keyword.</returns>
+        internal static KeywordData Keyword(string text, int score, long? impressions, long? clicks)
+        {
+            return new KeywordData(text, score, impressions, clicks);
         }
 
         /// <summary>An ad group with a number of enabled text ads.</summary>
@@ -54,7 +65,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 EntityStatus.Enabled);
         }
 
-        /// <summary>A compliant campaign with two ad groups and a city target.</summary>
+        /// <summary>A compliant enabled campaign with two ad groups and a city target.</summary>
         /// <param name="name">The campaign name.</param>
         /// <param name="setting">The location setting.</param>
         /// <param name="target">The location target.</param>
@@ -95,6 +106,34 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         internal static AccountSnapshot Snapshot(params CampaignData[] campaigns)
         {
             return Snapshot(new ConversionTracking(true, ConversionCategory.Other), campaigns);
+        }
+
+        /// <summary>An enabled campaign of one type with the presence setting, a city target and the given ad groups.</summary>
+        /// <param name="Id">The campaign id.</param>
+        /// <param name="type">The kind of campaign.</param>
+        /// <param name="adGroups">The ad groups.</param>
+        /// <returns>The campaign.</returns>
+        internal static CampaignData CampaignOfType(string Id, CampaignType type, params AdGroupData[] adGroups)
+        {
+            return CampaignOfStatus(Id, EntityStatus.Enabled, type, adGroups);
+        }
+
+        /// <summary>A campaign of one state and one type with the presence setting, a city target and the given ad groups.</summary>
+        /// <param name="Id">The campaign id.</param>
+        /// <param name="status">The served state.</param>
+        /// <param name="type">The kind of campaign.</param>
+        /// <param name="adGroups">The ad groups.</param>
+        /// <returns>The campaign.</returns>
+        internal static CampaignData CampaignOfStatus(string Id, EntityStatus status, CampaignType type, params AdGroupData[] adGroups)
+        {
+            return new CampaignData(
+                Id,
+                Id,
+                GeoSetting.Presence,
+                new List<GeoTarget> { City("Denver") }.AsReadOnly(),
+                new List<AdGroupData>(adGroups).AsReadOnly(),
+                status,
+                type);
         }
 
         /// <summary>A campaign with the given setting, targets and ad groups.</summary>

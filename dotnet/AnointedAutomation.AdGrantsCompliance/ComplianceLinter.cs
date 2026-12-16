@@ -8,9 +8,9 @@ namespace AnointedAutomation.AdGrantsCompliance
 {
     /// <summary>
     /// Runs every Google Ad Grants policy rule over one exported account and returns the findings. The rule order is
-    /// fixed (CTR, Quality Score, single-word keywords, geo-targeting, ad groups, ads, sitelinks, conversion tracking, an
-    /// empty month, non-qualifying conversions), so two runs of the same snapshot give the same findings in the same
-    /// order.
+    /// fixed (the monthly CTR warning, the consecutive CTR error, Quality Score, single-word keywords, geo-targeting, ad
+    /// groups, ads, sitelinks, conversion tracking, an empty month, non-qualifying conversions), so two runs of the same
+    /// snapshot give the same findings in the same order.
     /// </summary>
     public sealed class ComplianceLinter
     {
@@ -54,7 +54,8 @@ namespace AnointedAutomation.AdGrantsCompliance
 
             _rules = new AdGrantsRule[]
             {
-                new AccountCtrRule(options.minimumCtrPercent),
+                new CtrMonthlyBelowFiveRule(),
+                new CtrTwoConsecutiveMonthsRule(),
                 new QualityScoreRule(options.qualityScoreThreshold),
                 new SingleWordKeywordRule(options.BrandTerms, options.ApprovedMedicalTerms),
                 new GeoTargetingRule(),
