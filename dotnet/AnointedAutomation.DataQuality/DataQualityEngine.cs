@@ -2,28 +2,76 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 
 namespace AnointedAutomation.DataQuality
 {
     /// <summary>
-    /// Normalizes, checks and de-duplicates text records. Input records are never mutated or deleted.
+    /// Static data quality operations over a list of text records: normalize, check and find duplicates. Input
+    /// rows are never mutated or deleted.
     /// </summary>
-    public sealed class DataQualityEngine
+    public static class DataQualityEngine
     {
-        private readonly NormalizationPlan plan;
-        private readonly List<IFieldCheck> checks = new List<IFieldCheck>();
-
         /// <summary>
-        /// Creates an engine with one normalization plan and the field checks to run.
+        /// Normalizes every row with the per-field plan and returns new dictionaries. The input rows are never
+        /// mutated.
         /// </summary>
-        /// <param name="plan">The normalization plan applied to every field value.</param>
-        /// <param name="checks">The field checks to run on every record.</param>
-        /// <exception cref="ArgumentNullException"><paramref name="plan"/> or <paramref name="checks"/> is null.</exception>
-        public DataQualityEngine(NormalizationPlan plan, IEnumerable<IFieldCheck> checks)
+        /// <param name="rows">The rows to normalize, each keyed by field name.</param>
+        /// <param name="plan">The per-field normalization plan. Not null.</param>
+        /// <returns>A new list of normalized rows, in input order.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="rows"/> or <paramref name="plan"/> is null.</exception>
+        /// <exception cref="ArgumentException">A row at an index is null; the message names the 0-based index.</exception>
+        public static IReadOnlyList<IReadOnlyDictionary<string, string?>> Normalize(
+            IReadOnlyList<IReadOnlyDictionary<string, string?>> rows,
+            NormalizationPlan plan)
         {
+            if (rows == null)
+            {
+                throw new ArgumentNullException(nameof(rows));
+            }
+
             if (plan == null)
             {
                 throw new ArgumentNullException(nameof(plan));
+            }
+
+            List<IReadOnlyDictionary<string, string?>> normalizedRows = new List<IReadOnlyDictionary<string, string?>>(rows.Count);
+            for (int rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+            {
+                IReadOnlyDictionary<string, string?> row = rows[rowIndex];
+                if (row == null)
+                {
+                    throw new ArgumentException("Row " + rowIndex + " is null.", nameof(rows));
+                }
+
+                Dictionary<string, string?> normalized = new Dictionary<string, string?>(StringComparer.Ordinal);
+                foreach (KeyValuePair<string, string?> entry in row)
+                {
+                    normalized[entry.Key] = plan.Normalize(entry.Key, entry.Value);
+                }
+
+                normalizedRows.Add(new ReadOnlyDictionary<string, string?>(normalized));
+            }
+
+            return normalizedRows.AsReadOnly();
+        }
+
+        /// <summary>
+        /// Runs every field check on every row and returns the findings ordered by row, then check order. A field
+        /// missing from a row is treated as null.
+        /// </summary>
+        /// <param name="rows">The rows to check, each keyed by field name.</param>
+        /// <param name="checks">The field checks to run, in check order.</param>
+        /// <returns>The findings, ordered by row and then check order.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="rows"/> or <paramref name="checks"/> is null.</exception>
+        /// <exception cref="ArgumentException">A row or check at an index is null; the message names the index.</exception>
+        public static IReadOnlyList<QualityFinding> Check(
+            IReadOnlyList<IReadOnlyDictionary<string, string?>> rows,
+            IReadOnlyList<IFieldCheck> checks)
+        {
+            if (rows == null)
+            {
+                throw new ArgumentNullException(nameof(rows));
             }
 
             if (checks == null)
@@ -31,89 +79,55 @@ namespace AnointedAutomation.DataQuality
                 throw new ArgumentNullException(nameof(checks));
             }
 
-            this.plan = plan;
-            foreach (IFieldCheck check in checks)
+            for (int checkIndex = 0; checkIndex < checks.Count; checkIndex++)
             {
-                this.checks.Add(check);
-            }
-        }
-
-        /// <summary>Gets the normalization plan this engine applies.</summary>
-        public NormalizationPlan Plan
-        {
-            get { return plan; }
-        }
-
-        /// <summary>Gets the field checks this engine runs, in the order provided.</summary>
-        public IReadOnlyList<IFieldCheck> Checks
-        {
-            get { return checks; }
-        }
-
-        /// <summary>
-        /// Normalizes every field value of one record with the plan and returns a new record. The input record is
-        /// never mutated.
-        /// </summary>
-        /// <param name="record">The record to normalize, keyed by field name.</param>
-        /// <returns>A new record with every value normalized.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="record"/> is null.</exception>
-        public IReadOnlyDictionary<string, string?> Normalize(IReadOnlyDictionary<string, string?> record)
-        {
-            if (record == null)
-            {
-                throw new ArgumentNullException(nameof(record));
-            }
-
-            Dictionary<string, string?> result = new Dictionary<string, string?>(record.Count);
-            foreach (KeyValuePair<string, string?> entry in record)
-            {
-                result[entry.Key] = plan.Normalize(entry.Value);
-            }
-
-            return result;
-        }
-
-        /// <summary>
-        /// Runs every field check on one record and returns the findings. Null field values pass unless the check
-        /// itself requires a value.
-        /// </summary>
-        /// <param name="record">The record to check, keyed by field name.</param>
-        /// <returns>The findings, in check order.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="record"/> is null.</exception>
-        public IReadOnlyList<QualityFinding> Check(IReadOnlyDictionary<string, string?> record)
-        {
-            if (record == null)
-            {
-                throw new ArgumentNullException(nameof(record));
-            }
-
-            List<QualityFinding> findings = new List<QualityFinding>();
-            foreach (IFieldCheck check in checks)
-            {
-                string? value = record.TryGetValue(check.Field, out string? fieldValue) ? fieldValue : null;
-                QualityFinding? finding = check.Check(value);
-                if (finding != null)
+                if (checks[checkIndex] == null)
                 {
-                    findings.Add(finding);
+                    throw new ArgumentException("Check " + checkIndex + " is null.", nameof(checks));
                 }
             }
 
-            return findings;
+            List<QualityFinding> findings = new List<QualityFinding>();
+            for (int rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+            {
+                IReadOnlyDictionary<string, string?> row = rows[rowIndex];
+                if (row == null)
+                {
+                    throw new ArgumentException("Row " + rowIndex + " is null.", nameof(rows));
+                }
+
+                for (int checkIndex = 0; checkIndex < checks.Count; checkIndex++)
+                {
+                    IFieldCheck check = checks[checkIndex];
+                    string? value = row.TryGetValue(check.Field, out string? fieldValue) ? fieldValue : null;
+                    string? code = check.Check(value);
+                    if (code != null)
+                    {
+                        findings.Add(new QualityFinding(rowIndex, check.Field, check.RuleId, code));
+                    }
+                }
+            }
+
+            return findings.AsReadOnly();
         }
 
         /// <summary>
-        /// Normalizes every record, groups them by the given key fields and reports the groups that hold more than
-        /// one record. Input records are never mutated.
+        /// Groups rows by a composite of the key fields with ordinal comparison. Rows with any blank key are
+        /// excluded and listed in <see cref="DuplicateReport.BlankKeyRows"/>; only groups of two or more rows are
+        /// returned. Input rows are never mutated or deleted.
         /// </summary>
-        /// <param name="records">The records to examine, keyed by field name.</param>
-        /// <param name="keyFields">The field names that form the composite duplicate key.</param>
-        /// <returns>A report of every duplicate group.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="records"/> or <paramref name="keyFields"/> is null.</exception>
-        public DuplicateReport FindDuplicates(IReadOnlyList<IReadOnlyDictionary<string, string?>> records, params string[] keyFields)
+        /// <param name="rows">The rows to examine, each keyed by field name.</param>
+        /// <param name="keyFields">The field names that form the composite duplicate key, in key order.</param>
+        /// <returns>The duplicate report.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="rows"/> or <paramref name="keyFields"/> is null.</exception>
+        /// <exception cref="ArgumentException">A row at an index is null, <paramref name="keyFields"/> is empty, or a key field name is blank.</exception>
+        public static DuplicateReport FindDuplicates(
+            IReadOnlyList<IReadOnlyDictionary<string, string?>> rows,
+            IReadOnlyList<string> keyFields)
         {
-            if (records == null)
+            if (rows == null)
             {
-                throw new ArgumentNullException(nameof(records));
+                throw new ArgumentNullException(nameof(rows));
             }
 
             if (keyFields == null)
@@ -121,52 +135,80 @@ namespace AnointedAutomation.DataQuality
                 throw new ArgumentNullException(nameof(keyFields));
             }
 
-            Dictionary<string, List<IReadOnlyDictionary<string, string?>>> groups = new Dictionary<string, List<IReadOnlyDictionary<string, string?>>>();
-            Dictionary<string, IReadOnlyDictionary<string, string?>> keys = new Dictionary<string, IReadOnlyDictionary<string, string?>>();
-            int totalRecords = 0;
-
-            foreach (IReadOnlyDictionary<string, string?> record in records)
+            if (keyFields.Count == 0)
             {
-                if (record == null)
+                throw new ArgumentException("At least one key field is required.", nameof(keyFields));
+            }
+
+            for (int keyIndex = 0; keyIndex < keyFields.Count; keyIndex++)
+            {
+                if (string.IsNullOrWhiteSpace(keyFields[keyIndex]))
                 {
+                    throw new ArgumentException("A key field name must not be blank.", nameof(keyFields));
+                }
+            }
+
+            Dictionary<string, List<int>> rowsByKey = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+            Dictionary<string, string[]> keyValuesByGroup = new Dictionary<string, string[]>(StringComparer.Ordinal);
+            List<string> groupOrder = new List<string>();
+            List<int> blankKeyRows = new List<int>();
+
+            for (int rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+            {
+                IReadOnlyDictionary<string, string?> row = rows[rowIndex];
+                if (row == null)
+                {
+                    throw new ArgumentException("Row " + rowIndex + " is null.", nameof(rows));
+                }
+
+                string[] keyValues = new string[keyFields.Count];
+                bool hasBlankKey = false;
+                for (int keyIndex = 0; keyIndex < keyFields.Count; keyIndex++)
+                {
+                    string? value = row.TryGetValue(keyFields[keyIndex], out string? fieldValue) ? fieldValue : null;
+                    if (string.IsNullOrWhiteSpace(value))
+                    {
+                        hasBlankKey = true;
+                        break;
+                    }
+
+                    keyValues[keyIndex] = value;
+                }
+
+                if (hasBlankKey)
+                {
+                    blankKeyRows.Add(rowIndex);
                     continue;
                 }
 
-                totalRecords++;
-
-                Dictionary<string, string?> key = new Dictionary<string, string?>();
-                List<string?> keyValues = new List<string?>();
-                foreach (string field in keyFields)
-                {
-                    string? value = record.TryGetValue(field, out string? fieldValue) ? fieldValue : null;
-                    string? normalizedValue = plan.Normalize(value);
-                    key[field] = normalizedValue;
-                    keyValues.Add(normalizedValue);
-                }
-
                 string groupKey = string.Join("\u001F", keyValues);
-
-                if (!groups.TryGetValue(groupKey, out List<IReadOnlyDictionary<string, string?>>? group))
+                if (!rowsByKey.TryGetValue(groupKey, out List<int>? groupRows))
                 {
-                    group = new List<IReadOnlyDictionary<string, string?>>();
-                    groups[groupKey] = group;
-                    keys[groupKey] = key;
+                    groupRows = new List<int>();
+                    rowsByKey[groupKey] = groupRows;
+                    keyValuesByGroup[groupKey] = keyValues;
+                    groupOrder.Add(groupKey);
                 }
 
-                group.Add(record);
+                groupRows.Add(rowIndex);
             }
 
             List<DuplicateGroup> duplicateGroups = new List<DuplicateGroup>();
-
-            foreach (KeyValuePair<string, List<IReadOnlyDictionary<string, string?>>> entry in groups)
+            for (int index = 0; index < groupOrder.Count; index++)
             {
-                if (entry.Value.Count > 1)
+                string groupKey = groupOrder[index];
+                List<int> groupRows = rowsByKey[groupKey];
+                if (groupRows.Count > 1)
                 {
-                    duplicateGroups.Add(new DuplicateGroup(keys[entry.Key], entry.Value));
+                    duplicateGroups.Add(new DuplicateGroup(keyValuesByGroup[groupKey], groupRows));
                 }
             }
 
-            return new DuplicateReport(duplicateGroups, totalRecords);
+            return new DuplicateReport(
+                duplicateGroups.AsReadOnly(),
+                blankKeyRows.AsReadOnly(),
+                rows.Count,
+                rowsByKey.Count);
         }
     }
 }

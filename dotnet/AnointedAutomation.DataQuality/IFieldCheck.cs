@@ -3,13 +3,13 @@
 namespace AnointedAutomation.DataQuality
 {
     /// <summary>
-    /// Checks one field of a text record and reports a finding when it fails. A null value passes unless the check
+    /// Checks one field of a text record and reports a code when it fails. A null value passes unless the check
     /// itself requires a value (for example <see cref="RequiredCheck"/>).
     /// </summary>
     public interface IFieldCheck
     {
-        /// <summary>Gets the short name of this check.</summary>
-        string Name { get; }
+        /// <summary>Gets the stable id of this check, used as the finding rule id.</summary>
+        string RuleId { get; }
 
         /// <summary>Gets the field this check applies to.</summary>
         string Field { get; }
@@ -18,7 +18,7 @@ namespace AnointedAutomation.DataQuality
         /// Checks one value.
         /// </summary>
         /// <param name="value">The field value to check, or null.</param>
-        /// <returns>A finding when the value fails the check, or null when it passes.</returns>
-        QualityFinding? Check(string? value);
+        /// <returns>The stable failure code when the value fails the check, or null when it passes.</returns>
+        string? Check(string? value);
     }
 }

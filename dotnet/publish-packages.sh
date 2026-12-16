@@ -55,7 +55,6 @@ get_version() {
 declare -A PACKAGES=(
     ["AnointedAutomation.Algorithms/AnointedAutomation.Algorithms.csproj"]="anointedautomation.algorithms"
     ["AnointedAutomation.Algorithms.Cli/AnointedAutomation.Algorithms.Cli.csproj"]="anointedautomation.algorithms.cli"
-    ["AnointedAutomation.GraphTheory/AnointedAutomation.GraphTheory.csproj"]="anointedautomation.graphtheory"
     ["AnointedAutomation.Search/AnointedAutomation.Search.csproj"]="anointedautomation.search"
     ["AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"]="anointedautomation.seo"
     ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="anointedautomation.seo.aspnetcore"
@@ -95,7 +94,6 @@ declare -A PACKAGES=(
     ["AnointedAutomation.SSO.UI/AnointedAutomation.SSO.UI.csproj"]="anointedautomation.sso.ui"
     ["AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj"]="anointedautomation.analyzers"
     ["templates/AnointedAutomation.Templates/AnointedAutomation.Templates.csproj"]="anointedautomation.templates"
-    ["AnointedAutomation.DataQuality/AnointedAutomation.DataQuality.csproj"]="anointedautomation.dataquality"
 )
 
 # Clean previous builds

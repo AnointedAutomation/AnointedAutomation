@@ -5,12 +5,12 @@ using System;
 namespace AnointedAutomation.DataQuality
 {
     /// <summary>
-    /// Requires a field to be present and non-empty. Null or an empty string reports a finding.
+    /// Requires a field to be present and non-whitespace. Null, empty or whitespace reports code <c>missing</c>.
     /// </summary>
     public sealed class RequiredCheck : IFieldCheck
     {
         /// <summary>Gets the short name of this check: <c>required</c>.</summary>
-        public string Name
+        public string RuleId
         {
             get { return "required"; }
         }
@@ -34,15 +34,15 @@ namespace AnointedAutomation.DataQuality
         }
 
         /// <summary>
-        /// Checks one value. Null or empty reports a finding; anything else passes.
+        /// Checks one value. Null, empty or whitespace reports <c>missing</c>; anything else passes.
         /// </summary>
         /// <param name="value">The field value to check, or null.</param>
-        /// <returns>A finding when the value is null or empty, or null when it passes.</returns>
-        public QualityFinding? Check(string? value)
+        /// <returns><c>missing</c> when the value is null, empty or whitespace, or null when it passes.</returns>
+        public string? Check(string? value)
         {
-            if (value == null || value.Length == 0)
+            if (string.IsNullOrWhiteSpace(value))
             {
-                return new QualityFinding(Name, Field, "required", string.Format("Field '{0}' is required.", Field), QualitySeverity.Error);
+                return "missing";
             }
 
             return null;

@@ -1201,11 +1201,10 @@
         "RegexCheck",
         "DataQualityEngine",
         "QualityFinding",
-        "QualitySeverity",
         "DuplicateGroup",
         "DuplicateReport"
       ],
-      "notes": "NormalizationPlan runs normalizers in plan order and never mutates its input. DataQualityEngine.Normalize, Check and FindDuplicates work over field-keyed text records. A RegexCheck match timeout is logged at Warning through AnointedAutomation.Logging and reported as a check-timeout finding of severity CheckTimeout."
+      "notes": "NormalizationPlan holds per-field normalizers in plan order and never mutates its input. DataQualityEngine is static: Normalize, Check and FindDuplicates work over a list of field-keyed text records. QualityFinding carries Row, Field, RuleId and Code; DuplicateReport carries Groups, BlankKeyRows, TotalRows and DistinctKeyCount. RegexCheck builds one regex with RegexOptions.CultureInvariant and a 100 ms timeout; a timeout is logged at Warning through AnointedAutomation.Logging and reported as code check-timeout."
     },
     {
       "id": "AnointedAutomation.Mathematics",

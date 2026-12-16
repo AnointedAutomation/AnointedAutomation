@@ -6,12 +6,13 @@ using System.Globalization;
 namespace AnointedAutomation.DataQuality
 {
     /// <summary>
-    /// Checks that a field parses as a decimal within an inclusive range. A null value passes.
+    /// Checks that a field parses as a decimal within an inclusive range. A null value passes. Codes are
+    /// <c>not-a-number</c> and <c>out-of-range</c>.
     /// </summary>
     public sealed class DecimalRangeCheck : IFieldCheck
     {
         /// <summary>Gets the short name of this check: <c>decimal-range</c>.</summary>
-        public string Name
+        public string RuleId
         {
             get { return "decimal-range"; }
         }
@@ -51,12 +52,12 @@ namespace AnointedAutomation.DataQuality
         }
 
         /// <summary>
-        /// Checks one value. Null passes. A value that does not parse as a decimal, or that falls outside
-        /// [<see cref="Min"/>, <see cref="Max"/>], reports a finding.
+        /// Checks one value. Null passes. A value that does not parse as a decimal reports <c>not-a-number</c>,
+        /// and a value outside [<see cref="Min"/>, <see cref="Max"/>] reports <c>out-of-range</c>.
         /// </summary>
         /// <param name="value">The field value to check, or null.</param>
-        /// <returns>A finding when the value fails the check, or null when it passes.</returns>
-        public QualityFinding? Check(string? value)
+        /// <returns>The failure code, or null when the value passes.</returns>
+        public string? Check(string? value)
         {
             if (value == null)
             {
@@ -65,12 +66,12 @@ namespace AnointedAutomation.DataQuality
 
             if (!decimal.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal number))
             {
-                return new QualityFinding(Name, Field, "not-a-decimal", string.Format("Field '{0}' value '{1}' is not a decimal.", Field, value), QualitySeverity.Error);
+                return "not-a-number";
             }
 
             if (number < Min || number > Max)
             {
-                return new QualityFinding(Name, Field, "out-of-range", string.Format("Field '{0}' value {1} is outside [{2}, {3}].", Field, number, Min, Max), QualitySeverity.Error);
+                return "out-of-range";
             }
 
             return null;

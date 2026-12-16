@@ -7,13 +7,16 @@ using AnointedAutomation.Optimization.Logging;
 namespace AnointedAutomation.DataQuality
 {
     /// <summary>
-    /// Checks that a field matches a regular expression. A null value passes. A match timeout is logged and
-    /// reported as a check-timeout finding.
+    /// Checks that a field matches a regular expression compiled with <see cref="RegexOptions.CultureInvariant"/>
+    /// and a 100 ms match timeout. A null value passes. A mismatch reports <c>format-mismatch</c>; a timeout is
+    /// logged at Warning and reports <c>check-timeout</c>.
     /// </summary>
     public sealed class RegexCheck : IFieldCheck
     {
+        private readonly Regex regex;
+
         /// <summary>Gets the short name of this check: <c>regex</c>.</summary>
-        public string Name
+        public string RuleId
         {
             get { return "regex"; }
         }
@@ -24,17 +27,14 @@ namespace AnointedAutomation.DataQuality
         /// <summary>Gets the regular expression pattern.</summary>
         public string Pattern { get; }
 
-        /// <summary>Gets the match timeout, or null when the check uses the default timeout.</summary>
-        public TimeSpan? MatchTimeout { get; }
-
         /// <summary>
-        /// Creates a regex check for one field.
+        /// Creates a regex check for one field and compiles the pattern with a 100 ms match timeout.
         /// </summary>
         /// <param name="field">The field to check.</param>
         /// <param name="pattern">The regular expression pattern the value must match.</param>
-        /// <param name="matchTimeout">The maximum time the regex engine may spend on one match, or null for the default.</param>
         /// <exception cref="ArgumentNullException"><paramref name="field"/> or <paramref name="pattern"/> is null.</exception>
-        public RegexCheck(string field, string pattern, TimeSpan? matchTimeout = null)
+        /// <exception cref="RegexParseException">The pattern is not a valid regular expression.</exception>
+        public RegexCheck(string field, string pattern)
         {
             if (field == null)
             {
@@ -48,16 +48,17 @@ namespace AnointedAutomation.DataQuality
 
             Field = field;
             Pattern = pattern;
-            MatchTimeout = matchTimeout;
+            regex = new Regex(pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
         }
 
         /// <summary>
-        /// Checks one value. Null passes. A value that does not match the pattern reports a finding. When matching
-        /// times out, the exception is logged at Warning and a check-timeout finding is returned.
+        /// Checks one value. Null passes. A value that does not match the pattern reports <c>format-mismatch</c>.
+        /// When matching times out, the exception is logged at Warning with the rule id and field and
+        /// <c>check-timeout</c> is returned. The value is never logged.
         /// </summary>
         /// <param name="value">The field value to check, or null.</param>
-        /// <returns>A finding when the value fails the check or the match times out, or null when it passes.</returns>
-        public QualityFinding? Check(string? value)
+        /// <returns>The failure code, or null when the value passes.</returns>
+        public string? Check(string? value)
         {
             if (value == null)
             {
@@ -66,21 +67,21 @@ namespace AnointedAutomation.DataQuality
 
             try
             {
-                bool matched = MatchTimeout.HasValue
-                    ? Regex.IsMatch(value, Pattern, RegexOptions.None, MatchTimeout.Value)
-                    : Regex.IsMatch(value, Pattern);
-
-                if (matched)
+                if (regex.IsMatch(value))
                 {
                     return null;
                 }
 
-                return new QualityFinding(Name, Field, "pattern-mismatch", string.Format("Field '{0}' value '{1}' does not match '{2}'.", Field, value, Pattern), QualitySeverity.Error);
+                return "format-mismatch";
             }
-            catch (RegexMatchTimeoutException exception)
+            catch (RegexMatchTimeoutException ex)
             {
-                LogMessage.Warning(string.Format("Regex check on field '{0}' with pattern '{1}' timed out after {2} ms.", Field, Pattern, MatchTimeout.GetValueOrDefault().TotalMilliseconds), exception);
-                return new QualityFinding(Name, Field, "check-timeout", string.Format("Field '{0}' regex check timed out.", Field), QualitySeverity.CheckTimeout);
+                LogMessage.Warning(
+                    "RegexCheck: the format check timed out.",
+                    ex,
+                    ("ruleId", RuleId),
+                    ("field", Field));
+                return "check-timeout";
             }
         }
     }

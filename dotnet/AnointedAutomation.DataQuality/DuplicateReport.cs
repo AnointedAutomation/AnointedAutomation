@@ -6,101 +6,98 @@ using System.Collections.Generic;
 namespace AnointedAutomation.DataQuality
 {
     /// <summary>
-    /// One group of records that share the same composite key after normalization.
-    /// </summary>
-    public sealed class DuplicateGroup
-    {
-        /// <summary>Gets the normalized key field values that define this group, keyed by field name.</summary>
-        public IReadOnlyDictionary<string, string?> Key { get; }
-
-        /// <summary>Gets the records in this group, in the order they were seen.</summary>
-        public IReadOnlyList<IReadOnlyDictionary<string, string?>> Records { get; }
-
-        /// <summary>Gets the number of records in this group.</summary>
-        public int Count
-        {
-            get { return Records.Count; }
-        }
-
-        /// <summary>Gets whether this group holds duplicates: more than one record with the same key.</summary>
-        public bool IsDuplicate
-        {
-            get { return Count > 1; }
-        }
-
-        /// <summary>
-        /// Creates a duplicate group.
-        /// </summary>
-        /// <param name="key">The normalized key field values.</param>
-        /// <param name="records">The records in the group.</param>
-        /// <exception cref="ArgumentNullException"><paramref name="key"/> or <paramref name="records"/> is null.</exception>
-        public DuplicateGroup(IReadOnlyDictionary<string, string?> key, IReadOnlyList<IReadOnlyDictionary<string, string?>> records)
-        {
-            if (key == null)
-            {
-                throw new ArgumentNullException(nameof(key));
-            }
-
-            if (records == null)
-            {
-                throw new ArgumentNullException(nameof(records));
-            }
-
-            Key = key;
-            Records = records;
-        }
-    }
-
-    /// <summary>
-    /// The result of <see cref="DataQualityEngine.FindDuplicates"/>: every group of records that share a composite
-    /// key, plus summary counts.
+    /// The result of <see cref="DataQualityEngine.FindDuplicates"/>: every group of two or more rows that share a
+    /// composite key, the rows with a blank key, and the summary counts.
     /// </summary>
     public sealed class DuplicateReport
     {
-        /// <summary>Gets every duplicate group, each holding more than one record.</summary>
+        /// <summary>Gets every duplicate group, each holding two or more rows.</summary>
         public IReadOnlyList<DuplicateGroup> Groups { get; }
 
+        /// <summary>Gets the 0-based indexes of rows excluded because a key field was blank, in input order.</summary>
+        public IReadOnlyList<int> BlankKeyRows { get; }
+
+        /// <summary>Gets the total number of rows that were examined, including blank-key rows.</summary>
+        public int TotalRows { get; }
+
+        /// <summary>Gets the number of distinct composite keys among rows without a blank key.</summary>
+        public int DistinctKeyCount { get; }
+
         /// <summary>Gets the number of groups that hold duplicates.</summary>
-        public int DuplicateGroupCount { get; }
-
-        /// <summary>Gets the total number of records that were examined.</summary>
-        public int TotalRecords { get; }
-
-        /// <summary>Gets the total number of records that belong to a duplicate group.</summary>
-        public int DuplicateRecords { get; }
+        public int DuplicateGroupCount
+        {
+            get { return Groups.Count; }
+        }
 
         /// <summary>Gets whether any duplicates were found.</summary>
         public bool HasDuplicates
         {
-            get { return DuplicateGroupCount > 0; }
+            get { return Groups.Count > 0; }
         }
 
         /// <summary>
-        /// Creates a report from the duplicate groups.
+        /// Creates a report.
         /// </summary>
         /// <param name="groups">The groups that hold duplicates.</param>
-        /// <param name="totalRecords">The total number of records that were examined.</param>
-        /// <exception cref="ArgumentNullException"><paramref name="groups"/> is null.</exception>
-    public DuplicateReport(IReadOnlyList<DuplicateGroup> groups, int totalRecords)
-    {
-        if (groups == null)
+        /// <param name="blankKeyRows">The 0-based indexes of rows with a blank key.</param>
+        /// <param name="totalRows">The total number of rows examined.</param>
+        /// <param name="distinctKeyCount">The number of distinct non-blank composite keys.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="groups"/> or <paramref name="blankKeyRows"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="totalRows"/> or <paramref name="distinctKeyCount"/> is negative.</exception>
+        public DuplicateReport(
+            IReadOnlyList<DuplicateGroup> groups,
+            IReadOnlyList<int> blankKeyRows,
+            int totalRows,
+            int distinctKeyCount)
         {
-            throw new ArgumentNullException(nameof(groups));
+            if (groups == null)
+            {
+                throw new ArgumentNullException(nameof(groups));
+            }
+
+            if (blankKeyRows == null)
+            {
+                throw new ArgumentNullException(nameof(blankKeyRows));
+            }
+
+            if (totalRows < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(totalRows), "The total row count must not be negative.");
+            }
+
+            if (distinctKeyCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(distinctKeyCount), "The distinct key count must not be negative.");
+            }
+
+            List<DuplicateGroup> copiedGroups = new List<DuplicateGroup>(groups.Count);
+            for (int index = 0; index < groups.Count; index++)
+            {
+                DuplicateGroup group = groups[index];
+                if (group == null)
+                {
+                    throw new ArgumentException("The duplicate groups contain a null group.", nameof(groups));
+                }
+
+                copiedGroups.Add(group);
+            }
+
+            List<int> copiedBlankRows = new List<int>(blankKeyRows.Count);
+            for (int index = 0; index < blankKeyRows.Count; index++)
+            {
+                int row = blankKeyRows[index];
+                if (row < 0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(blankKeyRows), "A blank-key row must not be negative.");
+                }
+
+                copiedBlankRows.Add(row);
+            }
+
+            Groups = copiedGroups.AsReadOnly();
+            BlankKeyRows = copiedBlankRows.AsReadOnly();
+            TotalRows = totalRows;
+            DistinctKeyCount = distinctKeyCount;
         }
-
-        Groups = groups;
-
-        int duplicateGroupCount = 0;
-        int duplicateRecords = 0;
-        foreach (DuplicateGroup group in groups)
-        {
-            duplicateGroupCount++;
-            duplicateRecords += group.Count;
-        }
-
-        DuplicateGroupCount = duplicateGroupCount;
-        TotalRecords = totalRecords;
-        DuplicateRecords = duplicateRecords;
-    }
     }
 }

@@ -552,8 +552,8 @@ Pure, in-memory data quality for text records: ordered normalizers (trim, case, 
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.DataQuality`
-- Key types: `TrimNormalizer`, `CaseNormalizer`, `CaseMode`, `WhitespaceCollapseNormalizer`, `NormalizationPlan`, `IFieldCheck`, `RequiredCheck`, `DecimalRangeCheck`, `RegexCheck`, `DataQualityEngine`, `QualityFinding`, `QualitySeverity`, `DuplicateGroup`, `DuplicateReport`
-- Notes: `NormalizationPlan` runs normalizers in plan order and never mutates its input. `DataQualityEngine.Normalize`, `Check` and `FindDuplicates` work over field-keyed text records. A `RegexCheck` match timeout is logged at Warning and reported as a `check-timeout` finding of severity `CheckTimeout`.
+- Key types: `TrimNormalizer`, `CaseNormalizer`, `CaseMode`, `WhitespaceCollapseNormalizer`, `NormalizationPlan`, `IFieldCheck`, `RequiredCheck`, `DecimalRangeCheck`, `RegexCheck`, `DataQualityEngine`, `QualityFinding`, `DuplicateGroup`, `DuplicateReport`
+- Notes: `NormalizationPlan` holds per-field normalizers in plan order and never mutates its input. `DataQualityEngine` is static: `Normalize`, `Check` and `FindDuplicates` work over a list of field-keyed text records. `QualityFinding` carries `Row`, `Field`, `RuleId` and `Code`; `DuplicateReport` carries `Groups`, `BlankKeyRows`, `TotalRows` and `DistinctKeyCount`. `RegexCheck` builds one regex with `RegexOptions.CultureInvariant` and a 100 ms timeout; a timeout is logged at Warning and reported as code `check-timeout`.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.DataQuality (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.DataQuality/README.md)
 
 ```bash
@@ -563,11 +563,19 @@ dotnet add package AnointedAutomation.DataQuality
 ```csharp
 using AnointedAutomation.DataQuality;
 
-NormalizationPlan plan = new NormalizationPlan(new TrimNormalizer(), new CaseNormalizer(CaseMode.Lower));
-DataQualityEngine engine = new DataQualityEngine(plan, new RequiredCheck("name"));
-IReadOnlyDictionary<string, string?> record = new Dictionary<string, string?> { ["name"] = " Alice " };
-IReadOnlyDictionary<string, string?> normalized = engine.Normalize(record);
-// normalized["name"] is "alice"
+NormalizationPlan plan = new NormalizationPlan(
+    new Dictionary<string, IReadOnlyList<INormalizer>>
+    {
+        ["name"] = new INormalizer[] { new TrimNormalizer(), new CaseNormalizer(CaseMode.Lower) },
+    });
+IReadOnlyList<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
+{
+    new Dictionary<string, string?> { ["name"] = " Alice " },
+};
+IReadOnlyList<IReadOnlyDictionary<string, string?>> normalized = DataQualityEngine.Normalize(rows, plan);
+IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(normalized,
+    new IFieldCheck[] { new RequiredCheck("name") });
+DuplicateReport duplicates = DataQualityEngine.FindDuplicates(normalized, new string[] { "name" });
 ```
 
 ### AnointedAutomation.Mathematics 2.0.2
