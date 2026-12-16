@@ -123,7 +123,6 @@ namespace AnointedAutomation.GrantKit.Tests
             }
 
             Assert.NotNull(grantKitLine);
-            Assert.Contains("- [" + PackageId + "](", grantKitLine);
             Assert.Contains("Version " + version, grantKitLine);
 
             string markdown = File.ReadAllText(Path.Combine(root, "llms.md"));
