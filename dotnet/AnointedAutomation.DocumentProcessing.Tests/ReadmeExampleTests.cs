@@ -15,7 +15,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         /// Proves the exact README example works end-to-end.
         /// </summary>
         [Fact]
-        public void ReadmeExample_CompilesAndRuns()
+        public void ReadmeExample_Compiles_AndRuns()
         {
             string text = @"Name: John Doe
 Age: 30
