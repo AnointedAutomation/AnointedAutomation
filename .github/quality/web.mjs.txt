@@ -1,0 +1,38 @@
+import { readFileSync } from 'node:fs';
+import { ESLint } from 'eslint';
+import sonar from 'eslint-plugin-sonarjs';
+import parser from '@typescript-eslint/parser';
+import { parse } from 'parse5';
+
+const eslint = new ESLint({
+  overrideConfigFile: true,
+  allowInlineConfig: false,
+  overrideConfig: {
+    files: ['**/*.{js,jsx,mjs,cjs,ts,tsx}'],
+    languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+    plugins: { sonar },
+    rules: { complexity: ['warn', 10], 'sonar/cognitive-complexity': ['warn', 15], 'max-params': ['warn', 4] }
+  }
+});
+
+function* scripts(node) {
+  if (node.tagName === 'script' && node.childNodes.length) {
+    const type = node.attrs.find(a => a.name === 'type')?.value || 'text/javascript';
+    if (/^(module|(?:text|application)\/(?:java|ecma)script)$/i.test(type)) {
+      yield [node.childNodes[0].value, node.sourceCodeLocation.startTag.endLine - 1];
+    }
+  }
+  for (const child of node.childNodes || []) yield* scripts(child);
+}
+
+for (const file of JSON.parse(readFileSync(new URL('./web.json', import.meta.url), 'utf8'))) {
+  const text = readFileSync(file, 'utf8');
+  const html = /\.html?$/i.test(file);
+  const filePath = html ? 'inline.js' : file;
+  for (const [source, offset] of html ? scripts(parse(text, { sourceCodeLocationInfo: true })) : [[text, 0]]) {
+    const [result] = await eslint.lintText(source, { filePath, warnIgnored: true });
+    for (const m of result.messages) {
+      console.log([file, offset + (m.line || 1), m.ruleId || 'Scan', m.message.replace(/\s+/g, ' ')].join('\t'));
+    }
+  }
+}
