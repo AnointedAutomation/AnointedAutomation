@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 
 namespace AnointedAutomation.Notifications
 {
@@ -49,8 +50,18 @@ namespace AnointedAutomation.Notifications
             MessageId = messageId ?? throw new ArgumentNullException(nameof(messageId));
             RecipientId = recipientId ?? throw new ArgumentNullException(nameof(recipientId));
             TemplateId = templateId ?? throw new ArgumentNullException(nameof(templateId));
-            Values = values ?? throw new ArgumentNullException(nameof(values));
-            Metadata = metadata ?? throw new ArgumentNullException(nameof(metadata));
+            if (values == null)
+            {
+                throw new ArgumentNullException(nameof(values));
+            }
+
+            if (metadata == null)
+            {
+                throw new ArgumentNullException(nameof(metadata));
+            }
+
+            Values = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(values, StringComparer.Ordinal));
+            Metadata = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(metadata, StringComparer.Ordinal));
         }
     }
 }

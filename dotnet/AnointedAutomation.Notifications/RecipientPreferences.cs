@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 
 namespace AnointedAutomation.Notifications
 {
@@ -35,8 +36,18 @@ namespace AnointedAutomation.Notifications
         public RecipientPreferences(string recipientId, IReadOnlyList<string> preferredChannels, IReadOnlyCollection<string> excludedChannels)
         {
             RecipientId = recipientId ?? throw new ArgumentNullException(nameof(recipientId));
-            PreferredChannels = preferredChannels ?? throw new ArgumentNullException(nameof(preferredChannels));
-            ExcludedChannels = excludedChannels ?? throw new ArgumentNullException(nameof(excludedChannels));
+            if (preferredChannels == null)
+            {
+                throw new ArgumentNullException(nameof(preferredChannels));
+            }
+
+            if (excludedChannels == null)
+            {
+                throw new ArgumentNullException(nameof(excludedChannels));
+            }
+
+            PreferredChannels = new ReadOnlyCollection<string>(new List<string>(preferredChannels));
+            ExcludedChannels = new ReadOnlyCollection<string>(new List<string>(excludedChannels));
         }
     }
 }
