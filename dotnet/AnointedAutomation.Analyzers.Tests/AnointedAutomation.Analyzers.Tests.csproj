@@ -23,9 +23,9 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Analyzer.Testing" Version="1.1.2" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.CodeFix.Testing" Version="1.1.2" />
     <PackageReference Include="Microsoft.CodeAnalysis.Testing.Verifiers.XUnit" Version="1.1.2" />
-    <!-- The testing packages only ask for the oldest workspaces package, so pin the one the analyzers are built
-         against; without this the restore selects a .NET Framework only 1.0.1 and warns NU1701. -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.14.0" />
+    <!-- The testing packages only ask for the oldest workspaces package, so reference the one the CLI and analyzers
+         are built against; without this the restore selects an old .NET Framework only 1.0.1 or conflicts with the CLI's 5.12.0. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -36,6 +36,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AnointedAutomation.Analyzers\AnointedAutomation.Analyzers.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Analyzers.Cli\AnointedAutomation.Analyzers.Cli.csproj" />
     <!-- The code-fix assembly compiles the analyzer project's shared DiagnosticIds.cs, so both assemblies define the
          type. The alias keeps the code-fix copy out of the default namespace, and a code-fix test that needs a type
          from that assembly says `extern alias CodeFixes;`. -->
