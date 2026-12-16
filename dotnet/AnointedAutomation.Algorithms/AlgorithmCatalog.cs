@@ -100,7 +100,7 @@ namespace AnointedAutomation.Algorithms
                     {
                         throw new InvalidOperationException(
                             "The algorithm '" + attribute.Name + "' returns " + method.ReturnType.Name
-                            + ", which cannot cross a command line. Use long, int, double, decimal, bool or string.");
+                            + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
                     }
 
                     ParameterInfo[] parameters = method.GetParameters();
@@ -111,7 +111,7 @@ namespace AnointedAutomation.Algorithms
                             throw new InvalidOperationException(
                                 "The algorithm '" + attribute.Name + "' takes a parameter of type "
                                 + parameters[p].ParameterType.Name
-                                + ", which cannot cross a command line. Use long, int, double, decimal, bool or string.");
+                                + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
                         }
                     }
 
@@ -132,10 +132,11 @@ namespace AnointedAutomation.Algorithms
         }
 
         /// <summary>
-        /// Tells whether a type can cross a command line: the six types every algorithm may use.
+        /// Tells whether a type can cross a command line: the six scalar types every algorithm may use, plus an
+        /// <c>int[]</c> or <c>out int[]</c> parameter such as the one topological-sort needs.
         /// </summary>
         /// <param name="type">The type to check.</param>
-        /// <returns>True when the type is long, int, double, decimal, bool or string.</returns>
+        /// <returns>True when the type is long, int, double, decimal, bool, string, int[] or a by-reference int[].</returns>
         /// <exception cref="ArgumentNullException"><paramref name="type"/> is null.</exception>
         internal static bool IsSupported(Type type)
         {
@@ -144,12 +145,25 @@ namespace AnointedAutomation.Algorithms
                 throw new ArgumentNullException(nameof(type));
             }
 
-            return type == typeof(long)
-                || type == typeof(int)
-                || type == typeof(double)
-                || type == typeof(decimal)
-                || type == typeof(bool)
-                || type == typeof(string);
+            Type checkType = type;
+            if (checkType.IsByRef)
+            {
+                Type? elementType = checkType.GetElementType();
+                if (elementType == null)
+                {
+                    return false;
+                }
+
+                checkType = elementType;
+            }
+
+            return checkType == typeof(long)
+                || checkType == typeof(int)
+                || checkType == typeof(double)
+                || checkType == typeof(decimal)
+                || checkType == typeof(bool)
+                || checkType == typeof(string)
+                || checkType == typeof(int[]);
         }
 
         /// <summary>
