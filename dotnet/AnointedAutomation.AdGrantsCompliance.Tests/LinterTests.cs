@@ -17,7 +17,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             ComplianceLinter linter = new ComplianceLinter(Options());
             string[] expected =
             {
-                "account-ctr",
+                "ctr.monthly-below-5",
+                "ctr.two-consecutive-months",
                 "quality-score",
                 "single-word-keyword",
                 "geo-targeting",
@@ -48,8 +49,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 Assert.Equal(PolicySources.VerifiedOn, linter.Rules[i].Source.verifiedOn);
             }
 
-            Assert.Equal(FindingConfidence.Unconfirmed, linter.Rules[1].confidence);
-            Assert.Equal(FindingConfidence.Unconfirmed, linter.Rules[5].confidence);
+            Assert.Equal(FindingConfidence.Unconfirmed, linter.Rules[2].confidence);
+            Assert.Equal(FindingConfidence.Unconfirmed, linter.Rules[6].confidence);
         }
 
         /// <summary>A compliant account passes with no findings.</summary>
@@ -65,7 +66,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Empty(report.Findings);
         }
 
-        /// <summary>The committed fixture account fails with five errors and one warning.</summary>
+        /// <summary>The committed fixture account fails with five errors and two warnings.</summary>
         [Fact]
         public void Linter_FixtureAccount_FailsWithTheExpectedCounts()
         {
@@ -73,7 +74,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
 
             Assert.False(report.Passed);
             Assert.Equal(5, report.errorCount);
-            Assert.Equal(1, report.warningCount);
+            Assert.Equal(2, report.warningCount);
             Assert.Equal(0, report.infoCount);
         }
 
@@ -124,7 +125,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 Assert.False(root.GetProperty("passed").GetBoolean());
                 Assert.Equal(5, root.GetProperty("counts").GetProperty("error").GetInt32());
                 JsonElement firstFinding = root.GetProperty("findings")[0];
-                Assert.Equal("account-ctr", firstFinding.GetProperty("ruleId").GetString());
+                Assert.Equal("ctr.monthly-below-5", firstFinding.GetProperty("ruleId").GetString());
                 Assert.Equal(
                     "https://support.google.com/nonprofits/answer/117827",
                     firstFinding.GetProperty("sourceUrl").GetString());

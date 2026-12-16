@@ -9,8 +9,13 @@
           "informationUri": "https://github.com/AnointedAutomation/AnointedAutomation",
           "rules": [
             {
-              "id": "account-ctr",
-              "name": "The account click-through rate is at least 5 percent each month",
+              "id": "ctr.monthly-below-5",
+              "name": "Account CTR at least 5% each month",
+              "helpUri": "https://support.google.com/nonprofits/answer/117827"
+            },
+            {
+              "id": "ctr.two-consecutive-months",
+              "name": "No two consecutive months under 5% CTR",
               "helpUri": "https://support.google.com/nonprofits/answer/117827"
             },
             {
