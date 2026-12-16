@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Immutable;
 using System.Composition;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
@@ -136,16 +137,15 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             }
 
             string trimmed = configured.Trim();
-            foreach (string name in Enum.GetNames(typeof(StringComparison)))
+            string? match = Enum.GetNames(typeof(StringComparison))
+                .FirstOrDefault(name => string.Equals(name, trimmed, StringComparison.OrdinalIgnoreCase));
+            if (string.Equals(match, null, StringComparison.Ordinal))
             {
-                if (string.Equals(name, trimmed, StringComparison.OrdinalIgnoreCase))
-                {
-                    comparison = (StringComparison)Enum.Parse(typeof(StringComparison), name);
-                    return true;
-                }
+                return false;
             }
 
-            return false;
+            comparison = (StringComparison)Enum.Parse(typeof(StringComparison), match);
+            return true;
         }
     }
 }
