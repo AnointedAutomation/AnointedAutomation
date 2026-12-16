@@ -367,16 +367,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             DefaultHttpContext context = new DefaultHttpContext();
             context.Request.Path = exceptionPath;
 
-            // Act - The exception should propagate
-            try
-            {
-                await middleware.Invoke(context);
-            }
-            catch (InvalidOperationException expected)
-            {
-                // The middleware must let the failure through; the assertion proves which exception arrived.
-                Assert.Equal("Test exception", expected.Message);
-            }
+            // Act - The middleware must let the failure through; the assertion proves which exception arrived.
+            InvalidOperationException expected = await Assert.ThrowsAsync<InvalidOperationException>(() => middleware.Invoke(context));
+            Assert.Equal("Test exception", expected.Message);
 
             // Assert - Path should still be tracked before the exception
             Assert.True(EndpointAccessMiddleware.HasBeenHitRecently(exceptionPath), "Path should be tracked even when next throws");

@@ -44,15 +44,11 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public void ExceptionOverload_KeepsTypeMessageAndStack()
         {
-            InvalidOperationException thrown;
-            try
+            Action fail = () =>
             {
                 throw new InvalidOperationException("outer", new ArgumentException("inner detail"));
-            }
-            catch (InvalidOperationException ex)
-            {
-                thrown = ex;
-            }
+            };
+            InvalidOperationException thrown = Assert.Throws<InvalidOperationException>(fail);
 
             LogMessage log = LogMessage.Error("Order 42 capture failed", thrown);
 

@@ -69,16 +69,19 @@ namespace AnointedAutomation.Cryptography.Tests
                 int position = random.Next(0, mutated.Length);
                 mutated[position] ^= (byte)(1 << random.Next(0, 8));
                 long start = Stopwatch.GetTimestamp();
-                try
+                DecryptedEnvelope? result = null;
+                Exception? error = Record.Exception(() => result = MessageEnvelope.Decrypt(mutated, "device-a", signedPrekeyPrivate, _ => null));
+                if (error == null)
                 {
-                    DecryptedEnvelope result = MessageEnvelope.Decrypt(mutated, "device-a", signedPrekeyPrivate, _ => null);
-                    Assert.Equal(content, result.Content);
+                    Assert.NotNull(result);
+                    Assert.Equal(content, result!.Content);
                     decrypted++;
                 }
-                catch (EnvelopeException)
+                else
                 {
                     // A mutated envelope must be rejected: this is the expected outcome, counted so the assertion
                     // below proves every iteration ended in exactly one of the two allowed ways.
+                    Assert.IsType<EnvelopeException>(error);
                     rejected++;
                 }
 

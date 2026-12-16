@@ -264,6 +264,19 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && e.ExceptionType != null);
         }
 
+        /// <summary>Proves a non-JSON body logs one Warning with the JsonException when no log sink is set.</summary>
+        [Fact]
+        public async Task SendOnceAsync_NonJsonBody_LogsWarning()
+        {
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.OK, "not json");
+            await Assert.ThrowsAsync<ShopifyGraphQlException>(() => h.Client().SendAsync(Query(), CancellationToken.None));
+            LogMessage warning = Assert.Single(h.Logger.OfLevel(MessageType.Warning));
+            Assert.Contains("body is not JSON", warning.Message);
+            Assert.NotNull(warning.ExceptionType);
+            Assert.Contains("Json", warning.ExceptionType, StringComparison.Ordinal);
+        }
+
         [Fact]
         public async Task SuccessWithEmptyBody_Fails()
         {
