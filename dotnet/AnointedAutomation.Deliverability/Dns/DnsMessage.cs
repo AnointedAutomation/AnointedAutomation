@@ -14,39 +14,39 @@ namespace AnointedAutomation.Deliverability.Dns
     /// </summary>
     internal static class DnsMessage
     {
-        /// <summary>The A record type (RFC 1035 section 3.2.2).</summary>
-        internal const ushort TypeA = 1;
-
-        /// <summary>The NS record type (RFC 1035 section 3.2.2).</summary>
-        internal const ushort TypeNs = 2;
-
-        /// <summary>The CNAME record type (RFC 1035 section 3.2.2).</summary>
-        internal const ushort TypeCname = 5;
-
-        /// <summary>The PTR record type (RFC 1035 section 3.2.2).</summary>
-        internal const ushort TypePtr = 12;
-
-        /// <summary>The MX record type (RFC 1035 section 3.2.2).</summary>
-        internal const ushort TypeMx = 15;
-
-        /// <summary>The TXT record type (RFC 1035 section 3.2.2).</summary>
-        internal const ushort TypeTxt = 16;
-
-        /// <summary>The AAAA record type (RFC 3596).</summary>
-        internal const ushort TypeAaaa = 28;
-
-        /// <summary>The OPT pseudo record type (RFC 6891).</summary>
-        internal const ushort TypeOpt = 41;
 
         private const ushort ClassInternet = 1;
         private const ushort EdnsUdpPayloadSize = 4096;
         private const int HeaderLength = 12;
-        private const int MaxNameLength = 255;
         private const int MaxLabelLength = 63;
+        private const int MaxNameLength = 255;
         private const int MaxPointerJumps = 64;
-        private const ushort TruncatedFlag = 0x0200;
-        private const ushort ResponseFlag = 0x8000;
         private const ushort RecursionDesiredFlag = 0x0100;
+        private const ushort ResponseFlag = 0x8000;
+        private const ushort TruncatedFlag = 0x0200;
+        /// <summary>The A record type (RFC 1035 section 3.2.2).</summary>
+        internal const ushort TypeA = 1;
+
+        /// <summary>The AAAA record type (RFC 3596).</summary>
+        internal const ushort TypeAaaa = 28;
+
+        /// <summary>The CNAME record type (RFC 1035 section 3.2.2).</summary>
+        internal const ushort TypeCname = 5;
+
+        /// <summary>The MX record type (RFC 1035 section 3.2.2).</summary>
+        internal const ushort TypeMx = 15;
+
+        /// <summary>The NS record type (RFC 1035 section 3.2.2).</summary>
+        internal const ushort TypeNs = 2;
+
+        /// <summary>The OPT pseudo record type (RFC 6891).</summary>
+        internal const ushort TypeOpt = 41;
+
+        /// <summary>The PTR record type (RFC 1035 section 3.2.2).</summary>
+        internal const ushort TypePtr = 12;
+
+        /// <summary>The TXT record type (RFC 1035 section 3.2.2).</summary>
+        internal const ushort TypeTxt = 16;
 
         /// <summary>
         /// Builds a standard query for one name and record type, optionally with an EDNS0 record that advertises a
@@ -245,73 +245,53 @@ namespace AnointedAutomation.Deliverability.Dns
             return new DnsParsed(DnsStatus.Ok, records);
         }
 
-        /// <summary>Reads the data of one answer in its text form for the record type.</summary>
-        private static string ReadRecord(byte[] response, int offset, int dataLength, ushort type)
+        /// <summary>Appends one name as its length-prefixed labels and the root label.</summary>
+        private static void AppendName(List<byte> bytes, string name)
         {
-            if (type == TypeTxt)
+            string trimmed = TrimDot(name);
+            string[] labels = trimmed.Split('.');
+            int totalLength = 1;
+            for (int i = 0; i < labels.Length; i++)
             {
-                // RFC 7208 section 3.3: the character-strings of one record are joined with no separator.
-                List<byte> text = new List<byte>(dataLength);
-                int position = offset;
-                int end = offset + dataLength;
-                while (position < end)
+                string label = labels[i];
+                if (label.Length == 0)
                 {
-                    int length = response[position];
-                    position++;
-                    if (position + length > end)
-                    {
-                        throw new DnsParseException("A TXT character-string is longer than its record.");
-                    }
-
-                    for (int i = 0; i < length; i++)
-                    {
-                        text.Add(response[position + i]);
-                    }
-                    position += length;
+                    throw new ArgumentException("A DNS name must not hold an empty label.", nameof(name));
+                }
+                if (label.Length > MaxLabelLength)
+                {
+                    throw new ArgumentException("A DNS label must be 63 characters or fewer.", nameof(name));
                 }
 
-                return Encoding.UTF8.GetString(text.ToArray());
-            }
-
-            if (type == TypeA)
-            {
-                if (dataLength != 4)
+                totalLength += label.Length + 1;
+                if (totalLength > MaxNameLength)
                 {
-                    throw new DnsParseException("An A record must hold four bytes.");
+                    throw new ArgumentException("A DNS name must be 255 octets or fewer.", nameof(name));
                 }
 
-                byte[] address = new byte[4];
-                Array.Copy(response, offset, address, 0, 4);
-                return new IPAddress(address).ToString();
-            }
-
-            if (type == TypeAaaa)
-            {
-                if (dataLength != 16)
+                bytes.Add((byte)label.Length);
+                byte[] text = Encoding.ASCII.GetBytes(label);
+                for (int c = 0; c < text.Length; c++)
                 {
-                    throw new DnsParseException("An AAAA record must hold sixteen bytes.");
+                    bytes.Add(text[c]);
                 }
-
-                byte[] address = new byte[16];
-                Array.Copy(response, offset, address, 0, 16);
-                return new IPAddress(address).ToString();
             }
 
-            if (type == TypeMx)
-            {
-                if (dataLength < 3)
-                {
-                    throw new DnsParseException("An MX record is too short.");
-                }
+            bytes.Add(0);
+        }
 
-                int preference = ReadUInt16(response, offset);
-                int nameOffset = offset + 2;
-                string host = ReadName(response, ref nameOffset);
-                return preference.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + host;
-            }
+        private static void AppendUInt16(List<byte> bytes, ushort value)
+        {
+            bytes.Add((byte)(value >> 8));
+            bytes.Add((byte)(value & 0xFF));
+        }
 
-            int recordOffset = offset;
-            return ReadName(response, ref recordOffset);
+        private static void AppendUInt32(List<byte> bytes, uint value)
+        {
+            bytes.Add((byte)(value >> 24));
+            bytes.Add((byte)((value >> 16) & 0xFF));
+            bytes.Add((byte)((value >> 8) & 0xFF));
+            bytes.Add((byte)(value & 0xFF));
         }
 
         /// <summary>
@@ -396,39 +376,78 @@ namespace AnointedAutomation.Deliverability.Dns
             return builder.ToString();
         }
 
-        /// <summary>Appends one name as its length-prefixed labels and the root label.</summary>
-        private static void AppendName(List<byte> bytes, string name)
+        /// <summary>Reads the data of one answer in its text form for the record type.</summary>
+        private static string ReadRecord(byte[] response, int offset, int dataLength, ushort type)
         {
-            string trimmed = TrimDot(name);
-            string[] labels = trimmed.Split('.');
-            int totalLength = 1;
-            for (int i = 0; i < labels.Length; i++)
+            if (type == TypeTxt)
             {
-                string label = labels[i];
-                if (label.Length == 0)
+                // RFC 7208 section 3.3: the character-strings of one record are joined with no separator.
+                List<byte> text = new List<byte>(dataLength);
+                int position = offset;
+                int end = offset + dataLength;
+                while (position < end)
                 {
-                    throw new ArgumentException("A DNS name must not hold an empty label.", nameof(name));
-                }
-                if (label.Length > MaxLabelLength)
-                {
-                    throw new ArgumentException("A DNS label must be 63 characters or fewer.", nameof(name));
+                    int length = response[position];
+                    position++;
+                    if (position + length > end)
+                    {
+                        throw new DnsParseException("A TXT character-string is longer than its record.");
+                    }
+
+                    for (int i = 0; i < length; i++)
+                    {
+                        text.Add(response[position + i]);
+                    }
+                    position += length;
                 }
 
-                totalLength += label.Length + 1;
-                if (totalLength > MaxNameLength)
-                {
-                    throw new ArgumentException("A DNS name must be 255 octets or fewer.", nameof(name));
-                }
-
-                bytes.Add((byte)label.Length);
-                byte[] text = Encoding.ASCII.GetBytes(label);
-                for (int c = 0; c < text.Length; c++)
-                {
-                    bytes.Add(text[c]);
-                }
+                return Encoding.UTF8.GetString(text.ToArray());
             }
 
-            bytes.Add(0);
+            if (type == TypeA)
+            {
+                if (dataLength != 4)
+                {
+                    throw new DnsParseException("An A record must hold four bytes.");
+                }
+
+                byte[] address = new byte[4];
+                Array.Copy(response, offset, address, 0, 4);
+                return new IPAddress(address).ToString();
+            }
+
+            if (type == TypeAaaa)
+            {
+                if (dataLength != 16)
+                {
+                    throw new DnsParseException("An AAAA record must hold sixteen bytes.");
+                }
+
+                byte[] address = new byte[16];
+                Array.Copy(response, offset, address, 0, 16);
+                return new IPAddress(address).ToString();
+            }
+
+            if (type == TypeMx)
+            {
+                if (dataLength < 3)
+                {
+                    throw new DnsParseException("An MX record is too short.");
+                }
+
+                int preference = ReadUInt16(response, offset);
+                int nameOffset = offset + 2;
+                string host = ReadName(response, ref nameOffset);
+                return preference.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + host;
+            }
+
+            int recordOffset = offset;
+            return ReadName(response, ref recordOffset);
+        }
+
+        private static ushort ReadUInt16(byte[] data, int offset)
+        {
+            return (ushort)((data[offset] << 8) | data[offset + 1]);
         }
 
         /// <summary>Removes one trailing dot, so an absolute name and a relative one compare equal.</summary>
@@ -440,25 +459,6 @@ namespace AnointedAutomation.Deliverability.Dns
             }
 
             return name;
-        }
-
-        private static void AppendUInt16(List<byte> bytes, ushort value)
-        {
-            bytes.Add((byte)(value >> 8));
-            bytes.Add((byte)(value & 0xFF));
-        }
-
-        private static void AppendUInt32(List<byte> bytes, uint value)
-        {
-            bytes.Add((byte)(value >> 24));
-            bytes.Add((byte)((value >> 16) & 0xFF));
-            bytes.Add((byte)((value >> 8) & 0xFF));
-            bytes.Add((byte)(value & 0xFF));
-        }
-
-        private static ushort ReadUInt16(byte[] data, int offset)
-        {
-            return (ushort)((data[offset] << 8) | data[offset + 1]);
         }
     }
 
@@ -474,11 +474,11 @@ namespace AnointedAutomation.Deliverability.Dns
             Records = records;
         }
 
-        /// <summary>The outcome.</summary>
-        internal DnsStatus Status { get; }
-
         /// <summary>The records of the asked type, empty unless the status is <see cref="DnsStatus.Ok"/>.</summary>
         internal IReadOnlyList<string> Records { get; }
+
+        /// <summary>The outcome.</summary>
+        internal DnsStatus Status { get; }
     }
 
     /// <summary>

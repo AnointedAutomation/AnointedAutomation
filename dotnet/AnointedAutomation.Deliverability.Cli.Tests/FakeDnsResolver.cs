@@ -16,19 +16,10 @@ namespace AnointedAutomation.Deliverability.Cli.Tests
     {
         private readonly Dictionary<string, DnsResult> _answers = new Dictionary<string, DnsResult>(StringComparer.Ordinal);
 
-        /// <summary>Sets the answer for one query type and name.</summary>
-        /// <param name="type">The record type: <c>TXT</c>, <c>A</c>, <c>AAAA</c>, <c>MX</c>, <c>PTR</c> or <c>CNAME</c>.</param>
-        /// <param name="name">The name or address queried, with or without one trailing dot.</param>
-        /// <param name="result">The answer to return.</param>
-        internal void Set(string type, string name, DnsResult result)
-        {
-            _answers[Key(type, name)] = result;
-        }
-
         /// <inheritdoc />
-        public Task<DnsResult> QueryTxtAsync(string name, CancellationToken ct = default)
+        public Task<DnsResult> QueryAaaaAsync(string name, CancellationToken ct = default)
         {
-            return Task.FromResult(Answer("TXT", name));
+            return Task.FromResult(Answer("AAAA", name));
         }
 
         /// <inheritdoc />
@@ -38,9 +29,9 @@ namespace AnointedAutomation.Deliverability.Cli.Tests
         }
 
         /// <inheritdoc />
-        public Task<DnsResult> QueryAaaaAsync(string name, CancellationToken ct = default)
+        public Task<DnsResult> QueryCnameAsync(string name, CancellationToken ct = default)
         {
-            return Task.FromResult(Answer("AAAA", name));
+            return Task.FromResult(Answer("CNAME", name));
         }
 
         /// <inheritdoc />
@@ -56,9 +47,18 @@ namespace AnointedAutomation.Deliverability.Cli.Tests
         }
 
         /// <inheritdoc />
-        public Task<DnsResult> QueryCnameAsync(string name, CancellationToken ct = default)
+        public Task<DnsResult> QueryTxtAsync(string name, CancellationToken ct = default)
         {
-            return Task.FromResult(Answer("CNAME", name));
+            return Task.FromResult(Answer("TXT", name));
+        }
+
+        /// <summary>Sets the answer for one query type and name.</summary>
+        /// <param name="type">The record type: <c>TXT</c>, <c>A</c>, <c>AAAA</c>, <c>MX</c>, <c>PTR</c> or <c>CNAME</c>.</param>
+        /// <param name="name">The name or address queried, with or without one trailing dot.</param>
+        /// <param name="result">The answer to return.</param>
+        internal void Set(string type, string name, DnsResult result)
+        {
+            _answers[Key(type, name)] = result;
         }
 
         private DnsResult Answer(string type, string name)

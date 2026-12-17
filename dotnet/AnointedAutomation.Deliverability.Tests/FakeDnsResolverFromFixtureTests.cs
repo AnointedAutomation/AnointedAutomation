@@ -28,6 +28,20 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.Equal(DnsStatus.NxDomain, result.Status);
         }
 
+        /// <summary>
+        /// Proves every fixture resolver is counted, so a test can tell a fake from a real one. Safe to assert the
+        /// exact delta because no other collection runs during the parity collection.
+        /// </summary>
+        [Fact]
+        public void FromFixture_CountsCreation()
+        {
+            int before = FakeDnsResolver.Created;
+
+            FakeDnsResolver.FromFixture(Parse("{}"));
+
+            Assert.Equal(before + 1, FakeDnsResolver.Created);
+        }
+
         /// <summary>Proves a listed name with no record of the asked type answers NODATA, not NXDOMAIN.</summary>
         [Fact]
         public async Task FromFixture_KnownNameWithoutType_IsNoData()
@@ -51,20 +65,20 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.Empty(result.Records);
         }
 
-        /// <summary>Proves a record type the resolver does not answer is refused, so a fixture typo fails loudly.</summary>
-        [Fact]
-        public void FromFixture_UnknownType_Throws()
-        {
-            JsonElement records = Parse("{\"example.com\":{\"SPF\":[\"v=spf1 -all\"]}}");
-
-            Assert.Throws<ArgumentException>(() => FakeDnsResolver.FromFixture(records));
-        }
-
         /// <summary>Proves a status word the resolver does not know is refused instead of read as an answer.</summary>
         [Fact]
         public void FromFixture_UnknownStatus_Throws()
         {
             JsonElement records = Parse("{\"example.com\":{\"TXT\":\"refused\"}}");
+
+            Assert.Throws<ArgumentException>(() => FakeDnsResolver.FromFixture(records));
+        }
+
+        /// <summary>Proves a record type the resolver does not answer is refused, so a fixture typo fails loudly.</summary>
+        [Fact]
+        public void FromFixture_UnknownType_Throws()
+        {
+            JsonElement records = Parse("{\"example.com\":{\"SPF\":[\"v=spf1 -all\"]}}");
 
             Assert.Throws<ArgumentException>(() => FakeDnsResolver.FromFixture(records));
         }
@@ -83,20 +97,6 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.Equal("three", result.Records[0]);
             Assert.Equal("two", result.Records[1]);
             Assert.Equal("one", result.Records[2]);
-        }
-
-        /// <summary>
-        /// Proves every fixture resolver is counted, so a test can tell a fake from a real one. Safe to assert the
-        /// exact delta because no other collection runs during the parity collection.
-        /// </summary>
-        [Fact]
-        public void FromFixture_CountsCreation()
-        {
-            int before = FakeDnsResolver.Created;
-
-            FakeDnsResolver.FromFixture(Parse("{}"));
-
-            Assert.Equal(before + 1, FakeDnsResolver.Created);
         }
 
         private static FakeDnsResolver FromFixture(string json)

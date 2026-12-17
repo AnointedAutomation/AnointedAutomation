@@ -13,6 +13,60 @@ namespace AnointedAutomation.DataQuality.Tests
     /// </summary>
     public class NormalizerTests
     {
+
+        /// <summary>
+        /// Every constructor rejects its invalid definitions with the documented exception.
+        /// </summary>
+        [Fact]
+        public void Normalizers_InvalidDefinitions_Throw()
+        {
+            Assert.Throws<ArgumentNullException>(() => new NormalizationPlan(null!));
+            Assert.Throws<ArgumentException>(() => new NormalizationPlan(
+                new Dictionary<string, IReadOnlyList<INormalizer>>
+                {
+                    ["name"] = null!,
+                }));
+            Assert.Throws<ArgumentException>(() => new NormalizationPlan(
+                new Dictionary<string, IReadOnlyList<INormalizer>>
+                {
+                    ["name"] = new INormalizer[] { null! },
+                }));
+            Assert.Throws<ArgumentException>(() => new NormalizationPlan(
+                new Dictionary<string, IReadOnlyList<INormalizer>>
+                {
+                    [" "] = new INormalizer[] { new TrimNormalizer() },
+                }));
+            Assert.Throws<ArgumentNullException>(() => new NormalizationPlan(
+                new Dictionary<string, IReadOnlyList<INormalizer>>()).Normalize(null!, "value"));
+            Assert.Throws<ArgumentException>(() => new CaseNormalizer(CaseMode.Unknown));
+        }
+
+        /// <summary>
+        /// The normalizer names and case mode names match their documented values.
+        /// </summary>
+        [Fact]
+        public void Normalizers_NamesMatchContract()
+        {
+            Assert.Equal("trim", new TrimNormalizer().Name);
+            Assert.Equal("whitespace-collapse", new WhitespaceCollapseNormalizer().Name);
+            Assert.Equal("upper", new CaseNormalizer(CaseMode.Upper).Name);
+            Assert.Equal("lower", new CaseNormalizer(CaseMode.Lower).Name);
+        }
+
+        /// <summary>
+        /// A field with no normalizers keeps its value unchanged.
+        /// </summary>
+        [Fact]
+        public void Normalize_FieldWithoutNormalizers_KeepsValue()
+        {
+            NormalizationPlan plan = new NormalizationPlan(
+                new Dictionary<string, IReadOnlyList<INormalizer>>
+                {
+                    ["name"] = new INormalizer[] { new TrimNormalizer() },
+                });
+
+            Assert.Equal("  untouched  ", plan.Normalize("note", "  untouched  "));
+        }
         /// <summary>
         /// A null value stays null through every normalizer and through the plan.
         /// </summary>
@@ -54,60 +108,6 @@ namespace AnointedAutomation.DataQuality.Tests
 
             Assert.Equal("too much space", normalized);
         }
-
-        /// <summary>
-        /// A field with no normalizers keeps its value unchanged.
-        /// </summary>
-        [Fact]
-        public void Normalize_FieldWithoutNormalizers_KeepsValue()
-        {
-            NormalizationPlan plan = new NormalizationPlan(
-                new Dictionary<string, IReadOnlyList<INormalizer>>
-                {
-                    ["name"] = new INormalizer[] { new TrimNormalizer() },
-                });
-
-            Assert.Equal("  untouched  ", plan.Normalize("note", "  untouched  "));
-        }
-
-        /// <summary>
-        /// The normalizer names and case mode names match their documented values.
-        /// </summary>
-        [Fact]
-        public void Normalizers_NamesMatchContract()
-        {
-            Assert.Equal("trim", new TrimNormalizer().Name);
-            Assert.Equal("whitespace-collapse", new WhitespaceCollapseNormalizer().Name);
-            Assert.Equal("upper", new CaseNormalizer(CaseMode.Upper).Name);
-            Assert.Equal("lower", new CaseNormalizer(CaseMode.Lower).Name);
-        }
-
-        /// <summary>
-        /// Every constructor rejects its invalid definitions with the documented exception.
-        /// </summary>
-        [Fact]
-        public void Normalizers_InvalidDefinitions_Throw()
-        {
-            Assert.Throws<ArgumentNullException>(() => new NormalizationPlan(null!));
-            Assert.Throws<ArgumentException>(() => new NormalizationPlan(
-                new Dictionary<string, IReadOnlyList<INormalizer>>
-                {
-                    ["name"] = null!,
-                }));
-            Assert.Throws<ArgumentException>(() => new NormalizationPlan(
-                new Dictionary<string, IReadOnlyList<INormalizer>>
-                {
-                    ["name"] = new INormalizer[] { null! },
-                }));
-            Assert.Throws<ArgumentException>(() => new NormalizationPlan(
-                new Dictionary<string, IReadOnlyList<INormalizer>>
-                {
-                    [" "] = new INormalizer[] { new TrimNormalizer() },
-                }));
-            Assert.Throws<ArgumentNullException>(() => new NormalizationPlan(
-                new Dictionary<string, IReadOnlyList<INormalizer>>()).Normalize(null!, "value"));
-            Assert.Throws<ArgumentException>(() => new CaseNormalizer(CaseMode.Unknown));
-        }
     }
 
     /// <summary>
@@ -115,21 +115,6 @@ namespace AnointedAutomation.DataQuality.Tests
     /// </summary>
     public class FieldCheckTests
     {
-        /// <summary>
-        /// A required check fails null, empty and whitespace with code missing and passes a present value.
-        /// </summary>
-        [Fact]
-        public void RequiredCheck_NullEmptyWhitespaceFail_PresentPasses()
-        {
-            RequiredCheck check = new RequiredCheck("name");
-
-            Assert.Equal("required", check.RuleId);
-            Assert.Equal("name", check.Field);
-            Assert.Equal("missing", check.Check(null));
-            Assert.Equal("missing", check.Check(string.Empty));
-            Assert.Equal("missing", check.Check("   "));
-            Assert.Null(check.Check("Alice"));
-        }
 
         /// <summary>
         /// A decimal range check reports out-of-range for values outside its inclusive bounds and not-a-number
@@ -151,21 +136,6 @@ namespace AnointedAutomation.DataQuality.Tests
         }
 
         /// <summary>
-        /// A regex check reports format-mismatch for non-matching text and passes matching text and null.
-        /// </summary>
-        [Fact]
-        public void RegexCheck_FormatMismatchAndPass()
-        {
-            RegexCheck check = new RegexCheck("email", @"^[^@\s]+@[^@\s]+\.[^@\s]+$");
-
-            Assert.Equal("regex", check.RuleId);
-            Assert.Equal(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", check.Pattern);
-            Assert.Equal("format-mismatch", check.Check("not-an-email"));
-            Assert.Null(check.Check("alice@example.com"));
-            Assert.Null(check.Check(null));
-        }
-
-        /// <summary>
         /// Checks reject invalid definitions at construction with the documented exceptions.
         /// </summary>
         [Fact]
@@ -179,6 +149,36 @@ namespace AnointedAutomation.DataQuality.Tests
             Assert.ThrowsAny<ArgumentException>(() => new RegexCheck("email", "("));
             Assert.Throws<ArgumentOutOfRangeException>(() => new QualityFinding(-1, "field", "rule", "code"));
         }
+
+        /// <summary>
+        /// A regex check reports format-mismatch for non-matching text and passes matching text and null.
+        /// </summary>
+        [Fact]
+        public void RegexCheck_FormatMismatchAndPass()
+        {
+            RegexCheck check = new RegexCheck("email", @"^[^@\s]+@[^@\s]+\.[^@\s]+$");
+
+            Assert.Equal("regex", check.RuleId);
+            Assert.Equal(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", check.Pattern);
+            Assert.Equal("format-mismatch", check.Check("not-an-email"));
+            Assert.Null(check.Check("alice@example.com"));
+            Assert.Null(check.Check(null));
+        }
+        /// <summary>
+        /// A required check fails null, empty and whitespace with code missing and passes a present value.
+        /// </summary>
+        [Fact]
+        public void RequiredCheck_NullEmptyWhitespaceFail_PresentPasses()
+        {
+            RequiredCheck check = new RequiredCheck("name");
+
+            Assert.Equal("required", check.RuleId);
+            Assert.Equal("name", check.Field);
+            Assert.Equal("missing", check.Check(null));
+            Assert.Equal("missing", check.Check(string.Empty));
+            Assert.Equal("missing", check.Check("   "));
+            Assert.Null(check.Check("Alice"));
+        }
     }
 
     /// <summary>
@@ -186,105 +186,6 @@ namespace AnointedAutomation.DataQuality.Tests
     /// </summary>
     public class DataQualityEngineTests
     {
-        /// <summary>
-        /// Trimming then upper-casing one field returns new rows and leaves the input rows untouched.
-        /// </summary>
-        [Fact]
-        public void Normalize_TrimThenUpper_DoesNotMutateInput()
-        {
-            NormalizationPlan plan = new NormalizationPlan(
-                new Dictionary<string, IReadOnlyList<INormalizer>>
-                {
-                    ["code"] = new INormalizer[]
-                    {
-                        new TrimNormalizer(),
-                        new CaseNormalizer(CaseMode.Upper),
-                    },
-                });
-
-            Dictionary<string, string?> inputRow = new Dictionary<string, string?>
-            {
-                ["code"] = "  abc  ",
-                ["note"] = "  keep  ",
-            };
-            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>> { inputRow };
-
-            IReadOnlyList<IReadOnlyDictionary<string, string?>> normalized = DataQualityEngine.Normalize(rows, plan);
-
-            Assert.Equal("ABC", normalized[0]["code"]);
-            Assert.Equal("  keep  ", normalized[0]["note"]);
-            Assert.Equal("  abc  ", inputRow["code"]);
-            Assert.Equal("  keep  ", inputRow["note"]);
-            Assert.NotSame(inputRow, normalized[0]);
-        }
-
-        /// <summary>
-        /// Applying all built-in normalizers twice gives the same normalized rows as applying them once.
-        /// </summary>
-        [Fact]
-        public void Normalize_BuiltInsTwice_SameAsOnce()
-        {
-            NormalizationPlan plan = new NormalizationPlan(
-                new Dictionary<string, IReadOnlyList<INormalizer>>
-                {
-                    ["name"] = new INormalizer[]
-                    {
-                        new TrimNormalizer(),
-                        new CaseNormalizer(CaseMode.Lower),
-                        new WhitespaceCollapseNormalizer(),
-                    },
-                    ["email"] = new INormalizer[]
-                    {
-                        new TrimNormalizer(),
-                        new CaseNormalizer(CaseMode.Lower),
-                        new WhitespaceCollapseNormalizer(),
-                    },
-                });
-            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
-            {
-                new Dictionary<string, string?>
-                {
-                    ["name"] = "  HeLLo   WoRLd  ",
-                    ["email"] = " ALICE@Example.Com ",
-                },
-            };
-
-            IReadOnlyList<IReadOnlyDictionary<string, string?>> once = DataQualityEngine.Normalize(rows, plan);
-            IReadOnlyList<IReadOnlyDictionary<string, string?>> twice = DataQualityEngine.Normalize(once, plan);
-
-            Assert.Equal("hello world", once[0]["name"]);
-            Assert.Equal("alice@example.com", once[0]["email"]);
-            Assert.Equal(once[0]["name"], twice[0]["name"]);
-            Assert.Equal(once[0]["email"], twice[0]["email"]);
-        }
-
-        /// <summary>
-        /// A required check reports row, field, rule id and code in row order, including a missing field treated
-        /// as null.
-        /// </summary>
-        [Fact]
-        public void Check_Required_ReportsRowFieldRule()
-        {
-            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
-            {
-                new Dictionary<string, string?> { ["name"] = "Alice" },
-                new Dictionary<string, string?> { ["name"] = "   " },
-                new Dictionary<string, string?> { ["other"] = "value" },
-            };
-            IFieldCheck[] checks = new IFieldCheck[] { new RequiredCheck("name") };
-
-            IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(rows, checks);
-
-            Assert.Equal(2, findings.Count);
-            Assert.Equal(1, findings[0].Row);
-            Assert.Equal("name", findings[0].Field);
-            Assert.Equal("required", findings[0].RuleId);
-            Assert.Equal("missing", findings[0].Code);
-            Assert.Equal(2, findings[1].Row);
-            Assert.Equal("name", findings[1].Field);
-            Assert.Equal("required", findings[1].RuleId);
-            Assert.Equal("missing", findings[1].Code);
-        }
 
         /// <summary>
         /// A decimal range check reports out-of-range and not-a-number findings and passes in-range and null
@@ -314,32 +215,6 @@ namespace AnointedAutomation.DataQuality.Tests
             Assert.Equal("amount", findings[1].Field);
             Assert.Equal("decimal-range", findings[1].RuleId);
             Assert.Equal("not-a-number", findings[1].Code);
-        }
-
-        /// <summary>
-        /// A regex check reports format-mismatch for a bad value and passes matching and missing values.
-        /// </summary>
-        [Fact]
-        public void Check_Regex_FormatMismatch()
-        {
-            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
-            {
-                new Dictionary<string, string?> { ["email"] = "not-an-email" },
-                new Dictionary<string, string?> { ["email"] = "alice@example.com" },
-                new Dictionary<string, string?> { ["other"] = "value" },
-            };
-            IFieldCheck[] checks = new IFieldCheck[]
-            {
-                new RegexCheck("email", @"^[^@\s]+@[^@\s]+\.[^@\s]+$"),
-            };
-
-            IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(rows, checks);
-
-            Assert.Single(findings);
-            Assert.Equal(0, findings[0].Row);
-            Assert.Equal("email", findings[0].Field);
-            Assert.Equal("regex", findings[0].RuleId);
-            Assert.Equal("format-mismatch", findings[0].Code);
         }
 
         /// <summary>
@@ -381,97 +256,57 @@ namespace AnointedAutomation.DataQuality.Tests
         }
 
         /// <summary>
-        /// Duplicate detection groups rows that share a composite key after normalization and keeps the key
-        /// values in key order.
+        /// A regex check reports format-mismatch for a bad value and passes matching and missing values.
         /// </summary>
         [Fact]
-        public void FindDuplicates_CompositeKey_GroupsAfterNormalization()
-        {
-            NormalizationPlan plan = new NormalizationPlan(
-                new Dictionary<string, IReadOnlyList<INormalizer>>
-                {
-                    ["first_name"] = new INormalizer[] { new TrimNormalizer(), new CaseNormalizer(CaseMode.Lower) },
-                    ["last_name"] = new INormalizer[] { new TrimNormalizer(), new CaseNormalizer(CaseMode.Lower) },
-                });
-            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
-            {
-                new Dictionary<string, string?> { ["first_name"] = " Alice ", ["last_name"] = " Smith " },
-                new Dictionary<string, string?> { ["first_name"] = "alice", ["last_name"] = "SMITH" },
-                new Dictionary<string, string?> { ["first_name"] = "Alice", ["last_name"] = "Jones" },
-            };
-            IReadOnlyList<IReadOnlyDictionary<string, string?>> normalized = DataQualityEngine.Normalize(rows, plan);
-
-            DuplicateReport report = DataQualityEngine.FindDuplicates(
-                normalized,
-                new string[] { "first_name", "last_name" });
-
-            Assert.True(report.HasDuplicates);
-            Assert.Equal(1, report.DuplicateGroupCount);
-            Assert.Equal(3, report.TotalRows);
-            Assert.Equal(2, report.DistinctKeyCount);
-            Assert.Empty(report.BlankKeyRows);
-            Assert.Single(report.Groups);
-            Assert.Equal(2, report.Groups[0].Rows.Count);
-            Assert.Equal(0, report.Groups[0].Rows[0]);
-            Assert.Equal(1, report.Groups[0].Rows[1]);
-            Assert.Equal(2, report.Groups[0].KeyValues.Count);
-            Assert.Equal("alice", report.Groups[0].KeyValues[0]);
-            Assert.Equal("smith", report.Groups[0].KeyValues[1]);
-        }
-
-        /// <summary>
-        /// Rows with any blank key are listed in BlankKeyRows and are not grouped with each other or with keyed
-        /// rows.
-        /// </summary>
-        [Fact]
-        public void FindDuplicates_BlankKey_ListedNotGrouped()
+        public void Check_Regex_FormatMismatch()
         {
             List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
             {
-                new Dictionary<string, string?> { ["email"] = null, ["phone"] = "1" },
-                new Dictionary<string, string?> { ["email"] = string.Empty, ["phone"] = "1" },
-                new Dictionary<string, string?> { ["email"] = "a@example.com", ["phone"] = null },
-                new Dictionary<string, string?> { ["email"] = "a@example.com", ["phone"] = "1" },
-                new Dictionary<string, string?> { ["email"] = "a@example.com", ["phone"] = "1" },
-            };
-
-            DuplicateReport report = DataQualityEngine.FindDuplicates(
-                rows,
-                new string[] { "email", "phone" });
-
-            Assert.Equal(5, report.TotalRows);
-            Assert.Equal(1, report.DistinctKeyCount);
-            Assert.Equal(3, report.BlankKeyRows.Count);
-            Assert.Equal(0, report.BlankKeyRows[0]);
-            Assert.Equal(1, report.BlankKeyRows[1]);
-            Assert.Equal(2, report.BlankKeyRows[2]);
-            Assert.Single(report.Groups);
-            Assert.Equal(2, report.Groups[0].Rows.Count);
-            Assert.Equal(3, report.Groups[0].Rows[0]);
-            Assert.Equal(4, report.Groups[0].Rows[1]);
-        }
-
-        /// <summary>
-        /// Distinct records produce no duplicate groups and the report counts match the input rows and distinct
-        /// keys.
-        /// </summary>
-        [Fact]
-        public void FindDuplicates_DistinctRecords_NoGroupsAndCountsMatch()
-        {
-            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
-            {
+                new Dictionary<string, string?> { ["email"] = "not-an-email" },
                 new Dictionary<string, string?> { ["email"] = "alice@example.com" },
-                new Dictionary<string, string?> { ["email"] = "bob@example.com" },
-                new Dictionary<string, string?> { ["email"] = "carol@example.com" },
+                new Dictionary<string, string?> { ["other"] = "value" },
+            };
+            IFieldCheck[] checks = new IFieldCheck[]
+            {
+                new RegexCheck("email", @"^[^@\s]+@[^@\s]+\.[^@\s]+$"),
             };
 
-            DuplicateReport report = DataQualityEngine.FindDuplicates(rows, new string[] { "email" });
+            IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(rows, checks);
 
-            Assert.False(report.HasDuplicates);
-            Assert.Empty(report.Groups);
-            Assert.Empty(report.BlankKeyRows);
-            Assert.Equal(3, report.TotalRows);
-            Assert.Equal(3, report.DistinctKeyCount);
+            Assert.Single(findings);
+            Assert.Equal(0, findings[0].Row);
+            Assert.Equal("email", findings[0].Field);
+            Assert.Equal("regex", findings[0].RuleId);
+            Assert.Equal("format-mismatch", findings[0].Code);
+        }
+
+        /// <summary>
+        /// A required check reports row, field, rule id and code in row order, including a missing field treated
+        /// as null.
+        /// </summary>
+        [Fact]
+        public void Check_Required_ReportsRowFieldRule()
+        {
+            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
+            {
+                new Dictionary<string, string?> { ["name"] = "Alice" },
+                new Dictionary<string, string?> { ["name"] = "   " },
+                new Dictionary<string, string?> { ["other"] = "value" },
+            };
+            IFieldCheck[] checks = new IFieldCheck[] { new RequiredCheck("name") };
+
+            IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(rows, checks);
+
+            Assert.Equal(2, findings.Count);
+            Assert.Equal(1, findings[0].Row);
+            Assert.Equal("name", findings[0].Field);
+            Assert.Equal("required", findings[0].RuleId);
+            Assert.Equal("missing", findings[0].Code);
+            Assert.Equal(2, findings[1].Row);
+            Assert.Equal("name", findings[1].Field);
+            Assert.Equal("required", findings[1].RuleId);
+            Assert.Equal("missing", findings[1].Code);
         }
 
         /// <summary>
@@ -543,6 +378,171 @@ namespace AnointedAutomation.DataQuality.Tests
                 () => DataQualityEngine.FindDuplicates(
                     new List<IReadOnlyDictionary<string, string?>>(),
                     new string[] { " " }));
+        }
+
+        /// <summary>
+        /// Rows with any blank key are listed in BlankKeyRows and are not grouped with each other or with keyed
+        /// rows.
+        /// </summary>
+        [Fact]
+        public void FindDuplicates_BlankKey_ListedNotGrouped()
+        {
+            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
+            {
+                new Dictionary<string, string?> { ["email"] = null, ["phone"] = "1" },
+                new Dictionary<string, string?> { ["email"] = string.Empty, ["phone"] = "1" },
+                new Dictionary<string, string?> { ["email"] = "a@example.com", ["phone"] = null },
+                new Dictionary<string, string?> { ["email"] = "a@example.com", ["phone"] = "1" },
+                new Dictionary<string, string?> { ["email"] = "a@example.com", ["phone"] = "1" },
+            };
+
+            DuplicateReport report = DataQualityEngine.FindDuplicates(
+                rows,
+                new string[] { "email", "phone" });
+
+            Assert.Equal(5, report.TotalRows);
+            Assert.Equal(1, report.DistinctKeyCount);
+            Assert.Equal(3, report.BlankKeyRows.Count);
+            Assert.Equal(0, report.BlankKeyRows[0]);
+            Assert.Equal(1, report.BlankKeyRows[1]);
+            Assert.Equal(2, report.BlankKeyRows[2]);
+            Assert.Single(report.Groups);
+            Assert.Equal(2, report.Groups[0].Rows.Count);
+            Assert.Equal(3, report.Groups[0].Rows[0]);
+            Assert.Equal(4, report.Groups[0].Rows[1]);
+        }
+
+        /// <summary>
+        /// Duplicate detection groups rows that share a composite key after normalization and keeps the key
+        /// values in key order.
+        /// </summary>
+        [Fact]
+        public void FindDuplicates_CompositeKey_GroupsAfterNormalization()
+        {
+            NormalizationPlan plan = new NormalizationPlan(
+                new Dictionary<string, IReadOnlyList<INormalizer>>
+                {
+                    ["first_name"] = new INormalizer[] { new TrimNormalizer(), new CaseNormalizer(CaseMode.Lower) },
+                    ["last_name"] = new INormalizer[] { new TrimNormalizer(), new CaseNormalizer(CaseMode.Lower) },
+                });
+            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
+            {
+                new Dictionary<string, string?> { ["first_name"] = " Alice ", ["last_name"] = " Smith " },
+                new Dictionary<string, string?> { ["first_name"] = "alice", ["last_name"] = "SMITH" },
+                new Dictionary<string, string?> { ["first_name"] = "Alice", ["last_name"] = "Jones" },
+            };
+            IReadOnlyList<IReadOnlyDictionary<string, string?>> normalized = DataQualityEngine.Normalize(rows, plan);
+
+            DuplicateReport report = DataQualityEngine.FindDuplicates(
+                normalized,
+                new string[] { "first_name", "last_name" });
+
+            Assert.True(report.HasDuplicates);
+            Assert.Equal(1, report.DuplicateGroupCount);
+            Assert.Equal(3, report.TotalRows);
+            Assert.Equal(2, report.DistinctKeyCount);
+            Assert.Empty(report.BlankKeyRows);
+            Assert.Single(report.Groups);
+            Assert.Equal(2, report.Groups[0].Rows.Count);
+            Assert.Equal(0, report.Groups[0].Rows[0]);
+            Assert.Equal(1, report.Groups[0].Rows[1]);
+            Assert.Equal(2, report.Groups[0].KeyValues.Count);
+            Assert.Equal("alice", report.Groups[0].KeyValues[0]);
+            Assert.Equal("smith", report.Groups[0].KeyValues[1]);
+        }
+
+        /// <summary>
+        /// Distinct records produce no duplicate groups and the report counts match the input rows and distinct
+        /// keys.
+        /// </summary>
+        [Fact]
+        public void FindDuplicates_DistinctRecords_NoGroupsAndCountsMatch()
+        {
+            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
+            {
+                new Dictionary<string, string?> { ["email"] = "alice@example.com" },
+                new Dictionary<string, string?> { ["email"] = "bob@example.com" },
+                new Dictionary<string, string?> { ["email"] = "carol@example.com" },
+            };
+
+            DuplicateReport report = DataQualityEngine.FindDuplicates(rows, new string[] { "email" });
+
+            Assert.False(report.HasDuplicates);
+            Assert.Empty(report.Groups);
+            Assert.Empty(report.BlankKeyRows);
+            Assert.Equal(3, report.TotalRows);
+            Assert.Equal(3, report.DistinctKeyCount);
+        }
+
+        /// <summary>
+        /// Applying all built-in normalizers twice gives the same normalized rows as applying them once.
+        /// </summary>
+        [Fact]
+        public void Normalize_BuiltInsTwice_SameAsOnce()
+        {
+            NormalizationPlan plan = new NormalizationPlan(
+                new Dictionary<string, IReadOnlyList<INormalizer>>
+                {
+                    ["name"] = new INormalizer[]
+                    {
+                        new TrimNormalizer(),
+                        new CaseNormalizer(CaseMode.Lower),
+                        new WhitespaceCollapseNormalizer(),
+                    },
+                    ["email"] = new INormalizer[]
+                    {
+                        new TrimNormalizer(),
+                        new CaseNormalizer(CaseMode.Lower),
+                        new WhitespaceCollapseNormalizer(),
+                    },
+                });
+            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
+            {
+                new Dictionary<string, string?>
+                {
+                    ["name"] = "  HeLLo   WoRLd  ",
+                    ["email"] = " ALICE@Example.Com ",
+                },
+            };
+
+            IReadOnlyList<IReadOnlyDictionary<string, string?>> once = DataQualityEngine.Normalize(rows, plan);
+            IReadOnlyList<IReadOnlyDictionary<string, string?>> twice = DataQualityEngine.Normalize(once, plan);
+
+            Assert.Equal("hello world", once[0]["name"]);
+            Assert.Equal("alice@example.com", once[0]["email"]);
+            Assert.Equal(once[0]["name"], twice[0]["name"]);
+            Assert.Equal(once[0]["email"], twice[0]["email"]);
+        }
+        /// <summary>
+        /// Trimming then upper-casing one field returns new rows and leaves the input rows untouched.
+        /// </summary>
+        [Fact]
+        public void Normalize_TrimThenUpper_DoesNotMutateInput()
+        {
+            NormalizationPlan plan = new NormalizationPlan(
+                new Dictionary<string, IReadOnlyList<INormalizer>>
+                {
+                    ["code"] = new INormalizer[]
+                    {
+                        new TrimNormalizer(),
+                        new CaseNormalizer(CaseMode.Upper),
+                    },
+                });
+
+            Dictionary<string, string?> inputRow = new Dictionary<string, string?>
+            {
+                ["code"] = "  abc  ",
+                ["note"] = "  keep  ",
+            };
+            List<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>> { inputRow };
+
+            IReadOnlyList<IReadOnlyDictionary<string, string?>> normalized = DataQualityEngine.Normalize(rows, plan);
+
+            Assert.Equal("ABC", normalized[0]["code"]);
+            Assert.Equal("  keep  ", normalized[0]["note"]);
+            Assert.Equal("  abc  ", inputRow["code"]);
+            Assert.Equal("  keep  ", inputRow["note"]);
+            Assert.NotSame(inputRow, normalized[0]);
         }
 
         /// <summary>

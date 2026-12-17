@@ -23,11 +23,11 @@ namespace AnointedAutomation.Deliverability.Dkim
     /// </summary>
     public static class DkimChecker
     {
-        private const string KeyRecordDocUrl = "https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1";
-        private const string Sha1DocUrl = "https://www.rfc-editor.org/rfc/rfc8301#section-3.1";
-        private const int MaxCnameHops = 8;
-        private const int Ed25519KeyBytes = 32;
         private const int Ed25519KeyBits = 256;
+        private const int Ed25519KeyBytes = 32;
+        private const string KeyRecordDocUrl = "https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1";
+        private const int MaxCnameHops = 8;
+        private const string Sha1DocUrl = "https://www.rfc-editor.org/rfc/rfc8301#section-3.1";
 
         /// <summary>
         /// Generic selector names worth probing when the caller does not know them: <c>default</c>,
@@ -239,6 +239,116 @@ namespace AnointedAutomation.Deliverability.Dkim
             return ParseRecord(selector, answer.Records[0], report);
         }
 
+        /// <summary>Builds a finding with a stable code, a severity and the RFC 6376 key record URL.</summary>
+        /// <param name="code">The stable dotted code.</param>
+        /// <param name="severity">How much it matters.</param>
+        /// <param name="message">The explanation.</param>
+        /// <param name="evidence">The record, name or value it is about.</param>
+        /// <param name="docUrl">The RFC section that explains the rule.</param>
+        /// <returns>The finding.</returns>
+        private static DeliverabilityFinding Finding(string code, DeliverabilitySeverity severity, string message, string evidence, string docUrl)
+        {
+            return new DeliverabilityFinding(code, severity, message, evidence, docUrl);
+        }
+
+        /// <summary>Removes the folding white space RFC 6376 section 3.2 allows between tag characters.</summary>
+        /// <param name="value">The record text.</param>
+        /// <returns>The record without spaces, tabs, carriage returns or line feeds.</returns>
+        private static string FoldWhitespace(string value)
+        {
+            StringBuilder builder = new StringBuilder(value.Length);
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (c != ' ' && c != '\t' && c != '\r' && c != '\n')
+                {
+                    builder.Append(c);
+                }
+            }
+            return builder.ToString();
+        }
+
+        /// <summary>Reads the t= flags and reports whether the testing flag y is set.</summary>
+        /// <param name="tags">The record tags.</param>
+        /// <returns>True when t= contains y.</returns>
+        private static bool HasTestFlag(Dictionary<string, string> tags)
+        {
+            string? flags;
+            if (!tags.TryGetValue("t", out flags) || flags == null)
+            {
+                return false;
+            }
+
+            string[] values = flags.Split(':');
+            for (int i = 0; i < values.Length; i++)
+            {
+                if (string.Equals(values[i], "y", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Checks whether the h= tag names only sha1, the deprecated hash.</summary>
+        /// <param name="algorithms">The h= value, a colon separated list.</param>
+        /// <returns>True when the list is not empty and every entry is sha1.</returns>
+        private static bool IsSha1Only(string algorithms)
+        {
+            string[] values = algorithms.Split(':');
+            bool any = false;
+            for (int i = 0; i < values.Length; i++)
+            {
+                if (values[i].Length == 0)
+                {
+                    continue;
+                }
+                if (!string.Equals(values[i], "sha1", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+                any = true;
+            }
+            return any;
+        }
+
+        /// <summary>Normalizes a DNS name: trimmed, one trailing dot removed, lower case.</summary>
+        /// <param name="name">The name.</param>
+        /// <returns>The normalized name.</returns>
+        private static string NormalizeName(string name)
+        {
+            string trimmed = name.Trim();
+            if (trimmed.EndsWith(".", StringComparison.Ordinal))
+            {
+                trimmed = trimmed.Substring(0, trimmed.Length - 1);
+            }
+            return trimmed.ToLowerInvariant();
+        }
+
+        /// <summary>Normalizes selector names: trimmed, lower case, no duplicates, in the caller's order.</summary>
+        /// <param name="selectors">The selectors to normalize.</param>
+        /// <returns>The normalized selectors.</returns>
+        /// <exception cref="ArgumentException">A selector is null, empty or white space.</exception>
+        private static List<string> NormalizeSelectors(IReadOnlyList<string> selectors)
+        {
+            List<string> normalized = new List<string>(selectors.Count);
+            for (int i = 0; i < selectors.Count; i++)
+            {
+                string selector = selectors[i];
+                if (string.IsNullOrWhiteSpace(selector))
+                {
+                    throw new ArgumentException("A selector must not be empty.", nameof(selectors));
+                }
+
+                string name = selector.Trim().ToLowerInvariant();
+                if (!normalized.Contains(name))
+                {
+                    normalized.Add(name);
+                }
+            }
+            return normalized;
+        }
+
         /// <summary>Parses one DKIM key record and adds the findings it deserves.</summary>
         /// <param name="selector">The selector the record belongs to.</param>
         /// <param name="record">The TXT record.</param>
@@ -411,104 +521,6 @@ namespace AnointedAutomation.Deliverability.Dkim
             return new DkimSelectorResult(selector, true, keyType, bits, false, testMode);
         }
 
-        /// <summary>Reads the t= flags and reports whether the testing flag y is set.</summary>
-        /// <param name="tags">The record tags.</param>
-        /// <returns>True when t= contains y.</returns>
-        private static bool HasTestFlag(Dictionary<string, string> tags)
-        {
-            string? flags;
-            if (!tags.TryGetValue("t", out flags) || flags == null)
-            {
-                return false;
-            }
-
-            string[] values = flags.Split(':');
-            for (int i = 0; i < values.Length; i++)
-            {
-                if (string.Equals(values[i], "y", StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /// <summary>Checks whether the h= tag names only sha1, the deprecated hash.</summary>
-        /// <param name="algorithms">The h= value, a colon separated list.</param>
-        /// <returns>True when the list is not empty and every entry is sha1.</returns>
-        private static bool IsSha1Only(string algorithms)
-        {
-            string[] values = algorithms.Split(':');
-            bool any = false;
-            for (int i = 0; i < values.Length; i++)
-            {
-                if (values[i].Length == 0)
-                {
-                    continue;
-                }
-                if (!string.Equals(values[i], "sha1", StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
-                any = true;
-            }
-            return any;
-        }
-
-        /// <summary>Removes the folding white space RFC 6376 section 3.2 allows between tag characters.</summary>
-        /// <param name="value">The record text.</param>
-        /// <returns>The record without spaces, tabs, carriage returns or line feeds.</returns>
-        private static string FoldWhitespace(string value)
-        {
-            StringBuilder builder = new StringBuilder(value.Length);
-            for (int i = 0; i < value.Length; i++)
-            {
-                char c = value[i];
-                if (c != ' ' && c != '\t' && c != '\r' && c != '\n')
-                {
-                    builder.Append(c);
-                }
-            }
-            return builder.ToString();
-        }
-
-        /// <summary>Normalizes selector names: trimmed, lower case, no duplicates, in the caller's order.</summary>
-        /// <param name="selectors">The selectors to normalize.</param>
-        /// <returns>The normalized selectors.</returns>
-        /// <exception cref="ArgumentException">A selector is null, empty or white space.</exception>
-        private static List<string> NormalizeSelectors(IReadOnlyList<string> selectors)
-        {
-            List<string> normalized = new List<string>(selectors.Count);
-            for (int i = 0; i < selectors.Count; i++)
-            {
-                string selector = selectors[i];
-                if (string.IsNullOrWhiteSpace(selector))
-                {
-                    throw new ArgumentException("A selector must not be empty.", nameof(selectors));
-                }
-
-                string name = selector.Trim().ToLowerInvariant();
-                if (!normalized.Contains(name))
-                {
-                    normalized.Add(name);
-                }
-            }
-            return normalized;
-        }
-
-        /// <summary>Normalizes a DNS name: trimmed, one trailing dot removed, lower case.</summary>
-        /// <param name="name">The name.</param>
-        /// <returns>The normalized name.</returns>
-        private static string NormalizeName(string name)
-        {
-            string trimmed = name.Trim();
-            if (trimmed.EndsWith(".", StringComparison.Ordinal))
-            {
-                trimmed = trimmed.Substring(0, trimmed.Length - 1);
-            }
-            return trimmed.ToLowerInvariant();
-        }
-
         /// <summary>Builds the finding for a key record that RFC 6376 section 3.6.1 does not allow.</summary>
         /// <param name="message">The explanation.</param>
         /// <param name="evidence">The record text.</param>
@@ -516,18 +528,6 @@ namespace AnointedAutomation.Deliverability.Dkim
         private static DeliverabilityFinding Syntax(string message, string evidence)
         {
             return Finding("dkim.syntax", DeliverabilitySeverity.Error, message, evidence, KeyRecordDocUrl);
-        }
-
-        /// <summary>Builds a finding with a stable code, a severity and the RFC 6376 key record URL.</summary>
-        /// <param name="code">The stable dotted code.</param>
-        /// <param name="severity">How much it matters.</param>
-        /// <param name="message">The explanation.</param>
-        /// <param name="evidence">The record, name or value it is about.</param>
-        /// <param name="docUrl">The RFC section that explains the rule.</param>
-        /// <returns>The finding.</returns>
-        private static DeliverabilityFinding Finding(string code, DeliverabilitySeverity severity, string message, string evidence, string docUrl)
-        {
-            return new DeliverabilityFinding(code, severity, message, evidence, docUrl);
         }
     }
 }
