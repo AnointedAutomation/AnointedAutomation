@@ -28,6 +28,61 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A malformed Android manifest is returned empty rather than throwing. A build that is temporarily broken must
+        /// still produce a report that says which declarations are missing.
+        /// </summary>
+        [Fact]
+        public void AndroidManifestDocument_Malformed_IsEmpty()
+        {
+            AndroidManifestDocument document = AndroidManifestDocument.Load("AndroidManifest.xml", "<manifest><application>");
+
+            Assert.Empty(document.Permissions);
+            Assert.Empty(document.Services);
+            Assert.Null(document.TargetSdkVersion);
+        }
+
+        /// <summary>
+        /// An Android manifest is parsed into short permission names, services with their foreground types, metadata
+        /// and the target SDK. Every Google control reads these fields, so losing the namespace prefix or a service
+        /// attribute would turn a real declaration into a false failure.
+        /// </summary>
+        [Fact]
+        public void AndroidManifestDocument_ParsesPermissionsServicesMetadataAndTarget()
+        {
+            string manifest = "<?xml version=\"1.0\"?><manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">"
+                + "<uses-sdk android:targetSdkVersion=\"36\" />"
+                + "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" />"
+                + "<application>"
+                + "<service android:name=\".Sync\" android:foregroundServiceType=\"dataSync\" />"
+                + "<meta-data android:name=\"flag\" android:value=\"true\" />"
+                + "</application></manifest>";
+
+            AndroidManifestDocument document = AndroidManifestDocument.Load("AndroidManifest.xml", manifest);
+
+            Assert.Equal(36, document.TargetSdkVersion);
+            Assert.Equal(new[] { "ACCESS_FINE_LOCATION" }, document.Permissions);
+            Assert.Single(document.Services);
+            Assert.Equal("dataSync", document.Services[0].ForegroundServiceType);
+            Assert.Single(document.MetaData);
+        }
+
+        /// <summary>
+        /// The collector factory refuses a profile that is not a store, naming the argument. An unknown profile has no
+        /// control list, and returning an empty list would produce a clean-looking run that checked nothing.
+        /// </summary>
+        [Fact]
+        public void CollectorFactory_UnknownProfile_Throws()
+        {
+            MobileProjectScan scan = MobileProjectScan.Load(new CollectorContext(Root));
+            StoreDataInventory inventory = StoreDataInventory.Build(scan);
+
+            ArgumentException exception = Assert.Throws<ArgumentException>(
+                () => AppStoreCollectorFactory.Create(AppStoreProfile.Unknown, scan, inventory));
+
+            Assert.Equal("profile", exception.ParamName);
+        }
+
+        /// <summary>
         /// Removes the throwaway checkout.
         /// </summary>
         public void Dispose()
@@ -60,31 +115,14 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// A text file under the checkout is read, while the same content reached by a parent-directory escape or by an
-        /// absolute path outside the root is refused. An audit must only quote files the reviewer can open inside the
-        /// repository it was pointed at.
+        /// A malformed plist and a binary plist are both loaded as empty documents instead of throwing. A broken or
+        /// compiled plist is a finding for the control, never a crash that ends the whole audit.
         /// </summary>
         [Fact]
-        public void TryReadTextFile_ReadsInsideRootAndRefusesOutside()
+        public void PlistDocument_MalformedOrBinary_IsEmpty()
         {
-            File.WriteAllText(Path.Combine(Root, "Inside.txt"), "inside");
-            string outside = Path.Combine(Path.GetTempPath(), "aa-appstore-outside-" + Guid.NewGuid().ToString("N") + ".txt");
-            File.WriteAllText(outside, "outside");
-            try
-            {
-                CollectorContext context = new CollectorContext(Root);
-
-                string text;
-                Assert.True(context.TryReadTextFile("Inside.txt", out text));
-                Assert.Equal("inside", text);
-                Assert.False(context.TryReadTextFile("../" + Path.GetFileName(outside), out text));
-                Assert.Equal(string.Empty, text);
-                Assert.False(context.TryReadTextFile(outside, out text));
-            }
-            finally
-            {
-                File.Delete(outside);
-            }
+            Assert.Empty(PlistDocument.Load("Info.plist", "<plist><dict><key>broken").Keys);
+            Assert.Empty(PlistDocument.Load("Info.plist", "bplist00\u0001\u0002").Keys);
         }
 
         /// <summary>
@@ -113,53 +151,23 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// A malformed plist and a binary plist are both loaded as empty documents instead of throwing. A broken or
-        /// compiled plist is a finding for the control, never a crash that ends the whole audit.
+        /// A project shipping an ad SDK and reading the advertising identifier produces an inventory that detects the
+        /// SDK, marks tracking, lists advertising data in the Apple draft and marks the same data as shared in the
+        /// Google draft. Those three facts drive the label, the Data safety form and the ATT check.
         /// </summary>
         [Fact]
-        public void PlistDocument_MalformedOrBinary_IsEmpty()
+        public void StoreDataInventory_DetectsAdSdkAndTracking()
         {
-            Assert.Empty(PlistDocument.Load("Info.plist", "<plist><dict><key>broken").Keys);
-            Assert.Empty(PlistDocument.Load("Info.plist", "bplist00\u0001\u0002").Keys);
-        }
+            File.WriteAllText(Path.Combine(Root, "build.gradle"), "implementation 'com.google.android.gms:play-services-ads:23.5.0'");
+            File.WriteAllText(Path.Combine(Root, "Ads.swift"), "let id = ASIdentifierManager.shared().advertisingIdentifier");
 
-        /// <summary>
-        /// An Android manifest is parsed into short permission names, services with their foreground types, metadata
-        /// and the target SDK. Every Google control reads these fields, so losing the namespace prefix or a service
-        /// attribute would turn a real declaration into a false failure.
-        /// </summary>
-        [Fact]
-        public void AndroidManifestDocument_ParsesPermissionsServicesMetadataAndTarget()
-        {
-            string manifest = "<?xml version=\"1.0\"?><manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">"
-                + "<uses-sdk android:targetSdkVersion=\"36\" />"
-                + "<uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" />"
-                + "<application>"
-                + "<service android:name=\".Sync\" android:foregroundServiceType=\"dataSync\" />"
-                + "<meta-data android:name=\"flag\" android:value=\"true\" />"
-                + "</application></manifest>";
+            MobileProjectScan scan = MobileProjectScan.Load(new CollectorContext(Root));
+            StoreDataInventory inventory = StoreDataInventory.Build(scan);
 
-            AndroidManifestDocument document = AndroidManifestDocument.Load("AndroidManifest.xml", manifest);
-
-            Assert.Equal(36, document.TargetSdkVersion);
-            Assert.Equal(new[] { "ACCESS_FINE_LOCATION" }, document.Permissions);
-            Assert.Single(document.Services);
-            Assert.Equal("dataSync", document.Services[0].ForegroundServiceType);
-            Assert.Single(document.MetaData);
-        }
-
-        /// <summary>
-        /// A malformed Android manifest is returned empty rather than throwing. A build that is temporarily broken must
-        /// still produce a report that says which declarations are missing.
-        /// </summary>
-        [Fact]
-        public void AndroidManifestDocument_Malformed_IsEmpty()
-        {
-            AndroidManifestDocument document = AndroidManifestDocument.Load("AndroidManifest.xml", "<manifest><application>");
-
-            Assert.Empty(document.Permissions);
-            Assert.Empty(document.Services);
-            Assert.Null(document.TargetSdkVersion);
+            Assert.Contains(inventory.Sdks, sdk => string.Equals(sdk.Id, "admob", StringComparison.Ordinal) && sdk.Advertising);
+            Assert.True(inventory.Tracking);
+            Assert.Contains(inventory.Apple, item => string.Equals(item.Detail, "Advertising Data", StringComparison.Ordinal));
+            Assert.Contains(inventory.GoogleShared, item => string.Equals(item.Detail, "Advertising ID", StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -187,39 +195,31 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// A project shipping an ad SDK and reading the advertising identifier produces an inventory that detects the
-        /// SDK, marks tracking, lists advertising data in the Apple draft and marks the same data as shared in the
-        /// Google draft. Those three facts drive the label, the Data safety form and the ATT check.
+        /// A text file under the checkout is read, while the same content reached by a parent-directory escape or by an
+        /// absolute path outside the root is refused. An audit must only quote files the reviewer can open inside the
+        /// repository it was pointed at.
         /// </summary>
         [Fact]
-        public void StoreDataInventory_DetectsAdSdkAndTracking()
+        public void TryReadTextFile_ReadsInsideRootAndRefusesOutside()
         {
-            File.WriteAllText(Path.Combine(Root, "build.gradle"), "implementation 'com.google.android.gms:play-services-ads:23.5.0'");
-            File.WriteAllText(Path.Combine(Root, "Ads.swift"), "let id = ASIdentifierManager.shared().advertisingIdentifier");
+            File.WriteAllText(Path.Combine(Root, "Inside.txt"), "inside");
+            string outside = Path.Combine(Path.GetTempPath(), "aa-appstore-outside-" + Guid.NewGuid().ToString("N") + ".txt");
+            File.WriteAllText(outside, "outside");
+            try
+            {
+                CollectorContext context = new CollectorContext(Root);
 
-            MobileProjectScan scan = MobileProjectScan.Load(new CollectorContext(Root));
-            StoreDataInventory inventory = StoreDataInventory.Build(scan);
-
-            Assert.Contains(inventory.Sdks, sdk => string.Equals(sdk.Id, "admob", StringComparison.Ordinal) && sdk.Advertising);
-            Assert.True(inventory.Tracking);
-            Assert.Contains(inventory.Apple, item => string.Equals(item.Detail, "Advertising Data", StringComparison.Ordinal));
-            Assert.Contains(inventory.GoogleShared, item => string.Equals(item.Detail, "Advertising ID", StringComparison.Ordinal));
-        }
-
-        /// <summary>
-        /// The collector factory refuses a profile that is not a store, naming the argument. An unknown profile has no
-        /// control list, and returning an empty list would produce a clean-looking run that checked nothing.
-        /// </summary>
-        [Fact]
-        public void CollectorFactory_UnknownProfile_Throws()
-        {
-            MobileProjectScan scan = MobileProjectScan.Load(new CollectorContext(Root));
-            StoreDataInventory inventory = StoreDataInventory.Build(scan);
-
-            ArgumentException exception = Assert.Throws<ArgumentException>(
-                () => AppStoreCollectorFactory.Create(AppStoreProfile.Unknown, scan, inventory));
-
-            Assert.Equal("profile", exception.ParamName);
+                string text;
+                Assert.True(context.TryReadTextFile("Inside.txt", out text));
+                Assert.Equal("inside", text);
+                Assert.False(context.TryReadTextFile("../" + Path.GetFileName(outside), out text));
+                Assert.Equal(string.Empty, text);
+                Assert.False(context.TryReadTextFile(outside, out text));
+            }
+            finally
+            {
+                File.Delete(outside);
+            }
         }
     }
 }

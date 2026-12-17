@@ -20,6 +20,70 @@ namespace AnointedAutomation.Analyzers.Tests
         private static readonly Regex RuleIdPattern = new Regex("^AA\\d{4}$", RegexOptions.CultureInvariant);
 
         /// <summary>
+        /// Proves the csproj Description names the first and the last rule id the assembly defines.
+        /// </summary>
+        [Fact]
+        public void CsprojDescription_RuleRangeMatchesTheDefinedRules()
+        {
+            List<string> ids = DefinedRuleIds();
+            string csproj = ReadPackageFile("AnointedAutomation.Analyzers.csproj.txt");
+
+            Match description = Regex.Match(csproj, "<Description>([^<]*)</Description>", RegexOptions.CultureInvariant);
+            Assert.True(description.Success, "The csproj has no <Description>.");
+            Match range = Regex.Match(description.Groups[1].Value, "\\((AA\\d{4}) to (AA\\d{4})\\)", RegexOptions.CultureInvariant);
+            Assert.True(range.Success, "The csproj Description has no rule range such as (AA0001 to AA0007).");
+            Assert.Equal(ids[0], range.Groups[1].Value);
+            Assert.Equal(ids[ids.Count - 1], range.Groups[2].Value);
+        }
+
+        /// <summary>
+        /// Proves the rule ids are the contiguous run AA0001 up to the highest one, so a range can describe them.
+        /// </summary>
+        [Fact]
+        public void DefinedRuleIds_AreAContiguousRunFromAA0001()
+        {
+            List<string> ids = DefinedRuleIds();
+
+            Assert.NotEmpty(ids);
+            Assert.All(ids, id => Assert.Matches(RuleIdPattern, id));
+            List<string> expected = Enumerable.Range(1, ids.Count).Select(n => "AA" + n.ToString("D4")).ToList();
+            Assert.Equal(expected, ids);
+        }
+
+        /// <summary>
+        /// Proves the README rule table lists exactly the rule ids the assembly defines.
+        /// </summary>
+        [Fact]
+        public void ReadmeRuleTable_ListsExactlyTheDefinedRules()
+        {
+            List<string> ids = DefinedRuleIds();
+            string readme = ReadPackageFile("README.md");
+
+            List<string> listed = Regex.Matches(readme, "^\\| (AA\\d{4}) \\|", RegexOptions.Multiline | RegexOptions.CultureInvariant)
+                .Cast<Match>()
+                .Select(m => m.Groups[1].Value)
+                .ToList();
+            listed.Sort(StringComparer.Ordinal);
+
+            Assert.Equal(ids, listed);
+        }
+
+        /// <summary>
+        /// Proves the README severity setting range ends at the last rule id the assembly defines.
+        /// </summary>
+        [Fact]
+        public void ReadmeSeverityRow_RangeEndsAtTheLastDefinedRule()
+        {
+            List<string> ids = DefinedRuleIds();
+            string readme = ReadPackageFile("README.md");
+
+            Match row = Regex.Match(readme, "dotnet_diagnostic\\.(AA\\d{4})\\.severity` … `(AA\\d{4})\\.severity", RegexOptions.CultureInvariant);
+            Assert.True(row.Success, "The README has no dotnet_diagnostic severity range row.");
+            Assert.Equal(ids[0], row.Groups[1].Value);
+            Assert.Equal(ids[ids.Count - 1], row.Groups[2].Value);
+        }
+
+        /// <summary>
         /// Gets the sorted rule ids the analyzers in the assembly define (the shared AA9000 option error is not a
         /// rule and is left out).
         /// </summary>
@@ -55,70 +119,6 @@ namespace AnointedAutomation.Analyzers.Tests
         private static string ReadPackageFile(string name)
         {
             return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "package-metadata", name));
-        }
-
-        /// <summary>
-        /// Proves the rule ids are the contiguous run AA0001 up to the highest one, so a range can describe them.
-        /// </summary>
-        [Fact]
-        public void DefinedRuleIds_AreAContiguousRunFromAA0001()
-        {
-            List<string> ids = DefinedRuleIds();
-
-            Assert.NotEmpty(ids);
-            Assert.All(ids, id => Assert.Matches(RuleIdPattern, id));
-            List<string> expected = Enumerable.Range(1, ids.Count).Select(n => "AA" + n.ToString("D4")).ToList();
-            Assert.Equal(expected, ids);
-        }
-
-        /// <summary>
-        /// Proves the csproj Description names the first and the last rule id the assembly defines.
-        /// </summary>
-        [Fact]
-        public void CsprojDescription_RuleRangeMatchesTheDefinedRules()
-        {
-            List<string> ids = DefinedRuleIds();
-            string csproj = ReadPackageFile("AnointedAutomation.Analyzers.csproj.txt");
-
-            Match description = Regex.Match(csproj, "<Description>([^<]*)</Description>", RegexOptions.CultureInvariant);
-            Assert.True(description.Success, "The csproj has no <Description>.");
-            Match range = Regex.Match(description.Groups[1].Value, "\\((AA\\d{4}) to (AA\\d{4})\\)", RegexOptions.CultureInvariant);
-            Assert.True(range.Success, "The csproj Description has no rule range such as (AA0001 to AA0007).");
-            Assert.Equal(ids[0], range.Groups[1].Value);
-            Assert.Equal(ids[ids.Count - 1], range.Groups[2].Value);
-        }
-
-        /// <summary>
-        /// Proves the README rule table lists exactly the rule ids the assembly defines.
-        /// </summary>
-        [Fact]
-        public void ReadmeRuleTable_ListsExactlyTheDefinedRules()
-        {
-            List<string> ids = DefinedRuleIds();
-            string readme = ReadPackageFile("README.md");
-
-            List<string> listed = Regex.Matches(readme, "^\\| (AA\\d{4}) \\|", RegexOptions.Multiline | RegexOptions.CultureInvariant)
-                .Cast<Match>()
-                .Select(m => m.Groups[1].Value)
-                .ToList();
-            listed.Sort(StringComparer.Ordinal);
-
-            Assert.Equal(ids, listed);
-        }
-
-        /// <summary>
-        /// Proves the README severity setting range ends at the last rule id the assembly defines.
-        /// </summary>
-        [Fact]
-        public void ReadmeSeverityRow_RangeEndsAtTheLastDefinedRule()
-        {
-            List<string> ids = DefinedRuleIds();
-            string readme = ReadPackageFile("README.md");
-
-            Match row = Regex.Match(readme, "dotnet_diagnostic\\.(AA\\d{4})\\.severity` … `(AA\\d{4})\\.severity", RegexOptions.CultureInvariant);
-            Assert.True(row.Success, "The README has no dotnet_diagnostic severity range row.");
-            Assert.Equal(ids[0], row.Groups[1].Value);
-            Assert.Equal(ids[ids.Count - 1], row.Groups[2].Value);
         }
     }
 }

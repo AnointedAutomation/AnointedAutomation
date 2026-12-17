@@ -40,50 +40,6 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves a catch with an exception type but no variable reports.
-        /// </summary>
-        [Fact]
-        public async Task CatchException_Reports()
-        {
-            string source = @"class C
-{
-    void M()
-    {
-        try
-        {
-        }
-        {|AA0006:catch|} (System.Exception)
-        {
-        }
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
-        }
-
-        /// <summary>
-        /// Proves a catch with a variable reports.
-        /// </summary>
-        [Fact]
-        public async Task CatchWithVariable_Reports()
-        {
-            string source = @"class C
-{
-    void M()
-    {
-        try
-        {
-        }
-        {|AA0006:catch|} (System.IO.IOException ex)
-        {
-        }
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
-        }
-
-        /// <summary>
         /// Proves a comment does not make a block non-empty: trivia is not a statement.
         /// </summary>
         [Fact]
@@ -130,10 +86,10 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves a <c>when</c> filter does not make an empty catch acceptable.
+        /// Proves a catch with an exception type but no variable reports.
         /// </summary>
         [Fact]
-        public async Task CatchWithFilter_Reports()
+        public async Task CatchException_Reports()
         {
             string source = @"class C
 {
@@ -142,55 +98,8 @@ namespace AnointedAutomation.Analyzers.Tests
         try
         {
         }
-        {|AA0006:catch|} (System.Exception ex) when (ex.Message.Length > 0)
+        {|AA0006:catch|} (System.Exception)
         {
-        }
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
-        }
-
-        /// <summary>
-        /// Proves a test project is not exempt: an empty catch in a test still swallows the failure the test exists to
-        /// catch.
-        /// </summary>
-        [Fact]
-        public async Task TestProject_Reports()
-        {
-            string source = @"class C
-{
-    void M()
-    {
-        try
-        {
-        }
-        {|AA0006:catch|}
-        {
-        }
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source, assemblyName: "Company.Tests");
-        }
-
-        /// <summary>
-        /// Proves a catch with one statement is not empty, even when AA0005 reports that same catch for what the
-        /// statement does.
-        /// </summary>
-        [Fact]
-        public async Task CatchWithStatement_NoDiagnostic()
-        {
-            string source = @"class C
-{
-    void M()
-    {
-        try
-        {
-        }
-        catch
-        {
-            return;
         }
     }
 }";
@@ -222,6 +131,102 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
+        /// Proves a <c>when</c> filter does not make an empty catch acceptable.
+        /// </summary>
+        [Fact]
+        public async Task CatchWithFilter_Reports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0006:catch|} (System.Exception ex) when (ex.Message.Length > 0)
+        {
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a catch with one statement is not empty, even when AA0005 reports that same catch for what the
+        /// statement does.
+        /// </summary>
+        [Fact]
+        public async Task CatchWithStatement_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch
+        {
+            return;
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a catch with a variable reports.
+        /// </summary>
+        [Fact]
+        public async Task CatchWithVariable_Reports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0006:catch|} (System.IO.IOException ex)
+        {
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves the shared emptiness decision: with AA0005 and AA0006 both running, an empty catch reports exactly
+        /// one AA0006 and no AA0005, because AA0005 leaves the empty catch to this rule.
+        /// </summary>
+        [Fact]
+        public async Task EmptyCatch_BothAnalyzers_OnlyAA0006()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0006:catch|}
+        {
+        }
+    }
+}";
+
+            BothCatchAnalyzersTest test = new BothCatchAnalyzersTest
+            {
+                TestCode = source
+            };
+
+            await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
+        }
+
+        /// <summary>
         /// Proves generated code is never reported.
         /// </summary>
         [Fact]
@@ -242,54 +247,6 @@ class C
 }";
 
             await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
-        }
-
-        /// <summary>
-        /// Proves a listed exception type is skipped.
-        /// </summary>
-        [Fact]
-        public async Task IgnoredType_NoDiagnostic()
-        {
-            string source = @"class C
-{
-    void M()
-    {
-        try
-        {
-        }
-        catch (System.OperationCanceledException)
-        {
-        }
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(
-                source,
-                settings: "aa0006.ignored_exception_types = System.OperationCanceledException");
-        }
-
-        /// <summary>
-        /// Proves the list is exact: an exception type the option does not name still reports.
-        /// </summary>
-        [Fact]
-        public async Task IgnoredTypeOther_StillReports()
-        {
-            string source = @"class C
-{
-    void M()
-    {
-        try
-        {
-        }
-        {|AA0006:catch|} (System.InvalidOperationException)
-        {
-        }
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(
-                source,
-                settings: "aa0006.ignored_exception_types = System.OperationCanceledException");
         }
 
         /// <summary>
@@ -342,6 +299,64 @@ class C
         }
 
         /// <summary>
+        /// Proves the list is exact: an exception type the option does not name still reports.
+        /// </summary>
+        [Fact]
+        public async Task IgnoredTypeOther_StillReports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0006:catch|} (System.InvalidOperationException)
+        {
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(
+                source,
+                settings: "aa0006.ignored_exception_types = System.OperationCanceledException");
+        }
+
+        /// <summary>
+        /// Proves a listed exception type is skipped.
+        /// </summary>
+        [Fact]
+        public async Task IgnoredType_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch (System.OperationCanceledException)
+        {
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(
+                source,
+                settings: "aa0006.ignored_exception_types = System.OperationCanceledException");
+        }
+
+        /// <summary>
+        /// Proves no code-fix provider in the code-fix assembly lists AA0006: the right handling for a swallowed
+        /// exception is a design choice, not a mechanical rewrite.
+        /// </summary>
+        [Fact]
+        public void NoCodeFixProvider_ForAA0006()
+        {
+            Assert.False(CodeFixProviders.HasProvider(DiagnosticIds.Rule6));
+        }
+
+        /// <summary>
         /// Proves the analyzer advertises the AA9000 descriptor it reports from the compilation-end action, so an
         /// unreadable option can never make the report throw.
         /// </summary>
@@ -354,11 +369,11 @@ class C
         }
 
         /// <summary>
-        /// Proves the shared emptiness decision: with AA0005 and AA0006 both running, an empty catch reports exactly
-        /// one AA0006 and no AA0005, because AA0005 leaves the empty catch to this rule.
+        /// Proves a test project is not exempt: an empty catch in a test still swallows the failure the test exists to
+        /// catch.
         /// </summary>
         [Fact]
-        public async Task EmptyCatch_BothAnalyzers_OnlyAA0006()
+        public async Task TestProject_Reports()
         {
             string source = @"class C
 {
@@ -373,22 +388,7 @@ class C
     }
 }";
 
-            BothCatchAnalyzersTest test = new BothCatchAnalyzersTest
-            {
-                TestCode = source
-            };
-
-            await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
-        }
-
-        /// <summary>
-        /// Proves no code-fix provider in the code-fix assembly lists AA0006: the right handling for a swallowed
-        /// exception is a design choice, not a mechanical rewrite.
-        /// </summary>
-        [Fact]
-        public void NoCodeFixProvider_ForAA0006()
-        {
-            Assert.False(CodeFixProviders.HasProvider(DiagnosticIds.Rule6));
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source, assemblyName: "Company.Tests");
         }
 
         private sealed class BothCatchAnalyzersTest : CSharpAnalyzerTest<EmptyCatchAnalyzer, DefaultVerifier>

@@ -71,34 +71,6 @@ namespace AnointedAutomation.Algorithms.Graphs
             return false;
         }
 
-        private static void ValidateInput(int nodeCount, int[] edgeFrom, int[] edgeTo)
-        {
-            if (nodeCount < 0)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(nodeCount),
-                    "The node count must be zero or more, but it is " + nodeCount + ".");
-            }
-
-            if (edgeFrom == null)
-            {
-                throw new ArgumentNullException(nameof(edgeFrom));
-            }
-
-            if (edgeTo == null)
-            {
-                throw new ArgumentNullException(nameof(edgeTo));
-            }
-
-            if (edgeFrom.Length != edgeTo.Length)
-            {
-                throw new ArgumentException(
-                    "The edge arrays must be the same length, but edgeFrom has " + edgeFrom.Length
-                    + " values and edgeTo has " + edgeTo.Length + " values.",
-                    nameof(edgeTo));
-            }
-        }
-
         private static List<int>[] BuildGraph(int nodeCount, int[] edgeFrom, int[] edgeTo, out int[] indegree)
         {
             List<int>[] outgoing = new List<int>[nodeCount];
@@ -183,14 +155,6 @@ namespace AnointedAutomation.Algorithms.Graphs
                 "No cycle was found among the remaining nodes, but " + nodeCount + " nodes were offered.");
         }
 
-        private static void MarkDeadEnds(List<int> path, bool[] deadEnd)
-        {
-            foreach (int node in path)
-            {
-                deadEnd[node] = true;
-            }
-        }
-
         private static int FirstRemainingTarget(List<int> targets, int[] indegree)
         {
             foreach (int target in targets)
@@ -202,6 +166,42 @@ namespace AnointedAutomation.Algorithms.Graphs
             }
 
             return -1;
+        }
+
+        private static void MarkDeadEnds(List<int> path, bool[] deadEnd)
+        {
+            foreach (int node in path)
+            {
+                deadEnd[node] = true;
+            }
+        }
+
+        private static void ValidateInput(int nodeCount, int[] edgeFrom, int[] edgeTo)
+        {
+            if (nodeCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(nodeCount),
+                    "The node count must be zero or more, but it is " + nodeCount + ".");
+            }
+
+            if (edgeFrom == null)
+            {
+                throw new ArgumentNullException(nameof(edgeFrom));
+            }
+
+            if (edgeTo == null)
+            {
+                throw new ArgumentNullException(nameof(edgeTo));
+            }
+
+            if (edgeFrom.Length != edgeTo.Length)
+            {
+                throw new ArgumentException(
+                    "The edge arrays must be the same length, but edgeFrom has " + edgeFrom.Length
+                    + " values and edgeTo has " + edgeTo.Length + " values.",
+                    nameof(edgeTo));
+            }
         }
     }
 }

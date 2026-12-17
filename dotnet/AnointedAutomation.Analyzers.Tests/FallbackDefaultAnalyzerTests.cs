@@ -19,6 +19,135 @@ namespace AnointedAutomation.Analyzers.Tests
     /// </summary>
     public class FallbackDefaultAnalyzerTests
     {
+
+        /// <summary>
+        /// Proves lazy initialization with <c>??=</c> is allowed when
+        /// <c>aa0004.allow_null_coalescing_assignment = true</c>.
+        /// </summary>
+        [Fact]
+        public async Task AllowCoalesceAssignmentTrue_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    private string? cache;
+
+    string M()
+    {
+        cache ??= Create();
+        return cache;
+    }
+
+    string Create() => """";
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(
+                source,
+                settings: "aa0004.allow_null_coalescing_assignment = true");
+        }
+
+        /// <summary>
+        /// Proves <c>aa0004.allow_delegate_invoke = false</c> reports the event invocation, on the <c>?</c> token.
+        /// </summary>
+        [Fact]
+        public async Task AllowDelegateInvokeFalse_EventInvoke_Reports()
+        {
+            string source = @"using System;
+
+class C
+{
+    public event EventHandler? Changed;
+
+    void M()
+    {
+        Changed{|AA0004:?|}.Invoke(this, EventArgs.Empty);
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(
+                source,
+                settings: "aa0004.allow_delegate_invoke = false");
+        }
+
+        /// <summary>
+        /// Proves a test project still reports with the default <c>aa0004.allow_in_tests = false</c>, so the
+        /// exemption is opt-in.
+        /// </summary>
+        [Fact]
+        public async Task AllowInTestsFalse_TestProject_Reports()
+        {
+            string source = @"class C
+{
+    string M(string? name)
+    {
+        return name {|AA0004:??|} """";
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(source, assemblyName: "Company.Tests");
+        }
+
+        /// <summary>
+        /// Proves a test project is exempt when <c>aa0004.allow_in_tests = true</c>.
+        /// </summary>
+        [Fact]
+        public async Task AllowInTestsTrue_TestProject_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    string M(string? name)
+    {
+        return name ?? """";
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(
+                source,
+                settings: "aa0004.allow_in_tests = true",
+                assemblyName: "Company.Tests");
+        }
+
+        /// <summary>
+        /// Proves <c>x ??= value</c> reports by default, on the <c>??=</c> token.
+        /// </summary>
+        [Fact]
+        public async Task CoalesceAssignment_DefaultOption_Reports()
+        {
+            string source = @"class C
+{
+    private string? value;
+
+    void M()
+    {
+        value {|AA0004:??=|} ""x"";
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves an awaited call with a fallback (<c>await Load() ?? fallback</c>) reports.
+        /// </summary>
+        [Fact]
+        public async Task CoalesceAwait_Reports()
+        {
+            string source = @"using System.Threading.Tasks;
+
+class C
+{
+    async Task<string> M()
+    {
+        return await Load() {|AA0004:??|} ""fallback"";
+    }
+
+    Task<string?> Load()
+    {
+        return Task.FromResult<string?>(null);
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(source);
+        }
         /// <summary>
         /// Proves <c>name ?? ""</c> reports on the <c>??</c> token: an empty string hides the missing value.
         /// </summary>
@@ -30,23 +159,6 @@ namespace AnointedAutomation.Analyzers.Tests
     string M(string? name)
     {
         return name {|AA0004:??|} """";
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(source);
-        }
-
-        /// <summary>
-        /// Proves <c>count ?? 0</c> reports on the <c>??</c> token: zero is a fallback, not a failure.
-        /// </summary>
-        [Fact]
-        public async Task CoalesceZero_Reports()
-        {
-            string source = @"class C
-{
-    int M(int? count)
-    {
-        return count {|AA0004:??|} 0;
     }
 }";
 
@@ -94,23 +206,18 @@ class C
         }
 
         /// <summary>
-        /// Proves an awaited call with a fallback (<c>await Load() ?? fallback</c>) reports.
+        /// Proves <c>x ?? throw ...</c> is compliant: it fails fast instead of substituting a value.
         /// </summary>
         [Fact]
-        public async Task CoalesceAwait_Reports()
+        public async Task CoalesceThrow_NoDiagnostic()
         {
-            string source = @"using System.Threading.Tasks;
+            string source = @"using System;
 
 class C
 {
-    async Task<string> M()
+    string M(string? name)
     {
-        return await Load() {|AA0004:??|} ""fallback"";
-    }
-
-    Task<string?> Load()
-    {
-        return Task.FromResult<string?>(null);
+        return name ?? throw new ArgumentNullException(nameof(name));
     }
 }";
 
@@ -118,16 +225,33 @@ class C
         }
 
         /// <summary>
-        /// Proves a conditional member access (<c>a?.B</c>) reports on its <c>?</c> token.
+        /// Proves <c>count ?? 0</c> reports on the <c>??</c> token: zero is a fallback, not a failure.
         /// </summary>
         [Fact]
-        public async Task ConditionalMember_Reports()
+        public async Task CoalesceZero_Reports()
         {
             string source = @"class C
 {
-    int? M(string? text)
+    int M(int? count)
     {
-        return text{|AA0004:?|}.Length;
+        return count {|AA0004:??|} 0;
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a conditional element access (<c>a?[0]</c>) reports on its <c>?</c> token.
+        /// </summary>
+        [Fact]
+        public async Task ConditionalElement_Reports()
+        {
+            string source = @"class C
+{
+    int? M(int[]? items)
+    {
+        return items{|AA0004:?|}[0];
     }
 }";
 
@@ -153,16 +277,16 @@ class C
         }
 
         /// <summary>
-        /// Proves a conditional element access (<c>a?[0]</c>) reports on its <c>?</c> token.
+        /// Proves a conditional member access (<c>a?.B</c>) reports on its <c>?</c> token.
         /// </summary>
         [Fact]
-        public async Task ConditionalElement_Reports()
+        public async Task ConditionalMember_Reports()
         {
             string source = @"class C
 {
-    int? M(int[]? items)
+    int? M(string? text)
     {
-        return items{|AA0004:?|}[0];
+        return text{|AA0004:?|}.Length;
     }
 }";
 
@@ -193,25 +317,6 @@ class Item
         }
 
         /// <summary>
-        /// Proves <c>x ??= value</c> reports by default, on the <c>??=</c> token.
-        /// </summary>
-        [Fact]
-        public async Task CoalesceAssignment_DefaultOption_Reports()
-        {
-            string source = @"class C
-{
-    private string? value;
-
-    void M()
-    {
-        value {|AA0004:??=|} ""x"";
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(source);
-        }
-
-        /// <summary>
         /// Proves a delegate invocation used as a value (<c>bool? r = f?.Invoke();</c>) reports even with the
         /// delegate option on: the result is consumed, so the call is not the idiom.
         /// </summary>
@@ -226,83 +331,6 @@ class C
     {
         bool? result = f{|AA0004:?|}.Invoke();
         return result;
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(source);
-        }
-
-        /// <summary>
-        /// Proves <c>x ?? throw ...</c> is compliant: it fails fast instead of substituting a value.
-        /// </summary>
-        [Fact]
-        public async Task CoalesceThrow_NoDiagnostic()
-        {
-            string source = @"using System;
-
-class C
-{
-    string M(string? name)
-    {
-        return name ?? throw new ArgumentNullException(nameof(name));
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(source);
-        }
-
-        /// <summary>
-        /// Proves a <c>ThrowIfNull</c> guard call is compliant: the guard is the goal, not a fallback operator. The
-        /// test declares the helper because the test reference assemblies predate
-        /// <c>ArgumentNullException.ThrowIfNull</c>; the analyzer only registers operator operations, so a call is
-        /// never reported whatever assembly defines it.
-        /// </summary>
-        [Fact]
-        public async Task ThrowIfNull_NoDiagnostic()
-        {
-            string source = @"using System;
-
-class C
-{
-    string M(string? name)
-    {
-        Guard.ThrowIfNull(name);
-        return name;
-    }
-}
-
-static class Guard
-{
-    public static void ThrowIfNull(object? value)
-    {
-        if (value == null)
-        {
-            throw new ArgumentNullException(nameof(value));
-        }
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(source);
-        }
-
-        /// <summary>
-        /// Proves an explicit <c>if (x == null) throw ...</c> guard is compliant: the check is the rule's goal.
-        /// </summary>
-        [Fact]
-        public async Task IfNullThrow_NoDiagnostic()
-        {
-            string source = @"using System;
-
-class C
-{
-    string M(string? name)
-    {
-        if (name == null)
-        {
-            throw new ArgumentNullException(nameof(name));
-        }
-
-        return name;
     }
 }";
 
@@ -349,89 +377,27 @@ class C
         }
 
         /// <summary>
-        /// Proves <c>aa0004.allow_delegate_invoke = false</c> reports the event invocation, on the <c>?</c> token.
+        /// Proves an explicit <c>if (x == null) throw ...</c> guard is compliant: the check is the rule's goal.
         /// </summary>
         [Fact]
-        public async Task AllowDelegateInvokeFalse_EventInvoke_Reports()
+        public async Task IfNullThrow_NoDiagnostic()
         {
             string source = @"using System;
 
 class C
 {
-    public event EventHandler? Changed;
-
-    void M()
-    {
-        Changed{|AA0004:?|}.Invoke(this, EventArgs.Empty);
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(
-                source,
-                settings: "aa0004.allow_delegate_invoke = false");
-        }
-
-        /// <summary>
-        /// Proves lazy initialization with <c>??=</c> is allowed when
-        /// <c>aa0004.allow_null_coalescing_assignment = true</c>.
-        /// </summary>
-        [Fact]
-        public async Task AllowCoalesceAssignmentTrue_NoDiagnostic()
-        {
-            string source = @"class C
-{
-    private string? cache;
-
-    string M()
-    {
-        cache ??= Create();
-        return cache;
-    }
-
-    string Create() => """";
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(
-                source,
-                settings: "aa0004.allow_null_coalescing_assignment = true");
-        }
-
-        /// <summary>
-        /// Proves a test project is exempt when <c>aa0004.allow_in_tests = true</c>.
-        /// </summary>
-        [Fact]
-        public async Task AllowInTestsTrue_TestProject_NoDiagnostic()
-        {
-            string source = @"class C
-{
     string M(string? name)
     {
-        return name ?? """";
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(
-                source,
-                settings: "aa0004.allow_in_tests = true",
-                assemblyName: "Company.Tests");
+        if (name == null)
+        {
+            throw new ArgumentNullException(nameof(name));
         }
 
-        /// <summary>
-        /// Proves a test project still reports with the default <c>aa0004.allow_in_tests = false</c>, so the
-        /// exemption is opt-in.
-        /// </summary>
-        [Fact]
-        public async Task AllowInTestsFalse_TestProject_Reports()
-        {
-            string source = @"class C
-{
-    string M(string? name)
-    {
-        return name {|AA0004:??|} """";
+        return name;
     }
 }";
 
-            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(source, assemblyName: "Company.Tests");
+            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(source);
         }
 
         /// <summary>
@@ -482,6 +448,40 @@ class C
                 CodeFixProvider provider = (CodeFixProvider)Activator.CreateInstance(type)!;
                 Assert.DoesNotContain(DiagnosticIds.Rule4, provider.FixableDiagnosticIds);
             }
+        }
+
+        /// <summary>
+        /// Proves a <c>ThrowIfNull</c> guard call is compliant: the guard is the goal, not a fallback operator. The
+        /// test declares the helper because the test reference assemblies predate
+        /// <c>ArgumentNullException.ThrowIfNull</c>; the analyzer only registers operator operations, so a call is
+        /// never reported whatever assembly defines it.
+        /// </summary>
+        [Fact]
+        public async Task ThrowIfNull_NoDiagnostic()
+        {
+            string source = @"using System;
+
+class C
+{
+    string M(string? name)
+    {
+        Guard.ThrowIfNull(name);
+        return name;
+    }
+}
+
+static class Guard
+{
+    public static void ThrowIfNull(object? value)
+    {
+        if (value == null)
+        {
+            throw new ArgumentNullException(nameof(value));
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<FallbackDefaultAnalyzer>(source);
         }
     }
 }

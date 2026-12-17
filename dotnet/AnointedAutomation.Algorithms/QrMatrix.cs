@@ -11,15 +11,15 @@ namespace AnointedAutomation.Algorithms.QrCode
         private readonly bool[,] _dark;
         private readonly bool[,] _function;
 
-        /// <summary>Module count along one side.</summary>
-        public int Size { get; }
-
         internal QrMatrix(int size)
         {
             Size = size;
             _dark = new bool[size, size];
             _function = new bool[size, size];
         }
+
+        /// <summary>Module count along one side.</summary>
+        public int Size { get; }
 
         /// <summary>True if the module at (x, y) is dark.</summary>
         public bool IsDark(int x, int y)

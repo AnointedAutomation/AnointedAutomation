@@ -12,6 +12,19 @@ namespace AnointedAutomation.Compliance.Tests
     /// </summary>
     public class AppStoreDraftTests
     {
+
+        /// <summary>
+        /// The clean iOS fixture generates a draft that says tracking is not used. A draft that always claims tracking
+        /// would push an honest app owner into a false declaration, so the negative case has to be explicit.
+        /// </summary>
+        [Fact]
+        public void ApplePrivacyLabelDraft_CleanFixture_SaysNoTracking()
+        {
+            string text = Audit("apple-clean").ApplePrivacyLabel.ToPasteText();
+
+            Assert.Contains("Tracking: No", text);
+            Assert.DoesNotContain("Advertising Data", text);
+        }
         /// <summary>
         /// The iOS gap fixture generates a paste-ready App Privacy draft. The text must open with the App Store Connect
         /// destination, say tracking is used, and name the advertising data with its purpose and tracking flag. An
@@ -29,6 +42,24 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Contains("Identifiers > Advertising Data", text);
             Assert.Contains("Used for tracking: Yes", text);
             Assert.Contains("Third-party SDKs: ", text);
+        }
+
+        /// <summary>
+        /// A merged draft type keeps one row and combines purposes and flags instead of repeating the same data type
+        /// once per SDK. This is what makes the pasted form match the console, which expects one answer per data type.
+        /// </summary>
+        [Fact]
+        public void DataCategoryDraft_MergedSignals_KeepOneRowPerDataType()
+        {
+            AppStoreReadiness readiness = Audit("android-gaps");
+
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (DataCategoryDraft item in readiness.GoogleDataSafety.DataCollected)
+            {
+                string key = item.Category + " > " + item.Detail;
+                Assert.True(seen.Add(key), "The Data safety draft repeats " + key + ".");
+                Assert.NotEmpty(item.Purposes);
+            }
         }
 
         /// <summary>
@@ -51,19 +82,6 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// The clean iOS fixture generates a draft that says tracking is not used. A draft that always claims tracking
-        /// would push an honest app owner into a false declaration, so the negative case has to be explicit.
-        /// </summary>
-        [Fact]
-        public void ApplePrivacyLabelDraft_CleanFixture_SaysNoTracking()
-        {
-            string text = Audit("apple-clean").ApplePrivacyLabel.ToPasteText();
-
-            Assert.Contains("Tracking: No", text);
-            Assert.DoesNotContain("Advertising Data", text);
-        }
-
-        /// <summary>
         /// A readiness result whose Apple run belongs to another framework is submitted for validation and must be
         /// refused. Mixing a SOC 2 run into an app-store report would file unrelated controls under the store profiles.
         /// </summary>
@@ -76,21 +94,6 @@ namespace AnointedAutomation.Compliance.Tests
             InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => readiness.Validate());
 
             Assert.Equal("The Apple run is not an app-store run.", exception.Message);
-        }
-
-        /// <summary>
-        /// A draft holding a null data type is submitted for validation and must be refused with the index. A null row
-        /// would crash the paste step after the report has already been declared valid.
-        /// </summary>
-        [Fact]
-        public void ReadinessValidate_NullDraftItem_Throws()
-        {
-            AppStoreReadiness readiness = Audit("apple-clean");
-            readiness.ApplePrivacyLabel.DataCollected.Add(NullArgument.Of<DataCategoryDraft>());
-
-            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => readiness.Validate());
-
-            Assert.Contains("null data type", exception.Message);
         }
 
         /// <summary>
@@ -129,21 +132,18 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// A merged draft type keeps one row and combines purposes and flags instead of repeating the same data type
-        /// once per SDK. This is what makes the pasted form match the console, which expects one answer per data type.
+        /// A draft holding a null data type is submitted for validation and must be refused with the index. A null row
+        /// would crash the paste step after the report has already been declared valid.
         /// </summary>
         [Fact]
-        public void DataCategoryDraft_MergedSignals_KeepOneRowPerDataType()
+        public void ReadinessValidate_NullDraftItem_Throws()
         {
-            AppStoreReadiness readiness = Audit("android-gaps");
+            AppStoreReadiness readiness = Audit("apple-clean");
+            readiness.ApplePrivacyLabel.DataCollected.Add(NullArgument.Of<DataCategoryDraft>());
 
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (DataCategoryDraft item in readiness.GoogleDataSafety.DataCollected)
-            {
-                string key = item.Category + " > " + item.Detail;
-                Assert.True(seen.Add(key), "The Data safety draft repeats " + key + ".");
-                Assert.NotEmpty(item.Purposes);
-            }
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => readiness.Validate());
+
+            Assert.Contains("null data type", exception.Message);
         }
 
         /// <summary>
