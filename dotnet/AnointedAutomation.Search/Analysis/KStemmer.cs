@@ -587,132 +587,43 @@ public sealed class KStemmer
   }
 
   private static Dictionary<string, DictEntry> InitializeDictHash() {
-    DictEntry defaultEntry;
-    DictEntry entry;
-
-    Dictionary<string, DictEntry> d = new Dictionary<string, DictEntry>(StringComparer.Ordinal);
-    foreach (string exceptionWord in exceptionWords) {
-      if (!d.ContainsKey(exceptionWord)) {
-        entry = new DictEntry(exceptionWord, true);
-        d[exceptionWord] = entry;
-      } else {
-        throw new InvalidOperationException(
-            "Warning: Entry [" + exceptionWord + "] already in dictionary 1");
-      }
+    Dictionary<string, DictEntry> dictionary = new Dictionary<string, DictEntry>(StringComparer.Ordinal);
+    foreach (string word in exceptionWords) {
+      AddEntry(dictionary, word, new DictEntry(word, true), "1");
+    }
+    foreach (string[] mapping in directConflations) {
+      AddEntry(dictionary, mapping[0], new DictEntry(mapping[1], false), "2");
+    }
+    foreach (string[] mapping in countryNationality) {
+      AddEntry(dictionary, mapping[0], new DictEntry(mapping[1], false), "3");
     }
 
-    foreach (string[] directConflation in directConflations) {
-      if (!d.ContainsKey(directConflation[0])) {
-        entry = new DictEntry(directConflation[1], false);
-        d[directConflation[0]] = entry;
-      } else {
-        throw new InvalidOperationException(
-            "Warning: Entry [" + directConflation[0] + "] already in dictionary 2");
-      }
+    DictEntry defaultEntry = new DictEntry(null, false);
+    AddWords(dictionary, KStemData1.Data, defaultEntry, "4");
+    AddWords(dictionary, KStemData2.Data, defaultEntry, "4");
+    AddWords(dictionary, KStemData3.Data, defaultEntry, "4");
+    AddWords(dictionary, KStemData4.Data, defaultEntry, "4");
+    AddWords(dictionary, KStemData5.Data, defaultEntry, "4");
+    AddWords(dictionary, KStemData6.Data, defaultEntry, "4");
+    AddWords(dictionary, KStemData7.Data, defaultEntry, "4");
+    AddWords(dictionary, KStemData8.Data, defaultEntry, "4");
+    AddWords(dictionary, supplementDict, defaultEntry, "5");
+    AddWords(dictionary, properNouns, defaultEntry, "6");
+    return dictionary;
+  }
+
+  /// <summary>Insert each word in source order using the shared dictionary entry.</summary>
+  private static void AddWords(Dictionary<string, DictEntry> dictionary, string[] words, DictEntry entry, string source) {
+    foreach (string word in words) {
+      AddEntry(dictionary, word, entry, source);
     }
+  }
 
-    foreach (string[] strings in countryNationality) {
-      if (!d.ContainsKey(strings[0])) {
-        entry = new DictEntry(strings[1], false);
-        d[strings[0]] = entry;
-      } else {
-        throw new InvalidOperationException("Warning: Entry [" + strings[0] + "] already in dictionary 3");
-      }
+  /// <summary>Insert one ordinal key or report the first duplicate with its source number.</summary>
+  private static void AddEntry(Dictionary<string, DictEntry> dictionary, string word, DictEntry entry, string source) {
+    if (!dictionary.TryAdd(word, entry)) {
+      throw new InvalidOperationException("Warning: Entry [" + word + "] already in dictionary " + source);
     }
-
-    defaultEntry = new DictEntry(null, false);
-
-    string[] array;
-    array = KStemData1.Data;
-
-    foreach (string s in array) {
-      if (!d.ContainsKey(s)) {
-        d[s] = defaultEntry;
-      } else {
-        throw new InvalidOperationException("Warning: Entry [" + s + "] already in dictionary 4");
-      }
-    }
-
-    array = KStemData2.Data;
-    foreach (string s in array) {
-      if (!d.ContainsKey(s)) {
-        d[s] = defaultEntry;
-      } else {
-        throw new InvalidOperationException("Warning: Entry [" + s + "] already in dictionary 4");
-      }
-    }
-
-    array = KStemData3.Data;
-    foreach (string s in array) {
-      if (!d.ContainsKey(s)) {
-        d[s] = defaultEntry;
-      } else {
-        throw new InvalidOperationException("Warning: Entry [" + s + "] already in dictionary 4");
-      }
-    }
-
-    array = KStemData4.Data;
-    foreach (string s in array) {
-      if (!d.ContainsKey(s)) {
-        d[s] = defaultEntry;
-      } else {
-        throw new InvalidOperationException("Warning: Entry [" + s + "] already in dictionary 4");
-      }
-    }
-
-    array = KStemData5.Data;
-    foreach (string s in array) {
-      if (!d.ContainsKey(s)) {
-        d[s] = defaultEntry;
-      } else {
-        throw new InvalidOperationException("Warning: Entry [" + s + "] already in dictionary 4");
-      }
-    }
-
-    array = KStemData6.Data;
-    foreach (string s in array) {
-      if (!d.ContainsKey(s)) {
-        d[s] = defaultEntry;
-      } else {
-        throw new InvalidOperationException("Warning: Entry [" + s + "] already in dictionary 4");
-      }
-    }
-
-    array = KStemData7.Data;
-    foreach (string s in array) {
-      if (!d.ContainsKey(s)) {
-        d[s] = defaultEntry;
-      } else {
-        throw new InvalidOperationException("Warning: Entry [" + s + "] already in dictionary 4");
-      }
-    }
-
-    array = KStemData8.Data;
-    foreach (string s in array) {
-      if (!d.ContainsKey(s)) {
-        d[s] = defaultEntry;
-      } else {
-        throw new InvalidOperationException("Warning: Entry [" + s + "] already in dictionary 4");
-      }
-    }
-
-    foreach (string s in supplementDict) {
-      if (!d.ContainsKey(s)) {
-        d[s] = defaultEntry;
-      } else {
-        throw new InvalidOperationException("Warning: Entry [" + s + "] already in dictionary 5");
-      }
-    }
-
-    foreach (string properNoun in properNouns) {
-      if (!d.ContainsKey(properNoun)) {
-        d[properNoun] = defaultEntry;
-      } else {
-        throw new InvalidOperationException("Warning: Entry [" + properNoun + "] already in dictionary 6");
-      }
-    }
-
-    return d;
   }
 
   private static bool IsAlpha(char ch) {
