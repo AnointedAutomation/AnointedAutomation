@@ -196,6 +196,55 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal(A11yStatus.Failed, Assert.Single(findings).status);
         }
 
+        /// <summary>Proves an empty value on a button-like input keeps the input unnamed instead of falling to its label.</summary>
+        /// <param name="type">The button-like input type.</param>
+        [Theory]
+        [InlineData("submit")]
+        [InlineData("reset")]
+        [InlineData("button")]
+        public void InputButtonLike_EmptyValue_IsEmptyName(string type)
+        {
+            string html = "<html lang=\"en\"><body><label for=\"x\">Go</label>"
+                + "<input id=\"x\" type=\"" + type + "\" value=\"\"></body></html>";
+            HtmlDocument document = HtmlDocument.Parse(html);
+            HtmlElement? input = document.GetElementById("x");
+            Assert.NotNull(input);
+
+            AccessibleNameResult name = AccessibleName.Compute(document, input);
+
+            Assert.Empty(name.Name);
+        }
+
+        /// <summary>Proves an image input with an empty alt keeps the input unnamed instead of falling to its label.</summary>
+        [Fact]
+        public void InputImage_EmptyAlt_IsEmptyName()
+        {
+            HtmlDocument document = HtmlDocument.Parse(
+                "<html lang=\"en\"><body><label for=\"x\">Go</label>"
+                + "<input id=\"x\" type=\"image\" alt=\"\" src=\"/a.png\"></body></html>");
+            HtmlElement? input = document.GetElementById("x");
+            Assert.NotNull(input);
+
+            AccessibleNameResult name = AccessibleName.Compute(document, input);
+
+            Assert.Empty(name.Name);
+        }
+
+        /// <summary>Proves another input type still takes its name from its label.</summary>
+        [Fact]
+        public void InputText_Label_IsLabelName()
+        {
+            HtmlDocument document = HtmlDocument.Parse(
+                "<html lang=\"en\"><body><label for=\"x\">Go</label>"
+                + "<input id=\"x\" type=\"text\"></body></html>");
+            HtmlElement? input = document.GetElementById("x");
+            Assert.NotNull(input);
+
+            AccessibleNameResult name = AccessibleName.Compute(document, input);
+
+            Assert.Equal("Go", name.Name);
+        }
+
         /// <summary>Proves a name that starts with the visible words passes, so a longer label is allowed.</summary>
         [Fact]
         public void LabelContentNameMismatch_NameHoldsVisibleText_Passes()

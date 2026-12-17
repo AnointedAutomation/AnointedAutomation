@@ -117,6 +117,14 @@ namespace AnointedAutomation.A11yAudit.Rules
             return findings;
         }
 
+        /// <summary>Tells whether a value shape accepts a boolean-style token.</summary>
+        /// <param name="kind">The value shape.</param>
+        /// <returns>True for boolean, tristate and boolean/undefined shapes.</returns>
+        private static bool IsBooleanKind(AriaValueKind kind)
+        {
+            return kind == AriaValueKind.Boolean || kind == AriaValueKind.Tristate || kind == AriaValueKind.BooleanUndefined;
+        }
+
         /// <summary>Tells whether a value is one the boolean, tristate or true/false/undefined attributes allow.</summary>
         /// <param name="kind">The value shape.</param>
         /// <param name="value">The trimmed value.</param>
@@ -180,7 +188,7 @@ namespace AnointedAutomation.A11yAudit.Rules
             return false;
         }
 
-        /// <summary>Tells whether every token of a space-separated list is one the attribute allows.</summary>
+        /// <summary>Tells whether every token in a space-separated list is one the attribute allows.</summary>
         /// <param name="value">The trimmed list.</param>
         /// <param name="name">The attribute name.</param>
         /// <returns>True when at least one token is listed and each one is allowed.</returns>
@@ -220,13 +228,49 @@ namespace AnointedAutomation.A11yAudit.Rules
                 return false;
             }
 
-            if (kind == AriaValueKind.Boolean || kind == AriaValueKind.Tristate || kind == AriaValueKind.BooleanUndefined)
+            return ValidateByKind(kind, name, trimmed, document);
+        }
+
+        /// <summary>Tells whether a value names one element by id on the page.</summary>
+        /// <param name="trimmed">The trimmed id value.</param>
+        /// <param name="document">The page, for id lookup.</param>
+        /// <returns>True when the value is one id and resolves to an element.</returns>
+        private static bool IsValidIdReference(string trimmed, HtmlDocument document)
+        {
+            return trimmed.IndexOf(' ') < 0 && document.GetElementById(trimmed) != null;
+        }
+
+        /// <summary>Tells whether a value is a whole number.</summary>
+        /// <param name="trimmed">The trimmed value.</param>
+        /// <returns>True when the value parses as an invariant integer.</returns>
+        private static bool IsValidInteger(string trimmed)
+        {
+            return int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out _);
+        }
+
+        /// <summary>Tells whether a value is a decimal number.</summary>
+        /// <param name="trimmed">The trimmed value.</param>
+        /// <returns>True when the value parses as an invariant floating-point number.</returns>
+        private static bool IsValidNumber(string trimmed)
+        {
+            return double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+        }
+
+        /// <summary>Checks a non-empty trimmed value against the shape WAI-ARIA 1.2 gives the attribute.</summary>
+        /// <param name="kind">The value shape.</param>
+        /// <param name="name">The attribute name.</param>
+        /// <param name="trimmed">The trimmed value.</param>
+        /// <param name="document">The page, for id lookups.</param>
+        /// <returns>True when the value is valid for the shape.</returns>
+        private static bool ValidateByKind(AriaValueKind kind, string name, string trimmed, HtmlDocument document)
+        {
+            if (IsBooleanKind(kind))
             {
                 return IsBooleanValue(kind, trimmed);
             }
             if (kind == AriaValueKind.IdReference)
             {
-                return trimmed.IndexOf(' ') < 0 && document.GetElementById(trimmed) != null;
+                return IsValidIdReference(trimmed, document);
             }
             if (kind == AriaValueKind.IdReferenceList)
             {
@@ -234,13 +278,11 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
             if (kind == AriaValueKind.Integer)
             {
-                int number;
-                return int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out number);
+                return IsValidInteger(trimmed);
             }
             if (kind == AriaValueKind.Number)
             {
-                double number;
-                return double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out number);
+                return IsValidNumber(trimmed);
             }
             if (kind == AriaValueKind.Token)
             {
@@ -440,6 +482,28 @@ namespace AnointedAutomation.A11yAudit.Rules
             return findings;
         }
 
+        /// <summary>Tells whether the element removes itself from the tab order with a negative tabindex.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>True when tabindex is a negative whole number.</returns>
+        private static bool HasNegativeTabIndex(HtmlElement element)
+        {
+            string? tabindex = element.GetAttribute("tabindex");
+            if (tabindex == null)
+            {
+                return false;
+            }
+            int value;
+            return int.TryParse(tabindex.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value) && value < 0;
+        }
+
+        /// <summary>Tells whether the element carries a tabindex attribute.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>True when tabindex is present.</returns>
+        private static bool HasTabIndex(HtmlElement element)
+        {
+            return element.GetAttribute("tabindex") != null;
+        }
+
         /// <summary>Tells whether the element or an ancestor sets <c>aria-hidden="true"</c>.</summary>
         /// <param name="element">The element to read.</param>
         /// <returns>True when the subtree is hidden from assistive technology.</returns>
@@ -459,47 +523,67 @@ namespace AnointedAutomation.A11yAudit.Rules
             return false;
         }
 
+        /// <summary>Tells whether the element is explicitly disabled.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>True when disabled is present.</returns>
+        private static bool IsExplicitlyDisabled(HtmlElement element)
+        {
+            return element.HasAttribute("disabled");
+        }
+
+        /// <summary>Tells whether the element is a hidden input.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>True for an input whose type is hidden.</returns>
+        private static bool IsHiddenInput(HtmlElement element)
+        {
+            string? type = element.GetAttribute("type");
+            return type != null
+                && string.Equals(element.TagName, "input", StringComparison.Ordinal)
+                && string.Equals(type.Trim(), "hidden", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Tells whether the element's tag is focusable without a tabindex.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>True for native controls, links with href, and summary.</returns>
+        private static bool IsNativelyFocusable(HtmlElement element)
+        {
+            string tag = element.TagName;
+            if (string.Equals(tag, "button", StringComparison.Ordinal)
+                || string.Equals(tag, "input", StringComparison.Ordinal)
+                || string.Equals(tag, "select", StringComparison.Ordinal)
+                || string.Equals(tag, "textarea", StringComparison.Ordinal)
+                || string.Equals(tag, "summary", StringComparison.Ordinal))
+            {
+                return true;
+            }
+            if (string.Equals(tag, "a", StringComparison.Ordinal) || string.Equals(tag, "area", StringComparison.Ordinal))
+            {
+                return element.HasAttribute("href");
+            }
+            return false;
+        }
+
         /// <summary>Tells whether a keyboard can still focus the element.</summary>
         /// <param name="element">The element to read.</param>
         /// <returns>True for a control that is neither disabled nor taken out of the tab order.</returns>
         private static bool IsReachable(HtmlElement element)
         {
-            if (element.HasAttribute("disabled"))
+            if (IsExplicitlyDisabled(element))
             {
                 return false;
             }
 
-            string? tabindex = element.GetAttribute("tabindex");
-            if (tabindex != null)
+            if (HasNegativeTabIndex(element))
             {
-                int value;
-                if (int.TryParse(tabindex.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value) && value < 0)
-                {
-                    return false;
-                }
-            }
-            else
-            {
-                string tag = element.TagName;
-                bool focusable = string.Equals(tag, "button", StringComparison.Ordinal)
-                    || string.Equals(tag, "input", StringComparison.Ordinal)
-                    || string.Equals(tag, "select", StringComparison.Ordinal)
-                    || string.Equals(tag, "textarea", StringComparison.Ordinal)
-                    || string.Equals(tag, "summary", StringComparison.Ordinal);
-                if (string.Equals(tag, "a", StringComparison.Ordinal) || string.Equals(tag, "area", StringComparison.Ordinal))
-                {
-                    focusable = element.HasAttribute("href");
-                }
-                if (!focusable)
-                {
-                    return false;
-                }
+                return false;
             }
 
-            string? hidden = element.GetAttribute("type");
-            if (hidden != null
-                && string.Equals(element.TagName, "input", StringComparison.Ordinal)
-                && string.Equals(hidden.Trim(), "hidden", StringComparison.OrdinalIgnoreCase))
+            if (!HasTabIndex(element) && !IsNativelyFocusable(element))
+            {
+                return false;
+            }
+
+            if (IsHiddenInput(element))
             {
                 return false;
             }
