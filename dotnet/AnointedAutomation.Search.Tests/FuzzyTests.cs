@@ -101,8 +101,7 @@ namespace AnointedAutomation.Search.Tests
             Assert.Equal(LevenshteinDistance.Exact(1), one.BuildPrefixDfa("mas").Eval("mars"));
         }
 
-        [Fact]
-        public void MatchesBruteForceLevenshtein()
+        private static List<string> BuildCandidateWords()
         {
             char[] alphabet = { 'a', 'b', 'c' };
             List<string> words = new List<string> { string.Empty };
@@ -115,6 +114,13 @@ namespace AnointedAutomation.Search.Tests
                 }
                 words.AddRange(next);
             }
+            return words;
+        }
+
+        [Fact]
+        public void MatchesBruteForceLevenshtein()
+        {
+            List<string> words = BuildCandidateWords();
             Random random = new Random(42);
             for (int max = 0; max <= 2; max++)
             {
