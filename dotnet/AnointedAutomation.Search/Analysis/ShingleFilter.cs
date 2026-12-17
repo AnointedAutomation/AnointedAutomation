@@ -17,9 +17,9 @@ namespace AnointedAutomation.Search.Analysis
     {
         /// <summary>Lucene's ShingleFilter.DEFAULT_TOKEN_SEPARATOR.</summary>
         public const string DefaultSeparator = " ";
+        private readonly int _maxShingleSize;
 
         private readonly int _minShingleSize;
-        private readonly int _maxShingleSize;
         private readonly bool _outputUnigrams;
         private readonly string _separator;
 

@@ -52,29 +52,6 @@ namespace AnointedAutomation.Search.Fuzzy
     {
         public readonly List<NfaState> States = new List<NfaState>();
 
-        public void Clear() => States.Clear();
-
-        /// <summary>Shifts offsets so the smallest is 0; returns the shift.</summary>
-        public int Normalize()
-        {
-            int min = 0;
-            if (States.Count > 0)
-            {
-                min = int.MaxValue;
-                foreach (NfaState s in States)
-                {
-                    if (s.Offset < min) { min = s.Offset; }
-                }
-            }
-            for (int i = 0; i < States.Count; i++)
-            {
-                NfaState s = States[i];
-                States[i] = new NfaState(s.Offset - min, s.Distance, s.InTranspose);
-            }
-            States.Sort();
-            return min;
-        }
-
         public void AddState(NfaState newState)
         {
             foreach (NfaState s in States)
@@ -101,6 +78,8 @@ namespace AnointedAutomation.Search.Fuzzy
             States.Add(newState);
         }
 
+        public void Clear() => States.Clear();
+
         public MultiState Clone()
         {
             MultiState copy = new MultiState();
@@ -117,6 +96,27 @@ namespace AnointedAutomation.Search.Fuzzy
                 sb.Append(s.Offset).Append(',').Append(s.Distance).Append(s.InTranspose ? 't' : 'f').Append(';');
             }
             return sb.ToString();
+        }
+
+        /// <summary>Shifts offsets so the smallest is 0; returns the shift.</summary>
+        public int Normalize()
+        {
+            int min = 0;
+            if (States.Count > 0)
+            {
+                min = int.MaxValue;
+                foreach (NfaState s in States)
+                {
+                    if (s.Offset < min) { min = s.Offset; }
+                }
+            }
+            for (int i = 0; i < States.Count; i++)
+            {
+                NfaState s = States[i];
+                States[i] = new NfaState(s.Offset - min, s.Distance, s.InTranspose);
+            }
+            States.Sort();
+            return min;
         }
     }
 

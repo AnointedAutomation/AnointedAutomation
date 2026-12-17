@@ -21,29 +21,29 @@ namespace AnointedAutomation.SEO.Audit
             BlockedReason = blockedReason;
         }
 
-        /// <summary>The HTTP status code, or null when the request failed or was refused.</summary>
-        internal int? StatusCode { get; }
+        /// <summary>Why the host guard refused the target, or null when the target was allowed.</summary>
+        internal string? BlockedReason { get; }
 
-        /// <summary>The absolute target of a <c>3xx</c> answer, or null when the answer was not a redirect.</summary>
-        internal string? Location { get; }
+        /// <summary>The body, read only up to the byte cap and only for a <c>200</c> answer; null otherwise.</summary>
+        internal string? Body { get; }
 
         /// <summary>The response content type, when there was one.</summary>
         internal string? ContentType { get; }
 
-        /// <summary>The body, read only up to the byte cap and only for a <c>200</c> answer; null otherwise.</summary>
-        internal string? Body { get; }
+        /// <summary>Why the request failed (transport, timeout or read), or null when it was answered.</summary>
+        internal string? Failure { get; }
+
+        /// <summary>The absolute target of a <c>3xx</c> answer, or null when the answer was not a redirect.</summary>
+        internal string? Location { get; }
+
+        /// <summary>The HTTP status code, or null when the request failed or was refused.</summary>
+        internal int? StatusCode { get; }
 
         /// <summary>The <c>Vary</c> header, when there was one.</summary>
         internal string? Vary { get; }
 
         /// <summary>The <c>X-Robots-Tag</c> header, when there was one.</summary>
         internal string? XRobotsTag { get; }
-
-        /// <summary>Why the request failed (transport, timeout or read), or null when it was answered.</summary>
-        internal string? Failure { get; }
-
-        /// <summary>Why the host guard refused the target, or null when the target was allowed.</summary>
-        internal string? BlockedReason { get; }
 
         /// <summary>Creates an answered single-hop answer.</summary>
         /// <param name="statusCode">The HTTP status code.</param>
@@ -58,20 +58,20 @@ namespace AnointedAutomation.SEO.Audit
             return new SingleHopAnswer(statusCode, location, contentType, body, vary, xRobotsTag, null, null);
         }
 
-        /// <summary>Creates an answer for a request that failed.</summary>
-        /// <param name="failure">The transport, timeout or read failure.</param>
-        /// <returns>The answer.</returns>
-        internal static SingleHopAnswer Failed(string failure)
-        {
-            return new SingleHopAnswer(null, null, null, null, null, null, failure, null);
-        }
-
         /// <summary>Creates an answer for a target the host guard refused, so it was never requested.</summary>
         /// <param name="reason">The guard's reason.</param>
         /// <returns>The answer.</returns>
         internal static SingleHopAnswer Blocked(string reason)
         {
             return new SingleHopAnswer(null, null, null, null, null, null, null, reason);
+        }
+
+        /// <summary>Creates an answer for a request that failed.</summary>
+        /// <param name="failure">The transport, timeout or read failure.</param>
+        /// <returns>The answer.</returns>
+        internal static SingleHopAnswer Failed(string failure)
+        {
+            return new SingleHopAnswer(null, null, null, null, null, null, failure, null);
         }
     }
 
@@ -89,14 +89,22 @@ namespace AnointedAutomation.SEO.Audit
             BlockedReason = blockedReason;
         }
 
+        /// <summary>Why the host guard refused the child sitemap, or null when it was allowed.</summary>
+        internal string? BlockedReason { get; }
+
         /// <summary>The child sitemap body, or null when it could not be read.</summary>
         internal string? Body { get; }
 
         /// <summary>Why the body could not be read, or null when it was.</summary>
         internal string? Failure { get; }
 
-        /// <summary>Why the host guard refused the child sitemap, or null when it was allowed.</summary>
-        internal string? BlockedReason { get; }
+        /// <summary>Creates an answer for a child sitemap the host guard refused, so it was never requested.</summary>
+        /// <param name="reason">The guard's reason.</param>
+        /// <returns>The answer.</returns>
+        internal static ChildSitemapAnswer Blocked(string reason)
+        {
+            return new ChildSitemapAnswer(null, null, reason);
+        }
 
         /// <summary>Creates an answer for a child sitemap that was read.</summary>
         /// <param name="body">The child sitemap body.</param>
@@ -112,14 +120,6 @@ namespace AnointedAutomation.SEO.Audit
         internal static ChildSitemapAnswer Unreadable(string failure)
         {
             return new ChildSitemapAnswer(null, failure, null);
-        }
-
-        /// <summary>Creates an answer for a child sitemap the host guard refused, so it was never requested.</summary>
-        /// <param name="reason">The guard's reason.</param>
-        /// <returns>The answer.</returns>
-        internal static ChildSitemapAnswer Blocked(string reason)
-        {
-            return new ChildSitemapAnswer(null, null, reason);
         }
     }
 }

@@ -393,31 +393,58 @@ namespace AnointedAutomation.SSO.Tests
 
     public class AnointedSessionStatusCookieEventsTests
     {
-        /// <summary>A session status stub that returns one fixed answer.</summary>
-        private sealed class StubStatus : IAnointedSessionStatus
+
+        [Fact]
+        public async Task Active_Keeps()
         {
-            private readonly AnointedSessionCheck _answer;
+            Tuple<CookieValidatePrincipalContext, StubStatus, RecordingAuthenticationService> run = await RunAsync(AnointedSessionCheck.Active("active"), new Claim("sub", "u1"));
+            Assert.NotNull(run.Item1.Principal);
+            Assert.Empty(run.Item3.SignedOut);
+        }
 
-            /// <summary>Creates the stub.</summary>
-            /// <param name="answer">The answer to give.</param>
-            public StubStatus(AnointedSessionCheck answer)
-            {
-                _answer = answer;
-            }
+        [Fact]
+        public async Task Ended_RejectsAndSignsOut()
+        {
+            Tuple<CookieValidatePrincipalContext, StubStatus, RecordingAuthenticationService> run = await RunAsync(AnointedSessionCheck.Ended("account_banned"), new Claim("sub", "u1"));
+            Assert.Null(run.Item1.Principal);
+            Assert.Equal(new[] { "u1|True" }, run.Item2.Calls.ToArray());
+            Assert.Equal(new[] { CookieAuthenticationDefaults.AuthenticationScheme }, run.Item3.SignedOut.ToArray());
+        }
 
-            /// <summary>Every (userId, grant) asked.</summary>
-            public List<string> Calls { get; } = new List<string>();
+        [Fact]
+        public async Task NoSub_NotChecked()
+        {
+            Tuple<CookieValidatePrincipalContext, StubStatus, RecordingAuthenticationService> run = await RunAsync(AnointedSessionCheck.Ended("account_gone"), new Claim("email", "a@b.c"));
+            Assert.NotNull(run.Item1.Principal);
+            Assert.Empty(run.Item2.Calls);
+        }
 
-            /// <summary>Records the call and answers.</summary>
-            /// <param name="userId">The user id.</param>
-            /// <param name="grant">The grant flag.</param>
-            /// <param name="cancellationToken">Unused.</param>
-            /// <returns>The fixed answer.</returns>
-            public Task<AnointedSessionCheck> CheckAsync(string userId, bool grant, CancellationToken cancellationToken)
-            {
-                Calls.Add(userId + "|" + grant.ToString(CultureInfo.InvariantCulture));
-                return Task.FromResult(_answer);
-            }
+        [Fact]
+        public async Task Unknown_KeepsFailOpen()
+        {
+            Tuple<CookieValidatePrincipalContext, StubStatus, RecordingAuthenticationService> run = await RunAsync(AnointedSessionCheck.Unknown("timeout"), new Claim("sub", "u1"));
+            Assert.NotNull(run.Item1.Principal);
+            Assert.Empty(run.Item3.SignedOut);
+        }
+
+        /// <summary>Runs the hook against a principal with the given claims.</summary>
+        /// <param name="answer">What the session status says.</param>
+        /// <param name="claims">The cookie principal's claims.</param>
+        /// <returns>The context, the stub and the auth service.</returns>
+        private static async Task<Tuple<CookieValidatePrincipalContext, StubStatus, RecordingAuthenticationService>> RunAsync(AnointedSessionCheck answer, params Claim[] claims)
+        {
+            StubStatus status = new StubStatus(answer);
+            RecordingAuthenticationService auth = new RecordingAuthenticationService();
+            ServiceCollection services = new ServiceCollection();
+            services.AddSingleton<IAnointedSessionStatus>(status);
+            services.AddSingleton<IAuthenticationService>(auth);
+            DefaultHttpContext http = new DefaultHttpContext { RequestServices = services.BuildServiceProvider() };
+            ClaimsPrincipal principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "cookie"));
+            AuthenticationScheme scheme = new AuthenticationScheme(CookieAuthenticationDefaults.AuthenticationScheme, null, typeof(CookieAuthenticationHandler));
+            AuthenticationTicket ticket = new AuthenticationTicket(principal, CookieAuthenticationDefaults.AuthenticationScheme);
+            CookieValidatePrincipalContext context = new CookieValidatePrincipalContext(http, scheme, new CookieAuthenticationOptions(), ticket);
+            await AnointedSessionStatusCookieEvents.ValidatePrincipalAsync(context, true);
+            return Tuple.Create(context, status, auth);
         }
 
         /// <summary>An authentication service that records sign-outs.</summary>
@@ -477,58 +504,31 @@ namespace AnointedAutomation.SSO.Tests
                 return Task.CompletedTask;
             }
         }
-
-        /// <summary>Runs the hook against a principal with the given claims.</summary>
-        /// <param name="answer">What the session status says.</param>
-        /// <param name="claims">The cookie principal's claims.</param>
-        /// <returns>The context, the stub and the auth service.</returns>
-        private static async Task<Tuple<CookieValidatePrincipalContext, StubStatus, RecordingAuthenticationService>> RunAsync(AnointedSessionCheck answer, params Claim[] claims)
+        /// <summary>A session status stub that returns one fixed answer.</summary>
+        private sealed class StubStatus : IAnointedSessionStatus
         {
-            StubStatus status = new StubStatus(answer);
-            RecordingAuthenticationService auth = new RecordingAuthenticationService();
-            ServiceCollection services = new ServiceCollection();
-            services.AddSingleton<IAnointedSessionStatus>(status);
-            services.AddSingleton<IAuthenticationService>(auth);
-            DefaultHttpContext http = new DefaultHttpContext { RequestServices = services.BuildServiceProvider() };
-            ClaimsPrincipal principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "cookie"));
-            AuthenticationScheme scheme = new AuthenticationScheme(CookieAuthenticationDefaults.AuthenticationScheme, null, typeof(CookieAuthenticationHandler));
-            AuthenticationTicket ticket = new AuthenticationTicket(principal, CookieAuthenticationDefaults.AuthenticationScheme);
-            CookieValidatePrincipalContext context = new CookieValidatePrincipalContext(http, scheme, new CookieAuthenticationOptions(), ticket);
-            await AnointedSessionStatusCookieEvents.ValidatePrincipalAsync(context, true);
-            return Tuple.Create(context, status, auth);
-        }
+            private readonly AnointedSessionCheck _answer;
 
-        [Fact]
-        public async Task Ended_RejectsAndSignsOut()
-        {
-            Tuple<CookieValidatePrincipalContext, StubStatus, RecordingAuthenticationService> run = await RunAsync(AnointedSessionCheck.Ended("account_banned"), new Claim("sub", "u1"));
-            Assert.Null(run.Item1.Principal);
-            Assert.Equal(new[] { "u1|True" }, run.Item2.Calls.ToArray());
-            Assert.Equal(new[] { CookieAuthenticationDefaults.AuthenticationScheme }, run.Item3.SignedOut.ToArray());
-        }
+            /// <summary>Creates the stub.</summary>
+            /// <param name="answer">The answer to give.</param>
+            public StubStatus(AnointedSessionCheck answer)
+            {
+                _answer = answer;
+            }
 
-        [Fact]
-        public async Task Active_Keeps()
-        {
-            Tuple<CookieValidatePrincipalContext, StubStatus, RecordingAuthenticationService> run = await RunAsync(AnointedSessionCheck.Active("active"), new Claim("sub", "u1"));
-            Assert.NotNull(run.Item1.Principal);
-            Assert.Empty(run.Item3.SignedOut);
-        }
+            /// <summary>Every (userId, grant) asked.</summary>
+            public List<string> Calls { get; } = new List<string>();
 
-        [Fact]
-        public async Task Unknown_KeepsFailOpen()
-        {
-            Tuple<CookieValidatePrincipalContext, StubStatus, RecordingAuthenticationService> run = await RunAsync(AnointedSessionCheck.Unknown("timeout"), new Claim("sub", "u1"));
-            Assert.NotNull(run.Item1.Principal);
-            Assert.Empty(run.Item3.SignedOut);
-        }
-
-        [Fact]
-        public async Task NoSub_NotChecked()
-        {
-            Tuple<CookieValidatePrincipalContext, StubStatus, RecordingAuthenticationService> run = await RunAsync(AnointedSessionCheck.Ended("account_gone"), new Claim("email", "a@b.c"));
-            Assert.NotNull(run.Item1.Principal);
-            Assert.Empty(run.Item2.Calls);
+            /// <summary>Records the call and answers.</summary>
+            /// <param name="userId">The user id.</param>
+            /// <param name="grant">The grant flag.</param>
+            /// <param name="cancellationToken">Unused.</param>
+            /// <returns>The fixed answer.</returns>
+            public Task<AnointedSessionCheck> CheckAsync(string userId, bool grant, CancellationToken cancellationToken)
+            {
+                Calls.Add(userId + "|" + grant.ToString(CultureInfo.InvariantCulture));
+                return Task.FromResult(_answer);
+            }
         }
     }
 }

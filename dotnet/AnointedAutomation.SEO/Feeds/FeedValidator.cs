@@ -25,6 +25,15 @@ namespace AnointedAutomation.SEO.Feeds
     /// </summary>
     public static class FeedValidator
     {
+
+        /// <summary>True when the catalog validates with no errors.</summary>
+        /// <param name="products">The variants to check.</param>
+        /// <param name="target">The target whose required fields to check; the default checks the strict union.</param>
+        /// <returns>True when no finding has <see cref="SeoSeverity.Error"/>.</returns>
+        public static bool IsPublishable(IEnumerable<FeedProduct>? products, FeedTarget target = FeedTarget.All)
+        {
+            return Validate(products, target).Passed;
+        }
         /// <summary>Validates every variant in a catalog.</summary>
         /// <param name="products">The variants. Null or empty is an error: an empty feed is not publishable.</param>
         /// <param name="target">The target whose required fields to check; the default checks the strict union.</param>
@@ -174,24 +183,6 @@ namespace AnointedAutomation.SEO.Feeds
             return report;
         }
 
-        /// <summary>True when the catalog validates with no errors.</summary>
-        /// <param name="products">The variants to check.</param>
-        /// <param name="target">The target whose required fields to check; the default checks the strict union.</param>
-        /// <returns>True when no finding has <see cref="SeoSeverity.Error"/>.</returns>
-        public static bool IsPublishable(IEnumerable<FeedProduct>? products, FeedTarget target = FeedTarget.All)
-        {
-            return Validate(products, target).Passed;
-        }
-
-        private static void ValidateUrl(SeoReport report, string value, string code, string page, string label)
-        {
-            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-                || (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)))
-            {
-                report.Add(new SeoFinding(code, SeoSeverity.Error, label + " must be an absolute http or https URL.", page));
-            }
-        }
-
         private static bool IsCountryCode(string? value)
         {
             if (value == null || value.Length != 2)
@@ -231,6 +222,15 @@ namespace AnointedAutomation.SEO.Feeds
                 }
             }
             return true;
+        }
+
+        private static void ValidateUrl(SeoReport report, string value, string code, string page, string label)
+        {
+            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
+                || (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)))
+            {
+                report.Add(new SeoFinding(code, SeoSeverity.Error, label + " must be an absolute http or https URL.", page));
+            }
         }
     }
 }

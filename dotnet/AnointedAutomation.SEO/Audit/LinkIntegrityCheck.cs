@@ -26,6 +26,72 @@ namespace AnointedAutomation.SEO.Audit
         internal const int MaxChildSitemaps = 5;
 
         /// <summary>
+        /// Reads the page URLs of a sitemap: a urlset's entries, or up to <see cref="MaxChildSitemaps"/> child sitemaps
+        /// of a sitemap index, in document order and without duplicates.
+        /// </summary>
+        internal static async Task<List<string>> ReadPageUrlsAsync(Func<string, Task<ChildSitemapAnswer>> getSitemap, string sitemapXml, SeoReport report)
+        {
+            List<string> urls = new List<string>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            SitemapDocument sitemap = new SitemapDocument();
+            if (!sitemap.TryRead(sitemapXml))
+            {
+                return urls;
+            }
+            if (string.Equals(sitemap.Root, "sitemapindex", StringComparison.OrdinalIgnoreCase))
+            {
+                int children = 0;
+                for (int i = 0; i < sitemap.Locs.Count && children < MaxChildSitemaps; i++)
+                {
+                    string child = sitemap.Locs[i];
+                    if (!IsHttpUrl(child))
+                    {
+                        continue;
+                    }
+                    children++;
+                    ChildSitemapAnswer childAnswer = await getSitemap(child).ConfigureAwait(false);
+                    if (childAnswer.BlockedReason != null)
+                    {
+                        report.Add(BlockedFinding(child, childAnswer.BlockedReason));
+                        continue;
+                    }
+                    if (childAnswer.Body == null)
+                    {
+                        // A child that cannot be read is reported, so its URLs never vanish from the check unnoticed.
+                        report.Add(new SeoFinding(
+                            "sitemap.unreadable",
+                            SeoSeverity.Error,
+                            "The child sitemap " + child + " of the sitemap index could not be read: "
+                                + (childAnswer.Failure == null ? "the body was not read" : childAnswer.Failure),
+                            child));
+                        continue;
+                    }
+                    SitemapDocument childDocument = new SitemapDocument();
+                    if (!childDocument.TryRead(childAnswer.Body))
+                    {
+                        report.Add(new SeoFinding(
+                            "sitemap.invalid",
+                            SeoSeverity.Error,
+                            "The sitemap is not valid XML: " + childDocument.Failure,
+                            child));
+                        continue;
+                    }
+                    if (!string.Equals(childDocument.Root, "urlset", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    AddUnique(childDocument.Locs, urls, seen);
+                }
+                return urls;
+            }
+            if (string.Equals(sitemap.Root, "urlset", StringComparison.OrdinalIgnoreCase))
+            {
+                AddUnique(sitemap.Locs, urls, seen);
+            }
+            return urls;
+        }
+
+        /// <summary>
         /// Reads the sitemap's page URLs and checks the first <see cref="SeoAuditOptions.MaxUrls"/> of them, then adds
         /// the findings to <paramref name="report"/> in sitemap order, whatever order the requests finished in.
         /// </summary>
@@ -180,173 +246,87 @@ namespace AnointedAutomation.SEO.Audit
             }
         }
 
-        /// <summary>Checks one sitemap URL while holding a worker slot, remembering its findings by index.</summary>
-        private static async Task CheckWorkerAsync(
-            int index,
-            SemaphoreSlim gate,
-            string url,
-            string origin,
-            SeoAuditOptions options,
-            Func<string, Task<SingleHopAnswer>> fetch,
-            Func<string, Task<SingleHopAnswer?>> getBlocked,
-            List<PendingFinding>?[] results,
-            CancellationToken cancellationToken)
-        {
-            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                results[index] = await CheckUrlAsync(url, origin, options, fetch, getBlocked, cancellationToken).ConfigureAwait(false);
-            }
-            finally
-            {
-                gate.Release();
-            }
-        }
-
-        /// <summary>Checks one sitemap URL: its status, its redirect and its canonical target.</summary>
-        private static async Task<List<PendingFinding>> CheckUrlAsync(
-            string url,
-            string origin,
-            SeoAuditOptions options,
-            Func<string, Task<SingleHopAnswer>> fetch,
-            Func<string, Task<SingleHopAnswer?>> getBlocked,
-            CancellationToken cancellationToken)
-        {
-            List<PendingFinding> findings = new List<PendingFinding>();
-            if (!IsHttpUrl(url))
-            {
-                return findings;
-            }
-            // The guard runs before the host comparison, so a private or unresolvable target is a blocked refusal
-            // even when it is on another host, and it is never requested either way.
-            SingleHopAnswer? blocked = await getBlocked(url).ConfigureAwait(false);
-            if (blocked != null)
-            {
-                AddBlocked(findings, url, blocked.BlockedReason);
-                return findings;
-            }
-            if (IsForeignHost(url, origin))
-            {
-                Add(
-                    findings,
-                    "audit.sitemap-url.foreign-host",
-                    SeoSeverity.Warning,
-                    "The sitemap URL " + url + " is on another host, so the audit did not fetch it.",
-                    url);
-                return findings;
-            }
-
-            SingleHopAnswer answer = await fetch(url).ConfigureAwait(false);
-            if (answer.BlockedReason != null)
-            {
-                AddBlocked(findings, url, answer.BlockedReason);
-                return findings;
-            }
-            if (answer.Failure != null)
-            {
-                Add(
-                    findings,
-                    "audit.sitemap-url.unreachable",
-                    SeoSeverity.Error,
-                    "The sitemap URL " + url + " could not be fetched: " + answer.Failure,
-                    url);
-                return findings;
-            }
-            if (IsRedirect(answer.StatusCode))
-            {
-                if (answer.Location == null)
-                {
-                    Add(
-                        findings,
-                        "audit.sitemap-url.redirect",
-                        SeoSeverity.Warning,
-                        "The sitemap URL " + url + " answered " + answer.StatusCode + " with a redirect.",
-                        url);
-                    return findings;
-                }
-                Add(
-                    findings,
-                    "audit.sitemap-url.redirect",
-                    SeoSeverity.Warning,
-                    "The sitemap URL " + url + " answered " + answer.StatusCode + " with a redirect to " + answer.Location + ".",
-                    url);
-                await FollowRedirectAsync(url, answer.Location, options, fetch, findings, cancellationToken).ConfigureAwait(false);
-                return findings;
-            }
-            if (answer.StatusCode == 200)
-            {
-                await CheckCanonicalAsync(url, answer, null, fetch, findings, cancellationToken).ConfigureAwait(false);
-                return findings;
-            }
-            // Any other 4xx or 5xx answer is reported with its status, so a broken URL names what the server said.
-            Add(
-                findings,
-                "audit.sitemap-url.status",
-                SeoSeverity.Error,
-                "The sitemap URL " + url + " answered " + answer.StatusCode + ".",
-                url);
-            return findings;
-        }
-
         /// <summary>
-        /// Follows the redirect target one hop at a time, up to <see cref="SeoAuditOptions.MaxRedirects"/>, looking for
-        /// a page whose canonical resolves back to the sitemap URL that started the chain.
+        /// A URL key for comparison: the fragment removed, the scheme and host lowercased, and the path, query and
+        /// trailing slash kept ordinal, so <c>/services</c> and <c>/services/</c> are different URLs.
         /// </summary>
-        private static async Task FollowRedirectAsync(
-            string source,
-            string location,
-            SeoAuditOptions options,
-            Func<string, Task<SingleHopAnswer>> fetch,
-            List<PendingFinding> findings,
-            CancellationToken cancellationToken)
+        /// <param name="url">The absolute URL to normalize.</param>
+        /// <returns>The key, or null when the value is not an absolute URL.</returns>
+        internal static string? TryNormalize(string url)
         {
-            string current = location;
-            HashSet<string> visited = new HashSet<string>(StringComparer.Ordinal);
-            string? sourceKey = TryNormalize(source);
-            if (sourceKey != null)
+            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? parsed))
             {
-                visited.Add(sourceKey);
+                return null;
             }
-            int maxHops = options.MaxRedirects < 0 ? 0 : options.MaxRedirects;
-            for (int hop = 0; hop < maxHops; hop++)
+            UriBuilder builder = new UriBuilder(parsed);
+            builder.Fragment = string.Empty;
+            builder.Host = builder.Host.ToLowerInvariant();
+            builder.Scheme = builder.Scheme.ToLowerInvariant();
+            return builder.Uri.ToString();
+        }
+
+        /// <summary>Adds a finding with no cycle key.</summary>
+        private static void Add(List<PendingFinding> findings, string code, SeoSeverity severity, string message, string page)
+        {
+            findings.Add(new PendingFinding(new SeoFinding(code, severity, message, page), null));
+        }
+
+        /// <summary>Adds the shared blocked finding, so a refused target has one cause and one code.</summary>
+        private static void AddBlocked(List<PendingFinding> findings, string url, string? reason)
+        {
+            findings.Add(new PendingFinding(BlockedFinding(url, reason), null));
+        }
+
+        /// <summary>Adds a loop finding with a key, so one cycle is reported once however many of its URLs are audited.</summary>
+        private static void AddLoop(
+            List<PendingFinding> findings,
+            string prefix,
+            string first,
+            string second,
+            string code,
+            SeoSeverity severity,
+            string message,
+            string page)
+        {
+            string? firstKey = TryNormalize(first);
+            string? secondKey = TryNormalize(second);
+            if (firstKey == null || secondKey == null)
             {
-                string? key = TryNormalize(current);
-                if (key == null || !visited.Add(key))
-                {
-                    return;
-                }
-                SingleHopAnswer answer = await fetch(current).ConfigureAwait(false);
-                if (answer.BlockedReason != null)
-                {
-                    AddBlocked(findings, current, answer.BlockedReason);
-                    return;
-                }
-                if (answer.Failure != null)
-                {
-                    Add(
-                        findings,
-                        "audit.sitemap-url.unreachable",
-                        SeoSeverity.Error,
-                        "The redirect target " + current + " of the sitemap URL " + source + " could not be fetched: "
-                            + answer.Failure,
-                        source);
-                    return;
-                }
-                if (IsRedirect(answer.StatusCode))
-                {
-                    if (answer.Location == null)
-                    {
-                        return;
-                    }
-                    current = answer.Location;
-                    continue;
-                }
-                if (answer.StatusCode == 200)
-                {
-                    await CheckCanonicalAsync(current, answer, source, fetch, findings, cancellationToken).ConfigureAwait(false);
-                }
+                findings.Add(new PendingFinding(new SeoFinding(code, severity, message, page), null));
                 return;
             }
+            string key = string.CompareOrdinal(firstKey, secondKey) <= 0
+                ? prefix + "|" + firstKey + "|" + secondKey
+                : prefix + "|" + secondKey + "|" + firstKey;
+            findings.Add(new PendingFinding(new SeoFinding(code, severity, message, page), key));
+        }
+
+        /// <summary>Appends the absolute http or https URLs that are not already in the list, keeping order.</summary>
+        private static void AddUnique(List<string> source, List<string> target, HashSet<string> seen)
+        {
+            for (int i = 0; i < source.Count; i++)
+            {
+                string url = source[i];
+                if (!IsHttpUrl(url))
+                {
+                    continue;
+                }
+                if (seen.Add(url))
+                {
+                    target.Add(url);
+                }
+            }
+        }
+
+        /// <summary>The shared blocked finding, so a refused target has one cause and one code.</summary>
+        private static SeoFinding BlockedFinding(string url, string? reason)
+        {
+            return new SeoFinding(
+                "audit.fetch.blocked",
+                SeoSeverity.Error,
+                "The audit refused to fetch " + url + " because it is not a public http or https address: "
+                    + (reason == null ? "the target is not public" : reason),
+                url);
         }
 
         /// <summary>Checks a fetched 200 page's canonical: its status, its redirect and a canonical loop.</summary>
@@ -453,70 +433,239 @@ namespace AnointedAutomation.SEO.Audit
             }
         }
 
-        /// <summary>
-        /// Reads the page URLs of a sitemap: a urlset's entries, or up to <see cref="MaxChildSitemaps"/> child sitemaps
-        /// of a sitemap index, in document order and without duplicates.
-        /// </summary>
-        internal static async Task<List<string>> ReadPageUrlsAsync(Func<string, Task<ChildSitemapAnswer>> getSitemap, string sitemapXml, SeoReport report)
+        /// <summary>Checks one sitemap URL: its status, its redirect and its canonical target.</summary>
+        private static async Task<List<PendingFinding>> CheckUrlAsync(
+            string url,
+            string origin,
+            SeoAuditOptions options,
+            Func<string, Task<SingleHopAnswer>> fetch,
+            Func<string, Task<SingleHopAnswer?>> getBlocked,
+            CancellationToken cancellationToken)
         {
-            List<string> urls = new List<string>();
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            SitemapDocument sitemap = new SitemapDocument();
-            if (!sitemap.TryRead(sitemapXml))
+            List<PendingFinding> findings = new List<PendingFinding>();
+            if (!IsHttpUrl(url))
             {
-                return urls;
+                return findings;
             }
-            if (string.Equals(sitemap.Root, "sitemapindex", StringComparison.OrdinalIgnoreCase))
+            // The guard runs before the host comparison, so a private or unresolvable target is a blocked refusal
+            // even when it is on another host, and it is never requested either way.
+            SingleHopAnswer? blocked = await getBlocked(url).ConfigureAwait(false);
+            if (blocked != null)
             {
-                int children = 0;
-                for (int i = 0; i < sitemap.Locs.Count && children < MaxChildSitemaps; i++)
+                AddBlocked(findings, url, blocked.BlockedReason);
+                return findings;
+            }
+            if (IsForeignHost(url, origin))
+            {
+                Add(
+                    findings,
+                    "audit.sitemap-url.foreign-host",
+                    SeoSeverity.Warning,
+                    "The sitemap URL " + url + " is on another host, so the audit did not fetch it.",
+                    url);
+                return findings;
+            }
+
+            SingleHopAnswer answer = await fetch(url).ConfigureAwait(false);
+            if (answer.BlockedReason != null)
+            {
+                AddBlocked(findings, url, answer.BlockedReason);
+                return findings;
+            }
+            if (answer.Failure != null)
+            {
+                Add(
+                    findings,
+                    "audit.sitemap-url.unreachable",
+                    SeoSeverity.Error,
+                    "The sitemap URL " + url + " could not be fetched: " + answer.Failure,
+                    url);
+                return findings;
+            }
+            if (IsRedirect(answer.StatusCode))
+            {
+                if (answer.Location == null)
                 {
-                    string child = sitemap.Locs[i];
-                    if (!IsHttpUrl(child))
-                    {
-                        continue;
-                    }
-                    children++;
-                    ChildSitemapAnswer childAnswer = await getSitemap(child).ConfigureAwait(false);
-                    if (childAnswer.BlockedReason != null)
-                    {
-                        report.Add(BlockedFinding(child, childAnswer.BlockedReason));
-                        continue;
-                    }
-                    if (childAnswer.Body == null)
-                    {
-                        // A child that cannot be read is reported, so its URLs never vanish from the check unnoticed.
-                        report.Add(new SeoFinding(
-                            "sitemap.unreadable",
-                            SeoSeverity.Error,
-                            "The child sitemap " + child + " of the sitemap index could not be read: "
-                                + (childAnswer.Failure == null ? "the body was not read" : childAnswer.Failure),
-                            child));
-                        continue;
-                    }
-                    SitemapDocument childDocument = new SitemapDocument();
-                    if (!childDocument.TryRead(childAnswer.Body))
-                    {
-                        report.Add(new SeoFinding(
-                            "sitemap.invalid",
-                            SeoSeverity.Error,
-                            "The sitemap is not valid XML: " + childDocument.Failure,
-                            child));
-                        continue;
-                    }
-                    if (!string.Equals(childDocument.Root, "urlset", StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-                    AddUnique(childDocument.Locs, urls, seen);
+                    Add(
+                        findings,
+                        "audit.sitemap-url.redirect",
+                        SeoSeverity.Warning,
+                        "The sitemap URL " + url + " answered " + answer.StatusCode + " with a redirect.",
+                        url);
+                    return findings;
                 }
-                return urls;
+                Add(
+                    findings,
+                    "audit.sitemap-url.redirect",
+                    SeoSeverity.Warning,
+                    "The sitemap URL " + url + " answered " + answer.StatusCode + " with a redirect to " + answer.Location + ".",
+                    url);
+                await FollowRedirectAsync(url, answer.Location, options, fetch, findings, cancellationToken).ConfigureAwait(false);
+                return findings;
             }
-            if (string.Equals(sitemap.Root, "urlset", StringComparison.OrdinalIgnoreCase))
+            if (answer.StatusCode == 200)
             {
-                AddUnique(sitemap.Locs, urls, seen);
+                await CheckCanonicalAsync(url, answer, null, fetch, findings, cancellationToken).ConfigureAwait(false);
+                return findings;
             }
-            return urls;
+            // Any other 4xx or 5xx answer is reported with its status, so a broken URL names what the server said.
+            Add(
+                findings,
+                "audit.sitemap-url.status",
+                SeoSeverity.Error,
+                "The sitemap URL " + url + " answered " + answer.StatusCode + ".",
+                url);
+            return findings;
+        }
+
+        /// <summary>Checks one sitemap URL while holding a worker slot, remembering its findings by index.</summary>
+        private static async Task CheckWorkerAsync(
+            int index,
+            SemaphoreSlim gate,
+            string url,
+            string origin,
+            SeoAuditOptions options,
+            Func<string, Task<SingleHopAnswer>> fetch,
+            Func<string, Task<SingleHopAnswer?>> getBlocked,
+            List<PendingFinding>?[] results,
+            CancellationToken cancellationToken)
+        {
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                results[index] = await CheckUrlAsync(url, origin, options, fetch, getBlocked, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+
+        /// <summary>The first canonical a page declares, or null.</summary>
+        private static string? FirstCanonical(string? body)
+        {
+            return body == null ? null : MetaHead.Parse(body).Canonical;
+        }
+
+        /// <summary>
+        /// Follows the redirect target one hop at a time, up to <see cref="SeoAuditOptions.MaxRedirects"/>, looking for
+        /// a page whose canonical resolves back to the sitemap URL that started the chain.
+        /// </summary>
+        private static async Task FollowRedirectAsync(
+            string source,
+            string location,
+            SeoAuditOptions options,
+            Func<string, Task<SingleHopAnswer>> fetch,
+            List<PendingFinding> findings,
+            CancellationToken cancellationToken)
+        {
+            string current = location;
+            HashSet<string> visited = new HashSet<string>(StringComparer.Ordinal);
+            string? sourceKey = TryNormalize(source);
+            if (sourceKey != null)
+            {
+                visited.Add(sourceKey);
+            }
+            int maxHops = options.MaxRedirects < 0 ? 0 : options.MaxRedirects;
+            for (int hop = 0; hop < maxHops; hop++)
+            {
+                string? key = TryNormalize(current);
+                if (key == null || !visited.Add(key))
+                {
+                    return;
+                }
+                SingleHopAnswer answer = await fetch(current).ConfigureAwait(false);
+                if (answer.BlockedReason != null)
+                {
+                    AddBlocked(findings, current, answer.BlockedReason);
+                    return;
+                }
+                if (answer.Failure != null)
+                {
+                    Add(
+                        findings,
+                        "audit.sitemap-url.unreachable",
+                        SeoSeverity.Error,
+                        "The redirect target " + current + " of the sitemap URL " + source + " could not be fetched: "
+                            + answer.Failure,
+                        source);
+                    return;
+                }
+                if (IsRedirect(answer.StatusCode))
+                {
+                    if (answer.Location == null)
+                    {
+                        return;
+                    }
+                    current = answer.Location;
+                    continue;
+                }
+                if (answer.StatusCode == 200)
+                {
+                    await CheckCanonicalAsync(current, answer, source, fetch, findings, cancellationToken).ConfigureAwait(false);
+                }
+                return;
+            }
+        }
+
+        /// <summary>True when a URL names a host other than the audited origin's.</summary>
+        private static bool IsForeignHost(string url, string origin)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? target))
+            {
+                return true;
+            }
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out Uri? source))
+            {
+                return true;
+            }
+            return !string.Equals(target.DnsSafeHost, source.DnsSafeHost, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>True when the value is an absolute http or https URL.</summary>
+        private static bool IsHttpUrl(string? url)
+        {
+            return Uri.TryCreate(url, UriKind.Absolute, out Uri? parsed)
+                && (string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
+                    || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
+        }
+
+        /// <summary>True for a redirect status the audit reports but never follows on its own.</summary>
+        private static bool IsRedirect(int? statusCode)
+        {
+            return statusCode == 301 || statusCode == 302 || statusCode == 303 || statusCode == 307 || statusCode == 308;
+        }
+
+        /// <summary>Resolves a canonical value against its page URL, keeping only an absolute http or https answer.</summary>
+        private static string? Resolve(string value, string baseUrl)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out Uri? baseUri))
+            {
+                return null;
+            }
+            if (!Uri.TryCreate(baseUri, value, out Uri? resolved))
+            {
+                return null;
+            }
+            return IsHttpUrl(resolved.ToString()) ? resolved.ToString() : null;
+        }
+
+        /// <summary>One finding, with the loop cycle key that keeps a cycle from being reported twice.</summary>
+        private sealed class PendingFinding
+        {
+            internal PendingFinding(SeoFinding finding, string? loopKey)
+            {
+                Finding = finding;
+                LoopKey = loopKey;
+            }
+
+            internal SeoFinding Finding { get; }
+
+            internal string? LoopKey { get; }
         }
 
         /// <summary>
@@ -525,12 +674,12 @@ namespace AnointedAutomation.SEO.Audit
         /// </summary>
         private sealed class SitemapDocument
         {
-            internal string? Root { get; private set; }
-
-            internal List<string> Locs { get; } = new List<string>();
 
             /// <summary>Why the document could not be read, or null when it was read.</summary>
             internal string? Failure { get; private set; }
+
+            internal List<string> Locs { get; } = new List<string>();
+            internal string? Root { get; private set; }
 
             /// <summary>Reads the document, or records why it is not well-formed XML.</summary>
             /// <param name="xml">The sitemap body.</param>
@@ -582,155 +731,6 @@ namespace AnointedAutomation.SEO.Audit
                     return false;
                 }
             }
-        }
-
-        /// <summary>Appends the absolute http or https URLs that are not already in the list, keeping order.</summary>
-        private static void AddUnique(List<string> source, List<string> target, HashSet<string> seen)
-        {
-            for (int i = 0; i < source.Count; i++)
-            {
-                string url = source[i];
-                if (!IsHttpUrl(url))
-                {
-                    continue;
-                }
-                if (seen.Add(url))
-                {
-                    target.Add(url);
-                }
-            }
-        }
-
-        /// <summary>The first canonical a page declares, or null.</summary>
-        private static string? FirstCanonical(string? body)
-        {
-            return body == null ? null : MetaHead.Parse(body).Canonical;
-        }
-
-        /// <summary>Resolves a canonical value against its page URL, keeping only an absolute http or https answer.</summary>
-        private static string? Resolve(string value, string baseUrl)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return null;
-            }
-            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out Uri? baseUri))
-            {
-                return null;
-            }
-            if (!Uri.TryCreate(baseUri, value, out Uri? resolved))
-            {
-                return null;
-            }
-            return IsHttpUrl(resolved.ToString()) ? resolved.ToString() : null;
-        }
-
-        /// <summary>
-        /// A URL key for comparison: the fragment removed, the scheme and host lowercased, and the path, query and
-        /// trailing slash kept ordinal, so <c>/services</c> and <c>/services/</c> are different URLs.
-        /// </summary>
-        /// <param name="url">The absolute URL to normalize.</param>
-        /// <returns>The key, or null when the value is not an absolute URL.</returns>
-        internal static string? TryNormalize(string url)
-        {
-            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? parsed))
-            {
-                return null;
-            }
-            UriBuilder builder = new UriBuilder(parsed);
-            builder.Fragment = string.Empty;
-            builder.Host = builder.Host.ToLowerInvariant();
-            builder.Scheme = builder.Scheme.ToLowerInvariant();
-            return builder.Uri.ToString();
-        }
-
-        /// <summary>True when a URL names a host other than the audited origin's.</summary>
-        private static bool IsForeignHost(string url, string origin)
-        {
-            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? target))
-            {
-                return true;
-            }
-            if (!Uri.TryCreate(origin, UriKind.Absolute, out Uri? source))
-            {
-                return true;
-            }
-            return !string.Equals(target.DnsSafeHost, source.DnsSafeHost, StringComparison.OrdinalIgnoreCase);
-        }
-
-        /// <summary>True for a redirect status the audit reports but never follows on its own.</summary>
-        private static bool IsRedirect(int? statusCode)
-        {
-            return statusCode == 301 || statusCode == 302 || statusCode == 303 || statusCode == 307 || statusCode == 308;
-        }
-
-        /// <summary>True when the value is an absolute http or https URL.</summary>
-        private static bool IsHttpUrl(string? url)
-        {
-            return Uri.TryCreate(url, UriKind.Absolute, out Uri? parsed)
-                && (string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
-                    || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
-        }
-
-        /// <summary>Adds a finding with no cycle key.</summary>
-        private static void Add(List<PendingFinding> findings, string code, SeoSeverity severity, string message, string page)
-        {
-            findings.Add(new PendingFinding(new SeoFinding(code, severity, message, page), null));
-        }
-
-        /// <summary>Adds the shared blocked finding, so a refused target has one cause and one code.</summary>
-        private static void AddBlocked(List<PendingFinding> findings, string url, string? reason)
-        {
-            findings.Add(new PendingFinding(BlockedFinding(url, reason), null));
-        }
-
-        /// <summary>The shared blocked finding, so a refused target has one cause and one code.</summary>
-        private static SeoFinding BlockedFinding(string url, string? reason)
-        {
-            return new SeoFinding(
-                "audit.fetch.blocked",
-                SeoSeverity.Error,
-                "The audit refused to fetch " + url + " because it is not a public http or https address: "
-                    + (reason == null ? "the target is not public" : reason),
-                url);
-        }
-
-        /// <summary>Adds a loop finding with a key, so one cycle is reported once however many of its URLs are audited.</summary>
-        private static void AddLoop(
-            List<PendingFinding> findings,
-            string prefix,
-            string first,
-            string second,
-            string code,
-            SeoSeverity severity,
-            string message,
-            string page)
-        {
-            string? firstKey = TryNormalize(first);
-            string? secondKey = TryNormalize(second);
-            if (firstKey == null || secondKey == null)
-            {
-                findings.Add(new PendingFinding(new SeoFinding(code, severity, message, page), null));
-                return;
-            }
-            string key = string.CompareOrdinal(firstKey, secondKey) <= 0
-                ? prefix + "|" + firstKey + "|" + secondKey
-                : prefix + "|" + secondKey + "|" + firstKey;
-            findings.Add(new PendingFinding(new SeoFinding(code, severity, message, page), key));
-        }
-
-        /// <summary>One finding, with the loop cycle key that keeps a cycle from being reported twice.</summary>
-        private sealed class PendingFinding
-        {
-            internal PendingFinding(SeoFinding finding, string? loopKey)
-            {
-                Finding = finding;
-                LoopKey = loopKey;
-            }
-
-            internal SeoFinding Finding { get; }
-
-            internal string? LoopKey { get; }
         }
     }
 }

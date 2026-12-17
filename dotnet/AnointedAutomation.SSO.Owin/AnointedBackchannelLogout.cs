@@ -18,8 +18,8 @@ namespace AnointedAutomation.SSO.Owin
     public class AnointedBackchannelLogoutHandler
     {
         private const string FormContentType = "application/x-www-form-urlencoded";
-        private readonly AnointedLogoutTokenValidator _validator;
         private readonly IAnointedLogoutReplayStore _replayStore;
+        private readonly AnointedLogoutTokenValidator _validator;
 
         /// <summary>Creates the handler.</summary>
         /// <param name="validator">The Logout Token validator.</param>

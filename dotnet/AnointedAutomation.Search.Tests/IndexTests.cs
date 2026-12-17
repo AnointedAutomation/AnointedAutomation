@@ -18,32 +18,6 @@ namespace AnointedAutomation.Search.Tests
 {
     public class IndexTests
     {
-        public sealed class Book
-        {
-            public required string Title { get; init; }
-            public required string Body { get; init; }
-            public decimal? Price { get; init; }
-            public string? Shelf { get; init; }
-        }
-
-        private static TextAnalyzer Analyzer() =>
-            new TextAnalyzer(new StandardTokenizer(StandardTokenizer.DefaultMaxTokenLength),
-                new ITokenFilter[] { new LowerCaseFilter(), new EnglishMinimalStemFilter() });
-
-        private static TextFieldOptions Field(decimal boost) =>
-            new TextFieldOptions { Boost = boost, Positions = true, K1 = Bm25.DefaultK1, B = Bm25.DefaultB };
-
-        private static SearchIndex<Book> Index(params Book[] books)
-        {
-            SearchSchema<Book> schema = new SearchSchema<Book>(Analyzer());
-            schema.AddText("title", b => b.Title, Field(2m));
-            schema.AddText("body", b => b.Body, Field(1m));
-            schema.AddDecimal("price", b => b.Price);
-            schema.AddKeyword("shelf", b => b.Shelf == null ? null : new[] { b.Shelf });
-            SearchIndex<Book> index = new SearchIndex<Book>(schema);
-            index.Rebuild(books);
-            return index;
-        }
 
         private static readonly Book[] Books =
         {
@@ -52,48 +26,6 @@ namespace AnointedAutomation.Search.Tests
             new Book { Title = "Brown Bread", Body = "Baking with brown flour.", Price = 7m, Shelf = "food" },
             new Book { Title = "Quick Recipes", Body = "Fast food for busy days.", Price = null, Shelf = "food" },
         };
-
-        private static string[] Titles(SearchResult<Book> r) => r.Hits.Select(h => h.Document.Title).ToArray();
-
-        private static SearchResult<Book> Find(SearchIndex<Book> index, params QueryClause[] clauses)
-        {
-            SearchRequest<Book> request = new SearchRequest<Book>(10, 0);
-            request.Clauses.AddRange(clauses);
-            return index.Search(request);
-        }
-
-        [Fact]
-        public void Search_BeforeRebuild_Throws()
-        {
-            SearchSchema<Book> schema = new SearchSchema<Book>(Analyzer());
-            schema.AddText("title", b => b.Title, Field(1m));
-            Assert.Throws<InvalidOperationException>(() => new SearchIndex<Book>(schema).Search(new SearchRequest<Book>(1, 0)));
-        }
-
-        [Fact]
-        public void Term_EveryWordMustMatch_TitleBoostWins()
-        {
-            SearchIndex<Book> index = Index(Books);
-            Assert.Equal(new[] { "Lazy Dogs", "The Quick Brown Fox" }, Titles(Find(index, new TermClause("lazy dog", Occur.Must, null))));
-            Assert.Equal(new[] { "Brown Bread", "The Quick Brown Fox" }, Titles(Find(index, new TermClause("brown", Occur.Must, null))));
-        }
-
-        [Fact]
-        public void Phrase_RequiresOrderWithinSlop()
-        {
-            SearchIndex<Book> index = Index(Books);
-            Assert.Equal(new[] { "The Quick Brown Fox" }, Titles(Find(index, new PhraseClause("quick brown", 0, Occur.Must, null))));
-            Assert.Empty(Find(index, new PhraseClause("brown quick", 0, Occur.Must, null)).Hits);
-            Assert.Equal(new[] { "The Quick Brown Fox" }, Titles(Find(index, new PhraseClause("quick fox", 1, Occur.Must, null))));
-        }
-
-        [Fact]
-        public void Fuzzy_MatchesWithinEditsAndPrefix()
-        {
-            SearchIndex<Book> index = Index(Books);
-            Assert.Equal(new[] { "Brown Bread", "The Quick Brown Fox" }, Titles(Find(index, new FuzzyClause("brwn", 1, true, 1, Occur.Must, null))));
-            Assert.Empty(Find(index, new FuzzyClause("crown", 1, true, 1, Occur.Must, null)).Hits);
-        }
 
         [Fact]
         public void Boolean_ShouldMustNotAndFieldRestriction()
@@ -125,6 +57,23 @@ namespace AnointedAutomation.Search.Tests
         }
 
         [Fact]
+        public void Fuzzy_MatchesWithinEditsAndPrefix()
+        {
+            SearchIndex<Book> index = Index(Books);
+            Assert.Equal(new[] { "Brown Bread", "The Quick Brown Fox" }, Titles(Find(index, new FuzzyClause("brwn", 1, true, 1, Occur.Must, null))));
+            Assert.Empty(Find(index, new FuzzyClause("crown", 1, true, 1, Occur.Must, null)).Hits);
+        }
+
+        [Fact]
+        public void Phrase_RequiresOrderWithinSlop()
+        {
+            SearchIndex<Book> index = Index(Books);
+            Assert.Equal(new[] { "The Quick Brown Fox" }, Titles(Find(index, new PhraseClause("quick brown", 0, Occur.Must, null))));
+            Assert.Empty(Find(index, new PhraseClause("brown quick", 0, Occur.Must, null)).Hits);
+            Assert.Equal(new[] { "The Quick Brown Fox" }, Titles(Find(index, new PhraseClause("quick fox", 1, Occur.Must, null))));
+        }
+
+        [Fact]
         public async Task Rebuild_WhileSearching_NeverFails()
         {
             SearchIndex<Book> index = Index(Books);
@@ -150,6 +99,57 @@ namespace AnointedAutomation.Search.Tests
             schema.AddText("title", b => b.Title, Field(1m));
             Assert.Throws<ArgumentException>(() => schema.AddDecimal("title", b => b.Price));
             Assert.Throws<ArgumentOutOfRangeException>(() => schema.AddText("x", b => b.Body, new TextFieldOptions { Boost = 0m, Positions = false, K1 = 1.2m, B = 0.75m }));
+        }
+
+        [Fact]
+        public void Search_BeforeRebuild_Throws()
+        {
+            SearchSchema<Book> schema = new SearchSchema<Book>(Analyzer());
+            schema.AddText("title", b => b.Title, Field(1m));
+            Assert.Throws<InvalidOperationException>(() => new SearchIndex<Book>(schema).Search(new SearchRequest<Book>(1, 0)));
+        }
+
+        [Fact]
+        public void Term_EveryWordMustMatch_TitleBoostWins()
+        {
+            SearchIndex<Book> index = Index(Books);
+            Assert.Equal(new[] { "Lazy Dogs", "The Quick Brown Fox" }, Titles(Find(index, new TermClause("lazy dog", Occur.Must, null))));
+            Assert.Equal(new[] { "Brown Bread", "The Quick Brown Fox" }, Titles(Find(index, new TermClause("brown", Occur.Must, null))));
+        }
+
+        private static TextAnalyzer Analyzer() =>
+            new TextAnalyzer(new StandardTokenizer(StandardTokenizer.DefaultMaxTokenLength),
+                new ITokenFilter[] { new LowerCaseFilter(), new EnglishMinimalStemFilter() });
+
+        private static TextFieldOptions Field(decimal boost) =>
+            new TextFieldOptions { Boost = boost, Positions = true, K1 = Bm25.DefaultK1, B = Bm25.DefaultB };
+
+        private static SearchResult<Book> Find(SearchIndex<Book> index, params QueryClause[] clauses)
+        {
+            SearchRequest<Book> request = new SearchRequest<Book>(10, 0);
+            request.Clauses.AddRange(clauses);
+            return index.Search(request);
+        }
+
+        private static SearchIndex<Book> Index(params Book[] books)
+        {
+            SearchSchema<Book> schema = new SearchSchema<Book>(Analyzer());
+            schema.AddText("title", b => b.Title, Field(2m));
+            schema.AddText("body", b => b.Body, Field(1m));
+            schema.AddDecimal("price", b => b.Price);
+            schema.AddKeyword("shelf", b => b.Shelf == null ? null : new[] { b.Shelf });
+            SearchIndex<Book> index = new SearchIndex<Book>(schema);
+            index.Rebuild(books);
+            return index;
+        }
+
+        private static string[] Titles(SearchResult<Book> r) => r.Hits.Select(h => h.Document.Title).ToArray();
+        public sealed class Book
+        {
+            public required string Title { get; init; }
+            public required string Body { get; init; }
+            public decimal? Price { get; init; }
+            public string? Shelf { get; init; }
         }
     }
 }

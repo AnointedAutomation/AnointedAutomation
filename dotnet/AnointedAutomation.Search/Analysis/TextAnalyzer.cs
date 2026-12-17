@@ -13,8 +13,8 @@ namespace AnointedAutomation.Search.Analysis
     /// <summary>A tokenizer followed by a chain of filters. Immutable and thread safe when its parts are.</summary>
     public sealed class TextAnalyzer
     {
-        private readonly ITokenizer _tokenizer;
         private readonly ITokenFilter[] _filters;
+        private readonly ITokenizer _tokenizer;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="TextAnalyzer"/> class.
