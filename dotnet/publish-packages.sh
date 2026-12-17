@@ -97,13 +97,9 @@ echo
 PUBLISHED_COUNT=0
 SKIPPED_COUNT=0
 
-# Publish order is the order of packages.txt (a package after the packages it depends on).
-# The package list lives in packages.txt (one csproj path per line, publish order; # starts a comment).
-ORDERED_PROJECTS=()
-while IFS= read -r line; do
-    line="${line%%#*}"; line="$(echo "$line" | xargs)"
-    [ -n "$line" ] && ORDERED_PROJECTS+=("$line")
-done < packages.txt
+# Every packable csproj under dotnet/, dependencies first (the same discovery the workflows use).
+mapfile -t ORDERED_PROJECTS < <(../.github/scripts/dotnet-packages.sh)
+if [ "${#ORDERED_PROJECTS[@]}" -eq 0 ]; then echo "::error::dotnet-packages.sh listed no packages"; exit 1; fi
 declare -A PACKAGES=()
 for PROJECT_PATH in "${ORDERED_PROJECTS[@]}"; do
     PACKAGES["$PROJECT_PATH"]=$(PID=$(sed -n '/<PackageId>/{s/.*<PackageId>\([^<]*\)<\/PackageId>.*/\1/p;q}' "$PROJECT_PATH"); [ -n "$PID" ] || PID=$(basename "$PROJECT_PATH" .csproj); printf '%s' "$PID" | tr '[:upper:]' '[:lower:]')

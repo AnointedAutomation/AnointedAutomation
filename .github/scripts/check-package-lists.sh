@@ -2,7 +2,7 @@
 # Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-12-14 Jesus is King ✝️
 # Release-list guard. Fails, with one line per gap, when a publishable package is missing from a list that must name it:
 #   .NET (every packable csproj under dotnet/; IsPackable=false projects, tests, template content and examples are skipped):
-#     dotnet/packages.txt (by csproj path; nuget-publish.yml, version-increment.yml and publish-packages.sh read it),
+#     (the publish workflows find packages by themselves through dotnet-packages.sh, so they need no entry)
 #     dotnet/PUBLISHING.md, README.md, llms.txt, llms.md, llms.json, PROJECT_STRUCTURE_LIBRARIES.md (by package id)
 #   npm (every non-private js/*/package.json): README.md, llms.txt, llms.md, llms.json (by package name); and
 #     npm-publish.yml must still discover packages through the js/*/package.json glob
@@ -12,9 +12,6 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 
-dotnet_path_lists=(
-  dotnet/packages.txt
-)
 # A name list entry is "file|regex that must precede the package name on the same line" so a passing mention
 # in prose never counts as being listed.
 dotnet_name_lists=(
@@ -48,9 +45,6 @@ names_package() {
   grep -qP "$2\\Q$3\\E(?![A-Za-z0-9_-]|\\.[A-Za-z0-9_])" "$1"
 }
 
-for f in "${dotnet_path_lists[@]}"; do
-  require_file "$f"
-done
 for spec in "${dotnet_name_lists[@]}" "${npm_name_lists[@]}"; do
   require_file "${spec%%|*}"
 done
@@ -66,13 +60,7 @@ while IFS= read -r csproj; do
   if [ -z "$id" ]; then
     id="$(basename "$csproj" .csproj)"
   fi
-  rel="${csproj#dotnet/}"
   checked=$((checked + 1))
-  for list in "${dotnet_path_lists[@]}"; do
-    if ! grep -qxF "$rel" "$list"; then
-      gaps+=("$id is missing from $list (expected an entry for $rel)")
-    fi
-  done
   for spec in "${dotnet_name_lists[@]}"; do
     list="${spec%%|*}"
     if ! names_package "$list" "${spec#*|}" "$id"; then
