@@ -1638,6 +1638,7 @@ public sealed class KStemmer
 
   // Stop at the first dictionary match. Suffix operations can change the buffer
   // even when they do not match, so the sequence is significant.
+  /// <summary>Apply suffix rules in dictionary precedence order until a match is cached.</summary>
   private void ApplyEndings() {
     ApplyInflections();
     if (Matched()) return;
@@ -1664,6 +1665,7 @@ public sealed class KStemmer
     NceEndings();
   }
 
+  /// <summary>Try plural, past-tense and aspect rules in order.</summary>
   private void ApplyInflections() {
     Plural();
     if (Matched()) return;
@@ -1672,6 +1674,7 @@ public sealed class KStemmer
     Aspect();
   }
 
+  /// <summary>Try derivational suffixes up to and including the -al rule.</summary>
   private void ApplyDerivations() {
     ItyEndings();
     if (Matched()) return;
@@ -1706,14 +1709,6 @@ public sealed class KStemmer
       }
       return false;
     }
-
-    /*
-     * caching off is normally faster if (cache is null) initializeStemHash();
-     *
-     * // now check the cache, before we copy chars to "word" if (cache is not null)
-     * { string val = cache.get(term, 0, len); if (val is not null) { if (val !=
-     * SAME) { result = val; return true; } return false; } }
-     */
 
     word.Reset();
     // allocate enough space so that an expansion is never needed
