@@ -13,6 +13,8 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class Circumstance : Concept
     {
+
+        private readonly string name;
         /// <summary>
         /// Initializes a new instance of the <see cref="Circumstance"/> class. Use a named subclass
         /// for a well-known circumstance, or this constructor directly for a novel one.
@@ -27,8 +29,6 @@ namespace AnointedAutomation.Concepts
 
             this.name = name;
         }
-
-        private readonly string name;
 
         /// <inheritdoc />
         public override string Name

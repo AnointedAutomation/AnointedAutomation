@@ -50,23 +50,6 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Proves that a vector file that is not on disk raises a file-not-found error, so a mistyped name cannot pass
-        /// as an empty corpus.
-        /// </summary>
-        [Fact]
-        public void Load_MissingFile_Throws()
-        {
-            // Arrange
-            string missing = "no_such_vector_file.json";
-
-            // Act
-            Action load = () => TestVectors.Load("Wycheproof", missing);
-
-            // Assert
-            Assert.Throws<FileNotFoundException>(load);
-        }
-
-        /// <summary>
         /// Proves that the loader reads a committed vector file and returns its JSON, so later tests can trust the
         /// group and file path form.
         /// </summary>
@@ -84,6 +67,23 @@ namespace AnointedAutomation.Cryptography.Tests
             Assert.Equal(JsonValueKind.Object, document.RootElement.ValueKind);
             Assert.True(document.RootElement.TryGetProperty("testGroups", out JsonElement groups));
             Assert.Equal(JsonValueKind.Array, groups.ValueKind);
+        }
+
+        /// <summary>
+        /// Proves that a vector file that is not on disk raises a file-not-found error, so a mistyped name cannot pass
+        /// as an empty corpus.
+        /// </summary>
+        [Fact]
+        public void Load_MissingFile_Throws()
+        {
+            // Arrange
+            string missing = "no_such_vector_file.json";
+
+            // Act
+            Action load = () => TestVectors.Load("Wycheproof", missing);
+
+            // Assert
+            Assert.Throws<FileNotFoundException>(load);
         }
     }
 }

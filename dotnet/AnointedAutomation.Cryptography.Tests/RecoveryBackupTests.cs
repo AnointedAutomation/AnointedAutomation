@@ -33,23 +33,30 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Proves that a wrong password and an unknown format byte both return false.
+        /// Proves that the committed recovery backup vector in <c>Own/recovery-backup.json</c> matches byte for byte
+        /// and opens to the stored content.
         /// </summary>
         [Fact]
-        public void TryOpen_WrongPasswordOrFormat_ReturnsFalse()
+        public void SealWithSalt_OwnVector_MatchesExpectedBytesAndOpens()
         {
             // Arrange
-            byte[] sealedBackup = RecoveryBackup.Seal("password one", TestVectors.FromHex("0102"));
-            byte[] unknownFormat = sealedBackup.ToArray();
-            unknownFormat[0] = 0x02;
+            OwnVectors.WriteAll();
+            using System.Text.Json.JsonDocument document = TestVectors.Load("Own", "recovery-backup.json");
+            System.Text.Json.JsonElement root = document.RootElement;
+            string passphrase = root.GetProperty("passphrase").GetString()!;
+            byte[] plaintext = TestVectors.FromHex(root.GetProperty("plaintext").GetString()!);
+            byte[] salt = TestVectors.FromHex(root.GetProperty("salt").GetString()!);
+            byte[] nonce = TestVectors.FromHex(root.GetProperty("nonce").GetString()!);
+            byte[] expected = TestVectors.FromHex(root.GetProperty("sealed").GetString()!);
 
             // Act
-            bool wrongPassword = RecoveryBackup.TryOpen("password two", sealedBackup, out _);
-            bool wrongFormat = RecoveryBackup.TryOpen("password one", unknownFormat, out _);
+            byte[] actual = RecoveryBackup.SealWithSalt(passphrase, salt, nonce, plaintext);
+            bool opened = RecoveryBackup.TryOpen(passphrase, expected, out byte[] content);
 
             // Assert
-            Assert.False(wrongPassword);
-            Assert.False(wrongFormat);
+            Assert.Equal(expected, actual);
+            Assert.True(opened);
+            Assert.Equal(plaintext, content);
         }
 
         /// <summary>
@@ -100,30 +107,23 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Proves that the committed recovery backup vector in <c>Own/recovery-backup.json</c> matches byte for byte
-        /// and opens to the stored content.
+        /// Proves that a wrong password and an unknown format byte both return false.
         /// </summary>
         [Fact]
-        public void SealWithSalt_OwnVector_MatchesExpectedBytesAndOpens()
+        public void TryOpen_WrongPasswordOrFormat_ReturnsFalse()
         {
             // Arrange
-            OwnVectors.WriteAll();
-            using System.Text.Json.JsonDocument document = TestVectors.Load("Own", "recovery-backup.json");
-            System.Text.Json.JsonElement root = document.RootElement;
-            string passphrase = root.GetProperty("passphrase").GetString()!;
-            byte[] plaintext = TestVectors.FromHex(root.GetProperty("plaintext").GetString()!);
-            byte[] salt = TestVectors.FromHex(root.GetProperty("salt").GetString()!);
-            byte[] nonce = TestVectors.FromHex(root.GetProperty("nonce").GetString()!);
-            byte[] expected = TestVectors.FromHex(root.GetProperty("sealed").GetString()!);
+            byte[] sealedBackup = RecoveryBackup.Seal("password one", TestVectors.FromHex("0102"));
+            byte[] unknownFormat = sealedBackup.ToArray();
+            unknownFormat[0] = 0x02;
 
             // Act
-            byte[] actual = RecoveryBackup.SealWithSalt(passphrase, salt, nonce, plaintext);
-            bool opened = RecoveryBackup.TryOpen(passphrase, expected, out byte[] content);
+            bool wrongPassword = RecoveryBackup.TryOpen("password two", sealedBackup, out _);
+            bool wrongFormat = RecoveryBackup.TryOpen("password one", unknownFormat, out _);
 
             // Assert
-            Assert.Equal(expected, actual);
-            Assert.True(opened);
-            Assert.Equal(plaintext, content);
+            Assert.False(wrongPassword);
+            Assert.False(wrongFormat);
         }
     }
 }

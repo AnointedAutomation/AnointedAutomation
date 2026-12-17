@@ -18,28 +18,6 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
     {
         private static readonly CanonReasoner Reasoner = CanonKit.Reasoner();
 
-        private static TruthValue Witnessed(MoralConcept concept)
-        {
-            return Reasoner.Decide(CanonKit.Ask(ConceptRef.Of(concept), RelationKind.Upholds, CanonFacts.RevealedCharacter)).Truth;
-        }
-
-        /// <summary>The oracle's verdict, by the thresholds of <see cref="OracleHarness"/>.</summary>
-        private static TruthValue OracleVerdict(MoralConcept concept)
-        {
-            var r = OracleHarness.Witness(concept.Name, concept);
-            if (r.Coherence > 0.5 && r.Disorder == 0.0)
-            {
-                return TruthValue.True;
-            }
-
-            if (r.Coherence < 0.5 && r.Disorder > 0.0)
-            {
-                return TruthValue.False;
-            }
-
-            return TruthValue.Unknown;
-        }
-
         [Fact]
         public void EveryCanonConcept_WitnessVerdict_AgreesWithTheOracle()
         {
@@ -95,10 +73,32 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
 
         [Fact] public void TheIncarnation() => Assert.Equal(TruthValue.True, Witnessed(new Incarnation()));
 
-        [Fact] public void TheResurrection() => Assert.Equal(TruthValue.True, Witnessed(new Resurrection()));
+        [Fact] public void TheNewCreation() => Assert.Equal(TruthValue.True, Witnessed(new NewCreation()));
 
         [Fact] public void ThePentecost() => Assert.Equal(TruthValue.True, Witnessed(new Pentecost()));
 
-        [Fact] public void TheNewCreation() => Assert.Equal(TruthValue.True, Witnessed(new NewCreation()));
+        [Fact] public void TheResurrection() => Assert.Equal(TruthValue.True, Witnessed(new Resurrection()));
+
+        /// <summary>The oracle's verdict, by the thresholds of <see cref="OracleHarness"/>.</summary>
+        private static TruthValue OracleVerdict(MoralConcept concept)
+        {
+            var r = OracleHarness.Witness(concept.Name, concept);
+            if (r.Coherence > 0.5 && r.Disorder == 0.0)
+            {
+                return TruthValue.True;
+            }
+
+            if (r.Coherence < 0.5 && r.Disorder > 0.0)
+            {
+                return TruthValue.False;
+            }
+
+            return TruthValue.Unknown;
+        }
+
+        private static TruthValue Witnessed(MoralConcept concept)
+        {
+            return Reasoner.Decide(CanonKit.Ask(ConceptRef.Of(concept), RelationKind.Upholds, CanonFacts.RevealedCharacter)).Truth;
+        }
     }
 }

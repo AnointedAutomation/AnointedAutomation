@@ -9,22 +9,6 @@ namespace AnointedAutomation.Concepts.Tests.Sins
 {
     public class SinVirtueMapTests
     {
-        [Fact]
-        public void EveryWitnessableSin_HasOpposingVirtuesFromTheCatalog()
-        {
-            foreach (SinEntry sin in SinCatalog.All.Where(e => !e.IsOmitted))
-            {
-                Assert.NotEmpty(sin.OpposingVirtues);
-                Assert.All(sin.OpposingVirtues, virtue => Assert.Contains(virtue, VirtueCatalog.All));
-                Assert.Equal(sin.OpposingVirtues.Count, sin.OpposingVirtues.Select(v => v.Id).Distinct().Count());
-            }
-        }
-
-        [Fact]
-        public void OmittedEntry_HasNoOpposingVirtues()
-        {
-            Assert.Empty(SinCatalog.Get(SinId.Omitted367).OpposingVirtues);
-        }
 
         [Fact]
         public void CategoryDefault_IsUsedWhenNoCloserSetIsNamed()
@@ -79,6 +63,22 @@ namespace AnointedAutomation.Concepts.Tests.Sins
             Assert.Equal(
                 new[] { VirtueId.Kindness, VirtueId.TeachingTruth },
                 SinCatalog.Get(SinId.Backbiting).OpposingVirtues.Select(v => v.Id));
+        }
+        [Fact]
+        public void EveryWitnessableSin_HasOpposingVirtuesFromTheCatalog()
+        {
+            foreach (SinEntry sin in SinCatalog.All.Where(e => !e.IsOmitted))
+            {
+                Assert.NotEmpty(sin.OpposingVirtues);
+                Assert.All(sin.OpposingVirtues, virtue => Assert.Contains(virtue, VirtueCatalog.All));
+                Assert.Equal(sin.OpposingVirtues.Count, sin.OpposingVirtues.Select(v => v.Id).Distinct().Count());
+            }
+        }
+
+        [Fact]
+        public void OmittedEntry_HasNoOpposingVirtues()
+        {
+            Assert.Empty(SinCatalog.Get(SinId.Omitted367).OpposingVirtues);
         }
     }
 }

@@ -14,32 +14,6 @@ namespace AnointedAutomation.Cryptography.Tests
     {
         private const long Day = 86400;
 
-        private static byte[] MessageId(uint value)
-        {
-            byte[] messageId = new byte[16];
-            BinaryPrimitives.WriteUInt32BigEndian(messageId, value);
-            return messageId;
-        }
-
-        /// <summary>Proves 100,001 distinct claims leave exactly 100,000 entries and the evicted first id is claimable again.</summary>
-        [Fact]
-        public void Claim_HundredThousandAndOneDistinct_KeepsCapacityAndAllowsTheEvictedFirst()
-        {
-            // Arrange
-            ReplayLedger ledger = new ReplayLedger();
-
-            // Act
-            for (uint index = 0; index <= 100000; index++)
-            {
-                Assert.True(ledger.Claim("channel", "user", "device", MessageId(index), 1000));
-            }
-            bool firstAgain = ledger.Claim("channel", "user", "device", MessageId(0), 1000);
-
-            // Assert
-            Assert.Equal(ReplayLedger.Capacity, ledger.Count);
-            Assert.True(firstAgain);
-        }
-
         /// <summary>Proves an entry claimed at t is refused at t plus 30 days and accepted one second later.</summary>
         [Fact]
         public void Claim_AfterExpiry_IsRefusedUntilExpiryPasses()
@@ -83,26 +57,23 @@ namespace AnointedAutomation.Cryptography.Tests
             Assert.Equal(1, successes);
         }
 
-        /// <summary>Proves ToBytes then FromBytes keeps every claim, so a restart cannot replay an old message.</summary>
+        /// <summary>Proves 100,001 distinct claims leave exactly 100,000 entries and the evicted first id is claimable again.</summary>
         [Fact]
-        public void ToBytesThenFromBytes_KeepsClaims()
+        public void Claim_HundredThousandAndOneDistinct_KeepsCapacityAndAllowsTheEvictedFirst()
         {
             // Arrange
             ReplayLedger ledger = new ReplayLedger();
-            byte[] first = MessageId(1);
-            byte[] second = MessageId(2);
-            Assert.True(ledger.Claim("channel", "user", "device", first, 10));
-            Assert.True(ledger.Claim("channel", "user2", "device2", second, 20));
 
             // Act
-            byte[] bytes = ledger.ToBytes();
-            ReplayLedger? restored = ReplayLedger.FromBytes(bytes);
+            for (uint index = 0; index <= 100000; index++)
+            {
+                Assert.True(ledger.Claim("channel", "user", "device", MessageId(index), 1000));
+            }
+            bool firstAgain = ledger.Claim("channel", "user", "device", MessageId(0), 1000);
 
             // Assert
-            Assert.NotNull(restored);
-            Assert.Equal(2, restored!.Count);
-            Assert.False(restored.Claim("channel", "user", "device", first, 10));
-            Assert.False(restored.Claim("channel", "user2", "device2", second, 10));
+            Assert.Equal(ReplayLedger.Capacity, ledger.Count);
+            Assert.True(firstAgain);
         }
 
         /// <summary>Proves a message id that is not 16 bytes is refused instead of throwing.</summary>
@@ -141,6 +112,35 @@ namespace AnointedAutomation.Cryptography.Tests
 
             // Assert
             Assert.True(true);
+        }
+
+        /// <summary>Proves ToBytes then FromBytes keeps every claim, so a restart cannot replay an old message.</summary>
+        [Fact]
+        public void ToBytesThenFromBytes_KeepsClaims()
+        {
+            // Arrange
+            ReplayLedger ledger = new ReplayLedger();
+            byte[] first = MessageId(1);
+            byte[] second = MessageId(2);
+            Assert.True(ledger.Claim("channel", "user", "device", first, 10));
+            Assert.True(ledger.Claim("channel", "user2", "device2", second, 20));
+
+            // Act
+            byte[] bytes = ledger.ToBytes();
+            ReplayLedger? restored = ReplayLedger.FromBytes(bytes);
+
+            // Assert
+            Assert.NotNull(restored);
+            Assert.Equal(2, restored!.Count);
+            Assert.False(restored.Claim("channel", "user", "device", first, 10));
+            Assert.False(restored.Claim("channel", "user2", "device2", second, 10));
+        }
+
+        private static byte[] MessageId(uint value)
+        {
+            byte[] messageId = new byte[16];
+            BinaryPrimitives.WriteUInt32BigEndian(messageId, value);
+            return messageId;
         }
     }
 }

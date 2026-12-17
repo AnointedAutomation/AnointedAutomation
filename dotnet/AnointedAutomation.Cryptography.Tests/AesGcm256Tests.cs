@@ -91,27 +91,25 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Proves that a sealed value authenticates and returns its plaintext when used with the same key, nonce and
-        /// associated data.
+        /// Proves that a key, nonce or destination of the wrong length is rejected with an argument error.
         /// </summary>
         [Fact]
-        public void TryOpen_SealedValue_ReturnsOriginalPlaintext()
+        public void Seal_WrongLengths_ThrowArgumentException()
         {
             // Arrange
-            byte[] key = TestVectors.FromHex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f");
-            byte[] nonce = TestVectors.FromHex("101112131415161718191a1b");
-            byte[] plaintext = System.Text.Encoding.UTF8.GetBytes("sealed message");
-            byte[] aad = System.Text.Encoding.UTF8.GetBytes("header");
-            byte[] sealedValue = new byte[plaintext.Length + 16];
-            byte[] opened = new byte[plaintext.Length];
+            byte[] key = new byte[32];
+            byte[] nonce = new byte[12];
+            byte[] wrongKey = new byte[16];
+            byte[] wrongNonce = new byte[16];
+            byte[] destination = new byte[16];
 
             // Act
-            AesGcm256.Seal(key, nonce, plaintext, aad, sealedValue);
-            bool success = AesGcm256.TryOpen(key, nonce, sealedValue, aad, opened);
+            Action shortKey = () => AesGcm256.Seal(wrongKey, nonce, ReadOnlySpan<byte>.Empty, ReadOnlySpan<byte>.Empty, destination);
+            Action longNonce = () => AesGcm256.Seal(key, wrongNonce, ReadOnlySpan<byte>.Empty, ReadOnlySpan<byte>.Empty, destination);
 
             // Assert
-            Assert.True(success);
-            Assert.Equal(plaintext, opened);
+            Assert.Throws<ArgumentException>(shortKey);
+            Assert.Throws<ArgumentException>(longNonce);
         }
 
         /// <summary>
@@ -138,25 +136,27 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Proves that a key, nonce or destination of the wrong length is rejected with an argument error.
+        /// Proves that a sealed value authenticates and returns its plaintext when used with the same key, nonce and
+        /// associated data.
         /// </summary>
         [Fact]
-        public void Seal_WrongLengths_ThrowArgumentException()
+        public void TryOpen_SealedValue_ReturnsOriginalPlaintext()
         {
             // Arrange
-            byte[] key = new byte[32];
-            byte[] nonce = new byte[12];
-            byte[] wrongKey = new byte[16];
-            byte[] wrongNonce = new byte[16];
-            byte[] destination = new byte[16];
+            byte[] key = TestVectors.FromHex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f");
+            byte[] nonce = TestVectors.FromHex("101112131415161718191a1b");
+            byte[] plaintext = System.Text.Encoding.UTF8.GetBytes("sealed message");
+            byte[] aad = System.Text.Encoding.UTF8.GetBytes("header");
+            byte[] sealedValue = new byte[plaintext.Length + 16];
+            byte[] opened = new byte[plaintext.Length];
 
             // Act
-            Action shortKey = () => AesGcm256.Seal(wrongKey, nonce, ReadOnlySpan<byte>.Empty, ReadOnlySpan<byte>.Empty, destination);
-            Action longNonce = () => AesGcm256.Seal(key, wrongNonce, ReadOnlySpan<byte>.Empty, ReadOnlySpan<byte>.Empty, destination);
+            AesGcm256.Seal(key, nonce, plaintext, aad, sealedValue);
+            bool success = AesGcm256.TryOpen(key, nonce, sealedValue, aad, opened);
 
             // Assert
-            Assert.Throws<ArgumentException>(shortKey);
-            Assert.Throws<ArgumentException>(longNonce);
+            Assert.True(success);
+            Assert.Equal(plaintext, opened);
         }
     }
 }
