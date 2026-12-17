@@ -259,7 +259,7 @@
     },
     {
       "id": "AnointedAutomation.AiUseGuard",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Prompt-side redaction of PII and sensitive content for .NET, plus a Markdown organization AI-use policy template: pluggable detectors for emails, phone numbers, US Social Security numbers, names (titled or gazetteer) and street addresses, sensitive categories defined as JSON packs (phrases, patterns, a hit threshold and a mask-sentence, mask-paragraph or block action), category-label, reversible placeholder or fixed-block masking with a per-category style and a minimum confidence, deterministic overlap resolution, a separate auditor that writes one HMAC-SHA256 audit entry per masked value and one summary per call to an in-memory or JSON Lines sink, an optional ILanguageModel decorator, and a deterministic policy generator. Detection is heuristic and the mask is not encryption.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.AiUseGuard",
@@ -428,7 +428,7 @@
     },
     {
       "id": "AnointedAutomation.SEO.AspNetCore",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "ASP.NET Core middleware for the Anointed SEO kit: permanent redirects from a RedirectTable with chain and loop detection and canonical URL enforcement, and Markdown content negotiation (Accept: text/markdown and .md URLs) with Vary: Accept.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SEO.AspNetCore",
@@ -561,7 +561,7 @@
     },
     {
       "id": "AnointedAutomation.AdGrantsCompliance.Cli",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "The adgrants-lint dotnet tool: checks a folder of Google Ads CSV exports against Google Ad Grants policy and prints a text, Markdown, JSON or SARIF report with CI exit codes, a baseline and an options file.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance.Cli",
@@ -646,7 +646,7 @@
     },
     {
       "id": "AnointedAutomation.A11yAudit.Cli",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "targetFramework": "net10.0",
       "description": "The anointed-a11y-audit dotnet tool for the WCAG 2.2 AA site audit: it crawls a site with the guarded fetcher, runs the native rules, merges an axe-core JSON report, writes a text, Markdown, HTML, JSON or SARIF report and exits on the CI gate (0 pass, 1 gate failure, 2 invalid arguments).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.A11yAudit.Cli",
@@ -1009,7 +1009,7 @@
     },
     {
       "id": "AnointedAutomation.Imaging",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "targetFramework": "net10.0",
       "description": "Renders QR codes from AnointedAutomation.Algorithms to SVG and PNG using only the .NET base class library, with no third party image dependency.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Imaging",
@@ -1466,7 +1466,7 @@
     },
     {
       "id": "AnointedAutomation.Objects.API",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "targetFramework": "net10.0",
       "description": "ASP.NET Core helpers: an in memory IFormFile, a hybrid casing System.Text.Json naming convention, and a GraphQL response envelope reader.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Objects.API",
@@ -1496,7 +1496,7 @@
     },
     {
       "id": "AnointedAutomation.Optimization",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "targetFramework": "net10.0",
       "description": "Reusable optimization utilities: CSV/DataTable/DataReader helpers, chunking, string helpers, Roman numerals, JSON flattening, file management, and null-safe BsonDocument field accessors. JsonElement readers live in AnointedAutomation.Serialization.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Optimization",
@@ -1526,7 +1526,7 @@
     },
     {
       "id": "AnointedAutomation.Repository.Mongo",
-      "version": "5.3.0",
+      "version": "5.3.1",
       "targetFramework": "net10.0",
       "description": "A MongoDB helper and generic repository base for .NET, with CRUD, paging, aggregation, index management, BSON class maps and casing conventions.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Repository.Mongo",
@@ -1574,7 +1574,7 @@
     },
     {
       "id": "AnointedAutomation.Repository.MySql",
-      "version": "3.0.2",
+      "version": "3.0.3",
       "targetFramework": "net10.0",
       "description": "A generic repository and helper for MySQL over Entity Framework Core and the Pomelo provider.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Repository.MySql",
@@ -1605,7 +1605,7 @@
     },
     {
       "id": "AnointedAutomation.Serialization",
-      "version": "2.0.3",
+      "version": "2.0.4",
       "targetFramework": "net10.0",
       "description": "Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Serialization",
@@ -1693,7 +1693,7 @@
     },
     {
       "id": "AnointedAutomation.SSO",
-      "version": "3.0.2",
+      "version": "3.0.3",
       "targetFramework": "net10.0",
       "description": "Sign in with Anointed Automation for ASP.NET Core: an OpenID Connect handler preset (authorization code + PKCE S256, verified email only), a back-channel logout endpoint with Logout Token validation and replay protection, and a fail-open session status client.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SSO",
@@ -1743,7 +1743,7 @@
     },
     {
       "id": "AnointedAutomation.SSO.Owin",
-      "version": "3.0.2",
+      "version": "3.0.3",
       "targetFramework": "net472",
       "description": "Sign in with Anointed Automation for classic ASP.NET (.NET Framework 4.7.2+, MVC 5 and Web Forms on OWIN/Katana): OpenID Connect middleware preset (code + PKCE S256, verified email only), back-channel logout with Logout Token validation and replay protection, a session status client, and a sign-in button for Razor and Web Forms.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SSO.Owin",
