@@ -200,24 +200,52 @@ namespace AnointedAutomation.Optimization.Logging
                 case Enum enumValue:
                     writer.WriteStringValue(enumValue.ToString());
                     break;
+                case DateTime date:
+                    writer.WriteStringValue(date.ToString("O", CultureInfo.InvariantCulture));
+                    break;
+                case DateTimeOffset date:
+                    writer.WriteStringValue(date.ToString("O", CultureInfo.InvariantCulture));
+                    break;
+                default:
+                    if (!TryWriteInteger(writer, value))
+                    {
+                        WriteFractionalOrText(writer, value);
+                    }
+                    break;
+            }
+        }
+
+        private static bool TryWriteInteger(Utf8JsonWriter writer, object value)
+        {
+            switch (value)
+            {
                 case int number:
                     writer.WriteNumberValue(number);
-                    break;
+                    return true;
                 case long number:
                     writer.WriteNumberValue(number);
-                    break;
+                    return true;
                 case short number:
                     writer.WriteNumberValue(number);
-                    break;
+                    return true;
                 case byte number:
                     writer.WriteNumberValue(number);
-                    break;
+                    return true;
                 case uint number:
                     writer.WriteNumberValue(number);
-                    break;
+                    return true;
                 case ulong number:
                     writer.WriteNumberValue(number);
-                    break;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static void WriteFractionalOrText(Utf8JsonWriter writer, object value)
+        {
+            switch (value)
+            {
                 case decimal number:
                     writer.WriteNumberValue(number);
                     break;
@@ -226,12 +254,6 @@ namespace AnointedAutomation.Optimization.Logging
                     break;
                 case float number when !float.IsNaN(number) && !float.IsInfinity(number):
                     writer.WriteNumberValue(number);
-                    break;
-                case DateTime date:
-                    writer.WriteStringValue(date.ToString("O", CultureInfo.InvariantCulture));
-                    break;
-                case DateTimeOffset date:
-                    writer.WriteStringValue(date.ToString("O", CultureInfo.InvariantCulture));
                     break;
                 default:
                     writer.WriteStringValue(SafeText(value));
