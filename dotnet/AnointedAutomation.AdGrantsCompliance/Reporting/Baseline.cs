@@ -29,6 +29,36 @@ namespace AnointedAutomation.AdGrantsCompliance.Reporting
         /// <summary>The number of fingerprints in the baseline.</summary>
         public int Count { get { return _fingerprints.Count; } }
 
+        /// <summary>Removes the findings a baseline lists.</summary>
+        /// <param name="report">The report. Not null.</param>
+        /// <param name="suppressed">The number of findings the baseline removed.</param>
+        /// <returns>The report without the known findings, in the same order.</returns>
+        /// <exception cref="ArgumentNullException">The report is null.</exception>
+        public ComplianceReport Apply(ComplianceReport report, out int suppressed)
+        {
+            if (report == null)
+            {
+                throw new ArgumentNullException(nameof(report));
+            }
+
+            List<AdGrantsFinding> kept = new List<AdGrantsFinding>();
+            int removed = 0;
+            for (int i = 0; i < report.Findings.Count; i++)
+            {
+                AdGrantsFinding finding = report.Findings[i];
+                if (_fingerprints.Contains(FingerprintOf(finding)))
+                {
+                    removed++;
+                    continue;
+                }
+
+                kept.Add(finding);
+            }
+
+            suppressed = removed;
+            return new ComplianceReport(kept.AsReadOnly());
+        }
+
         /// <summary>Reads a baseline from its JSON text.</summary>
         /// <param name="json">The baseline JSON. Not null or blank.</param>
         /// <returns>The baseline.</returns>
@@ -132,36 +162,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Reporting
 
                 return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
             }
-        }
-
-        /// <summary>Removes the findings a baseline lists.</summary>
-        /// <param name="report">The report. Not null.</param>
-        /// <param name="suppressed">The number of findings the baseline removed.</param>
-        /// <returns>The report without the known findings, in the same order.</returns>
-        /// <exception cref="ArgumentNullException">The report is null.</exception>
-        public ComplianceReport Apply(ComplianceReport report, out int suppressed)
-        {
-            if (report == null)
-            {
-                throw new ArgumentNullException(nameof(report));
-            }
-
-            List<AdGrantsFinding> kept = new List<AdGrantsFinding>();
-            int removed = 0;
-            for (int i = 0; i < report.Findings.Count; i++)
-            {
-                AdGrantsFinding finding = report.Findings[i];
-                if (_fingerprints.Contains(FingerprintOf(finding)))
-                {
-                    removed++;
-                    continue;
-                }
-
-                kept.Add(finding);
-            }
-
-            suppressed = removed;
-            return new ComplianceReport(kept.AsReadOnly());
         }
 
         /// <summary>

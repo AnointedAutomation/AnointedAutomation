@@ -19,13 +19,13 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// </summary>
     public class CountryBlockMiddleware
     {
-        private readonly RequestDelegate _next;
-        private readonly CountryBlockOptions _options;
-        private readonly ICountryLookup _lookup;
+        private readonly Func<IpNetworkList> _cloudflareEdge;
         private readonly HashSet<string> _countries;
         private readonly PathExemptions _exemptions;
+        private readonly ICountryLookup _lookup;
+        private readonly RequestDelegate _next;
+        private readonly CountryBlockOptions _options;
         private readonly IpNetworkList _trustedProxies;
-        private readonly Func<IpNetworkList> _cloudflareEdge;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CountryBlockMiddleware"/> class.
@@ -92,6 +92,20 @@ namespace AnointedAutomation.APIMiddleware.Security
             await _next(context);
         }
 
+        private string? Decide(string? country)
+        {
+            if (country == null)
+            {
+                return _options.RequireUnknownCountry() == UnknownCountryAction.Block ? "country unknown (UnknownCountry=Block)" : null;
+            }
+            bool listed = _countries.Contains(country.ToUpperInvariant());
+            if (_options.RequireMode() == CountryBlockMode.Block)
+            {
+                return listed ? "country is on the block list" : null;
+            }
+            return listed ? null : "country is not on the allow-only list";
+        }
+
         private string? ResolveCountry(HttpContext context, IPAddress? client, IpNetworkList cloudflareEdge)
         {
             // Only a Cloudflare edge sets CF-IPCountry; any other trusted proxy may relay a client's forged copy.
@@ -105,20 +119,6 @@ namespace AnointedAutomation.APIMiddleware.Security
                 }
             }
             return client == null ? null : _lookup.Lookup(client);
-        }
-
-        private string? Decide(string? country)
-        {
-            if (country == null)
-            {
-                return _options.RequireUnknownCountry() == UnknownCountryAction.Block ? "country unknown (UnknownCountry=Block)" : null;
-            }
-            bool listed = _countries.Contains(country.ToUpperInvariant());
-            if (_options.RequireMode() == CountryBlockMode.Block)
-            {
-                return listed ? "country is on the block list" : null;
-            }
-            return listed ? null : "country is not on the allow-only list";
         }
     }
 }

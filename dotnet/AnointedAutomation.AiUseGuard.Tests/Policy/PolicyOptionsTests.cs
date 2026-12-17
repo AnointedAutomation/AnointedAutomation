@@ -21,42 +21,6 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
             Assert.Contains("organizationName", error.ParamName);
         }
 
-        /// <summary>Proves options need at least one forbidden data class, so the "Data we never enter" section is never empty.</summary>
-        [Fact]
-        public void Constructor_NoForbiddenClass_Throws()
-        {
-            ArgumentException error = Assert.Throws<ArgumentException>(() => Build(
-                dataClasses: new DataClass[]
-                {
-                    new DataClass("Public sermon notes", "Notes that are already on the public site.", DataClassRule.Allowed)
-                }));
-
-            Assert.Equal("dataClasses", error.ParamName);
-        }
-
-        /// <summary>Proves a review interval of 0, above 36 or below 1 is refused, so the cadence is a real one.</summary>
-        [Fact]
-        public void Constructor_ReviewIntervalZero_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => Build(reviewIntervalMonths: 0));
-            Assert.Throws<ArgumentException>(() => Build(reviewIntervalMonths: 37));
-            Assert.Throws<ArgumentException>(() => Build(reviewIntervalMonths: -1));
-        }
-
-        /// <summary>Proves an undecided data class is refused, so no class is left without a rule in the policy.</summary>
-        [Fact]
-        public void Constructor_UnknownRule_Throws()
-        {
-            ArgumentException error = Assert.Throws<ArgumentException>(() => Build(
-                dataClasses: new DataClass[]
-                {
-                    new DataClass("Pastoral notes", "Counseling notes and prayer requests.", DataClassRule.Unknown),
-                    new DataClass("Donor giving record", "Giving amounts and bank details.", DataClassRule.Forbidden)
-                }));
-
-            Assert.Equal("dataClasses", error.ParamName);
-        }
-
         /// <summary>Proves a repeated data class name is refused, without a difference in case, so one class is listed once.</summary>
         [Fact]
         public void Constructor_DuplicateClassName_Throws()
@@ -66,6 +30,19 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
                 {
                     new DataClass("Pastoral notes", "Counseling notes and prayer requests.", DataClassRule.Forbidden),
                     new DataClass("pastoral NOTES", "The same class, written another way.", DataClassRule.Allowed)
+                }));
+
+            Assert.Equal("dataClasses", error.ParamName);
+        }
+
+        /// <summary>Proves options need at least one forbidden data class, so the "Data we never enter" section is never empty.</summary>
+        [Fact]
+        public void Constructor_NoForbiddenClass_Throws()
+        {
+            ArgumentException error = Assert.Throws<ArgumentException>(() => Build(
+                dataClasses: new DataClass[]
+                {
+                    new DataClass("Public sermon notes", "Notes that are already on the public site.", DataClassRule.Allowed)
                 }));
 
             Assert.Equal("dataClasses", error.ParamName);
@@ -127,6 +104,29 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
                 Assert.Throws<ArgumentException>(() => Build(dataClasses: new DataClass[] { null! })).ParamName);
         }
 
+        /// <summary>Proves a review interval of 0, above 36 or below 1 is refused, so the cadence is a real one.</summary>
+        [Fact]
+        public void Constructor_ReviewIntervalZero_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => Build(reviewIntervalMonths: 0));
+            Assert.Throws<ArgumentException>(() => Build(reviewIntervalMonths: 37));
+            Assert.Throws<ArgumentException>(() => Build(reviewIntervalMonths: -1));
+        }
+
+        /// <summary>Proves an undecided data class is refused, so no class is left without a rule in the policy.</summary>
+        [Fact]
+        public void Constructor_UnknownRule_Throws()
+        {
+            ArgumentException error = Assert.Throws<ArgumentException>(() => Build(
+                dataClasses: new DataClass[]
+                {
+                    new DataClass("Pastoral notes", "Counseling notes and prayer requests.", DataClassRule.Unknown),
+                    new DataClass("Donor giving record", "Giving amounts and bank details.", DataClassRule.Forbidden)
+                }));
+
+            Assert.Equal("dataClasses", error.ParamName);
+        }
+
         /// <summary>Builds options with every value valid unless the test replaces one.</summary>
         /// <param name="organizationName">The organization.</param>
         /// <param name="ownerRole">The owner.</param>
@@ -156,9 +156,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
                 guardedCategories == null ? DefaultCategories() : guardedCategories);
         }
 
-        private static string[] DefaultTools()
+        private static string[] DefaultCategories()
         {
-            return new string[] { "Claude (staff account)" };
+            return new string[] { "email" };
         }
 
         private static DataClass[] DefaultDataClasses()
@@ -169,9 +169,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
             };
         }
 
-        private static string[] DefaultCategories()
+        private static string[] DefaultTools()
         {
-            return new string[] { "email" };
+            return new string[] { "Claude (staff account)" };
         }
     }
 }

@@ -119,9 +119,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 this.FinalUrl = FinalUrl.Trim();
             }
 
-            internal string Text { get; }
-
             internal string FinalUrl { get; }
+
+            internal string Text { get; }
 
             public bool Equals(SitelinkKey? other)
             {

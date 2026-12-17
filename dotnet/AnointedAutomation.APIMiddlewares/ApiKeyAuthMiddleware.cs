@@ -17,9 +17,9 @@ namespace AnointedAutomation.APIMiddleware
     /// </summary>
     public class ApiKeyAuthMiddleware
     {
-        private readonly RequestDelegate _next;
-        private readonly string _headerName;
         private readonly byte[] _expectedKey;
+        private readonly string _headerName;
+        private readonly RequestDelegate _next;
         private readonly string _protectedPathPrefix;
 
         /// <summary>
@@ -44,18 +44,6 @@ namespace AnointedAutomation.APIMiddleware
             _protectedPathPrefix = protectedPathPrefix;
         }
 
-        /// <summary>Constant-time comparison of a presented key against the expected bytes.</summary>
-        public static bool IsAuthorized(string? presentedKey, byte[] expectedKey)
-        {
-            ArgumentNullException.ThrowIfNull(expectedKey);
-            if (string.IsNullOrEmpty(presentedKey))
-            {
-                return false;
-            }
-            byte[] presented = Encoding.UTF8.GetBytes(presentedKey);
-            return CryptographicOperations.FixedTimeEquals(presented, expectedKey);
-        }
-
         /// <summary>
         /// Rejects a request under the protected path that lacks the expected API key, and passes every other request on.
         /// </summary>
@@ -73,6 +61,18 @@ namespace AnointedAutomation.APIMiddleware
                 }
             }
             await _next(context);
+        }
+
+        /// <summary>Constant-time comparison of a presented key against the expected bytes.</summary>
+        public static bool IsAuthorized(string? presentedKey, byte[] expectedKey)
+        {
+            ArgumentNullException.ThrowIfNull(expectedKey);
+            if (string.IsNullOrEmpty(presentedKey))
+            {
+                return false;
+            }
+            byte[] presented = Encoding.UTF8.GetBytes(presentedKey);
+            return CryptographicOperations.FixedTimeEquals(presented, expectedKey);
         }
     }
 }

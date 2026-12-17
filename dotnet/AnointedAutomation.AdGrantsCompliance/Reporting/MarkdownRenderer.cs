@@ -54,15 +54,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Reporting
             return builder.ToString();
         }
 
-        /// <summary>Orders two rules by id, so two runs list them the same way.</summary>
-        /// <param name="left">One rule.</param>
-        /// <param name="right">The other rule.</param>
-        /// <returns>The ordinal comparison of their ids.</returns>
-        private static int CompareRules(AdGrantsRule left, AdGrantsRule right)
-        {
-            return string.CompareOrdinal(left.Id, right.Id);
-        }
-
         /// <summary>Writes the section of one rule.</summary>
         /// <param name="builder">The document so far.</param>
         /// <param name="rule">The rule.</param>
@@ -102,6 +93,23 @@ namespace AnointedAutomation.AdGrantsCompliance.Reporting
             }
         }
 
+        /// <summary>Orders two rules by id, so two runs list them the same way.</summary>
+        /// <param name="left">One rule.</param>
+        /// <param name="right">The other rule.</param>
+        /// <returns>The ordinal comparison of their ids.</returns>
+        private static int CompareRules(AdGrantsRule left, AdGrantsRule right)
+        {
+            return string.CompareOrdinal(left.Id, right.Id);
+        }
+
+        /// <summary>Formats a count with the invariant culture.</summary>
+        /// <param name="value">The count.</param>
+        /// <returns>The number as text.</returns>
+        private static string Count(int value)
+        {
+            return value.ToString(CultureInfo.InvariantCulture);
+        }
+
         /// <summary>Names the worst finding of one rule, or Pass when it has none.</summary>
         /// <param name="rule">The rule.</param>
         /// <param name="report">The report that holds its findings.</param>
@@ -128,14 +136,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Reporting
             }
 
             return worst.ToString();
-        }
-
-        /// <summary>Formats a count with the invariant culture.</summary>
-        /// <param name="value">The count.</param>
-        /// <returns>The number as text.</returns>
-        private static string Count(int value)
-        {
-            return value.ToString(CultureInfo.InvariantCulture);
         }
     }
 }

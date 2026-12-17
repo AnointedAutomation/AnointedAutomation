@@ -16,8 +16,8 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// </summary>
     public sealed class IpAllowlistRefreshService : BackgroundService
     {
-        private readonly IpAllowlistState _state;
         private readonly IpAllowlistRefresher _refresher;
+        private readonly IpAllowlistState _state;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="IpAllowlistRefreshService"/> class.

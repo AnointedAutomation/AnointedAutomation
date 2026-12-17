@@ -69,6 +69,21 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             CheckVerifiedDates(readme, "## Rule coverage", rules, "coverage matrix");
         }
 
+        /// <summary>Splits one markdown table row into its cells.</summary>
+        /// <param name="line">The row.</param>
+        /// <returns>The trimmed cell text, with the surrounding code ticks removed.</returns>
+        private static string[] Cells(string line)
+        {
+            string[] parts = line.Split('|');
+            List<string> cells = new List<string>();
+            for (int i = 1; i < parts.Length - 1; i++)
+            {
+                cells.Add(parts[i].Trim().Trim('`').Trim());
+            }
+
+            return cells.ToArray();
+        }
+
         /// <summary>
         /// Checks that one README table lists every rule once and that each row's Verified cell holds that rule's
         /// source date.
@@ -110,6 +125,42 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             }
         }
 
+        /// <summary>Finds a column by its header text.</summary>
+        /// <param name="header">The header row.</param>
+        /// <param name="name">The header text.</param>
+        /// <returns>The column index.</returns>
+        private static int Column(string[] header, string name)
+        {
+            int found = -1;
+            for (int i = 0; i < header.Length; i++)
+            {
+                if (string.Equals(header[i], name, StringComparison.Ordinal))
+                {
+                    found = i;
+                }
+            }
+
+            Assert.True(found >= 0, "A README table has no column '" + name + "'.");
+            return found;
+        }
+
+        /// <summary>Reads one level two section of the README.</summary>
+        /// <param name="readme">The README text.</param>
+        /// <param name="heading">The heading line.</param>
+        /// <returns>The section text, from the heading to the next heading of the same level.</returns>
+        private static string Section(string readme, string heading)
+        {
+            int start = readme.IndexOf(heading, StringComparison.Ordinal);
+            Assert.True(start >= 0, "The README has no section '" + heading + "'.");
+            int next = readme.IndexOf("\n## ", start + heading.Length, StringComparison.Ordinal);
+            if (next < 0)
+            {
+                return readme.Substring(start);
+            }
+
+            return readme.Substring(start, next - start);
+        }
+
         /// <summary>Reads the one table of a level two section, with its header row and without the separator.</summary>
         /// <param name="readme">The README text.</param>
         /// <param name="heading">The heading line.</param>
@@ -146,57 +197,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             }
 
             return rows;
-        }
-
-        /// <summary>Splits one markdown table row into its cells.</summary>
-        /// <param name="line">The row.</param>
-        /// <returns>The trimmed cell text, with the surrounding code ticks removed.</returns>
-        private static string[] Cells(string line)
-        {
-            string[] parts = line.Split('|');
-            List<string> cells = new List<string>();
-            for (int i = 1; i < parts.Length - 1; i++)
-            {
-                cells.Add(parts[i].Trim().Trim('`').Trim());
-            }
-
-            return cells.ToArray();
-        }
-
-        /// <summary>Finds a column by its header text.</summary>
-        /// <param name="header">The header row.</param>
-        /// <param name="name">The header text.</param>
-        /// <returns>The column index.</returns>
-        private static int Column(string[] header, string name)
-        {
-            int found = -1;
-            for (int i = 0; i < header.Length; i++)
-            {
-                if (string.Equals(header[i], name, StringComparison.Ordinal))
-                {
-                    found = i;
-                }
-            }
-
-            Assert.True(found >= 0, "A README table has no column '" + name + "'.");
-            return found;
-        }
-
-        /// <summary>Reads one level two section of the README.</summary>
-        /// <param name="readme">The README text.</param>
-        /// <param name="heading">The heading line.</param>
-        /// <returns>The section text, from the heading to the next heading of the same level.</returns>
-        private static string Section(string readme, string heading)
-        {
-            int start = readme.IndexOf(heading, StringComparison.Ordinal);
-            Assert.True(start >= 0, "The README has no section '" + heading + "'.");
-            int next = readme.IndexOf("\n## ", start + heading.Length, StringComparison.Ordinal);
-            if (next < 0)
-            {
-                return readme.Substring(start);
-            }
-
-            return readme.Substring(start, next - start);
         }
     }
 }

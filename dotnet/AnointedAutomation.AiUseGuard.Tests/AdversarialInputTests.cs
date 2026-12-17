@@ -24,6 +24,19 @@ namespace AnointedAutomation.AiUseGuard.Tests
             AssertScanUnderOneSecond(new SsnDetector(new SsnDetectorOptions(allowUndashed: true, useContextKeywords: true)));
         }
 
+        /// <summary>Runs one detector over the hostile text and asserts that it finishes in under one second.</summary>
+        /// <param name="detector">The detector to run.</param>
+        private static void AssertScanUnderOneSecond(IDetector detector)
+        {
+            Stopwatch watch = Stopwatch.StartNew();
+            detector.Detect(BuildAdversarialText());
+            watch.Stop();
+
+            Assert.True(
+                watch.Elapsed < TimeSpan.FromSeconds(1),
+                detector.Id + " took " + watch.Elapsed + " for the adversarial text.");
+        }
+
         /// <summary>Builds the hostile text, exactly 1,048,576 characters long.</summary>
         /// <returns>The hostile text.</returns>
         private static string BuildAdversarialText()
@@ -36,19 +49,6 @@ namespace AnointedAutomation.AiUseGuard.Tests
             }
 
             return builder.ToString(0, length);
-        }
-
-        /// <summary>Runs one detector over the hostile text and asserts that it finishes in under one second.</summary>
-        /// <param name="detector">The detector to run.</param>
-        private static void AssertScanUnderOneSecond(IDetector detector)
-        {
-            Stopwatch watch = Stopwatch.StartNew();
-            detector.Detect(BuildAdversarialText());
-            watch.Stop();
-
-            Assert.True(
-                watch.Elapsed < TimeSpan.FromSeconds(1),
-                detector.Id + " took " + watch.Elapsed + " for the adversarial text.");
         }
     }
 }

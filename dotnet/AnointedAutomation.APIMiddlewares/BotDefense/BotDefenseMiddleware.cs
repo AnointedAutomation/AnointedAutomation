@@ -24,22 +24,22 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     /// </summary>
     public class BotDefenseMiddleware
     {
-        private readonly RequestDelegate _next;
-        private readonly BotDefenseOptions _options;
-        private readonly IBanStore _bans;
-        private readonly ICrawlerVerifier _crawlers;
-        private readonly FixedWindowRateLimiter _limiter;
-        private readonly PathExemptions _exemptions;
-        private readonly IpNetworkList _trustedProxies;
-        private readonly HoneypotMatcher _honeypot;
-        private readonly IpNetworkList _neverBan;
-        private readonly List<string> _returnMessages;
-        private readonly Func<int, int> _random;
-        private long _returnCounter;
         private const string UnbanNote = "You may file exactly one unban request.";
         private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
         private readonly List<string> _badFragments = new List<string>();
+        private readonly IBanStore _bans;
+        private readonly ICrawlerVerifier _crawlers;
+        private readonly PathExemptions _exemptions;
         private readonly List<GoodCrawler> _goodCrawlers;
+        private readonly HoneypotMatcher _honeypot;
+        private readonly FixedWindowRateLimiter _limiter;
+        private readonly IpNetworkList _neverBan;
+        private readonly RequestDelegate _next;
+        private readonly BotDefenseOptions _options;
+        private readonly Func<int, int> _random;
+        private readonly List<string> _returnMessages;
+        private readonly IpNetworkList _trustedProxies;
+        private long _returnCounter;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="BotDefenseMiddleware"/> class.
@@ -213,20 +213,50 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             await _next(context);
         }
 
-        private GoodCrawler? FindClaimedCrawler(string userAgent)
+        internal async Task<bool> BanAsync(string ip, BanRecord record)
         {
-            if (string.IsNullOrEmpty(userAgent))
+            // A non-public address is never a real visitor, and the unknown-address placeholder is not an address to ban.
+            IPAddress? parsed;
+            if (string.Equals(ip, APIUtility.UnknownClientIp, StringComparison.Ordinal)
+                || (IPAddress.TryParse(ip, out parsed) && ClientIpResolver.IsNonPublic(parsed)))
             {
-                return null;
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense: refused to ban non-public or unknown address " + ip + " for " + record.Reason));
+                return false;
             }
-            foreach (GoodCrawler crawler in _goodCrawlers)
+            try
             {
-                if (userAgent.Contains(crawler.UserAgentFragment, StringComparison.OrdinalIgnoreCase))
-                {
-                    return crawler;
-                }
+                await _bans.BanAsync(ip, record.Reason, record.Category, record.Path, record.UserAgent, _options.HoneypotPaths.Permanent ? TimeSpan.MaxValue : _options.HoneypotPaths.BanDuration, CancellationToken.None);
+                return true;
             }
-            return null;
+            catch (Exception ex)
+            {
+                IPBlacklistMiddleware.AddLog(LogMessage.Error("BotDefense ban store write failed for " + ip + " (" + record.Reason + "); the IP is not banned.", ex));
+                return false;
+            }
+        }
+
+        private static void Block(HttpContext context, int status, string? ip, string rule)
+        {
+            context.Response.StatusCode = status;
+            IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                "BotDefense blocked " + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context) + ": " + rule + "."));
+        }
+
+        private bool CheckRateLimit(HttpContext context, string ip)
+        {
+            TimeSpan retryAfter;
+            RouteRateLimit? route = FindRoute(context.Request.Path);
+            if (route != null && !_limiter.TryAcquire(ip + "|" + route.PathPrefix, route.Limit, route.Window, out retryAfter))
+            {
+                Throttle(context, ip, "rate limit " + route.Limit + " per " + route.Window + " on " + route.PathPrefix, retryAfter);
+                return true;
+            }
+            if (_options.RateLimit.PerIpLimit > 0 && !_limiter.TryAcquire(ip + "|*", _options.RateLimit.PerIpLimit, _options.RateLimit.PerIpWindow, out retryAfter))
+            {
+                Throttle(context, ip, "rate limit " + _options.RateLimit.PerIpLimit + " per " + _options.RateLimit.PerIpWindow + " per IP", retryAfter);
+                return true;
+            }
+            return false;
         }
 
         private string? CheckUserAgent(string userAgent)
@@ -245,69 +275,38 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return null;
         }
 
-        private void WarmZipBomb()
+        private GoodCrawler? FindClaimedCrawler(string userAgent)
         {
-            try
+            if (string.IsNullOrEmpty(userAgent))
             {
-                ZipBomb.Get(_options.HoneypotPaths.ZipBombExpandedBytes);
+                return null;
             }
-            catch (Exception ex)
+            foreach (GoodCrawler crawler in _goodCrawlers)
             {
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                    "BotDefense could not prebuild the " + _options.HoneypotPaths.ZipBombExpandedBytes + " byte zip bomb; it will be retried on the first .env probe.", ex));
-            }
-        }
-
-        private async Task ServeZipBombAsync(HttpContext context, string ip)
-        {
-            byte[] bomb = ZipBomb.Get(_options.HoneypotPaths.ZipBombExpandedBytes);
-            context.Response.StatusCode = StatusCodes.Status200OK;
-            context.Response.ContentType = "application/zip";
-            context.Response.ContentLength = bomb.Length;
-            IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                "BotDefense: Secrets-honeypot-banned IP returned (path " + context.Request.Path.Value + "), served zip bomb (" + bomb.Length + " bytes, expands to "
-                + _options.HoneypotPaths.ZipBombExpandedBytes + ") to " + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context)));
-            await context.Response.Body.WriteAsync(bomb, 0, bomb.Length, context.RequestAborted);
-        }
-
-        private static async Task WriteJsonAsync(HttpContext context, string message, string? unbanRequestUrl = null)
-        {
-            string json = "{\"success\":false,\"message\":" + System.Text.Json.JsonSerializer.Serialize(message, JsonOptions)
-                + ",\"statusCode\":" + context.Response.StatusCode.ToString(CultureInfo.InvariantCulture);
-            if (unbanRequestUrl != null)
-            {
-                json += ",\"unbanRequestUrl\":" + System.Text.Json.JsonSerializer.Serialize(unbanRequestUrl, JsonOptions)
-                    + ",\"note\":" + System.Text.Json.JsonSerializer.Serialize(UnbanNote, JsonOptions);
-            }
-            json += "}";
-            byte[] body = Encoding.UTF8.GetBytes(json);
-            context.Response.ContentType = "application/json";
-            context.Response.ContentLength = body.Length;
-            await context.Response.Body.WriteAsync(body, 0, body.Length, context.RequestAborted);
-        }
-
-        private async Task WriteBannedAsync(HttpContext context, string message)
-        {
-            bool withLink = _options.UnbanRequestUrl != null && WantsUnbanLink(context);
-            await WriteJsonAsync(context, message, withLink ? _options.UnbanRequestUrl : null);
-        }
-
-        private bool WantsUnbanLink(HttpContext context)
-        {
-            foreach (string prefix in _options.UnbanLinkPaths)
-            {
-                if (context.Request.Path.StartsWithSegments(new PathString(prefix.TrimEnd('/')), StringComparison.OrdinalIgnoreCase))
+                if (userAgent.Contains(crawler.UserAgentFragment, StringComparison.OrdinalIgnoreCase))
                 {
-                    return true;
+                    return crawler;
                 }
             }
-            return context.Request.Headers["Accept"].ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase);
+            return null;
         }
 
-        private string NextReturnMessage()
+        private RouteRateLimit? FindRoute(PathString path)
         {
-            long n = Interlocked.Increment(ref _returnCounter);
-            return _returnMessages[(int)((n - 1) % _returnMessages.Count)];
+            RouteRateLimit? best = null;
+            if (_options.RateLimit.Routes == null)
+            {
+                return null;
+            }
+            foreach (RouteRateLimit route in _options.RateLimit.Routes)
+            {
+                if (path.StartsWithSegments(new PathString(route.PathPrefix.TrimEnd('/')), StringComparison.OrdinalIgnoreCase)
+                    && (best == null || route.PathPrefix.Length > best.PathPrefix.Length))
+                {
+                    best = route;
+                }
+            }
+            return best;
         }
 
         private async Task<bool> IsBannedAsync(HttpContext context, string ip)
@@ -355,61 +354,22 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return true;
         }
 
-        internal async Task<bool> BanAsync(string ip, BanRecord record)
+        private string NextReturnMessage()
         {
-            // A non-public address is never a real visitor, and the unknown-address placeholder is not an address to ban.
-            IPAddress? parsed;
-            if (string.Equals(ip, APIUtility.UnknownClientIp, StringComparison.Ordinal)
-                || (IPAddress.TryParse(ip, out parsed) && ClientIpResolver.IsNonPublic(parsed)))
-            {
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense: refused to ban non-public or unknown address " + ip + " for " + record.Reason));
-                return false;
-            }
-            try
-            {
-                await _bans.BanAsync(ip, record.Reason, record.Category, record.Path, record.UserAgent, _options.HoneypotPaths.Permanent ? TimeSpan.MaxValue : _options.HoneypotPaths.BanDuration, CancellationToken.None);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                IPBlacklistMiddleware.AddLog(LogMessage.Error("BotDefense ban store write failed for " + ip + " (" + record.Reason + "); the IP is not banned.", ex));
-                return false;
-            }
+            long n = Interlocked.Increment(ref _returnCounter);
+            return _returnMessages[(int)((n - 1) % _returnMessages.Count)];
         }
 
-        private bool CheckRateLimit(HttpContext context, string ip)
+        private async Task ServeZipBombAsync(HttpContext context, string ip)
         {
-            TimeSpan retryAfter;
-            RouteRateLimit? route = FindRoute(context.Request.Path);
-            if (route != null && !_limiter.TryAcquire(ip + "|" + route.PathPrefix, route.Limit, route.Window, out retryAfter))
-            {
-                Throttle(context, ip, "rate limit " + route.Limit + " per " + route.Window + " on " + route.PathPrefix, retryAfter);
-                return true;
-            }
-            if (_options.RateLimit.PerIpLimit > 0 && !_limiter.TryAcquire(ip + "|*", _options.RateLimit.PerIpLimit, _options.RateLimit.PerIpWindow, out retryAfter))
-            {
-                Throttle(context, ip, "rate limit " + _options.RateLimit.PerIpLimit + " per " + _options.RateLimit.PerIpWindow + " per IP", retryAfter);
-                return true;
-            }
-            return false;
-        }
-
-        private RouteRateLimit? FindRoute(PathString path)
-        {
-            RouteRateLimit? best = null;
-            if (_options.RateLimit.Routes == null)
-            {
-                return null;
-            }
-            foreach (RouteRateLimit route in _options.RateLimit.Routes)
-            {
-                if (path.StartsWithSegments(new PathString(route.PathPrefix.TrimEnd('/')), StringComparison.OrdinalIgnoreCase)
-                    && (best == null || route.PathPrefix.Length > best.PathPrefix.Length))
-                {
-                    best = route;
-                }
-            }
-            return best;
+            byte[] bomb = ZipBomb.Get(_options.HoneypotPaths.ZipBombExpandedBytes);
+            context.Response.StatusCode = StatusCodes.Status200OK;
+            context.Response.ContentType = "application/zip";
+            context.Response.ContentLength = bomb.Length;
+            IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                "BotDefense: Secrets-honeypot-banned IP returned (path " + context.Request.Path.Value + "), served zip bomb (" + bomb.Length + " bytes, expands to "
+                + _options.HoneypotPaths.ZipBombExpandedBytes + ") to " + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context)));
+            await context.Response.Body.WriteAsync(bomb, 0, bomb.Length, context.RequestAborted);
         }
 
         private static void Throttle(HttpContext context, string ip, string rule, TimeSpan retryAfter)
@@ -419,11 +379,51 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             Block(context, StatusCodes.Status429TooManyRequests, ip, rule);
         }
 
-        private static void Block(HttpContext context, int status, string? ip, string rule)
+        private bool WantsUnbanLink(HttpContext context)
         {
-            context.Response.StatusCode = status;
-            IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                "BotDefense blocked " + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context) + ": " + rule + "."));
+            foreach (string prefix in _options.UnbanLinkPaths)
+            {
+                if (context.Request.Path.StartsWithSegments(new PathString(prefix.TrimEnd('/')), StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return context.Request.Headers["Accept"].ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void WarmZipBomb()
+        {
+            try
+            {
+                ZipBomb.Get(_options.HoneypotPaths.ZipBombExpandedBytes);
+            }
+            catch (Exception ex)
+            {
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                    "BotDefense could not prebuild the " + _options.HoneypotPaths.ZipBombExpandedBytes + " byte zip bomb; it will be retried on the first .env probe.", ex));
+            }
+        }
+
+        private async Task WriteBannedAsync(HttpContext context, string message)
+        {
+            bool withLink = _options.UnbanRequestUrl != null && WantsUnbanLink(context);
+            await WriteJsonAsync(context, message, withLink ? _options.UnbanRequestUrl : null);
+        }
+
+        private static async Task WriteJsonAsync(HttpContext context, string message, string? unbanRequestUrl = null)
+        {
+            string json = "{\"success\":false,\"message\":" + System.Text.Json.JsonSerializer.Serialize(message, JsonOptions)
+                + ",\"statusCode\":" + context.Response.StatusCode.ToString(CultureInfo.InvariantCulture);
+            if (unbanRequestUrl != null)
+            {
+                json += ",\"unbanRequestUrl\":" + System.Text.Json.JsonSerializer.Serialize(unbanRequestUrl, JsonOptions)
+                    + ",\"note\":" + System.Text.Json.JsonSerializer.Serialize(UnbanNote, JsonOptions);
+            }
+            json += "}";
+            byte[] body = Encoding.UTF8.GetBytes(json);
+            context.Response.ContentType = "application/json";
+            context.Response.ContentLength = body.Length;
+            await context.Response.Body.WriteAsync(body, 0, body.Length, context.RequestAborted);
         }
     }
 }

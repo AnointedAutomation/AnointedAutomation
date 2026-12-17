@@ -13,11 +13,212 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
     /// </summary>
     public sealed class CtrRulesTests
     {
+
+        /// <summary>
+        /// The fix lists at most ten keywords, highest impressions first, each line naming the keyword, its campaign and
+        /// ad group, and its own rate.
+        /// </summary>
+        [Fact]
+        public void FixText_ListsTop10LowCtrKeywordsInOrder()
+        {
+            List<KeywordData> keywords = new List<KeywordData>();
+            for (int i = 1; i <= 12; i++)
+            {
+                keywords.Add(SampleAccount.Keyword(
+                    "keyword " + i.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    8,
+                    100L * i,
+                    1L));
+            }
+
+            AdGroupData adGroup = new AdGroupData(
+                "low",
+                "Low",
+                new List<AdData>().AsReadOnly(),
+                keywords.AsReadOnly());
+            List<MonthlyPerformance> months = new List<MonthlyPerformance>
+            {
+                SampleAccount.Month((2026, 12), 1000, 10, 2),
+            };
+            AccountSnapshot snapshot = SampleAccount.SnapshotOf(
+                months.AsReadOnly(),
+                SampleAccount.CampaignOfType("Community", CampaignType.Search, adGroup));
+
+            AdGrantsFinding finding = Assert.Single(new CtrMonthlyBelowFiveRule().Evaluate(snapshot));
+            string[] lines = finding.Message.Split('\n');
+
+            int listed = 0;
+            string first = string.Empty;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].StartsWith("- ", StringComparison.Ordinal))
+                {
+                    listed++;
+                    if (listed == 1)
+                    {
+                        first = lines[i];
+                    }
+                }
+            }
+
+            Assert.Equal(10, listed);
+            Assert.Contains("keyword 12 (Community / Low): 1200 impressions, 0.08% CTR", first, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Without keyword figures the fix is the policy guide's advice, because the export does not say which keyword is
+        /// worth pausing.
+        /// </summary>
+        [Fact]
+        public void FixText_NoKeywordReport_GenericText()
+        {
+            List<MonthlyPerformance> months = new List<MonthlyPerformance>
+            {
+                SampleAccount.Month((2026, 12), 1000, 10, 2),
+            };
+            AccountSnapshot snapshot = SnapshotOf(months);
+
+            AdGrantsFinding finding = Assert.Single(new CtrMonthlyBelowFiveRule().Evaluate(snapshot));
+
+            Assert.Contains("using the last 7 days of data", finding.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("\n- ", finding.Message, StringComparison.Ordinal);
+        }
         /// <summary>The policy floor is the published 5 percent, held as a constant rather than an option.</summary>
         [Fact]
         public void MinimumCtr_IsFivePercent()
         {
             Assert.Equal(0.05m, CtrMonthlyBelowFiveRule.MinimumCtr);
+        }
+
+        /// <summary>
+        /// An account with no enabled campaign gives no Smart exemption, because the decision needs at least one enabled
+        /// campaign, so the monthly rule goes on and warns.
+        /// </summary>
+        [Fact]
+        public void NoEnabledCampaign_NoExemption()
+        {
+            List<MonthlyPerformance> months = new List<MonthlyPerformance>
+            {
+                SampleAccount.Month((2026, 12), 1000, 10, 2),
+            };
+            AccountSnapshot snapshot = SampleAccount.SnapshotOf(
+                months.AsReadOnly(),
+                SampleAccount.CampaignOfStatus("Smart one", EntityStatus.Paused, CampaignType.Smart, SampleAccount.AdGroup("smart", 2)));
+
+            AdGrantsFinding finding = Assert.Single(new CtrMonthlyBelowFiveRule().Evaluate(snapshot));
+
+            Assert.Equal(AdGrantSeverity.Warning, finding.severity);
+            Assert.Contains("1.00%", finding.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Months that are not neighbours give no error: October and December at 4 percent, with no November row, give
+        /// two warnings and nothing from the pair rule.
+        /// </summary>
+        [Fact]
+        public void NonAdjacentMonths_NoError()
+        {
+            List<MonthlyPerformance> months = new List<MonthlyPerformance>
+            {
+                SampleAccount.Month((2026, 10), 1000, 40, 2),
+                SampleAccount.Month((2026, 12), 1000, 40, 2),
+            };
+            AccountSnapshot snapshot = SnapshotOf(months);
+
+            Assert.Equal(2, new CtrMonthlyBelowFiveRule().Evaluate(snapshot).Count);
+            Assert.Empty(new CtrTwoConsecutiveMonthsRule().Evaluate(snapshot));
+        }
+
+        /// <summary>
+        /// A month with no impressions has no rate, so it gives no finding and breaks the run: October and December both
+        /// at 4 percent give two warnings and no error.
+        /// </summary>
+        [Fact]
+        public void NullImpressionsMonth_NoFindingAndBreaksRun()
+        {
+            List<MonthlyPerformance> months = new List<MonthlyPerformance>
+            {
+                SampleAccount.Month((2026, 10), 1000, 40, 2),
+                SampleAccount.Month((2026, 11), 0, 0, 0),
+                SampleAccount.Month((2026, 12), 1000, 40, 2),
+            };
+            AccountSnapshot snapshot = SnapshotOf(months);
+
+            IReadOnlyList<AdGrantsFinding> monthly = new CtrMonthlyBelowFiveRule().Evaluate(snapshot);
+            IReadOnlyList<AdGrantsFinding> pair = new CtrTwoConsecutiveMonthsRule().Evaluate(snapshot);
+
+            Assert.Equal(2, monthly.Count);
+            Assert.Empty(pair);
+        }
+
+        /// <summary>
+        /// A paused Search campaign does not change the kind of account: the only enabled campaign is Smart, so the account
+        /// is exempt, as the issue's Smart-only decision says.
+        /// </summary>
+        [Fact]
+        public void SmartEnabledWithPausedSearchCampaign_IsExempt()
+        {
+            List<MonthlyPerformance> months = new List<MonthlyPerformance>
+            {
+                SampleAccount.Month((2026, 11), 1000, 10, 2),
+                SampleAccount.Month((2026, 12), 1000, 10, 2),
+            };
+            AccountSnapshot snapshot = SampleAccount.SnapshotOf(
+                months.AsReadOnly(),
+                SampleAccount.CampaignOfStatus("Smart one", EntityStatus.Enabled, CampaignType.Smart, SampleAccount.AdGroup("smart", 2)),
+                SampleAccount.CampaignOfStatus("Search one", EntityStatus.Paused, CampaignType.Search, SampleAccount.AdGroup("search", 2)));
+
+            IReadOnlyList<AdGrantsFinding> findings = new CtrMonthlyBelowFiveRule().Evaluate(snapshot);
+
+            AdGrantsFinding finding = Assert.Single(findings);
+            Assert.Equal(AdGrantSeverity.Info, finding.severity);
+            Assert.Empty(new CtrTwoConsecutiveMonthsRule().Evaluate(snapshot));
+        }
+
+        /// <summary>
+        /// An account whose campaigns are all Smart campaigns is exempt: one Info finding and no warning, whatever the
+        /// rate, because the policy applies the 5 percent rule to accounts not exclusively on Smart campaigns.
+        /// </summary>
+        [Fact]
+        public void SmartOnly_InfoExemption_NoWarnings()
+        {
+            List<MonthlyPerformance> months = new List<MonthlyPerformance>
+            {
+                SampleAccount.Month((2026, 11), 1000, 10, 2),
+                SampleAccount.Month((2026, 12), 1000, 10, 2),
+            };
+            AccountSnapshot snapshot = SampleAccount.SnapshotOf(
+                months.AsReadOnly(),
+                SampleAccount.CampaignOfType("Smart one", CampaignType.Smart, SampleAccount.AdGroup("smart", 2)),
+                SampleAccount.CampaignOfType("Smart two", CampaignType.Smart, SampleAccount.AdGroup("smart-2", 2)));
+
+            IReadOnlyList<AdGrantsFinding> findings = new CtrMonthlyBelowFiveRule().Evaluate(snapshot);
+
+            AdGrantsFinding finding = Assert.Single(findings);
+            Assert.Equal(AdGrantSeverity.Info, finding.severity);
+            Assert.Null(finding.Subject);
+            Assert.Contains("Exempt", finding.Message, StringComparison.Ordinal);
+            Assert.Contains("Smart campaign", finding.Message, StringComparison.Ordinal);
+            Assert.Empty(new CtrTwoConsecutiveMonthsRule().Evaluate(snapshot));
+        }
+
+        /// <summary>A Smart campaign beside a Search campaign is not exempt, so the monthly rule warns.</summary>
+        [Fact]
+        public void SmartPlusSearch_NotExempt()
+        {
+            List<MonthlyPerformance> months = new List<MonthlyPerformance>
+            {
+                SampleAccount.Month((2026, 12), 1000, 10, 2),
+            };
+            AccountSnapshot snapshot = SampleAccount.SnapshotOf(
+                months.AsReadOnly(),
+                SampleAccount.CampaignOfType("Smart one", CampaignType.Smart, SampleAccount.AdGroup("smart", 2)),
+                SampleAccount.CampaignOfType("Search one", CampaignType.Search, SampleAccount.AdGroup("search", 2)));
+
+            IReadOnlyList<AdGrantsFinding> findings = new CtrMonthlyBelowFiveRule().Evaluate(snapshot);
+
+            AdGrantsFinding finding = Assert.Single(findings);
+            Assert.Equal(AdGrantSeverity.Warning, finding.severity);
         }
 
         /// <summary>
@@ -94,28 +295,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.DoesNotContain("6.50%", finding.Message, StringComparison.Ordinal);
         }
 
-        /// <summary>
-        /// A month with no impressions has no rate, so it gives no finding and breaks the run: October and December both
-        /// at 4 percent give two warnings and no error.
-        /// </summary>
-        [Fact]
-        public void NullImpressionsMonth_NoFindingAndBreaksRun()
-        {
-            List<MonthlyPerformance> months = new List<MonthlyPerformance>
-            {
-                SampleAccount.Month((2026, 10), 1000, 40, 2),
-                SampleAccount.Month((2026, 11), 0, 0, 0),
-                SampleAccount.Month((2026, 12), 1000, 40, 2),
-            };
-            AccountSnapshot snapshot = SnapshotOf(months);
-
-            IReadOnlyList<AdGrantsFinding> monthly = new CtrMonthlyBelowFiveRule().Evaluate(snapshot);
-            IReadOnlyList<AdGrantsFinding> pair = new CtrTwoConsecutiveMonthsRule().Evaluate(snapshot);
-
-            Assert.Equal(2, monthly.Count);
-            Assert.Empty(pair);
-        }
-
         /// <summary>A month with zero impressions gives no finding from either rule.</summary>
         [Fact]
         public void ZeroImpressionsMonth_NoFinding()
@@ -127,185 +306,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             AccountSnapshot snapshot = SnapshotOf(months);
 
             Assert.Empty(new CtrMonthlyBelowFiveRule().Evaluate(snapshot));
-            Assert.Empty(new CtrTwoConsecutiveMonthsRule().Evaluate(snapshot));
-        }
-
-        /// <summary>
-        /// An account whose campaigns are all Smart campaigns is exempt: one Info finding and no warning, whatever the
-        /// rate, because the policy applies the 5 percent rule to accounts not exclusively on Smart campaigns.
-        /// </summary>
-        [Fact]
-        public void SmartOnly_InfoExemption_NoWarnings()
-        {
-            List<MonthlyPerformance> months = new List<MonthlyPerformance>
-            {
-                SampleAccount.Month((2026, 11), 1000, 10, 2),
-                SampleAccount.Month((2026, 12), 1000, 10, 2),
-            };
-            AccountSnapshot snapshot = SampleAccount.SnapshotOf(
-                months.AsReadOnly(),
-                SampleAccount.CampaignOfType("Smart one", CampaignType.Smart, SampleAccount.AdGroup("smart", 2)),
-                SampleAccount.CampaignOfType("Smart two", CampaignType.Smart, SampleAccount.AdGroup("smart-2", 2)));
-
-            IReadOnlyList<AdGrantsFinding> findings = new CtrMonthlyBelowFiveRule().Evaluate(snapshot);
-
-            AdGrantsFinding finding = Assert.Single(findings);
-            Assert.Equal(AdGrantSeverity.Info, finding.severity);
-            Assert.Null(finding.Subject);
-            Assert.Contains("Exempt", finding.Message, StringComparison.Ordinal);
-            Assert.Contains("Smart campaign", finding.Message, StringComparison.Ordinal);
-            Assert.Empty(new CtrTwoConsecutiveMonthsRule().Evaluate(snapshot));
-        }
-
-        /// <summary>A Smart campaign beside a Search campaign is not exempt, so the monthly rule warns.</summary>
-        [Fact]
-        public void SmartPlusSearch_NotExempt()
-        {
-            List<MonthlyPerformance> months = new List<MonthlyPerformance>
-            {
-                SampleAccount.Month((2026, 12), 1000, 10, 2),
-            };
-            AccountSnapshot snapshot = SampleAccount.SnapshotOf(
-                months.AsReadOnly(),
-                SampleAccount.CampaignOfType("Smart one", CampaignType.Smart, SampleAccount.AdGroup("smart", 2)),
-                SampleAccount.CampaignOfType("Search one", CampaignType.Search, SampleAccount.AdGroup("search", 2)));
-
-            IReadOnlyList<AdGrantsFinding> findings = new CtrMonthlyBelowFiveRule().Evaluate(snapshot);
-
-            AdGrantsFinding finding = Assert.Single(findings);
-            Assert.Equal(AdGrantSeverity.Warning, finding.severity);
-        }
-
-        /// <summary>
-        /// A paused Search campaign does not change the kind of account: the only enabled campaign is Smart, so the account
-        /// is exempt, as the issue's Smart-only decision says.
-        /// </summary>
-        [Fact]
-        public void SmartEnabledWithPausedSearchCampaign_IsExempt()
-        {
-            List<MonthlyPerformance> months = new List<MonthlyPerformance>
-            {
-                SampleAccount.Month((2026, 11), 1000, 10, 2),
-                SampleAccount.Month((2026, 12), 1000, 10, 2),
-            };
-            AccountSnapshot snapshot = SampleAccount.SnapshotOf(
-                months.AsReadOnly(),
-                SampleAccount.CampaignOfStatus("Smart one", EntityStatus.Enabled, CampaignType.Smart, SampleAccount.AdGroup("smart", 2)),
-                SampleAccount.CampaignOfStatus("Search one", EntityStatus.Paused, CampaignType.Search, SampleAccount.AdGroup("search", 2)));
-
-            IReadOnlyList<AdGrantsFinding> findings = new CtrMonthlyBelowFiveRule().Evaluate(snapshot);
-
-            AdGrantsFinding finding = Assert.Single(findings);
-            Assert.Equal(AdGrantSeverity.Info, finding.severity);
-            Assert.Empty(new CtrTwoConsecutiveMonthsRule().Evaluate(snapshot));
-        }
-
-        /// <summary>
-        /// An account with no enabled campaign gives no Smart exemption, because the decision needs at least one enabled
-        /// campaign, so the monthly rule goes on and warns.
-        /// </summary>
-        [Fact]
-        public void NoEnabledCampaign_NoExemption()
-        {
-            List<MonthlyPerformance> months = new List<MonthlyPerformance>
-            {
-                SampleAccount.Month((2026, 12), 1000, 10, 2),
-            };
-            AccountSnapshot snapshot = SampleAccount.SnapshotOf(
-                months.AsReadOnly(),
-                SampleAccount.CampaignOfStatus("Smart one", EntityStatus.Paused, CampaignType.Smart, SampleAccount.AdGroup("smart", 2)));
-
-            AdGrantsFinding finding = Assert.Single(new CtrMonthlyBelowFiveRule().Evaluate(snapshot));
-
-            Assert.Equal(AdGrantSeverity.Warning, finding.severity);
-            Assert.Contains("1.00%", finding.Message, StringComparison.Ordinal);
-        }
-
-        /// <summary>
-        /// The fix lists at most ten keywords, highest impressions first, each line naming the keyword, its campaign and
-        /// ad group, and its own rate.
-        /// </summary>
-        [Fact]
-        public void FixText_ListsTop10LowCtrKeywordsInOrder()
-        {
-            List<KeywordData> keywords = new List<KeywordData>();
-            for (int i = 1; i <= 12; i++)
-            {
-                keywords.Add(SampleAccount.Keyword(
-                    "keyword " + i.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    8,
-                    100L * i,
-                    1L));
-            }
-
-            AdGroupData adGroup = new AdGroupData(
-                "low",
-                "Low",
-                new List<AdData>().AsReadOnly(),
-                keywords.AsReadOnly());
-            List<MonthlyPerformance> months = new List<MonthlyPerformance>
-            {
-                SampleAccount.Month((2026, 12), 1000, 10, 2),
-            };
-            AccountSnapshot snapshot = SampleAccount.SnapshotOf(
-                months.AsReadOnly(),
-                SampleAccount.CampaignOfType("Community", CampaignType.Search, adGroup));
-
-            AdGrantsFinding finding = Assert.Single(new CtrMonthlyBelowFiveRule().Evaluate(snapshot));
-            string[] lines = finding.Message.Split('\n');
-
-            int listed = 0;
-            string first = string.Empty;
-            for (int i = 0; i < lines.Length; i++)
-            {
-                if (lines[i].StartsWith("- ", StringComparison.Ordinal))
-                {
-                    listed++;
-                    if (listed == 1)
-                    {
-                        first = lines[i];
-                    }
-                }
-            }
-
-            Assert.Equal(10, listed);
-            Assert.Contains("keyword 12 (Community / Low): 1200 impressions, 0.08% CTR", first, StringComparison.Ordinal);
-        }
-
-        /// <summary>
-        /// Without keyword figures the fix is the policy guide's advice, because the export does not say which keyword is
-        /// worth pausing.
-        /// </summary>
-        [Fact]
-        public void FixText_NoKeywordReport_GenericText()
-        {
-            List<MonthlyPerformance> months = new List<MonthlyPerformance>
-            {
-                SampleAccount.Month((2026, 12), 1000, 10, 2),
-            };
-            AccountSnapshot snapshot = SnapshotOf(months);
-
-            AdGrantsFinding finding = Assert.Single(new CtrMonthlyBelowFiveRule().Evaluate(snapshot));
-
-            Assert.Contains("using the last 7 days of data", finding.Message, StringComparison.Ordinal);
-            Assert.DoesNotContain("\n- ", finding.Message, StringComparison.Ordinal);
-        }
-
-        /// <summary>
-        /// Months that are not neighbours give no error: October and December at 4 percent, with no November row, give
-        /// two warnings and nothing from the pair rule.
-        /// </summary>
-        [Fact]
-        public void NonAdjacentMonths_NoError()
-        {
-            List<MonthlyPerformance> months = new List<MonthlyPerformance>
-            {
-                SampleAccount.Month((2026, 10), 1000, 40, 2),
-                SampleAccount.Month((2026, 12), 1000, 40, 2),
-            };
-            AccountSnapshot snapshot = SnapshotOf(months);
-
-            Assert.Equal(2, new CtrMonthlyBelowFiveRule().Evaluate(snapshot).Count);
             Assert.Empty(new CtrTwoConsecutiveMonthsRule().Evaluate(snapshot));
         }
 

@@ -23,49 +23,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
     {
         private const string Email = "mary@example.org";
 
-        private const string Ssn = "123-45-6789";
-
         private const string GuardedName = "fake-model+aiuseguard";
 
-        /// <summary>Proves the inner model receives neither the email nor the SSN the caller wrote.</summary>
-        [Fact]
-        public async Task Complete_PromptWithEmailAndSsn_InnerSeesNoOriginals()
-        {
-            RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
-            RedactingLanguageModel model = Guard(inner, GuardOptions(MaskingKind.Placeholder, false, new InMemoryAuditSink(), Id));
-
-            await model.Complete("Mail " + Email + " about SSN " + Ssn + ".", CancellationToken.None);
-
-            Assert.DoesNotContain(Email, inner.LastPrompt, StringComparison.Ordinal);
-            Assert.DoesNotContain(Ssn, inner.LastPrompt, StringComparison.Ordinal);
-            Assert.Contains("[EMAIL_1]", inner.LastPrompt, StringComparison.Ordinal);
-        }
-
-        /// <summary>Proves that with restore on the caller gets the reply with the original address in it.</summary>
-        [Fact]
-        public async Task Complete_RestoreOn_ReplyHasOriginals()
-        {
-            RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
-            inner.Reply = "Write to [EMAIL_1].";
-            RedactingLanguageModel model = Guard(inner, GuardOptions(MaskingKind.Placeholder, true, new InMemoryAuditSink(), Id));
-
-            string reply = await model.Complete("Mail " + Email + ".", CancellationToken.None);
-
-            Assert.Equal("Write to " + Email + ".", reply);
-        }
-
-        /// <summary>Proves that with restore off the reply keeps the placeholders the model wrote.</summary>
-        [Fact]
-        public async Task Complete_RestoreOff_ReplyKeepsPlaceholders()
-        {
-            RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
-            inner.Reply = "Write to [EMAIL_1].";
-            RedactingLanguageModel model = Guard(inner, GuardOptions(MaskingKind.Placeholder, false, new InMemoryAuditSink(), Id));
-
-            string reply = await model.Complete("Mail " + Email + ".", CancellationToken.None);
-
-            Assert.Equal("Write to [EMAIL_1].", reply);
-        }
+        private const string Ssn = "123-45-6789";
 
         /// <summary>
         /// Proves a blocking pack throws PromptBlockedException with the category only, never calls the inner model and
@@ -88,30 +48,6 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
             Assert.Equal(2, sink.Entries.Count);
             Assert.Equal(AuditEntryKind.Summary, sink.Entries[1].kind);
             Assert.True(sink.Entries[1].blocked);
-        }
-
-        /// <summary>Proves the name records the guard after the inner model's own name.</summary>
-        [Fact]
-        public void Name_AppendsGuardSuffix()
-        {
-            RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
-            RedactingLanguageModel model = Guard(inner, GuardOptions(MaskingKind.Label, false, new InMemoryAuditSink(), Id));
-
-            Assert.Equal(GuardedName, model.Name);
-        }
-
-        /// <summary>Proves the caller's cancellation token reaches the inner model unchanged.</summary>
-        [Fact]
-        public async Task Complete_PassesCancellationTokenThrough()
-        {
-            RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
-            RedactingLanguageModel model = Guard(inner, GuardOptions(MaskingKind.Label, false, new InMemoryAuditSink(), Id));
-            using (CancellationTokenSource source = new CancellationTokenSource())
-            {
-                await model.Complete("Hello.", source.Token);
-
-                Assert.Equal(source.Token, inner.LastToken);
-            }
         }
 
         /// <summary>Proves a cancelled token reaches the inner model, whose cancellation comes back to the caller.</summary>
@@ -143,19 +79,6 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
             Assert.Equal(0, inner.CallCount);
         }
 
-        /// <summary>Proves the constructor and the call reject a null model, null options and a null prompt.</summary>
-        [Fact]
-        public async Task Constructor_AndComplete_RejectNulls()
-        {
-            RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
-            RedactingLanguageModelOptions options = GuardOptions(MaskingKind.Label, false, new InMemoryAuditSink(), Id);
-
-            Assert.Throws<ArgumentNullException>(() => new RedactingLanguageModel(null!, options));
-            Assert.Throws<ArgumentNullException>(() => new RedactingLanguageModel(inner, null!));
-            RedactingLanguageModel model = new RedactingLanguageModel(inner, options);
-            await Assert.ThrowsAsync<ArgumentNullException>(() => model.Complete(null!, CancellationToken.None));
-        }
-
         /// <summary>Proves every call writes one summary entry, for a prompt that was masked.</summary>
         [Fact]
         public async Task Complete_MaskedPrompt_WritesTheAuditSummary()
@@ -173,9 +96,94 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
             Assert.Equal("call-1", sink.Entries[1].CorrelationId);
         }
 
-        private static string Id()
+        /// <summary>Proves the caller's cancellation token reaches the inner model unchanged.</summary>
+        [Fact]
+        public async Task Complete_PassesCancellationTokenThrough()
         {
-            return "call-1";
+            RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
+            RedactingLanguageModel model = Guard(inner, GuardOptions(MaskingKind.Label, false, new InMemoryAuditSink(), Id));
+            using (CancellationTokenSource source = new CancellationTokenSource())
+            {
+                await model.Complete("Hello.", source.Token);
+
+                Assert.Equal(source.Token, inner.LastToken);
+            }
+        }
+
+        /// <summary>Proves the inner model receives neither the email nor the SSN the caller wrote.</summary>
+        [Fact]
+        public async Task Complete_PromptWithEmailAndSsn_InnerSeesNoOriginals()
+        {
+            RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
+            RedactingLanguageModel model = Guard(inner, GuardOptions(MaskingKind.Placeholder, false, new InMemoryAuditSink(), Id));
+
+            await model.Complete("Mail " + Email + " about SSN " + Ssn + ".", CancellationToken.None);
+
+            Assert.DoesNotContain(Email, inner.LastPrompt, StringComparison.Ordinal);
+            Assert.DoesNotContain(Ssn, inner.LastPrompt, StringComparison.Ordinal);
+            Assert.Contains("[EMAIL_1]", inner.LastPrompt, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves that with restore off the reply keeps the placeholders the model wrote.</summary>
+        [Fact]
+        public async Task Complete_RestoreOff_ReplyKeepsPlaceholders()
+        {
+            RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
+            inner.Reply = "Write to [EMAIL_1].";
+            RedactingLanguageModel model = Guard(inner, GuardOptions(MaskingKind.Placeholder, false, new InMemoryAuditSink(), Id));
+
+            string reply = await model.Complete("Mail " + Email + ".", CancellationToken.None);
+
+            Assert.Equal("Write to [EMAIL_1].", reply);
+        }
+
+        /// <summary>Proves that with restore on the caller gets the reply with the original address in it.</summary>
+        [Fact]
+        public async Task Complete_RestoreOn_ReplyHasOriginals()
+        {
+            RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
+            inner.Reply = "Write to [EMAIL_1].";
+            RedactingLanguageModel model = Guard(inner, GuardOptions(MaskingKind.Placeholder, true, new InMemoryAuditSink(), Id));
+
+            string reply = await model.Complete("Mail " + Email + ".", CancellationToken.None);
+
+            Assert.Equal("Write to " + Email + ".", reply);
+        }
+
+        /// <summary>Proves the constructor and the call reject a null model, null options and a null prompt.</summary>
+        [Fact]
+        public async Task Constructor_AndComplete_RejectNulls()
+        {
+            RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
+            RedactingLanguageModelOptions options = GuardOptions(MaskingKind.Label, false, new InMemoryAuditSink(), Id);
+
+            Assert.Throws<ArgumentNullException>(() => new RedactingLanguageModel(null!, options));
+            Assert.Throws<ArgumentNullException>(() => new RedactingLanguageModel(inner, null!));
+            RedactingLanguageModel model = new RedactingLanguageModel(inner, options);
+            await Assert.ThrowsAsync<ArgumentNullException>(() => model.Complete(null!, CancellationToken.None));
+        }
+
+        /// <summary>Proves the name records the guard after the inner model's own name.</summary>
+        [Fact]
+        public void Name_AppendsGuardSuffix()
+        {
+            RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
+            RedactingLanguageModel model = Guard(inner, GuardOptions(MaskingKind.Label, false, new InMemoryAuditSink(), Id));
+
+            Assert.Equal(GuardedName, model.Name);
+        }
+
+        private static RedactingLanguageModelOptions BlockOptions(InMemoryAuditSink sink)
+        {
+            CategoryPack pack = CategoryPackLoader.FromJson(
+                "{ \"category\": \"counseling\", \"action\": \"block\", \"phrases\": [\"confession\"], \"patterns\": [], \"minHits\": 1 }");
+            IDetector[] detectors = new IDetector[] { new CategoryDetector(pack) };
+            return new RedactingLanguageModelOptions(
+                new RedactionEngine(),
+                new RedactionPolicy(detectors, MaskingKind.Placeholder),
+                new RedactionAuditor(sink, TestGuards.AuditKey, new FixedTimeProvider()),
+                Id,
+                false);
         }
 
         private static RedactingLanguageModel Guard(RecordingLanguageModel inner, RedactingLanguageModelOptions options)
@@ -197,17 +205,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
                 restorePlaceholders);
         }
 
-        private static RedactingLanguageModelOptions BlockOptions(InMemoryAuditSink sink)
+        private static string Id()
         {
-            CategoryPack pack = CategoryPackLoader.FromJson(
-                "{ \"category\": \"counseling\", \"action\": \"block\", \"phrases\": [\"confession\"], \"patterns\": [], \"minHits\": 1 }");
-            IDetector[] detectors = new IDetector[] { new CategoryDetector(pack) };
-            return new RedactingLanguageModelOptions(
-                new RedactionEngine(),
-                new RedactionPolicy(detectors, MaskingKind.Placeholder),
-                new RedactionAuditor(sink, TestGuards.AuditKey, new FixedTimeProvider()),
-                Id,
-                false);
+            return "call-1";
         }
     }
 }

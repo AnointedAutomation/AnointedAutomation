@@ -663,15 +663,15 @@ namespace AnointedAutomation.AdGrantsCompliance
                 this.Campaign = campaign;
             }
 
-            internal string Id { get; }
-
-            internal string Name { get; }
+            internal List<AdData> Ads { get; } = new List<AdData>();
 
             internal CampaignDraft Campaign { get; }
 
-            internal List<AdData> Ads { get; } = new List<AdData>();
+            internal string Id { get; }
 
             internal List<KeywordData> Keywords { get; } = new List<KeywordData>();
+
+            internal string Name { get; }
         }
     }
 }
