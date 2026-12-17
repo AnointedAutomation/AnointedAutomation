@@ -84,7 +84,7 @@ namespace AnointedAutomation.Voice.Tests
             // Assert
             Assert.True(ok);
             Assert.NotNull(bundle);
-            Assert.Equal(7u, bundle!.RegistrationId);
+            Assert.Equal(7u, bundle.RegistrationId);
             Assert.Equal(8u, bundle.SignedPrekeyId);
             Assert.Equal(2, bundle.OneTimePrekeyIds.Count);
             Assert.Equal(2u, bundle.OneTimePrekeyIds[1]);
@@ -209,7 +209,7 @@ namespace AnointedAutomation.Voice.Tests
             // Assert
             Assert.True(ok);
             Assert.NotNull(report);
-            Assert.Equal("reporter", report!.ReporterUserId);
+            Assert.Equal("reporter", report.ReporterUserId);
             Assert.Equal("sender", report.SenderUserId);
             Assert.Equal("device", report.SenderDeviceId);
             Assert.Equal(1700000000000L, report.ServerTimeMs);

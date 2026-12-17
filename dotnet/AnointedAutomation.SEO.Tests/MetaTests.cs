@@ -281,7 +281,7 @@ namespace AnointedAutomation.SEO.Tests
             }
 
             Assert.NotNull(finding);
-            Assert.Equal(SeoSeverity.Warning, finding!.Severity);
+            Assert.Equal(SeoSeverity.Warning, finding.Severity);
             Assert.DoesNotContain(report.Findings, item => string.Equals(item.Code, "meta.description.duplicate", StringComparison.Ordinal));
         }
 
@@ -342,7 +342,7 @@ namespace AnointedAutomation.SEO.Tests
             }
 
             Assert.NotNull(finding);
-            Assert.Contains("same content", finding!.Message, StringComparison.Ordinal);
+            Assert.Contains("same content", finding.Message, StringComparison.Ordinal);
             Assert.Equal(SeoSeverity.Warning, finding.Severity);
         }
 
