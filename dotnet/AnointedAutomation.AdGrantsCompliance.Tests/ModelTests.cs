@@ -99,14 +99,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         [Fact]
         public void MonthlyPerformance_ClicksAboveImpressions_Throws()
         {
-            Assert.Throws<ArgumentException>(() => SampleAccount.Month(2026, 1, 10, 20, 0));
+            Assert.Throws<ArgumentException>(() => SampleAccount.Month((2026, 1), 10, 20, 0));
         }
 
         /// <summary>A month with no impressions has a CTR of zero, which the CTR rule counts as a miss.</summary>
         [Fact]
         public void MonthlyPerformance_NoImpressions_HasZeroCtr()
         {
-            MonthlyPerformance month = SampleAccount.Month(2026, 1, 0, 0, 0);
+            MonthlyPerformance month = SampleAccount.Month((2026, 1), 0, 0, 0);
 
             Assert.True(month.ClickThroughRatePercent.HasValue);
             Assert.Equal(0m, month.ClickThroughRatePercent.Value);

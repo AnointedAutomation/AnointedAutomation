@@ -213,8 +213,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 SampleAccount.CampaignOfStatus(
                     "Community Outreach",
                     EntityStatus.Paused,
-                    GeoSetting.Presence,
-                    new List<GeoTarget>().AsReadOnly(),
+                    (GeoSetting.Presence, new List<GeoTarget>().AsReadOnly()),
                     SampleAccount.AdGroup("mentoring", 2)));
 
             IReadOnlyList<AdGrantsFinding> findings = new GeoTargetingRule().Evaluate(snapshot);

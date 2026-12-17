@@ -137,23 +137,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         }
 
         /// <summary>One month of performance.</summary>
-        /// <param name="year">The year.</param>
-        /// <param name="month">The month.</param>
+        /// <param name="period">The year and month.</param>
         /// <param name="impressions">The impressions.</param>
         /// <param name="clicks">The clicks.</param>
         /// <param name="conversions">The conversions.</param>
         /// <returns>The month.</returns>
-        internal static MonthlyPerformance Month(int year, int month, long impressions, long clicks, long conversions)
+        internal static MonthlyPerformance Month((int Year, int Month) period, long impressions, long clicks, long conversions)
         {
-            return new MonthlyPerformance(new DateOnly(year, month, 1), impressions, clicks, conversions);
-        }
-
-        /// <summary>A snapshot with the given campaigns, two compliant months, two sitelinks and tracking on.</summary>
-        /// <param name="campaigns">The campaigns.</param>
-        /// <returns>The snapshot.</returns>
-        internal static AccountSnapshot Snapshot(params CampaignData[] campaigns)
-        {
-            return Snapshot(new ConversionTracking(true, ConversionCategory.Other), campaigns);
+            return new MonthlyPerformance(new DateOnly(period.Year, period.Month, 1), impressions, clicks, conversions);
         }
 
         /// <summary>An enabled campaign of one type with the presence setting, a city target and the given ad groups.</summary>
@@ -184,6 +175,28 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 type);
         }
 
+        /// <summary>A campaign with the given name, state, setting, targets and ad groups.</summary>
+        /// <param name="name">The campaign name.</param>
+        /// <param name="status">The served state.</param>
+        /// <param name="geo">The location setting and targets.</param>
+        /// <param name="adGroups">The ad groups.</param>
+        /// <returns>The campaign.</returns>
+        internal static CampaignData CampaignOfStatus(
+            string name,
+            EntityStatus status,
+            (GeoSetting Setting, IReadOnlyList<GeoTarget> Targets) geo,
+            params AdGroupData[] adGroups)
+        {
+            return new CampaignData(
+                name,
+                name,
+                geo.Setting,
+                geo.Targets,
+                new List<AdGroupData>(adGroups).AsReadOnly(),
+                status,
+                CampaignType.Search);
+        }
+
         /// <summary>A campaign with the given setting, targets and ad groups.</summary>
         /// <param name="setting">The location setting.</param>
         /// <param name="targets">The location targets.</param>
@@ -191,31 +204,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         /// <returns>The campaign.</returns>
         internal static CampaignData CampaignOf(GeoSetting setting, IReadOnlyList<GeoTarget> targets, params AdGroupData[] adGroups)
         {
-            return CampaignOfStatus("Community Outreach", EntityStatus.Enabled, setting, targets, adGroups);
-        }
-
-        /// <summary>A campaign with the given name, state, setting, targets and ad groups.</summary>
-        /// <param name="name">The campaign name.</param>
-        /// <param name="status">The served state.</param>
-        /// <param name="setting">The location setting.</param>
-        /// <param name="targets">The location targets.</param>
-        /// <param name="adGroups">The ad groups.</param>
-        /// <returns>The campaign.</returns>
-        internal static CampaignData CampaignOfStatus(
-            string name,
-            EntityStatus status,
-            GeoSetting setting,
-            IReadOnlyList<GeoTarget> targets,
-            params AdGroupData[] adGroups)
-        {
-            return new CampaignData(
-                name,
-                name,
-                setting,
-                targets,
-                new List<AdGroupData>(adGroups).AsReadOnly(),
-                status,
-                CampaignType.Search);
+            return CampaignOfStatus("Community Outreach", EntityStatus.Enabled, (setting, targets), adGroups);
         }
 
         /// <summary>A snapshot with the given months and campaigns.</summary>
@@ -239,7 +228,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
-                Month(2026, 1, 1000, 100, 2),
+                Month((2026, 1), 1000, 100, 2),
             };
 
             return new AccountSnapshot(
@@ -247,6 +236,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 months.AsReadOnly(),
                 sitelinks,
                 new ConversionTracking(true, ConversionCategory.Other));
+        }
+
+        /// <summary>A snapshot with the given campaigns, two compliant months, two sitelinks and tracking on.</summary>
+        /// <param name="campaigns">The campaigns.</param>
+        /// <returns>The snapshot.</returns>
+        internal static AccountSnapshot Snapshot(params CampaignData[] campaigns)
+        {
+            return Snapshot(new ConversionTracking(true, ConversionCategory.Other), campaigns);
         }
 
         /// <summary>A snapshot with the given conversion setup and campaigns.</summary>
@@ -257,7 +254,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
-                Month(2026, 1, 1000, 100, 2),
+                Month((2026, 1), 1000, 100, 2),
             };
 
             return new AccountSnapshot(

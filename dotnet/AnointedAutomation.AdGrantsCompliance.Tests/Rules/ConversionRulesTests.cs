@@ -15,7 +15,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             AccountSnapshot snapshot = Snapshot(
                 new List<ConversionAction>().AsReadOnly(),
-                SampleAccount.Month(2026, 10, 1000, 20, 3));
+                SampleAccount.Month((2026, 10), 1000, 20, 3));
 
             IReadOnlyList<AdGrantsFinding> findings = new ConversionNoneRule(new DateOnly(2026, 1, 1)).Evaluate(snapshot);
 
@@ -69,7 +69,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             ConversionZeroMonthRule rule = new ConversionZeroMonthRule(new FixedClock(2026, 12, 10), new DateOnly(2026, 1, 1));
 
-            IReadOnlyList<AdGrantsFinding> findings = rule.Evaluate(Snapshot(new List<ConversionAction>().AsReadOnly(), SampleAccount.Month(2026, 10, 1000, 10, 0)));
+            IReadOnlyList<AdGrantsFinding> findings = rule.Evaluate(Snapshot(new List<ConversionAction>().AsReadOnly(), SampleAccount.Month((2026, 10), 1000, 10, 0)));
 
             Assert.Single(findings);
             Assert.Equal(AdGrantSeverity.Error, findings[0].severity);
@@ -83,7 +83,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             ConversionZeroMonthRule rule = new ConversionZeroMonthRule(new FixedClock(2026, 12, 10), new DateOnly(2026, 1, 1));
 
-            IReadOnlyList<AdGrantsFinding> findings = rule.Evaluate(Snapshot(new List<ConversionAction>().AsReadOnly(), SampleAccount.Month(2026, 12, 1000, 10, 0)));
+            IReadOnlyList<AdGrantsFinding> findings = rule.Evaluate(Snapshot(new List<ConversionAction>().AsReadOnly(), SampleAccount.Month((2026, 12), 1000, 10, 0)));
 
             Assert.Single(findings);
             Assert.Equal(AdGrantSeverity.Warning, findings[0].severity);
@@ -112,7 +112,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             };
 
             IReadOnlyList<AdGrantsFinding> findings = new ConversionNonQualifyingRule(NonQualifyingMetrics.Words, 0.9m)
-                .Evaluate(Snapshot(actions.AsReadOnly(), SampleAccount.Month(2026, 10, 1000, 100, 10)));
+                .Evaluate(Snapshot(actions.AsReadOnly(), SampleAccount.Month((2026, 10), 1000, 100, 10)));
 
             Assert.Single(findings);
             Assert.Equal(AdGrantSeverity.Warning, findings[0].severity);
@@ -130,7 +130,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             };
 
             Assert.Empty(new ConversionNonQualifyingRule(NonQualifyingMetrics.Words, 0.9m)
-                .Evaluate(Snapshot(actions.AsReadOnly(), SampleAccount.Month(2026, 10, 1000, 100, 10))));
+                .Evaluate(Snapshot(actions.AsReadOnly(), SampleAccount.Month((2026, 10), 1000, 100, 10))));
         }
 
         /// <summary>Proves an action filed in Other that is still counted in Conversions is a warning.</summary>
@@ -143,7 +143,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             };
 
             IReadOnlyList<AdGrantsFinding> findings = new ConversionNonQualifyingRule(NonQualifyingMetrics.Words, 0.9m)
-                .Evaluate(Snapshot(actions.AsReadOnly(), SampleAccount.Month(2026, 10, 1000, 100, 10)));
+                .Evaluate(Snapshot(actions.AsReadOnly(), SampleAccount.Month((2026, 10), 1000, 100, 10)));
 
             Assert.Single(findings);
             Assert.Contains("counted in Conversions", findings[0].Message, StringComparison.Ordinal);
@@ -154,7 +154,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         public void ConversionsNinetyPercentOfClicks_Warning()
         {
             IReadOnlyList<AdGrantsFinding> findings = new ConversionNonQualifyingRule(NonQualifyingMetrics.Words, 0.9m)
-                .Evaluate(Snapshot(new List<ConversionAction>().AsReadOnly(), SampleAccount.Month(2026, 10, 10000, 100, 90)));
+                .Evaluate(Snapshot(new List<ConversionAction>().AsReadOnly(), SampleAccount.Month((2026, 10), 10000, 100, 90)));
 
             Assert.Single(findings);
             Assert.Equal(AdGrantSeverity.Warning, findings[0].severity);
@@ -166,7 +166,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         public void ConversionsTenPercentOfClicks_NoFinding()
         {
             Assert.Empty(new ConversionNonQualifyingRule(NonQualifyingMetrics.Words, 0.9m)
-                .Evaluate(Snapshot(new List<ConversionAction>().AsReadOnly(), SampleAccount.Month(2026, 10, 10000, 100, 10))));
+                .Evaluate(Snapshot(new List<ConversionAction>().AsReadOnly(), SampleAccount.Month((2026, 10), 10000, 100, 10))));
         }
 
         /// <summary>Proves an account whose performance export says tracking is off is still an error.</summary>
@@ -175,7 +175,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             AccountSnapshot snapshot = new AccountSnapshot(
                 new List<CampaignData> { SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")) }.AsReadOnly(),
-                new List<MonthlyPerformance> { SampleAccount.Month(2026, 10, 1000, 20, 3) }.AsReadOnly(),
+                new List<MonthlyPerformance> { SampleAccount.Month((2026, 10), 1000, 20, 3) }.AsReadOnly(),
                 SampleAccount.TwoSitelinks(),
                 new ConversionTracking(false, ConversionCategory.Other),
                 new List<ConversionAction>().AsReadOnly());
@@ -200,7 +200,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
 
             AccountSnapshot snapshot = new AccountSnapshot(
                 new List<CampaignData> { SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")) }.AsReadOnly(),
-                new List<MonthlyPerformance> { SampleAccount.Month(2026, 10, 1000, 100, 10) }.AsReadOnly(),
+                new List<MonthlyPerformance> { SampleAccount.Month((2026, 10), 1000, 100, 10) }.AsReadOnly(),
                 SampleAccount.TwoSitelinks(),
                 new ConversionTracking(true, ConversionCategory.None),
                 actions.AsReadOnly());
@@ -214,7 +214,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             ConversionZeroMonthRule rule = new ConversionZeroMonthRule(new FixedClock(2026, 12, 10), new DateOnly(2017, 6, 1));
 
-            IReadOnlyList<AdGrantsFinding> findings = rule.Evaluate(Snapshot(new List<ConversionAction>().AsReadOnly(), SampleAccount.Month(2026, 10, 1000, 10, 0)));
+            IReadOnlyList<AdGrantsFinding> findings = rule.Evaluate(Snapshot(new List<ConversionAction>().AsReadOnly(), SampleAccount.Month((2026, 10), 1000, 10, 0)));
 
             Assert.Single(findings);
             Assert.Equal(AdGrantSeverity.Warning, findings[0].severity);
