@@ -17,19 +17,6 @@ namespace AnointedAutomation.A11yAudit.Tests
         private const double HighestGrade = 9.0;
 
         /// <summary>
-        /// Proves the syllable count agrees with a person's count on words the report uses, so the grade below is
-        /// measured with a sound counter: a silent final e is dropped, a final le is spoken, and a short word stays one.
-        /// </summary>
-        [Fact]
-        public void CountSyllables_KnownWords()
-        {
-            Assert.Equal(2, ReadingLevel.CountSyllables("image"));
-            Assert.Equal(1, ReadingLevel.CountSyllables("the"));
-            Assert.Equal(4, ReadingLevel.CountSyllables("accessible"));
-            Assert.Equal(2, ReadingLevel.CountSyllables("table"));
-        }
-
-        /// <summary>
         /// Proves every plain-language row and every fixed sentence of the report scores at or below grade 9, so an edit
         /// that brings back a long technical sentence fails this test instead of reaching the person who reads it.
         /// </summary>
@@ -68,6 +55,19 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.True(
                 tooHard.Length == 0,
                 "Text above grade " + HighestGrade.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + ":" + tooHard);
+        }
+
+        /// <summary>
+        /// Proves the syllable count agrees with a person's count on words the report uses, so the grade below is
+        /// measured with a sound counter: a silent final e is dropped, a final le is spoken, and a short word stays one.
+        /// </summary>
+        [Fact]
+        public void CountSyllables_KnownWords()
+        {
+            Assert.Equal(2, ReadingLevel.CountSyllables("image"));
+            Assert.Equal(1, ReadingLevel.CountSyllables("the"));
+            Assert.Equal(4, ReadingLevel.CountSyllables("accessible"));
+            Assert.Equal(2, ReadingLevel.CountSyllables("table"));
         }
 
         /// <summary>Proves blank text scores 0 instead of dividing by zero, so a caller cannot get a wrong grade.</summary>

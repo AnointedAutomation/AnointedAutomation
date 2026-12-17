@@ -78,8 +78,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         /// <summary>Collects the warnings written while it is open for requests on one path.</summary>
         private sealed class WarningCapture : IDisposable
         {
-            private readonly List<LogMessage> _seen = new List<LogMessage>();
             private readonly LogMessage.LogAddedEventHandler _handler;
+            private readonly List<LogMessage> _seen = new List<LogMessage>();
 
             public WarningCapture(string path)
             {

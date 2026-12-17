@@ -14,15 +14,6 @@ namespace AnointedAutomation.A11yAudit.Tests
     /// </summary>
     public class FetcherAgentTests
     {
-        /// <summary>Proves a fetcher without an argument reports the tool's own agent, so the default is unchanged.</summary>
-        [Fact]
-        public void DefaultConstructor_NamesTheToolAgent()
-        {
-            GuardedFetcher fetcher = new GuardedFetcher();
-
-            Assert.Equal(GuardedFetcher.DefaultUserAgent, fetcher.userAgent);
-            Assert.Contains("anointed-a11y-audit", fetcher.userAgent);
-        }
 
         /// <summary>Proves a caller's agent reaches the fetcher, so a site can allowlist a trial run.</summary>
         [Fact]
@@ -40,6 +31,15 @@ namespace AnointedAutomation.A11yAudit.Tests
             ArgumentException error = Assert.Throws<ArgumentException>(() => new GuardedFetcher(" "));
 
             Assert.Equal("userAgent", error.ParamName);
+        }
+        /// <summary>Proves a fetcher without an argument reports the tool's own agent, so the default is unchanged.</summary>
+        [Fact]
+        public void DefaultConstructor_NamesTheToolAgent()
+        {
+            GuardedFetcher fetcher = new GuardedFetcher();
+
+            Assert.Equal(GuardedFetcher.DefaultUserAgent, fetcher.userAgent);
+            Assert.Contains("anointed-a11y-audit", fetcher.userAgent);
         }
 
         /// <summary>Proves the injected transport keeps the caller's agent too, so both fetcher forms agree.</summary>

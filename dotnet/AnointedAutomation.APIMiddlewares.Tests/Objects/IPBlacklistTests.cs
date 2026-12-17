@@ -22,13 +22,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             IPBlacklistMiddleware.ClearLogs();
         }
 
-        public void Dispose()
-        {
-            // Clear state after each test
-            IPBlacklist.ClearBlacklist();
-            IPBlacklistMiddleware.ClearLogs();
-        }
-
         /// <summary>
         /// Banning an ordinary public address raises the ban event once with exactly that address and reason, makes
         /// the reason readable afterwards, and reports the address as blocked. The event is how a host application
@@ -61,6 +54,34 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             
             // Cleanup
             IPBlacklist.IPBanned -= handler;
+        }
+
+        /// <summary>
+        /// A private address, a carrier-grade NAT address, and the unknown-address placeholder are all refused entry
+        /// to the block list, and exactly one warning records the refusal, the address, and the reason that was
+        /// offered. Because a forged forwarding header can name any address, accepting these would let an attacker
+        /// make the operator ban its own proxy, gateway, or health probes and take the site down without sending a
+        /// single request that mattered.
+        /// </summary>
+        [Theory]
+        [InlineData("10.1.2.3")]
+        [InlineData("100.64.0.5")]
+        [InlineData(APIUtility.UnknownClientIp)]
+        public void AddBannedIP_RefusesNonPublicOrUnknownAddressAndLogsRefusal(string ip)
+        {
+            // Arrange
+            string reason = "Test refusal";
+
+            // Act
+            IPBlacklist.AddBannedIP(ip, reason);
+
+            // Assert
+            Assert.False(IPBlacklist.IsIPBlocked(ip));
+            Assert.Null(IPBlacklist.GetBlockReason(ip));
+            LogMessage log = Assert.Single(IPBlacklistMiddleware.GetLogs().Where(l => l.Message != null && l.Message.StartsWith("IPBlacklist: refused to ban", StringComparison.Ordinal)).ToList());
+            Assert.Equal(MessageType.Warning, log.messageType);
+            Assert.Contains(ip, log.Message);
+            Assert.Contains(reason, log.Message);
         }
         
         /// <summary>
@@ -95,41 +116,41 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             // Cleanup
             IPBlacklist.IPBanned -= handler;
         }
-        
-        /// <summary>
-        /// Asking for the block reason of an address that was never banned returns nothing. Callers decide whether to
-        /// reject a request from this answer, so an empty or invented reason here would read as a ban and start
-        /// refusing ordinary visitors the moment the check was wired in.
-        /// </summary>
+
         [Fact]
-        public void GetBlockReason_ForNonBlacklistedIP_ReturnsNull()
+        public void AddBannedIP_WithEmptyStringIP_DoesNotAddToBlacklist()
         {
             // Arrange
-            string ip = "203.0.113.100"; // Assuming this IP is not blacklisted
-            
+            string ip = "";
+            string reason = "Test reason";
+
             // Act
-            string? reason = IPBlacklist.GetBlockReason(ip);
-            
+            IPBlacklist.AddBannedIP(ip, reason);
+
             // Assert
-            Assert.Null(reason);
+            // FIXED: Now validates input and ignores empty string IPs
+            Assert.Null(IPBlacklist.GetBlockReason(ip));
+            Assert.False(IPBlacklist.IsIPBlocked(ip));
         }
-        
+
         /// <summary>
-        /// An address that was never banned is reported as not blocked. This is the state of every visitor after a
-        /// restart or a list clear, so a wrong answer would turn the blacklist into a site-wide block and cost the
-        /// operator all of its legitimate traffic instead of just the abusive part.
+        /// A ban submitted with an empty reason is accepted, blocks the address, and returns that empty string as the
+        /// reason. Empty text arrives legitimately from configuration and from detectors that only fill in details
+        /// later, and treating it as "no ban" would leave the address free while reporting success to the caller.
         /// </summary>
         [Fact]
-        public void IsIPBlocked_ForNonBlacklistedIP_ReturnsFalse()
+        public void AddBannedIP_WithEmptyStringReason_AddsToBlacklist()
         {
             // Arrange
-            string ip = "203.0.113.101"; // Assuming this IP is not blacklisted
-            
+            string ip = "203.0.113.201";
+            string reason = "";
+
             // Act
-            bool isBlocked = IPBlacklist.IsIPBlocked(ip);
-            
+            IPBlacklist.AddBannedIP(ip, reason);
+
             // Assert
-            Assert.False(isBlocked);
+            Assert.Equal("", IPBlacklist.GetBlockReason(ip));
+            Assert.True(IPBlacklist.IsIPBlocked(ip));
         }
         
         /// <summary>
@@ -176,22 +197,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             Assert.False(IPBlacklist.IsIPBlocked(ip));
         }
 
-        [Fact]
-        public void AddBannedIP_WithEmptyStringIP_DoesNotAddToBlacklist()
-        {
-            // Arrange
-            string ip = "";
-            string reason = "Test reason";
-
-            // Act
-            IPBlacklist.AddBannedIP(ip, reason);
-
-            // Assert
-            // FIXED: Now validates input and ignores empty string IPs
-            Assert.Null(IPBlacklist.GetBlockReason(ip));
-            Assert.False(IPBlacklist.IsIPBlocked(ip));
-        }
-
         /// <summary>
         /// A ban submitted with no reason still blocks the address, and reading the reason back gives nothing. Some
         /// automated detectors know the address is hostile but have no text to attach, so dropping such a ban would
@@ -213,36 +218,84 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         }
 
         /// <summary>
-        /// A ban submitted with an empty reason is accepted, blocks the address, and returns that empty string as the
-        /// reason. Empty text arrives legitimately from configuration and from detectors that only fill in details
-        /// later, and treating it as "no ban" would leave the address free while reporting success to the caller.
+        /// A reason containing quotes, brackets, and punctuation is stored and read back exactly as supplied, and the
+        /// address is blocked. Ban reasons commonly quote the hostile request, such as a path or user agent full of
+        /// symbols, so mangling the text would damage the audit trail precisely for the most interesting attacks,
+        /// and a parser that choked on it could drop the ban altogether.
         /// </summary>
         [Fact]
-        public void AddBannedIP_WithEmptyStringReason_AddsToBlacklist()
+        public void AddBannedIP_WithSpecialCharactersInReason_AddsToBlacklist()
         {
             // Arrange
-            string ip = "203.0.113.201";
-            string reason = "";
+            string ip = "203.0.113.202";
+            string reason = "Test with special chars: !@#$%^&*()_+-=[]{}|;':\",./<>?";
 
             // Act
             IPBlacklist.AddBannedIP(ip, reason);
 
             // Assert
-            Assert.Equal("", IPBlacklist.GetBlockReason(ip));
+            Assert.Equal(reason, IPBlacklist.GetBlockReason(ip));
+            Assert.True(IPBlacklist.IsIPBlocked(ip));
+        }
+
+        /// <summary>
+        /// A ten-thousand character reason is stored and returned unchanged, and the address is blocked. Reasons
+        /// often carry captured request detail such as a long query string or user agent, so a length limit or a
+        /// crash here would either lose the evidence or abandon the ban for the very requests that earned it.
+        /// </summary>
+        [Fact]
+        public void AddBannedIP_WithVeryLongReason_AddsToBlacklist()
+        {
+            // Arrange
+            string ip = "203.0.113.203";
+            string reason = new string('A', 10000); // 10,000 character reason
+
+            // Act
+            IPBlacklist.AddBannedIP(ip, reason);
+
+            // Assert
+            Assert.Equal(reason, IPBlacklist.GetBlockReason(ip));
             Assert.True(IPBlacklist.IsIPBlocked(ip));
         }
 
         [Fact]
-        public void GetBlockReason_WithNullIP_ReturnsNull()
+        public void AddBannedIP_WithWhitespaceIP_DoesNotAddToBlacklist()
         {
             // Arrange
-            string? ip = null;
+            string ip = "   ";
+            string reason = "Test whitespace";
 
             // Act
-            string? reason = IPBlacklist.GetBlockReason(ip);
+            IPBlacklist.AddBannedIP(ip, reason);
 
             // Assert
-            // FIXED: Now validates input and returns null instead of throwing exception
+            // FIXED: Now validates input and ignores whitespace-only IPs
+            Assert.Null(IPBlacklist.GetBlockReason(ip));
+            Assert.False(IPBlacklist.IsIPBlocked(ip));
+        }
+
+        public void Dispose()
+        {
+            // Clear state after each test
+            IPBlacklist.ClearBlacklist();
+            IPBlacklistMiddleware.ClearLogs();
+        }
+        
+        /// <summary>
+        /// Asking for the block reason of an address that was never banned returns nothing. Callers decide whether to
+        /// reject a request from this answer, so an empty or invented reason here would read as a ban and start
+        /// refusing ordinary visitors the moment the check was wired in.
+        /// </summary>
+        [Fact]
+        public void GetBlockReason_ForNonBlacklistedIP_ReturnsNull()
+        {
+            // Arrange
+            string ip = "203.0.113.100"; // Assuming this IP is not blacklisted
+            
+            // Act
+            string? reason = IPBlacklist.GetBlockReason(ip);
+            
+            // Assert
             Assert.Null(reason);
         }
 
@@ -260,28 +313,33 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         }
 
         [Fact]
-        public void IsIPBlocked_WithNullIP_ReturnsFalse()
+        public void GetBlockReason_WithNullIP_ReturnsNull()
         {
             // Arrange
             string? ip = null;
 
             // Act
-            bool isBlocked = IPBlacklist.IsIPBlocked(ip);
+            string? reason = IPBlacklist.GetBlockReason(ip);
 
             // Assert
-            // FIXED: Now validates input and returns false instead of throwing exception
-            Assert.False(isBlocked);
+            // FIXED: Now validates input and returns null instead of throwing exception
+            Assert.Null(reason);
         }
-
+        
+        /// <summary>
+        /// An address that was never banned is reported as not blocked. This is the state of every visitor after a
+        /// restart or a list clear, so a wrong answer would turn the blacklist into a site-wide block and cost the
+        /// operator all of its legitimate traffic instead of just the abusive part.
+        /// </summary>
         [Fact]
-        public void IsIPBlocked_WithEmptyStringIP_ReturnsFalseIfNotBlacklisted()
+        public void IsIPBlocked_ForNonBlacklistedIP_ReturnsFalse()
         {
             // Arrange
-            string ip = "";
-
+            string ip = "203.0.113.101"; // Assuming this IP is not blacklisted
+            
             // Act
             bool isBlocked = IPBlacklist.IsIPBlocked(ip);
-
+            
             // Assert
             Assert.False(isBlocked);
         }
@@ -313,68 +371,30 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         }
 
         [Fact]
-        public void AddBannedIP_WithWhitespaceIP_DoesNotAddToBlacklist()
+        public void IsIPBlocked_WithEmptyStringIP_ReturnsFalseIfNotBlacklisted()
         {
             // Arrange
-            string ip = "   ";
-            string reason = "Test whitespace";
+            string ip = "";
 
             // Act
-            IPBlacklist.AddBannedIP(ip, reason);
+            bool isBlocked = IPBlacklist.IsIPBlocked(ip);
 
             // Assert
-            // FIXED: Now validates input and ignores whitespace-only IPs
-            Assert.Null(IPBlacklist.GetBlockReason(ip));
-            Assert.False(IPBlacklist.IsIPBlocked(ip));
+            Assert.False(isBlocked);
         }
 
-        /// <summary>
-        /// A reason containing quotes, brackets, and punctuation is stored and read back exactly as supplied, and the
-        /// address is blocked. Ban reasons commonly quote the hostile request, such as a path or user agent full of
-        /// symbols, so mangling the text would damage the audit trail precisely for the most interesting attacks,
-        /// and a parser that choked on it could drop the ban altogether.
-        /// </summary>
         [Fact]
-        public void AddBannedIP_WithSpecialCharactersInReason_AddsToBlacklist()
+        public void IsIPBlocked_WithNullIP_ReturnsFalse()
         {
             // Arrange
-            string ip = "203.0.113.202";
-            string reason = "Test with special chars: !@#$%^&*()_+-=[]{}|;':\",./<>?";
+            string? ip = null;
 
             // Act
-            IPBlacklist.AddBannedIP(ip, reason);
+            bool isBlocked = IPBlacklist.IsIPBlocked(ip);
 
             // Assert
-            Assert.Equal(reason, IPBlacklist.GetBlockReason(ip));
-            Assert.True(IPBlacklist.IsIPBlocked(ip));
-        }
-
-        /// <summary>
-        /// A private address, a carrier-grade NAT address, and the unknown-address placeholder are all refused entry
-        /// to the block list, and exactly one warning records the refusal, the address, and the reason that was
-        /// offered. Because a forged forwarding header can name any address, accepting these would let an attacker
-        /// make the operator ban its own proxy, gateway, or health probes and take the site down without sending a
-        /// single request that mattered.
-        /// </summary>
-        [Theory]
-        [InlineData("10.1.2.3")]
-        [InlineData("100.64.0.5")]
-        [InlineData(APIUtility.UnknownClientIp)]
-        public void AddBannedIP_RefusesNonPublicOrUnknownAddressAndLogsRefusal(string ip)
-        {
-            // Arrange
-            string reason = "Test refusal";
-
-            // Act
-            IPBlacklist.AddBannedIP(ip, reason);
-
-            // Assert
-            Assert.False(IPBlacklist.IsIPBlocked(ip));
-            Assert.Null(IPBlacklist.GetBlockReason(ip));
-            LogMessage log = Assert.Single(IPBlacklistMiddleware.GetLogs().Where(l => l.Message != null && l.Message.StartsWith("IPBlacklist: refused to ban", StringComparison.Ordinal)).ToList());
-            Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Contains(ip, log.Message);
-            Assert.Contains(reason, log.Message);
+            // FIXED: Now validates input and returns false instead of throwing exception
+            Assert.False(isBlocked);
         }
 
         /// <summary>
@@ -401,26 +421,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             Assert.False(IPBlacklist.IsIPBlocked("::1"));
             Assert.False(IPBlacklist.IsIPBlocked(APIUtility.UnknownClientIp));
             Assert.True(IPBlacklist.IsIPBlocked("203.0.113.60"));
-        }
-
-        /// <summary>
-        /// A ten-thousand character reason is stored and returned unchanged, and the address is blocked. Reasons
-        /// often carry captured request detail such as a long query string or user agent, so a length limit or a
-        /// crash here would either lose the evidence or abandon the ban for the very requests that earned it.
-        /// </summary>
-        [Fact]
-        public void AddBannedIP_WithVeryLongReason_AddsToBlacklist()
-        {
-            // Arrange
-            string ip = "203.0.113.203";
-            string reason = new string('A', 10000); // 10,000 character reason
-
-            // Act
-            IPBlacklist.AddBannedIP(ip, reason);
-
-            // Assert
-            Assert.Equal(reason, IPBlacklist.GetBlockReason(ip));
-            Assert.True(IPBlacklist.IsIPBlocked(ip));
         }
     }
 }

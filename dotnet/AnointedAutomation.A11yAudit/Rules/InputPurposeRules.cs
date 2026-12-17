@@ -60,16 +60,6 @@ namespace AnointedAutomation.A11yAudit.Rules
             return findings;
         }
 
-        /// <summary>Tells whether an element is a form control that can carry an autofill name.</summary>
-        /// <param name="element">The element to read.</param>
-        /// <returns>True for an input, a select or a textarea.</returns>
-        private static bool IsField(HtmlElement element)
-        {
-            return string.Equals(element.TagName, "input", StringComparison.Ordinal)
-                || string.Equals(element.TagName, "select", StringComparison.Ordinal)
-                || string.Equals(element.TagName, "textarea", StringComparison.Ordinal);
-        }
-
         /// <summary>Tells whether a field name belongs to the phone or email family, the only fields a contact token may precede.</summary>
         /// <param name="field">The field name.</param>
         /// <returns>True for a phone or email field.</returns>
@@ -84,6 +74,16 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
 
             return false;
+        }
+
+        /// <summary>Tells whether an element is a form control that can carry an autofill name.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>True for an input, a select or a textarea.</returns>
+        private static bool IsField(HtmlElement element)
+        {
+            return string.Equals(element.TagName, "input", StringComparison.Ordinal)
+                || string.Equals(element.TagName, "select", StringComparison.Ordinal)
+                || string.Equals(element.TagName, "textarea", StringComparison.Ordinal);
         }
 
         /// <summary>

@@ -11,14 +11,14 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     internal static class ReadingLevel
     {
-        /// <summary>Counts one value with one vowel group.</summary>
-        private const double WordsPerSentenceWeight = 0.39;
-
-        /// <summary>Counts one value with the syllables per word.</summary>
-        private const double SyllablesPerWordWeight = 11.8;
 
         /// <summary>The constant that places the grade against the school years.</summary>
         private const double Constant = 15.59;
+
+        /// <summary>Counts one value with the syllables per word.</summary>
+        private const double SyllablesPerWordWeight = 11.8;
+        /// <summary>Counts one value with one vowel group.</summary>
+        private const double WordsPerSentenceWeight = 0.39;
 
         /// <summary>
         /// Counts the syllables of one word: every group of <c>a e i o u y</c> counts as one, then one is taken away when
@@ -62,6 +62,37 @@ namespace AnointedAutomation.A11yAudit
             return groups < 1 ? 1 : groups;
         }
 
+        /// <summary>Counts the words of a text, where a word is a run of letters or digits.</summary>
+        /// <param name="text">The text to read. Not null.</param>
+        /// <returns>The word count; 0 for blank text.</returns>
+        internal static int CountWords(string text)
+        {
+            if (text == null)
+            {
+                throw new ArgumentNullException(nameof(text));
+            }
+
+            int count = 0;
+            bool inWord = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (char.IsLetterOrDigit(text[i]))
+                {
+                    if (!inWord)
+                    {
+                        count++;
+                        inWord = true;
+                    }
+                }
+                else
+                {
+                    inWord = false;
+                }
+            }
+
+            return count;
+        }
+
         /// <summary>
         /// Scores text on the Flesch-Kincaid grade:
         /// <c>0.39 x (words / sentences) + 11.8 x (syllables / words) - 15.59</c>.
@@ -96,37 +127,6 @@ namespace AnointedAutomation.A11yAudit
                 - Constant;
         }
 
-        /// <summary>Counts the words of a text, where a word is a run of letters or digits.</summary>
-        /// <param name="text">The text to read. Not null.</param>
-        /// <returns>The word count; 0 for blank text.</returns>
-        internal static int CountWords(string text)
-        {
-            if (text == null)
-            {
-                throw new ArgumentNullException(nameof(text));
-            }
-
-            int count = 0;
-            bool inWord = false;
-            for (int i = 0; i < text.Length; i++)
-            {
-                if (char.IsLetterOrDigit(text[i]))
-                {
-                    if (!inWord)
-                    {
-                        count++;
-                        inWord = true;
-                    }
-                }
-                else
-                {
-                    inWord = false;
-                }
-            }
-
-            return count;
-        }
-
         /// <summary>Counts the sentences of a text, where each <c>.</c>, <c>!</c> or <c>?</c> ends one.</summary>
         /// <param name="text">The text to read. Not null.</param>
         /// <returns>The sentence count, at least 1 when the text has words.</returns>
@@ -143,6 +143,15 @@ namespace AnointedAutomation.A11yAudit
             }
 
             return count < 1 ? 1 : count;
+        }
+
+        /// <summary>Tells whether a character is a vowel for the count, including <c>y</c>.</summary>
+        /// <param name="c">The character.</param>
+        /// <returns>True for <c>a</c>, <c>e</c>, <c>i</c>, <c>o</c>, <c>u</c> and <c>y</c> in either case.</returns>
+        private static bool IsVowel(char c)
+        {
+            char lower = char.ToLowerInvariant(c);
+            return lower == 'a' || lower == 'e' || lower == 'i' || lower == 'o' || lower == 'u' || lower == 'y';
         }
 
         /// <summary>Splits the words of a text on every character that is not a letter or a digit.</summary>
@@ -169,15 +178,6 @@ namespace AnointedAutomation.A11yAudit
             string[] result = new string[kept];
             Array.Copy(words, result, kept);
             return result;
-        }
-
-        /// <summary>Tells whether a character is a vowel for the count, including <c>y</c>.</summary>
-        /// <param name="c">The character.</param>
-        /// <returns>True for <c>a</c>, <c>e</c>, <c>i</c>, <c>o</c>, <c>u</c> and <c>y</c> in either case.</returns>
-        private static bool IsVowel(char c)
-        {
-            char lower = char.ToLowerInvariant(c);
-            return lower == 'a' || lower == 'e' || lower == 'i' || lower == 'o' || lower == 'u' || lower == 'y';
         }
     }
 }
