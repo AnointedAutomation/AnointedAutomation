@@ -17,20 +17,6 @@ namespace AnointedAutomation.GrantKit.Tests
     /// </summary>
     public sealed class PathResolverTests
     {
-        /// <summary>Proves a filter on a name resolves exactly the one program it names.</summary>
-        [Fact]
-        public void Resolve_Filter_ReturnsOneValue()
-        {
-            using JsonDocument document = Fixture();
-
-            PathResult result = PathResolver.Resolve(
-                DataPath.Parse("programs[name=Youth].participants"),
-                document.RootElement);
-
-            Assert.True(result.found);
-            Assert.Equal(40m, Assert.Single(result.Values).GetDecimal());
-            Assert.Null(result.FailedAt);
-        }
 
         /// <summary>Proves <c>[*]</c> returns every item, in the order the data writes them.</summary>
         [Fact]
@@ -46,6 +32,74 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal(2, result.Values.Count);
             Assert.Equal(40m, result.Values[0].GetDecimal());
             Assert.Equal(25m, result.Values[1].GetDecimal());
+        }
+
+        /// <summary>Proves a money value keeps its decimal digits.</summary>
+        [Fact]
+        public void Resolve_Budget_KeepsDecimal()
+        {
+            using JsonDocument data = JsonDocument.Parse(Fixtures.ProgramData());
+
+            PathResult result = PathResolver.Resolve(
+                DataPath.Parse("programs[name=Youth].budget"),
+                data.RootElement);
+
+            Assert.True(result.found);
+            Assert.Equal(12000.50m, result.Values[0].GetDecimal());
+        }
+
+        /// <summary>Proves a filter compares with the ordinal rule, so another case does not match.</summary>
+        [Fact]
+        public void Resolve_FilterIsOrdinal_NotFound()
+        {
+            using JsonDocument data = JsonDocument.Parse(Fixtures.ProgramData());
+
+            PathResult result = PathResolver.Resolve(
+                DataPath.Parse("programs[name=youth].participants"),
+                data.RootElement);
+
+            Assert.False(result.found);
+        }
+        /// <summary>Proves a filter on a name resolves exactly the one program it names.</summary>
+        [Fact]
+        public void Resolve_Filter_ReturnsOneValue()
+        {
+            using JsonDocument document = Fixture();
+
+            PathResult result = PathResolver.Resolve(
+                DataPath.Parse("programs[name=Youth].participants"),
+                document.RootElement);
+
+            Assert.True(result.found);
+            Assert.Equal(40m, Assert.Single(result.Values).GetDecimal());
+            Assert.Null(result.FailedAt);
+        }
+
+        /// <summary>Proves an index past the end of the sequence is not found, not an error.</summary>
+        [Fact]
+        public void Resolve_IndexOutOfRange_NotFound()
+        {
+            using JsonDocument document = Fixture();
+
+            PathResult result = PathResolver.Resolve(
+                DataPath.Parse("programs[7].participants"),
+                document.RootElement);
+
+            Assert.False(result.found);
+            Assert.Empty(result.Values);
+            Assert.Equal("programs[7]", result.FailedAt);
+        }
+
+        /// <summary>Proves an index inside the array returns that item's property.</summary>
+        [Fact]
+        public void Resolve_Index_ReturnsValue()
+        {
+            using JsonDocument data = JsonDocument.Parse(Fixtures.ProgramData());
+
+            PathResult result = PathResolver.Resolve(DataPath.Parse("programs[1].name"), data.RootElement);
+
+            Assert.True(result.found);
+            Assert.Equal("Seniors", result.Values[0].GetString());
         }
 
         /// <summary>Proves a missing property is not found and names the canonical prefix where the walk stopped.</summary>
@@ -76,44 +130,24 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Empty(result.Values);
         }
 
-        /// <summary>Proves an index past the end of the sequence is not found, not an error.</summary>
+        /// <summary>Proves a document that is not an object is not found, not an exception.</summary>
         [Fact]
-        public void Resolve_IndexOutOfRange_NotFound()
+        public void Resolve_NonObjectRoot_NotFound()
         {
-            using JsonDocument document = Fixture();
+            using JsonDocument data = JsonDocument.Parse("[1, 2]");
 
-            PathResult result = PathResolver.Resolve(
-                DataPath.Parse("programs[7].participants"),
-                document.RootElement);
+            PathResult result = PathResolver.Resolve(DataPath.Parse("organization.name"), data.RootElement);
 
             Assert.False(result.found);
-            Assert.Empty(result.Values);
-            Assert.Equal("programs[7]", result.FailedAt);
         }
 
-        /// <summary>Proves an index inside the array returns that item's property.</summary>
+        /// <summary>Proves a null path is refused.</summary>
         [Fact]
-        public void Resolve_Index_ReturnsValue()
+        public void Resolve_Null_Throws()
         {
             using JsonDocument data = JsonDocument.Parse(Fixtures.ProgramData());
 
-            PathResult result = PathResolver.Resolve(DataPath.Parse("programs[1].name"), data.RootElement);
-
-            Assert.True(result.found);
-            Assert.Equal("Seniors", result.Values[0].GetString());
-        }
-
-        /// <summary>Proves a filter compares with the ordinal rule, so another case does not match.</summary>
-        [Fact]
-        public void Resolve_FilterIsOrdinal_NotFound()
-        {
-            using JsonDocument data = JsonDocument.Parse(Fixtures.ProgramData());
-
-            PathResult result = PathResolver.Resolve(
-                DataPath.Parse("programs[name=youth].participants"),
-                data.RootElement);
-
-            Assert.False(result.found);
+            Assert.Throws<ArgumentNullException>(() => PathResolver.Resolve(null!, data.RootElement));
         }
 
         /// <summary>Proves the profile root finds nothing in plain program data, because the resolver carries no profile.</summary>
@@ -126,40 +160,6 @@ namespace AnointedAutomation.GrantKit.Tests
 
             Assert.False(result.found);
             Assert.Equal("profile", result.FailedAt);
-        }
-
-        /// <summary>Proves a document that is not an object is not found, not an exception.</summary>
-        [Fact]
-        public void Resolve_NonObjectRoot_NotFound()
-        {
-            using JsonDocument data = JsonDocument.Parse("[1, 2]");
-
-            PathResult result = PathResolver.Resolve(DataPath.Parse("organization.name"), data.RootElement);
-
-            Assert.False(result.found);
-        }
-
-        /// <summary>Proves a money value keeps its decimal digits.</summary>
-        [Fact]
-        public void Resolve_Budget_KeepsDecimal()
-        {
-            using JsonDocument data = JsonDocument.Parse(Fixtures.ProgramData());
-
-            PathResult result = PathResolver.Resolve(
-                DataPath.Parse("programs[name=Youth].budget"),
-                data.RootElement);
-
-            Assert.True(result.found);
-            Assert.Equal(12000.50m, result.Values[0].GetDecimal());
-        }
-
-        /// <summary>Proves a null path is refused.</summary>
-        [Fact]
-        public void Resolve_Null_Throws()
-        {
-            using JsonDocument data = JsonDocument.Parse(Fixtures.ProgramData());
-
-            Assert.Throws<ArgumentNullException>(() => PathResolver.Resolve(null!, data.RootElement));
         }
 
         private static JsonDocument Fixture()
@@ -176,23 +176,6 @@ namespace AnointedAutomation.GrantKit.Tests
     /// <summary>Reads the fixtures the tests of #918, #922 and #879 share.</summary>
     internal static class Fixtures
     {
-        internal static string ProgramData()
-        {
-            return File.ReadAllText(Path.Combine(
-                AppContext.BaseDirectory,
-                "Fixtures",
-                "program-data",
-                "two-programs.json"));
-        }
-
-        internal static string Template()
-        {
-            return File.ReadAllText(Path.Combine(
-                AppContext.BaseDirectory,
-                "Fixtures",
-                "templates",
-                "mapper-template.json"));
-        }
 
         internal static string Bank()
         {
@@ -254,19 +237,9 @@ namespace AnointedAutomation.GrantKit.Tests
             return store;
         }
 
-        internal static string ProgramData(string organization)
+        internal static string FixtureRoot()
         {
-            return File.ReadAllText(Path.Combine(FixtureRoot(), "program-data", organization + ".json"));
-        }
-
-        internal static string Profile(string organization)
-        {
-            return File.ReadAllText(Path.Combine(FixtureRoot(), "profiles", organization + ".json"));
-        }
-
-        internal static string Template(string fileName)
-        {
-            return File.ReadAllText(Path.Combine(FixtureRoot(), "templates", fileName));
+            return Path.Combine(AppContext.BaseDirectory, "Fixtures");
         }
 
         internal static string Golden(string fileName)
@@ -274,9 +247,36 @@ namespace AnointedAutomation.GrantKit.Tests
             return File.ReadAllText(Path.Combine(FixtureRoot(), "golden", fileName));
         }
 
-        internal static string FixtureRoot()
+        internal static string Profile(string organization)
         {
-            return Path.Combine(AppContext.BaseDirectory, "Fixtures");
+            return File.ReadAllText(Path.Combine(FixtureRoot(), "profiles", organization + ".json"));
+        }
+        internal static string ProgramData()
+        {
+            return File.ReadAllText(Path.Combine(
+                AppContext.BaseDirectory,
+                "Fixtures",
+                "program-data",
+                "two-programs.json"));
+        }
+
+        internal static string ProgramData(string organization)
+        {
+            return File.ReadAllText(Path.Combine(FixtureRoot(), "program-data", organization + ".json"));
+        }
+
+        internal static string Template()
+        {
+            return File.ReadAllText(Path.Combine(
+                AppContext.BaseDirectory,
+                "Fixtures",
+                "templates",
+                "mapper-template.json"));
+        }
+
+        internal static string Template(string fileName)
+        {
+            return File.ReadAllText(Path.Combine(FixtureRoot(), "templates", fileName));
         }
 
         private static string RequiredString(JsonElement element)

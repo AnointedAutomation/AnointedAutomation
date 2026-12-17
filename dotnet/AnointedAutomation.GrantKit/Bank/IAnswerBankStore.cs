@@ -10,6 +10,10 @@ namespace AnointedAutomation.GrantKit.Bank
     /// </summary>
     public interface IAnswerBankStore
     {
+
+        /// <summary>Every stored answer, ordered by id in ordinal order.</summary>
+        /// <returns>The answers.</returns>
+        IReadOnlyList<Answer> All();
         /// <summary>Finds one answer by id.</summary>
         /// <param name="id">The answer id. Not blank.</param>
         /// <returns>The answer, or null when the store has no answer with that id.</returns>
@@ -18,9 +22,5 @@ namespace AnointedAutomation.GrantKit.Bank
         /// <summary>Saves one answer, replacing a stored answer with the same id.</summary>
         /// <param name="answer">The answer to save. Not null.</param>
         void Save(Answer answer);
-
-        /// <summary>Every stored answer, ordered by id in ordinal order.</summary>
-        /// <returns>The answers.</returns>
-        IReadOnlyList<Answer> All();
     }
 }

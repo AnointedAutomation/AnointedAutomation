@@ -19,6 +19,47 @@ namespace AnointedAutomation.GrantKit.Tests
             + "and we walk with families through job searches and housing forms, because every person deserves dignity "
             + "and steady hope.";
 
+        /// <summary>When the fixture report was mapped.</summary>
+        internal static readonly DateTimeOffset MappedAt = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
+
+        /// <summary>Builds the report: three filled fields, two missing fields and one over-limit finding.</summary>
+        /// <returns>The mapped report.</returns>
+        internal static MappedReport Report()
+        {
+            List<MappedField> fields = new List<MappedField>
+            {
+                new MappedField("org-name", "organization", "Grace Table", "organization.name", null, null, 11, null),
+                new MappedField("mission", "organization", MissionText, null, "mission-statement", 2, 36, null),
+                new MappedField("evaluation", "organization", null, null, null, null, null, null),
+                new MappedField(
+                    "people-served",
+                    "results",
+                    "We served 120 families and 310 children in 2026.",
+                    "results.peopleServed",
+                    null,
+                    null,
+                    52,
+                    null),
+                new MappedField("budget", "results", null, null, null, null, null, null),
+            };
+            List<MappingFinding> findings = new List<MappingFinding>
+            {
+                new MappingFinding(
+                    FindingCodes.MissingRequired,
+                    FindingSeverity.Error,
+                    "Field 'evaluation' is required and has no text.",
+                    "evaluation",
+                    null),
+                new MappingFinding(
+                    FindingCodes.OverLimit,
+                    FindingSeverity.Warning,
+                    "Field 'mission' is 36 words, over the limit of 25 words.",
+                    "mission",
+                    null),
+            };
+            return new MappedReport("foundation-annual", RendererFixture.MappedAt, fields, findings);
+        }
+
         /// <summary>Builds the template: two sections, three limited fields and two unlimited ones.</summary>
         /// <returns>The template.</returns>
         internal static ReportTemplate Template()
@@ -81,47 +122,6 @@ namespace AnointedAutomation.GrantKit.Tests
                     new List<TemplateField> { peopleServed, budget }),
             };
             return new ReportTemplate("foundation-annual", "Foundation annual report", 1, sections);
-        }
-
-        /// <summary>When the fixture report was mapped.</summary>
-        internal static readonly DateTimeOffset MappedAt = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
-
-        /// <summary>Builds the report: three filled fields, two missing fields and one over-limit finding.</summary>
-        /// <returns>The mapped report.</returns>
-        internal static MappedReport Report()
-        {
-            List<MappedField> fields = new List<MappedField>
-            {
-                new MappedField("org-name", "organization", "Grace Table", "organization.name", null, null, 11, null),
-                new MappedField("mission", "organization", MissionText, null, "mission-statement", 2, 36, null),
-                new MappedField("evaluation", "organization", null, null, null, null, null, null),
-                new MappedField(
-                    "people-served",
-                    "results",
-                    "We served 120 families and 310 children in 2026.",
-                    "results.peopleServed",
-                    null,
-                    null,
-                    52,
-                    null),
-                new MappedField("budget", "results", null, null, null, null, null, null),
-            };
-            List<MappingFinding> findings = new List<MappingFinding>
-            {
-                new MappingFinding(
-                    FindingCodes.MissingRequired,
-                    FindingSeverity.Error,
-                    "Field 'evaluation' is required and has no text.",
-                    "evaluation",
-                    null),
-                new MappingFinding(
-                    FindingCodes.OverLimit,
-                    FindingSeverity.Warning,
-                    "Field 'mission' is 36 words, over the limit of 25 words.",
-                    "mission",
-                    null),
-            };
-            return new MappedReport("foundation-annual", RendererFixture.MappedAt, fields, findings);
         }
     }
 }

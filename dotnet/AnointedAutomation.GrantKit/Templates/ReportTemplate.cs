@@ -123,20 +123,6 @@ namespace AnointedAutomation.GrantKit.Templates
             }
         }
 
-        private static void WriteSection(Utf8JsonWriter writer, TemplateSection section)
-        {
-            writer.WriteStartObject();
-            writer.WriteString("id", section.Id);
-            writer.WriteString("title", section.Title);
-            writer.WriteStartArray("fields");
-            for (int i = 0; i < section.Fields.Count; i++)
-            {
-                WriteField(writer, section.Fields[i]);
-            }
-            writer.WriteEndArray();
-            writer.WriteEndObject();
-        }
-
         private static void WriteField(Utf8JsonWriter writer, TemplateField field)
         {
             writer.WriteStartObject();
@@ -179,6 +165,20 @@ namespace AnointedAutomation.GrantKit.Templates
                 writer.WriteString("unit", EnumName.Of(field.Limit.unit));
                 writer.WriteEndObject();
             }
+            writer.WriteEndObject();
+        }
+
+        private static void WriteSection(Utf8JsonWriter writer, TemplateSection section)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("id", section.Id);
+            writer.WriteString("title", section.Title);
+            writer.WriteStartArray("fields");
+            for (int i = 0; i < section.Fields.Count; i++)
+            {
+                WriteField(writer, section.Fields[i]);
+            }
+            writer.WriteEndArray();
             writer.WriteEndObject();
         }
     }

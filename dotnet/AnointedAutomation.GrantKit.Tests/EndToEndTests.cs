@@ -36,24 +36,6 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal(expected, actual);
         }
 
-        /// <summary>Proves two runs of the pipeline on the same template, organization, bank and clock give byte-identical
-        /// Markdown and byte-identical report JSON.</summary>
-        [Theory]
-        [InlineData("foundation-report.json", "example-youth-mission")]
-        [InlineData("foundation-report.json", "small-church")]
-        [InlineData("government-progress.json", "example-youth-mission")]
-        [InlineData("government-progress.json", "small-church")]
-        [InlineData("faith-community-grant.yaml", "example-youth-mission")]
-        [InlineData("faith-community-grant.yaml", "small-church")]
-        public void Pipeline_TwoRuns_ByteIdentical(string templateFile, string organization)
-        {
-            Pipeline first = Run(templateFile, organization);
-            Pipeline second = Run(templateFile, organization);
-
-            Assert.Equal(first.Markdown, second.Markdown);
-            Assert.Equal(first.Report.ToJson(), second.Report.ToJson());
-        }
-
         /// <summary>Proves a retired answer never fills a field and never reaches the report or the Markdown, even
         /// when another answer for its tag is also gone.</summary>
         [Fact]
@@ -81,6 +63,33 @@ namespace AnointedAutomation.GrantKit.Tests
             }
         }
 
+        /// <summary>Proves two runs of the pipeline on the same template, organization, bank and clock give byte-identical
+        /// Markdown and byte-identical report JSON.</summary>
+        [Theory]
+        [InlineData("foundation-report.json", "example-youth-mission")]
+        [InlineData("foundation-report.json", "small-church")]
+        [InlineData("government-progress.json", "example-youth-mission")]
+        [InlineData("government-progress.json", "small-church")]
+        [InlineData("faith-community-grant.yaml", "example-youth-mission")]
+        [InlineData("faith-community-grant.yaml", "small-church")]
+        public void Pipeline_TwoRuns_ByteIdentical(string templateFile, string organization)
+        {
+            Pipeline first = Run(templateFile, organization);
+            Pipeline second = Run(templateFile, organization);
+
+            Assert.Equal(first.Markdown, second.Markdown);
+            Assert.Equal(first.Report.ToJson(), second.Report.ToJson());
+        }
+
+        private static string GoldenName(string templateFile, string organization)
+        {
+            return "e2e-"
+                + Path.GetFileNameWithoutExtension(templateFile)
+                + "-"
+                + organization
+                + ".md";
+        }
+
         private static Pipeline Run(string templateFile, string organization)
         {
             FixedGrantClock clock = new FixedGrantClock(Now);
@@ -104,15 +113,6 @@ namespace AnointedAutomation.GrantKit.Tests
             return new Pipeline(report, markdown);
         }
 
-        private static string GoldenName(string templateFile, string organization)
-        {
-            return "e2e-"
-                + Path.GetFileNameWithoutExtension(templateFile)
-                + "-"
-                + organization
-                + ".md";
-        }
-
         private sealed class Pipeline
         {
             internal Pipeline(MappedReport report, string markdown)
@@ -121,9 +121,9 @@ namespace AnointedAutomation.GrantKit.Tests
                 Markdown = markdown;
             }
 
-            internal MappedReport Report { get; }
-
             internal string Markdown { get; }
+
+            internal MappedReport Report { get; }
         }
     }
 }

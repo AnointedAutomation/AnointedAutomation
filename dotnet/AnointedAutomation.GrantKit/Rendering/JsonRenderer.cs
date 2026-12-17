@@ -56,20 +56,6 @@ namespace AnointedAutomation.GrantKit.Rendering
             }
         }
 
-        private static void WriteSection(Utf8JsonWriter writer, TemplateSection section, ReportSummary summary)
-        {
-            writer.WriteStartObject();
-            writer.WriteString("id", section.Id);
-            writer.WriteString("title", section.Title);
-            writer.WriteStartArray("fields");
-            for (int i = 0; i < section.Fields.Count; i++)
-            {
-                WriteField(writer, section.Fields[i], summary);
-            }
-            writer.WriteEndArray();
-            writer.WriteEndObject();
-        }
-
         private static void WriteField(Utf8JsonWriter writer, TemplateField field, ReportSummary summary)
         {
             MappedField? value = ReportText.FieldOf(summary, field.Id);
@@ -112,6 +98,20 @@ namespace AnointedAutomation.GrantKit.Rendering
             {
                 writer.WriteNumber("answerVersion", value.answerVersion.Value);
             }
+            writer.WriteEndObject();
+        }
+
+        private static void WriteSection(Utf8JsonWriter writer, TemplateSection section, ReportSummary summary)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("id", section.Id);
+            writer.WriteString("title", section.Title);
+            writer.WriteStartArray("fields");
+            for (int i = 0; i < section.Fields.Count; i++)
+            {
+                WriteField(writer, section.Fields[i], summary);
+            }
+            writer.WriteEndArray();
             writer.WriteEndObject();
         }
 
