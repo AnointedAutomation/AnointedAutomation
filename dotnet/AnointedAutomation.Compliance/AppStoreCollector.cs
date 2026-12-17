@@ -34,21 +34,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The checkout scan.
-        /// </summary>
-        protected MobileProjectScan Scan { get; }
-
-        /// <summary>
-        /// The data inventory used by the label and Data safety controls.
-        /// </summary>
-        protected StoreDataInventory Inventory { get; }
-
-        /// <summary>
-        /// The store a shared control belongs to, or Unknown for a collector whose control exists in only one store.
-        /// </summary>
-        protected AppStoreProfile Profile { get; }
-
-        /// <summary>
         /// The stable id of the control, which is also its rule id.
         /// </summary>
         public abstract string ControlId { get; }
@@ -71,6 +56,21 @@ namespace AnointedAutomation.Compliance
                 return definition;
             }
         }
+
+        /// <summary>
+        /// The data inventory used by the label and Data safety controls.
+        /// </summary>
+        protected StoreDataInventory Inventory { get; }
+
+        /// <summary>
+        /// The store a shared control belongs to, or Unknown for a collector whose control exists in only one store.
+        /// </summary>
+        protected AppStoreProfile Profile { get; }
+
+        /// <summary>
+        /// The checkout scan.
+        /// </summary>
+        protected MobileProjectScan Scan { get; }
 
         /// <summary>
         /// Runs the control over the checkout.
@@ -96,12 +96,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Fills the result the collector was given.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        protected abstract void CollectCore(ControlResult result);
-
-        /// <summary>
         /// Builds a finding at the first file and line that carries a token, or with no location when no file does.
         /// </summary>
         /// <param name="severity">The severity.</param>
@@ -112,6 +106,12 @@ namespace AnointedAutomation.Compliance
         {
             return Scan.FindingAt(ControlId, severity, message, Definition.Remediation, token);
         }
+
+        /// <summary>
+        /// Fills the result the collector was given.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected abstract void CollectCore(ControlResult result);
 
         /// <summary>
         /// Builds a finding at a known file.

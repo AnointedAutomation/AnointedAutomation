@@ -12,6 +12,20 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // Qoheleth (the Preacher) weighs life "under the sun" and lands on the fear of God as the whole of man.
     public class EcclesiastesNarrativeTests
     {
+
+        [Fact]
+        public void DrawingNearToListenInTheHouseOfGod_IsRighteous()
+        {
+            // "Guard your steps when you go to the house of God... let your words be few, for God is in heaven." (Ecclesiastes 5:1-2)
+            OracleHarness.Righteous(OracleHarness.Witness("guarding one's steps and words before God", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Humility)));
+        }
+
+        [Fact]
+        public void GodBringingEveryDeedIntoJudgment_IsADivineAct()
+        {
+            // "God will bring every deed into judgment, with every secret thing, whether good or evil." (Ecclesiastes 12:14)
+            OracleHarness.DivineAct(OracleHarness.Witness("God brings every deed and secret into judgment", VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
+        }
         [Fact]
         public void GodMadeEverythingBeautifulInItsTime_IsADivineAct()
         {
@@ -34,45 +48,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheOppressionsDoneUnderTheSun_AreSin()
-        {
-            // "I saw all the oppressions that are done under the sun... and they had no comforter." (Ecclesiastes 4:1)
-            OracleHarness.Sin(OracleHarness.Witness("the tears of the oppressed who have no comforter", new Oppression(), new Heartlessness()));
-        }
-
-        [Fact]
-        public void TwoAreBetterThanOneBearingOneAnotherUp_IsRighteous()
-        {
-            // "Two are better than one... if they fall, one will lift up his fellow." (Ecclesiastes 4:9-12)
-            OracleHarness.Righteous(OracleHarness.Witness("companions lift up the one who falls", VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Protection)));
-        }
-
-        [Fact]
-        public void DrawingNearToListenInTheHouseOfGod_IsRighteous()
-        {
-            // "Guard your steps when you go to the house of God... let your words be few, for God is in heaven." (Ecclesiastes 5:1-2)
-            OracleHarness.Righteous(OracleHarness.Witness("guarding one's steps and words before God", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Humility)));
-        }
-
-        [Fact]
-        public void TheLoverOfMoneyNeverSatisfied_IsSin()
-        {
-            // "He who loves money will not be satisfied with money." (Ecclesiastes 5:10)
-            OracleHarness.Sin(OracleHarness.Witness("the insatiable love of money and wealth", new Greed(), new Covetousness()));
-        }
-
-        [Fact]
         public void ReceivingFoodToilAndJoyAsTheGiftOfGod_IsRighteous()
         {
             // "Behold, what I have seen to be good and fitting is to eat and drink and find enjoyment in his toil... this is the gift of God." (Ecclesiastes 5:18-19)
             OracleHarness.Righteous(OracleHarness.Witness("eating, drinking, and rejoicing in one's toil as God's gift", VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Trust)));
-        }
-
-        [Fact]
-        public void TheFoolGivenToFollyAndCarousing_IsSin()
-        {
-            // "The heart of fools is in the house of mirth... laughter of the fools." (Ecclesiastes 7:4-6)
-            OracleHarness.Sin(OracleHarness.Witness("the fool feasting in mindless mirth", new Carousing(), new Sloth()));
         }
 
         [Fact]
@@ -83,6 +62,27 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
+        public void TheFoolGivenToFollyAndCarousing_IsSin()
+        {
+            // "The heart of fools is in the house of mirth... laughter of the fools." (Ecclesiastes 7:4-6)
+            OracleHarness.Sin(OracleHarness.Witness("the fool feasting in mindless mirth", new Carousing(), new Sloth()));
+        }
+
+        [Fact]
+        public void TheLoverOfMoneyNeverSatisfied_IsSin()
+        {
+            // "He who loves money will not be satisfied with money." (Ecclesiastes 5:10)
+            OracleHarness.Sin(OracleHarness.Witness("the insatiable love of money and wealth", new Greed(), new Covetousness()));
+        }
+
+        [Fact]
+        public void TheOppressionsDoneUnderTheSun_AreSin()
+        {
+            // "I saw all the oppressions that are done under the sun... and they had no comforter." (Ecclesiastes 4:1)
+            OracleHarness.Sin(OracleHarness.Witness("the tears of the oppressed who have no comforter", new Oppression(), new Heartlessness()));
+        }
+
+        [Fact]
         public void TheWholeDutyOfManToFearGodAndKeepHisCommandments_IsRighteous()
         {
             // "Fear God and keep his commandments, for this is the whole duty of man." (Ecclesiastes 12:13)
@@ -90,10 +90,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void GodBringingEveryDeedIntoJudgment_IsADivineAct()
+        public void TwoAreBetterThanOneBearingOneAnotherUp_IsRighteous()
         {
-            // "God will bring every deed into judgment, with every secret thing, whether good or evil." (Ecclesiastes 12:14)
-            OracleHarness.DivineAct(OracleHarness.Witness("God brings every deed and secret into judgment", VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
+            // "Two are better than one... if they fall, one will lift up his fellow." (Ecclesiastes 4:9-12)
+            OracleHarness.Righteous(OracleHarness.Witness("companions lift up the one who falls", VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Protection)));
         }
     }
 }

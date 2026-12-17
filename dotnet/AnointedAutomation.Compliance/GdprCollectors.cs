@@ -13,6 +13,11 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal abstract class GdprCollector : IComplianceCollector
     {
+
+        /// <summary>
+        /// The directory names that hold test harnesses rather than production source.
+        /// </summary>
+        private static readonly string[] TestDirectoryNames = { "test", "tests", "testdata", "__tests__", "spec", "specs" };
         /// <summary>
         /// Creates a collector over one scan.
         /// </summary>
@@ -21,11 +26,6 @@ namespace AnointedAutomation.Compliance
         {
             Scan = scan;
         }
-
-        /// <summary>
-        /// The checkout scan.
-        /// </summary>
-        protected GdprProjectScan Scan { get; }
 
         /// <summary>
         /// The stable id of the control, which is also its rule id.
@@ -48,6 +48,11 @@ namespace AnointedAutomation.Compliance
                 return definition;
             }
         }
+
+        /// <summary>
+        /// The checkout scan.
+        /// </summary>
+        protected GdprProjectScan Scan { get; }
 
         /// <summary>
         /// Runs the control over the checkout.
@@ -73,12 +78,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Fills the result the collector was given.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        protected abstract void CollectCore(ControlResult result);
-
-        /// <summary>
         /// Builds a finding at the first file and line that carries a token, or with no location when no file does.
         /// </summary>
         /// <param name="severity">The severity.</param>
@@ -88,6 +87,55 @@ namespace AnointedAutomation.Compliance
         protected Finding At(FindingSeverity severity, string message, string? token)
         {
             return Scan.FindingAt(ControlId, severity, message, Definition.Remediation, token);
+        }
+
+        /// <summary>
+        /// Builds a finding at the first personal data field in production source, so a missing capability still points
+        /// at the code that should have it and never at a test harness.
+        /// </summary>
+        /// <param name="severity">The severity.</param>
+        /// <param name="message">What is wrong.</param>
+        /// <returns>The finding.</returns>
+        protected Finding AtFirstPersonalData(FindingSeverity severity, string message)
+        {
+            foreach (DetectedField field in Scan.DetectedFields)
+            {
+                if (!IsTestSource(field.FilePath))
+                {
+                    return InFile(field.FilePath, field.line, severity, message);
+                }
+            }
+
+            foreach (ScannedFile file in Scan.CodeFiles())
+            {
+                if (!IsTestSource(file.Path))
+                {
+                    return InFile(file.Path, 1, severity, message);
+                }
+            }
+
+            return At(severity, message, null);
+        }
+
+        /// <summary>
+        /// Fills the result the collector was given.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected abstract void CollectCore(ControlResult result);
+
+        /// <summary>
+        /// Lists the personal data kinds the scan detected, in scan order.
+        /// </summary>
+        /// <returns>The field names, or an empty string when none was found.</returns>
+        protected string DetectedFieldNames()
+        {
+            List<string> names = new List<string>();
+            foreach (DetectedField field in Scan.DetectedFields)
+            {
+                names.Add(field.Name);
+            }
+
+            return names.Count == 0 ? string.Empty : string.Join(", ", names);
         }
 
         /// <summary>
@@ -109,6 +157,32 @@ namespace AnointedAutomation.Compliance
                 FilePath = filePath,
                 line = line
             };
+        }
+
+        /// <summary>
+        /// Marks a control as needing a document or attestation a person must supply.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected void NeedsHuman(ControlResult result)
+        {
+            result.status = ControlStatus.NeedsHumanEvidence;
+        }
+
+        /// <summary>
+        /// Marks a control as not applying to this checkout and records why.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        /// <param name="reason">Why the control does not apply.</param>
+        protected void NotApplicable(ControlResult result, string reason)
+        {
+            result.status = ControlStatus.NotApplicable;
+            result.Evidence.Add(new EvidenceItem
+            {
+                Kind = "scan",
+                Description = reason,
+                FilePath = null,
+                line = 0
+            });
         }
 
         /// <summary>
@@ -148,65 +222,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Marks a control as needing a document or attestation a person must supply.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        protected void NeedsHuman(ControlResult result)
-        {
-            result.status = ControlStatus.NeedsHumanEvidence;
-        }
-
-        /// <summary>
-        /// Marks a control as not applying to this checkout and records why.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="reason">Why the control does not apply.</param>
-        protected void NotApplicable(ControlResult result, string reason)
-        {
-            result.status = ControlStatus.NotApplicable;
-            result.Evidence.Add(new EvidenceItem
-            {
-                Kind = "scan",
-                Description = reason,
-                FilePath = null,
-                line = 0
-            });
-        }
-
-        /// <summary>
-        /// The directory names that hold test harnesses rather than production source.
-        /// </summary>
-        private static readonly string[] TestDirectoryNames = { "test", "tests", "testdata", "__tests__", "spec", "specs" };
-
-        /// <summary>
-        /// Builds a finding at the first personal data field in production source, so a missing capability still points
-        /// at the code that should have it and never at a test harness.
-        /// </summary>
-        /// <param name="severity">The severity.</param>
-        /// <param name="message">What is wrong.</param>
-        /// <returns>The finding.</returns>
-        protected Finding AtFirstPersonalData(FindingSeverity severity, string message)
-        {
-            foreach (DetectedField field in Scan.DetectedFields)
-            {
-                if (!IsTestSource(field.FilePath))
-                {
-                    return InFile(field.FilePath, field.line, severity, message);
-                }
-            }
-
-            foreach (ScannedFile file in Scan.CodeFiles())
-            {
-                if (!IsTestSource(file.Path))
-                {
-                    return InFile(file.Path, 1, severity, message);
-                }
-            }
-
-            return At(severity, message, null);
-        }
-
-        /// <summary>
         /// Tells whether a path holds test code, which never anchors a checkout-wide finding: a test harness is not the
         /// production code that has to gain the missing capability.
         /// </summary>
@@ -233,21 +248,6 @@ namespace AnointedAutomation.Compliance
             }
 
             return false;
-        }
-
-        /// <summary>
-        /// Lists the personal data kinds the scan detected, in scan order.
-        /// </summary>
-        /// <returns>The field names, or an empty string when none was found.</returns>
-        protected string DetectedFieldNames()
-        {
-            List<string> names = new List<string>();
-            foreach (DetectedField field in Scan.DetectedFields)
-            {
-                names.Add(field.Name);
-            }
-
-            return names.Count == 0 ? string.Empty : string.Join(", ", names);
         }
     }
 

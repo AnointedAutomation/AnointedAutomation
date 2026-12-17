@@ -8,49 +8,37 @@ namespace AnointedAutomation.Concepts.Tests
 {
     public class BehaviorTreeTests
     {
-        private static LoveAction Action(string deed)
+
+        [Fact]
+        public void Composition_PicksMatchingBranch_ElseFallback()
         {
-            return new LoveAction(true, deed, "virtue", "reference", null);
+            LoveAction help = Action("help");
+            LoveAction fallback = Action("fallback");
+            Selector tree = new Selector(
+                new Sequence(Condition.For(new Need()), new Deed(help)),
+                new Deed(fallback));
+
+            Assert.Same(help, tree.Tick(new Situation().With(new Need())).Action);
+            Assert.Same(fallback, tree.Tick(new Situation()).Action);
         }
 
         [Fact]
-        public void Deed_AlwaysSucceeds_CarryingItsAction()
+        public void Condition_AndNot_Combine()
         {
-            LoveAction action = Action("A");
-            Deed deed = new Deed(action);
+            // sick AND NOT contagious
+            Condition condition = Condition.For(new Sickness()).And(Condition.For(new Circumstance("contagious")).Not());
 
-            BehaviorResult result = deed.Tick(new Situation());
-
-            Assert.True(result.succeeded);
-            Assert.Same(action, result.Action);
+            Assert.True(condition.Tick(new Situation().With(new Sickness())).succeeded);
+            Assert.False(condition.Tick(new Situation().With(new Sickness()).With(new Circumstance("contagious"))).succeeded);
         }
 
         [Fact]
-        public void Condition_PredicateTrue_Succeeds_WithNoAction()
+        public void Condition_And_AcceptsConditionOverload()
         {
-            Condition condition = new Condition(situation => true);
+            Condition condition = Condition.For(new Circumstance("a")).And(Condition.For(new Circumstance("b")));
 
-            BehaviorResult result = condition.Tick(new Situation());
-
-            Assert.True(result.succeeded);
-            Assert.Null(result.Action);
-        }
-
-        [Fact]
-        public void Condition_PredicateFalse_Fails()
-        {
-            Condition condition = new Condition(situation => false);
-
-            Assert.False(condition.Tick(new Situation()).succeeded);
-        }
-
-        [Fact]
-        public void Condition_For_ReadsTheSituation()
-        {
-            Condition condition = Condition.For(new Need());
-
-            Assert.True(condition.Tick(new Situation().With(new Need())).succeeded);
-            Assert.False(condition.Tick(new Situation()).succeeded);
+            Assert.True(condition.Tick(new Situation().With(new Circumstance("a")).With(new Circumstance("b"))).succeeded);
+            Assert.False(condition.Tick(new Situation().With(new Circumstance("a"))).succeeded);
         }
 
         [Fact]
@@ -66,43 +54,9 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
-        public void Condition_And_AcceptsConditionOverload()
+        public void Condition_And_WithNullCondition_ThrowsArgumentNullException()
         {
-            Condition condition = Condition.For(new Circumstance("a")).And(Condition.For(new Circumstance("b")));
-
-            Assert.True(condition.Tick(new Situation().With(new Circumstance("a")).With(new Circumstance("b"))).succeeded);
-            Assert.False(condition.Tick(new Situation().With(new Circumstance("a"))).succeeded);
-        }
-
-        [Fact]
-        public void Condition_Or_HoldsWhenEitherHolds()
-        {
-            // hungry OR thirsty
-            Condition condition = Condition.For(new Hunger()).Or(new Thirst());
-
-            Assert.True(condition.Tick(new Situation().With(new Hunger())).succeeded);
-            Assert.True(condition.Tick(new Situation().With(new Thirst())).succeeded);
-            Assert.True(condition.Tick(new Situation().With(new Hunger()).With(new Thirst())).succeeded);
-            Assert.False(condition.Tick(new Situation()).succeeded);
-        }
-
-        [Fact]
-        public void Condition_Not_NegatesTheCondition()
-        {
-            // NOT an enemy
-            Condition condition = Condition.For(new Enmity()).Not();
-
-            Assert.True(condition.Tick(new Situation()).succeeded);
-            Assert.False(condition.Tick(new Situation().With(new Enmity())).succeeded);
-        }
-
-        [Fact]
-        public void Condition_StaticNot_NegatesTheGivenCondition()
-        {
-            Condition condition = Condition.Not(Condition.For(new Enmity()));
-
-            Assert.True(condition.Tick(new Situation()).succeeded);
-            Assert.False(condition.Tick(new Situation().With(new Enmity())).succeeded);
+            Assert.Throws<System.ArgumentNullException>(() => Condition.For(new Circumstance("a")).And(NullArgument.Of<Condition>()));
         }
 
         [Fact]
@@ -118,19 +72,40 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
-        public void Condition_AndNot_Combine()
+        public void Condition_For_ReadsTheSituation()
         {
-            // sick AND NOT contagious
-            Condition condition = Condition.For(new Sickness()).And(Condition.For(new Circumstance("contagious")).Not());
+            Condition condition = Condition.For(new Need());
 
-            Assert.True(condition.Tick(new Situation().With(new Sickness())).succeeded);
-            Assert.False(condition.Tick(new Situation().With(new Sickness()).With(new Circumstance("contagious"))).succeeded);
+            Assert.True(condition.Tick(new Situation().With(new Need())).succeeded);
+            Assert.False(condition.Tick(new Situation()).succeeded);
         }
 
         [Fact]
-        public void Condition_And_WithNullCondition_ThrowsArgumentNullException()
+        public void Condition_For_WithNullCircumstance_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => Condition.For(new Circumstance("a")).And(NullArgument.Of<Condition>()));
+            Assert.Throws<System.ArgumentNullException>(() => { Condition.For(NullArgument.Of<Circumstance>()); });
+        }
+
+        [Fact]
+        public void Condition_Not_NegatesTheCondition()
+        {
+            // NOT an enemy
+            Condition condition = Condition.For(new Enmity()).Not();
+
+            Assert.True(condition.Tick(new Situation()).succeeded);
+            Assert.False(condition.Tick(new Situation().With(new Enmity())).succeeded);
+        }
+
+        [Fact]
+        public void Condition_Or_HoldsWhenEitherHolds()
+        {
+            // hungry OR thirsty
+            Condition condition = Condition.For(new Hunger()).Or(new Thirst());
+
+            Assert.True(condition.Tick(new Situation().With(new Hunger())).succeeded);
+            Assert.True(condition.Tick(new Situation().With(new Thirst())).succeeded);
+            Assert.True(condition.Tick(new Situation().With(new Hunger()).With(new Thirst())).succeeded);
+            Assert.False(condition.Tick(new Situation()).succeeded);
         }
 
         [Fact]
@@ -140,9 +115,96 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
+        public void Condition_PredicateFalse_Fails()
+        {
+            Condition condition = new Condition(situation => false);
+
+            Assert.False(condition.Tick(new Situation()).succeeded);
+        }
+
+        [Fact]
+        public void Condition_PredicateTrue_Succeeds_WithNoAction()
+        {
+            Condition condition = new Condition(situation => true);
+
+            BehaviorResult result = condition.Tick(new Situation());
+
+            Assert.True(result.succeeded);
+            Assert.Null(result.Action);
+        }
+
+        [Fact]
+        public void Condition_StaticNot_NegatesTheGivenCondition()
+        {
+            Condition condition = Condition.Not(Condition.For(new Enmity()));
+
+            Assert.True(condition.Tick(new Situation()).succeeded);
+            Assert.False(condition.Tick(new Situation().With(new Enmity())).succeeded);
+        }
+
+        [Fact]
         public void Condition_StaticNot_WithNull_ThrowsArgumentNullException()
         {
             Assert.Throws<System.ArgumentNullException>(() => { Condition.Not(NullArgument.Of<Condition>()); });
+        }
+
+        // EDGE CASE TESTS
+
+        [Fact]
+        public void Condition_WithNullPredicate_ThrowsArgumentNullException()
+        {
+            Assert.Throws<System.ArgumentNullException>(() => { new Condition(NullArgument.Of<System.Func<Situation, bool>>()); });
+        }
+
+        [Fact]
+        public void Deed_AlwaysSucceeds_CarryingItsAction()
+        {
+            LoveAction action = Action("A");
+            Deed deed = new Deed(action);
+
+            BehaviorResult result = deed.Tick(new Situation());
+
+            Assert.True(result.succeeded);
+            Assert.Same(action, result.Action);
+        }
+
+        [Fact]
+        public void Deed_WithNullAction_ThrowsArgumentNullException()
+        {
+            Assert.Throws<System.ArgumentNullException>(() => { new Deed(NullArgument.Of<LoveAction>()); });
+        }
+
+        [Fact]
+        public void Selector_AllChildrenFail_Fails()
+        {
+            Selector selector = new Selector(
+                new Condition(situation => false),
+                new Condition(situation => false));
+
+            Assert.False(selector.Tick(new Situation()).succeeded);
+        }
+
+        [Fact]
+        public void Selector_ReturnsFirstChildThatSucceeds()
+        {
+            LoveAction first = Action("first");
+            LoveAction fallback = Action("fallback");
+            Selector selector = new Selector(
+                new Sequence(new Condition(situation => false), new Deed(first)),
+                new Deed(fallback));
+
+            BehaviorResult result = selector.Tick(new Situation());
+
+            Assert.True(result.succeeded);
+            Assert.Same(fallback, result.Action);
+        }
+
+        [Fact]
+        public void Selector_WithNoChildren_Fails()
+        {
+            Selector selector = new Selector();
+
+            Assert.False(selector.Tick(new Situation()).succeeded);
         }
 
         [Fact]
@@ -166,64 +228,6 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
-        public void Selector_ReturnsFirstChildThatSucceeds()
-        {
-            LoveAction first = Action("first");
-            LoveAction fallback = Action("fallback");
-            Selector selector = new Selector(
-                new Sequence(new Condition(situation => false), new Deed(first)),
-                new Deed(fallback));
-
-            BehaviorResult result = selector.Tick(new Situation());
-
-            Assert.True(result.succeeded);
-            Assert.Same(fallback, result.Action);
-        }
-
-        [Fact]
-        public void Selector_AllChildrenFail_Fails()
-        {
-            Selector selector = new Selector(
-                new Condition(situation => false),
-                new Condition(situation => false));
-
-            Assert.False(selector.Tick(new Situation()).succeeded);
-        }
-
-        [Fact]
-        public void Composition_PicksMatchingBranch_ElseFallback()
-        {
-            LoveAction help = Action("help");
-            LoveAction fallback = Action("fallback");
-            Selector tree = new Selector(
-                new Sequence(Condition.For(new Need()), new Deed(help)),
-                new Deed(fallback));
-
-            Assert.Same(help, tree.Tick(new Situation().With(new Need())).Action);
-            Assert.Same(fallback, tree.Tick(new Situation()).Action);
-        }
-
-        // EDGE CASE TESTS
-
-        [Fact]
-        public void Condition_WithNullPredicate_ThrowsArgumentNullException()
-        {
-            Assert.Throws<System.ArgumentNullException>(() => { new Condition(NullArgument.Of<System.Func<Situation, bool>>()); });
-        }
-
-        [Fact]
-        public void Deed_WithNullAction_ThrowsArgumentNullException()
-        {
-            Assert.Throws<System.ArgumentNullException>(() => { new Deed(NullArgument.Of<LoveAction>()); });
-        }
-
-        [Fact]
-        public void Condition_For_WithNullCircumstance_ThrowsArgumentNullException()
-        {
-            Assert.Throws<System.ArgumentNullException>(() => { Condition.For(NullArgument.Of<Circumstance>()); });
-        }
-
-        [Fact]
         public void Sequence_WithNoChildren_Succeeds_WithNoAction()
         {
             Sequence sequence = new Sequence();
@@ -233,13 +237,9 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.True(result.succeeded);
             Assert.Null(result.Action);
         }
-
-        [Fact]
-        public void Selector_WithNoChildren_Fails()
+        private static LoveAction Action(string deed)
         {
-            Selector selector = new Selector();
-
-            Assert.False(selector.Tick(new Situation()).succeeded);
+            return new LoveAction(true, deed, "virtue", "reference", null);
         }
     }
 }

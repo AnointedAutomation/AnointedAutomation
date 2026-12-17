@@ -69,15 +69,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Tells whether the checkout holds a project for this store.
-        /// </summary>
-        /// <returns>True when the platform project is present.</returns>
-        private bool PlatformPresent()
-        {
-            return Profile == AppStoreProfile.Apple ? Scan.HasAppleProject : Scan.HasAndroidProject;
-        }
-
-        /// <summary>
         /// Finds the first file holding a web address whose path names a privacy policy.
         /// </summary>
         /// <returns>The file, or null when no privacy URL was found.</returns>
@@ -95,6 +86,15 @@ namespace AnointedAutomation.Compliance
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Tells whether the checkout holds a project for this store.
+        /// </summary>
+        /// <returns>True when the platform project is present.</returns>
+        private bool PlatformPresent()
+        {
+            return Profile == AppStoreProfile.Apple ? Scan.HasAppleProject : Scan.HasAndroidProject;
         }
     }
 

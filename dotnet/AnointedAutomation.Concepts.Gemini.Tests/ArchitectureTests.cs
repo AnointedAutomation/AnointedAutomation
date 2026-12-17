@@ -13,6 +13,17 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
     /// </summary>
     public class ArchitectureTests
     {
+
+        /// <summary>
+        /// Proves the adapter assembly references the core package it implements.
+        /// </summary>
+        [Fact]
+        public void Adapter_References_TheCore()
+        {
+            string[] references = typeof(GeminiLanguageModel).Assembly.GetReferencedAssemblies().Select(a => a.Name).OfType<string>().ToArray();
+
+            Assert.Contains(typeof(ILanguageModel).Assembly.GetName().Name, references);
+        }
         /// <summary>
         /// Proves the core assembly references neither the Gemini adapter nor the Google Gen AI SDK.
         /// </summary>
@@ -25,17 +36,6 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
             Assert.DoesNotContain(typeof(GeminiLanguageModel).Assembly.GetName().Name, references);
             Assert.DoesNotContain(typeof(global::Google.GenAI.Client).Assembly.GetName().Name, references);
             Assert.DoesNotContain(references, name => name.StartsWith("Google.GenAI", StringComparison.Ordinal));
-        }
-
-        /// <summary>
-        /// Proves the adapter assembly references the core package it implements.
-        /// </summary>
-        [Fact]
-        public void Adapter_References_TheCore()
-        {
-            string[] references = typeof(GeminiLanguageModel).Assembly.GetReferencedAssemblies().Select(a => a.Name).OfType<string>().ToArray();
-
-            Assert.Contains(typeof(ILanguageModel).Assembly.GetName().Name, references);
         }
     }
 }

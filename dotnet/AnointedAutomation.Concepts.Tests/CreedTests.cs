@@ -9,35 +9,6 @@ namespace AnointedAutomation.Concepts.Tests
 {
     public class CreedTests
     {
-        private static List<System.Type> ConcreteTypes(System.Type baseType)
-        {
-            List<System.Type> types = new List<System.Type>();
-            foreach (System.Type type in baseType.Assembly.GetTypes())
-            {
-                if (!type.IsAbstract && baseType.IsAssignableFrom(type) && type.GetConstructor(System.Type.EmptyTypes) != null)
-                {
-                    types.Add(type);
-                }
-            }
-
-            return types;
-        }
-
-        [Fact]
-        public void Json_ContainsEveryMoralConcept()
-        {
-            string json = Creed.ToJson();
-            List<System.Type> types = ConcreteTypes(typeof(MoralConcept));
-
-            Assert.True(Creed.MoralConcepts().Count > 100);
-            Assert.Equal(types.Count + VirtueCatalog.All.Count - 1, Creed.MoralConcepts().Count);
-            foreach (System.Type type in types)
-            {
-                MoralConcept concept = ConceptInstances.Create<MoralConcept>(type);
-                Assert.Contains("\"name\": \"" + concept.Name + "\"", json);
-                Assert.Contains("\"scripture\": \"" + concept.Scripture + "\"", json);
-            }
-        }
 
         [Fact]
         public void JsonAndPrompt_ContainEveryAttribute()
@@ -56,13 +27,18 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
-        public void Prompt_ContainsEveryMoralConceptRow()
+        public void Json_ContainsEveryMoralConcept()
         {
-            string prompt = Creed.ToPrompt();
+            string json = Creed.ToJson();
+            List<System.Type> types = ConcreteTypes(typeof(MoralConcept));
 
-            foreach (MoralConcept concept in Creed.MoralConcepts())
+            Assert.True(Creed.MoralConcepts().Count > 100);
+            Assert.Equal(types.Count + VirtueCatalog.All.Count - 1, Creed.MoralConcepts().Count);
+            foreach (System.Type type in types)
             {
-                Assert.Contains("| " + concept.Name + " | ", prompt);
+                MoralConcept concept = ConceptInstances.Create<MoralConcept>(type);
+                Assert.Contains("\"name\": \"" + concept.Name + "\"", json);
+                Assert.Contains("\"scripture\": \"" + concept.Scripture + "\"", json);
             }
         }
 
@@ -85,19 +61,6 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
-        public void Prompt_IsDeterministic_AndNamesTheTrinityAndGate()
-        {
-            string prompt = Creed.ToPrompt();
-
-            Assert.Equal(prompt, Creed.ToPrompt());
-            Assert.Contains("the Father", prompt);
-            Assert.Contains("the Son, the Word", prompt);
-            Assert.Contains("the Holy Spirit", prompt);
-            Assert.Contains("Deuteronomy 30:19", prompt);
-            Assert.Contains("condilectio", prompt);
-        }
-
-        [Fact]
         public void KindOf_ClassifiesConcepts()
         {
             Assert.Equal("virtue", Creed.KindOf(VirtueCatalog.Concept(VirtueId.Compassion)));
@@ -113,6 +76,43 @@ namespace AnointedAutomation.Concepts.Tests
 
             Assert.DoesNotContain("\u2014", all);
             Assert.DoesNotContain("\u2013", all);
+        }
+
+        [Fact]
+        public void Prompt_ContainsEveryMoralConceptRow()
+        {
+            string prompt = Creed.ToPrompt();
+
+            foreach (MoralConcept concept in Creed.MoralConcepts())
+            {
+                Assert.Contains("| " + concept.Name + " | ", prompt);
+            }
+        }
+
+        [Fact]
+        public void Prompt_IsDeterministic_AndNamesTheTrinityAndGate()
+        {
+            string prompt = Creed.ToPrompt();
+
+            Assert.Equal(prompt, Creed.ToPrompt());
+            Assert.Contains("the Father", prompt);
+            Assert.Contains("the Son, the Word", prompt);
+            Assert.Contains("the Holy Spirit", prompt);
+            Assert.Contains("Deuteronomy 30:19", prompt);
+            Assert.Contains("condilectio", prompt);
+        }
+        private static List<System.Type> ConcreteTypes(System.Type baseType)
+        {
+            List<System.Type> types = new List<System.Type>();
+            foreach (System.Type type in baseType.Assembly.GetTypes())
+            {
+                if (!type.IsAbstract && baseType.IsAssignableFrom(type) && type.GetConstructor(System.Type.EmptyTypes) != null)
+                {
+                    types.Add(type);
+                }
+            }
+
+            return types;
         }
     }
 }

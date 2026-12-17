@@ -968,6 +968,23 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Finds a configuration file or a container build file.
+        /// </summary>
+        /// <returns>The file, or null.</returns>
+        private ScannedFile? FindConfiguration()
+        {
+            foreach (ScannedFile file in Scan.Files)
+            {
+                if (IsConfigurationFile(file.Path))
+                {
+                    return file;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// Tells whether a path is a configuration baseline rather than code, so a configuration key and a named
         /// argument are told apart.
         /// </summary>
@@ -990,23 +1007,6 @@ namespace AnointedAutomation.Compliance
             }
 
             return false;
-        }
-
-        /// <summary>
-        /// Finds a configuration file or a container build file.
-        /// </summary>
-        /// <returns>The file, or null.</returns>
-        private ScannedFile? FindConfiguration()
-        {
-            foreach (ScannedFile file in Scan.Files)
-            {
-                if (IsConfigurationFile(file.Path))
-                {
-                    return file;
-                }
-            }
-
-            return null;
         }
     }
 

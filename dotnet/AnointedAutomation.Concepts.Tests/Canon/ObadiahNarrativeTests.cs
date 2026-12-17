@@ -11,21 +11,15 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // Obadiah narrative oracle: the engine must return the verdict Scripture gives at each step.
     public class ObadiahNarrativeTests
     {
-        [Fact]
-        public void EdomTrustsItsHeightAndIsDeceivedByPride_IsSin()
-        {
-            // The pride of your heart has deceived you, you who dwell in the clefts of the rock... who say, Who will bring me down? (Obadiah 1:3).
-            Resolution r = OracleHarness.Grounded("Edom trusts in the height of its rocky strongholds and boasts in its heart that none can bring it down",
-                Grounding.InIdol("Edom's might"), new Pride(), new Boasting());
-            OracleHarness.Sin(r);
-        }
 
         [Fact]
-        public void GodWillBringEdomDownFromTheHeights_IsADivineAct()
+        public void EdomCutDownAndHandedOverTheFugitives_IsSin()
         {
-            // Though you soar like the eagle and set your nest among the stars, from there I will bring you down, declares the LORD (Obadiah 1:4).
-            OracleHarness.DivineAct(OracleHarness.Witness("the LORD declares He will bring proud Edom down from its lofty nest in just judgment",
-                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
+            // Do not stand at the crossroads to cut off his fugitives, nor hand over his survivors in the day of distress (Obadiah 1:14).
+            Resolution r = OracleHarness.Witness("Edom stands at the crossroads to cut down the fugitives of Judah and hands over the survivors to the enemy",
+                new Bloodshed(), new Murder(), new Treachery());
+            OracleHarness.Sin(r);
+            Assert.Equal(1.0, r.Disorder);
         }
 
         [Fact]
@@ -36,15 +30,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
                 new Bloodshed(), new Treachery(), new Oppression());
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
-        }
-
-        [Fact]
-        public void EdomStoodAloofWhileStrangersPlunderedJerusalem_IsSin()
-        {
-            // On the day you stood aloof, while strangers carried off his wealth and cast lots for Jerusalem, you were like one of them (Obadiah 1:11).
-            Resolution r = OracleHarness.Witness("Edom stands aloof while strangers plunder Jerusalem and casts lots for the city, making himself one with the looters",
-                new Indifference(), new Heartlessness(), new Treachery());
-            OracleHarness.Sin(r);
         }
 
         [Fact]
@@ -66,20 +51,27 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void EdomCutDownAndHandedOverTheFugitives_IsSin()
+        public void EdomStoodAloofWhileStrangersPlunderedJerusalem_IsSin()
         {
-            // Do not stand at the crossroads to cut off his fugitives, nor hand over his survivors in the day of distress (Obadiah 1:14).
-            Resolution r = OracleHarness.Witness("Edom stands at the crossroads to cut down the fugitives of Judah and hands over the survivors to the enemy",
-                new Bloodshed(), new Murder(), new Treachery());
+            // On the day you stood aloof, while strangers carried off his wealth and cast lots for Jerusalem, you were like one of them (Obadiah 1:11).
+            Resolution r = OracleHarness.Witness("Edom stands aloof while strangers plunder Jerusalem and casts lots for the city, making himself one with the looters",
+                new Indifference(), new Heartlessness(), new Treachery());
             OracleHarness.Sin(r);
-            Assert.Equal(1.0, r.Disorder);
+        }
+        [Fact]
+        public void EdomTrustsItsHeightAndIsDeceivedByPride_IsSin()
+        {
+            // The pride of your heart has deceived you, you who dwell in the clefts of the rock... who say, Who will bring me down? (Obadiah 1:3).
+            Resolution r = OracleHarness.Grounded("Edom trusts in the height of its rocky strongholds and boasts in its heart that none can bring it down",
+                Grounding.InIdol("Edom's might"), new Pride(), new Boasting());
+            OracleHarness.Sin(r);
         }
 
         [Fact]
-        public void TheDayOfTheLordRepaysEachNationAsItHasDone_IsADivineAct()
+        public void GodWillBringEdomDownFromTheHeights_IsADivineAct()
         {
-            // The day of the LORD is near upon all the nations; as you have done, it shall be done to you; your deeds shall return on your own head (Obadiah 1:15).
-            OracleHarness.DivineAct(OracleHarness.Witness("the LORD brings the day of judgment near upon all the nations and returns each one's deeds justly upon its own head",
+            // Though you soar like the eagle and set your nest among the stars, from there I will bring you down, declares the LORD (Obadiah 1:4).
+            OracleHarness.DivineAct(OracleHarness.Witness("the LORD declares He will bring proud Edom down from its lofty nest in just judgment",
                 VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
@@ -92,19 +84,27 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheHouseOfJacobConsumesEsauAsStubble_IsADivineAct()
-        {
-            // The house of Jacob shall be a fire... and the house of Esau stubble; they shall burn and consume them, for the LORD has spoken (Obadiah 1:18).
-            OracleHarness.DivineAct(OracleHarness.Witness("by the word of the LORD the house of Jacob becomes a flame that justly consumes proud Esau like stubble, leaving no survivor",
-                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
-        }
-
-        [Fact]
         public void SaviorsGoUpToMountZionAndTheKingdomIsTheLords_IsADivineAct()
         {
             // Saviors shall go up on Mount Zion to rule Mount Esau, and the kingdom shall be the LORD's (Obadiah 1:21).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD raises up deliverers on Mount Zion and establishes His own everlasting kingdom over all",
                 VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
+        }
+
+        [Fact]
+        public void TheDayOfTheLordRepaysEachNationAsItHasDone_IsADivineAct()
+        {
+            // The day of the LORD is near upon all the nations; as you have done, it shall be done to you; your deeds shall return on your own head (Obadiah 1:15).
+            OracleHarness.DivineAct(OracleHarness.Witness("the LORD brings the day of judgment near upon all the nations and returns each one's deeds justly upon its own head",
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
+        }
+
+        [Fact]
+        public void TheHouseOfJacobConsumesEsauAsStubble_IsADivineAct()
+        {
+            // The house of Jacob shall be a fire... and the house of Esau stubble; they shall burn and consume them, for the LORD has spoken (Obadiah 1:18).
+            OracleHarness.DivineAct(OracleHarness.Witness("by the word of the LORD the house of Jacob becomes a flame that justly consumes proud Esau like stubble, leaving no survivor",
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
     }
 }

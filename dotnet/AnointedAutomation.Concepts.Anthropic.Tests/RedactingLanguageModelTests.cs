@@ -19,17 +19,6 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
     /// </summary>
     public class RedactingLanguageModelTests
     {
-        private static RedactingLanguageModel Guard(AnthropicLanguageModel inner)
-        {
-            IDetector[] detectors = new IDetector[] { new EmailDetector(new EmailDetectorOptions(false)) };
-            RedactingLanguageModelOptions options = new RedactingLanguageModelOptions(
-                new RedactionEngine(),
-                new RedactionPolicy(detectors, MaskingKind.Label),
-                new RedactionAuditor(new InMemoryAuditSink(), new byte[32], TimeProvider.System),
-                () => "adapter-test",
-                false);
-            return new RedactingLanguageModel(inner, options);
-        }
 
         /// <summary>Proves the decorator wraps the Anthropic adapter and the adapter sends the masked prompt, never the raw address.</summary>
         [Fact]
@@ -57,6 +46,17 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             ILanguageModel guarded = Guard(inner);
 
             Assert.Equal("anthropic/" + TestKit.ModelId + "+aiuseguard", guarded.Name);
+        }
+        private static RedactingLanguageModel Guard(AnthropicLanguageModel inner)
+        {
+            IDetector[] detectors = new IDetector[] { new EmailDetector(new EmailDetectorOptions(false)) };
+            RedactingLanguageModelOptions options = new RedactingLanguageModelOptions(
+                new RedactionEngine(),
+                new RedactionPolicy(detectors, MaskingKind.Label),
+                new RedactionAuditor(new InMemoryAuditSink(), new byte[32], TimeProvider.System),
+                () => "adapter-test",
+                false);
+            return new RedactingLanguageModel(inner, options);
         }
     }
 }
