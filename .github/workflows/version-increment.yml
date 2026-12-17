@@ -62,12 +62,14 @@ jobs:
           git fetch origin master:master
 
           # Every packable csproj under dotnet/, dependencies first (.github/scripts/dotnet-packages.sh); never list packages here.
-          mapfile -t PACKAGE_ORDER < <(../.github/scripts/dotnet-packages.sh)
-          if [ "${#PACKAGE_ORDER[@]}" -eq 0 ]; then echo "::error::dotnet-packages.sh listed no packages"; exit 1; fi
+          PACKAGE_LIST="$(../.github/scripts/dotnet-packages.sh)"
+          if [ -z "$PACKAGE_LIST" ]; then echo "::error::dotnet-packages.sh listed no packages"; exit 1; fi
+          PACKAGE_ORDER=()
           declare -A PROJECTS=()
-          for PROJECT_PATH in "${PACKAGE_ORDER[@]}"; do
+          while IFS=$'\t' read -r PROJECT_PATH PACKAGE_ID; do
+            PACKAGE_ORDER+=("$PROJECT_PATH")
             PROJECTS["$PROJECT_PATH"]=$(dirname "$PROJECT_PATH")
-          done
+          done <<< "$PACKAGE_LIST"
 
           VERSIONS_UPDATED=0
           UPDATED_PROJECTS=""

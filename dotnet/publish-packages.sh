@@ -98,12 +98,14 @@ PUBLISHED_COUNT=0
 SKIPPED_COUNT=0
 
 # Every packable csproj under dotnet/, dependencies first (the same discovery the workflows use).
-mapfile -t ORDERED_PROJECTS < <(../.github/scripts/dotnet-packages.sh)
-if [ "${#ORDERED_PROJECTS[@]}" -eq 0 ]; then echo "::error::dotnet-packages.sh listed no packages"; exit 1; fi
+PACKAGE_LIST="$(../.github/scripts/dotnet-packages.sh)" || exit 1
+if [ -z "$PACKAGE_LIST" ]; then echo "::error::dotnet-packages.sh listed no packages"; exit 1; fi
+ORDERED_PROJECTS=()
 declare -A PACKAGES=()
-for PROJECT_PATH in "${ORDERED_PROJECTS[@]}"; do
-    PACKAGES["$PROJECT_PATH"]=$(PID=$(sed -n '/<PackageId>/{s/.*<PackageId>\([^<]*\)<\/PackageId>.*/\1/p;q}' "$PROJECT_PATH"); [ -n "$PID" ] || PID=$(basename "$PROJECT_PATH" .csproj); printf '%s' "$PID" | tr '[:upper:]' '[:lower:]')
-done
+while IFS=$'\t' read -r PROJECT_PATH PACKAGE_ID; do
+    ORDERED_PROJECTS+=("$PROJECT_PATH")
+    PACKAGES["$PROJECT_PATH"]=$(printf '%s' "$PACKAGE_ID" | tr '[:upper:]' '[:lower:]')
+done <<< "$PACKAGE_LIST"
 for PROJECT_PATH in "${ORDERED_PROJECTS[@]}"; do
     PACKAGE_NAME="${PACKAGES[$PROJECT_PATH]}"
     

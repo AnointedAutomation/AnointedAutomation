@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-12-17 Jesus is King ✝️
-# Prints every publishable .NET package as a csproj path relative to dotnet/, one per line, dependencies first.
+# Prints every publishable .NET package, one per line, dependencies first: its csproj path relative to dotnet/, a tab, and its
+# NuGet package id (PackageId, else the csproj file name, as MSBuild does; original case).
 # Publishable = a csproj under dotnet/ that is not a test project, template content or an example, and does not set
-# IsPackable to false (the same rules as check-package-lists.sh). Order: a topological sort (tsort) of the references
+# IsPackable to false. Order: a topological sort (tsort) of the references
 # between packages, ProjectReference by path plus PackageReference to one of our own package ids (the template content
 # references SSO and SSO.UI that way), so a package always comes after the packages it needs.
-# nuget-publish.yml, version-increment.yml and dotnet/publish-packages.sh all use it: adding a package needs no list edit.
+# nuget-publish.yml, version-increment.yml, dotnet/publish-packages.sh and check-package-lists.sh all use it: adding a package needs no list edit.
 # Usage: .github/scripts/dotnet-packages.sh
 set -euo pipefail
 
@@ -66,4 +67,6 @@ done
     done < <(find "$dir" -name '*.csproj' -not -path '*/bin/*' -not -path '*/obj/*' -print0 \
       | xargs -0 grep -ho '<PackageReference Include="AnointedAutomation\.[^"]*"' | sed 's/.*Include="\(.*\)"/\1/' | sort -u)
   done
-} | tsort
+} | tsort | while IFS= read -r csproj; do
+  printf '%s\t%s\n' "$csproj" "$(package_id "$csproj")"
+done
