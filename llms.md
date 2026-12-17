@@ -117,7 +117,7 @@ PipelineResult<string> result = await pipeline.RunAsync(21, CancellationToken.No
 ```
 
 
-### AnointedAutomation.AiUseGuard 1.0.0
+### AnointedAutomation.AiUseGuard 1.0.1
 
 Prompt-side PII and sensitive-content redaction for .NET, plus a Markdown organization AI-use policy template. The guard masks values before a prompt reaches an LLM and records each one in an audit log that holds an HMAC of the value, never the value, so raw values never reach the log, the audit record or an exception.
 
@@ -187,7 +187,7 @@ Offline Google Ad Grants policy compliance linter: it reads the CSV exports a pe
 - Reporting: `TextRenderer` writes one plain line per finding, then the counts; `MarkdownRenderer` writes one section per rule in rule id order with what the policy says (`PolicySummary`), why it matters (`WhyItMatters`), the findings, the source URL with the verified date, and the note `the current policy text does not fully confirm this rule; treat it as a risk.` on an unconfirmed rule; `SarifRenderer` writes a SARIF 2.1.0 log whose driver is `adgrants-lint` and whose results carry the finding fingerprint. `Baseline.Write` collects the error and warning fingerprints sorted ordinally, and `Baseline.Apply` removes the listed findings before you render, so a monthly run reports only what is new.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.AdGrantsCompliance (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AdGrantsCompliance/README.md)
 
-### AnointedAutomation.AdGrantsCompliance.Cli 1.0.0
+### AnointedAutomation.AdGrantsCompliance.Cli 1.0.1
 
 The `adgrants-lint` dotnet tool: reads a folder of Google Ads CSV exports, runs the Ad Grants policy rules offline and prints a text, Markdown, JSON or SARIF 2.1.0 report with CI exit codes, a baseline and an options file.
 
@@ -309,7 +309,7 @@ Console.WriteLine(receipt.Acknowledgment); // Required
 Console.WriteLine(receipt.Statement);      // No goods or services were provided in exchange for this contribution.
 ```
 
-### AnointedAutomation.SEO.AspNetCore 1.0.0
+### AnointedAutomation.SEO.AspNetCore 1.0.1
 
 ASP.NET Core middleware for the SEO kit: permanent redirects with chain and loop detection and canonical URL enforcement, and Markdown content negotiation with `Vary: Accept`.
 
@@ -372,7 +372,7 @@ string report = A11yReportWriter.ToHtml(site);
 bool passed = A11yGate.Evaluate(site, A11yGate.DefaultFailUnder, null).passed;
 ```
 
-### AnointedAutomation.A11yAudit.Cli 1.1.0
+### AnointedAutomation.A11yAudit.Cli 1.1.1
 
 The `anointed-a11y-audit` dotnet tool: it crawls a site with the guarded fetcher, runs the native rules, merges an axe-core JSON report, writes a text, Markdown, HTML, JSON or SARIF report and exits on the CI gate.
 
@@ -472,7 +472,7 @@ PaymentProvider provider = PaymentProvider.Stripe;
 TransactionStatus status = TransactionStatus.Succeeded;
 ```
 
-### AnointedAutomation.Imaging 2.0.0
+### AnointedAutomation.Imaging 2.0.1
 
 Turn a QrMatrix into SVG or PNG without System.Drawing or ImageSharp. Renders QR codes from AnointedAutomation.Algorithms to SVG and PNG using only the .NET base class library, with no third party image dependency.
 
@@ -884,7 +884,7 @@ bool hasGoogle = user.SSO.Google != null;
 bool hasShopify = user.SSO.Shopify != null;
 ```
 
-### AnointedAutomation.Objects.API 2.0.1
+### AnointedAutomation.Objects.API 2.0.2
 
 Web host helpers: test-friendly IFormFile, the hybrid casing rule, GraphQL envelope parsing. ASP.NET Core helpers: an in memory IFormFile, a hybrid casing System.Text.Json naming convention, and a GraphQL response envelope reader.
 
@@ -905,7 +905,7 @@ builder.Services.AddControllers()
     .AddJsonOptions(o => JsonCasingConvention.Configure(o.JsonSerializerOptions));
 ```
 
-### AnointedAutomation.Optimization 1.1.0
+### AnointedAutomation.Optimization 1.1.1
 
 Everyday data helpers: chunking, CSV and DataTable, JSON flattening, safe field reads. Reusable optimization utilities: CSV/DataTable/DataReader helpers, chunking, string helpers, Roman numerals, JSON flattening, file management, and null-safe BsonDocument field accessors.
 
@@ -927,7 +927,7 @@ int n = Roman.RomanToInteger("XLII");     // 42
 foreach (IEnumerable<int> batch in Enumerable.Range(1, 1000).ToChunks(250)) { }
 ```
 
-### AnointedAutomation.Repository.Mongo 5.3.0
+### AnointedAutomation.Repository.Mongo 5.3.1
 
 A thin, consistent Mongo layer: helper, repository base classes, casing and tolerant BSON maps. A MongoDB helper and generic repository base for .NET, with CRUD, paging, aggregation, index management, BSON class maps and casing conventions.
 
@@ -952,7 +952,7 @@ HybridCasing.Register("AnointedAutomation", Array.Empty<string>(),
 IMongoHelper mongo = new MongoHelper("mydb", connectionString);
 ```
 
-### AnointedAutomation.Repository.MySql 3.0.2
+### AnointedAutomation.Repository.MySql 3.0.3
 
 Generic EF Core repository for MySQL via Pomelo. A generic repository and helper for MySQL over Entity Framework Core and the Pomelo provider.
 
@@ -973,7 +973,7 @@ GenericRepository<Customer> repo = new GenericRepository<Customer>(dbContext);
 Customer c = await repo.FindSingleAsync(x => x.Email == "a@b.com");
 ```
 
-### AnointedAutomation.Serialization 2.0.3
+### AnointedAutomation.Serialization 2.0.4
 
 One home for naming rules, JSON presets and tolerant converters, shared by the other packages. Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.
 
@@ -1021,7 +1021,7 @@ Customer customer = JsonConvert.DeserializeObject<Customer>(json);
 long? id = customer.Id;
 ```
 
-### AnointedAutomation.SSO 3.0.2
+### AnointedAutomation.SSO 3.0.3
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO
 - Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.Bcl.Cryptography, Microsoft.IdentityModel.Protocols.OpenIdConnect, AnointedAutomation.Logging.
@@ -1049,7 +1049,7 @@ app.MapAnointedAutomationAuth("/auth/anointed"); // GET start, POST sign-out, GE
 // Razor: <anointed-sign-in start-url="/auth/anointed/start" />  <anointed-sign-out action="/auth/anointed/sign-out" />
 ```
 
-### AnointedAutomation.SSO.Owin 3.0.2
+### AnointedAutomation.SSO.Owin 3.0.3
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO.Owin
 - Target: net472. Depends on Microsoft.AspNet.Mvc, Microsoft.Bcl.Cryptography, Microsoft.Bcl.TimeProvider, Microsoft.IdentityModel.Protocols.OpenIdConnect, Microsoft.Owin.Security.Cookies, Microsoft.Owin.Security.OpenIdConnect, System.Text.Json, AnointedAutomation.Logging.
