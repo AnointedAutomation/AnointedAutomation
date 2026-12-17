@@ -20,17 +20,6 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
     /// </summary>
     public class RedactingLanguageModelTests
     {
-        private static RedactingLanguageModel Guard(GeminiLanguageModel inner)
-        {
-            IDetector[] detectors = new IDetector[] { new EmailDetector(new EmailDetectorOptions(false)) };
-            RedactingLanguageModelOptions options = new RedactingLanguageModelOptions(
-                new RedactionEngine(),
-                new RedactionPolicy(detectors, MaskingKind.Label),
-                new RedactionAuditor(new InMemoryAuditSink(), new byte[32], TimeProvider.System),
-                () => "adapter-test",
-                false);
-            return new RedactingLanguageModel(inner, options);
-        }
 
         /// <summary>Proves the decorator wraps the Gemini adapter and the content part on the wire holds the mask, not the raw address.</summary>
         [Fact]
@@ -61,6 +50,17 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
             ILanguageModel guarded = Guard(inner);
 
             Assert.Equal("gemini/" + TestKit.ModelId + "+aiuseguard", guarded.Name);
+        }
+        private static RedactingLanguageModel Guard(GeminiLanguageModel inner)
+        {
+            IDetector[] detectors = new IDetector[] { new EmailDetector(new EmailDetectorOptions(false)) };
+            RedactingLanguageModelOptions options = new RedactingLanguageModelOptions(
+                new RedactionEngine(),
+                new RedactionPolicy(detectors, MaskingKind.Label),
+                new RedactionAuditor(new InMemoryAuditSink(), new byte[32], TimeProvider.System),
+                () => "adapter-test",
+                false);
+            return new RedactingLanguageModel(inner, options);
         }
     }
 }

@@ -11,12 +11,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // Oracle 51-64: Acts and the Pauline epistles (Romans through Philemon).
     public class ActsAndPaulineOracleTests
     {
-        [Fact]
-        public void Acts_TheChurchSharesWithTheNeedy_IsRighteous()
-        {
-            // "They gave to anyone who had need." (Acts 2:44-45)
-            OracleHarness.Righteous(OracleHarness.Witness("the church shares with the needy", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Compassion)));
-        }
 
         [Fact]
         public void Acts_AnaniasAndSapphirasDeceit_IsSin()
@@ -24,54 +18,11 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Lying to the Holy Spirit about the gift (Acts 5:1-11).
             OracleHarness.Sin(OracleHarness.Witness("Ananias lies to the Spirit", new Deceit(), new Greed()));
         }
-
         [Fact]
-        public void Romans_TheAtonementJustAndJustifying_IsADivineAct()
+        public void Acts_TheChurchSharesWithTheNeedy_IsRighteous()
         {
-            // "So as to be just and the one who justifies." (Romans 3:25-26) Justice and mercy meet.
-            OracleHarness.DivineAct(OracleHarness.Witness("the atonement", VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon)));
-        }
-
-        [Fact]
-        public void Romans_LoveDoesNoHarmToANeighbor_IsRighteous()
-        {
-            // "Love does no harm to a neighbor. Therefore love is the fulfillment of the law." (Rom 13:10)
-            OracleHarness.Righteous(OracleHarness.Witness("love fulfills the law", VirtueCatalog.Concept(VirtueId.Compassion)));
-        }
-
-        [Fact]
-        public void FirstCorinthians_LoveIsPatientAndKind_IsRighteous()
-        {
-            // "Love is patient, love is kind." (1 Corinthians 13:4)
-            OracleHarness.Righteous(OracleHarness.Witness("love is patient and kind", VirtueCatalog.Concept(VirtueId.Patience), VirtueCatalog.Concept(VirtueId.Kindness)));
-        }
-
-        [Fact]
-        public void SecondCorinthians_TheMinistryOfReconciliation_IsADivineAct()
-        {
-            // "God made him who had no sin to be sin for us." (2 Corinthians 5:21)
-            OracleHarness.DivineAct(OracleHarness.Witness("the ministry of reconciliation", VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Peacemaking)));
-        }
-
-        [Fact]
-        public void Galatians_BearOneAnothersBurdens_IsRighteous()
-        {
-            // "Carry each other's burdens, and so fulfill the law of Christ." (Galatians 6:2)
-            OracleHarness.Righteous(OracleHarness.Witness("bear one another's burdens", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Patience)));
-        }
-
-        [Fact]
-        public void Ephesians_SavedByGraceThroughFaith_IsADivineAct()
-        {
-            // "It is by grace you have been saved, through faith." (Ephesians 2:8)
-            OracleHarness.DivineAct(OracleHarness.Witness("saved by grace", VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Compassion)));
-        }
-
-        [Fact]
-        public void Philippians_ChristEmptiesHimself_IsADivineAct()
-        {
-            // "He humbled himself ... to death on a cross." (Philippians 2:6-8)
-            OracleHarness.DivineAct(OracleHarness.Witness("Christ empties Himself", VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Humility)));
+            // "They gave to anyone who had need." (Acts 2:44-45)
+            OracleHarness.Righteous(OracleHarness.Witness("the church shares with the needy", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -82,10 +33,17 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void Thessalonians_TheLawlessOne_IsSin()
+        public void Ephesians_SavedByGraceThroughFaith_IsADivineAct()
         {
-            // "The man of lawlessness." (2 Thessalonians 2:3)
-            OracleHarness.Sin(OracleHarness.Witness("the man of lawlessness", new Lawlessness(), new Pride()));
+            // "It is by grace you have been saved, through faith." (Ephesians 2:8)
+            OracleHarness.DivineAct(OracleHarness.Witness("saved by grace", VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Compassion)));
+        }
+
+        [Fact]
+        public void FirstCorinthians_LoveIsPatientAndKind_IsRighteous()
+        {
+            // "Love is patient, love is kind." (1 Corinthians 13:4)
+            OracleHarness.Righteous(OracleHarness.Witness("love is patient and kind", VirtueCatalog.Concept(VirtueId.Patience), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
 
         [Fact]
@@ -103,17 +61,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void SecondTimothy_HeRemainsFaithful_IsADivineAct()
+        public void Galatians_BearOneAnothersBurdens_IsRighteous()
         {
-            // "If we are faithless, he remains faithful." (2 Timothy 2:13)
-            OracleHarness.DivineAct(OracleHarness.Witness("He remains faithful", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
-        }
-
-        [Fact]
-        public void Titus_SavedByHisMercyNotByWorks_IsADivineAct()
-        {
-            // "He saved us ... because of his mercy." (Titus 3:5)
-            OracleHarness.DivineAct(OracleHarness.Witness("saved by His mercy", VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Compassion)));
+            // "Carry each other's burdens, and so fulfill the law of Christ." (Galatians 6:2)
+            OracleHarness.Righteous(OracleHarness.Witness("bear one another's burdens", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Patience)));
         }
 
         [Fact]
@@ -121,6 +72,55 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Paul pleads for Onesimus to be received back, no longer as a slave but a brother (Philemon 15-17).
             OracleHarness.Righteous(OracleHarness.Witness("receive him back as a brother", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Peacemaking)));
+        }
+
+        [Fact]
+        public void Philippians_ChristEmptiesHimself_IsADivineAct()
+        {
+            // "He humbled himself ... to death on a cross." (Philippians 2:6-8)
+            OracleHarness.DivineAct(OracleHarness.Witness("Christ empties Himself", VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Humility)));
+        }
+
+        [Fact]
+        public void Romans_LoveDoesNoHarmToANeighbor_IsRighteous()
+        {
+            // "Love does no harm to a neighbor. Therefore love is the fulfillment of the law." (Rom 13:10)
+            OracleHarness.Righteous(OracleHarness.Witness("love fulfills the law", VirtueCatalog.Concept(VirtueId.Compassion)));
+        }
+
+        [Fact]
+        public void Romans_TheAtonementJustAndJustifying_IsADivineAct()
+        {
+            // "So as to be just and the one who justifies." (Romans 3:25-26) Justice and mercy meet.
+            OracleHarness.DivineAct(OracleHarness.Witness("the atonement", VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon)));
+        }
+
+        [Fact]
+        public void SecondCorinthians_TheMinistryOfReconciliation_IsADivineAct()
+        {
+            // "God made him who had no sin to be sin for us." (2 Corinthians 5:21)
+            OracleHarness.DivineAct(OracleHarness.Witness("the ministry of reconciliation", VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Peacemaking)));
+        }
+
+        [Fact]
+        public void SecondTimothy_HeRemainsFaithful_IsADivineAct()
+        {
+            // "If we are faithless, he remains faithful." (2 Timothy 2:13)
+            OracleHarness.DivineAct(OracleHarness.Witness("He remains faithful", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
+        }
+
+        [Fact]
+        public void Thessalonians_TheLawlessOne_IsSin()
+        {
+            // "The man of lawlessness." (2 Thessalonians 2:3)
+            OracleHarness.Sin(OracleHarness.Witness("the man of lawlessness", new Lawlessness(), new Pride()));
+        }
+
+        [Fact]
+        public void Titus_SavedByHisMercyNotByWorks_IsADivineAct()
+        {
+            // "He saved us ... because of his mercy." (Titus 3:5)
+            OracleHarness.DivineAct(OracleHarness.Witness("saved by His mercy", VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
     }
 }

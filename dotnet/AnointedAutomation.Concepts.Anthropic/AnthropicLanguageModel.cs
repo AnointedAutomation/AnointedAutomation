@@ -33,12 +33,12 @@ namespace AnointedAutomation.Concepts.Anthropic
             + "the JSON schema in the user's message, answering every field in this single reply. No prose, no code fences.";
 
         private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
+        private readonly int maxAttempts;
+        private readonly int maxTokens;
+        private readonly int retryBaseDelayMilliseconds;
 
         private readonly AnthropicClient client;
         private readonly string model;
-        private readonly int maxTokens;
-        private readonly int maxAttempts;
-        private readonly int retryBaseDelayMilliseconds;
         private readonly Dictionary<string, JsonElement> schema;
         private readonly ConcurrentDictionary<string, Dictionary<string, JsonElement>> schemas =
             new ConcurrentDictionary<string, Dictionary<string, JsonElement>>(StringComparer.Ordinal);
@@ -170,33 +170,6 @@ namespace AnointedAutomation.Concepts.Anthropic
             }
         }
 
-        private string ReadText(Message message)
-        {
-            StringBuilder text = new StringBuilder();
-            foreach (ContentBlock block in message.Content)
-            {
-                if (block.TryPickText(out TextBlock? textBlock))
-                {
-                    text.Append(textBlock.Text);
-                }
-            }
-
-            if (text.Length == 0)
-            {
-                LogMessage.Warning($"Anthropic model {model} returned no text (message {message.ID}, stop reason {message.StopReason}); the parser will reject the reply.");
-            }
-
-            return text.ToString();
-        }
-
-        private AnthropicConfigurationException LogAuthFailure(Exception ex, int status)
-        {
-            AnthropicConfigurationException failed = new AnthropicConfigurationException(
-                "The Anthropic API rejected the configured API key or its permissions (HTTP " + status + ") for model " + model + ".", ex);
-            LogMessage.Critical($"Anthropic rejected the configured credentials with HTTP {status} for model {model}; fix the ApiKey setting.", failed);
-            return failed;
-        }
-
         private async Task LogAndBackoff(Exception ex, string kind, int attempt, TimeSpan? retryAfter, CancellationToken ct)
         {
             // A caller's cancellation is shutdown, not a failure: rethrow it quietly instead of retrying.
@@ -215,6 +188,33 @@ namespace AnointedAutomation.Concepts.Anthropic
             TimeSpan delay = TimeSpan.FromMilliseconds(milliseconds);
             LogMessage.Warning($"Anthropic transient failure ({kind}) on attempt {attempt} of {maxAttempts} for model {model}; retrying in {(long)milliseconds} ms.", ex);
             await Task.Delay(delay, ct).ConfigureAwait(false);
+        }
+
+        private AnthropicConfigurationException LogAuthFailure(Exception ex, int status)
+        {
+            AnthropicConfigurationException failed = new AnthropicConfigurationException(
+                "The Anthropic API rejected the configured API key or its permissions (HTTP " + status + ") for model " + model + ".", ex);
+            LogMessage.Critical($"Anthropic rejected the configured credentials with HTTP {status} for model {model}; fix the ApiKey setting.", failed);
+            return failed;
+        }
+
+        private string ReadText(Message message)
+        {
+            StringBuilder text = new StringBuilder();
+            foreach (ContentBlock block in message.Content)
+            {
+                if (block.TryPickText(out TextBlock? textBlock))
+                {
+                    text.Append(textBlock.Text);
+                }
+            }
+
+            if (text.Length == 0)
+            {
+                LogMessage.Warning($"Anthropic model {model} returned no text (message {message.ID}, stop reason {message.StopReason}); the parser will reject the reply.");
+            }
+
+            return text.ToString();
         }
     }
 }

@@ -13,19 +13,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     [Trait("Canon", "EthiopicNonLoadBearing")]
     public class EnochOracleTests
     {
-        [Fact]
-        public void TheCoursesOfTheLuminariesKeepTheirLaw_IsADivineAct()
-        {
-            // The sun, moon, and stars keep the law of their courses (1 Enoch 72-82).
-            OracleHarness.DivineAct(OracleHarness.Witness("the courses of the heavens", VirtueCatalog.Concept(VirtueId.CreationOrder)));
-        }
-
-        [Fact]
-        public void TheWatchersCorruptTheEarth_IsSin()
-        {
-            // The Watchers teach violence and bloodshed and corrupt the earth (1 Enoch 6-9).
-            OracleHarness.Sin(OracleHarness.Witness("the Watchers corrupt the earth", new Bloodshed(), new Rebellion()));
-        }
 
         [Fact]
         public void InTheDaysOfSinners_TheOrderIsDisordered()
@@ -37,6 +24,12 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.Sin(r);
             Assert.True(r.Disorder > 0.0);
         }
+        [Fact]
+        public void TheCoursesOfTheLuminariesKeepTheirLaw_IsADivineAct()
+        {
+            // The sun, moon, and stars keep the law of their courses (1 Enoch 72-82).
+            OracleHarness.DivineAct(OracleHarness.Witness("the courses of the heavens", VirtueCatalog.Concept(VirtueId.CreationOrder)));
+        }
 
         [Fact]
         public void TheJudgmentOfTheWicked_IsJust()
@@ -44,6 +37,13 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The Holy One comes to judge the wicked and vindicate the righteous (1 Enoch 1; 91-105).
             OracleHarness.DivineAct(OracleHarness.Witness("the judgment of the wicked",
                 VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.JustRecompense)));
+        }
+
+        [Fact]
+        public void TheWatchersCorruptTheEarth_IsSin()
+        {
+            // The Watchers teach violence and bloodshed and corrupt the earth (1 Enoch 6-9).
+            OracleHarness.Sin(OracleHarness.Witness("the Watchers corrupt the earth", new Bloodshed(), new Rebellion()));
         }
     }
 }

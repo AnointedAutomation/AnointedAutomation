@@ -10,13 +10,32 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
 {
     public class ExaminationTests
     {
-        private static TheologicalClaim AnyClaim()
+
+        [Fact]
+        public void Examination_CarriesDerivation()
         {
-            Proposition creator = new Proposition(
-                "Creator", "A creator exists.", Testability.BeyondObservation);
-            return new TheologicalClaim(
-                "A creator exists.", "theism", 0.8,
-                new List<Proposition> { creator }, new List<Proposition>());
+            DerivationStep step = new DerivationStep(
+                "Causality", "EffectsHaveCauses", "claim denies what the foundational claim asserts");
+            Examination examination = new Examination(
+                AnyClaim(), Verdict.Contradicts, 0.8, new List<DerivationStep> { step });
+
+            Assert.Single(examination.Derivation);
+            Assert.Equal("Causality", examination.Derivation[0].Authority);
+            Assert.Equal("EffectsHaveCauses", examination.Derivation[0].PropositionName);
+        }
+
+        [Fact]
+        public void Examination_MapsBothUnknownFlavorsToUnknownStanding()
+        {
+            // Unfalsifiable and Undetermined are the two flavors of Unknown: can never test from
+            // inside, versus could test but have not sufficiently.
+            Examination unfalsifiable = new Examination(
+                AnyClaim(), Verdict.Unfalsifiable, 0.8, new List<DerivationStep>());
+            Examination undetermined = new Examination(
+                AnyClaim(), Verdict.Undetermined, 0.8, new List<DerivationStep>());
+
+            Assert.Equal(TruthValue.Unknown, unfalsifiable.Standing);
+            Assert.Equal(TruthValue.Unknown, undetermined.Standing);
         }
 
         [Fact]
@@ -38,20 +57,6 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         }
 
         [Fact]
-        public void Examination_MapsBothUnknownFlavorsToUnknownStanding()
-        {
-            // Unfalsifiable and Undetermined are the two flavors of Unknown: can never test from
-            // inside, versus could test but have not sufficiently.
-            Examination unfalsifiable = new Examination(
-                AnyClaim(), Verdict.Unfalsifiable, 0.8, new List<DerivationStep>());
-            Examination undetermined = new Examination(
-                AnyClaim(), Verdict.Undetermined, 0.8, new List<DerivationStep>());
-
-            Assert.Equal(TruthValue.Unknown, unfalsifiable.Standing);
-            Assert.Equal(TruthValue.Unknown, undetermined.Standing);
-        }
-
-        [Fact]
         public void Examination_RejectsAVerdictWithNoTruthMapping()
         {
             Examination unmapped = new Examination(
@@ -61,25 +66,20 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         }
 
         [Fact]
-        public void Examination_CarriesDerivation()
-        {
-            DerivationStep step = new DerivationStep(
-                "Causality", "EffectsHaveCauses", "claim denies what the foundational claim asserts");
-            Examination examination = new Examination(
-                AnyClaim(), Verdict.Contradicts, 0.8, new List<DerivationStep> { step });
-
-            Assert.Single(examination.Derivation);
-            Assert.Equal("Causality", examination.Derivation[0].Authority);
-            Assert.Equal("EffectsHaveCauses", examination.Derivation[0].PropositionName);
-        }
-
-        [Fact]
         public void Examination_ThrowsOnNullArguments()
         {
             Assert.Throws<System.ArgumentNullException>(() => new Examination(
                 NullArgument.Of<TheologicalClaim>(), Verdict.Consistent, 0.8, new List<DerivationStep>()));
             Assert.Throws<System.ArgumentNullException>(() => new Examination(
                 AnyClaim(), Verdict.Consistent, 0.8, NullArgument.Of<IReadOnlyList<DerivationStep>>()));
+        }
+        private static TheologicalClaim AnyClaim()
+        {
+            Proposition creator = new Proposition(
+                "Creator", "A creator exists.", Testability.BeyondObservation);
+            return new TheologicalClaim(
+                "A creator exists.", "theism", 0.8,
+                new List<Proposition> { creator }, new List<Proposition>());
         }
     }
 }

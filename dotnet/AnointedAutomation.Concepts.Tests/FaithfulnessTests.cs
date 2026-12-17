@@ -10,13 +10,6 @@ namespace AnointedAutomation.Concepts.Tests
 {
     public class FaithfulnessTests
     {
-        [Fact]
-        public void Faithfulness_IsNamed()
-        {
-            Faithfulness faith = new Faithfulness();
-
-            Assert.Equal("Faithfulness", faith.Name);
-        }
 
         [Fact]
         public void CovenantFaithfulness_ReadsFullyCoherent_ToOrder()
@@ -26,6 +19,13 @@ namespace AnointedAutomation.Concepts.Tests
             Act act = new Act("a covenant kept", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness));
 
             Assert.Equal(1.0, faith.Read(act));
+        }
+        [Fact]
+        public void Faithfulness_IsNamed()
+        {
+            Faithfulness faith = new Faithfulness();
+
+            Assert.Equal("Faithfulness", faith.Name);
         }
 
         [Fact]

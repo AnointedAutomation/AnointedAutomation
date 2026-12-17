@@ -15,35 +15,28 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
             "The universe was brought into being by something outside itself.",
             Testability.BeyondObservation);
 
-        private static EpistemicLedger EmptyLedger()
+        [Fact]
+        public void Admit_TensionDoesNotChangeTheVerdict()
         {
-            Proposition effectsHaveCauses = new Proposition(
-                "EffectsHaveCauses",
-                "Within the universe, effects have causes.",
-                Testability.EmpiricallyTestable,
-                TruthValue.True);
-            FoundationalClaim causality = new FoundationalClaim(
-                "Causality",
-                "Within the universe, effects have causes.",
-                LawDomain.IntraUniverse,
-                new List<Proposition> { effectsHaveCauses },
-                new List<Proposition>(),
-                0.99);
-            return new EpistemicLedger(new List<FoundationalClaim> { causality });
+            // Peer collisions create tensions; they do not falsify either claim. Both origin
+            // claims stay Unfalsifiable.
+            EpistemicLedger ledger = EmptyLedger();
+            ledger.Admit(Theist());
+
+            Examination examination = ledger.Admit(Materialist());
+
+            Assert.Equal(Verdict.Unfalsifiable, examination.Verdict);
+            Assert.Equal(TruthValue.Unknown, examination.Standing);
         }
 
-        private static TheologicalClaim Theist()
+        [Fact]
+        public void Admit_ThrowsOnNullClaim_AndQueriesThrowOnNull()
         {
-            return new TheologicalClaim(
-                "The universe was created.", "Genesis 1:1", 0.9,
-                new List<Proposition> { CreatedUniverse }, new List<Proposition>());
-        }
+            EpistemicLedger ledger = EmptyLedger();
 
-        private static TheologicalClaim Materialist()
-        {
-            return new TheologicalClaim(
-                "The universe is eternal and uncaused.", "materialist cosmology", 0.6,
-                new List<Proposition>(), new List<Proposition> { CreatedUniverse });
+            Assert.Throws<System.ArgumentNullException>(() => { ledger.Admit(NullArgument.Of<TheologicalClaim>()); });
+            Assert.Throws<System.ArgumentNullException>(() => { ledger.ClaimsAbout(NullArgument.Of<Proposition>()); });
+            Assert.Throws<System.ArgumentException>(() => { ledger.ClaimsFrom(NullArgument.Of<string>()); });
         }
 
         [Fact]
@@ -67,20 +60,6 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         }
 
         [Fact]
-        public void Admit_TensionDoesNotChangeTheVerdict()
-        {
-            // Peer collisions create tensions; they do not falsify either claim. Both origin
-            // claims stay Unfalsifiable.
-            EpistemicLedger ledger = EmptyLedger();
-            ledger.Admit(Theist());
-
-            Examination examination = ledger.Admit(Materialist());
-
-            Assert.Equal(Verdict.Unfalsifiable, examination.Verdict);
-            Assert.Equal(TruthValue.Unknown, examination.Standing);
-        }
-
-        [Fact]
         public void ClaimsFrom_FiltersBySourceOrdinally()
         {
             EpistemicLedger ledger = EmptyLedger();
@@ -95,14 +74,35 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
             Assert.Same(theist, only);
         }
 
-        [Fact]
-        public void Admit_ThrowsOnNullClaim_AndQueriesThrowOnNull()
+        private static EpistemicLedger EmptyLedger()
         {
-            EpistemicLedger ledger = EmptyLedger();
+            Proposition effectsHaveCauses = new Proposition(
+                "EffectsHaveCauses",
+                "Within the universe, effects have causes.",
+                Testability.EmpiricallyTestable,
+                TruthValue.True);
+            FoundationalClaim causality = new FoundationalClaim(
+                "Causality",
+                "Within the universe, effects have causes.",
+                LawDomain.IntraUniverse,
+                new List<Proposition> { effectsHaveCauses },
+                new List<Proposition>(),
+                0.99);
+            return new EpistemicLedger(new List<FoundationalClaim> { causality });
+        }
 
-            Assert.Throws<System.ArgumentNullException>(() => { ledger.Admit(NullArgument.Of<TheologicalClaim>()); });
-            Assert.Throws<System.ArgumentNullException>(() => { ledger.ClaimsAbout(NullArgument.Of<Proposition>()); });
-            Assert.Throws<System.ArgumentException>(() => { ledger.ClaimsFrom(NullArgument.Of<string>()); });
+        private static TheologicalClaim Materialist()
+        {
+            return new TheologicalClaim(
+                "The universe is eternal and uncaused.", "materialist cosmology", 0.6,
+                new List<Proposition>(), new List<Proposition> { CreatedUniverse });
+        }
+
+        private static TheologicalClaim Theist()
+        {
+            return new TheologicalClaim(
+                "The universe was created.", "Genesis 1:1", 0.9,
+                new List<Proposition> { CreatedUniverse }, new List<Proposition>());
         }
     }
 }

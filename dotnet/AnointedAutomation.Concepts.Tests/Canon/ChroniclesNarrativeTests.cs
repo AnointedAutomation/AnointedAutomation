@@ -11,14 +11,34 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // 1 & 2 Chronicles narrative oracle: the engine must return the verdict Scripture gives at each step.
     public class ChroniclesNarrativeTests
     {
+
         [Fact]
-        public void SaulDiesForHisUnfaithfulnessAndConsultingAMedium_IsSin()
+        public void AhazSacrificesHisSonsAndBurnsIncenseToOtherGods_IsSin()
         {
-            // "Saul died for his breach of faith ... and also because he consulted a medium ... and did not
-            // keep the command of the LORD." (1 Chronicles 10:13-14)
-            // Covenant treachery joined to sorcery and disobedience.
-            OracleHarness.Sin(OracleHarness.Witness("Saul breaks faith with God and consults a medium",
-                new CovenantBreaking(), new Sorcery(), new Disobedience(), new Treachery()));
+            // Ahaz "made metal images for the Baals ... and burned his sons as an offering." (2 Chronicles 28:2-4)
+            // Idolatry compounded by child sacrifice in the valley of Hinnom.
+            Resolution r = OracleHarness.Grounded("Ahaz burns his sons as offerings to idols", Grounding.InIdol("Baal"),
+                new ChildSacrifice(), new Idolatry(), new Bloodshed(), new Blasphemy());
+            OracleHarness.Sin(r);
+            Assert.Equal(1.0, r.Disorder);
+        }
+
+        [Fact]
+        public void AsaRemovesTheIdolsAndSeeksTheLord_IsRighteous()
+        {
+            // Asa "took away the foreign altars ... and commanded Judah to seek the LORD." (2 Chronicles 14:2-4)
+            // Reform that tears down idolatry and turns the nation back to God.
+            OracleHarness.Righteous(OracleHarness.Witness("Asa removes the idols and leads Judah to seek God",
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Righteousness)));
+        }
+
+        [Fact]
+        public void CyrusIsStirredToReleaseGodsPeopleToRebuildTheTemple_IsADivineAct()
+        {
+            // "The LORD stirred up the spirit of Cyrus ... 'let him go up.'" (2 Chronicles 36:22-23)
+            // God keeps his word through Jeremiah and delivers the exiles home.
+            OracleHarness.DivineAct(OracleHarness.Witness("The LORD stirs Cyrus to free the exiles to rebuild Jerusalem",
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -28,15 +48,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Oh give thanks to the LORD ... sing to him, sing praises to him." (1 Chronicles 16:8-9)
             OracleHarness.Righteous(OracleHarness.Witness("David brings up the ark with worship and rejoicing",
                 VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
-        }
-
-        [Fact]
-        public void GodMakesAnEverlastingCovenantWithDavid_IsADivineAct()
-        {
-            // "I will raise up your offspring after you ... and I will establish his kingdom ... forever."
-            // (1 Chronicles 17:11-14) God's covenant promise to build David a house.
-            OracleHarness.DivineAct(OracleHarness.Witness("The LORD covenants to establish David's throne forever",
-                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -58,21 +69,12 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void SolomonAsksForWisdomToGovernGodsPeople_IsRighteous()
+        public void GodMakesAnEverlastingCovenantWithDavid_IsADivineAct()
         {
-            // "Give me now wisdom and knowledge to go out and come in before this people." (2 Chronicles 1:10)
-            // Solomon seeks not riches but discernment to serve; God commends the request. (1:11-12)
-            OracleHarness.Righteous(OracleHarness.Witness("Solomon asks God for wisdom to lead the people",
-                VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Worship)));
-        }
-
-        [Fact]
-        public void TheGloryOfTheLordFillsTheDedicatedTemple_IsADivineAct()
-        {
-            // "The glory of the LORD filled the house of God." (2 Chronicles 5:14; 7:1-3)
-            // God answers with fire and glory at the temple dedication.
-            OracleHarness.DivineAct(OracleHarness.Witness("The glory of the LORD fills Solomon's temple",
-                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity)));
+            // "I will raise up your offspring after you ... and I will establish his kingdom ... forever."
+            // (1 Chronicles 17:11-14) God's covenant promise to build David a house.
+            OracleHarness.DivineAct(OracleHarness.Witness("The LORD covenants to establish David's throne forever",
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -85,12 +87,12 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void AsaRemovesTheIdolsAndSeeksTheLord_IsRighteous()
+        public void HezekiahCleansesTheTempleAndKeepsThePassover_IsRighteous()
         {
-            // Asa "took away the foreign altars ... and commanded Judah to seek the LORD." (2 Chronicles 14:2-4)
-            // Reform that tears down idolatry and turns the nation back to God.
-            OracleHarness.Righteous(OracleHarness.Witness("Asa removes the idols and leads Judah to seek God",
-                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Righteousness)));
+            // Hezekiah reopens and cleanses the house of the LORD and restores the Passover for all Israel.
+            // (2 Chronicles 29-30) "He did what was good and right and faithful before the LORD his God." (31:20)
+            OracleHarness.Righteous(OracleHarness.Witness("Hezekiah cleanses the temple and restores the Passover",
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -114,23 +116,12 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void AhazSacrificesHisSonsAndBurnsIncenseToOtherGods_IsSin()
+        public void JosiahRenewsTheCovenantAtTheBookOfTheLaw_IsRighteous()
         {
-            // Ahaz "made metal images for the Baals ... and burned his sons as an offering." (2 Chronicles 28:2-4)
-            // Idolatry compounded by child sacrifice in the valley of Hinnom.
-            Resolution r = OracleHarness.Grounded("Ahaz burns his sons as offerings to idols", Grounding.InIdol("Baal"),
-                new ChildSacrifice(), new Idolatry(), new Bloodshed(), new Blasphemy());
-            OracleHarness.Sin(r);
-            Assert.Equal(1.0, r.Disorder);
-        }
-
-        [Fact]
-        public void HezekiahCleansesTheTempleAndKeepsThePassover_IsRighteous()
-        {
-            // Hezekiah reopens and cleanses the house of the LORD and restores the Passover for all Israel.
-            // (2 Chronicles 29-30) "He did what was good and right and faithful before the LORD his God." (31:20)
-            OracleHarness.Righteous(OracleHarness.Witness("Hezekiah cleanses the temple and restores the Passover",
-                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
+            // Josiah hears the rediscovered Law, tears his clothes, and leads the people to keep the covenant.
+            // (2 Chronicles 34:29-33) He turned to the LORD with all his heart.
+            OracleHarness.Righteous(OracleHarness.Witness("Josiah renews the covenant and keeps the Law",
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Humility)));
         }
 
         [Fact]
@@ -141,23 +132,32 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.Righteous(OracleHarness.Witness("Manasseh humbles himself, repents, and turns back to God",
                 VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Trust)));
         }
-
         [Fact]
-        public void JosiahRenewsTheCovenantAtTheBookOfTheLaw_IsRighteous()
+        public void SaulDiesForHisUnfaithfulnessAndConsultingAMedium_IsSin()
         {
-            // Josiah hears the rediscovered Law, tears his clothes, and leads the people to keep the covenant.
-            // (2 Chronicles 34:29-33) He turned to the LORD with all his heart.
-            OracleHarness.Righteous(OracleHarness.Witness("Josiah renews the covenant and keeps the Law",
-                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Humility)));
+            // "Saul died for his breach of faith ... and also because he consulted a medium ... and did not
+            // keep the command of the LORD." (1 Chronicles 10:13-14)
+            // Covenant treachery joined to sorcery and disobedience.
+            OracleHarness.Sin(OracleHarness.Witness("Saul breaks faith with God and consults a medium",
+                new CovenantBreaking(), new Sorcery(), new Disobedience(), new Treachery()));
         }
 
         [Fact]
-        public void CyrusIsStirredToReleaseGodsPeopleToRebuildTheTemple_IsADivineAct()
+        public void SolomonAsksForWisdomToGovernGodsPeople_IsRighteous()
         {
-            // "The LORD stirred up the spirit of Cyrus ... 'let him go up.'" (2 Chronicles 36:22-23)
-            // God keeps his word through Jeremiah and delivers the exiles home.
-            OracleHarness.DivineAct(OracleHarness.Witness("The LORD stirs Cyrus to free the exiles to rebuild Jerusalem",
-                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
+            // "Give me now wisdom and knowledge to go out and come in before this people." (2 Chronicles 1:10)
+            // Solomon seeks not riches but discernment to serve; God commends the request. (1:11-12)
+            OracleHarness.Righteous(OracleHarness.Witness("Solomon asks God for wisdom to lead the people",
+                VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Worship)));
+        }
+
+        [Fact]
+        public void TheGloryOfTheLordFillsTheDedicatedTemple_IsADivineAct()
+        {
+            // "The glory of the LORD filled the house of God." (2 Chronicles 5:14; 7:1-3)
+            // God answers with fire and glory at the temple dedication.
+            OracleHarness.DivineAct(OracleHarness.Witness("The glory of the LORD fills Solomon's temple",
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
     }
 }

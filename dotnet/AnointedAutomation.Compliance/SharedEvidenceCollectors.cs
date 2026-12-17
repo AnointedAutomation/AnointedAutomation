@@ -24,9 +24,9 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The checkout scan.
+        /// The stable id of the control, which is also its rule id.
         /// </summary>
-        protected SharedEvidenceScan Scan { get; }
+        public string ControlId => Definition.Id;
 
         /// <summary>
         /// The catalog definition of the control.
@@ -34,9 +34,9 @@ namespace AnointedAutomation.Compliance
         protected FrameworkControlDefinition Definition { get; }
 
         /// <summary>
-        /// The stable id of the control, which is also its rule id.
+        /// The checkout scan.
         /// </summary>
-        public string ControlId => Definition.Id;
+        protected SharedEvidenceScan Scan { get; }
 
         /// <summary>
         /// Runs the control over the checkout.
@@ -62,12 +62,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Fills the result the collector was given.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        protected abstract void CollectCore(ControlResult result);
-
-        /// <summary>
         /// Builds a finding at the first source or configuration file that carries a token, or with no location when no
         /// file does.
         /// </summary>
@@ -81,36 +75,37 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Builds a finding at a known file and line.
+        /// Builds a finding at the first source file, or with no location when the checkout holds no source file.
         /// </summary>
-        /// <param name="filePath">The repository relative path of the file.</param>
-        /// <param name="line">The one based line, or 0 for the whole file.</param>
         /// <param name="severity">The severity.</param>
         /// <param name="message">What is wrong.</param>
         /// <returns>The finding.</returns>
-        protected Finding InFile(string filePath, int line, FindingSeverity severity, string message)
+        protected Finding AtFirstSource(FindingSeverity severity, string message)
         {
-            return new Finding
+            ScannedFile? file = FirstSourceFile();
+            if (file == null)
             {
-                RuleId = ControlId,
-                severity = severity,
-                Message = message,
-                Remediation = Definition.Remediation,
-                FilePath = filePath,
-                line = line
-            };
+                return At(severity, message);
+            }
+
+            return InFile(file.Path, 1, severity, message);
         }
 
         /// <summary>
-        /// Tells whether a path holds test code, which is a harness rather than product behaviour: a test that asserts a
-        /// throw should never have to write the product log, and a test fixture may write the very pattern the check
-        /// prohibits. A directory named for tests, or a project whose name ends in <c>.Tests</c>, is one.
+        /// Fills the result the collector was given.
         /// </summary>
-        /// <param name="path">The repository relative path.</param>
-        /// <returns>True when the path is test code.</returns>
-        protected static bool IsTestSource(string path)
+        /// <param name="result">The result to fill.</param>
+        protected abstract void CollectCore(ControlResult result);
+
+        /// <summary>
+        /// Marks a control as failing with one finding.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        /// <param name="finding">The finding that explains the failure.</param>
+        protected void Fail(ControlResult result, Finding finding)
         {
-            return TestSourcePath.IsTestSource(path);
+            result.status = ControlStatus.Fail;
+            result.Findings.Add(finding);
         }
 
         /// <summary>
@@ -122,6 +117,27 @@ namespace AnointedAutomation.Compliance
         protected ScannedFile? FirstCodeOrConfigWith(string[] tokens, out string? token)
         {
             foreach (ScannedFile file in Scan.CodeOrConfigFiles())
+            {
+                token = FirstTokenIn(file, tokens);
+                if (token != null)
+                {
+                    return file;
+                }
+            }
+
+            token = null;
+            return null;
+        }
+
+        /// <summary>
+        /// Finds the first file of any kind that contains one of the tokens.
+        /// </summary>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <param name="token">The token found in the file, or null.</param>
+        /// <returns>The file, or null when no file contains a token.</returns>
+        protected ScannedFile? FirstFileWith(string[] tokens, out string? token)
+        {
+            foreach (ScannedFile file in Scan.Files)
             {
                 token = FirstTokenIn(file, tokens);
                 if (token != null)
@@ -162,23 +178,16 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Finds the first file of any kind that contains one of the tokens.
+        /// Finds the first source file, so a missing control still points at the code that should provide it.
         /// </summary>
-        /// <param name="tokens">The tokens to look for.</param>
-        /// <param name="token">The token found in the file, or null.</param>
-        /// <returns>The file, or null when no file contains a token.</returns>
-        protected ScannedFile? FirstFileWith(string[] tokens, out string? token)
+        /// <returns>The file, or null when the checkout holds no source file.</returns>
+        protected ScannedFile? FirstSourceFile()
         {
-            foreach (ScannedFile file in Scan.Files)
+            foreach (ScannedFile file in Scan.CodeFiles())
             {
-                token = FirstTokenIn(file, tokens);
-                if (token != null)
-                {
-                    return file;
-                }
+                return file;
             }
 
-            token = null;
             return null;
         }
 
@@ -202,92 +211,36 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Finds the first source file, so a missing control still points at the code that should provide it.
+        /// Builds a finding at a known file and line.
         /// </summary>
-        /// <returns>The file, or null when the checkout holds no source file.</returns>
-        protected ScannedFile? FirstSourceFile()
-        {
-            foreach (ScannedFile file in Scan.CodeFiles())
-            {
-                return file;
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Builds a finding at the first source file, or with no location when the checkout holds no source file.
-        /// </summary>
+        /// <param name="filePath">The repository relative path of the file.</param>
+        /// <param name="line">The one based line, or 0 for the whole file.</param>
         /// <param name="severity">The severity.</param>
         /// <param name="message">What is wrong.</param>
         /// <returns>The finding.</returns>
-        protected Finding AtFirstSource(FindingSeverity severity, string message)
+        protected Finding InFile(string filePath, int line, FindingSeverity severity, string message)
         {
-            ScannedFile? file = FirstSourceFile();
-            if (file == null)
+            return new Finding
             {
-                return At(severity, message);
-            }
-
-            return InFile(file.Path, 1, severity, message);
-        }
-
-        /// <summary>
-        /// Marks a control as passing and records what proves it.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="description">What the evidence shows.</param>
-        protected void Pass(ControlResult result, string description)
-        {
-            result.status = ControlStatus.Pass;
-            result.Evidence.Add(new EvidenceItem
-            {
-                Kind = "scan",
-                Description = description,
-                FilePath = null,
-                line = 0
-            });
-        }
-
-        /// <summary>
-        /// Marks a control as passing and records the file that proves it.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="description">What the evidence shows.</param>
-        /// <param name="filePath">The repository relative path of the file.</param>
-        /// <param name="line">The one based line, or 0 for the whole file.</param>
-        protected void Pass(ControlResult result, string description, string filePath, int line)
-        {
-            result.status = ControlStatus.Pass;
-            result.Evidence.Add(new EvidenceItem
-            {
-                Kind = "source",
-                Description = description,
+                RuleId = ControlId,
+                severity = severity,
+                Message = message,
+                Remediation = Definition.Remediation,
                 FilePath = filePath,
                 line = line
-            });
+            };
         }
 
         /// <summary>
-        /// Marks a control as failing with one finding.
+        /// Tells whether a path holds test code, which is a harness rather than product behaviour: a test that asserts a
+        /// throw should never have to write the product log, and a test fixture may write the very pattern the check
+        /// prohibits. A directory named for tests, or a project whose name ends in <c>.Tests</c>, is one.
         /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="finding">The finding that explains the failure.</param>
-        protected void Fail(ControlResult result, Finding finding)
+        /// <param name="path">The repository relative path.</param>
+        /// <returns>True when the path is test code.</returns>
+        protected static bool IsTestSource(string path)
         {
-            result.status = ControlStatus.Fail;
-            result.Findings.Add(finding);
-        }
-
-        /// <summary>
-        /// Marks a control as partially meeting the requirement with one finding.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="finding">The finding that explains the gap.</param>
-        protected void Partial(ControlResult result, Finding finding)
-        {
-            result.status = ControlStatus.Partial;
-            result.Findings.Add(finding);
+            return TestSourcePath.IsTestSource(path);
         }
 
         /// <summary>
@@ -327,6 +280,53 @@ namespace AnointedAutomation.Compliance
                 Description = reason,
                 FilePath = null,
                 line = 0
+            });
+        }
+
+        /// <summary>
+        /// Marks a control as partially meeting the requirement with one finding.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        /// <param name="finding">The finding that explains the gap.</param>
+        protected void Partial(ControlResult result, Finding finding)
+        {
+            result.status = ControlStatus.Partial;
+            result.Findings.Add(finding);
+        }
+
+        /// <summary>
+        /// Marks a control as passing and records what proves it.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        /// <param name="description">What the evidence shows.</param>
+        protected void Pass(ControlResult result, string description)
+        {
+            result.status = ControlStatus.Pass;
+            result.Evidence.Add(new EvidenceItem
+            {
+                Kind = "scan",
+                Description = description,
+                FilePath = null,
+                line = 0
+            });
+        }
+
+        /// <summary>
+        /// Marks a control as passing and records the file that proves it.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        /// <param name="description">What the evidence shows.</param>
+        /// <param name="filePath">The repository relative path of the file.</param>
+        /// <param name="line">The one based line, or 0 for the whole file.</param>
+        protected void Pass(ControlResult result, string description, string filePath, int line)
+        {
+            result.status = ControlStatus.Pass;
+            result.Evidence.Add(new EvidenceItem
+            {
+                Kind = "source",
+                Description = description,
+                FilePath = filePath,
+                line = line
             });
         }
     }
@@ -1393,15 +1393,15 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class HumanEvidenceCollector : SharedCollector
     {
-        /// <summary>
-        /// The tokens that show a document or a configuration already exists.
-        /// </summary>
-        private readonly string[] evidenceTokens;
 
         /// <summary>
         /// What a person must supply.
         /// </summary>
         private readonly string[] checklist;
+        /// <summary>
+        /// The tokens that show a document or a configuration already exists.
+        /// </summary>
+        private readonly string[] evidenceTokens;
 
         /// <summary>
         /// Creates a human evidence collector.

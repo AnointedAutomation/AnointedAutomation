@@ -9,6 +9,18 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
 {
     public class PropositionTests
     {
+
+        [Fact]
+        public void Proposition_CarriesExplicitStanding()
+        {
+            Proposition entropy = new Proposition(
+                "EntropyIncreases",
+                "Entropy of a closed system does not decrease.",
+                Testability.EmpiricallyTestable,
+                TruthValue.True);
+
+            Assert.Equal(TruthValue.True, entropy.Standing);
+        }
         [Fact]
         public void Proposition_DefaultsStandingToUnknown()
         {
@@ -23,15 +35,13 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         }
 
         [Fact]
-        public void Proposition_CarriesExplicitStanding()
+        public void Proposition_EqualityIsByName()
         {
-            Proposition entropy = new Proposition(
-                "EntropyIncreases",
-                "Entropy of a closed system does not decrease.",
-                Testability.EmpiricallyTestable,
-                TruthValue.True);
+            Proposition a = new Proposition("Creator", "one wording", Testability.BeyondObservation);
+            Proposition b = new Proposition("Creator", "another wording", Testability.BeyondObservation);
 
-            Assert.Equal(TruthValue.True, entropy.Standing);
+            Assert.Equal(a, b);
+            Assert.Equal(a.GetHashCode(), b.GetHashCode());
         }
 
         [Fact]
@@ -45,13 +55,10 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         }
 
         [Fact]
-        public void Proposition_EqualityIsByName()
+        public void Proposition_ThrowsOnNullDescription()
         {
-            Proposition a = new Proposition("Creator", "one wording", Testability.BeyondObservation);
-            Proposition b = new Proposition("Creator", "another wording", Testability.BeyondObservation);
-
-            Assert.Equal(a, b);
-            Assert.Equal(a.GetHashCode(), b.GetHashCode());
+            Assert.Throws<System.ArgumentNullException>(
+                () => new Proposition("Creator", NullArgument.Of<string>(), Testability.BeyondObservation));
         }
 
         [Fact]
@@ -61,13 +68,6 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
                 () => new Proposition(NullArgument.Of<string>(), "d", Testability.EmpiricallyTestable));
             Assert.Throws<System.ArgumentException>(
                 () => new Proposition("", "d", Testability.EmpiricallyTestable));
-        }
-
-        [Fact]
-        public void Proposition_ThrowsOnNullDescription()
-        {
-            Assert.Throws<System.ArgumentNullException>(
-                () => new Proposition("Creator", NullArgument.Of<string>(), Testability.BeyondObservation));
         }
     }
 }

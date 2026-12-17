@@ -10,22 +10,18 @@ namespace AnointedAutomation.Concepts.Tests
 {
     public class DivineCharacterTests
     {
+
         [Fact]
-        public void TheCross_SatisfiesJusticeAndMercyTogether_FullyCoherent_NoDisorder()
+        public void IndifferentAct_IsNeitherCoherentNorDisordering()
         {
-            // The keystone. The cross is full Justice (the debt is paid, Romans 3:25) and full Mercy
-            // (the guilty go free, Romans 5:8) in one act. A character that SELECTED one attribute
-            // could never express this. Because every facet is always live and they harmonize, both
-            // read fully high and reality is not destabilized.
+            // An act that touches no facet sits neutral and does not destabilize reality.
             DivineCharacter character = new DivineCharacter(new Justice(), new Mercy());
-            Act theCross = new Act("the cross", VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon));
+            Act sunset = new Act("watching a sunset");
 
-            Resolution resolution = character.Harmonize(theCross);
+            Resolution resolution = character.Harmonize(sunset);
 
-            Assert.Equal(1.0, resolution.Coherence);
+            Assert.Equal(0.5, resolution.Coherence);
             Assert.Equal(0.0, resolution.Disorder);
-            Assert.Equal(1.0, resolution.Reading("Justice"));
-            Assert.Equal(1.0, resolution.Reading("Mercy"));
         }
 
         [Fact]
@@ -67,18 +63,22 @@ namespace AnointedAutomation.Concepts.Tests
 
             Assert.Equal(0.25, resolution.Disorder);
         }
-
         [Fact]
-        public void IndifferentAct_IsNeitherCoherentNorDisordering()
+        public void TheCross_SatisfiesJusticeAndMercyTogether_FullyCoherent_NoDisorder()
         {
-            // An act that touches no facet sits neutral and does not destabilize reality.
+            // The keystone. The cross is full Justice (the debt is paid, Romans 3:25) and full Mercy
+            // (the guilty go free, Romans 5:8) in one act. A character that SELECTED one attribute
+            // could never express this. Because every facet is always live and they harmonize, both
+            // read fully high and reality is not destabilized.
             DivineCharacter character = new DivineCharacter(new Justice(), new Mercy());
-            Act sunset = new Act("watching a sunset");
+            Act theCross = new Act("the cross", VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon));
 
-            Resolution resolution = character.Harmonize(sunset);
+            Resolution resolution = character.Harmonize(theCross);
 
-            Assert.Equal(0.5, resolution.Coherence);
+            Assert.Equal(1.0, resolution.Coherence);
             Assert.Equal(0.0, resolution.Disorder);
+            Assert.Equal(1.0, resolution.Reading("Justice"));
+            Assert.Equal(1.0, resolution.Reading("Mercy"));
         }
     }
 }

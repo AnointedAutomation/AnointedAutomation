@@ -11,6 +11,16 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // 2 Corinthians narrative oracle: the engine must return the verdict Scripture gives at each step.
     public class SecondCorinthiansNarrativeTests
     {
+
+        [Fact]
+        public void AllGodsPromisesAreYeaAndAmenInChrist_IsADivineAct()
+        {
+            // "For all the promises of God in him are yea, and in him Amen, unto the glory of God by us." (2 Corinthians 1:20)
+            // Every promise of God finds its sure Yes and Amen in Christ; God's word never fails.
+            OracleHarness.DivineAct(OracleHarness.Witness("In Christ all the promises of God are Yea and Amen to the glory of God",
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness),
+                VirtueCatalog.Concept(VirtueId.Trustworthiness), VirtueCatalog.Concept(VirtueId.Goodness)));
+        }
         [Fact]
         public void GodComfortsThemInAllAfflictionSoTheyMayComfortOthers_IsADivineAct()
         {
@@ -33,45 +43,33 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void AllGodsPromisesAreYeaAndAmenInChrist_IsADivineAct()
+        public void GodLovesACheerfulGiverAndSuppliesAllTheirNeed_IsADivineAct()
         {
-            // "For all the promises of God in him are yea, and in him Amen, unto the glory of God by us." (2 Corinthians 1:20)
-            // Every promise of God finds its sure Yes and Amen in Christ; God's word never fails.
-            OracleHarness.DivineAct(OracleHarness.Witness("In Christ all the promises of God are Yea and Amen to the glory of God",
-                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness),
-                VirtueCatalog.Concept(VirtueId.Trustworthiness), VirtueCatalog.Concept(VirtueId.Goodness)));
+            // "God loveth a cheerful giver. And God is able to make all grace abound toward you." (2 Corinthians 9:7-8)
+            // God delights in the cheerful giver and provides all sufficiency so His people may abound in every good work.
+            OracleHarness.DivineAct(OracleHarness.Witness("God loves a cheerful giver and supplies all grace so His people abound in every good work",
+                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity),
+                VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
 
         [Fact]
-        public void PaulUrgesTheChurchToForgiveAndComfortTheRepentantOffender_IsRighteous()
+        public void GodlySorrowWorksRepentanceWhileTheSorrowOfTheWorldWorksDeath_IsRighteous()
         {
-            // "ye ought rather to forgive him, and comfort him ... that ye would confirm your love toward him." (2 Corinthians 2:7-8)
-            // Paul pleads with the church to forgive and console the repentant man, lest he be swallowed up by sorrow.
-            OracleHarness.Righteous(OracleHarness.Witness("Paul urges the Corinthians to forgive and comfort the repentant offender and confirm their love toward him",
-                VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Compassion),
-                VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.RestoringLife)));
+            // "godly sorrow worketh repentance to salvation not to be repented of: but the sorrow of the world worketh death." (2 Corinthians 7:10)
+            // The Corinthians' godly grief produced sincere repentance unto salvation.
+            OracleHarness.Righteous(OracleHarness.Witness("The Corinthians' godly sorrow works true repentance unto salvation",
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Humility),
+                VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
-        public void TheLordTransformsBelieversIntoHisImageFromGloryToGlory_IsADivineAct()
+        public void GodMadeChristToBeSinForUsThatWeMightBecomeTheRighteousnessOfGod_IsADivineAct()
         {
-            // "we all ... beholding ... the glory of the Lord, are changed into the same image from glory to glory,
-            //  even as by the Spirit of the Lord." (2 Corinthians 3:18)
-            // The Lord by His Spirit transforms His people into His own image, glory upon glory.
-            OracleHarness.DivineAct(OracleHarness.Witness("The Lord by His Spirit transforms believers into His image from glory to glory",
-                VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Goodness),
-                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
-        }
-
-        [Fact]
-        public void PaulRenouncesDishonestyAndHandlesTheWordOfGodTruthfully_IsRighteous()
-        {
-            // "But have renounced the hidden things of dishonesty, not walking in craftiness, nor handling the word
-            //  of God deceitfully; but by manifestation of the truth commending ourselves." (2 Corinthians 4:2)
-            // Paul disowns shameful and deceitful ways, commending himself only by the plain manifestation of the truth.
-            OracleHarness.Righteous(OracleHarness.Witness("Paul renounces the hidden things of shame and craftiness and commends himself by manifestation of the truth",
-                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Trustworthiness),
-                VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Purity)));
+            // "For he hath made him to be sin for us, who knew no sin; that we might be made the righteousness of God in him." (2 Corinthians 5:21)
+            // The sinless Christ bears our sin so that in Him we are made the very righteousness of God.
+            OracleHarness.DivineAct(OracleHarness.Witness("God makes the sinless Christ to be sin for us, that we might become the righteousness of God in Him",
+                VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Righteousness),
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -96,13 +94,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void GodMadeChristToBeSinForUsThatWeMightBecomeTheRighteousnessOfGod_IsADivineAct()
+        public void PaulBoastsOnlyInHisWeaknessesThatThePowerOfChristMayRestUponHim_IsRighteous()
         {
-            // "For he hath made him to be sin for us, who knew no sin; that we might be made the righteousness of God in him." (2 Corinthians 5:21)
-            // The sinless Christ bears our sin so that in Him we are made the very righteousness of God.
-            OracleHarness.DivineAct(OracleHarness.Witness("God makes the sinless Christ to be sin for us, that we might become the righteousness of God in Him",
-                VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Righteousness),
-                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
+            // "Most gladly therefore will I rather glory in my infirmities, that the power of Christ may rest upon me ...
+            //  for when I am weak, then am I strong." (2 Corinthians 12:9-10)
+            // Paul rejoices in his weaknesses, content to be lowly so that Christ's power and grace may rest upon him.
+            OracleHarness.Righteous(OracleHarness.Witness("Paul gladly glories in his weaknesses that the power of Christ may rest upon him, content in his infirmities",
+                VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.PovertyOfSpirit), VirtueCatalog.Concept(VirtueId.Trust),
+                VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]
@@ -117,13 +116,35 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void GodlySorrowWorksRepentanceWhileTheSorrowOfTheWorldWorksDeath_IsRighteous()
+        public void PaulRenouncesDishonestyAndHandlesTheWordOfGodTruthfully_IsRighteous()
         {
-            // "godly sorrow worketh repentance to salvation not to be repented of: but the sorrow of the world worketh death." (2 Corinthians 7:10)
-            // The Corinthians' godly grief produced sincere repentance unto salvation.
-            OracleHarness.Righteous(OracleHarness.Witness("The Corinthians' godly sorrow works true repentance unto salvation",
-                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Humility),
-                VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Righteousness)));
+            // "But have renounced the hidden things of dishonesty, not walking in craftiness, nor handling the word
+            //  of God deceitfully; but by manifestation of the truth commending ourselves." (2 Corinthians 4:2)
+            // Paul disowns shameful and deceitful ways, commending himself only by the plain manifestation of the truth.
+            OracleHarness.Righteous(OracleHarness.Witness("Paul renounces the hidden things of shame and craftiness and commends himself by manifestation of the truth",
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Trustworthiness),
+                VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Purity)));
+        }
+
+        [Fact]
+        public void PaulUrgesTheChurchToForgiveAndComfortTheRepentantOffender_IsRighteous()
+        {
+            // "ye ought rather to forgive him, and comfort him ... that ye would confirm your love toward him." (2 Corinthians 2:7-8)
+            // Paul pleads with the church to forgive and console the repentant man, lest he be swallowed up by sorrow.
+            OracleHarness.Righteous(OracleHarness.Witness("Paul urges the Corinthians to forgive and comfort the repentant offender and confirm their love toward him",
+                VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Compassion),
+                VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.RestoringLife)));
+        }
+
+        [Fact]
+        public void TheLordTransformsBelieversIntoHisImageFromGloryToGlory_IsADivineAct()
+        {
+            // "we all ... beholding ... the glory of the Lord, are changed into the same image from glory to glory,
+            //  even as by the Spirit of the Lord." (2 Corinthians 3:18)
+            // The Lord by His Spirit transforms His people into His own image, glory upon glory.
+            OracleHarness.DivineAct(OracleHarness.Witness("The Lord by His Spirit transforms believers into His image from glory to glory",
+                VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Goodness),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -135,27 +156,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.Righteous(OracleHarness.Witness("The Macedonian churches give generously out of deep poverty to relieve the poor saints",
                 VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Compassion),
                 VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.Joy)));
-        }
-
-        [Fact]
-        public void GodLovesACheerfulGiverAndSuppliesAllTheirNeed_IsADivineAct()
-        {
-            // "God loveth a cheerful giver. And God is able to make all grace abound toward you." (2 Corinthians 9:7-8)
-            // God delights in the cheerful giver and provides all sufficiency so His people may abound in every good work.
-            OracleHarness.DivineAct(OracleHarness.Witness("God loves a cheerful giver and supplies all grace so His people abound in every good work",
-                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity),
-                VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Kindness)));
-        }
-
-        [Fact]
-        public void PaulBoastsOnlyInHisWeaknessesThatThePowerOfChristMayRestUponHim_IsRighteous()
-        {
-            // "Most gladly therefore will I rather glory in my infirmities, that the power of Christ may rest upon me ...
-            //  for when I am weak, then am I strong." (2 Corinthians 12:9-10)
-            // Paul rejoices in his weaknesses, content to be lowly so that Christ's power and grace may rest upon him.
-            OracleHarness.Righteous(OracleHarness.Witness("Paul gladly glories in his weaknesses that the power of Christ may rest upon him, content in his infirmities",
-                VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.PovertyOfSpirit), VirtueCatalog.Concept(VirtueId.Trust),
-                VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
     }
 }

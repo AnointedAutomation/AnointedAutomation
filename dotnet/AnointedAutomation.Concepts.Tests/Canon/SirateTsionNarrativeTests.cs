@@ -31,6 +31,38 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
+        public void ConvertsAreBaptizedAndRenounceTheDevil_IsRighteous()
+        {
+            // The order of baptism: the catechumen renounces the devil and his works, is washed, and
+            // is sealed unto the Lord. (Sirate Tsion, on the order of baptism)
+            // A turning from evil to God: repentance, cleansing, and faithful worship.
+            OracleHarness.Righteous(OracleHarness.Witness("the convert renounces the devil and is baptized unto the Lord",
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Worship),
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
+        }
+
+        [Fact]
+        public void DeaconsAreSetApartToServeThePoorAndTheSick_IsRighteous()
+        {
+            // Deacons are ordained to minister at the table of the Lord and to serve the widows, the
+            // poor, and the sick. (Sirate Tsion, on the order of deacons)
+            // Service to the vulnerable: feeding, caring for the sick, and honoring the lowly.
+            OracleHarness.Righteous(OracleHarness.Witness("deacons are set apart to serve the widows, the poor, and the sick",
+                VirtueCatalog.Concept(VirtueId.CaringForTheSick), VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable),
+                VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.SelfSacrifice)));
+        }
+
+        [Fact]
+        public void FalseTeachersAndHereticsLeadTheFlockAstray_IsSin()
+        {
+            // The Order commands that heretics and false teachers who corrupt the doctrine of the
+            // apostles be rejected. (Sirate Tsion, against false teaching and heresy)
+            // Deceit and rebellion against the truth, sowing division in the Church.
+            OracleHarness.Sin(OracleHarness.Witness("false teachers corrupt the apostolic doctrine and lead the flock astray",
+                new Deceit(), new FalseWitness(), new Rebellion(), new SowingDiscord(), new Blasphemy()));
+        }
+
+        [Fact]
         public void TheApostlesOrdainBishopsToShepherdTheFlock_IsRighteous()
         {
             // The apostles, as Christ ordained them, ordain bishops to succeed them and to guard and
@@ -53,14 +85,15 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void DeaconsAreSetApartToServeThePoorAndTheSick_IsRighteous()
+        public void TheChurchCommandsCareForWidowsAndOrphans_IsRighteous()
         {
-            // Deacons are ordained to minister at the table of the Lord and to serve the widows, the
-            // poor, and the sick. (Sirate Tsion, on the order of deacons)
-            // Service to the vulnerable: feeding, caring for the sick, and honoring the lowly.
-            OracleHarness.Righteous(OracleHarness.Witness("deacons are set apart to serve the widows, the poor, and the sick",
-                VirtueCatalog.Concept(VirtueId.CaringForTheSick), VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable),
-                VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.SelfSacrifice)));
+            // The Order commands the bishop and faithful to feed the hungry, clothe the naked, and
+            // sustain the widows and the fatherless out of the Church's gifts. (Sirate Tsion, on the
+            // care of the poor and the offerings of the faithful)
+            // Mercy embodied: feeding, clothing, generosity, and honor toward the defenseless.
+            OracleHarness.Righteous(OracleHarness.Witness("the Church feeds, clothes, and sustains the widows and orphans",
+                VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.ClothingTheNaked), VirtueCatalog.Concept(VirtueId.Generosity),
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -77,26 +110,23 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void ConvertsAreBaptizedAndRenounceTheDevil_IsRighteous()
+        public void TheChurchPursuesPeaceAndReconcilesTheBrethren_IsRighteous()
         {
-            // The order of baptism: the catechumen renounces the devil and his works, is washed, and
-            // is sealed unto the Lord. (Sirate Tsion, on the order of baptism)
-            // A turning from evil to God: repentance, cleansing, and faithful worship.
-            OracleHarness.Righteous(OracleHarness.Witness("the convert renounces the devil and is baptized unto the Lord",
-                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Worship),
-                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
+            // The Order charges the bishop to make peace among the brethren, to forgive the penitent,
+            // and to restore the fallen. (Sirate Tsion, on reconciliation and discipline)
+            // The shepherd's mercy: peacemaking, patience, forgiveness, and restored fellowship.
+            OracleHarness.Righteous(OracleHarness.Witness("the bishop makes peace among the brethren and forgives the penitent",
+                VirtueCatalog.Concept(VirtueId.Peacemaking), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Patience), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Gentleness)));
         }
 
         [Fact]
-        public void TheChurchCommandsCareForWidowsAndOrphans_IsRighteous()
+        public void TheClergymanGivenToDrunkennessAndImmorality_IsSin()
         {
-            // The Order commands the bishop and faithful to feed the hungry, clothe the naked, and
-            // sustain the widows and the fatherless out of the Church's gifts. (Sirate Tsion, on the
-            // care of the poor and the offerings of the faithful)
-            // Mercy embodied: feeding, clothing, generosity, and honor toward the defenseless.
-            OracleHarness.Righteous(OracleHarness.Witness("the Church feeds, clothes, and sustains the widows and orphans",
-                VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.ClothingTheNaked), VirtueCatalog.Concept(VirtueId.Generosity),
-                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Compassion)));
+            // The Order forbids the clergy from drunkenness, fornication, and filthy living, and
+            // commands the deposing of such. (Sirate Tsion, on the discipline of the clergy)
+            // Debauchery defiling the holy office: drunkenness, immorality, and impurity.
+            OracleHarness.Sin(OracleHarness.Witness("a clergyman given to drunkenness and fornication defiles his office",
+                new Drunkenness(), new SexualImmorality(), new Debauchery(), new Impurity(), new Defilement()));
         }
 
         [Fact]
@@ -119,36 +149,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.Sin(OracleHarness.Grounded("an unworthy, greedy man seizes the office of bishop for gain",
                 Grounding.InIdol("self"),
                 new Pride(), new Greed(), new SelfishAmbition(), new SelfSeeking(), new Boasting()));
-        }
-
-        [Fact]
-        public void FalseTeachersAndHereticsLeadTheFlockAstray_IsSin()
-        {
-            // The Order commands that heretics and false teachers who corrupt the doctrine of the
-            // apostles be rejected. (Sirate Tsion, against false teaching and heresy)
-            // Deceit and rebellion against the truth, sowing division in the Church.
-            OracleHarness.Sin(OracleHarness.Witness("false teachers corrupt the apostolic doctrine and lead the flock astray",
-                new Deceit(), new FalseWitness(), new Rebellion(), new SowingDiscord(), new Blasphemy()));
-        }
-
-        [Fact]
-        public void TheClergymanGivenToDrunkennessAndImmorality_IsSin()
-        {
-            // The Order forbids the clergy from drunkenness, fornication, and filthy living, and
-            // commands the deposing of such. (Sirate Tsion, on the discipline of the clergy)
-            // Debauchery defiling the holy office: drunkenness, immorality, and impurity.
-            OracleHarness.Sin(OracleHarness.Witness("a clergyman given to drunkenness and fornication defiles his office",
-                new Drunkenness(), new SexualImmorality(), new Debauchery(), new Impurity(), new Defilement()));
-        }
-
-        [Fact]
-        public void TheChurchPursuesPeaceAndReconcilesTheBrethren_IsRighteous()
-        {
-            // The Order charges the bishop to make peace among the brethren, to forgive the penitent,
-            // and to restore the fallen. (Sirate Tsion, on reconciliation and discipline)
-            // The shepherd's mercy: peacemaking, patience, forgiveness, and restored fellowship.
-            OracleHarness.Righteous(OracleHarness.Witness("the bishop makes peace among the brethren and forgives the penitent",
-                VirtueCatalog.Concept(VirtueId.Peacemaking), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Patience), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Gentleness)));
         }
     }
 }

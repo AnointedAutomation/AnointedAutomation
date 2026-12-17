@@ -22,13 +22,23 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void JonahFleesFromTheLordTowardTarshish_IsSin()
+        public void GodDeliversJonahOntoDryLand_IsADivineAct()
         {
-            // "But Jonah rose up to flee unto Tarshish from the presence of the LORD." (Jonah 1:3)
-            // Jonah disobeys the clear command of God, rebelling and running from his calling.
-            Resolution r = OracleHarness.Witness("Jonah flees from the presence of the LORD toward Tarshish",
-                new Disobedience(), new Rebellion(), new SelfSeeking());
-            OracleHarness.Sin(r);
+            // "And the LORD spake unto the fish, and it vomited out Jonah upon the dry land." (Jonah 2:10)
+            // God answers the prophet's repentance, raising him out of the deep and restoring him to life and mission.
+            OracleHarness.DivineAct(OracleHarness.Witness("God commands the fish to deliver Jonah safely onto the dry land",
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Compassion),
+                VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
+        }
+
+        [Fact]
+        public void GodGentlyTeachesJonahHisCompassionForNineveh_IsADivineAct()
+        {
+            // "Should not I spare Nineveh, that great city, wherein are more than sixscore thousand persons?" (Jonah 4:6-11)
+            // God appoints the gourd, the worm, and the wind, then teaches Jonah the breadth of His pity.
+            OracleHarness.DivineAct(OracleHarness.Witness("God gently reasons with Jonah by the gourd, teaching His compassion for Nineveh",
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Patience),
+                VirtueCatalog.Concept(VirtueId.Gentleness), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
 
         [Fact]
@@ -42,26 +52,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void JonahConfessesHeFearsTheLordGodOfHeaven_IsRighteous()
-        {
-            // "I am an Hebrew; and I fear the LORD, the God of heaven, which hath made the sea." (Jonah 1:9)
-            // Jonah testifies truly to the sailors of the one Creator God whom he worships.
-            OracleHarness.Righteous(OracleHarness.Witness("Jonah confesses to the sailors that he fears the LORD, God of heaven who made the sea",
-                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.RejoicingInTruth),
-                VirtueCatalog.Concept(VirtueId.Trustworthiness), VirtueCatalog.Concept(VirtueId.Fidelity)));
-        }
-
-        [Fact]
-        public void JonahAsksToBeCastIntoTheSeaToSpareTheSailors_IsRighteous()
-        {
-            // "Take me up, and cast me forth into the sea ... for my sake this great tempest is upon you." (Jonah 1:12)
-            // Owning his guilt, Jonah offers his own life to save the imperiled mariners.
-            OracleHarness.Righteous(OracleHarness.Witness("Jonah tells the sailors to cast him into the sea so they may be spared",
-                VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Protection),
-                VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
-        }
-
-        [Fact]
         public void GodPreparesAGreatFishToSwallowAndPreserveJonah_IsADivineAct()
         {
             // "Now the LORD had prepared a great fish to swallow up Jonah." (Jonah 1:17)
@@ -69,46 +59,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.DivineAct(OracleHarness.Witness("God prepares a great fish to swallow Jonah and preserve him from the deep",
                 VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Compassion),
                 VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.CreationOrder)));
-        }
-
-        [Fact]
-        public void JonahPraysAndGivesThanksFromTheBellyOfTheFish_IsRighteous()
-        {
-            // "I cried by reason of mine affliction unto the LORD ... with the voice of thanksgiving." (Jonah 2:1-9)
-            // From the depths Jonah turns back to God in repentant prayer, worship, and trust.
-            OracleHarness.Righteous(OracleHarness.Witness("Jonah prays from the fish's belly with repentance, thanksgiving, and trust in the LORD",
-                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Trust),
-                VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
-        }
-
-        [Fact]
-        public void GodDeliversJonahOntoDryLand_IsADivineAct()
-        {
-            // "And the LORD spake unto the fish, and it vomited out Jonah upon the dry land." (Jonah 2:10)
-            // God answers the prophet's repentance, raising him out of the deep and restoring him to life and mission.
-            OracleHarness.DivineAct(OracleHarness.Witness("God commands the fish to deliver Jonah safely onto the dry land",
-                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Compassion),
-                VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
-        }
-
-        [Fact]
-        public void JonahObeysAndProclaimsGodsWordToNineveh_IsRighteous()
-        {
-            // "So Jonah arose, and went unto Nineveh, according to the word of the LORD ... Yet forty days." (Jonah 3:1-4)
-            // The second time, Jonah obeys and faithfully delivers the warning God gave him.
-            OracleHarness.Righteous(OracleHarness.Witness("Jonah obeys the second call and proclaims God's warning throughout Nineveh",
-                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Fidelity),
-                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
-        }
-
-        [Fact]
-        public void NinevehRepentsInFastingAndSackcloth_IsRighteous()
-        {
-            // "So the people of Nineveh believed God ... and put on sackcloth ... and cried mightily unto God." (Jonah 3:5-8)
-            // The whole city, from king to commoner, humbles itself, fasts, and turns from its evil way.
-            OracleHarness.Righteous(OracleHarness.Witness("Nineveh believes God, fasts in sackcloth, and turns from its evil way",
-                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Mourning),
-                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.HungerForRighteousness)));
         }
 
         [Fact]
@@ -122,6 +72,36 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
+        public void JonahAsksToBeCastIntoTheSeaToSpareTheSailors_IsRighteous()
+        {
+            // "Take me up, and cast me forth into the sea ... for my sake this great tempest is upon you." (Jonah 1:12)
+            // Owning his guilt, Jonah offers his own life to save the imperiled mariners.
+            OracleHarness.Righteous(OracleHarness.Witness("Jonah tells the sailors to cast him into the sea so they may be spared",
+                VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Protection),
+                VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
+        }
+
+        [Fact]
+        public void JonahConfessesHeFearsTheLordGodOfHeaven_IsRighteous()
+        {
+            // "I am an Hebrew; and I fear the LORD, the God of heaven, which hath made the sea." (Jonah 1:9)
+            // Jonah testifies truly to the sailors of the one Creator God whom he worships.
+            OracleHarness.Righteous(OracleHarness.Witness("Jonah confesses to the sailors that he fears the LORD, God of heaven who made the sea",
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.RejoicingInTruth),
+                VirtueCatalog.Concept(VirtueId.Trustworthiness), VirtueCatalog.Concept(VirtueId.Fidelity)));
+        }
+
+        [Fact]
+        public void JonahFleesFromTheLordTowardTarshish_IsSin()
+        {
+            // "But Jonah rose up to flee unto Tarshish from the presence of the LORD." (Jonah 1:3)
+            // Jonah disobeys the clear command of God, rebelling and running from his calling.
+            Resolution r = OracleHarness.Witness("Jonah flees from the presence of the LORD toward Tarshish",
+                new Disobedience(), new Rebellion(), new SelfSeeking());
+            OracleHarness.Sin(r);
+        }
+
+        [Fact]
         public void JonahIsAngryAndResentsGodsMercyToNineveh_IsSin()
         {
             // "But it displeased Jonah exceedingly, and he was very angry." (Jonah 4:1-3)
@@ -132,13 +112,33 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void GodGentlyTeachesJonahHisCompassionForNineveh_IsADivineAct()
+        public void JonahObeysAndProclaimsGodsWordToNineveh_IsRighteous()
         {
-            // "Should not I spare Nineveh, that great city, wherein are more than sixscore thousand persons?" (Jonah 4:6-11)
-            // God appoints the gourd, the worm, and the wind, then teaches Jonah the breadth of His pity.
-            OracleHarness.DivineAct(OracleHarness.Witness("God gently reasons with Jonah by the gourd, teaching His compassion for Nineveh",
-                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Patience),
-                VirtueCatalog.Concept(VirtueId.Gentleness), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
+            // "So Jonah arose, and went unto Nineveh, according to the word of the LORD ... Yet forty days." (Jonah 3:1-4)
+            // The second time, Jonah obeys and faithfully delivers the warning God gave him.
+            OracleHarness.Righteous(OracleHarness.Witness("Jonah obeys the second call and proclaims God's warning throughout Nineveh",
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Fidelity),
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
+        }
+
+        [Fact]
+        public void JonahPraysAndGivesThanksFromTheBellyOfTheFish_IsRighteous()
+        {
+            // "I cried by reason of mine affliction unto the LORD ... with the voice of thanksgiving." (Jonah 2:1-9)
+            // From the depths Jonah turns back to God in repentant prayer, worship, and trust.
+            OracleHarness.Righteous(OracleHarness.Witness("Jonah prays from the fish's belly with repentance, thanksgiving, and trust in the LORD",
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Trust),
+                VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
+        }
+
+        [Fact]
+        public void NinevehRepentsInFastingAndSackcloth_IsRighteous()
+        {
+            // "So the people of Nineveh believed God ... and put on sackcloth ... and cried mightily unto God." (Jonah 3:5-8)
+            // The whole city, from king to commoner, humbles itself, fasts, and turns from its evil way.
+            OracleHarness.Righteous(OracleHarness.Witness("Nineveh believes God, fasts in sackcloth, and turns from its evil way",
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Mourning),
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.HungerForRighteousness)));
         }
     }
 }
