@@ -16,7 +16,25 @@ namespace AnointedAutomation.Analyzers.Tests
 {
     public sealed class MemberOrderTests
     {
+        [Fact]
+        public Task FixAllOrdersIndependentDeclarations()
+        {
+            const string source = "class {|AA0014:C|} { void B() { } void A() { } }\nclass {|AA0014:D|} { void Y() { } void X() { } }";
+            const string expected = "class C { void A() { } void B() { } }\nclass D { void X() { } void Y() { } }";
+            return AnalyzerTest.VerifyFixAllAsync<MemberOrderAnalyzer, Fix>(source, expected);
+        }
+
+        [Fact]
+        public Task IgnoresGeneratedTypes() =>
+            AnalyzerTest.VerifyAnalyzerInFileAsync<MemberOrderAnalyzer>("Auto.g.cs", "class C { void Z() {} void A() {} }");
+
         [Theory]
+        [InlineData("AA0011", "public int Z;", "public readonly object B;")]
+        [InlineData("AA0011", "public static int A;", "public static readonly int B;")]
+        [InlineData("AA0011", "public readonly int A;", "public static int B;")]
+        [InlineData("AA0011", "private int A => 2;", "internal int Z => 1;")]
+        [InlineData("AA0011", "public event System.Action Z { add { } remove { } }", "public event System.Action A { add { } remove { } }")]
+        [InlineData("AA0015", "public readonly string A;", "public readonly int Z;")]
         [InlineData("AA0011", "private void A() { }", "public void Z() { }")]
         [InlineData("AA0011", "protected void A() { }", "public void Z() { }")]
         [InlineData("AA0011", "public int X { get; }", "public C() { }")]
@@ -41,18 +59,6 @@ namespace AnointedAutomation.Analyzers.Tests
             const string expected = "class C\n{\n    void A(int i) { }\n    // overload\n    void A() { }\n    void B() { }\n}";
             return AnalyzerTest.VerifyCodeFixAsync<MemberOrderAnalyzer, Fix>(source, expected);
         }
-
-        [Fact]
-        public Task FixAllOrdersIndependentDeclarations()
-        {
-            const string source = "class {|AA0014:C|} { void B() { } void A() { } }\nclass {|AA0014:D|} { void Y() { } void X() { } }";
-            const string expected = "class C { void A() { } void B() { } }\nclass D { void X() { } void Y() { } }";
-            return AnalyzerTest.VerifyFixAllAsync<MemberOrderAnalyzer, Fix>(source, expected);
-        }
-
-        [Fact]
-        public Task IgnoresGeneratedTypes() =>
-            AnalyzerTest.VerifyAnalyzerInFileAsync<MemberOrderAnalyzer>("Auto.g.cs", "class C { void Z() {} void A() {} }");
 
         [Fact]
         public Task PartialDeclarationsHaveSeparateOrder() =>

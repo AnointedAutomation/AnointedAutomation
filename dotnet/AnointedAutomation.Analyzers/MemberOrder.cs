@@ -13,14 +13,8 @@ namespace AnointedAutomation.Analyzers
     // Linked into the fixer so the diagnostic and the edit use the same stable sort.
     internal sealed class MemberOrder
     {
-        private enum Section
-        {
-            Constant, StaticReadonly, Static, Readonly, Field, Constructor,
-            Property, Event, Method, Nested
-        }
-
-        private readonly Section section;
         private readonly int group;
+        private readonly Section section;
         private readonly string name;
         internal readonly MemberDeclarationSyntax Node;
 
@@ -30,47 +24,6 @@ namespace AnointedAutomation.Analyzers
             this.section = section;
             this.group = group;
             this.name = name;
-        }
-
-        private static int Access(Accessibility access) => access switch
-        {
-            Accessibility.Public => 0,
-            Accessibility.ProtectedOrInternal => 1,
-            Accessibility.Protected => 2,
-            Accessibility.ProtectedAndInternal => 3,
-            Accessibility.Internal => 4,
-            _ => 5
-        };
-
-        private static Section FieldSection(IFieldSymbol field)
-        {
-            if (field.IsConst) return Section.Constant;
-            if (field.IsStatic) return field.IsReadOnly ? Section.StaticReadonly : Section.Static;
-            return field.IsReadOnly ? Section.Readonly : Section.Field;
-        }
-
-        private static MemberOrder? Describe(MemberDeclarationSyntax node, ISymbol? symbol)
-        {
-            switch (symbol)
-            {
-                case IFieldSymbol field:
-                    Section kind = FieldSection(field);
-                    int category = kind >= Section.Readonly && field.Type.IsReferenceType ? 1 : 0;
-                    return new MemberOrder(node, kind, category, field.Name);
-                case IMethodSymbol method when method.MethodKind == MethodKind.Constructor ||
-                                               method.MethodKind == MethodKind.StaticConstructor:
-                    return new MemberOrder(node, Section.Constructor, method.Parameters.Length, "");
-                case IMethodSymbol method when node.Kind() == SyntaxKind.MethodDeclaration:
-                    return new MemberOrder(node, Section.Method, Access(method.DeclaredAccessibility), method.Name);
-                case IPropertySymbol property:
-                    return new MemberOrder(node, Section.Property, Access(property.DeclaredAccessibility), property.Name);
-                case IEventSymbol handler:
-                    return new MemberOrder(node, Section.Event, 0, handler.Name);
-                case INamedTypeSymbol nested:
-                    return new MemberOrder(node, Section.Nested, 0, nested.Name);
-                default:
-                    return null;
-            }
         }
 
         internal static IEnumerable<MemberOrder> Read(TypeDeclarationSyntax type, SemanticModel model, CancellationToken token)
@@ -101,6 +54,69 @@ namespace AnointedAutomation.Analyzers
                 .ThenBy(x => x.name, StringComparer.Ordinal);
         }
 
+        internal static IEnumerable<int> Violations(IEnumerable<MemberOrder> items)
+        {
+            HashSet<(int, string)> seen = new HashSet<(int, string)>();
+            MemberOrder? previous = null;
+            foreach (MemberOrder current in items)
+            {
+                if (previous != null)
+                {
+                    int rule = previous.Inversion(current);
+                    if (rule >= 0) yield return rule;
+                }
+
+                if (current.section == Section.Method && !seen.Add((current.group, current.name)) &&
+                    (previous == null || previous.section != Section.Method || previous.group != current.group ||
+                     !string.Equals(previous.name, current.name, StringComparison.Ordinal)))
+                {
+                    yield return 6;
+                }
+                previous = current;
+            }
+        }
+
+        private static int Access(Accessibility access) => access switch
+        {
+            Accessibility.Public => 0,
+            Accessibility.ProtectedOrInternal => 1,
+            Accessibility.Protected => 2,
+            Accessibility.ProtectedAndInternal => 3,
+            Accessibility.Internal => 4,
+            _ => 5
+        };
+
+        private static MemberOrder? Describe(MemberDeclarationSyntax node, ISymbol? symbol)
+        {
+            switch (symbol)
+            {
+                case IFieldSymbol field:
+                    Section kind = FieldSection(field);
+                    int category = kind >= Section.Readonly && field.Type.IsReferenceType ? 1 : 0;
+                    return new MemberOrder(node, kind, category, field.Name);
+                case IMethodSymbol method when method.MethodKind == MethodKind.Constructor ||
+                                               method.MethodKind == MethodKind.StaticConstructor:
+                    return new MemberOrder(node, Section.Constructor, method.Parameters.Length, "");
+                case IMethodSymbol method when node.Kind() == SyntaxKind.MethodDeclaration:
+                    return new MemberOrder(node, Section.Method, Access(method.DeclaredAccessibility), method.Name);
+                case IPropertySymbol property:
+                    return new MemberOrder(node, Section.Property, Access(property.DeclaredAccessibility), property.Name);
+                case IEventSymbol handler:
+                    return new MemberOrder(node, Section.Event, 0, handler.Name);
+                case INamedTypeSymbol nested:
+                    return new MemberOrder(node, Section.Nested, 0, nested.Name);
+                default:
+                    return null;
+            }
+        }
+
+        private static Section FieldSection(IFieldSymbol field)
+        {
+            if (field.IsConst) return Section.Constant;
+            if (field.IsStatic) return field.IsReadOnly ? Section.StaticReadonly : Section.Static;
+            return field.IsReadOnly ? Section.Readonly : Section.Field;
+        }
+
         private int Inversion(MemberOrder next)
         {
             if (section != next.section) return section > next.section ? 0 : -1;
@@ -124,26 +140,10 @@ namespace AnointedAutomation.Analyzers
             };
         }
 
-        internal static IEnumerable<int> Violations(IEnumerable<MemberOrder> items)
+        private enum Section
         {
-            HashSet<(int, string)> seen = new HashSet<(int, string)>();
-            MemberOrder? previous = null;
-            foreach (MemberOrder current in items)
-            {
-                if (previous != null)
-                {
-                    int rule = previous.Inversion(current);
-                    if (rule >= 0) yield return rule;
-                }
-
-                if (current.section == Section.Method && !seen.Add((current.group, current.name)) &&
-                    (previous == null || previous.section != Section.Method || previous.group != current.group ||
-                     !string.Equals(previous.name, current.name, StringComparison.Ordinal)))
-                {
-                    yield return 6;
-                }
-                previous = current;
-            }
+            Constant, StaticReadonly, Static, Readonly, Field, Constructor,
+            Property, Event, Method, Nested
         }
     }
 }

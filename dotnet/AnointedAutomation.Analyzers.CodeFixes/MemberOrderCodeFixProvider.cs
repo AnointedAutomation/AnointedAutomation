@@ -50,18 +50,6 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             }, title), context.Diagnostics);
         }
 
-        private static bool SafeToMove(TypeDeclarationSyntax type, MemberDeclarationSyntax[] sorted)
-        {
-            if (!type.Members.Where(HasInitializer).SequenceEqual(sorted.Where(HasInitializer))) return false;
-            // Storage order matters for records, sequential layout and interop contracts.
-            if (type.Kind() == SyntaxKind.ClassDeclaration && type.AttributeLists.Count == 0 &&
-                !type.Modifiers.Any(SyntaxKind.PartialKeyword)) return true;
-            return type.Members.Where(LayoutSensitive).SequenceEqual(sorted.Where(LayoutSensitive));
-        }
-
-        private static bool LayoutSensitive(MemberDeclarationSyntax member) =>
-            member.Kind() != SyntaxKind.MethodDeclaration && member.Kind() != SyntaxKind.ConstructorDeclaration;
-
         private static bool HasInitializer(MemberDeclarationSyntax member)
         {
             switch (member)
@@ -74,6 +62,18 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 default:
                     return false;
             }
+        }
+
+        private static bool LayoutSensitive(MemberDeclarationSyntax member) =>
+            member.Kind() != SyntaxKind.MethodDeclaration && member.Kind() != SyntaxKind.ConstructorDeclaration;
+
+        private static bool SafeToMove(TypeDeclarationSyntax type, MemberDeclarationSyntax[] sorted)
+        {
+            if (!type.Members.Where(HasInitializer).SequenceEqual(sorted.Where(HasInitializer))) return false;
+            // Storage order matters for records, sequential layout and interop contracts.
+            if (type.Kind() == SyntaxKind.ClassDeclaration && type.AttributeLists.Count == 0 &&
+                !type.Modifiers.Any(SyntaxKind.PartialKeyword)) return true;
+            return type.Members.Where(LayoutSensitive).SequenceEqual(sorted.Where(LayoutSensitive));
         }
     }
 }
