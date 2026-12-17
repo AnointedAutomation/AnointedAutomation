@@ -505,12 +505,12 @@ LoveAction action = agape.Decide(situation);
 
 ### AnointedAutomation.Enums 1.1.0
 
-One shared set of payment and moderation enums so models and services agree. Shared enumerations for AnointedAutomation packages: payment types, providers, transaction and subscription statuses, payment operations, card types, webhook events, and moderation categories.
+One shared set of payment and moderation enums so models and services agree. Shared enumerations for AnointedAutomation packages: payment types, providers, transaction and subscription statuses, payment operations, card types, webhook events, moderation categories, and sort direction for pagination.
 
 - Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.Enums`
-- Key types: `PaymentProvider`, `PaymentType`, `TransactionStatus`, `SubscriptionStatus`, `CardType`, `WebhookEventType`, `Sin`
-- Notes: Used by Objects billing models.
+- Key types: `PaymentProvider`, `PaymentType`, `TransactionStatus`, `SubscriptionStatus`, `CardType`, `WebhookEventType`, `Sin`, `SortDirection`
+- Notes: Used by Objects billing models. 1.1.0 adds `SortDirection` for keyset pagination.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Enums (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Enums/README.md)
 
 ```bash
@@ -1258,6 +1258,32 @@ StateMachineDefinition<string, string> door = new StateMachineBuilder<string, st
 
 TransitionResult<string, string> result = door.Fire("Closed", "Open");
 // result.Outcome is Accepted; result.ResultingState is "Open"
+```
+
+### AnointedAutomation.Pagination 1.0.0
+
+Validated offset page requests and results, and keyset (cursor) pagination over a caller-owned ordered dataset by sort key plus a unique tie-breaker, with versioned round-trippable cursor tokens.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Enums, AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.Pagination`
+- Key types: `OffsetPageRequest`, `OffsetPage`, `KeysetCursor`, `KeysetPage`, `KeysetPager`, `CursorCodec`, `CursorFormatException`
+- Notes: `OffsetPageRequest` computes `Offset` as `(long)(pageNumber - 1) * pageSize` without overflow and `Limit` equals `PageSize`. `OffsetPage<T>.Create` validates item count and totals; a page past the end is valid and empty. `KeysetPager.Page` returns at most `pageSize` items plus `NextCursor` (null on the last page), verifies strict (sort key, id) ordering in the page direction, and refuses duplicates. `CursorCodec` uses padded-free base64url JSON `{"v":1,"k":...,"i":...,"d":"asc"|"desc"}` and throws `CursorFormatException` for malformed or direction-mismatched tokens while logging a Warning with the token length and exception.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Pagination (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Pagination/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Pagination
+```
+
+```csharp
+using AnointedAutomation.Enums;
+using AnointedAutomation.Pagination;
+
+OffsetPageRequest request = new OffsetPageRequest(pageNumber: 2, pageSize: 10, maxPageSize: 100);
+OffsetPage<string> page = OffsetPage<string>.Create(request, new[] { "eleven", "twelve" }, totalItems: 25);
+
+KeysetCursor<int, int> cursor = new KeysetCursor<int, int>(sortKey: 3, id: 3, direction: SortDirection.Ascending);
+string token = CursorCodec.Encode(cursor);
+KeysetCursor<int, int> decoded = CursorCodec.Decode<int, int>(token, SortDirection.Ascending);
 ```
 
 ## JavaScript packages
