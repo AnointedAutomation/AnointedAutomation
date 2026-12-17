@@ -61,7 +61,6 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
             RequireBankForTagFields(template, bank);
 
-            ProgramData parsed = ProgramData.FromJson(programData.GetRawText());
             List<MappedField> fields = new List<MappedField>();
             List<MappingFinding> findings = new List<MappingFinding>();
             for (int i = 0; i < template.Sections.Count; i++)
@@ -81,7 +80,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                     }
                     else if (field.SourcePath != null)
                     {
-                        MapSourceField(field, section.Id, field.SourcePath, parsed.JsonRoot, options, fields, findings);
+                        MapSourceField(field, section.Id, field.SourcePath, programData, options, fields, findings);
                     }
                 }
             }
