@@ -45,6 +45,8 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Templates](https://www.nuget.org/packages/AnointedAutomation.Templates/) (`dotnet new` template pack, project at `templates/AnointedAutomation.Templates`)
 - [AnointedAutomation.Reconciliation](https://www.nuget.org/packages/AnointedAutomation.Reconciliation/) (match two record sets by key, currency and amount tolerance: matched pairs, unmatched records, conflicts, ambiguous sets and per-currency totals)
 - [AnointedAutomation.StateMachines](https://www.nuget.org/packages/AnointedAutomation.StateMachines/) (define states, triggers, guarded transitions and terminal states once, then ask `Fire(currentState, trigger)` for an explicit result without storing state)
+- [AnointedAutomation.Notifications](https://www.nuget.org/packages/AnointedAutomation.Notifications/) (channel-independent messages, validation findings, per-channel formatting and delivery-channel resolution from recipient preferences)
+- [AnointedAutomation.Pipelines](https://www.nuget.org/packages/AnointedAutomation.Pipelines/) (ordered sync and async processing stages with cancellation and one result naming the responsible stage; publish after Logging)
 
 `AnointedAutomation.Objects.Mongo` still exists on NuGet.org but no longer lives in this repository and is not
 published from it.

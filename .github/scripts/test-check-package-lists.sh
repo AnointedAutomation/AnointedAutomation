@@ -13,7 +13,7 @@ cd "$root"
 {
   git ls-files -- '*.csproj' 'js/*/package.json'
   printf '%s\n' .github/scripts/check-package-lists.sh .github/workflows/nuget-publish.yml \
-    .github/workflows/version-increment.yml .github/workflows/npm-publish.yml dotnet/publish-packages.sh \
+    .github/workflows/version-increment.yml .github/workflows/npm-publish.yml dotnet/publish-packages.sh dotnet/packages.txt \
     dotnet/PUBLISHING.md README.md llms.txt llms.md llms.json PROJECT_STRUCTURE_LIBRARIES.md
 } | tar -cf - -T - | tar -xf - -C "$work"
 
@@ -36,6 +36,11 @@ cp "$work/llms.json" "$work/llms.json.orig"
 sed -i 's/"id": "AnointedAutomation.Imaging"/"id": "x"/' "$work/llms.json"
 expect "removed llms.json entry fails" 1 "AnointedAutomation.Imaging is missing from llms.json"
 mv "$work/llms.json.orig" "$work/llms.json"
+
+cp "$work/dotnet/packages.txt" "$work/packages.txt.orig"
+sed -i '/^AnointedAutomation.Imaging\/AnointedAutomation.Imaging.csproj$/d' "$work/dotnet/packages.txt"
+expect "removed packages.txt line fails" 1 "AnointedAutomation.Imaging is missing from dotnet/packages.txt"
+mv "$work/packages.txt.orig" "$work/dotnet/packages.txt"
 
 sed -i '/^- \[AnointedAutomation.Concepts\](/d' "$work/llms.txt"
 expect "Concepts.Gemini does not stand in for Concepts" 1 "AnointedAutomation.Concepts is missing from llms.txt"

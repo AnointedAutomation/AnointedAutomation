@@ -51,8 +51,6 @@ get_version() {
     grep -o '<Version>[^<]*</Version>' "$csproj" | sed 's/<Version>\(.*\)<\/Version>/\1/'
 }
 
-# Define packages to check
-
 # Clean previous builds
 echo -e "${YELLOW}Cleaning previous builds...${NC}"
 rm -rf nupkgs
