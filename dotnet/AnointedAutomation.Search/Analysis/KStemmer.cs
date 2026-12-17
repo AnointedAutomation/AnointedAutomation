@@ -5,7 +5,7 @@
 // (Apache-2.0; KStem algorithm Copyright 2003 Center for Intelligent Information Retrieval, University of
 // Massachusetts, Amherst, BSD-style license reproduced in NOTICE.md). Translated from Java to C#: the
 // CharArrayMap dictionary became a Dictionary with a span alternate lookup and OpenStringBuilder became
-// KStemBuffer. The algorithm, its tables and its comments are unchanged.
+// KStemBuffer. The original tables are preserved. Traversal is split into ordered stages.
 
 using System;
 using System.Collections.Generic;
@@ -568,11 +568,6 @@ public sealed class KStemmer
                   * word, use the method wordLength, which returns (k+1).
                   */
 
-  /*
-   * private void initializeStemHash() { if (maxCacheSize > 0) cache = new
-   * CharArrayMap<string>(maxCacheSize,false); }
-   ***/
-
   private char PenultChar() {
     return word.CharAt(k - 1);
   }
@@ -720,7 +715,7 @@ public sealed class KStemmer
     return d;
   }
 
-  private bool IsAlpha(char ch) {
+  private static bool IsAlpha(char ch) {
     return ch >= 'a' && ch <= 'z'; // terms must be lowercased already
   }
 
@@ -773,18 +768,11 @@ public sealed class KStemmer
   }
 
   private DictEntry? WordInDict() {
-    /*
-     * if (matchedEntry is not null) { if (dict_ht.get(word.getArray(), 0,
-     * word.Length) != matchedEntry) {
-     * System.out.println("Uh oh... cached entry doesn't match"); } return
-     * matchedEntry; }
-     */
     if (matchedEntry != null) return matchedEntry;
     DictEntry? e = DictGet(word.AsSpan());
     if (e != null && !e.exception) {
       matchedEntry = e; // only cache if it's not an exception.
     }
-    // lookups.add(word.ToString());
     return e;
   }
 
@@ -812,11 +800,6 @@ public sealed class KStemmer
          * common
          */
 
-        /*
-         * YCS: this was the one place where lookup was not followed by return.
-         * So restructure it. if ((j>0)&&(Lookup(word.ToString())) &&
-         * !((word.CharAt(j) == 's') && (word.CharAt(j-1) == 's'))) return;
-         */
         bool tryE = j > 0 && !((word.CharAt(j) == 's') && (word.CharAt(j - 1) == 's'));
         if (tryE && Lookup()) return;
 
@@ -831,7 +814,6 @@ public sealed class KStemmer
         k++;
 
         if (!tryE) Lookup(); // if we didn't try the "e" ending before
-        return;
       } else {
         if (word.Length > 3 && PenultChar() != 's' && !EndsIn('o', 'u', 's')) {
           /* unless the word ends in "ous" or a double "s", remove the final "s" */
@@ -864,21 +846,10 @@ public sealed class KStemmer
   private DictEntry? matchedEntry = null;
 
   private bool Lookup() {
-    /*
-     * debugging code string thisLookup = word.ToString(); bool added =
-     * lookups.add(thisLookup); if (!added) {
-     * System.out.println("######extra lookup:" + thisLookup); // occaasional
-     * extra lookups aren't necessarily errors... could happen by diff
-     * manipulations // throw new InvalidOperationException("######extra lookup:" +
-     * thisLookup); } else { // System.out.println("new lookup:" + thisLookup);
-     * }
-     */
 
     matchedEntry = DictGet(word.AsSpan());
     return matchedEntry != null;
   }
-
-  // Set<string> lookups = new HashSet<>();
 
   /* convert past tense (-ed) to present, and `-ied' to `y' */
   private void PastTense() {
@@ -955,7 +926,6 @@ public sealed class KStemmer
       word.UnsafeWrite('e');
       k = j + 1;
       // nolookup() - we already tried the "e" ending
-      return;
     }
   }
 
@@ -1044,7 +1014,6 @@ public sealed class KStemmer
       word.UnsafeWrite('e');
       k = j + 1;
       // nolookup(); we already tried an 'e' ending
-      return;
     }
   }
 
@@ -1108,7 +1077,6 @@ public sealed class KStemmer
       word.SetLength(j + 1);
       k = j;
       // nolookup(), we already did it.
-      return;
     }
   }
 
@@ -1135,7 +1103,6 @@ public sealed class KStemmer
       k = old_k;
       // nolookup() because we restored the original ending
     }
-    return;
   }
 
   /* handle -ness */
@@ -1150,7 +1117,6 @@ public sealed class KStemmer
       if (word.CharAt(j) == 'i') word.SetCharAt(j, 'y');
       Lookup();
     }
-    return;
   }
 
   /* handle -ism */
@@ -1164,7 +1130,6 @@ public sealed class KStemmer
       k = j;
       Lookup();
     }
-    return;
   }
 
   /* this routine deals with -ment endings. */
@@ -1179,7 +1144,6 @@ public sealed class KStemmer
       k = old_k;
       // nolookup
     }
-    return;
   }
 
   /* this routine deals with -ize endings. */
@@ -1209,7 +1173,6 @@ public sealed class KStemmer
       k = old_k;
       // nolookup()
     }
-    return;
   }
 
   /* handle -ency and -ancy */
@@ -1227,7 +1190,6 @@ public sealed class KStemmer
       k = j + 3;
       Lookup();
     }
-    return;
   }
 
   /* handle -able and -ible */
@@ -1264,7 +1226,6 @@ public sealed class KStemmer
       k = old_k;
       // nolookup()
     }
-    return;
   }
 
   /*
@@ -1294,7 +1255,6 @@ public sealed class KStemmer
       k = j + 2;
       // nolookup()
     }
-    return;
   }
 
   private static readonly char[] ization = "ization".ToCharArray();
@@ -1388,28 +1348,19 @@ public sealed class KStemmer
       // nolookup()
     }
 
-    // if (EndsIn(ion)) {
-    if (true) { // we checked for this earlier... just need to set "j"
-      j = k - 3; // YCS
-
-      word.SetLength(j + 1);
-      word.UnsafeWrite('e');
-      k = j + 1;
-      if (Lookup()) /* remove -ion and add `e', and check against the dictionary */ return;
-
-      word.SetLength(j + 1);
-      k = j;
-      if (Lookup()) /* remove -ion, and if it's found, treat that as the root */ return;
-
-      /* restore original values */
-      word.SetLength(j + 1);
-      word.Append("ion");
-      k = old_k;
-      // nolookup()
-    }
-
-    // nolookup(); all of the other paths restored original values
-    return;
+    // The -ion suffix has already been checked.
+    j = k - 3; // YCS
+    word.SetLength(j + 1);
+    word.UnsafeWrite('e');
+    k = j + 1;
+    if (Lookup()) /* remove -ion and add `e', and check against the dictionary */ return;
+    word.SetLength(j + 1);
+    k = j;
+    if (Lookup()) /* remove -ion, and if it's found, treat that as the root */ return;
+    /* restore original values */
+    word.SetLength(j + 1);
+    word.Append("ion");
+    k = old_k;
   }
 
   /*
@@ -1542,7 +1493,6 @@ public sealed class KStemmer
       k = j;
       // nolookup()... we already tried removing the "ly" variant
     }
-    return;
   }
 
   /*
@@ -1611,7 +1561,6 @@ public sealed class KStemmer
         Lookup();
       }
     }
-    return;
   }
 
   /*
@@ -1653,7 +1602,6 @@ public sealed class KStemmer
       k = old_k;
       // nolookup()
     }
-    return;
   }
 
   /// <summary>Initializes a new instance of the <see cref="KStemmer"/> class.</summary>
@@ -1678,23 +1626,64 @@ public sealed class KStemmer
     return word.ToString();
   }
 
-
   private string? GetString() {
     return result;
   }
 
-
-
   private string? result;
 
   private bool Matched() {
-    /*
-     * if (!lookups.contains(word.ToString())) { throw new
-     * RuntimeException("didn't look up "+word.ToString()+" prev="+prevLookup);
-     * }
-     */
-    // Lookup();
     return matchedEntry != null;
+  }
+
+  // Stop at the first dictionary match. Suffix operations can change the buffer
+  // even when they do not match, so the sequence is significant.
+  private void ApplyEndings() {
+    ApplyInflections();
+    if (Matched()) return;
+    ApplyDerivations();
+    if (Matched()) return;
+
+    // WordInDict updates the cached match. The original algorithm always
+    // examines -ive immediately after that lookup, before testing Matched.
+    WordInDict();
+    IveEndings();
+    if (Matched()) return;
+    IzeEndings();
+    if (Matched()) return;
+    MentEndings();
+    if (Matched()) return;
+    BleEndings();
+    if (Matched()) return;
+    IsmEndings();
+    if (Matched()) return;
+    IcEndings();
+    if (Matched()) return;
+    NcyEndings();
+    if (Matched()) return;
+    NceEndings();
+  }
+
+  private void ApplyInflections() {
+    Plural();
+    if (Matched()) return;
+    PastTense();
+    if (Matched()) return;
+    Aspect();
+  }
+
+  private void ApplyDerivations() {
+    ItyEndings();
+    if (Matched()) return;
+    NessEndings();
+    if (Matched()) return;
+    IonEndings();
+    if (Matched()) return;
+    ErAndOrEndings();
+    if (Matched()) return;
+    LyEndings();
+    if (Matched()) return;
+    AlEndings();
   }
 
   /** Stems the text in the token. Returns true if changed. */
@@ -1738,55 +1727,8 @@ public sealed class KStemmer
     }
 
     matchedEntry = null;
-    /*
-     * lookups.clear(); lookups.add(word.ToString());
-     */
 
-    /*
-     * This while loop will never be executed more than one time; it is here
-     * only to allow the break statement to be used to escape as soon as a word
-     * is recognized
-     */
-    while (true) {
-      // YCS: extra Lookup()s were inserted so we don't need to
-      // do an extra WordInDict() here.
-      Plural();
-      if (Matched()) break;
-      PastTense();
-      if (Matched()) break;
-      Aspect();
-      if (Matched()) break;
-      ItyEndings();
-      if (Matched()) break;
-      NessEndings();
-      if (Matched()) break;
-      IonEndings();
-      if (Matched()) break;
-      ErAndOrEndings();
-      if (Matched()) break;
-      LyEndings();
-      if (Matched()) break;
-      AlEndings();
-      if (Matched()) break;
-      entry = WordInDict();
-      IveEndings();
-      if (Matched()) break;
-      IzeEndings();
-      if (Matched()) break;
-      MentEndings();
-      if (Matched()) break;
-      BleEndings();
-      if (Matched()) break;
-      IsmEndings();
-      if (Matched()) break;
-      IcEndings();
-      if (Matched()) break;
-      NcyEndings();
-      if (Matched()) break;
-      NceEndings();
-      Matched();
-      break;
-    }
+    ApplyEndings();
 
     /*
      * try for a direct mapping (allows for cases like `Italian'->`Italy' and
@@ -1796,21 +1738,6 @@ public sealed class KStemmer
     if (entry != null) {
       result = entry.Root; // may be null, which means that "word" is the stem
     }
-
-    /*
-     * caching off is normally faster if (cache is not null && cache.size() <
-     * maxCacheSize) { char[] key = new char[len]; System.arraycopy(term, 0,
-     * key, 0, len); if (result is not null) { cache.put(key, result); } else {
-     * cache.put(key, word.ToString()); } }
-     */
-
-    /*
-     * if (entry is null) { if (!word.ToString().equals(new string(term,0,len)))
-     * { System.out.println("CASE:" + word.ToString() + "," + new
-     * string(term,0,len));
-     *
-     * } }
-     */
 
     // no entry matched means result is "word"
     return true;
