@@ -69,6 +69,7 @@ namespace AnointedAutomation.Search.Analysis
             return tokens;
         }
 
+        /// <summary>Advance from a non-ideographic word character and classify the complete token before chunking.</summary>
         private static TokenType ReadWord(string text, ref int index)
         {
             bool hasLetter = false;
@@ -105,6 +106,7 @@ namespace AnointedAutomation.Search.Analysis
             return JoinsNeighbors(before, c, after);
         }
 
+        /// <summary>Determine which punctuation joins the adjacent characters after boundary validation.</summary>
         private static bool JoinsNeighbors(char before, char c, char after)
         {
             switch (c)
@@ -125,8 +127,10 @@ namespace AnointedAutomation.Search.Analysis
             }
         }
 
+        /// <summary>Return whether both neighboring characters are letters.</summary>
         private static bool BetweenLetters(char before, char after) => char.IsLetter(before) && char.IsLetter(after);
 
+        /// <summary>Return whether both neighboring characters are digits.</summary>
         private static bool BetweenDigits(char before, char after) => char.IsDigit(before) && char.IsDigit(after);
 
         private static bool IsWordChar(char c)
