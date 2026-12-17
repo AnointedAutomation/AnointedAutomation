@@ -30,62 +30,8 @@ namespace AnointedAutomation.Algorithms.Graphs
             "topological-sort 3 [0,0] [1,2] => [0,1,2]")]
         public static bool TryStableOrder(int nodeCount, int[] edgeFrom, int[] edgeTo, out int[] order, out int[] cycle)
         {
-            if (nodeCount < 0)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(nodeCount),
-                    "The node count must be zero or more, but it is " + nodeCount + ".");
-            }
-
-            if (edgeFrom == null)
-            {
-                throw new ArgumentNullException(nameof(edgeFrom));
-            }
-
-            if (edgeTo == null)
-            {
-                throw new ArgumentNullException(nameof(edgeTo));
-            }
-
-            if (edgeFrom.Length != edgeTo.Length)
-            {
-                throw new ArgumentException(
-                    "The edge arrays must be the same length, but edgeFrom has " + edgeFrom.Length
-                    + " values and edgeTo has " + edgeTo.Length + " values.",
-                    nameof(edgeTo));
-            }
-
-            List<int>[] outgoing = new List<int>[nodeCount];
-            int[] indegree = new int[nodeCount];
-            for (int i = 0; i < nodeCount; i++)
-            {
-                outgoing[i] = new List<int>();
-            }
-
-            for (int e = 0; e < edgeFrom.Length; e++)
-            {
-                int from = edgeFrom[e];
-                int to = edgeTo[e];
-                if (from < 0 || from >= nodeCount)
-                {
-                    throw new ArgumentOutOfRangeException(
-                        nameof(edgeFrom),
-                        "The from node at edge " + e + " must be between 0 and " + (nodeCount - 1)
-                        + ", but it is " + from + ".");
-                }
-
-                if (to < 0 || to >= nodeCount)
-                {
-                    throw new ArgumentOutOfRangeException(
-                        nameof(edgeTo),
-                        "The to node at edge " + e + " must be between 0 and " + (nodeCount - 1)
-                        + ", but it is " + to + ".");
-                }
-
-                outgoing[from].Add(to);
-                indegree[to]++;
-            }
-
+            ValidateInput(nodeCount, edgeFrom, edgeTo);
+            List<int>[] outgoing = BuildGraph(nodeCount, edgeFrom, edgeTo, out int[] indegree);
             SortedSet<int> ready = new SortedSet<int>();
             for (int i = 0; i < nodeCount; i++)
             {
@@ -125,6 +71,70 @@ namespace AnointedAutomation.Algorithms.Graphs
             return false;
         }
 
+        private static void ValidateInput(int nodeCount, int[] edgeFrom, int[] edgeTo)
+        {
+            if (nodeCount < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(nodeCount),
+                    "The node count must be zero or more, but it is " + nodeCount + ".");
+            }
+
+            if (edgeFrom == null)
+            {
+                throw new ArgumentNullException(nameof(edgeFrom));
+            }
+
+            if (edgeTo == null)
+            {
+                throw new ArgumentNullException(nameof(edgeTo));
+            }
+
+            if (edgeFrom.Length != edgeTo.Length)
+            {
+                throw new ArgumentException(
+                    "The edge arrays must be the same length, but edgeFrom has " + edgeFrom.Length
+                    + " values and edgeTo has " + edgeTo.Length + " values.",
+                    nameof(edgeTo));
+            }
+        }
+
+        private static List<int>[] BuildGraph(int nodeCount, int[] edgeFrom, int[] edgeTo, out int[] indegree)
+        {
+            List<int>[] outgoing = new List<int>[nodeCount];
+            indegree = new int[nodeCount];
+            for (int i = 0; i < nodeCount; i++)
+            {
+                outgoing[i] = new List<int>();
+            }
+
+            for (int e = 0; e < edgeFrom.Length; e++)
+            {
+                int from = edgeFrom[e];
+                int to = edgeTo[e];
+                if (from < 0 || from >= nodeCount)
+                {
+                    throw new ArgumentOutOfRangeException(
+                        nameof(edgeFrom),
+                        "The from node at edge " + e + " must be between 0 and " + (nodeCount - 1)
+                        + ", but it is " + from + ".");
+                }
+
+                if (to < 0 || to >= nodeCount)
+                {
+                    throw new ArgumentOutOfRangeException(
+                        nameof(edgeTo),
+                        "The to node at edge " + e + " must be between 0 and " + (nodeCount - 1)
+                        + ", but it is " + to + ".");
+                }
+
+                outgoing[from].Add(to);
+                indegree[to]++;
+            }
+
+            return outgoing;
+        }
+
         /// <summary>
         /// Finds one cycle among the nodes that the Kahn pass could not remove.
         /// </summary>
@@ -152,34 +162,16 @@ namespace AnointedAutomation.Algorithms.Graphs
                     if (positions.TryGetValue(current, out known))
                     {
                         int[] cycle = new int[path.Count - known];
-                        for (int i = known; i < path.Count; i++)
-                        {
-                            cycle[i - known] = path[i];
-                        }
-
+                        path.CopyTo(known, cycle, 0, cycle.Length);
                         return cycle;
                     }
 
                     positions.Add(current, path.Count);
                     path.Add(current);
-                    int next = -1;
-                    List<int> targets = outgoing[current];
-                    for (int i = 0; i < targets.Count; i++)
-                    {
-                        if (indegree[targets[i]] > 0)
-                        {
-                            next = targets[i];
-                            break;
-                        }
-                    }
-
+                    int next = FirstRemainingTarget(outgoing[current], indegree);
                     if (next < 0 || deadEnd[next])
                     {
-                        for (int i = 0; i < path.Count; i++)
-                        {
-                            deadEnd[path[i]] = true;
-                        }
-
+                        MarkDeadEnds(path, deadEnd);
                         break;
                     }
 
@@ -189,6 +181,27 @@ namespace AnointedAutomation.Algorithms.Graphs
 
             throw new InvalidOperationException(
                 "No cycle was found among the remaining nodes, but " + nodeCount + " nodes were offered.");
+        }
+
+        private static void MarkDeadEnds(List<int> path, bool[] deadEnd)
+        {
+            foreach (int node in path)
+            {
+                deadEnd[node] = true;
+            }
+        }
+
+        private static int FirstRemainingTarget(List<int> targets, int[] indegree)
+        {
+            foreach (int target in targets)
+            {
+                if (indegree[target] > 0)
+                {
+                    return target;
+                }
+            }
+
+            return -1;
         }
     }
 }
