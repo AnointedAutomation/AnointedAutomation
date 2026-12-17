@@ -24,6 +24,17 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal(new[] { "https://example.com/one", "https://example.com/two" }, urls);
         }
 
+        /// <summary>Proves a malformed document is refused with the line and position instead of being read as empty.</summary>
+        [Fact]
+        public void ReadUrls_Malformed_ThrowsFormatException()
+        {
+            FormatException failure = Assert.Throws<FormatException>(
+                () => SitemapUrlReader.ReadUrls("<urlset><url><loc>https://example.com/one</loc></url>"));
+
+            Assert.Contains("line", failure.Message);
+            Assert.Contains("position", failure.Message);
+        }
+
         /// <summary>Proves a sitemap index returns its child sitemap URLs instead of page URLs.</summary>
         [Fact]
         public void ReadUrls_SitemapIndex_ReturnsChildSitemaps()
@@ -36,17 +47,6 @@ namespace AnointedAutomation.SEO.Tests
             IReadOnlyList<string> urls = SitemapUrlReader.ReadUrls(xml);
 
             Assert.Equal(new[] { "https://example.com/sitemap-1.xml", "https://example.com/sitemap-2.xml" }, urls);
-        }
-
-        /// <summary>Proves a malformed document is refused with the line and position instead of being read as empty.</summary>
-        [Fact]
-        public void ReadUrls_Malformed_ThrowsFormatException()
-        {
-            FormatException failure = Assert.Throws<FormatException>(
-                () => SitemapUrlReader.ReadUrls("<urlset><url><loc>https://example.com/one</loc></url>"));
-
-            Assert.Contains("line", failure.Message);
-            Assert.Contains("position", failure.Message);
         }
     }
 }

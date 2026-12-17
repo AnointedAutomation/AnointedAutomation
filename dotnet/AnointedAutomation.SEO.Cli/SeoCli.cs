@@ -57,9 +57,8 @@ namespace AnointedAutomation.SEO.Cli
     /// </summary>
     internal static class SeoCli
     {
-        internal const int Passed = 0;
         internal const int Failed = 1;
-        internal const int UsageError = 2;
+        internal const int Passed = 0;
 
         internal const string Usage =
             """
@@ -100,6 +99,86 @@ namespace AnointedAutomation.SEO.Cli
               2  the arguments were invalid
 
             """;
+        internal const int UsageError = 2;
+
+        /// <summary>Parses the command line.</summary>
+        /// <param name="args">The command line, without the executable name.</param>
+        /// <returns>The parsed options. An invalid argument throws.</returns>
+        /// <exception cref="ArgumentException">An option is unknown or has no valid value, or two URLs are given.</exception>
+        internal static SeoCliOptions Parse(string[] args)
+        {
+            SeoCliOptions options = new SeoCliOptions();
+            int start = args.Length > 0 && string.Equals(args[0], "audit", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            for (int i = start; i < args.Length; i++)
+            {
+                string argument = args[i];
+                switch (argument)
+                {
+                    case "-h":
+                    case "--help":
+                        options.Help = true;
+                        break;
+                    case "--version":
+                        options.Version = true;
+                        break;
+                    case "--json":
+                        options.Json = true;
+                        break;
+                    case "--quiet":
+                        options.Quiet = true;
+                        break;
+                    case "--no-markdown":
+                        options.CheckMarkdown = false;
+                        break;
+                    case "--no-links":
+                        options.CheckLinks = false;
+                        break;
+                    case "--allow-private-hosts":
+                        options.AllowPrivateHosts = true;
+                        break;
+                    case "--fail-under":
+                        options.FailUnder = ParseScore(Next(args, ref i, argument));
+                        break;
+                    case "--timeout":
+                        options.Timeout = ParseTimeout(Next(args, ref i, argument));
+                        break;
+                    case "--max-urls":
+                        options.MaxUrls = ParseMaxUrls(Next(args, ref i, argument));
+                        break;
+                    case "--pages":
+                        options.Pages = true;
+                        break;
+                    case "--page-url":
+                        options.PageUrls.Add(ParsePageUrl(Next(args, ref i, argument)));
+                        break;
+                    case "--url-file":
+                        options.UrlFile = ParseUrlFile(Next(args, ref i, argument));
+                        break;
+                    case "--max-pages":
+                        options.MaxPages = ParseMaxPages(Next(args, ref i, argument));
+                        break;
+                    case "--concurrency":
+                        options.Concurrency = ParseConcurrency(Next(args, ref i, argument));
+                        break;
+                    default:
+                        if (argument.StartsWith("-", StringComparison.Ordinal))
+                        {
+                            throw new ArgumentException("Unknown option: " + argument + ".");
+                        }
+                        if (options.Target != null)
+                        {
+                            throw new ArgumentException("Only one directory or URL can be audited at a time.");
+                        }
+                        options.Target = argument;
+                        break;
+                }
+            }
+            if (options.Pages && (options.PageUrls.Count > 0 || options.UrlFile != null))
+            {
+                throw new ArgumentException("--pages cannot be combined with --page-url or --url-file.");
+            }
+            return options;
+        }
 
         /// <summary>Runs the tool.</summary>
         /// <param name="args">The command line, without the executable name.</param>
@@ -304,114 +383,27 @@ namespace AnointedAutomation.SEO.Cli
             }
         }
 
-        /// <summary>Parses the command line.</summary>
-        /// <param name="args">The command line, without the executable name.</param>
-        /// <returns>The parsed options. An invalid argument throws.</returns>
-        /// <exception cref="ArgumentException">An option is unknown or has no valid value, or two URLs are given.</exception>
-        internal static SeoCliOptions Parse(string[] args)
+        private static bool HasErrors(SitePageAuditResult result)
         {
-            SeoCliOptions options = new SeoCliOptions();
-            int start = args.Length > 0 && string.Equals(args[0], "audit", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-            for (int i = start; i < args.Length; i++)
+            for (int i = 0; i < result.Findings.Count; i++)
             {
-                string argument = args[i];
-                switch (argument)
+                if (result.Findings[i].Severity == SeoSeverity.Error)
                 {
-                    case "-h":
-                    case "--help":
-                        options.Help = true;
-                        break;
-                    case "--version":
-                        options.Version = true;
-                        break;
-                    case "--json":
-                        options.Json = true;
-                        break;
-                    case "--quiet":
-                        options.Quiet = true;
-                        break;
-                    case "--no-markdown":
-                        options.CheckMarkdown = false;
-                        break;
-                    case "--no-links":
-                        options.CheckLinks = false;
-                        break;
-                    case "--allow-private-hosts":
-                        options.AllowPrivateHosts = true;
-                        break;
-                    case "--fail-under":
-                        options.FailUnder = ParseScore(Next(args, ref i, argument));
-                        break;
-                    case "--timeout":
-                        options.Timeout = ParseTimeout(Next(args, ref i, argument));
-                        break;
-                    case "--max-urls":
-                        options.MaxUrls = ParseMaxUrls(Next(args, ref i, argument));
-                        break;
-                    case "--pages":
-                        options.Pages = true;
-                        break;
-                    case "--page-url":
-                        options.PageUrls.Add(ParsePageUrl(Next(args, ref i, argument)));
-                        break;
-                    case "--url-file":
-                        options.UrlFile = ParseUrlFile(Next(args, ref i, argument));
-                        break;
-                    case "--max-pages":
-                        options.MaxPages = ParseMaxPages(Next(args, ref i, argument));
-                        break;
-                    case "--concurrency":
-                        options.Concurrency = ParseConcurrency(Next(args, ref i, argument));
-                        break;
-                    default:
-                        if (argument.StartsWith("-", StringComparison.Ordinal))
-                        {
-                            throw new ArgumentException("Unknown option: " + argument + ".");
-                        }
-                        if (options.Target != null)
-                        {
-                            throw new ArgumentException("Only one directory or URL can be audited at a time.");
-                        }
-                        options.Target = argument;
-                        break;
+                    return true;
                 }
             }
-            if (options.Pages && (options.PageUrls.Count > 0 || options.UrlFile != null))
+            for (int i = 0; i < result.Pages.Count; i++)
             {
-                throw new ArgumentException("--pages cannot be combined with --page-url or --url-file.");
+                PageAuditEntry page = result.Pages[i];
+                for (int j = 0; j < page.Findings.Count; j++)
+                {
+                    if (page.Findings[j].Severity == SeoSeverity.Error)
+                    {
+                        return true;
+                    }
+                }
             }
-            return options;
-        }
-
-        private static string ParsePageUrl(string value)
-        {
-            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? parsed)
-                || (!string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
-                    && !string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
-            {
-                throw new ArgumentException("--page-url needs an absolute http or https URL.");
-            }
-            return value;
-        }
-
-        private static string ParseUrlFile(string value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                throw new ArgumentException("--url-file needs a path.");
-            }
-            return value;
-        }
-
-        private static int ParseMaxPages(string value)
-        {
-            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int maxPages)
-                || maxPages < 1
-                || maxPages > 500)
-            {
-                throw new ArgumentException("--max-pages needs a whole number from 1 to 500.");
-            }
-            return maxPages;
+            return false;
         }
 
         private static string Next(string[] args, ref int index, string option)
@@ -422,24 +414,6 @@ namespace AnointedAutomation.SEO.Cli
             }
             index++;
             return args[index];
-        }
-
-        private static int ParseScore(string value)
-        {
-            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int score) || score < 0 || score > 100)
-            {
-                throw new ArgumentException("--fail-under needs a score from 0 to 100.");
-            }
-            return score;
-        }
-
-        private static int ParseMaxUrls(string value)
-        {
-            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int maxUrls) || maxUrls < 0)
-            {
-                throw new ArgumentException("--max-urls needs a whole number that is 0 or more.");
-            }
-            return maxUrls;
         }
 
         private static int ParseConcurrency(string value)
@@ -453,6 +427,46 @@ namespace AnointedAutomation.SEO.Cli
             return concurrency;
         }
 
+        private static int ParseMaxPages(string value)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int maxPages)
+                || maxPages < 1
+                || maxPages > 500)
+            {
+                throw new ArgumentException("--max-pages needs a whole number from 1 to 500.");
+            }
+            return maxPages;
+        }
+
+        private static int ParseMaxUrls(string value)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int maxUrls) || maxUrls < 0)
+            {
+                throw new ArgumentException("--max-urls needs a whole number that is 0 or more.");
+            }
+            return maxUrls;
+        }
+
+        private static string ParsePageUrl(string value)
+        {
+            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? parsed)
+                || (!string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
+                    && !string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
+            {
+                throw new ArgumentException("--page-url needs an absolute http or https URL.");
+            }
+            return value;
+        }
+
+        private static int ParseScore(string value)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int score) || score < 0 || score > 100)
+            {
+                throw new ArgumentException("--fail-under needs a score from 0 to 100.");
+            }
+            return score;
+        }
+
         private static TimeSpan ParseTimeout(string value)
         {
             if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
@@ -462,6 +476,15 @@ namespace AnointedAutomation.SEO.Cli
                 throw new ArgumentException("--timeout needs a number of seconds from 0 to 600.");
             }
             return TimeSpan.FromSeconds(seconds);
+        }
+
+        private static string ParseUrlFile(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new ArgumentException("--url-file needs a path.");
+            }
+            return value;
         }
 
         private static void ReadUrlFile(string path, List<string> urls)
@@ -488,29 +511,6 @@ namespace AnointedAutomation.SEO.Cli
                 LogMessage.Warning("The URL file " + path + " could not be read: access denied.", exception);
                 throw new ArgumentException("The URL file could not be read: " + exception.Message, nameof(path), exception);
             }
-        }
-
-        private static bool HasErrors(SitePageAuditResult result)
-        {
-            for (int i = 0; i < result.Findings.Count; i++)
-            {
-                if (result.Findings[i].Severity == SeoSeverity.Error)
-                {
-                    return true;
-                }
-            }
-            for (int i = 0; i < result.Pages.Count; i++)
-            {
-                PageAuditEntry page = result.Pages[i];
-                for (int j = 0; j < page.Findings.Count; j++)
-                {
-                    if (page.Findings[j].Severity == SeoSeverity.Error)
-                    {
-                        return true;
-                    }
-                }
-            }
-            return false;
         }
 
         private static string Version()

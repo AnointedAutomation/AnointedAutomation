@@ -14,9 +14,9 @@ namespace AnointedAutomation.SEO.AspNetCore
     /// </summary>
     public sealed class IndexNowKeyMiddleware
     {
+        private readonly byte[] _body;
         private readonly RequestDelegate _next;
         private readonly string _path;
-        private readonly byte[] _body;
 
         /// <summary>Creates the middleware.</summary>
         /// <param name="next">The next middleware in the pipeline.</param>

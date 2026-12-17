@@ -21,38 +21,13 @@ namespace AnointedAutomation.SEO.Tests
     /// </summary>
     public sealed class PageAuditTests
     {
-        private const string Origin = "https://example.com";
 
         private const string Description = "A description that is long enough to be complete: pricing, documentation and the API reference for Example.";
+        private const string Origin = "https://example.com";
 
         private static string LongTitle
         {
             get { return new string('a', 62); }
-        }
-
-        /// <summary>Proves three sitemap pages land in order with the title and duplicate-description findings on the right pages.</summary>
-        [Fact]
-        public async Task ThreePages_FindingsOnRightPagesAndSummaryCounts()
-        {
-            Handler handler = Site(
-                Origin + "/one", Page(LongTitle, "Short.", Origin + "/one"),
-                Origin + "/two", Page("A complete page title for the second page", Description, Origin + "/two", "<meta name=\"description\" content=\"A second description that conflicts with the first one on this page.\">"),
-                Origin + "/three", Page("A complete page title for the third page", Description, Origin + "/three"));
-            handler.AddSitemap(Sitemap(Origin + "/one", Origin + "/two", Origin + "/three"));
-
-            SitePageAuditResult result = await SeoAudit.CheckPagesAsync(
-                Origin + "/", Options(handler), SitemapPages(Origin + "/one", Origin + "/two", Origin + "/three"));
-
-            Assert.Equal(3, result.Pages.Count);
-            Assert.Equal(Origin + "/one", result.Pages[0].Url);
-            Assert.Contains(result.Pages[0].Findings, finding => string.Equals(finding.Code, "meta.title.long", StringComparison.Ordinal));
-            Assert.DoesNotContain(result.Pages[0].Findings, finding => string.Equals(finding.Code, "meta.description.multiple", StringComparison.Ordinal));
-            Assert.Contains(result.Pages[1].Findings, finding => string.Equals(finding.Code, "meta.description.multiple", StringComparison.Ordinal));
-            Assert.DoesNotContain(result.Pages[1].Findings, finding => string.Equals(finding.Code, "meta.title.long", StringComparison.Ordinal));
-            Assert.DoesNotContain(result.Pages[2].Findings, finding => string.Equals(finding.Code, "meta.title.long", StringComparison.Ordinal));
-            Assert.True(result.Pages[2].Score > result.Pages[0].Score);
-            Assert.Equal(3, result.Summary.PagesAudited);
-            Assert.Equal(0, result.Summary.PagesFailed);
         }
 
         /// <summary>Proves the cap fetches exactly MaxPages pages, reports the skipped count and adds the capped finding.</summary>
@@ -117,86 +92,52 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal(25, pageRequests);
         }
 
-        /// <summary>Proves MaxPages 0 is refused, not clamped.</summary>
+        /// <summary>Proves the single-page readable report is unchanged by the multi-page work.</summary>
         [Fact]
-        public async Task MaxPagesZero_Throws()
+        public async Task CheckAsyncToText_Unchanged()
         {
             Handler handler = Site();
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SeoAudit.CheckPagesAsync(
-                Origin + "/", Options(handler), new PageAuditOptions { Source = PageSource.Sitemap, MaxPages = 0 }));
+            handler.Add(Origin + "/", Page("A complete page title for the site", Description, Origin + "/"));
+
+            SeoAuditResult result = await SeoAudit.CheckAsync(Origin + "/", Options(handler, options =>
+            {
+                options.CheckLinks = false;
+                options.CheckMarkdown = false;
+            }));
+            string expected = string.Join(Environment.NewLine, new[]
+            {
+                "SEO audit https://example.com/: 100/100 (passed)",
+                "Resources:",
+                "  https://example.com/ -> 200 (text/html)",
+                "  /robots.txt -> 200 (text/plain)",
+                "  /sitemap.xml -> 200 (application/xml)",
+                "  /llms.txt -> 200 (text/plain)",
+                "  /llms.json -> 200 (application/json)",
+                "  /openai.json -> 200 (application/json)",
+            }) + Environment.NewLine;
+
+            Assert.Equal(expected, result.ToText());
         }
 
-        /// <summary>Proves MaxPages 501 is refused, not clamped to the ceiling.</summary>
+        /// <summary>Proves the page crawl never has more requests in flight than the configured concurrency.</summary>
         [Fact]
-        public async Task MaxPages501_Throws()
+        public async Task ConcurrencyNeverExceedsSetting()
         {
             Handler handler = Site();
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SeoAudit.CheckPagesAsync(
-                Origin + "/", Options(handler), new PageAuditOptions { Source = PageSource.Sitemap, MaxPages = 501 }));
-        }
+            List<string> urls = new List<string>();
+            for (int i = 0; i < 8; i++)
+            {
+                string url = Origin + "/page-" + i;
+                urls.Add(url);
+                handler.Add(url, Page("A complete page title for page number " + i, Description, url));
+            }
+            handler.AddSitemap(Sitemap(urls.ToArray()));
 
-        /// <summary>Proves an unset Source is refused, because no hidden default chooses the mode.</summary>
-        [Fact]
-        public async Task NullSource_Throws()
-        {
-            Handler handler = Site();
-            await Assert.ThrowsAsync<ArgumentException>(() => SeoAudit.CheckPagesAsync(
-                Origin + "/", Options(handler), new PageAuditOptions { MaxPages = 25 }));
-        }
-
-        /// <summary>Proves a list-mode URL on another host is never requested and yields the foreign-host finding.</summary>
-        [Fact]
-        public async Task ListModeForeignHost_NotRequested()
-        {
-            Handler handler = Site();
-            handler.Add(Origin + "/one", Page("A complete page title for the first page", Description, Origin + "/one"));
-            handler.Add(Origin + "/two", Page("A complete page title for the second page", Description, Origin + "/two"));
-
-            SitePageAuditResult result = await SeoAudit.CheckPagesAsync(
+            await SeoAudit.CheckPagesAsync(
                 Origin + "/", Options(handler, options => options.CheckLinks = false),
-                new PageAuditOptions
-                {
-                    Source = PageSource.List,
-                    Urls = new[] { Origin + "/one", "https://other.example/page", Origin + "/two" },
-                });
+                new PageAuditOptions { Source = PageSource.Sitemap, MaxPages = 8, Concurrency = 2 });
 
-            Assert.Equal(2, result.Pages.Count);
-            Assert.DoesNotContain(handler.Requests, request => request.Contains("other.example", StringComparison.Ordinal));
-            Assert.Contains(result.Findings, finding => string.Equals(finding.Code, "audit.page.foreign-host", StringComparison.Ordinal));
-        }
-
-        /// <summary>Proves a 404 page reports unreachable and counts in pagesFailed.</summary>
-        [Fact]
-        public async Task NotFoundPage_UnreachableAndCountsFailed()
-        {
-            Handler handler = Site();
-            handler.Add(Origin + "/missing", "missing", "text/plain", HttpStatusCode.NotFound);
-
-            SitePageAuditResult result = await SeoAudit.CheckPagesAsync(
-                Origin + "/", Options(handler, options => options.CheckLinks = false),
-                new PageAuditOptions { Source = PageSource.List, Urls = new[] { Origin + "/missing" } });
-
-            PageAuditEntry page = Assert.Single(result.Pages);
-            Assert.Contains(page.Findings, finding => string.Equals(finding.Code, "audit.page.unreachable", StringComparison.Ordinal));
-            Assert.Equal(1, result.Summary.PagesFailed);
-        }
-
-        /// <summary>Proves a redirect reports the final URL and the redirect count on the page entry.</summary>
-        [Fact]
-        public async Task RedirectedPage_ReportsRedirectedWithFinalUrl()
-        {
-            Handler handler = Site();
-            handler.AddRedirect(Origin + "/old", Origin + "/new");
-            handler.Add(Origin + "/new", Page("A complete page title for the new page", Description, Origin + "/new"));
-
-            SitePageAuditResult result = await SeoAudit.CheckPagesAsync(
-                Origin + "/", Options(handler, options => options.CheckLinks = false),
-                new PageAuditOptions { Source = PageSource.List, Urls = new[] { Origin + "/old" } });
-
-            PageAuditEntry page = result.Pages[0];
-            Assert.Equal(Origin + "/new", page.FinalUrl);
-            Assert.Equal(1, page.RedirectCount);
-            Assert.Contains(page.Findings, finding => string.Equals(finding.Code, "audit.page.redirected", StringComparison.Ordinal));
+            Assert.InRange(handler.MaxInFlight, 1, 2);
         }
 
         /// <summary>Proves two pages with the same title produce one cross-page duplicate finding in the summary.</summary>
@@ -222,19 +163,68 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal(1, duplicates);
         }
 
-        /// <summary>Proves a redirect hop to a private address is refused before it is requested.</summary>
+        /// <summary>Proves a list-mode URL on another host is never requested and yields the foreign-host finding.</summary>
         [Fact]
-        public async Task PrivateHop_NotRequestedAndBlocked()
+        public async Task ListModeForeignHost_NotRequested()
         {
             Handler handler = Site();
-            handler.AddRedirect(Origin + "/old", "http://127.0.0.1/private");
+            handler.Add(Origin + "/one", Page("A complete page title for the first page", Description, Origin + "/one"));
+            handler.Add(Origin + "/two", Page("A complete page title for the second page", Description, Origin + "/two"));
 
             SitePageAuditResult result = await SeoAudit.CheckPagesAsync(
                 Origin + "/", Options(handler, options => options.CheckLinks = false),
-                new PageAuditOptions { Source = PageSource.List, Urls = new[] { Origin + "/old" } });
+                new PageAuditOptions
+                {
+                    Source = PageSource.List,
+                    Urls = new[] { Origin + "/one", "https://other.example/page", Origin + "/two" },
+                });
 
-            Assert.DoesNotContain(handler.Requests, request => request.Contains("127.0.0.1", StringComparison.Ordinal));
-            Assert.Contains(result.Pages[0].Findings, finding => string.Equals(finding.Code, "audit.fetch.blocked", StringComparison.Ordinal));
+            Assert.Equal(2, result.Pages.Count);
+            Assert.DoesNotContain(handler.Requests, request => request.Contains("other.example", StringComparison.Ordinal));
+            Assert.Contains(result.Findings, finding => string.Equals(finding.Code, "audit.page.foreign-host", StringComparison.Ordinal));
+        }
+
+        /// <summary>Proves MaxPages 501 is refused, not clamped to the ceiling.</summary>
+        [Fact]
+        public async Task MaxPages501_Throws()
+        {
+            Handler handler = Site();
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SeoAudit.CheckPagesAsync(
+                Origin + "/", Options(handler), new PageAuditOptions { Source = PageSource.Sitemap, MaxPages = 501 }));
+        }
+
+        /// <summary>Proves MaxPages 0 is refused, not clamped.</summary>
+        [Fact]
+        public async Task MaxPagesZero_Throws()
+        {
+            Handler handler = Site();
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SeoAudit.CheckPagesAsync(
+                Origin + "/", Options(handler), new PageAuditOptions { Source = PageSource.Sitemap, MaxPages = 0 }));
+        }
+
+        /// <summary>Proves a 404 page reports unreachable and counts in pagesFailed.</summary>
+        [Fact]
+        public async Task NotFoundPage_UnreachableAndCountsFailed()
+        {
+            Handler handler = Site();
+            handler.Add(Origin + "/missing", "missing", "text/plain", HttpStatusCode.NotFound);
+
+            SitePageAuditResult result = await SeoAudit.CheckPagesAsync(
+                Origin + "/", Options(handler, options => options.CheckLinks = false),
+                new PageAuditOptions { Source = PageSource.List, Urls = new[] { Origin + "/missing" } });
+
+            PageAuditEntry page = Assert.Single(result.Pages);
+            Assert.Contains(page.Findings, finding => string.Equals(finding.Code, "audit.page.unreachable", StringComparison.Ordinal));
+            Assert.Equal(1, result.Summary.PagesFailed);
+        }
+
+        /// <summary>Proves an unset Source is refused, because no hidden default chooses the mode.</summary>
+        [Fact]
+        public async Task NullSource_Throws()
+        {
+            Handler handler = Site();
+            await Assert.ThrowsAsync<ArgumentException>(() => SeoAudit.CheckPagesAsync(
+                Origin + "/", Options(handler), new PageAuditOptions { MaxPages = 25 }));
         }
 
         /// <summary>Proves a 5 MB body is read only up to the page byte cap, never buffered whole.</summary>
@@ -260,27 +250,6 @@ namespace AnointedAutomation.SEO.Tests
             Assert.InRange(CountingContent.Read, 0, 1001);
         }
 
-        /// <summary>Proves the page crawl never has more requests in flight than the configured concurrency.</summary>
-        [Fact]
-        public async Task ConcurrencyNeverExceedsSetting()
-        {
-            Handler handler = Site();
-            List<string> urls = new List<string>();
-            for (int i = 0; i < 8; i++)
-            {
-                string url = Origin + "/page-" + i;
-                urls.Add(url);
-                handler.Add(url, Page("A complete page title for page number " + i, Description, url));
-            }
-            handler.AddSitemap(Sitemap(urls.ToArray()));
-
-            await SeoAudit.CheckPagesAsync(
-                Origin + "/", Options(handler, options => options.CheckLinks = false),
-                new PageAuditOptions { Source = PageSource.Sitemap, MaxPages = 8, Concurrency = 2 });
-
-            Assert.InRange(handler.MaxInFlight, 1, 2);
-        }
-
         /// <summary>Proves the page entries keep the sitemap order however the requests finish.</summary>
         [Fact]
         public async Task PageOrderEqualsSourceOrder()
@@ -297,6 +266,64 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal(Origin + "/c", result.Pages[0].Url);
             Assert.Equal(Origin + "/a", result.Pages[1].Url);
             Assert.Equal(Origin + "/b", result.Pages[2].Url);
+        }
+
+        /// <summary>Proves a redirect hop to a private address is refused before it is requested.</summary>
+        [Fact]
+        public async Task PrivateHop_NotRequestedAndBlocked()
+        {
+            Handler handler = Site();
+            handler.AddRedirect(Origin + "/old", "http://127.0.0.1/private");
+
+            SitePageAuditResult result = await SeoAudit.CheckPagesAsync(
+                Origin + "/", Options(handler, options => options.CheckLinks = false),
+                new PageAuditOptions { Source = PageSource.List, Urls = new[] { Origin + "/old" } });
+
+            Assert.DoesNotContain(handler.Requests, request => request.Contains("127.0.0.1", StringComparison.Ordinal));
+            Assert.Contains(result.Pages[0].Findings, finding => string.Equals(finding.Code, "audit.fetch.blocked", StringComparison.Ordinal));
+        }
+
+        /// <summary>Proves a redirect reports the final URL and the redirect count on the page entry.</summary>
+        [Fact]
+        public async Task RedirectedPage_ReportsRedirectedWithFinalUrl()
+        {
+            Handler handler = Site();
+            handler.AddRedirect(Origin + "/old", Origin + "/new");
+            handler.Add(Origin + "/new", Page("A complete page title for the new page", Description, Origin + "/new"));
+
+            SitePageAuditResult result = await SeoAudit.CheckPagesAsync(
+                Origin + "/", Options(handler, options => options.CheckLinks = false),
+                new PageAuditOptions { Source = PageSource.List, Urls = new[] { Origin + "/old" } });
+
+            PageAuditEntry page = result.Pages[0];
+            Assert.Equal(Origin + "/new", page.FinalUrl);
+            Assert.Equal(1, page.RedirectCount);
+            Assert.Contains(page.Findings, finding => string.Equals(finding.Code, "audit.page.redirected", StringComparison.Ordinal));
+        }
+
+        /// <summary>Proves three sitemap pages land in order with the title and duplicate-description findings on the right pages.</summary>
+        [Fact]
+        public async Task ThreePages_FindingsOnRightPagesAndSummaryCounts()
+        {
+            Handler handler = Site(
+                Origin + "/one", Page(LongTitle, "Short.", Origin + "/one"),
+                Origin + "/two", Page("A complete page title for the second page", Description, Origin + "/two", "<meta name=\"description\" content=\"A second description that conflicts with the first one on this page.\">"),
+                Origin + "/three", Page("A complete page title for the third page", Description, Origin + "/three"));
+            handler.AddSitemap(Sitemap(Origin + "/one", Origin + "/two", Origin + "/three"));
+
+            SitePageAuditResult result = await SeoAudit.CheckPagesAsync(
+                Origin + "/", Options(handler), SitemapPages(Origin + "/one", Origin + "/two", Origin + "/three"));
+
+            Assert.Equal(3, result.Pages.Count);
+            Assert.Equal(Origin + "/one", result.Pages[0].Url);
+            Assert.Contains(result.Pages[0].Findings, finding => string.Equals(finding.Code, "meta.title.long", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Pages[0].Findings, finding => string.Equals(finding.Code, "meta.description.multiple", StringComparison.Ordinal));
+            Assert.Contains(result.Pages[1].Findings, finding => string.Equals(finding.Code, "meta.description.multiple", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Pages[1].Findings, finding => string.Equals(finding.Code, "meta.title.long", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Pages[2].Findings, finding => string.Equals(finding.Code, "meta.title.long", StringComparison.Ordinal));
+            Assert.True(result.Pages[2].Score > result.Pages[0].Score);
+            Assert.Equal(3, result.Summary.PagesAudited);
+            Assert.Equal(0, result.Summary.PagesFailed);
         }
 
         /// <summary>Proves two runs against the same fake site produce byte-identical JSON.</summary>
@@ -393,38 +420,6 @@ namespace AnointedAutomation.SEO.Tests
             }
         }
 
-        /// <summary>Proves the single-page readable report is unchanged by the multi-page work.</summary>
-        [Fact]
-        public async Task CheckAsyncToText_Unchanged()
-        {
-            Handler handler = Site();
-            handler.Add(Origin + "/", Page("A complete page title for the site", Description, Origin + "/"));
-
-            SeoAuditResult result = await SeoAudit.CheckAsync(Origin + "/", Options(handler, options =>
-            {
-                options.CheckLinks = false;
-                options.CheckMarkdown = false;
-            }));
-            string expected = string.Join(Environment.NewLine, new[]
-            {
-                "SEO audit https://example.com/: 100/100 (passed)",
-                "Resources:",
-                "  https://example.com/ -> 200 (text/html)",
-                "  /robots.txt -> 200 (text/plain)",
-                "  /sitemap.xml -> 200 (application/xml)",
-                "  /llms.txt -> 200 (text/plain)",
-                "  /llms.json -> 200 (application/json)",
-                "  /openai.json -> 200 (application/json)",
-            }) + Environment.NewLine;
-
-            Assert.Equal(expected, result.ToText());
-        }
-
-        private static PageAuditOptions SitemapPages(params string[] urls)
-        {
-            return new PageAuditOptions { Source = PageSource.Sitemap, MaxPages = urls.Length };
-        }
-
         private static SeoAuditOptions Options(Handler handler, Action<SeoAuditOptions>? configure = null)
         {
             SeoAuditOptions options = new SeoAuditOptions
@@ -449,17 +444,6 @@ namespace AnointedAutomation.SEO.Tests
                 + "<meta property=\"og:image\" content=\"https://example.com/og.png\"><meta name=\"twitter:card\" content=\"summary\">"
                 + extraHead
                 + "</head><body><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"WebPage\"}</script></body></html>";
-        }
-
-        private static string Sitemap(params string[] urls)
-        {
-            StringBuilder xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
-            for (int i = 0; i < urls.Length; i++)
-            {
-                xml.Append("<url><loc>").Append(urls[i]).Append("</loc></url>");
-            }
-            xml.Append("</urlset>");
-            return xml.ToString();
         }
 
         private static Handler Site(params string[] pagePairs)
@@ -493,100 +477,26 @@ namespace AnointedAutomation.SEO.Tests
             return handler;
         }
 
-        private sealed class Handler : HttpMessageHandler
+        private static string Sitemap(params string[] urls)
         {
-            private readonly object _lock = new object();
-            private readonly Dictionary<string, Func<HttpRequestMessage, HttpResponseMessage>> _routes =
-                new Dictionary<string, Func<HttpRequestMessage, HttpResponseMessage>>(StringComparer.Ordinal);
-            private int _inFlight;
-
-            internal List<string> Requests { get; } = new List<string>();
-
-            internal int MaxInFlight { get; private set; }
-
-            internal Handler Add(string url, string body, string contentType = "text/html", HttpStatusCode status = HttpStatusCode.OK)
+            StringBuilder xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
+            for (int i = 0; i < urls.Length; i++)
             {
-                return AddRaw(url, request =>
-                {
-                    HttpResponseMessage answer = new HttpResponseMessage(status)
-                    {
-                        Content = new StringContent(body, Encoding.UTF8),
-                        RequestMessage = request,
-                    };
-                    answer.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
-                    return answer;
-                });
+                xml.Append("<url><loc>").Append(urls[i]).Append("</loc></url>");
             }
+            xml.Append("</urlset>");
+            return xml.ToString();
+        }
 
-            internal Handler AddRedirect(string url, string location)
-            {
-                return AddRaw(url, request =>
-                {
-                    HttpResponseMessage answer = new HttpResponseMessage(HttpStatusCode.MovedPermanently)
-                    {
-                        RequestMessage = request,
-                    };
-                    answer.Headers.Location = new Uri(location);
-                    return answer;
-                });
-            }
-
-            internal Handler AddSitemap(string xml)
-            {
-                return Add(Origin + "/sitemap.xml", xml, "application/xml");
-            }
-
-            internal Handler AddRaw(string url, Func<HttpRequestMessage, HttpResponseMessage> respond)
-            {
-                lock (_lock)
-                {
-                    _routes[url] = respond;
-                }
-                return this;
-            }
-
-            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            {
-                string url = request.RequestUri == null ? string.Empty : request.RequestUri.ToString();
-                lock (_lock)
-                {
-                    Requests.Add(url);
-                    _inFlight++;
-                    if (_inFlight > MaxInFlight)
-                    {
-                        MaxInFlight = _inFlight;
-                    }
-                }
-                try
-                {
-                    await Task.Delay(2, cancellationToken).ConfigureAwait(false);
-                    Func<HttpRequestMessage, HttpResponseMessage>? respond;
-                    lock (_lock)
-                    {
-                        _routes.TryGetValue(url, out respond);
-                    }
-                    if (respond == null)
-                    {
-                        return new HttpResponseMessage(HttpStatusCode.NotFound)
-                        {
-                            Content = new StringContent("missing", Encoding.UTF8),
-                            RequestMessage = request,
-                        };
-                    }
-                    return respond(request);
-                }
-                finally
-                {
-                    lock (_lock)
-                    {
-                        _inFlight--;
-                    }
-                }
-            }
+        private static PageAuditOptions SitemapPages(params string[] urls)
+        {
+            return new PageAuditOptions { Source = PageSource.Sitemap, MaxPages = urls.Length };
         }
 
         private sealed class CountingContent : HttpContent
         {
+
+            internal static int Read;
             private readonly byte[] _bytes;
 
             internal CountingContent(string body)
@@ -595,7 +505,11 @@ namespace AnointedAutomation.SEO.Tests
                 Headers.ContentType = new MediaTypeHeaderValue("text/html");
             }
 
-            internal static int Read;
+            protected override Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)
+            {
+                Read = 0;
+                return Task.FromResult<Stream>(new CountingStream(_bytes));
+            }
 
             protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
             {
@@ -606,12 +520,6 @@ namespace AnointedAutomation.SEO.Tests
             {
                 length = _bytes.Length;
                 return true;
-            }
-
-            protected override Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)
-            {
-                Read = 0;
-                return Task.FromResult<Stream>(new CountingStream(_bytes));
             }
         }
 
@@ -676,6 +584,98 @@ namespace AnointedAutomation.SEO.Tests
                 _position += count;
                 CountingContent.Read = _position;
                 return count;
+            }
+        }
+
+        private sealed class Handler : HttpMessageHandler
+        {
+            private readonly object _lock = new object();
+            private readonly Dictionary<string, Func<HttpRequestMessage, HttpResponseMessage>> _routes =
+                new Dictionary<string, Func<HttpRequestMessage, HttpResponseMessage>>(StringComparer.Ordinal);
+            private int _inFlight;
+
+            internal int MaxInFlight { get; private set; }
+
+            internal List<string> Requests { get; } = new List<string>();
+
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                string url = request.RequestUri == null ? string.Empty : request.RequestUri.ToString();
+                lock (_lock)
+                {
+                    Requests.Add(url);
+                    _inFlight++;
+                    if (_inFlight > MaxInFlight)
+                    {
+                        MaxInFlight = _inFlight;
+                    }
+                }
+                try
+                {
+                    await Task.Delay(2, cancellationToken).ConfigureAwait(false);
+                    Func<HttpRequestMessage, HttpResponseMessage>? respond;
+                    lock (_lock)
+                    {
+                        _routes.TryGetValue(url, out respond);
+                    }
+                    if (respond == null)
+                    {
+                        return new HttpResponseMessage(HttpStatusCode.NotFound)
+                        {
+                            Content = new StringContent("missing", Encoding.UTF8),
+                            RequestMessage = request,
+                        };
+                    }
+                    return respond(request);
+                }
+                finally
+                {
+                    lock (_lock)
+                    {
+                        _inFlight--;
+                    }
+                }
+            }
+
+            internal Handler Add(string url, string body, string contentType = "text/html", HttpStatusCode status = HttpStatusCode.OK)
+            {
+                return AddRaw(url, request =>
+                {
+                    HttpResponseMessage answer = new HttpResponseMessage(status)
+                    {
+                        Content = new StringContent(body, Encoding.UTF8),
+                        RequestMessage = request,
+                    };
+                    answer.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
+                    return answer;
+                });
+            }
+
+            internal Handler AddRaw(string url, Func<HttpRequestMessage, HttpResponseMessage> respond)
+            {
+                lock (_lock)
+                {
+                    _routes[url] = respond;
+                }
+                return this;
+            }
+
+            internal Handler AddRedirect(string url, string location)
+            {
+                return AddRaw(url, request =>
+                {
+                    HttpResponseMessage answer = new HttpResponseMessage(HttpStatusCode.MovedPermanently)
+                    {
+                        RequestMessage = request,
+                    };
+                    answer.Headers.Location = new Uri(location);
+                    return answer;
+                });
+            }
+
+            internal Handler AddSitemap(string xml)
+            {
+                return Add(Origin + "/sitemap.xml", xml, "application/xml");
             }
         }
     }

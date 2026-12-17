@@ -35,45 +35,6 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
-        /// Gets an entity by its primary key.
-        /// </summary>
-        /// <param name="id">The primary key value.</param>
-        /// <returns>The entity if found, otherwise null.</returns>
-        public async Task<T?> GetByIdAsync(object id)
-        {
-            return await _dbSet.FindAsync(id);
-        }
-
-        /// <summary>
-        /// Gets all entities of type T.
-        /// </summary>
-        /// <returns>An enumerable of all entities.</returns>
-        public async Task<IEnumerable<T>> GetAllAsync()
-        {
-            return await _dbSet.ToListAsync();
-        }
-
-        /// <summary>
-        /// Finds entities that match the specified predicate.
-        /// </summary>
-        /// <param name="predicate">The filter expression.</param>
-        /// <returns>An enumerable of matching entities.</returns>
-        public async Task<IEnumerable<T>> FindAsync(Expression<Func<T, bool>> predicate)
-        {
-            return await _dbSet.Where(predicate).ToListAsync();
-        }
-
-        /// <summary>
-        /// Finds a single entity that matches the specified predicate.
-        /// </summary>
-        /// <param name="predicate">The filter expression.</param>
-        /// <returns>The first matching entity, or null if none found.</returns>
-        public async Task<T?> FindSingleAsync(Expression<Func<T, bool>> predicate)
-        {
-            return await _dbSet.FirstOrDefaultAsync(predicate);
-        }
-
-        /// <summary>
         /// Adds a new entity to the database.
         /// </summary>
         /// <param name="entity">The entity to add.</param>
@@ -97,15 +58,31 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
-        /// Updates an existing entity in the database.
+        /// Returns true if any entity exists (optionally matching the predicate).
         /// </summary>
-        /// <param name="entity">The entity with updated values.</param>
-        /// <returns>The updated entity.</returns>
-        public async Task<T> UpdateAsync(T entity)
+        /// <param name="predicate">The filter expression, or null to test for any row.</param>
+        /// <returns>True if any matching entity exists.</returns>
+        public async Task<bool> AnyAsync(Expression<Func<T, bool>>? predicate = null)
         {
-            _dbSet.Update(entity);
-            await _context.SaveChangesAsync();
-            return entity;
+            if (predicate == null)
+            {
+                return await _dbSet.AnyAsync();
+            }
+            return await _dbSet.AnyAsync(predicate);
+        }
+
+        /// <summary>
+        /// Counts entities that match the specified predicate.
+        /// </summary>
+        /// <param name="predicate">The filter expression, or null to count all.</param>
+        /// <returns>The count of matching entities.</returns>
+        public async Task<int> CountAsync(Expression<Func<T, bool>>? predicate = null)
+        {
+            if (predicate == null)
+            {
+                return await _dbSet.CountAsync();
+            }
+            return await _dbSet.CountAsync(predicate);
         }
 
         /// <summary>
@@ -161,17 +138,61 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
-        /// Counts entities that match the specified predicate.
+        /// Finds entities that match the specified predicate.
         /// </summary>
-        /// <param name="predicate">The filter expression, or null to count all.</param>
-        /// <returns>The count of matching entities.</returns>
-        public async Task<int> CountAsync(Expression<Func<T, bool>>? predicate = null)
+        /// <param name="predicate">The filter expression.</param>
+        /// <returns>An enumerable of matching entities.</returns>
+        public async Task<IEnumerable<T>> FindAsync(Expression<Func<T, bool>> predicate)
         {
-            if (predicate == null)
+            return await _dbSet.Where(predicate).ToListAsync();
+        }
+
+        /// <summary>
+        /// Finds a single entity that matches the specified predicate.
+        /// </summary>
+        /// <param name="predicate">The filter expression.</param>
+        /// <returns>The first matching entity, or null if none found.</returns>
+        public async Task<T?> FindSingleAsync(Expression<Func<T, bool>> predicate)
+        {
+            return await _dbSet.FirstOrDefaultAsync(predicate);
+        }
+
+        /// <summary>
+        /// Gets all entities of type T.
+        /// </summary>
+        /// <returns>An enumerable of all entities.</returns>
+        public async Task<IEnumerable<T>> GetAllAsync()
+        {
+            return await _dbSet.ToListAsync();
+        }
+
+        /// <summary>
+        /// Gets an entity by its primary key.
+        /// </summary>
+        /// <param name="id">The primary key value.</param>
+        /// <returns>The entity if found, otherwise null.</returns>
+        public async Task<T?> GetByIdAsync(object id)
+        {
+            return await _dbSet.FindAsync(id);
+        }
+
+        /// <summary>
+        /// Gets entities (optionally filtered) ordered by a key.
+        /// </summary>
+        /// <typeparam name="TKey">The ordering key type.</typeparam>
+        /// <param name="orderBy">The key selector to order by.</param>
+        /// <param name="descending">True to order descending; false for ascending.</param>
+        /// <param name="predicate">The filter expression, or null for no filter.</param>
+        /// <returns>The ordered entities.</returns>
+        public async Task<IEnumerable<T>> GetOrderedAsync<TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>>? predicate = null)
+        {
+            IQueryable<T> query = _dbSet;
+            if (predicate != null)
             {
-                return await _dbSet.CountAsync();
+                query = query.Where(predicate);
             }
-            return await _dbSet.CountAsync(predicate);
+            query = descending ? query.OrderByDescending(orderBy) : query.OrderBy(orderBy);
+            return await query.ToListAsync();
         }
 
         // ---- Standard read queries (additive) ------------------------------
@@ -198,25 +219,6 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
-        /// Gets entities (optionally filtered) ordered by a key.
-        /// </summary>
-        /// <typeparam name="TKey">The ordering key type.</typeparam>
-        /// <param name="orderBy">The key selector to order by.</param>
-        /// <param name="descending">True to order descending; false for ascending.</param>
-        /// <param name="predicate">The filter expression, or null for no filter.</param>
-        /// <returns>The ordered entities.</returns>
-        public async Task<IEnumerable<T>> GetOrderedAsync<TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>>? predicate = null)
-        {
-            IQueryable<T> query = _dbSet;
-            if (predicate != null)
-            {
-                query = query.Where(predicate);
-            }
-            query = descending ? query.OrderByDescending(orderBy) : query.OrderBy(orderBy);
-            return await query.ToListAsync();
-        }
-
-        /// <summary>
         /// Projects matching entities to a smaller shape, selecting only what you need.
         /// </summary>
         /// <typeparam name="TResult">The projected result type.</typeparam>
@@ -234,17 +236,15 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
-        /// Returns true if any entity exists (optionally matching the predicate).
+        /// Updates an existing entity in the database.
         /// </summary>
-        /// <param name="predicate">The filter expression, or null to test for any row.</param>
-        /// <returns>True if any matching entity exists.</returns>
-        public async Task<bool> AnyAsync(Expression<Func<T, bool>>? predicate = null)
+        /// <param name="entity">The entity with updated values.</param>
+        /// <returns>The updated entity.</returns>
+        public async Task<T> UpdateAsync(T entity)
         {
-            if (predicate == null)
-            {
-                return await _dbSet.AnyAsync();
-            }
-            return await _dbSet.AnyAsync(predicate);
+            _dbSet.Update(entity);
+            await _context.SaveChangesAsync();
+            return entity;
         }
 
         // ---- Standard write queries (additive) -----------------------------
