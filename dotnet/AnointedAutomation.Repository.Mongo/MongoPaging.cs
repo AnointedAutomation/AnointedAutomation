@@ -21,49 +21,47 @@ namespace AnointedAutomation.Repository.Mongo
         public const int MaxPageSize = 1000;
 
         /// <summary>
-        /// Throws <see cref="ArgumentOutOfRangeException"/> unless page is 1 or more, pageSize is between 1 and
-        /// <see cref="MaxPageSize"/>, and the resulting offset fits in an int.
+        /// Reads one page of document ids ordered by _id (projected to _id only), with the collection's total from
+        /// EstimatedDocumentCountAsync (collection metadata, O(1) per page). totalItems and totalPages are therefore an
+        /// estimate (exact after a clean shutdown; may drift after an unclean one or on sharded orphans).
+        /// Ids are strings (an ObjectId becomes its 24-char hex form).
         /// </summary>
+        /// <param name="collection">The collection to read.</param>
         /// <param name="page">The 1-based page number.</param>
-        /// <param name="pageSize">The number of items per page.</param>
-        /// <returns>The number of items to skip.</returns>
-        public static int ValidateAndGetSkip(int page, int pageSize)
+        /// <param name="pageSize">The number of ids per page (1 to <see cref="MaxPageSize"/>).</param>
+        /// <returns>The page of ids and its totals.</returns>
+        public static Task<PaginatedResponse<string>> GetDocumentIdPageAsync(IMongoCollection<BsonDocument> collection, int page, int pageSize)
         {
-            if (page < 1)
-            {
-                throw new ArgumentOutOfRangeException(nameof(page), page, "page must be 1 or more (pages are 1-based)");
-            }
-            if (pageSize < 1 || pageSize > MaxPageSize)
-            {
-                throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "pageSize must be between 1 and " + MaxPageSize);
-            }
-            long skip = (long)(page - 1) * pageSize;
-            if (skip > int.MaxValue)
-            {
-                throw new ArgumentOutOfRangeException(nameof(page), page, "page * pageSize is too large");
-            }
-            return (int)skip;
+            return GetDocumentIdPageAsync(collection, page, pageSize, CancellationToken.None);
         }
 
         /// <summary>
-        /// Computes the page count with integer ceiling; 0 items gives 0 pages. Throws <see cref="OverflowException"/>
-        /// when the count does not fit in an int (never wraps).
+        /// Reads one page of document ids ordered by _id with the estimated collection total, observing the token: a
+        /// cancelled token throws <see cref="OperationCanceledException"/> before any read, and the token is passed to the
+        /// Find and EstimatedDocumentCountAsync.
         /// </summary>
-        /// <param name="totalItems">The total number of matching items.</param>
-        /// <param name="pageSize">The number of items per page (1 or more).</param>
-        /// <returns>The number of pages.</returns>
-        public static int TotalPages(long totalItems, int pageSize)
+        /// <param name="collection">The collection to read.</param>
+        /// <param name="page">The 1-based page number.</param>
+        /// <param name="pageSize">The number of ids per page (1 to <see cref="MaxPageSize"/>).</param>
+        /// <param name="cancellationToken">Cancels the id read and the count.</param>
+        /// <returns>The page of ids and its totals.</returns>
+        public static async Task<PaginatedResponse<string>> GetDocumentIdPageAsync(IMongoCollection<BsonDocument> collection, int page, int pageSize, CancellationToken cancellationToken)
         {
-            if (totalItems < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(totalItems), totalItems, "totalItems must be 0 or more");
-            }
-            if (pageSize < 1)
-            {
-                throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "pageSize must be 1 or more");
-            }
-            long pages = totalItems / pageSize + (totalItems % pageSize == 0 ? 0 : 1);
-            return checked((int)pages);
+            cancellationToken.ThrowIfCancellationRequested();
+            ArgumentNullException.ThrowIfNull(collection);
+            int skip = ValidateAndGetSkip(page, pageSize);
+            ProjectionDefinition<BsonDocument> projection = Builders<BsonDocument>.Projection.Include("_id");
+            SortDefinition<BsonDocument> sort = Builders<BsonDocument>.Sort.Ascending("_id");
+            Task<List<BsonDocument>> idsTask = collection.Find(FilterDefinition<BsonDocument>.Empty)
+                .Sort(sort)
+                .Skip(skip)
+                .Limit(pageSize)
+                .Project(projection)
+                .ToListAsync(cancellationToken);
+            Task<long> countTask = collection.EstimatedDocumentCountAsync(null, cancellationToken);
+            await Task.WhenAll(idsTask, countTask);
+            List<string> ids = idsTask.Result.ConvertAll(IdAsString);
+            return Build(ids, page, pageSize, countTask.Result);
         }
 
         /// <summary>
@@ -112,47 +110,49 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
-        /// Reads one page of document ids ordered by _id (projected to _id only), with the collection's total from
-        /// EstimatedDocumentCountAsync (collection metadata, O(1) per page). totalItems and totalPages are therefore an
-        /// estimate (exact after a clean shutdown; may drift after an unclean one or on sharded orphans).
-        /// Ids are strings (an ObjectId becomes its 24-char hex form).
+        /// Computes the page count with integer ceiling; 0 items gives 0 pages. Throws <see cref="OverflowException"/>
+        /// when the count does not fit in an int (never wraps).
         /// </summary>
-        /// <param name="collection">The collection to read.</param>
-        /// <param name="page">The 1-based page number.</param>
-        /// <param name="pageSize">The number of ids per page (1 to <see cref="MaxPageSize"/>).</param>
-        /// <returns>The page of ids and its totals.</returns>
-        public static Task<PaginatedResponse<string>> GetDocumentIdPageAsync(IMongoCollection<BsonDocument> collection, int page, int pageSize)
+        /// <param name="totalItems">The total number of matching items.</param>
+        /// <param name="pageSize">The number of items per page (1 or more).</param>
+        /// <returns>The number of pages.</returns>
+        public static int TotalPages(long totalItems, int pageSize)
         {
-            return GetDocumentIdPageAsync(collection, page, pageSize, CancellationToken.None);
+            if (totalItems < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(totalItems), totalItems, "totalItems must be 0 or more");
+            }
+            if (pageSize < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "pageSize must be 1 or more");
+            }
+            long pages = totalItems / pageSize + (totalItems % pageSize == 0 ? 0 : 1);
+            return checked((int)pages);
         }
 
         /// <summary>
-        /// Reads one page of document ids ordered by _id with the estimated collection total, observing the token: a
-        /// cancelled token throws <see cref="OperationCanceledException"/> before any read, and the token is passed to the
-        /// Find and EstimatedDocumentCountAsync.
+        /// Throws <see cref="ArgumentOutOfRangeException"/> unless page is 1 or more, pageSize is between 1 and
+        /// <see cref="MaxPageSize"/>, and the resulting offset fits in an int.
         /// </summary>
-        /// <param name="collection">The collection to read.</param>
         /// <param name="page">The 1-based page number.</param>
-        /// <param name="pageSize">The number of ids per page (1 to <see cref="MaxPageSize"/>).</param>
-        /// <param name="cancellationToken">Cancels the id read and the count.</param>
-        /// <returns>The page of ids and its totals.</returns>
-        public static async Task<PaginatedResponse<string>> GetDocumentIdPageAsync(IMongoCollection<BsonDocument> collection, int page, int pageSize, CancellationToken cancellationToken)
+        /// <param name="pageSize">The number of items per page.</param>
+        /// <returns>The number of items to skip.</returns>
+        public static int ValidateAndGetSkip(int page, int pageSize)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            ArgumentNullException.ThrowIfNull(collection);
-            int skip = ValidateAndGetSkip(page, pageSize);
-            ProjectionDefinition<BsonDocument> projection = Builders<BsonDocument>.Projection.Include("_id");
-            SortDefinition<BsonDocument> sort = Builders<BsonDocument>.Sort.Ascending("_id");
-            Task<List<BsonDocument>> idsTask = collection.Find(FilterDefinition<BsonDocument>.Empty)
-                .Sort(sort)
-                .Skip(skip)
-                .Limit(pageSize)
-                .Project(projection)
-                .ToListAsync(cancellationToken);
-            Task<long> countTask = collection.EstimatedDocumentCountAsync(null, cancellationToken);
-            await Task.WhenAll(idsTask, countTask);
-            List<string> ids = idsTask.Result.ConvertAll(IdAsString);
-            return Build(ids, page, pageSize, countTask.Result);
+            if (page < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(page), page, "page must be 1 or more (pages are 1-based)");
+            }
+            if (pageSize < 1 || pageSize > MaxPageSize)
+            {
+                throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "pageSize must be between 1 and " + MaxPageSize);
+            }
+            long skip = (long)(page - 1) * pageSize;
+            if (skip > int.MaxValue)
+            {
+                throw new ArgumentOutOfRangeException(nameof(page), page, "page * pageSize is too large");
+            }
+            return (int)skip;
         }
 
         /// <summary>The <c>_id</c> of a projected document as a string.</summary>

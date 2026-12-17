@@ -8,27 +8,6 @@ namespace AnointedAutomation.SEO.AspNetCore
     /// <summary>Registers the Anointed SEO middleware on an ASP.NET Core pipeline.</summary>
     public static class SeoApplicationBuilderExtensions
     {
-        /// <summary>
-        /// Adds permanent redirects and canonical URL enforcement. Register it early, before the endpoints that serve
-        /// pages, so a redirect answer never runs the page pipeline.
-        /// </summary>
-        /// <param name="app">The application pipeline.</param>
-        /// <param name="configure">Configures the redirect table and canonical rules.</param>
-        /// <returns>The same pipeline, so calls can be chained.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="app"/> is null.</exception>
-        public static IApplicationBuilder UseSeoRedirects(this IApplicationBuilder app, Action<SeoRedirectOptions>? configure = null)
-        {
-            if (app == null)
-            {
-                throw new ArgumentNullException(nameof(app));
-            }
-            SeoRedirectOptions options = new SeoRedirectOptions();
-            if (configure != null)
-            {
-                configure(options);
-            }
-            return app.UseMiddleware<SeoRedirectMiddleware>(options);
-        }
 
         /// <summary>
         /// Serves the IndexNow key file at <c>/{key}.txt</c>, so an engine can verify a submission's key. Register it
@@ -68,6 +47,27 @@ namespace AnointedAutomation.SEO.AspNetCore
                 configure(options);
             }
             return app.UseMiddleware<MarkdownNegotiationMiddleware>(options);
+        }
+        /// <summary>
+        /// Adds permanent redirects and canonical URL enforcement. Register it early, before the endpoints that serve
+        /// pages, so a redirect answer never runs the page pipeline.
+        /// </summary>
+        /// <param name="app">The application pipeline.</param>
+        /// <param name="configure">Configures the redirect table and canonical rules.</param>
+        /// <returns>The same pipeline, so calls can be chained.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="app"/> is null.</exception>
+        public static IApplicationBuilder UseSeoRedirects(this IApplicationBuilder app, Action<SeoRedirectOptions>? configure = null)
+        {
+            if (app == null)
+            {
+                throw new ArgumentNullException(nameof(app));
+            }
+            SeoRedirectOptions options = new SeoRedirectOptions();
+            if (configure != null)
+            {
+                configure(options);
+            }
+            return app.UseMiddleware<SeoRedirectMiddleware>(options);
         }
     }
 }

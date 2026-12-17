@@ -13,6 +13,11 @@ namespace AnointedAutomation.Repository.MySql
     /// </summary>
     public interface IMySqlHelperFactory
     {
+
+        /// <summary>
+        /// Clears all cached MySQL helper instances.
+        /// </summary>
+        void ClearCache();
         /// <summary>
         /// Creates or retrieves a cached MySQL helper instance for the specified connection string.
         /// </summary>
@@ -26,11 +31,6 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="connectionString">The MySQL connection string used as cache key.</param>
         /// <returns>True if the instance was removed, false if not found.</returns>
         bool Remove(string connectionString);
-
-        /// <summary>
-        /// Clears all cached MySQL helper instances.
-        /// </summary>
-        void ClearCache();
     }
 
     /// <summary>
@@ -44,6 +44,14 @@ namespace AnointedAutomation.Repository.MySql
         /// Cache storing MySQL helper instances keyed by connection string.
         /// </summary>
         private readonly ConcurrentDictionary<string, IMySqlHelper> _cache = new ConcurrentDictionary<string, IMySqlHelper>();
+
+        /// <summary>
+        /// Clears all cached MySQL helper instances.
+        /// </summary>
+        public void ClearCache()
+        {
+            _cache.Clear();
+        }
 
         /// <summary>
         /// Creates or retrieves a cached IMySqlHelper instance for the specified connection string.
@@ -76,14 +84,6 @@ namespace AnointedAutomation.Repository.MySql
         public bool Remove(string connectionString)
         {
             return _cache.TryRemove(connectionString, out _);
-        }
-
-        /// <summary>
-        /// Clears all cached MySQL helper instances.
-        /// </summary>
-        public void ClearCache()
-        {
-            _cache.Clear();
         }
     }
 }

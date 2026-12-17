@@ -20,11 +20,14 @@ namespace AnointedAutomation.Repository.Mongo
     {
         private static readonly ConcurrentDictionary<string, Lazy<Task>> Runs = new ConcurrentDictionary<string, Lazy<Task>>(StringComparer.Ordinal);
 
-        private static string Key(string scope, string databaseName)
+        /// <summary>True when the scope already completed successfully for the database name.</summary>
+        /// <param name="scope">The scope.</param>
+        /// <param name="databaseName">The database name.</param>
+        /// <returns>Whether the work is marked done.</returns>
+        public static bool IsDone(string scope, string databaseName)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(scope);
-            ArgumentException.ThrowIfNullOrWhiteSpace(databaseName);
-            return scope + "|" + databaseName;
+            Lazy<Task>? run;
+            return Runs.TryGetValue(Key(scope, databaseName), out run) && run.IsValueCreated && run.Value.IsCompletedSuccessfully;
         }
 
         /// <summary>Runs <paramref name="work"/> unless this scope already completed (or is running) for this database name.</summary>
@@ -77,14 +80,11 @@ namespace AnointedAutomation.Repository.Mongo
             return RunAsync(scope, database.DatabaseNamespace.DatabaseName, work);
         }
 
-        /// <summary>True when the scope already completed successfully for the database name.</summary>
-        /// <param name="scope">The scope.</param>
-        /// <param name="databaseName">The database name.</param>
-        /// <returns>Whether the work is marked done.</returns>
-        public static bool IsDone(string scope, string databaseName)
+        private static string Key(string scope, string databaseName)
         {
-            Lazy<Task>? run;
-            return Runs.TryGetValue(Key(scope, databaseName), out run) && run.IsValueCreated && run.Value.IsCompletedSuccessfully;
+            ArgumentException.ThrowIfNullOrWhiteSpace(scope);
+            ArgumentException.ThrowIfNullOrWhiteSpace(databaseName);
+            return scope + "|" + databaseName;
         }
     }
 }
