@@ -177,7 +177,6 @@ namespace AnointedAutomation.GrantKit.Profile
                 BuildObject(fields.Extra),
                 BuildObject(fields.Sensitive),
                 mappingRoot,
-                ProgramData.FromJson(mappingRoot.GetRawText()),
                 findings);
         }
 

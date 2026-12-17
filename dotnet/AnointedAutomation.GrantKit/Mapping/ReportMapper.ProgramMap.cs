@@ -61,7 +61,6 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
             RequireBankForTagFields(template, bank);
 
-            ProgramData data = ProgramData.FromJson(programData.GetRawText());
             List<MappedField> fields = new List<MappedField>();
             List<MappingFinding> findings = new List<MappingFinding>();
             for (int i = 0; i < template.Sections.Count; i++)
@@ -81,7 +80,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                     }
                     else if (field.SourcePath != null)
                     {
-                        MapSourceField(field, section.Id, field.SourcePath, data, programData, options, fields, findings);
+                        MapSourceField(field, section.Id, field.SourcePath, programData, options, fields, findings);
                     }
                 }
             }
@@ -117,16 +116,15 @@ namespace AnointedAutomation.GrantKit.Mapping
             TemplateField field,
             string sectionId,
             string path,
-            ProgramData data,
             JsonElement programData,
             MappingOptions options,
             List<MappedField> fields,
             List<MappingFinding> findings)
         {
             string? text;
+            PathResult resolved = PathResolver.Resolve(DataPath.Parse(path), programData);
             if (field.Transform != null)
             {
-                PathResult resolved = PathResolver.Resolve(DataPath.Parse(path), programData);
                 if (!resolved.found)
                 {
                     AddMissingField(field, sectionId, path, fields, findings);
@@ -158,8 +156,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
             else
             {
-                TemplateNode? node = data.Find(path);
-                if (node == null || (node.kind == TemplateNodeKind.Scalar && node.Scalar == null))
+                if (!resolved.found || IsNullValue(resolved.Values))
                 {
                     AddMissingField(field, sectionId, path, fields, findings);
                     return;
@@ -167,7 +164,7 @@ namespace AnointedAutomation.GrantKit.Mapping
 
                 if (field.type == FieldType.Number)
                 {
-                    text = ProgramText(node);
+                    text = ProgramText(resolved.Values);
                     if (text == null || !IsNumber(text))
                     {
                         text = null;
@@ -181,7 +178,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 }
                 else if (field.type == FieldType.Date)
                 {
-                    text = ProgramText(node);
+                    text = ProgramText(resolved.Values);
                     if (text == null || !IsIsoDate(text))
                     {
                         text = null;
@@ -195,7 +192,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 }
                 else
                 {
-                    text = PlainText(node);
+                    text = PlainText(resolved.Values);
                     if (text == null)
                     {
                         findings.Add(new MappingFinding(
@@ -399,11 +396,76 @@ namespace AnointedAutomation.GrantKit.Mapping
             return "words";
         }
 
-        private static string? ProgramText(TemplateNode node)
+        private static string? ProgramText(IReadOnlyList<JsonElement> values)
         {
-            if (node.kind == TemplateNodeKind.Scalar)
+            if (values.Count != 1)
             {
-                return node.Scalar;
+                return null;
+            }
+
+            return ScalarText(values[0]);
+        }
+
+        private static string? PlainText(IReadOnlyList<JsonElement> values)
+        {
+            List<JsonElement> items = ExpandedValues(values);
+            if (items.Count == 0)
+            {
+                return null;
+            }
+
+            List<string> texts = new List<string>(items.Count);
+            for (int i = 0; i < items.Count; i++)
+            {
+                string? text = ScalarText(items[i]);
+                if (text == null)
+                {
+                    return null;
+                }
+
+                texts.Add(text);
+            }
+
+            return string.Join(", ", texts);
+        }
+
+        private static bool IsNullValue(IReadOnlyList<JsonElement> values)
+        {
+            return values.Count == 1 && values[0].ValueKind == JsonValueKind.Null;
+        }
+
+        private static List<JsonElement> ExpandedValues(IReadOnlyList<JsonElement> values)
+        {
+            List<JsonElement> items = new List<JsonElement>();
+            if (values.Count == 1 && values[0].ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement item in values[0].EnumerateArray())
+                {
+                    items.Add(item);
+                }
+
+                return items;
+            }
+
+            for (int i = 0; i < values.Count; i++)
+            {
+                items.Add(values[i]);
+            }
+
+            return items;
+        }
+
+        private static string? ScalarText(JsonElement element)
+        {
+            if (element.ValueKind == JsonValueKind.String)
+            {
+                return element.GetString();
+            }
+            if (element.ValueKind == JsonValueKind.Number
+                || element.ValueKind == JsonValueKind.True
+                || element.ValueKind == JsonValueKind.False)
+            {
+                return element.GetRawText();
             }
 
             return null;
