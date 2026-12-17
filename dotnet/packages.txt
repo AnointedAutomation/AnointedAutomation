@@ -45,3 +45,5 @@ AnointedAutomation.Reconciliation/AnointedAutomation.Reconciliation.csproj
 AnointedAutomation.StateMachines/AnointedAutomation.StateMachines.csproj
 AnointedAutomation.SSO.Owin/AnointedAutomation.SSO.Owin.csproj
 AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj
+AnointedAutomation.Notifications/AnointedAutomation.Notifications.csproj
+AnointedAutomation.Pipelines/AnointedAutomation.Pipelines.csproj
