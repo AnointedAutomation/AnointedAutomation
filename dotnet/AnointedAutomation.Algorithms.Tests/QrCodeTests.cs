@@ -102,6 +102,12 @@ namespace AnointedAutomation.Algorithms.Tests
         {
             QrMatrix m = QrEncoder.Encode("HELLO", QrErrorCorrectionLevel.M);
             Assert.Equal(21, m.Size); // version 1 = 21x21
+            string row = string.Empty;
+            for (int x = 0; x < m.Size; x++)
+            {
+                row += m.IsDark(x, 12) ? "1" : "0";
+            }
+            Assert.Equal("001011100100111000110", row);
         }
 
         [Fact]
