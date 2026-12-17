@@ -81,21 +81,29 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             for (int i = 0; i < snapshot.Campaigns.Count; i++)
             {
                 CampaignData campaign = snapshot.Campaigns[i];
-                if (report == ReportType.AdGroup)
+                items = items + CountCampaignItems(campaign, report);
+            }
+
+            return items;
+        }
+
+        private static int CountCampaignItems(CampaignData campaign, ReportType report)
+        {
+            if (report == ReportType.AdGroup)
+            {
+                return campaign.AdGroups.Count;
+            }
+
+            int items = 0;
+            for (int j = 0; j < campaign.AdGroups.Count; j++)
+            {
+                if (report == ReportType.Ad)
                 {
-                    items = items + campaign.AdGroups.Count;
-                    continue;
+                    items = items + campaign.AdGroups[j].Ads.Count;
                 }
-                for (int j = 0; j < campaign.AdGroups.Count; j++)
+                else
                 {
-                    if (report == ReportType.Ad)
-                    {
-                        items = items + campaign.AdGroups[j].Ads.Count;
-                    }
-                    else
-                    {
-                        items = items + campaign.AdGroups[j].Keywords.Count;
-                    }
+                    items = items + campaign.AdGroups[j].Keywords.Count;
                 }
             }
 

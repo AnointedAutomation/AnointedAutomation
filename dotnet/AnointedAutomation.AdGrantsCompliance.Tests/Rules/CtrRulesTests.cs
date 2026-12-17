@@ -29,8 +29,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
-                SampleAccount.Month(2026, 11, 1000, 49, 2),
-                SampleAccount.Month(2026, 12, 1000, 48, 2),
+                SampleAccount.Month((2026, 11), 1000, 49, 2),
+                SampleAccount.Month((2026, 12), 1000, 48, 2),
             };
             AccountSnapshot snapshot = SnapshotOf(months);
 
@@ -54,8 +54,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
-                SampleAccount.Month(2026, 11, 1000, 49, 2),
-                SampleAccount.Month(2026, 12, 1000, 51, 2),
+                SampleAccount.Month((2026, 11), 1000, 49, 2),
+                SampleAccount.Month((2026, 12), 1000, 51, 2),
             };
             AccountSnapshot snapshot = SnapshotOf(months);
 
@@ -80,7 +80,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
-                SampleAccount.Month(2026, 12, 11000, 310, 2),
+                SampleAccount.Month((2026, 12), 11000, 310, 2),
             };
             AccountSnapshot snapshot = SampleAccount.SnapshotOf(
                 months.AsReadOnly(),
@@ -103,9 +103,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
-                SampleAccount.Month(2026, 10, 1000, 40, 2),
-                SampleAccount.Month(2026, 11, 0, 0, 0),
-                SampleAccount.Month(2026, 12, 1000, 40, 2),
+                SampleAccount.Month((2026, 10), 1000, 40, 2),
+                SampleAccount.Month((2026, 11), 0, 0, 0),
+                SampleAccount.Month((2026, 12), 1000, 40, 2),
             };
             AccountSnapshot snapshot = SnapshotOf(months);
 
@@ -122,7 +122,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
-                SampleAccount.Month(2026, 11, 0, 0, 0),
+                SampleAccount.Month((2026, 11), 0, 0, 0),
             };
             AccountSnapshot snapshot = SnapshotOf(months);
 
@@ -139,8 +139,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
-                SampleAccount.Month(2026, 11, 1000, 10, 2),
-                SampleAccount.Month(2026, 12, 1000, 10, 2),
+                SampleAccount.Month((2026, 11), 1000, 10, 2),
+                SampleAccount.Month((2026, 12), 1000, 10, 2),
             };
             AccountSnapshot snapshot = SampleAccount.SnapshotOf(
                 months.AsReadOnly(),
@@ -163,7 +163,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
-                SampleAccount.Month(2026, 12, 1000, 10, 2),
+                SampleAccount.Month((2026, 12), 1000, 10, 2),
             };
             AccountSnapshot snapshot = SampleAccount.SnapshotOf(
                 months.AsReadOnly(),
@@ -185,8 +185,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
-                SampleAccount.Month(2026, 11, 1000, 10, 2),
-                SampleAccount.Month(2026, 12, 1000, 10, 2),
+                SampleAccount.Month((2026, 11), 1000, 10, 2),
+                SampleAccount.Month((2026, 12), 1000, 10, 2),
             };
             AccountSnapshot snapshot = SampleAccount.SnapshotOf(
                 months.AsReadOnly(),
@@ -209,7 +209,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
-                SampleAccount.Month(2026, 12, 1000, 10, 2),
+                SampleAccount.Month((2026, 12), 1000, 10, 2),
             };
             AccountSnapshot snapshot = SampleAccount.SnapshotOf(
                 months.AsReadOnly(),
@@ -245,7 +245,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 keywords.AsReadOnly());
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
-                SampleAccount.Month(2026, 12, 1000, 10, 2),
+                SampleAccount.Month((2026, 12), 1000, 10, 2),
             };
             AccountSnapshot snapshot = SampleAccount.SnapshotOf(
                 months.AsReadOnly(),
@@ -281,7 +281,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
-                SampleAccount.Month(2026, 12, 1000, 10, 2),
+                SampleAccount.Month((2026, 12), 1000, 10, 2),
             };
             AccountSnapshot snapshot = SnapshotOf(months);
 
@@ -300,8 +300,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
-                SampleAccount.Month(2026, 10, 1000, 40, 2),
-                SampleAccount.Month(2026, 12, 1000, 40, 2),
+                SampleAccount.Month((2026, 10), 1000, 40, 2),
+                SampleAccount.Month((2026, 12), 1000, 40, 2),
             };
             AccountSnapshot snapshot = SnapshotOf(months);
 

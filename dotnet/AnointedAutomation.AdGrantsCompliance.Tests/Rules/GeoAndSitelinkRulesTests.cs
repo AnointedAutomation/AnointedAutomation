@@ -86,8 +86,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 SampleAccount.CampaignOfStatus(
                     "Holiday",
                     EntityStatus.Paused,
-                    GeoSetting.Presence,
-                    new List<GeoTarget>().AsReadOnly(),
+                    (GeoSetting.Presence, new List<GeoTarget>().AsReadOnly()),
                     SampleAccount.AdGroup("holiday", 2)));
 
             Assert.Empty(new GeoMissingRule().Evaluate(snapshot));
