@@ -117,58 +117,6 @@ namespace AnointedAutomation.A11yAudit.Rules
             return findings;
         }
 
-        /// <summary>Tells whether a value fits the shape WAI-ARIA 1.2 gives the attribute.</summary>
-        /// <param name="kind">The value shape.</param>
-        /// <param name="name">The attribute name.</param>
-        /// <param name="value">The attribute value.</param>
-        /// <param name="document">The page, for id lookups.</param>
-        /// <returns>True when the value is valid.</returns>
-        private static bool IsValid(AriaValueKind kind, string name, string value, HtmlDocument document)
-        {
-            string trimmed = value.Trim();
-            if (kind == AriaValueKind.String)
-            {
-                return true;
-            }
-            if (trimmed.Length == 0)
-            {
-                return false;
-            }
-
-            if (kind == AriaValueKind.Boolean || kind == AriaValueKind.Tristate || kind == AriaValueKind.BooleanUndefined)
-            {
-                return IsBooleanValue(kind, trimmed);
-            }
-            if (kind == AriaValueKind.IdReference)
-            {
-                return trimmed.IndexOf(' ') < 0 && document.GetElementById(trimmed) != null;
-            }
-            if (kind == AriaValueKind.IdReferenceList)
-            {
-                return IsIdList(trimmed, document);
-            }
-            if (kind == AriaValueKind.Integer)
-            {
-                int number;
-                return int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out number);
-            }
-            if (kind == AriaValueKind.Number)
-            {
-                double number;
-                return double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out number);
-            }
-            if (kind == AriaValueKind.Token)
-            {
-                return IsToken(trimmed, name);
-            }
-            if (kind == AriaValueKind.TokenList)
-            {
-                return IsTokenList(trimmed, name);
-            }
-
-            return false;
-        }
-
         /// <summary>Tells whether a value is one the boolean, tristate or true/false/undefined attributes allow.</summary>
         /// <param name="kind">The value shape.</param>
         /// <param name="value">The trimmed value.</param>
@@ -252,6 +200,58 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
 
             return true;
+        }
+
+        /// <summary>Tells whether a value fits the shape WAI-ARIA 1.2 gives the attribute.</summary>
+        /// <param name="kind">The value shape.</param>
+        /// <param name="name">The attribute name.</param>
+        /// <param name="value">The attribute value.</param>
+        /// <param name="document">The page, for id lookups.</param>
+        /// <returns>True when the value is valid.</returns>
+        private static bool IsValid(AriaValueKind kind, string name, string value, HtmlDocument document)
+        {
+            string trimmed = value.Trim();
+            if (kind == AriaValueKind.String)
+            {
+                return true;
+            }
+            if (trimmed.Length == 0)
+            {
+                return false;
+            }
+
+            if (kind == AriaValueKind.Boolean || kind == AriaValueKind.Tristate || kind == AriaValueKind.BooleanUndefined)
+            {
+                return IsBooleanValue(kind, trimmed);
+            }
+            if (kind == AriaValueKind.IdReference)
+            {
+                return trimmed.IndexOf(' ') < 0 && document.GetElementById(trimmed) != null;
+            }
+            if (kind == AriaValueKind.IdReferenceList)
+            {
+                return IsIdList(trimmed, document);
+            }
+            if (kind == AriaValueKind.Integer)
+            {
+                int number;
+                return int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out number);
+            }
+            if (kind == AriaValueKind.Number)
+            {
+                double number;
+                return double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out number);
+            }
+            if (kind == AriaValueKind.Token)
+            {
+                return IsToken(trimmed, name);
+            }
+            if (kind == AriaValueKind.TokenList)
+            {
+                return IsTokenList(trimmed, name);
+            }
+
+            return false;
         }
     }
 

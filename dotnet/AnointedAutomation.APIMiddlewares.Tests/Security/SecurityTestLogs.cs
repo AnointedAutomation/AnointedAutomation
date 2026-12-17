@@ -17,6 +17,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
     {
         private static readonly string[] Prefixes = new string[] { "IpAllowlist", "CountryBlock", "BotDefense", "FormBotGuard", "Captcha" };
 
+        /// <summary>Gets the buffered entries written by the security middlewares.</summary>
+        /// <returns>The entries.</returns>
+        public static List<LogMessage> Get()
+        {
+            return IPBlacklistMiddleware.GetLogs().Where(l => l.Message != null && Prefixes.Any(p => l.Message.StartsWith(p, StringComparison.Ordinal))).ToList();
+        }
+
         /// <summary>
         /// A view of the security log entries written after the window was created, so a test sees only its own
         /// entries without clearing the shared buffer (clearing would also detach other tests' log handlers).
@@ -40,13 +47,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
                 int index = _last == null ? -1 : all.FindIndex(l => object.ReferenceEquals(l, _last));
                 return all.Skip(index + 1).ToList();
             }
-        }
-
-        /// <summary>Gets the buffered entries written by the security middlewares.</summary>
-        /// <returns>The entries.</returns>
-        public static List<LogMessage> Get()
-        {
-            return IPBlacklistMiddleware.GetLogs().Where(l => l.Message != null && Prefixes.Any(p => l.Message.StartsWith(p, StringComparison.Ordinal))).ToList();
         }
     }
 }

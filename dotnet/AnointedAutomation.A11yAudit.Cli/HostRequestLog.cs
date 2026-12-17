@@ -19,24 +19,6 @@ namespace AnointedAutomation.A11yAudit.Cli
     {
         private readonly SortedDictionary<string, int> _requests = new SortedDictionary<string, int>(StringComparer.Ordinal);
 
-        /// <summary>Wraps a transport, so every request the guarded fetcher sends is counted on its host.</summary>
-        /// <param name="transport">The transport to wrap. Not null.</param>
-        /// <returns>The counting transport, which counts a request before the transport answers it.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="transport"/> is null.</exception>
-        internal CrawlHttpHandler Wrap(CrawlHttpHandler transport)
-        {
-            if (transport == null)
-            {
-                throw new ArgumentNullException(nameof(transport));
-            }
-
-            return (uri, cancellationToken) =>
-            {
-                Count(uri.Host);
-                return transport(uri, cancellationToken);
-            };
-        }
-
         /// <summary>Adds one request to the count of a host.</summary>
         /// <param name="host">The host the request went to. Not null or blank.</param>
         /// <exception cref="ArgumentException"><paramref name="host"/> is null or blank.</exception>
@@ -69,6 +51,24 @@ namespace AnointedAutomation.A11yAudit.Cli
 
             int count;
             return _requests.TryGetValue(host, out count) ? count : 0;
+        }
+
+        /// <summary>Wraps a transport, so every request the guarded fetcher sends is counted on its host.</summary>
+        /// <param name="transport">The transport to wrap. Not null.</param>
+        /// <returns>The counting transport, which counts a request before the transport answers it.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="transport"/> is null.</exception>
+        internal CrawlHttpHandler Wrap(CrawlHttpHandler transport)
+        {
+            if (transport == null)
+            {
+                throw new ArgumentNullException(nameof(transport));
+            }
+
+            return (uri, cancellationToken) =>
+            {
+                Count(uri.Host);
+                return transport(uri, cancellationToken);
+            };
         }
 
         /// <summary>
@@ -127,46 +127,6 @@ namespace AnointedAutomation.A11yAudit.Cli
             }
         }
 
-        /// <summary>Counts the pages of the run per host.</summary>
-        /// <param name="site">The run to read.</param>
-        /// <returns>One count per host that has a page.</returns>
-        private static Dictionary<string, int> PagesPerHost(A11ySiteResult site)
-        {
-            Dictionary<string, int> pages = new Dictionary<string, int>(StringComparer.Ordinal);
-            for (int i = 0; i < site.Pages.Count; i++)
-            {
-                string host = HostOf(site.Pages[i].Url);
-                if (host.Length == 0)
-                {
-                    continue;
-                }
-
-                int count;
-                if (!pages.TryGetValue(host, out count))
-                {
-                    count = 0;
-                }
-
-                pages[host] = count + 1;
-            }
-
-            return pages;
-        }
-
-        /// <summary>Reads the host the audit started from.</summary>
-        /// <param name="site">The run to read.</param>
-        /// <returns>The host, or an empty string when the site URL names none.</returns>
-        private static string StartHost(A11ySiteResult site)
-        {
-            Uri start;
-            if (!Uri.TryCreate(site.SiteUrl, UriKind.Absolute, out start!))
-            {
-                return string.Empty;
-            }
-
-            return start.Host;
-        }
-
         /// <summary>Reads the host of a page URL.</summary>
         /// <param name="url">The page URL.</param>
         /// <returns>The host, or an empty string when the URL names none.</returns>
@@ -194,6 +154,32 @@ namespace AnointedAutomation.A11yAudit.Cli
             return delayMs.ToString(CultureInfo.InvariantCulture) + " ms delay between pages";
         }
 
+        /// <summary>Counts the pages of the run per host.</summary>
+        /// <param name="site">The run to read.</param>
+        /// <returns>One count per host that has a page.</returns>
+        private static Dictionary<string, int> PagesPerHost(A11ySiteResult site)
+        {
+            Dictionary<string, int> pages = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < site.Pages.Count; i++)
+            {
+                string host = HostOf(site.Pages[i].Url);
+                if (host.Length == 0)
+                {
+                    continue;
+                }
+
+                int count;
+                if (!pages.TryGetValue(host, out count))
+                {
+                    count = 0;
+                }
+
+                pages[host] = count + 1;
+            }
+
+            return pages;
+        }
+
         /// <summary>Writes a count with its noun in the singular or the plural.</summary>
         /// <param name="count">The count.</param>
         /// <param name="noun">The noun, in the singular.</param>
@@ -201,6 +187,20 @@ namespace AnointedAutomation.A11yAudit.Cli
         private static string Plural(int count, string noun)
         {
             return count.ToString(CultureInfo.InvariantCulture) + " " + noun + (count == 1 ? string.Empty : "s");
+        }
+
+        /// <summary>Reads the host the audit started from.</summary>
+        /// <param name="site">The run to read.</param>
+        /// <returns>The host, or an empty string when the site URL names none.</returns>
+        private static string StartHost(A11ySiteResult site)
+        {
+            Uri start;
+            if (!Uri.TryCreate(site.SiteUrl, UriKind.Absolute, out start!))
+            {
+                return string.Empty;
+            }
+
+            return start.Host;
         }
     }
 }

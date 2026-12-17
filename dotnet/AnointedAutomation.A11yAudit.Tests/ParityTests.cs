@@ -27,26 +27,18 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
         }
 
-        /// <summary>Runs the page rules over one fixture and renders each finding as <c>rule|status|impact</c>.</summary>
-        /// <param name="name">The fixture file name.</param>
-        /// <returns>The sequence the npm kit writes.</returns>
-        private static List<string> Sequence(string name)
+        /// <summary>Reads one shared fixture from the copied fixture folder.</summary>
+        /// <param name="name">The file name.</param>
+        /// <returns>The file text.</returns>
+        private static string Read(string name)
         {
-            IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(
-                Read(name),
-                new PageContext("https://example.com/", false));
-
-            List<string> sequence = new List<string>(findings.Count);
-            for (int i = 0; i < findings.Count; i++)
+            string path = Path.Combine(AppContext.BaseDirectory, "fixtures", name);
+            if (!File.Exists(path))
             {
-                A11yFinding finding = findings[i];
-                sequence.Add(
-                    finding.RuleId + "|"
-                    + (finding.status == A11yStatus.NeedsReview ? "needsReview" : "failed") + "|"
-                    + ((int)finding.impact).ToString(CultureInfo.InvariantCulture));
+                throw new FileNotFoundException("The shared fixture is missing; the test project copies it from the npm package.", path);
             }
 
-            return sequence;
+            return File.ReadAllText(path);
         }
 
         /// <summary>Reads one expected sequence from the JSON array.</summary>
@@ -69,18 +61,26 @@ namespace AnointedAutomation.A11yAudit.Tests
             return sequence;
         }
 
-        /// <summary>Reads one shared fixture from the copied fixture folder.</summary>
-        /// <param name="name">The file name.</param>
-        /// <returns>The file text.</returns>
-        private static string Read(string name)
+        /// <summary>Runs the page rules over one fixture and renders each finding as <c>rule|status|impact</c>.</summary>
+        /// <param name="name">The fixture file name.</param>
+        /// <returns>The sequence the npm kit writes.</returns>
+        private static List<string> Sequence(string name)
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "fixtures", name);
-            if (!File.Exists(path))
+            IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(
+                Read(name),
+                new PageContext("https://example.com/", false));
+
+            List<string> sequence = new List<string>(findings.Count);
+            for (int i = 0; i < findings.Count; i++)
             {
-                throw new FileNotFoundException("The shared fixture is missing; the test project copies it from the npm package.", path);
+                A11yFinding finding = findings[i];
+                sequence.Add(
+                    finding.RuleId + "|"
+                    + (finding.status == A11yStatus.NeedsReview ? "needsReview" : "failed") + "|"
+                    + ((int)finding.impact).ToString(CultureInfo.InvariantCulture));
             }
 
-            return File.ReadAllText(path);
+            return sequence;
         }
     }
 }

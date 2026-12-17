@@ -262,6 +262,22 @@ namespace AnointedAutomation.A11yAudit.Crawl
                     || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
 
+        /// <summary>Reads robots.txt for the site, or the allow-all rule when the site has none.</summary>
+        /// <param name="start">The start URL, whose origin holds robots.txt.</param>
+        /// <param name="cancellationToken">Cancels the read.</param>
+        /// <returns>The site's rules.</returns>
+        private async Task<RobotsText> ReadRobotsAsync(Uri start, CancellationToken cancellationToken)
+        {
+            string robotsUrl = start.GetLeftPart(UriPartial.Authority) + "/robots.txt";
+            GuardedFetchResult robots = await _fetcher.FetchAsync(robotsUrl, cancellationToken).ConfigureAwait(false);
+            if (robots.Failure != null || robots.Body.Length == 0)
+            {
+                return RobotsText.AllowAll;
+            }
+
+            return RobotsText.Parse(robots.Body);
+        }
+
         /// <summary>Reads the pages a sitemap names, in the order it names them.</summary>
         /// <param name="start">The start URL, whose origin holds the sitemap.</param>
         /// <param name="cancellationToken">Cancels the read.</param>
@@ -315,22 +331,6 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
             return pages;
         }
-
-        /// <summary>Reads robots.txt for the site, or the allow-all rule when the site has none.</summary>
-        /// <param name="start">The start URL, whose origin holds robots.txt.</param>
-        /// <param name="cancellationToken">Cancels the read.</param>
-        /// <returns>The site's rules.</returns>
-        private async Task<RobotsText> ReadRobotsAsync(Uri start, CancellationToken cancellationToken)
-        {
-            string robotsUrl = start.GetLeftPart(UriPartial.Authority) + "/robots.txt";
-            GuardedFetchResult robots = await _fetcher.FetchAsync(robotsUrl, cancellationToken).ConfigureAwait(false);
-            if (robots.Failure != null || robots.Body.Length == 0)
-            {
-                return RobotsText.AllowAll;
-            }
-
-            return RobotsText.Parse(robots.Body);
-        }
     }
 
     /// <summary>
@@ -350,6 +350,36 @@ namespace AnointedAutomation.A11yAudit.Crawl
         private RobotsText(List<KeyValuePair<bool, string>> rules)
         {
             _rules = rules;
+        }
+
+        /// <summary>Tells whether the crawler may read a path.</summary>
+        /// <param name="pathAndQuery">The path and query of the URL, for example <c>/about?x=1</c>.</param>
+        /// <returns>True when no rule, or a longer Allow rule, covers the path.</returns>
+        internal bool IsAllowed(string pathAndQuery)
+        {
+            int bestLength = -1;
+            bool allowed = true;
+            for (int i = 0; i < _rules.Count; i++)
+            {
+                KeyValuePair<bool, string> rule = _rules[i];
+                if (rule.Value.Length == 0)
+                {
+                    continue;
+                }
+
+                if (!pathAndQuery.StartsWith(rule.Value, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (rule.Value.Length > bestLength)
+                {
+                    bestLength = rule.Value.Length;
+                    allowed = rule.Key;
+                }
+            }
+
+            return allowed;
         }
 
         /// <summary>Parses robots.txt.</summary>
@@ -420,36 +450,6 @@ namespace AnointedAutomation.A11yAudit.Crawl
             }
 
             return new RobotsText(rules);
-        }
-
-        /// <summary>Tells whether the crawler may read a path.</summary>
-        /// <param name="pathAndQuery">The path and query of the URL, for example <c>/about?x=1</c>.</param>
-        /// <returns>True when no rule, or a longer Allow rule, covers the path.</returns>
-        internal bool IsAllowed(string pathAndQuery)
-        {
-            int bestLength = -1;
-            bool allowed = true;
-            for (int i = 0; i < _rules.Count; i++)
-            {
-                KeyValuePair<bool, string> rule = _rules[i];
-                if (rule.Value.Length == 0)
-                {
-                    continue;
-                }
-
-                if (!pathAndQuery.StartsWith(rule.Value, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (rule.Value.Length > bestLength)
-                {
-                    bestLength = rule.Value.Length;
-                    allowed = rule.Key;
-                }
-            }
-
-            return allowed;
         }
     }
 }

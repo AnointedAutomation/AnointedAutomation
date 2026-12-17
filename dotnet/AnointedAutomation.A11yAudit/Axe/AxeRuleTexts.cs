@@ -11,24 +11,6 @@ namespace AnointedAutomation.A11yAudit.Axe
     /// </summary>
     internal static class AxeRuleTexts
     {
-        /// <summary>The rule text and default impact of one known axe id.</summary>
-        private sealed class Entry
-        {
-            /// <summary>Creates an entry.</summary>
-            /// <param name="help">Our plain-language explanation and fix.</param>
-            /// <param name="impact">The impact to use when axe gives none.</param>
-            internal Entry(string help, A11yImpact impact)
-            {
-                Help = help;
-                Impact = impact;
-            }
-
-            /// <summary>Our plain-language explanation and fix.</summary>
-            internal string Help { get; }
-
-            /// <summary>The impact to use when axe gives none.</summary>
-            internal A11yImpact Impact { get; }
-        }
 
         /// <summary>The known axe ids, each with our text and the impact axe usually gives it.</summary>
         private static readonly Dictionary<string, Entry> Rows = new Dictionary<string, Entry>(System.StringComparer.Ordinal)
@@ -79,6 +61,24 @@ namespace AnointedAutomation.A11yAudit.Axe
 
             impact = A11yImpact.None;
             return false;
+        }
+        /// <summary>The rule text and default impact of one known axe id.</summary>
+        private sealed class Entry
+        {
+            /// <summary>Creates an entry.</summary>
+            /// <param name="help">Our plain-language explanation and fix.</param>
+            /// <param name="impact">The impact to use when axe gives none.</param>
+            internal Entry(string help, A11yImpact impact)
+            {
+                Help = help;
+                Impact = impact;
+            }
+
+            /// <summary>Our plain-language explanation and fix.</summary>
+            internal string Help { get; }
+
+            /// <summary>The impact to use when axe gives none.</summary>
+            internal A11yImpact Impact { get; }
         }
     }
 }

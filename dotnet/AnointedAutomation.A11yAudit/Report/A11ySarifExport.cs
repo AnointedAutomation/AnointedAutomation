@@ -79,34 +79,43 @@ namespace AnointedAutomation.A11yAudit.Report
             }
         }
 
-        /// <summary>Writes one SARIF rule, with its criterion, level and help page when the kit knows it.</summary>
-        /// <param name="json">The writer.</param>
-        /// <param name="ruleId">The rule id.</param>
-        /// <param name="rule">The rule, or null for an imported axe rule.</param>
-        private static void WriteRule(Utf8JsonWriter json, string ruleId, A11yRule? rule)
+        /// <summary>Maps a finding to a SARIF level.</summary>
+        /// <param name="finding">The finding.</param>
+        /// <returns>error, warning or note.</returns>
+        private static string Level(A11yFinding finding)
         {
-            json.WriteStartObject();
-            json.WriteString("id", ruleId);
-            json.WriteStartObject("shortDescription");
-            json.WriteString("text", rule == null ? "Imported axe-core rule " + ruleId : rule.Help);
-            json.WriteEndObject();
-            if (rule != null)
+            if (finding.status == A11yStatus.NeedsReview)
             {
-                json.WriteStartObject("help");
-                json.WriteString("text", rule.Help);
-                json.WriteEndObject();
-                json.WriteString("helpUri", rule.HelpUrl);
-                json.WriteStartObject("properties");
-                json.WriteString("wcagLevel", rule.level.ToString());
-                json.WriteStartArray("wcagCriteria");
-                for (int i = 0; i < rule.Criteria.Count; i++)
-                {
-                    json.WriteStringValue(rule.Criteria[i]);
-                }
-                json.WriteEndArray();
-                json.WriteEndObject();
+                return "note";
             }
-            json.WriteEndObject();
+
+            switch (finding.impact)
+            {
+                case A11yImpact.Critical:
+                case A11yImpact.Serious:
+                    return "error";
+                case A11yImpact.Moderate:
+                    return "warning";
+                default:
+                    return "note";
+            }
+        }
+
+        /// <summary>Finds a rule of the kit by id, or null for an imported axe rule.</summary>
+        /// <param name="ruleId">The rule id.</param>
+        /// <returns>The rule, or null.</returns>
+        private static A11yRule? TryFindRule(string ruleId)
+        {
+            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
+            for (int i = 0; i < rules.Count; i++)
+            {
+                if (string.Equals(rules[i].Id, ruleId, StringComparison.Ordinal))
+                {
+                    return rules[i];
+                }
+            }
+
+            return null;
         }
 
         /// <summary>Writes one SARIF result for a finding.</summary>
@@ -145,43 +154,34 @@ namespace AnointedAutomation.A11yAudit.Report
             json.WriteEndObject();
         }
 
-        /// <summary>Maps a finding to a SARIF level.</summary>
-        /// <param name="finding">The finding.</param>
-        /// <returns>error, warning or note.</returns>
-        private static string Level(A11yFinding finding)
-        {
-            if (finding.status == A11yStatus.NeedsReview)
-            {
-                return "note";
-            }
-
-            switch (finding.impact)
-            {
-                case A11yImpact.Critical:
-                case A11yImpact.Serious:
-                    return "error";
-                case A11yImpact.Moderate:
-                    return "warning";
-                default:
-                    return "note";
-            }
-        }
-
-        /// <summary>Finds a rule of the kit by id, or null for an imported axe rule.</summary>
+        /// <summary>Writes one SARIF rule, with its criterion, level and help page when the kit knows it.</summary>
+        /// <param name="json">The writer.</param>
         /// <param name="ruleId">The rule id.</param>
-        /// <returns>The rule, or null.</returns>
-        private static A11yRule? TryFindRule(string ruleId)
+        /// <param name="rule">The rule, or null for an imported axe rule.</param>
+        private static void WriteRule(Utf8JsonWriter json, string ruleId, A11yRule? rule)
         {
-            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
-            for (int i = 0; i < rules.Count; i++)
+            json.WriteStartObject();
+            json.WriteString("id", ruleId);
+            json.WriteStartObject("shortDescription");
+            json.WriteString("text", rule == null ? "Imported axe-core rule " + ruleId : rule.Help);
+            json.WriteEndObject();
+            if (rule != null)
             {
-                if (string.Equals(rules[i].Id, ruleId, StringComparison.Ordinal))
+                json.WriteStartObject("help");
+                json.WriteString("text", rule.Help);
+                json.WriteEndObject();
+                json.WriteString("helpUri", rule.HelpUrl);
+                json.WriteStartObject("properties");
+                json.WriteString("wcagLevel", rule.level.ToString());
+                json.WriteStartArray("wcagCriteria");
+                for (int i = 0; i < rule.Criteria.Count; i++)
                 {
-                    return rules[i];
+                    json.WriteStringValue(rule.Criteria[i]);
                 }
+                json.WriteEndArray();
+                json.WriteEndObject();
             }
-
-            return null;
+            json.WriteEndObject();
         }
     }
 }

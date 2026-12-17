@@ -376,11 +376,11 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal sealed class TargetSizeRule : PageRuleBase
     {
-        /// <summary>The smallest target WCAG accepts, in CSS pixels.</summary>
-        private const int SmallestTarget = 24;
 
         /// <summary>How many links side by side make a row of links a person must hit.</summary>
         private const int AdjacentLinkCount = 3;
+        /// <summary>The smallest target WCAG accepts, in CSS pixels.</summary>
+        private const int SmallestTarget = 24;
 
         /// <summary>Creates the rule.</summary>
         internal TargetSizeRule()
@@ -467,40 +467,6 @@ namespace AnointedAutomation.A11yAudit.Rules
             return findings;
         }
 
-        /// <summary>Tells whether an element is a target a person must hit.</summary>
-        /// <param name="element">The element to read.</param>
-        /// <returns>True for a link, a button, a form control, a summary and the button and link roles.</returns>
-        private static bool IsTarget(HtmlElement element)
-        {
-            string tag = element.TagName;
-            if (string.Equals(tag, "a", StringComparison.Ordinal) || string.Equals(tag, "area", StringComparison.Ordinal))
-            {
-                if (element.HasAttribute("href"))
-                {
-                    return true;
-                }
-            }
-
-            if (string.Equals(tag, "button", StringComparison.Ordinal)
-                || string.Equals(tag, "select", StringComparison.Ordinal)
-                || string.Equals(tag, "textarea", StringComparison.Ordinal)
-                || string.Equals(tag, "summary", StringComparison.Ordinal))
-            {
-                return true;
-            }
-
-            if (string.Equals(tag, "input", StringComparison.Ordinal))
-            {
-                string? type = element.GetAttribute("type");
-                return type == null || !string.Equals(type.Trim(), "hidden", StringComparison.OrdinalIgnoreCase);
-            }
-
-            string? role = element.GetAttribute("role");
-            return role != null
-                && (string.Equals(role.Trim(), "button", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(role.Trim(), "link", StringComparison.OrdinalIgnoreCase));
-        }
-
         /// <summary>Tells whether a link is one of three or more links side by side in a list.</summary>
         /// <param name="element">The link to test.</param>
         /// <returns>True when the parent holds at least three links.</returns>
@@ -538,6 +504,40 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
 
             return links >= AdjacentLinkCount;
+        }
+
+        /// <summary>Tells whether an element is a target a person must hit.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>True for a link, a button, a form control, a summary and the button and link roles.</returns>
+        private static bool IsTarget(HtmlElement element)
+        {
+            string tag = element.TagName;
+            if (string.Equals(tag, "a", StringComparison.Ordinal) || string.Equals(tag, "area", StringComparison.Ordinal))
+            {
+                if (element.HasAttribute("href"))
+                {
+                    return true;
+                }
+            }
+
+            if (string.Equals(tag, "button", StringComparison.Ordinal)
+                || string.Equals(tag, "select", StringComparison.Ordinal)
+                || string.Equals(tag, "textarea", StringComparison.Ordinal)
+                || string.Equals(tag, "summary", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (string.Equals(tag, "input", StringComparison.Ordinal))
+            {
+                string? type = element.GetAttribute("type");
+                return type == null || !string.Equals(type.Trim(), "hidden", StringComparison.OrdinalIgnoreCase);
+            }
+
+            string? role = element.GetAttribute("role");
+            return role != null
+                && (string.Equals(role.Trim(), "button", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(role.Trim(), "link", StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -598,16 +598,6 @@ namespace AnointedAutomation.A11yAudit.Rules
             return findings;
         }
 
-        /// <summary>Tells whether an element is a form field.</summary>
-        /// <param name="element">The element to read.</param>
-        /// <returns>True for an input, a select and a textarea.</returns>
-        private static bool IsField(HtmlElement element)
-        {
-            return string.Equals(element.TagName, "input", StringComparison.Ordinal)
-                || string.Equals(element.TagName, "select", StringComparison.Ordinal)
-                || string.Equals(element.TagName, "textarea", StringComparison.Ordinal);
-        }
-
         /// <summary>Reads the autocomplete token or the accessible name a field repeats.</summary>
         /// <param name="document">The page, for a label lookup.</param>
         /// <param name="element">The field to read.</param>
@@ -621,6 +611,16 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
 
             return AccessibleName.Compute(document, element).Name.ToLowerInvariant();
+        }
+
+        /// <summary>Tells whether an element is a form field.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>True for an input, a select and a textarea.</returns>
+        private static bool IsField(HtmlElement element)
+        {
+            return string.Equals(element.TagName, "input", StringComparison.Ordinal)
+                || string.Equals(element.TagName, "select", StringComparison.Ordinal)
+                || string.Equals(element.TagName, "textarea", StringComparison.Ordinal);
         }
     }
 
@@ -702,6 +702,16 @@ namespace AnointedAutomation.A11yAudit.Rules
             return findings;
         }
 
+        /// <summary>Tells whether a paste handler stops the paste.</summary>
+        /// <param name="onPaste">The onpaste attribute value.</param>
+        /// <returns>True when the handler returns false or calls preventDefault.</returns>
+        private static bool BlocksPaste(string onPaste)
+        {
+            string lowered = onPaste.ToLowerInvariant();
+            return lowered.Contains("return false", StringComparison.Ordinal)
+                || lowered.Contains("preventdefault", StringComparison.Ordinal);
+        }
+
         /// <summary>Tells whether a field calls itself a one-time code field.</summary>
         /// <param name="input">The field to read.</param>
         /// <returns>True when its autocomplete token is <c>one-time-code</c>.</returns>
@@ -723,16 +733,6 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
 
             return false;
-        }
-
-        /// <summary>Tells whether a paste handler stops the paste.</summary>
-        /// <param name="onPaste">The onpaste attribute value.</param>
-        /// <returns>True when the handler returns false or calls preventDefault.</returns>
-        private static bool BlocksPaste(string onPaste)
-        {
-            string lowered = onPaste.ToLowerInvariant();
-            return lowered.Contains("return false", StringComparison.Ordinal)
-                || lowered.Contains("preventdefault", StringComparison.Ordinal);
         }
     }
 

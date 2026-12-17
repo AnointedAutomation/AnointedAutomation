@@ -42,12 +42,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 
         private sealed class ThrowingBanStore : IBanStore
         {
-            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
+
+            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
             {
                 throw new InvalidOperationException("store down");
             }
-
-            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
+            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
             {
                 throw new InvalidOperationException("store down");
             }
@@ -437,16 +437,16 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             public int BanCalls;
             public List<string> Banned { get; } = new List<string>();
 
-            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
-            {
-                return Task.FromResult<BanRecord?>(null);
-            }
-
             public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
             {
                 BanCalls++;
                 Banned.Add(ip);
                 return Task.CompletedTask;
+            }
+
+            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
+            {
+                return Task.FromResult<BanRecord?>(null);
             }
 
             public Task UnbanAsync(string ip, CancellationToken cancellationToken)
@@ -504,14 +504,14 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 
         private sealed class ThrowingWriteStore : IBanStore
         {
-            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
-            {
-                return Task.FromResult<BanRecord?>(null);
-            }
 
             public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
             {
                 throw new InvalidOperationException("write failed");
+            }
+            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
+            {
+                return Task.FromResult<BanRecord?>(null);
             }
 
             public Task UnbanAsync(string ip, CancellationToken cancellationToken)

@@ -14,20 +14,20 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public static class A11yReportRenderer
     {
-        /// <summary>The title of the report in every format.</summary>
-        internal const string Title = "Accessibility report";
-
-        /// <summary>The footer line of the HTML report.</summary>
-        internal const string Footer = "Report made by Anointed Automation. Jesus is King.";
 
         /// <summary>The label before a finding's technical line.</summary>
         internal const string DeveloperLabel = "For your developer: ";
 
-        /// <summary>The label before the person a finding affects.</summary>
-        internal const string WhoLabel = "Who it affects: ";
+        /// <summary>The footer line of the HTML report.</summary>
+        internal const string Footer = "Report made by Anointed Automation. Jesus is King.";
 
         /// <summary>The label before a finding's fix steps.</summary>
         internal const string HowToFixLabel = "How to fix: ";
+        /// <summary>The title of the report in every format.</summary>
+        internal const string Title = "Accessibility report";
+
+        /// <summary>The label before the person a finding affects.</summary>
+        internal const string WhoLabel = "Who it affects: ";
 
         /// <summary>Renders the report as a self-contained, accessible HTML document.</summary>
         /// <param name="report">The report to render. Not null.</param>
@@ -352,14 +352,6 @@ namespace AnointedAutomation.A11yAudit
             return line.ToString();
         }
 
-        /// <summary>Writes a count of places in words a person reads.</summary>
-        /// <param name="places">The count.</param>
-        /// <returns><c>1 place</c> or <c>3 places</c>.</returns>
-        private static string Places(int places)
-        {
-            return places == 1 ? "1 place" : places + " places";
-        }
-
         /// <summary>Writes the injected date in the ISO form, so no culture changes the report.</summary>
         /// <param name="report">The report.</param>
         /// <returns>The date, for example <c>2026-12-10</c>.</returns>
@@ -410,6 +402,14 @@ namespace AnointedAutomation.A11yAudit
         {
             builder.Append(text);
             builder.Append('\n');
+        }
+
+        /// <summary>Writes a count of places in words a person reads.</summary>
+        /// <param name="places">The count.</param>
+        /// <returns><c>1 place</c> or <c>3 places</c>.</returns>
+        private static string Places(int places)
+        {
+            return places == 1 ? "1 place" : places + " places";
         }
     }
 }

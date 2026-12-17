@@ -20,25 +20,47 @@ namespace AnointedAutomation.A11yAudit.Tests
         /// <summary>The URL the single-result fixture was run on.</summary>
         private const string SiteUrl = "https://example.com/";
 
-        /// <summary>Proves a violation becomes a Failed finding that names its rule, criterion, level and source.</summary>
+        /// <summary>
+        /// Proves an axe finding that duplicates a native finding on the same element becomes one finding with source
+        /// Both, so the report lists the problem once and says both checks found it.
+        /// </summary>
         [Fact]
-        public void Parse_SingleResult_ViolationBecomesFailed()
+        public void Merge_DuplicateOfNative_SingleFindingSourceBoth()
         {
-            AxePageResults page = Single(Parse("single.json"));
+            A11ySiteResult merged = MergeDuplicate();
 
-            A11yFinding finding = Assert.Single(page.Findings, entry => string.Equals(entry.RuleId, "axe/color-contrast", StringComparison.Ordinal));
-            Assert.Equal(A11yStatus.Failed, finding.status);
-            Assert.Equal(A11yImpact.Serious, finding.impact);
-            Assert.Equal(A11ySource.Axe, finding.source);
-            Assert.Equal(SiteUrl, finding.PageUrl);
-            Assert.Equal("main > p.muted", finding.Path);
-            Assert.Equal(1, finding.line);
-            Assert.Equal(1, finding.column);
-            Assert.Equal("Fix any of the following:", finding.Message);
+            A11yFinding finding = Assert.Single(
+                merged.Pages[0].Findings,
+                entry => string.Equals(entry.RuleId, "img-alt", StringComparison.Ordinal));
+            Assert.Equal(A11ySource.Both, finding.source);
+            Assert.DoesNotContain(merged.Pages[0].Findings, entry => string.Equals(entry.RuleId, "axe/image-alt", StringComparison.Ordinal));
+        }
 
-            A11yRule rule = Assert.Single(page.ImportedRules, entry => string.Equals(entry.Id, "axe/color-contrast", StringComparison.Ordinal));
-            Assert.Equal(new[] { "1.4.3" }, rule.Criteria);
-            Assert.Equal(A11yLevel.AA, rule.level);
+        /// <summary>Proves two merges of the same files give the same order, so a report and a gate see the same run twice.</summary>
+        [Fact]
+        public void Merge_TwoRuns_IdenticalOrder()
+        {
+            A11ySiteResult site = Site(SiteUrl, Array.Empty<A11yFinding>());
+            IReadOnlyList<AxePageResults> imports = Parse("array.json");
+
+            IReadOnlyList<string> first = Sequence(AxeResultsImporter.Merge(site, imports));
+            IReadOnlyList<string> second = Sequence(AxeResultsImporter.Merge(site, imports));
+
+            Assert.Equal(new[] { "axe/image-alt|main > img|Axe", "axe/resize-text|main > p|Axe" }, first);
+            Assert.Equal(first, second);
+        }
+
+        /// <summary>Proves an axe result for a page the crawl did not read is added as a new page, so its problems still appear.</summary>
+        [Fact]
+        public void Merge_UnknownPage_AddedAsNewPage()
+        {
+            A11ySiteResult site = Site("https://example.com/", Array.Empty<A11yFinding>());
+
+            A11ySiteResult merged = AxeResultsImporter.Merge(site, Parse("array.json"));
+
+            Assert.Equal(2, merged.pagesAudited);
+            Assert.Equal("https://example.com/about", merged.Pages[1].Url);
+            Assert.Single(merged.Pages[1].Findings, entry => string.Equals(entry.RuleId, "axe/resize-text", StringComparison.Ordinal));
         }
 
         /// <summary>Proves an array of results gives one page result per page, in file order, so two runs read the same sequence.</summary>
@@ -50,32 +72,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal(2, pages.Count);
             Assert.Equal(SiteUrl, pages[0].Url);
             Assert.Equal("https://example.com/about", pages[1].Url);
-        }
-
-        /// <summary>Proves an incomplete item becomes a NeedsReview finding, so a check axe could not decide asks a person.</summary>
-        [Fact]
-        public void Parse_Incomplete_BecomesNeedsReview()
-        {
-            AxePageResults page = Single(Parse("single.json"));
-
-            A11yFinding finding = Assert.Single(
-                page.Findings,
-                entry => string.Equals(entry.RuleId, "axe/scrollable-region-focusable", StringComparison.Ordinal));
-            Assert.Equal(A11yStatus.NeedsReview, finding.status);
-            Assert.Equal(A11yImpact.Serious, finding.impact);
-        }
-
-        /// <summary>Proves the wcag1410 tag maps to criterion 1.4.10, so a four-digit tag is not read as 1.4.1.</summary>
-        [Fact]
-        public void Parse_Wcag1410Tag_MapsTo1_4_10()
-        {
-            IReadOnlyList<AxePageResults> pages = Parse("array.json");
-
-            A11yRule rule = Assert.Single(
-                pages[1].ImportedRules,
-                entry => string.Equals(entry.Id, "axe/resize-text", StringComparison.Ordinal));
-            Assert.Equal(new[] { "1.4.10" }, rule.Criteria);
-            Assert.Equal(A11yLevel.AA, rule.level);
         }
 
         /// <summary>Proves a best-practice result with no WCAG tag is kept, with no criterion and no conformance level.</summary>
@@ -92,31 +88,17 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal(A11yLevel.None, rule.level);
         }
 
-        /// <summary>
-        /// Proves an unknown axe id with no impact becomes a Minor finding whose message says axe gave no impact, so the
-        /// report never invents a severity or hides that axe did not name one.
-        /// </summary>
+        /// <summary>Proves an incomplete item becomes a NeedsReview finding, so a check axe could not decide asks a person.</summary>
         [Fact]
-        public void Parse_NullImpactUnknownId_MinorWithNote()
+        public void Parse_Incomplete_BecomesNeedsReview()
         {
-            AxePageResults page = Single(Parse("best-practice.json"));
+            AxePageResults page = Single(Parse("single.json"));
 
-            A11yFinding finding = Assert.Single(page.Findings);
-            Assert.Equal(A11yImpact.Minor, finding.impact);
-            Assert.EndsWith(" (axe gave no impact)", finding.Message, StringComparison.Ordinal);
-        }
-
-        /// <summary>Proves malformed JSON fails with the file name, the line and the byte, instead of reading as no findings.</summary>
-        [Fact]
-        public void Parse_Malformed_ThrowsWithLineAndByte()
-        {
-            string path = Fixture("malformed.json");
-
-            AxeImportException exception = Assert.Throws<AxeImportException>(() => AxeResultsImporter.Parse(File.ReadAllText(path), path));
-
-            Assert.Contains("malformed.json", exception.Message);
-            Assert.Contains("line ", exception.Message);
-            Assert.Contains("byte ", exception.Message);
+            A11yFinding finding = Assert.Single(
+                page.Findings,
+                entry => string.Equals(entry.RuleId, "axe/scrollable-region-focusable", StringComparison.Ordinal));
+            Assert.Equal(A11yStatus.NeedsReview, finding.status);
+            Assert.Equal(A11yImpact.Serious, finding.impact);
         }
 
         /// <summary>Proves malformed JSON reaches the log at Warning, with the exception, before the import rethrows it.</summary>
@@ -149,47 +131,80 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Contains("JsonReaderException", warning.ExceptionType, StringComparison.Ordinal);
         }
 
+        /// <summary>Proves malformed JSON fails with the file name, the line and the byte, instead of reading as no findings.</summary>
+        [Fact]
+        public void Parse_Malformed_ThrowsWithLineAndByte()
+        {
+            string path = Fixture("malformed.json");
+
+            AxeImportException exception = Assert.Throws<AxeImportException>(() => AxeResultsImporter.Parse(File.ReadAllText(path), path));
+
+            Assert.Contains("malformed.json", exception.Message);
+            Assert.Contains("line ", exception.Message);
+            Assert.Contains("byte ", exception.Message);
+        }
+
         /// <summary>
-        /// Proves an axe finding that duplicates a native finding on the same element becomes one finding with source
-        /// Both, so the report lists the problem once and says both checks found it.
+        /// Proves an unknown axe id with no impact becomes a Minor finding whose message says axe gave no impact, so the
+        /// report never invents a severity or hides that axe did not name one.
         /// </summary>
         [Fact]
-        public void Merge_DuplicateOfNative_SingleFindingSourceBoth()
+        public void Parse_NullImpactUnknownId_MinorWithNote()
         {
-            A11ySiteResult merged = MergeDuplicate();
+            AxePageResults page = Single(Parse("best-practice.json"));
 
-            A11yFinding finding = Assert.Single(
-                merged.Pages[0].Findings,
-                entry => string.Equals(entry.RuleId, "img-alt", StringComparison.Ordinal));
-            Assert.Equal(A11ySource.Both, finding.source);
-            Assert.DoesNotContain(merged.Pages[0].Findings, entry => string.Equals(entry.RuleId, "axe/image-alt", StringComparison.Ordinal));
+            A11yFinding finding = Assert.Single(page.Findings);
+            Assert.Equal(A11yImpact.Minor, finding.impact);
+            Assert.EndsWith(" (axe gave no impact)", finding.Message, StringComparison.Ordinal);
         }
 
-        /// <summary>Proves an axe result for a page the crawl did not read is added as a new page, so its problems still appear.</summary>
+        /// <summary>Proves a violation becomes a Failed finding that names its rule, criterion, level and source.</summary>
         [Fact]
-        public void Merge_UnknownPage_AddedAsNewPage()
+        public void Parse_SingleResult_ViolationBecomesFailed()
         {
-            A11ySiteResult site = Site("https://example.com/", Array.Empty<A11yFinding>());
+            AxePageResults page = Single(Parse("single.json"));
 
-            A11ySiteResult merged = AxeResultsImporter.Merge(site, Parse("array.json"));
+            A11yFinding finding = Assert.Single(page.Findings, entry => string.Equals(entry.RuleId, "axe/color-contrast", StringComparison.Ordinal));
+            Assert.Equal(A11yStatus.Failed, finding.status);
+            Assert.Equal(A11yImpact.Serious, finding.impact);
+            Assert.Equal(A11ySource.Axe, finding.source);
+            Assert.Equal(SiteUrl, finding.PageUrl);
+            Assert.Equal("main > p.muted", finding.Path);
+            Assert.Equal(1, finding.line);
+            Assert.Equal(1, finding.column);
+            Assert.Equal("Fix any of the following:", finding.Message);
 
-            Assert.Equal(2, merged.pagesAudited);
-            Assert.Equal("https://example.com/about", merged.Pages[1].Url);
-            Assert.Single(merged.Pages[1].Findings, entry => string.Equals(entry.RuleId, "axe/resize-text", StringComparison.Ordinal));
+            A11yRule rule = Assert.Single(page.ImportedRules, entry => string.Equals(entry.Id, "axe/color-contrast", StringComparison.Ordinal));
+            Assert.Equal(new[] { "1.4.3" }, rule.Criteria);
+            Assert.Equal(A11yLevel.AA, rule.level);
         }
 
-        /// <summary>Proves two merges of the same files give the same order, so a report and a gate see the same run twice.</summary>
+        /// <summary>Proves the wcag1410 tag maps to criterion 1.4.10, so a four-digit tag is not read as 1.4.1.</summary>
         [Fact]
-        public void Merge_TwoRuns_IdenticalOrder()
+        public void Parse_Wcag1410Tag_MapsTo1_4_10()
         {
-            A11ySiteResult site = Site(SiteUrl, Array.Empty<A11yFinding>());
-            IReadOnlyList<AxePageResults> imports = Parse("array.json");
+            IReadOnlyList<AxePageResults> pages = Parse("array.json");
 
-            IReadOnlyList<string> first = Sequence(AxeResultsImporter.Merge(site, imports));
-            IReadOnlyList<string> second = Sequence(AxeResultsImporter.Merge(site, imports));
+            A11yRule rule = Assert.Single(
+                pages[1].ImportedRules,
+                entry => string.Equals(entry.Id, "axe/resize-text", StringComparison.Ordinal));
+            Assert.Equal(new[] { "1.4.10" }, rule.Criteria);
+            Assert.Equal(A11yLevel.AA, rule.level);
+        }
 
-            Assert.Equal(new[] { "axe/image-alt|main > img|Axe", "axe/resize-text|main > p|Axe" }, first);
-            Assert.Equal(first, second);
+        /// <summary>Finds one axe fixture in the test output.</summary>
+        /// <param name="name">The fixture file name.</param>
+        /// <returns>The path.</returns>
+        /// <exception cref="InvalidOperationException">The build did not copy the fixture.</exception>
+        private static string Fixture(string name)
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "fixtures", "axe", name);
+            if (!File.Exists(path))
+            {
+                throw new InvalidOperationException("The axe fixture was not copied to the test output: " + path);
+            }
+
+            return path;
         }
 
         /// <summary>Merges the duplicate fixture into its page.</summary>
@@ -203,17 +218,13 @@ namespace AnointedAutomation.A11yAudit.Tests
             return AxeResultsImporter.Merge(site, Parse("duplicate-with-native.json"));
         }
 
-        /// <summary>Builds a site result with one page and no site findings.</summary>
-        /// <param name="url">The page URL.</param>
-        /// <param name="findings">The page findings.</param>
-        /// <returns>The site result.</returns>
-        private static A11ySiteResult Site(string url, IReadOnlyList<A11yFinding> findings)
+        /// <summary>Parses one fixture.</summary>
+        /// <param name="name">The fixture file name.</param>
+        /// <returns>The page results.</returns>
+        private static IReadOnlyList<AxePageResults> Parse(string name)
         {
-            IReadOnlyList<A11yPageResult> pages = new A11yPageResult[]
-            {
-                new A11yPageResult(url, url, 200, "text/html", 0, false, null, findings)
-            };
-            return new A11ySiteResult(url, pages, Array.Empty<A11yFinding>(), 0, 0);
+            string path = Fixture(name);
+            return AxeResultsImporter.Parse(File.ReadAllText(path), path);
         }
 
         /// <summary>Writes the rule, path and source of every finding of every page, so two merges can be compared.</summary>
@@ -234,15 +245,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             return sequence.AsReadOnly();
         }
 
-        /// <summary>Parses one fixture.</summary>
-        /// <param name="name">The fixture file name.</param>
-        /// <returns>The page results.</returns>
-        private static IReadOnlyList<AxePageResults> Parse(string name)
-        {
-            string path = Fixture(name);
-            return AxeResultsImporter.Parse(File.ReadAllText(path), path);
-        }
-
         /// <summary>Asserts that one fixture holds one page and returns it.</summary>
         /// <param name="pages">The page results.</param>
         /// <returns>The one page.</returns>
@@ -251,19 +253,17 @@ namespace AnointedAutomation.A11yAudit.Tests
             return Assert.Single(pages);
         }
 
-        /// <summary>Finds one axe fixture in the test output.</summary>
-        /// <param name="name">The fixture file name.</param>
-        /// <returns>The path.</returns>
-        /// <exception cref="InvalidOperationException">The build did not copy the fixture.</exception>
-        private static string Fixture(string name)
+        /// <summary>Builds a site result with one page and no site findings.</summary>
+        /// <param name="url">The page URL.</param>
+        /// <param name="findings">The page findings.</param>
+        /// <returns>The site result.</returns>
+        private static A11ySiteResult Site(string url, IReadOnlyList<A11yFinding> findings)
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "fixtures", "axe", name);
-            if (!File.Exists(path))
+            IReadOnlyList<A11yPageResult> pages = new A11yPageResult[]
             {
-                throw new InvalidOperationException("The axe fixture was not copied to the test output: " + path);
-            }
-
-            return path;
+                new A11yPageResult(url, url, 200, "text/html", 0, false, null, findings)
+            };
+            return new A11ySiteResult(url, pages, Array.Empty<A11yFinding>(), 0, 0);
         }
     }
 }

@@ -19,26 +19,26 @@ namespace AnointedAutomation.A11yAudit.Tests
     /// </summary>
     public class FixtureTests
     {
-        /// <summary>The base URL every fixture page sits under; the page name is the path.</summary>
-        private const string PageBaseUrl = "https://example.org/";
-
-        /// <summary>The pass page of one rule.</summary>
-        private const string PassFile = "pass.html";
-
-        /// <summary>The fail page of one rule.</summary>
-        private const string FailFile = "fail.html";
-
-        /// <summary>The golden page result of the fail page of one rule.</summary>
-        private const string FailExpectedFile = "fail.expected.json";
-
-        /// <summary>The marker before the coverage table in a package README.</summary>
-        private const string CoverageStart = "<!-- coverage:start -->";
 
         /// <summary>The marker after the coverage table in a package README.</summary>
         private const string CoverageEnd = "<!-- coverage:end -->";
 
+        /// <summary>The marker before the coverage table in a package README.</summary>
+        private const string CoverageStart = "<!-- coverage:start -->";
+
+        /// <summary>The golden page result of the fail page of one rule.</summary>
+        private const string FailExpectedFile = "fail.expected.json";
+
+        /// <summary>The fail page of one rule.</summary>
+        private const string FailFile = "fail.html";
+        /// <summary>The base URL every fixture page sits under; the page name is the path.</summary>
+        private const string PageBaseUrl = "https://example.org/";
+
         /// <summary>The most pages a whole-page fixture set may have, as the issue fixed it.</summary>
         private const int PageCount = 10;
+
+        /// <summary>The pass page of one rule.</summary>
+        private const string PassFile = "pass.html";
 
         /// <summary>
         /// The first page of the small site a site rule is evaluated on. It offers a help link, so the site rule has a
@@ -46,137 +46,52 @@ namespace AnointedAutomation.A11yAudit.Tests
         /// </summary>
         private const string SiteMatePage = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Home</title>\n</head>\n<body>\n<main>\n<h1>Home</h1>\n<a href=\"/help\">Help</a>\n</main>\n</body>\n</html>\n";
 
-        /// <summary>Lists the whole-page fixture names, so one test case runs per page.</summary>
-        /// <returns>One object array per page name.</returns>
-        public static IEnumerable<object[]> PageNames()
-        {
-            string[] names = PageNameArray();
-            List<object[]> rows = new List<object[]>(names.Length);
-            for (int i = 0; i < names.Length; i++)
-            {
-                rows.Add(new object[] { names[i] });
-            }
-
-            return rows;
-        }
-
         /// <summary>
-        /// Proves the registry and the fixture folders name the same rules, and that every rule folder has its pass page,
-        /// fail page and golden result, so a rule cannot land without the pages that prove it.
+        /// Proves the coverage table lists every WCAG 2.2 A and AA success criterion, in order and with no duplicate:
+        /// the list below is the W3C quick reference with 4.1.1 left out because WCAG 2.2 removed it.
         /// </summary>
         [Fact]
-        public void EveryRegisteredRule_HasPassAndFailFixtures()
+        public void Coverage_ListsEveryWcag22AandAACriterion()
         {
-            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
-            string[] ids = new string[rules.Count];
-            for (int i = 0; i < rules.Count; i++)
+            IReadOnlyList<WcagCoverageRow> table = WcagCoverage.Rows;
+            string[] expected = new string[table.Count];
+            for (int i = 0; i < table.Count; i++)
             {
-                ids[i] = rules[i].Id;
+                expected[i] = table[i].Criterion;
             }
-            Array.Sort(ids, StringComparer.Ordinal);
 
-            string[] folders = Directory.GetDirectories(Path.Combine(FixtureRoot(), "rules"));
-            string[] names = new string[folders.Length];
-            for (int i = 0; i < folders.Length; i++)
+            IReadOnlyList<CoverageRow> rows = ReadCoverage();
+            string[] actual = new string[rows.Count];
+            for (int i = 0; i < rows.Count; i++)
             {
-                names[i] = Path.GetFileName(folders[i]);
+                actual[i] = rows[i].Criterion;
             }
-            Array.Sort(names, StringComparer.Ordinal);
 
-            Assert.Equal(ids, names);
-            for (int i = 0; i < names.Length; i++)
-            {
-                string folder = Path.Combine(FixtureRoot(), "rules", names[i]);
-                Assert.True(File.Exists(Path.Combine(folder, PassFile)), "The rule '" + names[i] + "' has no pass page.");
-                Assert.True(File.Exists(Path.Combine(folder, FailFile)), "The rule '" + names[i] + "' has no fail page.");
-                Assert.True(File.Exists(Path.Combine(folder, FailExpectedFile)), "The rule '" + names[i] + "' has no golden result.");
-            }
+            Assert.Equal(55, expected.Length);
+            Assert.Equal(expected, actual);
         }
 
         /// <summary>
-        /// Proves a rule's pass page produces no finding for that rule: the test runs the engine on the pass page of
-        /// every registered rule and asserts that the rule itself raises nothing there, so the pass half of every rule
-        /// fixture is real.
+        /// Proves both package READMEs carry the coverage table the JSON describes, block for block, so the table a reader
+        /// sees is the table the tests check and not a hand copy that drifted.
         /// </summary>
         [Fact]
-        public void RulePass_ProducesNoFindingForThatRule()
+        public void Coverage_ReadmeTableMatchesJson()
         {
-            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
-            Assert.Equal(rules.Count, Directory.GetDirectories(Path.Combine(FixtureRoot(), "rules")).Length);
+            string rendered = RenderCoverage(ReadCoverage());
+            string root = RepositoryRoot();
 
-            for (int i = 0; i < rules.Count; i++)
+            string[] readmes = new string[]
             {
-                string url = PageBaseUrl + "rules/" + rules[i].Id + "/pass";
-                string html = File.ReadAllText(
-                    Path.Combine(FixtureRoot(), "rules", rules[i].Id, PassFile), Encoding.UTF8);
-                IReadOnlyList<A11yFinding> findings = Findings(rules[i].Id, html, url);
+                Path.Combine(root, "dotnet", "AnointedAutomation.A11yAudit", "README.md"),
+                Path.Combine(root, "js", "anointed-a11y-audit", "README.md")
+            };
 
-                for (int f = 0; f < findings.Count; f++)
-                {
-                    Assert.False(
-                        string.Equals(findings[f].RuleId, rules[i].Id, StringComparison.Ordinal),
-                        "The rule '" + rules[i].Id + "' failed its own pass page: " + findings[f].Message);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Proves a rule's fail page produces exactly the golden page result, so the fail half of every rule fixture and its
-        /// review against WCAG stay in step with the engine.
-        /// </summary>
-        [Fact]
-        public void RuleFail_MatchesExpected()
-        {
-            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
-            Assert.Equal(rules.Count, Directory.GetDirectories(Path.Combine(FixtureRoot(), "rules")).Length);
-
-            for (int i = 0; i < rules.Count; i++)
+            Assert.Equal(2, readmes.Length);
+            for (int i = 0; i < readmes.Length; i++)
             {
-                string folder = Path.Combine(FixtureRoot(), "rules", rules[i].Id);
-                string url = PageBaseUrl + "rules/" + rules[i].Id + "/fail";
-                string html = File.ReadAllText(Path.Combine(folder, FailFile), Encoding.UTF8);
-                IReadOnlyList<A11yFinding> findings = Findings(rules[i].Id, html, url);
-
-                string expectedText = File.ReadAllText(Path.Combine(folder, FailExpectedFile), Encoding.UTF8)
-                    .Replace("\r\n", "\n", StringComparison.Ordinal);
-                byte[] actual = Encoding.UTF8.GetBytes(SerializePage(url, html, findings));
-                Assert.Equal(Encoding.UTF8.GetBytes(expectedText), actual);
+                Assert.Equal(rendered, ReadReadmeTable(readmes[i]));
             }
-        }
-
-        /// <summary>
-        /// Proves each of the ten whole pages produces exactly its golden page result, so a change to a rule, the parser or
-        /// the JSON shape shows up as a named fixture difference instead of a silent report change.
-        /// </summary>
-        /// <param name="name">The fixture page name, which is also its URL path.</param>
-        [Theory]
-        [MemberData(nameof(PageNames))]
-        public void Page_MatchesGolden(string name)
-        {
-            string actual = PageJson(name);
-            string expected = File.ReadAllText(
-                    Path.Combine(FixtureRoot(), "pages", name + ".expected.json"), Encoding.UTF8)
-                .Replace("\r\n", "\n", StringComparison.Ordinal);
-            Assert.Equal(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(actual));
-        }
-
-        /// <summary>
-        /// Proves the engine gives the same bytes when the pages arrive in a different order: in crawl order, reversed and
-        /// shuffled with the seed 20261210. The output is the pages sorted by URL, so the test checks that a finding does
-        /// not depend on what ran before it.
-        /// </summary>
-        [Fact]
-        public void ShuffledInput_ByteIdenticalOutput()
-        {
-            string[] names = PageNameArray();
-            Assert.Equal(PageCount, names.Length);
-
-            byte[] inOrder = Output(names);
-            byte[] reversed = Output(Reverse(names));
-            byte[] shuffled = Output(Shuffled(names, 20261210));
-
-            Assert.Equal(inOrder, reversed);
-            Assert.Equal(inOrder, shuffled);
         }
 
         /// <summary>
@@ -253,117 +168,145 @@ namespace AnointedAutomation.A11yAudit.Tests
         }
 
         /// <summary>
-        /// Proves both package READMEs carry the coverage table the JSON describes, block for block, so the table a reader
-        /// sees is the table the tests check and not a hand copy that drifted.
+        /// Proves the registry and the fixture folders name the same rules, and that every rule folder has its pass page,
+        /// fail page and golden result, so a rule cannot land without the pages that prove it.
         /// </summary>
         [Fact]
-        public void Coverage_ReadmeTableMatchesJson()
+        public void EveryRegisteredRule_HasPassAndFailFixtures()
         {
-            string rendered = RenderCoverage(ReadCoverage());
-            string root = RepositoryRoot();
-
-            string[] readmes = new string[]
+            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
+            string[] ids = new string[rules.Count];
+            for (int i = 0; i < rules.Count; i++)
             {
-                Path.Combine(root, "dotnet", "AnointedAutomation.A11yAudit", "README.md"),
-                Path.Combine(root, "js", "anointed-a11y-audit", "README.md")
-            };
+                ids[i] = rules[i].Id;
+            }
+            Array.Sort(ids, StringComparer.Ordinal);
 
-            Assert.Equal(2, readmes.Length);
-            for (int i = 0; i < readmes.Length; i++)
+            string[] folders = Directory.GetDirectories(Path.Combine(FixtureRoot(), "rules"));
+            string[] names = new string[folders.Length];
+            for (int i = 0; i < folders.Length; i++)
             {
-                Assert.Equal(rendered, ReadReadmeTable(readmes[i]));
+                names[i] = Path.GetFileName(folders[i]);
+            }
+            Array.Sort(names, StringComparer.Ordinal);
+
+            Assert.Equal(ids, names);
+            for (int i = 0; i < names.Length; i++)
+            {
+                string folder = Path.Combine(FixtureRoot(), "rules", names[i]);
+                Assert.True(File.Exists(Path.Combine(folder, PassFile)), "The rule '" + names[i] + "' has no pass page.");
+                Assert.True(File.Exists(Path.Combine(folder, FailFile)), "The rule '" + names[i] + "' has no fail page.");
+                Assert.True(File.Exists(Path.Combine(folder, FailExpectedFile)), "The rule '" + names[i] + "' has no golden result.");
+            }
+        }
+
+        /// <summary>Lists the whole-page fixture names, so one test case runs per page.</summary>
+        /// <returns>One object array per page name.</returns>
+        public static IEnumerable<object[]> PageNames()
+        {
+            string[] names = PageNameArray();
+            List<object[]> rows = new List<object[]>(names.Length);
+            for (int i = 0; i < names.Length; i++)
+            {
+                rows.Add(new object[] { names[i] });
+            }
+
+            return rows;
+        }
+
+        /// <summary>
+        /// Proves each of the ten whole pages produces exactly its golden page result, so a change to a rule, the parser or
+        /// the JSON shape shows up as a named fixture difference instead of a silent report change.
+        /// </summary>
+        /// <param name="name">The fixture page name, which is also its URL path.</param>
+        [Theory]
+        [MemberData(nameof(PageNames))]
+        public void Page_MatchesGolden(string name)
+        {
+            string actual = PageJson(name);
+            string expected = File.ReadAllText(
+                    Path.Combine(FixtureRoot(), "pages", name + ".expected.json"), Encoding.UTF8)
+                .Replace("\r\n", "\n", StringComparison.Ordinal);
+            Assert.Equal(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(actual));
+        }
+
+        /// <summary>
+        /// Proves a rule's fail page produces exactly the golden page result, so the fail half of every rule fixture and its
+        /// review against WCAG stay in step with the engine.
+        /// </summary>
+        [Fact]
+        public void RuleFail_MatchesExpected()
+        {
+            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
+            Assert.Equal(rules.Count, Directory.GetDirectories(Path.Combine(FixtureRoot(), "rules")).Length);
+
+            for (int i = 0; i < rules.Count; i++)
+            {
+                string folder = Path.Combine(FixtureRoot(), "rules", rules[i].Id);
+                string url = PageBaseUrl + "rules/" + rules[i].Id + "/fail";
+                string html = File.ReadAllText(Path.Combine(folder, FailFile), Encoding.UTF8);
+                IReadOnlyList<A11yFinding> findings = Findings(rules[i].Id, html, url);
+
+                string expectedText = File.ReadAllText(Path.Combine(folder, FailExpectedFile), Encoding.UTF8)
+                    .Replace("\r\n", "\n", StringComparison.Ordinal);
+                byte[] actual = Encoding.UTF8.GetBytes(SerializePage(url, html, findings));
+                Assert.Equal(Encoding.UTF8.GetBytes(expectedText), actual);
             }
         }
 
         /// <summary>
-        /// Proves the coverage table lists every WCAG 2.2 A and AA success criterion, in order and with no duplicate:
-        /// the list below is the W3C quick reference with 4.1.1 left out because WCAG 2.2 removed it.
+        /// Proves a rule's pass page produces no finding for that rule: the test runs the engine on the pass page of
+        /// every registered rule and asserts that the rule itself raises nothing there, so the pass half of every rule
+        /// fixture is real.
         /// </summary>
         [Fact]
-        public void Coverage_ListsEveryWcag22AandAACriterion()
+        public void RulePass_ProducesNoFindingForThatRule()
         {
-            IReadOnlyList<WcagCoverageRow> table = WcagCoverage.Rows;
-            string[] expected = new string[table.Count];
-            for (int i = 0; i < table.Count; i++)
+            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
+            Assert.Equal(rules.Count, Directory.GetDirectories(Path.Combine(FixtureRoot(), "rules")).Length);
+
+            for (int i = 0; i < rules.Count; i++)
             {
-                expected[i] = table[i].Criterion;
-            }
+                string url = PageBaseUrl + "rules/" + rules[i].Id + "/pass";
+                string html = File.ReadAllText(
+                    Path.Combine(FixtureRoot(), "rules", rules[i].Id, PassFile), Encoding.UTF8);
+                IReadOnlyList<A11yFinding> findings = Findings(rules[i].Id, html, url);
 
-            IReadOnlyList<CoverageRow> rows = ReadCoverage();
-            string[] actual = new string[rows.Count];
-            for (int i = 0; i < rows.Count; i++)
-            {
-                actual[i] = rows[i].Criterion;
-            }
-
-            Assert.Equal(55, expected.Length);
-            Assert.Equal(expected, actual);
-        }
-
-        /// <summary>Finds the fixture folder in the test output, however the build lays it out.</summary>
-        /// <returns>The folder that holds the pages and the coverage file.</returns>
-        /// <exception cref="InvalidOperationException">The build did not copy the fixtures.</exception>
-        private static string FixtureRoot()
-        {
-            string direct = Path.Combine(AppContext.BaseDirectory, "fixtures");
-            if (Directory.Exists(Path.Combine(direct, "pages")))
-            {
-                return direct;
-            }
-
-            string nested = Path.Combine(direct, "a11y-audit");
-            if (Directory.Exists(Path.Combine(nested, "pages")))
-            {
-                return nested;
-            }
-
-            throw new InvalidOperationException("The fixtures were not copied to the test output folder: " + direct);
-        }
-
-        /// <summary>Finds the repository root from the path of this source file.</summary>
-        /// <param name="sourceFile">The path the compiler recorded for this file.</param>
-        /// <returns>The repository root.</returns>
-        /// <exception cref="InvalidOperationException">The source path has no directory.</exception>
-        private static string RepositoryRoot([CallerFilePath] string sourceFile = "")
-        {
-            string? directory = Path.GetDirectoryName(sourceFile);
-            if (directory == null)
-            {
-                throw new InvalidOperationException("The test source file has no directory, so the repository root cannot be found.");
-            }
-
-            return Path.GetFullPath(Path.Combine(directory, "..", ".."));
-        }
-
-        /// <summary>Lists the whole-page fixture names in ordinal order.</summary>
-        /// <returns>The page names.</returns>
-        private static string[] PageNameArray()
-        {
-            string[] files = Directory.GetFiles(Path.Combine(FixtureRoot(), "pages"), "*.html");
-            string[] names = new string[files.Length];
-            for (int i = 0; i < files.Length; i++)
-            {
-                string? name = Path.GetFileNameWithoutExtension(files[i]);
-                if (name == null)
+                for (int f = 0; f < findings.Count; f++)
                 {
-                    throw new InvalidOperationException("The fixture file '" + files[i] + "' has no name.");
+                    Assert.False(
+                        string.Equals(findings[f].RuleId, rules[i].Id, StringComparison.Ordinal),
+                        "The rule '" + rules[i].Id + "' failed its own pass page: " + findings[f].Message);
                 }
-                names[i] = name;
             }
-
-            Array.Sort(names, StringComparer.Ordinal);
-            return names;
         }
 
-        /// <summary>Evaluates one whole page and writes its page result.</summary>
-        /// <param name="name">The page name, which is also its URL path.</param>
-        /// <returns>The page result as JSON.</returns>
-        private static string PageJson(string name)
+        /// <summary>
+        /// Proves the engine gives the same bytes when the pages arrive in a different order: in crawl order, reversed and
+        /// shuffled with the seed 20261210. The output is the pages sorted by URL, so the test checks that a finding does
+        /// not depend on what ran before it.
+        /// </summary>
+        [Fact]
+        public void ShuffledInput_ByteIdenticalOutput()
         {
-            string url = PageBaseUrl + name;
-            string html = File.ReadAllText(Path.Combine(FixtureRoot(), "pages", name + ".html"), Encoding.UTF8);
-            IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(html, new PageContext(url, false));
-            return SerializePage(url, html, findings);
+            string[] names = PageNameArray();
+            Assert.Equal(PageCount, names.Length);
+
+            byte[] inOrder = Output(names);
+            byte[] reversed = Output(Reverse(names));
+            byte[] shuffled = Output(Shuffled(names, 20261210));
+
+            Assert.Equal(inOrder, reversed);
+            Assert.Equal(inOrder, shuffled);
+        }
+
+        /// <summary>Orders two page results by their URL, ordinal.</summary>
+        /// <param name="left">The first result.</param>
+        /// <param name="right">The second result.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareByUrl(KeyValuePair<string, string> left, KeyValuePair<string, string> right)
+        {
+            return string.CompareOrdinal(left.Key, right.Key);
         }
 
         /// <summary>
@@ -387,6 +330,26 @@ namespace AnointedAutomation.A11yAudit.Tests
                 (new PageContext(url, false), html)
             };
             return A11yEngine.EvaluateSite(pages.AsReadOnly());
+        }
+
+        /// <summary>Finds the fixture folder in the test output, however the build lays it out.</summary>
+        /// <returns>The folder that holds the pages and the coverage file.</returns>
+        /// <exception cref="InvalidOperationException">The build did not copy the fixtures.</exception>
+        private static string FixtureRoot()
+        {
+            string direct = Path.Combine(AppContext.BaseDirectory, "fixtures");
+            if (Directory.Exists(Path.Combine(direct, "pages")))
+            {
+                return direct;
+            }
+
+            string nested = Path.Combine(direct, "a11y-audit");
+            if (Directory.Exists(Path.Combine(nested, "pages")))
+            {
+                return nested;
+            }
+
+            throw new InvalidOperationException("The fixtures were not copied to the test output folder: " + direct);
         }
 
         /// <summary>Tells whether a rule id belongs to the site rules, which need more than one page.</summary>
@@ -427,13 +390,177 @@ namespace AnointedAutomation.A11yAudit.Tests
             return Encoding.UTF8.GetBytes(text.ToString());
         }
 
-        /// <summary>Orders two page results by their URL, ordinal.</summary>
-        /// <param name="left">The first result.</param>
-        /// <param name="right">The second result.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareByUrl(KeyValuePair<string, string> left, KeyValuePair<string, string> right)
+        /// <summary>Evaluates one whole page and writes its page result.</summary>
+        /// <param name="name">The page name, which is also its URL path.</param>
+        /// <returns>The page result as JSON.</returns>
+        private static string PageJson(string name)
         {
-            return string.CompareOrdinal(left.Key, right.Key);
+            string url = PageBaseUrl + name;
+            string html = File.ReadAllText(Path.Combine(FixtureRoot(), "pages", name + ".html"), Encoding.UTF8);
+            IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(html, new PageContext(url, false));
+            return SerializePage(url, html, findings);
+        }
+
+        /// <summary>Lists the whole-page fixture names in ordinal order.</summary>
+        /// <returns>The page names.</returns>
+        private static string[] PageNameArray()
+        {
+            string[] files = Directory.GetFiles(Path.Combine(FixtureRoot(), "pages"), "*.html");
+            string[] names = new string[files.Length];
+            for (int i = 0; i < files.Length; i++)
+            {
+                string? name = Path.GetFileNameWithoutExtension(files[i]);
+                if (name == null)
+                {
+                    throw new InvalidOperationException("The fixture file '" + files[i] + "' has no name.");
+                }
+                names[i] = name;
+            }
+
+            Array.Sort(names, StringComparer.Ordinal);
+            return names;
+        }
+
+        /// <summary>Reads the coverage rows from the shared JSON file.</summary>
+        /// <returns>The rows in file order.</returns>
+        /// <exception cref="InvalidOperationException">The file is not the expected array of rows.</exception>
+        private static IReadOnlyList<CoverageRow> ReadCoverage()
+        {
+            string path = Path.Combine(FixtureRoot(), "coverage.json");
+            using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8)))
+            {
+                JsonElement root = document.RootElement;
+                if (root.ValueKind != JsonValueKind.Array)
+                {
+                    throw new InvalidOperationException("coverage.json is not an array: " + path);
+                }
+
+                List<CoverageRow> rows = new List<CoverageRow>(root.GetArrayLength());
+                foreach (JsonElement element in root.EnumerateArray())
+                {
+                    if (element.ValueKind != JsonValueKind.Object)
+                    {
+                        throw new InvalidOperationException("A coverage row is not an object: " + path);
+                    }
+
+                    rows.Add(new CoverageRow(
+                        RequiredString(element, "criterion"),
+                        RequiredString(element, "title"),
+                        RequiredString(element, "level"),
+                        RequiredString(element, "status"),
+                        RequiredRules(element),
+                        RequiredString(element, "reason")));
+                }
+
+                return rows.AsReadOnly();
+            }
+        }
+
+        /// <summary>Reads the coverage table of one README, between its markers.</summary>
+        /// <param name="path">The README path.</param>
+        /// <returns>The table, without the blank lines around it.</returns>
+        /// <exception cref="InvalidOperationException">A marker is missing.</exception>
+        private static string ReadReadmeTable(string path)
+        {
+            string text = File.ReadAllText(path, Encoding.UTF8).Replace("\r\n", "\n", StringComparison.Ordinal);
+            int start = text.IndexOf(CoverageStart, StringComparison.Ordinal);
+            if (start < 0)
+            {
+                throw new InvalidOperationException("The README '" + path + "' has no " + CoverageStart + " marker.");
+            }
+
+            int end = text.IndexOf(CoverageEnd, start, StringComparison.Ordinal);
+            if (end < 0)
+            {
+                throw new InvalidOperationException("The README '" + path + "' has no " + CoverageEnd + " marker.");
+            }
+
+            string block = text.Substring(start + CoverageStart.Length, end - start - CoverageStart.Length);
+            return block.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+        }
+
+        /// <summary>Writes the coverage table both READMEs carry.</summary>
+        /// <param name="rows">The coverage rows.</param>
+        /// <returns>The Markdown table, without a final newline.</returns>
+        private static string RenderCoverage(IReadOnlyList<CoverageRow> rows)
+        {
+            StringBuilder table = new StringBuilder();
+            table.Append("| Criterion | Level | Status | Rules | Reason |\n");
+            table.Append("| --- | --- | --- | --- | --- |\n");
+            for (int i = 0; i < rows.Count; i++)
+            {
+                table.Append("| ").Append(rows[i].Criterion)
+                    .Append(" | ").Append(rows[i].Level)
+                    .Append(" | ").Append(rows[i].Status)
+                    .Append(" | ").Append(string.Join(", ", rows[i].Rules))
+                    .Append(" | ").Append(rows[i].Reason)
+                    .Append(" |\n");
+            }
+
+            return table.ToString().TrimEnd('\n');
+        }
+
+        /// <summary>Finds the repository root from the path of this source file.</summary>
+        /// <param name="sourceFile">The path the compiler recorded for this file.</param>
+        /// <returns>The repository root.</returns>
+        /// <exception cref="InvalidOperationException">The source path has no directory.</exception>
+        private static string RepositoryRoot([CallerFilePath] string sourceFile = "")
+        {
+            string? directory = Path.GetDirectoryName(sourceFile);
+            if (directory == null)
+            {
+                throw new InvalidOperationException("The test source file has no directory, so the repository root cannot be found.");
+            }
+
+            return Path.GetFullPath(Path.Combine(directory, "..", ".."));
+        }
+
+        /// <summary>Reads the rule ids of a coverage row.</summary>
+        /// <param name="element">The row.</param>
+        /// <returns>The rule ids, empty for a manual row.</returns>
+        /// <exception cref="InvalidOperationException">The property is missing, not an array, or holds a non-string.</exception>
+        private static IReadOnlyList<string> RequiredRules(JsonElement element)
+        {
+            JsonElement value;
+            if (!element.TryGetProperty("rules", out value) || value.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidOperationException("A coverage row has no 'rules' array.");
+            }
+
+            List<string> rules = new List<string>(value.GetArrayLength());
+            foreach (JsonElement rule in value.EnumerateArray())
+            {
+                string? id = rule.GetString();
+                if (id == null)
+                {
+                    throw new InvalidOperationException("A coverage row has a null rule id.");
+                }
+                rules.Add(id);
+            }
+
+            return rules.AsReadOnly();
+        }
+
+        /// <summary>Reads one required string value of a coverage row.</summary>
+        /// <param name="element">The row.</param>
+        /// <param name="property">The property name.</param>
+        /// <returns>The value.</returns>
+        /// <exception cref="InvalidOperationException">The property is missing or not a string.</exception>
+        private static string RequiredString(JsonElement element, string property)
+        {
+            JsonElement value;
+            if (!element.TryGetProperty(property, out value))
+            {
+                throw new InvalidOperationException("A coverage row has no '" + property + "'.");
+            }
+
+            string? text = value.GetString();
+            if (text == null)
+            {
+                throw new InvalidOperationException("A coverage row has a null '" + property + "'.");
+            }
+
+            return text;
         }
 
         /// <summary>Reverses the page names.</summary>
@@ -448,27 +575,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
 
             return reversed;
-        }
-
-        /// <summary>Shuffles the page names with a fixed seed, so the test is the same on every run.</summary>
-        /// <param name="values">The page names.</param>
-        /// <param name="seed">The seed of the shuffle.</param>
-        /// <returns>A new array in the shuffled order.</returns>
-        private static string[] Shuffled(string[] values, int seed)
-        {
-            string[] shuffled = new string[values.Length];
-            Array.Copy(values, shuffled, values.Length);
-
-            Random random = new Random(seed);
-            for (int i = shuffled.Length - 1; i > 0; i--)
-            {
-                int j = random.Next(i + 1);
-                string swap = shuffled[i];
-                shuffled[i] = shuffled[j];
-                shuffled[j] = swap;
-            }
-
-            return shuffled;
         }
 
         /// <summary>
@@ -523,131 +629,25 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
         }
 
-        /// <summary>Reads the coverage rows from the shared JSON file.</summary>
-        /// <returns>The rows in file order.</returns>
-        /// <exception cref="InvalidOperationException">The file is not the expected array of rows.</exception>
-        private static IReadOnlyList<CoverageRow> ReadCoverage()
+        /// <summary>Shuffles the page names with a fixed seed, so the test is the same on every run.</summary>
+        /// <param name="values">The page names.</param>
+        /// <param name="seed">The seed of the shuffle.</param>
+        /// <returns>A new array in the shuffled order.</returns>
+        private static string[] Shuffled(string[] values, int seed)
         {
-            string path = Path.Combine(FixtureRoot(), "coverage.json");
-            using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8)))
+            string[] shuffled = new string[values.Length];
+            Array.Copy(values, shuffled, values.Length);
+
+            Random random = new Random(seed);
+            for (int i = shuffled.Length - 1; i > 0; i--)
             {
-                JsonElement root = document.RootElement;
-                if (root.ValueKind != JsonValueKind.Array)
-                {
-                    throw new InvalidOperationException("coverage.json is not an array: " + path);
-                }
-
-                List<CoverageRow> rows = new List<CoverageRow>(root.GetArrayLength());
-                foreach (JsonElement element in root.EnumerateArray())
-                {
-                    if (element.ValueKind != JsonValueKind.Object)
-                    {
-                        throw new InvalidOperationException("A coverage row is not an object: " + path);
-                    }
-
-                    rows.Add(new CoverageRow(
-                        RequiredString(element, "criterion"),
-                        RequiredString(element, "title"),
-                        RequiredString(element, "level"),
-                        RequiredString(element, "status"),
-                        RequiredRules(element),
-                        RequiredString(element, "reason")));
-                }
-
-                return rows.AsReadOnly();
-            }
-        }
-
-        /// <summary>Reads one required string value of a coverage row.</summary>
-        /// <param name="element">The row.</param>
-        /// <param name="property">The property name.</param>
-        /// <returns>The value.</returns>
-        /// <exception cref="InvalidOperationException">The property is missing or not a string.</exception>
-        private static string RequiredString(JsonElement element, string property)
-        {
-            JsonElement value;
-            if (!element.TryGetProperty(property, out value))
-            {
-                throw new InvalidOperationException("A coverage row has no '" + property + "'.");
+                int j = random.Next(i + 1);
+                string swap = shuffled[i];
+                shuffled[i] = shuffled[j];
+                shuffled[j] = swap;
             }
 
-            string? text = value.GetString();
-            if (text == null)
-            {
-                throw new InvalidOperationException("A coverage row has a null '" + property + "'.");
-            }
-
-            return text;
-        }
-
-        /// <summary>Reads the rule ids of a coverage row.</summary>
-        /// <param name="element">The row.</param>
-        /// <returns>The rule ids, empty for a manual row.</returns>
-        /// <exception cref="InvalidOperationException">The property is missing, not an array, or holds a non-string.</exception>
-        private static IReadOnlyList<string> RequiredRules(JsonElement element)
-        {
-            JsonElement value;
-            if (!element.TryGetProperty("rules", out value) || value.ValueKind != JsonValueKind.Array)
-            {
-                throw new InvalidOperationException("A coverage row has no 'rules' array.");
-            }
-
-            List<string> rules = new List<string>(value.GetArrayLength());
-            foreach (JsonElement rule in value.EnumerateArray())
-            {
-                string? id = rule.GetString();
-                if (id == null)
-                {
-                    throw new InvalidOperationException("A coverage row has a null rule id.");
-                }
-                rules.Add(id);
-            }
-
-            return rules.AsReadOnly();
-        }
-
-        /// <summary>Writes the coverage table both READMEs carry.</summary>
-        /// <param name="rows">The coverage rows.</param>
-        /// <returns>The Markdown table, without a final newline.</returns>
-        private static string RenderCoverage(IReadOnlyList<CoverageRow> rows)
-        {
-            StringBuilder table = new StringBuilder();
-            table.Append("| Criterion | Level | Status | Rules | Reason |\n");
-            table.Append("| --- | --- | --- | --- | --- |\n");
-            for (int i = 0; i < rows.Count; i++)
-            {
-                table.Append("| ").Append(rows[i].Criterion)
-                    .Append(" | ").Append(rows[i].Level)
-                    .Append(" | ").Append(rows[i].Status)
-                    .Append(" | ").Append(string.Join(", ", rows[i].Rules))
-                    .Append(" | ").Append(rows[i].Reason)
-                    .Append(" |\n");
-            }
-
-            return table.ToString().TrimEnd('\n');
-        }
-
-        /// <summary>Reads the coverage table of one README, between its markers.</summary>
-        /// <param name="path">The README path.</param>
-        /// <returns>The table, without the blank lines around it.</returns>
-        /// <exception cref="InvalidOperationException">A marker is missing.</exception>
-        private static string ReadReadmeTable(string path)
-        {
-            string text = File.ReadAllText(path, Encoding.UTF8).Replace("\r\n", "\n", StringComparison.Ordinal);
-            int start = text.IndexOf(CoverageStart, StringComparison.Ordinal);
-            if (start < 0)
-            {
-                throw new InvalidOperationException("The README '" + path + "' has no " + CoverageStart + " marker.");
-            }
-
-            int end = text.IndexOf(CoverageEnd, start, StringComparison.Ordinal);
-            if (end < 0)
-            {
-                throw new InvalidOperationException("The README '" + path + "' has no " + CoverageEnd + " marker.");
-            }
-
-            string block = text.Substring(start + CoverageStart.Length, end - start - CoverageStart.Length);
-            return block.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+            return shuffled;
         }
 
         /// <summary>One row of the coverage table.</summary>
@@ -679,20 +679,20 @@ namespace AnointedAutomation.A11yAudit.Tests
             /// <summary>The WCAG success criterion, for example <c>1.1.1</c>.</summary>
             internal string Criterion { get; }
 
-            /// <summary>The W3C title of the criterion.</summary>
-            internal string Title { get; }
+            /// <summary>The level, <c>A</c> or <c>AA</c>.</summary>
+            internal string Level { get; }
 
             /// <summary>Why the criterion has that status.</summary>
             internal string Reason { get; }
 
-            /// <summary>The level, <c>A</c> or <c>AA</c>.</summary>
-            internal string Level { get; }
+            /// <summary>The rule ids that test the criterion; empty for a manual row.</summary>
+            internal IReadOnlyList<string> Rules { get; }
 
             /// <summary>The status, <c>checked</c>, <c>partly</c> or <c>manual</c>.</summary>
             internal string Status { get; }
 
-            /// <summary>The rule ids that test the criterion; empty for a manual row.</summary>
-            internal IReadOnlyList<string> Rules { get; }
+            /// <summary>The W3C title of the criterion.</summary>
+            internal string Title { get; }
         }
     }
 }

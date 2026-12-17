@@ -33,15 +33,15 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             public TimeSpan LastDuration;
 
-            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
-            {
-                return Task.FromResult<BanRecord?>(null);
-            }
-
             public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
             {
                 LastDuration = duration;
                 return Task.CompletedTask;
+            }
+
+            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
+            {
+                return Task.FromResult<BanRecord?>(null);
             }
 
             public Task UnbanAsync(string ip, CancellationToken cancellationToken)

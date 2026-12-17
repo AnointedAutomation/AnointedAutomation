@@ -32,47 +32,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         }
 
         [Fact]
-        public void Middlewares_RejectANullNextDelegate()
+        public void BanRecord_CarriesItsRequiredMembers()
         {
-            Assert.Throws<ArgumentNullException>(() => new EndpointAccessMiddleware(NullArgument.Of<RequestDelegate>(), null));
-            Assert.Throws<ArgumentNullException>(() => new IPBlacklistMiddleware(NullArgument.Of<RequestDelegate>()));
-            Assert.Throws<ArgumentNullException>(() => new InvalidEndpointTrackerMiddleware(NullArgument.Of<RequestDelegate>(), TrackerTestOptions.Create()));
-        }
-
-        [Fact]
-        public void EndpointAccessMiddleware_RejectsANullPath()
-        {
-            Assert.Throws<ArgumentNullException>(() => EndpointAccessMiddleware.HasBeenHitRecently(NullArgument.Of<string>()));
-        }
-
-        [Fact]
-        public void IPBlacklistMiddleware_AddLog_RejectsANullMessage()
-        {
-            Assert.Throws<ArgumentNullException>(() => IPBlacklistMiddleware.AddLog(NullArgument.Of<AnointedAutomation.Optimization.Logging.LogMessage>()));
-        }
-
-        [Fact]
-        public void FormBotGuard_WithoutASigningKey_FailsClearlyWhenAskedForAToken()
-        {
-            FormBotGuard guard = new FormBotGuard(new FormBotGuardOptions { Enabled = true, MinSubmitSeconds = 0 });
-            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => guard.CreateTimingToken());
-            Assert.Contains("SigningKey", ex.Message);
-        }
-
-        [Fact]
-        public void FormBotGuard_RejectsANullClockAndNullContext()
-        {
-            Assert.Throws<ArgumentNullException>(() => new FormBotGuard(new FormBotGuardOptions(), NullArgument.Of<Func<DateTimeOffset>>()));
-            FormBotGuard guard = new FormBotGuard(new FormBotGuardOptions());
-            Assert.Throws<ArgumentNullException>(() => guard.Check(NullArgument.Of<HttpContext>(), null, null));
-        }
-
-        [Fact]
-        public void CaptchaVerifier_RejectsNullClientAndOptions()
-        {
-            CaptchaOptions options = new CaptchaOptions { Provider = CaptchaProvider.Turnstile, SecretKey = "secret" };
-            Assert.Throws<ArgumentNullException>(() => new CaptchaVerifier(NullArgument.Of<HttpClient>(), options));
-            Assert.Throws<ArgumentNullException>(() => new CaptchaVerifier(new HttpClient(), NullArgument.Of<CaptchaOptions>()));
+            BanRecord record = new BanRecord { Ip = "198.51.100.1", Reason = "test" };
+            Assert.Equal("198.51.100.1", record.Ip);
+            Assert.Null(record.Path);
+            Assert.Null(record.UserAgent);
         }
 
         [Fact]
@@ -84,10 +49,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         }
 
         [Fact]
-        public void CountryBlockOptions_RejectAnUnsetModeAndUnknownAction()
+        public void CaptchaVerifier_RejectsNullClientAndOptions()
         {
-            Assert.Throws<InvalidOperationException>(() => new CountryBlockOptions { Enabled = true, UnknownCountry = UnknownCountryAction.Allow, Countries = { "DE" } }.Validate());
-            Assert.Throws<InvalidOperationException>(() => new CountryBlockOptions { Enabled = true, Mode = CountryBlockMode.Block, Countries = { "DE" } }.Validate());
+            CaptchaOptions options = new CaptchaOptions { Provider = CaptchaProvider.Turnstile, SecretKey = "secret" };
+            Assert.Throws<ArgumentNullException>(() => new CaptchaVerifier(NullArgument.Of<HttpClient>(), options));
+            Assert.Throws<ArgumentNullException>(() => new CaptchaVerifier(new HttpClient(), NullArgument.Of<CaptchaOptions>()));
         }
 
         [Fact]
@@ -98,9 +64,44 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         }
 
         [Fact]
+        public void CountryBlockOptions_RejectAnUnsetModeAndUnknownAction()
+        {
+            Assert.Throws<InvalidOperationException>(() => new CountryBlockOptions { Enabled = true, UnknownCountry = UnknownCountryAction.Allow, Countries = { "DE" } }.Validate());
+            Assert.Throws<InvalidOperationException>(() => new CountryBlockOptions { Enabled = true, Mode = CountryBlockMode.Block, Countries = { "DE" } }.Validate());
+        }
+
+        [Fact]
         public void CountryDataState_RejectsANullReplacement()
         {
             Assert.Throws<ArgumentNullException>(() => new CountryDataState().Replace(NullArgument.Of<ICountryLookup>()));
+        }
+
+        [Fact]
+        public void EndpointAccessMiddleware_RejectsANullPath()
+        {
+            Assert.Throws<ArgumentNullException>(() => EndpointAccessMiddleware.HasBeenHitRecently(NullArgument.Of<string>()));
+        }
+
+        [Fact]
+        public void FormBotGuard_RejectsANullClockAndNullContext()
+        {
+            Assert.Throws<ArgumentNullException>(() => new FormBotGuard(new FormBotGuardOptions(), NullArgument.Of<Func<DateTimeOffset>>()));
+            FormBotGuard guard = new FormBotGuard(new FormBotGuardOptions());
+            Assert.Throws<ArgumentNullException>(() => guard.Check(NullArgument.Of<HttpContext>(), null, null));
+        }
+
+        [Fact]
+        public void FormBotGuard_WithoutASigningKey_FailsClearlyWhenAskedForAToken()
+        {
+            FormBotGuard guard = new FormBotGuard(new FormBotGuardOptions { Enabled = true, MinSubmitSeconds = 0 });
+            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => guard.CreateTimingToken());
+            Assert.Contains("SigningKey", ex.Message);
+        }
+
+        [Fact]
+        public void IPBlacklistMiddleware_AddLog_RejectsANullMessage()
+        {
+            Assert.Throws<ArgumentNullException>(() => IPBlacklistMiddleware.AddLog(NullArgument.Of<AnointedAutomation.Optimization.Logging.LogMessage>()));
         }
 
         [Fact]
@@ -111,12 +112,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         }
 
         [Fact]
-        public void BanRecord_CarriesItsRequiredMembers()
+        public void Middlewares_RejectANullNextDelegate()
         {
-            BanRecord record = new BanRecord { Ip = "198.51.100.1", Reason = "test" };
-            Assert.Equal("198.51.100.1", record.Ip);
-            Assert.Null(record.Path);
-            Assert.Null(record.UserAgent);
+            Assert.Throws<ArgumentNullException>(() => new EndpointAccessMiddleware(NullArgument.Of<RequestDelegate>(), null));
+            Assert.Throws<ArgumentNullException>(() => new IPBlacklistMiddleware(NullArgument.Of<RequestDelegate>()));
+            Assert.Throws<ArgumentNullException>(() => new InvalidEndpointTrackerMiddleware(NullArgument.Of<RequestDelegate>(), TrackerTestOptions.Create()));
         }
     }
 }
