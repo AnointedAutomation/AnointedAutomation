@@ -38,16 +38,68 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
+        public void Constructor_MissingCollectionName_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new TestDocRepository(_mongo.Object, NullArgument.Of<string>()));
+            Assert.Throws<ArgumentException>(() => new TestDocRepository(_mongo.Object, "  "));
+        }
+
+        [Fact]
         public void Constructor_NullHelper_Throws()
         {
             Assert.Throws<ArgumentNullException>(() => new TestDocRepository(NullArgument.Of<IMongoHelper>(), Collection));
         }
 
         [Fact]
-        public void Constructor_MissingCollectionName_Throws()
+        public async Task CountAsync_DelegatesWithCollectionName()
         {
-            Assert.Throws<ArgumentException>(() => new TestDocRepository(_mongo.Object, NullArgument.Of<string>()));
-            Assert.Throws<ArgumentException>(() => new TestDocRepository(_mongo.Object, "  "));
+            Expression<Func<TestDoc, bool>> filter = x => x.Value == 2;
+            _mongo.Setup(m => m.CountAsync(Collection, filter)).ReturnsAsync(3L);
+
+            Assert.Equal(3L, await _repository.CountAsync(filter));
+            _mongo.VerifyAll();
+        }
+
+        [Fact]
+        public async Task CreateAsync_DelegatesWithCollectionName()
+        {
+            TestDoc doc = new TestDoc();
+            _mongo.Setup(m => m.CreateDocumentAsync(Collection, doc)).Returns(Task.CompletedTask);
+
+            await _repository.CreateAsync(doc);
+            _mongo.VerifyAll();
+        }
+
+        [Fact]
+        public async Task DeleteByIdAsync_DelegatesWithCollectionName()
+        {
+            DeleteResult result = new DeleteResult.Acknowledged(1);
+            _mongo.Setup(m => m.DeleteByIdAsync<TestDoc>(Collection, "id1")).ReturnsAsync(result);
+
+            Assert.Same(result, await _repository.DeleteByIdAsync("id1"));
+            _mongo.VerifyAll();
+        }
+
+        [Fact]
+        public async Task DeleteManyAsync_ConvertsPredicateAndDelegates()
+        {
+            DeleteResult result = new DeleteResult.Acknowledged(2);
+            _mongo
+                .Setup(m => m.DeleteManyAsync(Collection, It.IsAny<FilterDefinition<TestDoc>>()))
+                .ReturnsAsync(result);
+
+            Assert.Same(result, await _repository.DeleteManyAsync(x => x.Value < 0));
+            _mongo.VerifyAll();
+        }
+
+        [Fact]
+        public async Task ExistsAsync_DelegatesWithCollectionName()
+        {
+            Expression<Func<TestDoc, bool>> filter = x => x.Name == "a";
+            _mongo.Setup(m => m.ExistsAsync(Collection, filter)).ReturnsAsync(true);
+
+            Assert.True(await _repository.ExistsAsync(filter));
+            _mongo.VerifyAll();
         }
 
         [Fact]
@@ -57,17 +109,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             _mongo.Setup(m => m.GetByIdAsync<TestDoc>(Collection, "id1")).ReturnsAsync(doc);
 
             Assert.Same(doc, await _repository.GetByIdAsync("id1"));
-            _mongo.VerifyAll();
-        }
-
-        [Fact]
-        public async Task GetSingleAsync_DelegatesWithCollectionName()
-        {
-            Expression<Func<TestDoc, bool>> filter = x => x.Value == 1;
-            TestDoc doc = new TestDoc();
-            _mongo.Setup(m => m.GetSingleAsync(Collection, filter)).ReturnsAsync(doc);
-
-            Assert.Same(doc, await _repository.GetSingleAsync(filter));
             _mongo.VerifyAll();
         }
 
@@ -95,45 +136,13 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public async Task CountAsync_DelegatesWithCollectionName()
+        public async Task GetSingleAsync_DelegatesWithCollectionName()
         {
-            Expression<Func<TestDoc, bool>> filter = x => x.Value == 2;
-            _mongo.Setup(m => m.CountAsync(Collection, filter)).ReturnsAsync(3L);
-
-            Assert.Equal(3L, await _repository.CountAsync(filter));
-            _mongo.VerifyAll();
-        }
-
-        [Fact]
-        public async Task ExistsAsync_DelegatesWithCollectionName()
-        {
-            Expression<Func<TestDoc, bool>> filter = x => x.Name == "a";
-            _mongo.Setup(m => m.ExistsAsync(Collection, filter)).ReturnsAsync(true);
-
-            Assert.True(await _repository.ExistsAsync(filter));
-            _mongo.VerifyAll();
-        }
-
-        [Fact]
-        public async Task CreateAsync_DelegatesWithCollectionName()
-        {
+            Expression<Func<TestDoc, bool>> filter = x => x.Value == 1;
             TestDoc doc = new TestDoc();
-            _mongo.Setup(m => m.CreateDocumentAsync(Collection, doc)).Returns(Task.CompletedTask);
+            _mongo.Setup(m => m.GetSingleAsync(Collection, filter)).ReturnsAsync(doc);
 
-            await _repository.CreateAsync(doc);
-            _mongo.VerifyAll();
-        }
-
-        [Fact]
-        public async Task UpsertAsync_ConvertsPredicateAndDelegates()
-        {
-            UpdateDefinition<TestDoc> update = Builders<TestDoc>.Update.Set(x => x.Value, 9);
-            UpdateResult result = new UpdateResult.Acknowledged(1, 1, null);
-            _mongo
-                .Setup(m => m.UpsertAsync(Collection, It.IsAny<FilterDefinition<TestDoc>>(), update))
-                .ReturnsAsync(result);
-
-            Assert.Same(result, await _repository.UpsertAsync(x => x.Name == "a", update));
+            Assert.Same(doc, await _repository.GetSingleAsync(filter));
             _mongo.VerifyAll();
         }
 
@@ -160,24 +169,15 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public async Task DeleteByIdAsync_DelegatesWithCollectionName()
+        public async Task UpsertAsync_ConvertsPredicateAndDelegates()
         {
-            DeleteResult result = new DeleteResult.Acknowledged(1);
-            _mongo.Setup(m => m.DeleteByIdAsync<TestDoc>(Collection, "id1")).ReturnsAsync(result);
-
-            Assert.Same(result, await _repository.DeleteByIdAsync("id1"));
-            _mongo.VerifyAll();
-        }
-
-        [Fact]
-        public async Task DeleteManyAsync_ConvertsPredicateAndDelegates()
-        {
-            DeleteResult result = new DeleteResult.Acknowledged(2);
+            UpdateDefinition<TestDoc> update = Builders<TestDoc>.Update.Set(x => x.Value, 9);
+            UpdateResult result = new UpdateResult.Acknowledged(1, 1, null);
             _mongo
-                .Setup(m => m.DeleteManyAsync(Collection, It.IsAny<FilterDefinition<TestDoc>>()))
+                .Setup(m => m.UpsertAsync(Collection, It.IsAny<FilterDefinition<TestDoc>>(), update))
                 .ReturnsAsync(result);
 
-            Assert.Same(result, await _repository.DeleteManyAsync(x => x.Value < 0));
+            Assert.Same(result, await _repository.UpsertAsync(x => x.Name == "a", update));
             _mongo.VerifyAll();
         }
     }

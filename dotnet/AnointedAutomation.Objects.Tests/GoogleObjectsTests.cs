@@ -12,25 +12,6 @@ namespace AnointedAutomation.Objects.Tests
 {
     public class GoogleObjectsTests
     {
-        [Fact]
-        public void UserProfile_SerializesWithGoogleJsonPropertyNames()
-        {
-            UserProfile profile = new UserProfile
-            {
-                id = "google-123",
-                email = "user@example.com",
-                verifiedEmail = true,
-                givenName = "Jane",
-                familyName = "Doe",
-                picture = "https://pic.example/x.png"
-            };
-
-            string json = JsonConvert.SerializeObject(profile);
-
-            Assert.Contains("\"verified_email\":true", json);
-            Assert.Contains("\"given_name\":\"Jane\"", json);
-            Assert.Contains("\"family_name\":\"Doe\"", json);
-        }
 
         [Fact]
         public void GoogleTokenInfo_RoundTripsSubjectAndEmail()
@@ -49,6 +30,25 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Equal("google-123", restored.sub);
             Assert.Equal("user@example.com", restored.email);
             Assert.Equal("client-id", restored.aud);
+        }
+        [Fact]
+        public void UserProfile_SerializesWithGoogleJsonPropertyNames()
+        {
+            UserProfile profile = new UserProfile
+            {
+                id = "google-123",
+                email = "user@example.com",
+                verifiedEmail = true,
+                givenName = "Jane",
+                familyName = "Doe",
+                picture = "https://pic.example/x.png"
+            };
+
+            string json = JsonConvert.SerializeObject(profile);
+
+            Assert.Contains("\"verified_email\":true", json);
+            Assert.Contains("\"given_name\":\"Jane\"", json);
+            Assert.Contains("\"family_name\":\"Doe\"", json);
         }
 
         [Fact]

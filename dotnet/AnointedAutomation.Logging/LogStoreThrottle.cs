@@ -259,6 +259,12 @@ namespace AnointedAutomation.Optimization.Logging
 
         private sealed class State
         {
+            internal readonly List<string> Samples = new List<string>();
+            internal int Count;
+            internal bool Retired;
+            internal int Suppressed;
+
+            internal DateTime WindowStart;
             internal State(DateTime windowStart, string category, string template, MessageType level)
             {
                 WindowStart = windowStart;
@@ -266,15 +272,9 @@ namespace AnointedAutomation.Optimization.Logging
                 Template = template;
                 Level = level;
             }
-
-            internal DateTime WindowStart;
-            internal int Count;
-            internal int Suppressed;
-            internal bool Retired;
-            internal readonly List<string> Samples = new List<string>();
             internal string Category { get; }
-            internal string Template { get; }
             internal MessageType Level { get; }
+            internal string Template { get; }
         }
     }
 }

@@ -53,8 +53,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         private sealed class HistoriedRepo : HistoriedMongoRepository<StampHistoriedDoc>
         {
             public HistoriedRepo(IMongoHelper mongo) : base(mongo, Collection) { }
-            protected override DateTime UtcNow => Now;
             protected override int UpdateHistoryLimit => 3;
+            protected override DateTime UtcNow => Now;
         }
 
         private static BsonDocument Render<TDoc>(UpdateDefinition<TDoc> update)

@@ -23,7 +23,7 @@ namespace AnointedAutomation.Optimization.Logging
         public string Category { get; }
 
         /// <summary>
-        /// Creates a MessageType.Trace message in this category and raises <see cref="LogMessage.LogAdded"/>.
+        /// Creates a MessageType.Critical message in this category and raises <see cref="LogMessage.LogAdded"/>.
         /// </summary>
         /// <param name="message">The message.</param>
         /// <param name="p1">An optional property such as <c>("orderId", orderId)</c>.</param>
@@ -34,13 +34,13 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>The message.</returns>
-        public LogMessage Trace(string? message, (string Key, object? Value) p1 = default, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public LogMessage Critical(string? message, (string Key, object? Value) p1 = default, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return LogMessage.Create(MessageType.Trace, message, null, Category, LogMessage.Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return LogMessage.Create(MessageType.Critical, message, null, Category, LogMessage.Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
         }
 
         /// <summary>
-        /// Creates a MessageType.Trace message with the full exception in this category and raises <see cref="LogMessage.LogAdded"/>.
+        /// Creates a MessageType.Critical message with the full exception in this category and raises <see cref="LogMessage.LogAdded"/>.
         /// </summary>
         /// <param name="message">The message.</param>
         /// <param name="exception">The exception; its full text (type, inner exceptions, stack) is appended. Null logs the message alone.</param>
@@ -52,9 +52,9 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>The message.</returns>
-        public LogMessage Trace(string? message, Exception? exception, (string Key, object? Value) p1 = default, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public LogMessage Critical(string? message, Exception? exception, (string Key, object? Value) p1 = default, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return LogMessage.Create(MessageType.Trace, message, exception, Category, LogMessage.Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return LogMessage.Create(MessageType.Critical, message, exception, Category, LogMessage.Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
         }
 
         /// <summary>
@@ -90,6 +90,41 @@ namespace AnointedAutomation.Optimization.Logging
         public LogMessage Debug(string? message, Exception? exception, (string Key, object? Value) p1 = default, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return LogMessage.Create(MessageType.Debug, message, exception, Category, LogMessage.Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+        }
+
+        /// <summary>
+        /// Creates a MessageType.Error message in this category and raises <see cref="LogMessage.LogAdded"/>.
+        /// </summary>
+        /// <param name="message">The message.</param>
+        /// <param name="p1">An optional property such as <c>("orderId", orderId)</c>.</param>
+        /// <param name="p2">An optional second property.</param>
+        /// <param name="p3">An optional third property.</param>
+        /// <param name="p4">An optional fourth property.</param>
+        /// <param name="callerMemberName">Supplied by the compiler; do not pass.</param>
+        /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
+        /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
+        /// <returns>The message.</returns>
+        public LogMessage Error(string? message, (string Key, object? Value) p1 = default, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        {
+            return LogMessage.Create(MessageType.Error, message, null, Category, LogMessage.Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+        }
+
+        /// <summary>
+        /// Creates a MessageType.Error message with the full exception in this category and raises <see cref="LogMessage.LogAdded"/>.
+        /// </summary>
+        /// <param name="message">The message.</param>
+        /// <param name="exception">The exception; its full text (type, inner exceptions, stack) is appended. Null logs the message alone.</param>
+        /// <param name="p1">An optional property such as <c>("orderId", orderId)</c>.</param>
+        /// <param name="p2">An optional second property.</param>
+        /// <param name="p3">An optional third property.</param>
+        /// <param name="p4">An optional fourth property.</param>
+        /// <param name="callerMemberName">Supplied by the compiler; do not pass.</param>
+        /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
+        /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
+        /// <returns>The message.</returns>
+        public LogMessage Error(string? message, Exception? exception, (string Key, object? Value) p1 = default, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        {
+            return LogMessage.Create(MessageType.Error, message, exception, Category, LogMessage.Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
         }
 
         /// <summary>
@@ -163,6 +198,41 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
+        /// Creates a MessageType.Trace message in this category and raises <see cref="LogMessage.LogAdded"/>.
+        /// </summary>
+        /// <param name="message">The message.</param>
+        /// <param name="p1">An optional property such as <c>("orderId", orderId)</c>.</param>
+        /// <param name="p2">An optional second property.</param>
+        /// <param name="p3">An optional third property.</param>
+        /// <param name="p4">An optional fourth property.</param>
+        /// <param name="callerMemberName">Supplied by the compiler; do not pass.</param>
+        /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
+        /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
+        /// <returns>The message.</returns>
+        public LogMessage Trace(string? message, (string Key, object? Value) p1 = default, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        {
+            return LogMessage.Create(MessageType.Trace, message, null, Category, LogMessage.Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+        }
+
+        /// <summary>
+        /// Creates a MessageType.Trace message with the full exception in this category and raises <see cref="LogMessage.LogAdded"/>.
+        /// </summary>
+        /// <param name="message">The message.</param>
+        /// <param name="exception">The exception; its full text (type, inner exceptions, stack) is appended. Null logs the message alone.</param>
+        /// <param name="p1">An optional property such as <c>("orderId", orderId)</c>.</param>
+        /// <param name="p2">An optional second property.</param>
+        /// <param name="p3">An optional third property.</param>
+        /// <param name="p4">An optional fourth property.</param>
+        /// <param name="callerMemberName">Supplied by the compiler; do not pass.</param>
+        /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
+        /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
+        /// <returns>The message.</returns>
+        public LogMessage Trace(string? message, Exception? exception, (string Key, object? Value) p1 = default, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        {
+            return LogMessage.Create(MessageType.Trace, message, exception, Category, LogMessage.Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+        }
+
+        /// <summary>
         /// Creates a MessageType.Warning message in this category and raises <see cref="LogMessage.LogAdded"/>.
         /// </summary>
         /// <param name="message">The message.</param>
@@ -195,76 +265,6 @@ namespace AnointedAutomation.Optimization.Logging
         public LogMessage Warning(string? message, Exception? exception, (string Key, object? Value) p1 = default, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return LogMessage.Create(MessageType.Warning, message, exception, Category, LogMessage.Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
-        }
-
-        /// <summary>
-        /// Creates a MessageType.Error message in this category and raises <see cref="LogMessage.LogAdded"/>.
-        /// </summary>
-        /// <param name="message">The message.</param>
-        /// <param name="p1">An optional property such as <c>("orderId", orderId)</c>.</param>
-        /// <param name="p2">An optional second property.</param>
-        /// <param name="p3">An optional third property.</param>
-        /// <param name="p4">An optional fourth property.</param>
-        /// <param name="callerMemberName">Supplied by the compiler; do not pass.</param>
-        /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
-        /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
-        /// <returns>The message.</returns>
-        public LogMessage Error(string? message, (string Key, object? Value) p1 = default, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
-        {
-            return LogMessage.Create(MessageType.Error, message, null, Category, LogMessage.Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
-        }
-
-        /// <summary>
-        /// Creates a MessageType.Error message with the full exception in this category and raises <see cref="LogMessage.LogAdded"/>.
-        /// </summary>
-        /// <param name="message">The message.</param>
-        /// <param name="exception">The exception; its full text (type, inner exceptions, stack) is appended. Null logs the message alone.</param>
-        /// <param name="p1">An optional property such as <c>("orderId", orderId)</c>.</param>
-        /// <param name="p2">An optional second property.</param>
-        /// <param name="p3">An optional third property.</param>
-        /// <param name="p4">An optional fourth property.</param>
-        /// <param name="callerMemberName">Supplied by the compiler; do not pass.</param>
-        /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
-        /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
-        /// <returns>The message.</returns>
-        public LogMessage Error(string? message, Exception? exception, (string Key, object? Value) p1 = default, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
-        {
-            return LogMessage.Create(MessageType.Error, message, exception, Category, LogMessage.Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
-        }
-
-        /// <summary>
-        /// Creates a MessageType.Critical message in this category and raises <see cref="LogMessage.LogAdded"/>.
-        /// </summary>
-        /// <param name="message">The message.</param>
-        /// <param name="p1">An optional property such as <c>("orderId", orderId)</c>.</param>
-        /// <param name="p2">An optional second property.</param>
-        /// <param name="p3">An optional third property.</param>
-        /// <param name="p4">An optional fourth property.</param>
-        /// <param name="callerMemberName">Supplied by the compiler; do not pass.</param>
-        /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
-        /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
-        /// <returns>The message.</returns>
-        public LogMessage Critical(string? message, (string Key, object? Value) p1 = default, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
-        {
-            return LogMessage.Create(MessageType.Critical, message, null, Category, LogMessage.Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
-        }
-
-        /// <summary>
-        /// Creates a MessageType.Critical message with the full exception in this category and raises <see cref="LogMessage.LogAdded"/>.
-        /// </summary>
-        /// <param name="message">The message.</param>
-        /// <param name="exception">The exception; its full text (type, inner exceptions, stack) is appended. Null logs the message alone.</param>
-        /// <param name="p1">An optional property such as <c>("orderId", orderId)</c>.</param>
-        /// <param name="p2">An optional second property.</param>
-        /// <param name="p3">An optional third property.</param>
-        /// <param name="p4">An optional fourth property.</param>
-        /// <param name="callerMemberName">Supplied by the compiler; do not pass.</param>
-        /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
-        /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
-        /// <returns>The message.</returns>
-        public LogMessage Critical(string? message, Exception? exception, (string Key, object? Value) p1 = default, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
-        {
-            return LogMessage.Create(MessageType.Critical, message, exception, Category, LogMessage.Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
         }
     }
 }

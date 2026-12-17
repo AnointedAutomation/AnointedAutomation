@@ -13,32 +13,63 @@ namespace AnointedAutomation.Logging.Tests
     /// </summary>
     public class LogMessageDiagnosticsTests
     {
-        [Fact]
-        public void Factory_StampsUtcTimestamp()
-        {
-            LogMessage log = LogMessage.Warning("utc check");
 
-            Assert.Equal(DateTimeKind.Utc, log.timeStamp.Kind);
+        [Fact]
+        public void Constructor_FromLambda_NamesTheEnclosingMethod()
+        {
+            Func<LogMessage> make = () => new LogMessage(MessageType.Warning, "lambda caller");
+
+            LogMessage log = make();
+
+            Assert.NotNull(log.LocalOperationName);
+            Assert.DoesNotContain("Unknown", log.LocalOperationName);
+            Assert.Contains(nameof(LogMessageDiagnosticsTests), log.LocalOperationName);
         }
 
         [Fact]
-        public void Factory_RecordsCallerFileMemberAndLine()
+        public void DefaultConstructor_DoesNotRaiseLogAdded()
         {
-            LogMessage log = LogMessage.Error("caller check");
+            bool raised = false;
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (string.Equals(e.Log.Message, "initializer-only", StringComparison.Ordinal))
+                {
+                    raised = true;
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                LogMessage log = new LogMessage { Message = "initializer-only" };
 
-            Assert.Equal(nameof(Factory_RecordsCallerFileMemberAndLine), log.CallerMemberName);
-            Assert.EndsWith("LogMessageDiagnosticsTests.cs", log.CallerFilePath);
-            Assert.True(log.callerLineNumber > 0);
-            Assert.Equal($"LogMessageDiagnosticsTests.{nameof(Factory_RecordsCallerFileMemberAndLine)}:{log.callerLineNumber}", log.LocalOperationName);
+                Assert.False(raised);
+                Assert.Equal("initializer-only", log.Message);
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
         }
 
         [Fact]
-        public void FormatOperationName_HandlesWindowsPathsAndMissingInfo()
+        public void DescribeDeclaringType_NoDeclaringType_UsesModuleName()
         {
-            Assert.Equal("Foo.Bar:12", LogMessage.FormatOperationName("Bar", @"C:\src\App\Foo.cs", 12));
-            Assert.Equal("Foo.Bar", LogMessage.FormatOperationName("Bar", "/src/App/Foo.cs", 0));
-            Assert.Null(LogMessage.FormatOperationName("", "/src/App/Foo.cs", 3));
-            Assert.Null(LogMessage.FormatOperationName("Bar", "", 3));
+            System.Reflection.Emit.DynamicMethod dynamicMethod = new System.Reflection.Emit.DynamicMethod("DynamicProbe", typeof(void), Type.EmptyTypes);
+            dynamicMethod.GetILGenerator().Emit(System.Reflection.Emit.OpCodes.Ret);
+
+            string described = LogMessage.DescribeDeclaringType(dynamicMethod);
+
+            Assert.False(string.IsNullOrEmpty(described));
+            Assert.NotEqual("Unknown", described);
+        }
+
+        [Fact]
+        public void DescribeDeclaringType_UsesDeclaringTypeFullName()
+        {
+            System.Reflection.MethodBase? method = typeof(LogMessageDiagnosticsTests).GetMethod(nameof(DescribeDeclaringType_UsesDeclaringTypeFullName));
+
+            Assert.NotNull(method);
+            Assert.Equal(typeof(LogMessageDiagnosticsTests).FullName, LogMessage.DescribeDeclaringType(method));
         }
 
         [Fact]
@@ -67,6 +98,33 @@ namespace AnointedAutomation.Logging.Tests
 
             Assert.Equal("no exception", log.Message);
             Assert.Null(log.ExceptionType);
+        }
+
+        [Fact]
+        public void Factory_RecordsCallerFileMemberAndLine()
+        {
+            LogMessage log = LogMessage.Error("caller check");
+
+            Assert.Equal(nameof(Factory_RecordsCallerFileMemberAndLine), log.CallerMemberName);
+            Assert.EndsWith("LogMessageDiagnosticsTests.cs", log.CallerFilePath);
+            Assert.True(log.callerLineNumber > 0);
+            Assert.Equal($"LogMessageDiagnosticsTests.{nameof(Factory_RecordsCallerFileMemberAndLine)}:{log.callerLineNumber}", log.LocalOperationName);
+        }
+        [Fact]
+        public void Factory_StampsUtcTimestamp()
+        {
+            LogMessage log = LogMessage.Warning("utc check");
+
+            Assert.Equal(DateTimeKind.Utc, log.timeStamp.Kind);
+        }
+
+        [Fact]
+        public void FormatOperationName_HandlesWindowsPathsAndMissingInfo()
+        {
+            Assert.Equal("Foo.Bar:12", LogMessage.FormatOperationName("Bar", @"C:\src\App\Foo.cs", 12));
+            Assert.Equal("Foo.Bar", LogMessage.FormatOperationName("Bar", "/src/App/Foo.cs", 0));
+            Assert.Null(LogMessage.FormatOperationName("", "/src/App/Foo.cs", 3));
+            Assert.Null(LogMessage.FormatOperationName("Bar", "", 3));
         }
 
         [Fact]
@@ -112,64 +170,6 @@ namespace AnointedAutomation.Logging.Tests
                 LogMessage.LogAdded -= throwing;
                 LogMessage.LogAdded -= second;
             }
-        }
-
-        [Fact]
-        public void DefaultConstructor_DoesNotRaiseLogAdded()
-        {
-            bool raised = false;
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (string.Equals(e.Log.Message, "initializer-only", StringComparison.Ordinal))
-                {
-                    raised = true;
-                }
-            };
-            LogMessage.LogAdded += handler;
-            try
-            {
-                LogMessage log = new LogMessage { Message = "initializer-only" };
-
-                Assert.False(raised);
-                Assert.Equal("initializer-only", log.Message);
-            }
-            finally
-            {
-                LogMessage.LogAdded -= handler;
-            }
-        }
-
-        [Fact]
-        public void DescribeDeclaringType_UsesDeclaringTypeFullName()
-        {
-            System.Reflection.MethodBase? method = typeof(LogMessageDiagnosticsTests).GetMethod(nameof(DescribeDeclaringType_UsesDeclaringTypeFullName));
-
-            Assert.NotNull(method);
-            Assert.Equal(typeof(LogMessageDiagnosticsTests).FullName, LogMessage.DescribeDeclaringType(method));
-        }
-
-        [Fact]
-        public void DescribeDeclaringType_NoDeclaringType_UsesModuleName()
-        {
-            System.Reflection.Emit.DynamicMethod dynamicMethod = new System.Reflection.Emit.DynamicMethod("DynamicProbe", typeof(void), Type.EmptyTypes);
-            dynamicMethod.GetILGenerator().Emit(System.Reflection.Emit.OpCodes.Ret);
-
-            string described = LogMessage.DescribeDeclaringType(dynamicMethod);
-
-            Assert.False(string.IsNullOrEmpty(described));
-            Assert.NotEqual("Unknown", described);
-        }
-
-        [Fact]
-        public void Constructor_FromLambda_NamesTheEnclosingMethod()
-        {
-            Func<LogMessage> make = () => new LogMessage(MessageType.Warning, "lambda caller");
-
-            LogMessage log = make();
-
-            Assert.NotNull(log.LocalOperationName);
-            Assert.DoesNotContain("Unknown", log.LocalOperationName);
-            Assert.Contains(nameof(LogMessageDiagnosticsTests), log.LocalOperationName);
         }
     }
 }

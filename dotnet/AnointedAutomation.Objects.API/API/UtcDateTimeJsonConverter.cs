@@ -25,12 +25,12 @@ namespace AnointedAutomation.Objects.API
         public override DateTime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
             Inner.Read(ref reader, typeToConvert, options);
 
-        /// <inheritdoc />
-        public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions options) =>
-            Inner.Write(writer, value, options);
-
         /// <summary>Normalizes a DateTime to Kind Utc using the platform rule (Unspecified means UTC).</summary>
         public static DateTime ToUtc(DateTime value) =>
             AnointedAutomation.Serialization.SystemTextJson.UtcDateTimeJsonConverter.ToUtc(value);
+
+        /// <inheritdoc />
+        public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions options) =>
+            Inner.Write(writer, value, options);
     }
 }

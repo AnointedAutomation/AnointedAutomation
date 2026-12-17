@@ -22,25 +22,14 @@ namespace AnointedAutomation.Optimization.Logging
     public sealed class LogStoreCapture : IDisposable
     {
         private static readonly AsyncLocal<LogStoreCapture?> Current = new AsyncLocal<LogStoreCapture?>();
+        private readonly List<LogMessage> _entries = new List<LogMessage>();
 
         private readonly LogStoreCapture? _parent;
-        private readonly List<LogMessage> _entries = new List<LogMessage>();
         private volatile bool _disposed;
 
         private LogStoreCapture(LogStoreCapture? parent)
         {
             _parent = parent;
-        }
-
-        /// <summary>
-        /// Starts recording for the current async flow.
-        /// </summary>
-        /// <returns>The capture; dispose it to stop recording.</returns>
-        public static LogStoreCapture Start()
-        {
-            LogStoreCapture capture = new LogStoreCapture(Current.Value);
-            Current.Value = capture;
-            return capture;
         }
 
         /// <summary>
@@ -55,24 +44,6 @@ namespace AnointedAutomation.Optimization.Logging
                     return _entries.ToArray();
                 }
             }
-        }
-
-        /// <summary>
-        /// The recorded messages of one level, in creation order.
-        /// </summary>
-        /// <param name="messageType">The level to keep.</param>
-        /// <returns>The matching messages.</returns>
-        public IReadOnlyList<LogMessage> OfLevel(MessageType messageType)
-        {
-            List<LogMessage> matches = new List<LogMessage>();
-            foreach (LogMessage log in Entries)
-            {
-                if (log.messageType == messageType)
-                {
-                    matches.Add(log);
-                }
-            }
-            return matches;
         }
 
         /// <summary>
@@ -107,6 +78,35 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 Current.Value = _parent;
             }
+        }
+
+        /// <summary>
+        /// The recorded messages of one level, in creation order.
+        /// </summary>
+        /// <param name="messageType">The level to keep.</param>
+        /// <returns>The matching messages.</returns>
+        public IReadOnlyList<LogMessage> OfLevel(MessageType messageType)
+        {
+            List<LogMessage> matches = new List<LogMessage>();
+            foreach (LogMessage log in Entries)
+            {
+                if (log.messageType == messageType)
+                {
+                    matches.Add(log);
+                }
+            }
+            return matches;
+        }
+
+        /// <summary>
+        /// Starts recording for the current async flow.
+        /// </summary>
+        /// <returns>The capture; dispose it to stop recording.</returns>
+        public static LogStoreCapture Start()
+        {
+            LogStoreCapture capture = new LogStoreCapture(Current.Value);
+            Current.Value = capture;
+            return capture;
         }
 
         /// <summary>

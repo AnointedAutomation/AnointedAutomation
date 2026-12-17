@@ -19,6 +19,15 @@ namespace AnointedAutomation.Notifications.Tests
         }
 
         /// <summary>
+        /// Proves the message constructor throws for null metadata.
+        /// </summary>
+        [Fact]
+        public void Ctor_NullMetadata_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new NotificationMessage("msg-1", "recipient-1", "template", new Dictionary<string, string>(), null!));
+        }
+
+        /// <summary>
         /// Proves the message constructor throws for a null recipient id.
         /// </summary>
         [Fact]
@@ -43,51 +52,6 @@ namespace AnointedAutomation.Notifications.Tests
         public void Ctor_NullValues_Throws()
         {
             Assert.Throws<ArgumentNullException>(() => new NotificationMessage("msg-1", "recipient-1", "template", null!, new Dictionary<string, string>()));
-        }
-
-        /// <summary>
-        /// Proves the message constructor throws for null metadata.
-        /// </summary>
-        [Fact]
-        public void Ctor_NullMetadata_Throws()
-        {
-            Assert.Throws<ArgumentNullException>(() => new NotificationMessage("msg-1", "recipient-1", "template", new Dictionary<string, string>(), null!));
-        }
-
-        /// <summary>
-        /// Proves the preferences constructor throws for a null recipient id.
-        /// </summary>
-        [Fact]
-        public void PreferencesCtor_NullRecipientId_Throws()
-        {
-            Assert.Throws<ArgumentNullException>(() => new RecipientPreferences(null!, new List<string>(), new HashSet<string>()));
-        }
-
-        /// <summary>
-        /// Proves the preferences constructor throws for null preferred channels.
-        /// </summary>
-        [Fact]
-        public void PreferencesCtor_NullPreferredChannels_Throws()
-        {
-            Assert.Throws<ArgumentNullException>(() => new RecipientPreferences("recipient-1", null!, new HashSet<string>()));
-        }
-
-        /// <summary>
-        /// Proves the preferences constructor throws for null excluded channels.
-        /// </summary>
-        [Fact]
-        public void PreferencesCtor_NullExcludedChannels_Throws()
-        {
-            Assert.Throws<ArgumentNullException>(() => new RecipientPreferences("recipient-1", new List<string>(), null!));
-        }
-
-        /// <summary>
-        /// Proves the validator throws for a null message.
-        /// </summary>
-        [Fact]
-        public void Validate_NullMessage_Throws()
-        {
-            Assert.Throws<ArgumentNullException>(() => NotificationValidator.Validate(null!));
         }
 
         /// <summary>
@@ -119,21 +83,39 @@ namespace AnointedAutomation.Notifications.Tests
         }
 
         /// <summary>
-        /// Proves the result constructor throws for null missing values.
+        /// Proves the preferences constructor throws for null excluded channels.
         /// </summary>
         [Fact]
-        public void ResultCtor_NullMissingValues_Throws()
+        public void PreferencesCtor_NullExcludedChannels_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new FormatResult(true, "text", null!));
+            Assert.Throws<ArgumentNullException>(() => new RecipientPreferences("recipient-1", new List<string>(), null!));
         }
 
         /// <summary>
-        /// Proves the route resolver throws for null preferences.
+        /// Proves the preferences constructor throws for null preferred channels.
         /// </summary>
         [Fact]
-        public void Resolve_NullPreferences_Throws()
+        public void PreferencesCtor_NullPreferredChannels_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => RouteResolver.Resolve(null!, new List<string> { "email" }));
+            Assert.Throws<ArgumentNullException>(() => new RecipientPreferences("recipient-1", null!, new HashSet<string>()));
+        }
+
+        /// <summary>
+        /// Proves the preferences constructor throws for a null recipient id.
+        /// </summary>
+        [Fact]
+        public void PreferencesCtor_NullRecipientId_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new RecipientPreferences(null!, new List<string>(), new HashSet<string>()));
+        }
+
+        /// <summary>
+        /// Proves the resolution constructor throws for null considered channels.
+        /// </summary>
+        [Fact]
+        public void ResolutionCtor_NullConsidered_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new RouteResolution(null, RouteOutcome.NoEligibleChannel, null!));
         }
 
         /// <summary>
@@ -146,12 +128,30 @@ namespace AnointedAutomation.Notifications.Tests
         }
 
         /// <summary>
-        /// Proves the resolution constructor throws for null considered channels.
+        /// Proves the route resolver throws for null preferences.
         /// </summary>
         [Fact]
-        public void ResolutionCtor_NullConsidered_Throws()
+        public void Resolve_NullPreferences_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new RouteResolution(null, RouteOutcome.NoEligibleChannel, null!));
+            Assert.Throws<ArgumentNullException>(() => RouteResolver.Resolve(null!, new List<string> { "email" }));
+        }
+
+        /// <summary>
+        /// Proves the result constructor throws for null missing values.
+        /// </summary>
+        [Fact]
+        public void ResultCtor_NullMissingValues_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new FormatResult(true, "text", null!));
+        }
+
+        /// <summary>
+        /// Proves the validator throws for a null message.
+        /// </summary>
+        [Fact]
+        public void Validate_NullMessage_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => NotificationValidator.Validate(null!));
         }
     }
 }

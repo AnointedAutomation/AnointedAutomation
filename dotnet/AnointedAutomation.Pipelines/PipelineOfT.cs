@@ -16,8 +16,8 @@ namespace AnointedAutomation.Pipelines
     /// <typeparam name="TOut">The output type of the pipeline.</typeparam>
     public sealed class Pipeline<TIn, TOut>
     {
-        private readonly IReadOnlyList<StageEntry> stages;
         private readonly IReadOnlyList<string> stageIds;
+        private readonly IReadOnlyList<StageEntry> stages;
 
         /// <summary>
         /// Creates a pipeline over the given stages, in order.

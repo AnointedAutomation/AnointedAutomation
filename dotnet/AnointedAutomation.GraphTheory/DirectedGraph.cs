@@ -16,14 +16,14 @@ namespace AnointedAutomation.GraphTheory
         /// <summary>The vertex looked up by itself, mapped to its insertion index.</summary>
         private readonly Dictionary<TVertex, int> indexes;
 
-        /// <summary>The vertices in insertion order.</summary>
-        private readonly List<TVertex> vertices;
-
         /// <summary>The outgoing edges per vertex in insertion order, matched to <see cref="vertices"/>.</summary>
         private readonly List<List<Edge<TVertex>>> outgoing;
 
         /// <summary>The targets of the outgoing edges per vertex, matched to <see cref="vertices"/>.</summary>
         private readonly List<HashSet<TVertex>> targets;
+
+        /// <summary>The vertices in insertion order.</summary>
+        private readonly List<TVertex> vertices;
 
         /// <summary>
         /// Creates an empty graph that compares vertices with the given comparer.
@@ -44,40 +44,14 @@ namespace AnointedAutomation.GraphTheory
             targets = new List<HashSet<TVertex>>();
         }
 
-        /// <summary>Gets the comparer that decides when two vertices are equal.</summary>
-        internal IEqualityComparer<TVertex> Comparer { get; }
-
         /// <summary>Gets the vertices in insertion order.</summary>
         public IReadOnlyList<TVertex> Vertices
         {
             get { return vertices.AsReadOnly(); }
         }
 
-        /// <summary>
-        /// Adds a vertex at the end of the insertion order.
-        /// </summary>
-        /// <param name="vertex">The vertex to add.</param>
-        /// <exception cref="ArgumentNullException"><paramref name="vertex"/> is null.</exception>
-        /// <exception cref="ArgumentException">The graph already contains an equal vertex.</exception>
-        public void AddVertex(TVertex vertex)
-        {
-            if (vertex == null)
-            {
-                throw new ArgumentNullException(nameof(vertex));
-            }
-
-            if (indexes.ContainsKey(vertex))
-            {
-                throw new ArgumentException(
-                    "The vertex '" + vertex + "' is already in the graph, so it cannot be added again.",
-                    nameof(vertex));
-            }
-
-            indexes.Add(vertex, vertices.Count);
-            vertices.Add(vertex);
-            outgoing.Add(new List<Edge<TVertex>>());
-            targets.Add(new HashSet<TVertex>(Comparer));
-        }
+        /// <summary>Gets the comparer that decides when two vertices are equal.</summary>
+        internal IEqualityComparer<TVertex> Comparer { get; }
 
         /// <summary>
         /// Adds a directed edge between two vertices that are already in the graph. Self-loops are allowed.
@@ -125,6 +99,32 @@ namespace AnointedAutomation.GraphTheory
             Edge<TVertex> edge = new Edge<TVertex>(from, to, weight);
             targets[fromIndex].Add(to);
             outgoing[fromIndex].Add(edge);
+        }
+
+        /// <summary>
+        /// Adds a vertex at the end of the insertion order.
+        /// </summary>
+        /// <param name="vertex">The vertex to add.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="vertex"/> is null.</exception>
+        /// <exception cref="ArgumentException">The graph already contains an equal vertex.</exception>
+        public void AddVertex(TVertex vertex)
+        {
+            if (vertex == null)
+            {
+                throw new ArgumentNullException(nameof(vertex));
+            }
+
+            if (indexes.ContainsKey(vertex))
+            {
+                throw new ArgumentException(
+                    "The vertex '" + vertex + "' is already in the graph, so it cannot be added again.",
+                    nameof(vertex));
+            }
+
+            indexes.Add(vertex, vertices.Count);
+            vertices.Add(vertex);
+            outgoing.Add(new List<Edge<TVertex>>());
+            targets.Add(new HashSet<TVertex>(Comparer));
         }
 
         /// <summary>

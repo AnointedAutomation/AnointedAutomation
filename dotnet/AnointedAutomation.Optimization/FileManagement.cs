@@ -16,6 +16,16 @@ namespace AnointedAutomation.Optimization
     /// <summary>File and directory helpers that are safe to call idempotently.</summary>
     public static class FileManagement
     {
+
+        /// <summary>Pooled connections are recycled after this long so DNS changes are picked up.</summary>
+        internal static readonly TimeSpan SharedConnectionLifetime = TimeSpan.FromMinutes(5);
+
+        internal static readonly SocketsHttpHandler SharedHandler = new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = SharedConnectionLifetime
+        };
+
+        internal static readonly HttpClient SharedHttpClient = new HttpClient(SharedHandler);
         /// <summary>Creates the directory if it does not already exist.</summary>
         public static void CreateDirectory(string path)
         {
@@ -32,25 +42,6 @@ namespace AnointedAutomation.Optimization
             {
                 using FileStream file = File.Create(path);
             }
-        }
-
-        /// <summary>
-        /// Replaces a line in a file represented as a string array, resizing the array if the target
-        /// line is beyond its current length.
-        /// </summary>
-        /// <param name="fileAsArray">The file contents as a string array.</param>
-        /// <param name="newText">The replacement line.</param>
-        /// <param name="lineToEdit">The zero-based line index to edit.</param>
-        /// <returns>The edited array.</returns>
-        public static string[] LineChanger(string[] fileAsArray, string newText, long lineToEdit)
-        {
-            if (fileAsArray.LongLength <= lineToEdit)
-            {
-                Array.Resize(ref fileAsArray, (int)lineToEdit + 1);
-            }
-
-            fileAsArray[lineToEdit] = newText;
-            return fileAsArray;
         }
 
         /// <summary>Deletes a directory if it exists.</summary>
@@ -113,16 +104,6 @@ namespace AnointedAutomation.Optimization
             }
             return null;
         }
-
-        /// <summary>Pooled connections are recycled after this long so DNS changes are picked up.</summary>
-        internal static readonly TimeSpan SharedConnectionLifetime = TimeSpan.FromMinutes(5);
-
-        internal static readonly SocketsHttpHandler SharedHandler = new SocketsHttpHandler
-        {
-            PooledConnectionLifetime = SharedConnectionLifetime
-        };
-
-        internal static readonly HttpClient SharedHttpClient = new HttpClient(SharedHandler);
 
         /// <summary>
         /// Downloads the content at <paramref name="hyperlink"/> to <paramref name="filePath"/> using a shared
@@ -189,6 +170,25 @@ namespace AnointedAutomation.Optimization
                 DeleteFileTry(filePath);
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Replaces a line in a file represented as a string array, resizing the array if the target
+        /// line is beyond its current length.
+        /// </summary>
+        /// <param name="fileAsArray">The file contents as a string array.</param>
+        /// <param name="newText">The replacement line.</param>
+        /// <param name="lineToEdit">The zero-based line index to edit.</param>
+        /// <returns>The edited array.</returns>
+        public static string[] LineChanger(string[] fileAsArray, string newText, long lineToEdit)
+        {
+            if (fileAsArray.LongLength <= lineToEdit)
+            {
+                Array.Resize(ref fileAsArray, (int)lineToEdit + 1);
+            }
+
+            fileAsArray[lineToEdit] = newText;
+            return fileAsArray;
         }
 
         /// <summary>

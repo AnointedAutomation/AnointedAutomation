@@ -14,138 +14,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 {
     public class MongoHelperTests
     {
-        private class MongoTestDocument
-        {
-            public string? _id { get; set; }
-            public string? Name { get; set; }
-            public int Age { get; set; }
-        }
-
-        [Fact]
-        public void DefaultConstructor_CreatesInstance()
-        {
-            // Act
-            MongoHelper mongoHelper = new MongoHelper();
-
-            // Assert
-            Assert.NotNull(mongoHelper);
-            InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => mongoHelper.Database);
-            Assert.Contains("has not been set", error.Message);
-        }
-
-        [Fact]
-        public void Database_RejectsNull_AndKeepsThePreviousValue()
-        {
-            MongoHelper mongoHelper = new MongoHelper();
-            Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
-            mongoHelper.Database = mockDatabase.Object;
-
-            Assert.Throws<ArgumentNullException>(() => mongoHelper.Database = NullArgument.Of<IMongoDatabase>());
-
-            Assert.Same(mockDatabase.Object, mongoHelper.Database);
-        }
-
-        [Fact]
-        public void ParameterizedConstructor_InitializesDatabase()
-        {
-            // Arrange - This test requires a real MongoDB instance, so we'll skip actual validation
-            string dbName = "test-db";
-            string connectionString = "mongodb://localhost:27017";
-
-            // Act
-            MongoHelper mongoHelper = new MongoHelper(dbName, connectionString);
-
-            // Assert
-            Assert.NotNull(mongoHelper);
-            Assert.NotNull(mongoHelper.Database);
-        }
-
-        [Fact]
-        public void ConnectionStringBuilder_FormatsConnectionStringCorrectly()
-        {
-            // Arrange
-            string username = "testuser";
-            string password = "testpass";
-            string cluster = "testcluster";
-            string region = "testregion";
-            
-            // Act
-            string connectionString = MongoHelper.ConnectionStringBuilder(username, password, cluster, region);
-            
-            // Assert
-            string expected = $"mongodb+srv://{username}:{Uri.EscapeDataString(password)}@{cluster}.{region}.mongodb.net/?retryWrites=true&w=majority";
-            Assert.Equal(expected, connectionString);
-        }
-
-        [Fact]
-        public void ConnectionStringBuilder_EncodesPasswordWithSpecialCharacters()
-        {
-            // Arrange
-            string username = "testuser";
-            string password = "test@pass&";
-            string cluster = "testcluster";
-            string region = "testregion";
-            
-            // Act
-            string connectionString = MongoHelper.ConnectionStringBuilder(username, password, cluster, region);
-            
-            // Assert
-            string encodedPassword = Uri.EscapeDataString(password);
-            string expected = $"mongodb+srv://{username}:{encodedPassword}@{cluster}.{region}.mongodb.net/?retryWrites=true&w=majority";
-            Assert.Equal(expected, connectionString);
-        }
-
-        [Fact]
-        public void GetIdFromObj_ReturnsIdProperty()
-        {
-            // Arrange
-            MongoTestDocument testDoc = new MongoTestDocument { _id = "test-id", Name = "Test", Age = 30 };
-
-            // Act
-            object? id = MongoHelper.GetIdFromObj(testDoc);
-
-            // Assert
-            Assert.Equal("test-id", id);
-        }
-
-        [Fact]
-        public void GetIdFromObj_ReturnsNull_WhenNoIdProperty()
-        {
-            // Arrange
-            object objWithNoId = new { Name = "Test", Age = 30 };
-
-            // Act
-            object? id = MongoHelper.GetIdFromObj(objWithNoId);
-
-            // Assert
-            Assert.Null(id);
-        }
-
-        [Fact]
-        public void GetIdFromObjAsString_ReturnsIdAsString()
-        {
-            // Arrange
-            MongoTestDocument testDoc = new MongoTestDocument { _id = "test-id", Name = "Test", Age = 30 };
-
-            // Act
-            string? id = MongoHelper.GetIdFromObjAsString(testDoc);
-
-            // Assert
-            Assert.Equal("test-id", id);
-        }
-
-        [Fact]
-        public void GetIdFromObjAsString_ReturnsNull_WhenNoIdProperty()
-        {
-            // Arrange
-            object objWithNoId = new { Name = "Test", Age = 30 };
-
-            // Act
-            string? id = MongoHelper.GetIdFromObjAsString(objWithNoId);
-
-            // Assert
-            Assert.Null(id);
-        }
 
         [Fact]
         public void AddLog_AddsLogToQueue_AndTriggersEvent()
@@ -203,6 +71,215 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
+        public void ConnectionStringBuilder_EncodesPasswordWithSpecialCharacters()
+        {
+            // Arrange
+            string username = "testuser";
+            string password = "test@pass&";
+            string cluster = "testcluster";
+            string region = "testregion";
+            
+            // Act
+            string connectionString = MongoHelper.ConnectionStringBuilder(username, password, cluster, region);
+            
+            // Assert
+            string encodedPassword = Uri.EscapeDataString(password);
+            string expected = $"mongodb+srv://{username}:{encodedPassword}@{cluster}.{region}.mongodb.net/?retryWrites=true&w=majority";
+            Assert.Equal(expected, connectionString);
+        }
+
+        [Fact]
+        public void ConnectionStringBuilder_EscapesUsernameAndSpaces()
+        {
+            string connectionString = MongoHelper.ConnectionStringBuilder("us@er:/x", "pa ss", "cluster", "region");
+
+            Assert.Equal("mongodb+srv://us%40er%3A%2Fx:pa%20ss@cluster.region.mongodb.net/?retryWrites=true&w=majority", connectionString);
+        }
+
+        [Fact]
+        public void ConnectionStringBuilder_FormatsConnectionStringCorrectly()
+        {
+            // Arrange
+            string username = "testuser";
+            string password = "testpass";
+            string cluster = "testcluster";
+            string region = "testregion";
+            
+            // Act
+            string connectionString = MongoHelper.ConnectionStringBuilder(username, password, cluster, region);
+            
+            // Assert
+            string expected = $"mongodb+srv://{username}:{Uri.EscapeDataString(password)}@{cluster}.{region}.mongodb.net/?retryWrites=true&w=majority";
+            Assert.Equal(expected, connectionString);
+        }
+
+        [Fact]
+        public void ConnectionStringBuilder_HandlesEmptyPassword()
+        {
+            // Arrange
+            string username = "testuser";
+            string password = "";
+            string cluster = "testcluster";
+            string region = "testregion";
+
+            // Act
+            string connectionString = MongoHelper.ConnectionStringBuilder(username, password, cluster, region);
+
+            // Assert
+            string expected = $"mongodb+srv://{username}:@{cluster}.{region}.mongodb.net/?retryWrites=true&w=majority";
+            Assert.Equal(expected, connectionString);
+        }
+
+        [Fact]
+        public void CreateMongoDbInstance_ReturnsValidDatabase()
+        {
+            // Arrange
+            MongoHelper mongoHelper = new MongoHelper();
+            string dbName = "test-db";
+            string connectionString = "mongodb://localhost:27017";
+
+            // Act
+            IMongoDatabase database = mongoHelper.CreateMongoDbInstance(dbName, connectionString);
+
+            // Assert
+            Assert.NotNull(database);
+        }
+
+        [Fact]
+        public void Database_Property_CanBeSetAndRetrieved()
+        {
+            // Arrange
+            MongoHelper mongoHelper = new MongoHelper();
+            Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
+
+            // Act
+            mongoHelper.Database = mockDatabase.Object;
+
+            // Assert
+            Assert.Equal(mockDatabase.Object, mongoHelper.Database);
+        }
+
+        [Fact]
+        public void Database_RejectsNull_AndKeepsThePreviousValue()
+        {
+            MongoHelper mongoHelper = new MongoHelper();
+            Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
+            mongoHelper.Database = mockDatabase.Object;
+
+            Assert.Throws<ArgumentNullException>(() => mongoHelper.Database = NullArgument.Of<IMongoDatabase>());
+
+            Assert.Same(mockDatabase.Object, mongoHelper.Database);
+        }
+
+        [Fact]
+        public void DbName_Property_CanBeSetAndRetrieved()
+        {
+            // Arrange
+            MongoHelper mongoHelper = new MongoHelper();
+            string expectedDbName = "test-database-name";
+
+            // Act
+            mongoHelper.DbName = expectedDbName;
+
+            // Assert
+            Assert.Equal(expectedDbName, mongoHelper.DbName);
+        }
+
+        [Fact]
+        public void DefaultConstructor_CreatesInstance()
+        {
+            // Act
+            MongoHelper mongoHelper = new MongoHelper();
+
+            // Assert
+            Assert.NotNull(mongoHelper);
+            InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => mongoHelper.Database);
+            Assert.Contains("has not been set", error.Message);
+        }
+
+        [Fact]
+        public void GetIdFromObjAsString_ReturnsIdAsString()
+        {
+            // Arrange
+            MongoTestDocument testDoc = new MongoTestDocument { _id = "test-id", Name = "Test", Age = 30 };
+
+            // Act
+            string? id = MongoHelper.GetIdFromObjAsString(testDoc);
+
+            // Assert
+            Assert.Equal("test-id", id);
+        }
+
+        [Fact]
+        public void GetIdFromObjAsString_ReturnsNull_WhenNoIdProperty()
+        {
+            // Arrange
+            object objWithNoId = new { Name = "Test", Age = 30 };
+
+            // Act
+            string? id = MongoHelper.GetIdFromObjAsString(objWithNoId);
+
+            // Assert
+            Assert.Null(id);
+        }
+
+        [Fact]
+        public void GetIdFromObjAsString_WithNullObject_ThrowsTargetException()
+        {
+            // Arrange
+            MongoTestDocument testDoc = NullArgument.Of<MongoTestDocument>();
+
+            // Act & Assert
+            // When the object is null but the type has an _id property,
+            // GetValue throws TargetException because you can't get a property from null
+            Exception ex = Record.Exception(() => MongoHelper.GetIdFromObjAsString(testDoc));
+
+            Assert.NotNull(ex);
+            Assert.IsType<System.Reflection.TargetException>(ex);
+        }
+
+        [Fact]
+        public void GetIdFromObj_ReturnsIdProperty()
+        {
+            // Arrange
+            MongoTestDocument testDoc = new MongoTestDocument { _id = "test-id", Name = "Test", Age = 30 };
+
+            // Act
+            object? id = MongoHelper.GetIdFromObj(testDoc);
+
+            // Assert
+            Assert.Equal("test-id", id);
+        }
+
+        [Fact]
+        public void GetIdFromObj_ReturnsNull_WhenNoIdProperty()
+        {
+            // Arrange
+            object objWithNoId = new { Name = "Test", Age = 30 };
+
+            // Act
+            object? id = MongoHelper.GetIdFromObj(objWithNoId);
+
+            // Assert
+            Assert.Null(id);
+        }
+
+        [Fact]
+        public void GetIdFromObj_WithNullObject_ThrowsTargetException()
+        {
+            // Arrange
+            MongoTestDocument testDoc = NullArgument.Of<MongoTestDocument>();
+
+            // Act & Assert
+            // When the object is null but the type has an _id property,
+            // GetValue throws TargetException because you can't get a property from null
+            Exception ex = Record.Exception(() => MongoHelper.GetIdFromObj(testDoc));
+
+            Assert.NotNull(ex);
+            Assert.IsType<System.Reflection.TargetException>(ex);
+        }
+
+        [Fact]
         public void GetLogs_ReturnsAllLogs()
         {
             // Arrange
@@ -228,18 +305,76 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public void CreateMongoDbInstance_ReturnsValidDatabase()
+        public void MongoHelperConnector_LogsAndThrows_WhenConnectionTestReturnsNull()
         {
-            // Arrange
-            MongoHelper mongoHelper = new MongoHelper();
+            Mock<IMongoHelper> mockHelper = new Mock<IMongoHelper>();
+            Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
+            mockHelper.Setup(x => x.CreateMongoDbInstance(It.IsAny<string>(), It.IsAny<string>()))
+                .Returns(mockDatabase.Object);
+            mockHelper.SetupProperty(x => x.Database);
+            mockHelper.SetupProperty(x => x.DbName);
+            mockHelper.Setup(x => x.TestConnection()).Returns((List<string>?)null);
+
+            MongoHelper.ClearLogs();
+
+            Assert.Throws<InvalidOperationException>(() => MongoHelper.MongoHelperConnector(
+                mockHelper.Object, "test-db", "user", "pass", "cluster", "region"));
+            Assert.True(MongoHelper.GetLogs().Count > 0, "Error should be logged when the connection test fails");
+        }
+
+        [Fact]
+        public void MongoHelperConnector_LogsAndThrows_WhenConnectionTestThrows()
+        {
+            Mock<IMongoHelper> mockHelper = new Mock<IMongoHelper>();
+            Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
+            mockHelper.Setup(x => x.CreateMongoDbInstance(It.IsAny<string>(), It.IsAny<string>()))
+                .Returns(mockDatabase.Object);
+            mockHelper.SetupProperty(x => x.Database);
+            mockHelper.SetupProperty(x => x.DbName);
+            Exception cause = new Exception("Connection failed");
+            mockHelper.Setup(x => x.TestConnection()).Throws(cause);
+
+            MongoHelper.ClearLogs();
+
+            InvalidOperationException thrown = Assert.Throws<InvalidOperationException>(() => MongoHelper.MongoHelperConnector(
+                mockHelper.Object, "test-db", "user", "pass", "cluster", "region"));
+
+            Assert.Same(cause, thrown.InnerException);
+            IList<LogMessage> logs = MongoHelper.GetLogs();
+            Assert.True(logs.Count > 0, "Error should be logged when connection fails");
+        }
+
+        [Fact]
+        public void MongoHelperConnector_SetsUpMongoHelper_WhenConnectionTestSucceeds()
+        {
+            Mock<IMongoHelper> mockHelper = new Mock<IMongoHelper>();
+            Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
+            mockHelper.Setup(x => x.CreateMongoDbInstance(It.IsAny<string>(), It.IsAny<string>()))
+                .Returns(mockDatabase.Object);
+            mockHelper.SetupProperty(x => x.Database);
+            mockHelper.SetupProperty(x => x.DbName);
+            mockHelper.Setup(x => x.TestConnection()).Returns(new List<string> { "users" });
+
+            IMongoHelper result = MongoHelper.MongoHelperConnector(
+                mockHelper.Object, "test-db", "user", "pass", "cluster", "region");
+
+            Assert.Same(mockDatabase.Object, result.Database);
+            Assert.Equal("test-db", result.DbName);
+        }
+
+        [Fact]
+        public void ParameterizedConstructor_InitializesDatabase()
+        {
+            // Arrange - This test requires a real MongoDB instance, so we'll skip actual validation
             string dbName = "test-db";
             string connectionString = "mongodb://localhost:27017";
 
             // Act
-            IMongoDatabase database = mongoHelper.CreateMongoDbInstance(dbName, connectionString);
+            MongoHelper mongoHelper = new MongoHelper(dbName, connectionString);
 
             // Assert
-            Assert.NotNull(database);
+            Assert.NotNull(mongoHelper);
+            Assert.NotNull(mongoHelper.Database);
         }
 
         [Fact]
@@ -270,146 +405,11 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             // Assert - Method should not throw (it handles exceptions internally)
             Assert.Null(ex);
         }
-
-        [Fact]
-        public void MongoHelperConnector_SetsUpMongoHelper_WhenConnectionTestSucceeds()
+        private class MongoTestDocument
         {
-            Mock<IMongoHelper> mockHelper = new Mock<IMongoHelper>();
-            Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
-            mockHelper.Setup(x => x.CreateMongoDbInstance(It.IsAny<string>(), It.IsAny<string>()))
-                .Returns(mockDatabase.Object);
-            mockHelper.SetupProperty(x => x.Database);
-            mockHelper.SetupProperty(x => x.DbName);
-            mockHelper.Setup(x => x.TestConnection()).Returns(new List<string> { "users" });
-
-            IMongoHelper result = MongoHelper.MongoHelperConnector(
-                mockHelper.Object, "test-db", "user", "pass", "cluster", "region");
-
-            Assert.Same(mockDatabase.Object, result.Database);
-            Assert.Equal("test-db", result.DbName);
-        }
-
-        [Fact]
-        public void MongoHelperConnector_LogsAndThrows_WhenConnectionTestThrows()
-        {
-            Mock<IMongoHelper> mockHelper = new Mock<IMongoHelper>();
-            Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
-            mockHelper.Setup(x => x.CreateMongoDbInstance(It.IsAny<string>(), It.IsAny<string>()))
-                .Returns(mockDatabase.Object);
-            mockHelper.SetupProperty(x => x.Database);
-            mockHelper.SetupProperty(x => x.DbName);
-            Exception cause = new Exception("Connection failed");
-            mockHelper.Setup(x => x.TestConnection()).Throws(cause);
-
-            MongoHelper.ClearLogs();
-
-            InvalidOperationException thrown = Assert.Throws<InvalidOperationException>(() => MongoHelper.MongoHelperConnector(
-                mockHelper.Object, "test-db", "user", "pass", "cluster", "region"));
-
-            Assert.Same(cause, thrown.InnerException);
-            IList<LogMessage> logs = MongoHelper.GetLogs();
-            Assert.True(logs.Count > 0, "Error should be logged when connection fails");
-        }
-
-        [Fact]
-        public void MongoHelperConnector_LogsAndThrows_WhenConnectionTestReturnsNull()
-        {
-            Mock<IMongoHelper> mockHelper = new Mock<IMongoHelper>();
-            Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
-            mockHelper.Setup(x => x.CreateMongoDbInstance(It.IsAny<string>(), It.IsAny<string>()))
-                .Returns(mockDatabase.Object);
-            mockHelper.SetupProperty(x => x.Database);
-            mockHelper.SetupProperty(x => x.DbName);
-            mockHelper.Setup(x => x.TestConnection()).Returns((List<string>?)null);
-
-            MongoHelper.ClearLogs();
-
-            Assert.Throws<InvalidOperationException>(() => MongoHelper.MongoHelperConnector(
-                mockHelper.Object, "test-db", "user", "pass", "cluster", "region"));
-            Assert.True(MongoHelper.GetLogs().Count > 0, "Error should be logged when the connection test fails");
-        }
-
-        [Fact]
-        public void ConnectionStringBuilder_EscapesUsernameAndSpaces()
-        {
-            string connectionString = MongoHelper.ConnectionStringBuilder("us@er:/x", "pa ss", "cluster", "region");
-
-            Assert.Equal("mongodb+srv://us%40er%3A%2Fx:pa%20ss@cluster.region.mongodb.net/?retryWrites=true&w=majority", connectionString);
-        }
-
-        [Fact]
-        public void ConnectionStringBuilder_HandlesEmptyPassword()
-        {
-            // Arrange
-            string username = "testuser";
-            string password = "";
-            string cluster = "testcluster";
-            string region = "testregion";
-
-            // Act
-            string connectionString = MongoHelper.ConnectionStringBuilder(username, password, cluster, region);
-
-            // Assert
-            string expected = $"mongodb+srv://{username}:@{cluster}.{region}.mongodb.net/?retryWrites=true&w=majority";
-            Assert.Equal(expected, connectionString);
-        }
-
-        [Fact]
-        public void GetIdFromObj_WithNullObject_ThrowsTargetException()
-        {
-            // Arrange
-            MongoTestDocument testDoc = NullArgument.Of<MongoTestDocument>();
-
-            // Act & Assert
-            // When the object is null but the type has an _id property,
-            // GetValue throws TargetException because you can't get a property from null
-            Exception ex = Record.Exception(() => MongoHelper.GetIdFromObj(testDoc));
-
-            Assert.NotNull(ex);
-            Assert.IsType<System.Reflection.TargetException>(ex);
-        }
-
-        [Fact]
-        public void GetIdFromObjAsString_WithNullObject_ThrowsTargetException()
-        {
-            // Arrange
-            MongoTestDocument testDoc = NullArgument.Of<MongoTestDocument>();
-
-            // Act & Assert
-            // When the object is null but the type has an _id property,
-            // GetValue throws TargetException because you can't get a property from null
-            Exception ex = Record.Exception(() => MongoHelper.GetIdFromObjAsString(testDoc));
-
-            Assert.NotNull(ex);
-            Assert.IsType<System.Reflection.TargetException>(ex);
-        }
-
-        [Fact]
-        public void Database_Property_CanBeSetAndRetrieved()
-        {
-            // Arrange
-            MongoHelper mongoHelper = new MongoHelper();
-            Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
-
-            // Act
-            mongoHelper.Database = mockDatabase.Object;
-
-            // Assert
-            Assert.Equal(mockDatabase.Object, mongoHelper.Database);
-        }
-
-        [Fact]
-        public void DbName_Property_CanBeSetAndRetrieved()
-        {
-            // Arrange
-            MongoHelper mongoHelper = new MongoHelper();
-            string expectedDbName = "test-database-name";
-
-            // Act
-            mongoHelper.DbName = expectedDbName;
-
-            // Assert
-            Assert.Equal(expectedDbName, mongoHelper.DbName);
+            public string? _id { get; set; }
+            public string? Name { get; set; }
+            public int Age { get; set; }
         }
     }
 

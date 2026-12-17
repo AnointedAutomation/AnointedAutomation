@@ -99,6 +99,15 @@ namespace AnointedAutomation.Optimization
             return flattenedData;
         }
 
+        private static string ApplyCase(string value, bool changeCase, bool toUpper)
+        {
+            if (!changeCase)
+            {
+                return value;
+            }
+            return toUpper ? value.ToUpperInvariant() : value.ToLowerInvariant();
+        }
+
         private static void Flatten(JsonElement token, Dictionary<string, object?> flattenedData, string? prefix, bool changeCase, bool toUpper)
         {
             switch (token.ValueKind)
@@ -132,15 +141,6 @@ namespace AnointedAutomation.Optimization
                     }
                     break;
             }
-        }
-
-        private static string ApplyCase(string value, bool changeCase, bool toUpper)
-        {
-            if (!changeCase)
-            {
-                return value;
-            }
-            return toUpper ? value.ToUpperInvariant() : value.ToLowerInvariant();
         }
 
         private static object? GetScalarValue(JsonElement token)

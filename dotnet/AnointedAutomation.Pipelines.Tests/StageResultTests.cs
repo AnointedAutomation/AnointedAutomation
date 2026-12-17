@@ -10,6 +10,17 @@ namespace AnointedAutomation.Pipelines.Tests
     /// </summary>
     public class StageResultTests
     {
+
+        /// <summary>
+        /// Proves <see cref="StageResult{T}.Fail"/> rejects a blank reason with ArgumentException.
+        /// </summary>
+        [Fact]
+        public void Fail_BlankReason_Throws()
+        {
+            ArgumentException exception = Assert.Throws<ArgumentException>(() => StageResult<int>.Fail(" "));
+
+            Assert.Equal("reason", exception.ParamName);
+        }
         /// <summary>
         /// Proves <see cref="StageResult{T}.Stop"/> rejects a white-space reason with ArgumentException.
         /// </summary>
@@ -28,17 +39,6 @@ namespace AnointedAutomation.Pipelines.Tests
         public void Stop_NullReason_Throws()
         {
             ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() => StageResult<int>.Stop(null!));
-
-            Assert.Equal("reason", exception.ParamName);
-        }
-
-        /// <summary>
-        /// Proves <see cref="StageResult{T}.Fail"/> rejects a blank reason with ArgumentException.
-        /// </summary>
-        [Fact]
-        public void Fail_BlankReason_Throws()
-        {
-            ArgumentException exception = Assert.Throws<ArgumentException>(() => StageResult<int>.Fail(" "));
 
             Assert.Equal("reason", exception.ParamName);
         }

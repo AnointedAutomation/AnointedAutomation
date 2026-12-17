@@ -18,71 +18,36 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     /// </summary>
     public class DelegatingMongoHelperTests
     {
-        private sealed class TestHelper : DelegatingMongoHelper
-        {
-            private readonly IMongoHelper _inner;
-            public int CurrentCalls { get; private set; }
-            public TestHelper(IMongoHelper inner) { _inner = inner; }
-            protected override IMongoHelper Current() { CurrentCalls++; return _inner; }
-        }
-
-        private sealed class CustomMessageHelper : DelegatingMongoHelper
-        {
-            protected override IMongoHelper Current() => throw new InvalidOperationException("Current must not be called by a setter");
-            protected override string NeverSetMessage => "custom never-set message";
-        }
-
-        /// <summary>Records the last call made to it and returns a marker value of the method's return type.</summary>
-        public class RecordingProxy : DispatchProxy
-        {
-            public MethodInfo? LastMethod { get; private set; }
-            public object?[]? LastArgs { get; private set; }
-            public object? ReturnValue { get; set; }
-
-            protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
-            {
-                LastMethod = targetMethod;
-                LastArgs = args;
-                return ReturnValue;
-            }
-        }
-
-        private static IEnumerable<MethodInfo> InterfaceMethods() =>
-            typeof(IMongoHelper).GetMethods().Where(m => !m.IsSpecialName);
-
-        public static IEnumerable<object[]> MemberNames() =>
-            InterfaceMethods().Select(m => new object[] { $"{m}" });
-
-        private static MethodInfo Close(MethodInfo method) =>
-            method.IsGenericMethodDefinition
-                ? method.MakeGenericMethod(method.GetGenericArguments().Select(_ => typeof(object)).ToArray())
-                : method;
-
-        private static object? SampleArg(Type type, int index)
-        {
-            if (type == typeof(string)) return "arg" + index;
-            if (type == typeof(int)) return 100 + index;
-            if (type == typeof(bool)) return index % 2 == 0;
-            if (type == typeof(System.Threading.CancellationToken)) return SampleTokenSource.Token;
-            if (type.IsValueType) return Activator.CreateInstance(type);
-            return null;
-        }
 
         private static readonly System.Threading.CancellationTokenSource SampleTokenSource = new System.Threading.CancellationTokenSource();
 
-        private static object? SampleReturn(Type type)
+        [Fact]
+        public async Task Current_IsResolvedOnEveryCall()
         {
-            if (type == typeof(void)) return null;
-            if (type == typeof(Task)) return Task.CompletedTask;
-            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>))
+            Mock<IMongoHelper> first = new Mock<IMongoHelper>();
+            Mock<IMongoHelper> second = new Mock<IMongoHelper>();
+            first.Setup(h => h.CountAsync("c", It.IsAny<FilterDefinition<object>>())).ReturnsAsync(1L);
+            second.Setup(h => h.CountAsync("c", It.IsAny<FilterDefinition<object>>())).ReturnsAsync(2L);
+            SwitchingHelper helper = new SwitchingHelper(first.Object);
+
+            long a = await helper.CountAsync("c", FilterDefinition<object>.Empty);
+            helper.Target = second.Object;
+            long b = await helper.CountAsync("c", FilterDefinition<object>.Empty);
+
+            Assert.Equal(1L, a);
+            Assert.Equal(2L, b);
+        }
+
+        [Fact]
+        public void EveryInterfaceMember_IsImplementedByDelegatingMongoHelperAsVirtual()
+        {
+            InterfaceMapping map = typeof(DelegatingMongoHelper).GetInterfaceMap(typeof(IMongoHelper));
+            Assert.Equal(typeof(IMongoHelper).GetMethods().Length, map.TargetMethods.Length);
+            foreach (MethodInfo target in map.TargetMethods)
             {
-                Type result = type.GetGenericArguments()[0];
-                object? value = result.IsValueType ? Activator.CreateInstance(result) : null;
-                MethodInfo fromResult = typeof(Task).GetMethod(nameof(Task.FromResult)) ?? throw new InvalidOperationException("Task.FromResult was not found.");
-                return fromResult.MakeGenericMethod(result).Invoke(null, new[] { value });
+                Assert.Equal(typeof(DelegatingMongoHelper), target.DeclaringType);
+                Assert.True(target.IsVirtual && !target.IsFinal, target + " must be overridable");
             }
-            if (type == typeof(List<string>)) return new List<string> { "marker" };
-            return null;
         }
 
         [Theory]
@@ -108,17 +73,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Same(expectedReturn, actual);
         }
 
-        [Fact]
-        public void EveryInterfaceMember_IsImplementedByDelegatingMongoHelperAsVirtual()
-        {
-            InterfaceMapping map = typeof(DelegatingMongoHelper).GetInterfaceMap(typeof(IMongoHelper));
-            Assert.Equal(typeof(IMongoHelper).GetMethods().Length, map.TargetMethods.Length);
-            foreach (MethodInfo target in map.TargetMethods)
-            {
-                Assert.Equal(typeof(DelegatingMongoHelper), target.DeclaringType);
-                Assert.True(target.IsVirtual && !target.IsFinal, target + " must be overridable");
-            }
-        }
+        public static IEnumerable<object[]> MemberNames() =>
+            InterfaceMethods().Select(m => new object[] { $"{m}" });
 
         [Fact]
         public void PropertyGetters_ReadFromCurrent()
@@ -157,28 +113,72 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal("custom never-set message", Assert.Throws<InvalidOperationException>(() => helper.DbName = null).Message);
         }
 
-        [Fact]
-        public async Task Current_IsResolvedOnEveryCall()
+        private static MethodInfo Close(MethodInfo method) =>
+            method.IsGenericMethodDefinition
+                ? method.MakeGenericMethod(method.GetGenericArguments().Select(_ => typeof(object)).ToArray())
+                : method;
+
+        private static IEnumerable<MethodInfo> InterfaceMethods() =>
+            typeof(IMongoHelper).GetMethods().Where(m => !m.IsSpecialName);
+
+        private static object? SampleArg(Type type, int index)
         {
-            Mock<IMongoHelper> first = new Mock<IMongoHelper>();
-            Mock<IMongoHelper> second = new Mock<IMongoHelper>();
-            first.Setup(h => h.CountAsync("c", It.IsAny<FilterDefinition<object>>())).ReturnsAsync(1L);
-            second.Setup(h => h.CountAsync("c", It.IsAny<FilterDefinition<object>>())).ReturnsAsync(2L);
-            SwitchingHelper helper = new SwitchingHelper(first.Object);
+            if (type == typeof(string)) return "arg" + index;
+            if (type == typeof(int)) return 100 + index;
+            if (type == typeof(bool)) return index % 2 == 0;
+            if (type == typeof(System.Threading.CancellationToken)) return SampleTokenSource.Token;
+            if (type.IsValueType) return Activator.CreateInstance(type);
+            return null;
+        }
 
-            long a = await helper.CountAsync("c", FilterDefinition<object>.Empty);
-            helper.Target = second.Object;
-            long b = await helper.CountAsync("c", FilterDefinition<object>.Empty);
+        private static object? SampleReturn(Type type)
+        {
+            if (type == typeof(void)) return null;
+            if (type == typeof(Task)) return Task.CompletedTask;
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>))
+            {
+                Type result = type.GetGenericArguments()[0];
+                object? value = result.IsValueType ? Activator.CreateInstance(result) : null;
+                MethodInfo fromResult = typeof(Task).GetMethod(nameof(Task.FromResult)) ?? throw new InvalidOperationException("Task.FromResult was not found.");
+                return fromResult.MakeGenericMethod(result).Invoke(null, new[] { value });
+            }
+            if (type == typeof(List<string>)) return new List<string> { "marker" };
+            return null;
+        }
 
-            Assert.Equal(1L, a);
-            Assert.Equal(2L, b);
+        private sealed class CustomMessageHelper : DelegatingMongoHelper
+        {
+            protected override string NeverSetMessage => "custom never-set message";
+            protected override IMongoHelper Current() => throw new InvalidOperationException("Current must not be called by a setter");
+        }
+
+        /// <summary>Records the last call made to it and returns a marker value of the method's return type.</summary>
+        public class RecordingProxy : DispatchProxy
+        {
+            public MethodInfo? LastMethod { get; private set; }
+            public object?[]? LastArgs { get; private set; }
+            public object? ReturnValue { get; set; }
+
+            protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+            {
+                LastMethod = targetMethod;
+                LastArgs = args;
+                return ReturnValue;
+            }
         }
 
         private sealed class SwitchingHelper : DelegatingMongoHelper
         {
-            public IMongoHelper Target { get; set; }
             public SwitchingHelper(IMongoHelper target) { Target = target; }
+            public IMongoHelper Target { get; set; }
             protected override IMongoHelper Current() => Target;
+        }
+        private sealed class TestHelper : DelegatingMongoHelper
+        {
+            private readonly IMongoHelper _inner;
+            public TestHelper(IMongoHelper inner) { _inner = inner; }
+            public int CurrentCalls { get; private set; }
+            protected override IMongoHelper Current() { CurrentCalls++; return _inner; }
         }
     }
 }
