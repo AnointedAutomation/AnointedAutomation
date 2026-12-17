@@ -12,7 +12,7 @@ namespace AnointedAutomation.Analyzers.Tests
     public class CodeFixRegistrationTests
     {
         /// <summary>
-        /// Proves the four rewrite rules are offered a fix.
+        /// Proves the rewrite rules are offered a fix.
         /// </summary>
         /// <param name="id">The diagnostic id.</param>
         [Theory]
@@ -20,6 +20,14 @@ namespace AnointedAutomation.Analyzers.Tests
         [InlineData("AA0002")]
         [InlineData("AA0003")]
         [InlineData("AA0007")]
+        [InlineData("AA0011")]
+        [InlineData("AA0012")]
+        [InlineData("AA0013")]
+        [InlineData("AA0014")]
+        [InlineData("AA0015")]
+        [InlineData("AA0016")]
+        [InlineData("AA0017")]
+        [InlineData("AA0018")]
         public void RuleWithAFix_HasAProvider(string id)
         {
             Assert.True(CodeFixProviders.HasProvider(id), "Expected a code-fix provider for " + id);

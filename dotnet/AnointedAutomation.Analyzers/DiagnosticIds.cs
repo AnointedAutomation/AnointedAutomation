@@ -16,10 +16,40 @@ namespace AnointedAutomation.Analyzers
         public const string Category = "AnointedAutomation.Rules";
 
         /// <summary>
+        /// The id of the error a rule reports when an option value cannot be read. It is not a rule: it never fires on
+        /// source, only on a malformed .editorconfig value.
+        /// </summary>
+        public const string InvalidOption = "AA9000";
+
+        /// <summary>
         /// The id reserved for the first rule. The rule issue declares its descriptor and its title; the id does not
         /// change.
         /// </summary>
         public const string Rule1 = "AA0001";
+
+        /// <summary>Order sections, accessibility groups and events.</summary>
+        public const string Rule11 = "AA0011";
+
+        /// <summary>Alphabetize fields within each group.</summary>
+        public const string Rule12 = "AA0012";
+
+        /// <summary>Alphabetize properties within each accessibility group.</summary>
+        public const string Rule13 = "AA0013";
+
+        /// <summary>Alphabetize methods within each accessibility group.</summary>
+        public const string Rule14 = "AA0014";
+
+        /// <summary>Place instance value fields before reference fields.</summary>
+        public const string Rule15 = "AA0015";
+
+        /// <summary>Order constructors by increasing parameter count.</summary>
+        public const string Rule16 = "AA0016";
+
+        /// <summary>Keep overloads together within each accessibility group.</summary>
+        public const string Rule17 = "AA0017";
+
+        /// <summary>Alphabetize nested types.</summary>
+        public const string Rule18 = "AA0018";
 
         /// <summary>
         /// The id reserved for the second rule.
@@ -50,11 +80,5 @@ namespace AnointedAutomation.Analyzers
         /// The id reserved for the seventh rule.
         /// </summary>
         public const string Rule7 = "AA0007";
-
-        /// <summary>
-        /// The id of the error a rule reports when an option value cannot be read. It is not a rule: it never fires on
-        /// source, only on a malformed .editorconfig value.
-        /// </summary>
-        public const string InvalidOption = "AA9000";
     }
 }
