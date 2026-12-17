@@ -58,29 +58,7 @@ namespace AnointedAutomation.Search.Analysis
                     continue;
                 }
                 int start = i;
-                bool hasLetter = false;
-                bool hasDigit = false;
-                while (i < text.Length)
-                {
-                    char ch = text[i];
-                    if (IsIdeographic(ch))
-                    {
-                        break;
-                    }
-                    if (IsWordChar(ch))
-                    {
-                        if (char.IsDigit(ch)) { hasDigit = true; } else if (char.IsLetter(ch)) { hasLetter = true; }
-                        i++;
-                        continue;
-                    }
-                    if (i + 1 < text.Length && i > start && IsJoiner(text[i - 1], ch, text[i + 1]))
-                    {
-                        i++;
-                        continue;
-                    }
-                    break;
-                }
-                TokenType type = hasLetter && hasDigit ? TokenType.Alphanumeric : (hasDigit ? TokenType.Number : TokenType.Word);
+                TokenType type = ReadWord(text, ref i);
                 for (int s = start; s < i; s += _maxTokenLength)
                 {
                     int len = Math.Min(_maxTokenLength, i - s);
@@ -91,6 +69,33 @@ namespace AnointedAutomation.Search.Analysis
             return tokens;
         }
 
+        /// <summary>Advance from a non-ideographic word character and classify the complete token before chunking.</summary>
+        private static TokenType ReadWord(string text, ref int index)
+        {
+            bool hasLetter = false;
+            bool hasDigit = false;
+            // The caller starts on a non-ideographic word character.
+            while (index < text.Length && !IsIdeographic(text[index]))
+            {
+                char current = text[index];
+                if (IsWordChar(current))
+                {
+                    hasDigit |= char.IsDigit(current);
+                    hasLetter |= char.IsLetter(current);
+                }
+                else if (index + 1 >= text.Length || !IsJoiner(text[index - 1], current, text[index + 1]))
+                {
+                    break;
+                }
+                index++;
+            }
+            if (!hasDigit)
+            {
+                return TokenType.Word;
+            }
+            return hasLetter ? TokenType.Alphanumeric : TokenType.Number;
+        }
+
         /// <summary>UAX#29 MidLetter / MidNum / MidNumLet / ExtendNumLet joins (WB6, WB7, WB11, WB12, WB13a/b).</summary>
         private static bool IsJoiner(char before, char c, char after)
         {
@@ -98,8 +103,12 @@ namespace AnointedAutomation.Search.Analysis
             {
                 return false;
             }
-            bool letters = char.IsLetter(before) && char.IsLetter(after);
-            bool digits = char.IsDigit(before) && char.IsDigit(after);
+            return JoinsNeighbors(before, c, after);
+        }
+
+        /// <summary>Determine which punctuation joins the adjacent characters after boundary validation.</summary>
+        private static bool JoinsNeighbors(char before, char c, char after)
+        {
             switch (c)
             {
                 case '_':
@@ -107,16 +116,22 @@ namespace AnointedAutomation.Search.Analysis
                 case '\'':
                 case '’':
                 case ':':
-                    return letters;
+                    return BetweenLetters(before, after);
                 case '.':
-                    return letters || digits;
+                    return BetweenLetters(before, after) || BetweenDigits(before, after);
                 case ',':
                 case ';':
-                    return digits;
+                    return BetweenDigits(before, after);
                 default:
                     return false;
             }
         }
+
+        /// <summary>Return whether both neighboring characters are letters.</summary>
+        private static bool BetweenLetters(char before, char after) => char.IsLetter(before) && char.IsLetter(after);
+
+        /// <summary>Return whether both neighboring characters are digits.</summary>
+        private static bool BetweenDigits(char before, char after) => char.IsDigit(before) && char.IsDigit(after);
 
         private static bool IsWordChar(char c)
         {
