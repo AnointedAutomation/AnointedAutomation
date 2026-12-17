@@ -118,10 +118,40 @@ namespace AnointedAutomation.A11yAudit.Html
         /// <param name="token">The start tag token.</param>
         private void OpenElement(HtmlToken token)
         {
+            if (HandleElementOpen(token))
+            {
+                return;
+            }
+
+            bool foreign = IsForeign(token);
+            HtmlElement parent = Current();
+            HtmlElement element = new HtmlElement(
+                token.Name,
+                parent,
+                token.Line,
+                token.Column,
+                token.SourceIndex,
+                token.StartTagSource);
+            AddAttributes(element, token, foreign);
+
+            parent.AddChild(element);
+            _allElements.Add(element);
+
+            if (!VoidTags.Contains(token.Name) && !token.SelfClosing)
+            {
+                _openElements.Add(element);
+            }
+        }
+
+        /// <summary>Applies the special handling of template, html and closing-context start tags.</summary>
+        /// <param name="token">The start tag token.</param>
+        /// <returns>True when the token was fully handled and no element is created.</returns>
+        private bool HandleElementOpen(HtmlToken token)
+        {
             if (string.Equals(token.Name, "template", StringComparison.Ordinal))
             {
                 _templateDepth = 1;
-                return;
+                return true;
             }
 
             if (string.Equals(token.Name, "html", StringComparison.Ordinal))
@@ -130,7 +160,7 @@ namespace AnointedAutomation.A11yAudit.Html
                 {
                     AdoptRoot(token);
                 }
-                return;
+                return true;
             }
 
             if (string.Equals(token.Name, "body", StringComparison.Ordinal))
@@ -149,18 +179,25 @@ namespace AnointedAutomation.A11yAudit.Html
                 CloseOpenSibling(group);
             }
 
-            bool foreign = string.Equals(token.Name, "svg", StringComparison.Ordinal)
+            return false;
+        }
+
+        /// <summary>Tells whether a start tag creates or sits inside an SVG or MathML element.</summary>
+        /// <param name="token">The start tag token.</param>
+        /// <returns>True when the tag names svg or math, or an svg or math element is open.</returns>
+        private bool IsForeign(HtmlToken token)
+        {
+            return string.Equals(token.Name, "svg", StringComparison.Ordinal)
                 || string.Equals(token.Name, "math", StringComparison.Ordinal)
                 || InsideForeignElement();
+        }
 
-            HtmlElement parent = Current();
-            HtmlElement element = new HtmlElement(
-                token.Name,
-                parent,
-                token.Line,
-                token.Column,
-                token.SourceIndex,
-                token.StartTagSource);
+        /// <summary>Adds the attributes of a start tag to an element, lower-casing names outside foreign content.</summary>
+        /// <param name="element">The element that receives the attributes.</param>
+        /// <param name="token">The start tag token.</param>
+        /// <param name="foreign">True to keep attribute name case.</param>
+        private static void AddAttributes(HtmlElement element, HtmlToken token, bool foreign)
+        {
             for (int i = 0; i < token.Attributes.Count; i++)
             {
                 string name = token.Attributes[i].Key;
@@ -169,14 +206,6 @@ namespace AnointedAutomation.A11yAudit.Html
                     name = name.ToLowerInvariant();
                 }
                 element.AddAttribute(name, token.Attributes[i].Value);
-            }
-
-            parent.AddChild(element);
-            _allElements.Add(element);
-
-            if (!VoidTags.Contains(token.Name) && !token.SelfClosing)
-            {
-                _openElements.Add(element);
             }
         }
 
