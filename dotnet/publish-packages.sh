@@ -52,51 +52,6 @@ get_version() {
 }
 
 # Define packages to check
-declare -A PACKAGES=(
-    ["AnointedAutomation.Algorithms/AnointedAutomation.Algorithms.csproj"]="anointedautomation.algorithms"
-    ["AnointedAutomation.Algorithms.Cli/AnointedAutomation.Algorithms.Cli.csproj"]="anointedautomation.algorithms.cli"
-    ["AnointedAutomation.Search/AnointedAutomation.Search.csproj"]="anointedautomation.search"
-    ["AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"]="anointedautomation.seo"
-    ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="anointedautomation.seo.aspnetcore"
-    ["AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"]="anointedautomation.seo.cli"
-    ["AnointedAutomation.GrantKit/AnointedAutomation.GrantKit.csproj"]="anointedautomation.grantkit"
-    ["AnointedAutomation.AdGrantsCompliance/AnointedAutomation.AdGrantsCompliance.csproj"]="anointedautomation.adgrantscompliance"
-    ["AnointedAutomation.AdGrantsCompliance.Cli/AnointedAutomation.AdGrantsCompliance.Cli.csproj"]="anointedautomation.adgrantscompliance.cli"
-    ["AnointedAutomation.A11yAudit/AnointedAutomation.A11yAudit.csproj"]="anointedautomation.a11yaudit"
-    ["AnointedAutomation.A11yAudit.Cli/AnointedAutomation.A11yAudit.Cli.csproj"]="anointedautomation.a11yaudit.cli"
-    ["AnointedAutomation.DonationReceipts/AnointedAutomation.DonationReceipts.csproj"]="anointedautomation.donationreceipts"
-    ["AnointedAutomation.Deliverability/AnointedAutomation.Deliverability.csproj"]="anointedautomation.deliverability"
-    ["AnointedAutomation.Deliverability.Cli/AnointedAutomation.Deliverability.Cli.csproj"]="anointedautomation.deliverability.cli"
-    ["AnointedAutomation.Imaging/AnointedAutomation.Imaging.csproj"]="anointedautomation.imaging"
-    ["AnointedAutomation.Enums/AnointedAutomation.Enums.csproj"]="anointedautomation.enums"
-    ["AnointedAutomation.Logging/AnointedAutomation.Logging.csproj"]="anointedautomation.logging"
-    ["AnointedAutomation.Memory/AnointedAutomation.Memory.csproj"]="anointedautomation.memory"
-    ["AnointedAutomation.Compliance/AnointedAutomation.Compliance.csproj"]="anointedautomation.compliance"
-    ["AnointedAutomation.Voice/AnointedAutomation.Voice.csproj"]="anointedautomation.voice"
-    ["AnointedAutomation.APIMiddlewares/AnointedAutomation.APIMiddlewares.csproj"]="anointedautomation.apimiddlewares"
-    ["AnointedAutomation.Repository.Mongo/AnointedAutomation.Repository.Mongo.csproj"]="anointedautomation.repository.mongo"
-    ["AnointedAutomation.Repository.MySql/AnointedAutomation.Repository.MySql.csproj"]="anointedautomation.repository.mysql"
-    ["AnointedAutomation.Objects/AnointedAutomation.Objects.csproj"]="anointedautomation.objects"
-    ["AnointedAutomation.Objects.API/AnointedAutomation.Objects.API.csproj"]="anointedautomation.objects.api"
-    ["AnointedAutomation.Concepts/AnointedAutomation.Concepts.csproj"]="anointedautomation.concepts"
-    ["AnointedAutomation.AiUseGuard/AnointedAutomation.AiUseGuard.csproj"]="anointedautomation.aiuseguard"
-    ["AnointedAutomation.Concepts.Anthropic/AnointedAutomation.Concepts.Anthropic.csproj"]="anointedautomation.concepts.anthropic"
-    ["AnointedAutomation.Concepts.Gemini/AnointedAutomation.Concepts.Gemini.csproj"]="anointedautomation.concepts.gemini"
-    ["AnointedAutomation.Concepts.OpenAI/AnointedAutomation.Concepts.OpenAI.csproj"]="anointedautomation.concepts.openai"
-    ["AnointedAutomation.Mathematics/AnointedAutomation.Mathematics.csproj"]="anointedautomation.mathematics"
-    ["AnointedAutomation.GraphTheory/AnointedAutomation.GraphTheory.csproj"]="anointedautomation.graphtheory"
-    ["AnointedAutomation.DataMapper/AnointedAutomation.DataMapper.csproj"]="anointedautomation.datamapper"
-    ["AnointedAutomation.Reconciliation/AnointedAutomation.Reconciliation.csproj"]="anointedautomation.reconciliation"
-    ["AnointedAutomation.StateMachines/AnointedAutomation.StateMachines.csproj"]="anointedautomation.statemachines"
-    ["AnointedAutomation.Optimization/AnointedAutomation.Optimization.csproj"]="anointedautomation.optimization"
-    ["AnointedAutomation.Shopify/AnointedAutomation.Shopify.csproj"]="anointedautomation.shopify"
-    ["AnointedAutomation.Serialization/AnointedAutomation.Serialization.csproj"]="anointedautomation.serialization"
-    ["AnointedAutomation.SSO/AnointedAutomation.SSO.csproj"]="anointedautomation.sso"
-    ["AnointedAutomation.SSO.Owin/AnointedAutomation.SSO.Owin.csproj"]="anointedautomation.sso.owin"
-    ["AnointedAutomation.SSO.UI/AnointedAutomation.SSO.UI.csproj"]="anointedautomation.sso.ui"
-    ["AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj"]="anointedautomation.analyzers"
-    ["templates/AnointedAutomation.Templates/AnointedAutomation.Templates.csproj"]="anointedautomation.templates"
-)
 
 # Clean previous builds
 echo -e "${YELLOW}Cleaning previous builds...${NC}"
@@ -144,36 +99,17 @@ echo
 PUBLISHED_COUNT=0
 SKIPPED_COUNT=0
 
-# Dependency order first (Serialization, Optimization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates), then the rest.
-ORDERED_PROJECTS=(
-    "AnointedAutomation.Algorithms/AnointedAutomation.Algorithms.csproj"
-    "AnointedAutomation.Algorithms.Cli/AnointedAutomation.Algorithms.Cli.csproj"
-    "AnointedAutomation.Serialization/AnointedAutomation.Serialization.csproj"
-    "AnointedAutomation.Optimization/AnointedAutomation.Optimization.csproj"
-    "AnointedAutomation.Shopify/AnointedAutomation.Shopify.csproj"
-    "AnointedAutomation.Objects/AnointedAutomation.Objects.csproj"
-    "AnointedAutomation.Repository.Mongo/AnointedAutomation.Repository.Mongo.csproj"
-    "AnointedAutomation.Objects.API/AnointedAutomation.Objects.API.csproj"
-    "AnointedAutomation.SSO/AnointedAutomation.SSO.csproj"
-    "AnointedAutomation.SSO.UI/AnointedAutomation.SSO.UI.csproj"
-    "templates/AnointedAutomation.Templates/AnointedAutomation.Templates.csproj"
-    "AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"
-    "AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"
-    "AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"
-    "AnointedAutomation.GrantKit/AnointedAutomation.GrantKit.csproj"
-    "AnointedAutomation.AdGrantsCompliance/AnointedAutomation.AdGrantsCompliance.csproj"
-    "AnointedAutomation.AdGrantsCompliance.Cli/AnointedAutomation.AdGrantsCompliance.Cli.csproj"
-    "AnointedAutomation.A11yAudit/AnointedAutomation.A11yAudit.csproj"
-    "AnointedAutomation.A11yAudit.Cli/AnointedAutomation.A11yAudit.Cli.csproj"
-    "AnointedAutomation.DonationReceipts/AnointedAutomation.DonationReceipts.csproj"
-    "AnointedAutomation.Deliverability/AnointedAutomation.Deliverability.csproj"
-    "AnointedAutomation.Deliverability.Cli/AnointedAutomation.Deliverability.Cli.csproj"
-    "AnointedAutomation.AiUseGuard/AnointedAutomation.AiUseGuard.csproj"
-)
-for PROJECT_PATH in "${!PACKAGES[@]}"; do
-    case " ${ORDERED_PROJECTS[*]} " in *" $PROJECT_PATH "*) ;; *) ORDERED_PROJECTS+=("$PROJECT_PATH") ;; esac
+# Publish order is the order of packages.txt (a package after the packages it depends on).
+# The package list lives in packages.txt (one csproj path per line, publish order; # starts a comment).
+ORDERED_PROJECTS=()
+while IFS= read -r line; do
+    line="${line%%#*}"; line="$(echo "$line" | xargs)"
+    [ -n "$line" ] && ORDERED_PROJECTS+=("$line")
+done < packages.txt
+declare -A PACKAGES=()
+for PROJECT_PATH in "${ORDERED_PROJECTS[@]}"; do
+    PACKAGES["$PROJECT_PATH"]=$(PID=$(sed -n '/<PackageId>/{s/.*<PackageId>\([^<]*\)<\/PackageId>.*/\1/p;q}' "$PROJECT_PATH"); [ -n "$PID" ] || PID=$(basename "$PROJECT_PATH" .csproj); printf '%s' "$PID" | tr '[:upper:]' '[:lower:]')
 done
-
 for PROJECT_PATH in "${ORDERED_PROJECTS[@]}"; do
     PACKAGE_NAME="${PACKAGES[$PROJECT_PATH]}"
     
