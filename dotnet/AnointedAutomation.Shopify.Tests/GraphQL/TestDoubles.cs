@@ -18,18 +18,18 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         private readonly Queue<Func<HttpRequestMessage, HttpResponseMessage>> _answers = new Queue<Func<HttpRequestMessage, HttpResponseMessage>>();
         public List<(HttpRequestMessage Request, string? Body)> Requests { get; } = new List<(HttpRequestMessage, string?)>();
 
+        public FakeHandler Answer(Func<HttpRequestMessage, HttpResponseMessage> answer)
+        {
+            _answers.Enqueue(answer);
+            return this;
+        }
+
         public string BodyOf(int index) =>
             Requests[index].Body ?? throw new InvalidOperationException("Request " + index + " carried no body.");
 
         public FakeHandler Json(HttpStatusCode status, string body)
         {
             _answers.Enqueue(_ => new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
-            return this;
-        }
-
-        public FakeHandler Answer(Func<HttpRequestMessage, HttpResponseMessage> answer)
-        {
-            _answers.Enqueue(answer);
             return this;
         }
 

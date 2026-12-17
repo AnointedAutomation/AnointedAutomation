@@ -11,68 +11,6 @@ namespace AnointedAutomation.StateMachines.Tests
     /// </summary>
     public class StateMachineDefinitionTests
     {
-        private enum State
-        {
-            Closed,
-            Open,
-            Locked
-        }
-
-        private enum Trigger
-        {
-            Open,
-            Close,
-            Lock,
-            Unlock,
-            Reset
-        }
-
-        private static StateMachineDefinition<State, Trigger> BuildDoor()
-        {
-            return new StateMachineBuilder<State, Trigger>()
-                .AddState(State.Closed, false)
-                .AddState(State.Open, false)
-                .AddState(State.Locked, true)
-                .AddTransition("open", State.Closed, Trigger.Open, State.Open)
-                .AddTransition("close", State.Open, Trigger.Close, State.Closed)
-                .AddTransition("lock", State.Closed, Trigger.Lock, State.Locked)
-                .Build();
-        }
-
-        /// <summary>
-        /// Proves a valid trigger returns <c>Accepted</c>, the target state, the previous state and the transition id.
-        /// </summary>
-        [Fact]
-        public void Fire_ValidTrigger_ReturnsAcceptedAndTarget()
-        {
-            StateMachineDefinition<State, Trigger> door = BuildDoor();
-
-            TransitionResult<State, Trigger> result = door.Fire(State.Closed, Trigger.Open);
-
-            Assert.Equal(TransitionOutcome.Accepted, result.Outcome);
-            Assert.Equal(State.Closed, result.PreviousState);
-            Assert.Equal(State.Open, result.ResultingState);
-            Assert.Equal(Trigger.Open, result.Trigger);
-            Assert.Equal("open", result.TransitionId);
-            Assert.Null(result.GuardException);
-        }
-
-        /// <summary>
-        /// Proves a trigger with no transition returns <c>Unhandled</c>, keeps the state and leaves the transition id null.
-        /// </summary>
-        [Fact]
-        public void Fire_NoTransition_ReturnsUnhandledAndSameState()
-        {
-            StateMachineDefinition<State, Trigger> door = BuildDoor();
-
-            TransitionResult<State, Trigger> result = door.Fire(State.Closed, Trigger.Close);
-
-            Assert.Equal(TransitionOutcome.Unhandled, result.Outcome);
-            Assert.Equal(State.Closed, result.PreviousState);
-            Assert.Equal(State.Closed, result.ResultingState);
-            Assert.Null(result.TransitionId);
-            Assert.Null(result.GuardException);
-        }
 
         /// <summary>
         /// Proves a guard that returns false returns <c>GuardRejected</c> and keeps the state unchanged.
@@ -115,6 +53,23 @@ namespace AnointedAutomation.StateMachines.Tests
             Assert.Equal(State.Closed, result.ResultingState);
             Assert.Equal("open", result.TransitionId);
             Assert.Same(thrown, result.GuardException);
+        }
+
+        /// <summary>
+        /// Proves a trigger with no transition returns <c>Unhandled</c>, keeps the state and leaves the transition id null.
+        /// </summary>
+        [Fact]
+        public void Fire_NoTransition_ReturnsUnhandledAndSameState()
+        {
+            StateMachineDefinition<State, Trigger> door = BuildDoor();
+
+            TransitionResult<State, Trigger> result = door.Fire(State.Closed, Trigger.Close);
+
+            Assert.Equal(TransitionOutcome.Unhandled, result.Outcome);
+            Assert.Equal(State.Closed, result.PreviousState);
+            Assert.Equal(State.Closed, result.ResultingState);
+            Assert.Null(result.TransitionId);
+            Assert.Null(result.GuardException);
         }
 
         /// <summary>
@@ -165,20 +120,21 @@ namespace AnointedAutomation.StateMachines.Tests
         }
 
         /// <summary>
-        /// Proves <see cref="StateMachineDefinition{TState, TTrigger}.States"/> lists the added states in order and
-        /// <see cref="StateMachineDefinition{TState, TTrigger}.IsTerminal"/> reports the terminal flag.
+        /// Proves a valid trigger returns <c>Accepted</c>, the target state, the previous state and the transition id.
         /// </summary>
         [Fact]
-        public void States_AndIsTerminal_ReportTheDefinition()
+        public void Fire_ValidTrigger_ReturnsAcceptedAndTarget()
         {
             StateMachineDefinition<State, Trigger> door = BuildDoor();
 
-            Assert.Equal(3, door.States.Count);
-            Assert.Equal(State.Closed, door.States[0]);
-            Assert.Equal(State.Open, door.States[1]);
-            Assert.Equal(State.Locked, door.States[2]);
-            Assert.False(door.IsTerminal(State.Closed));
-            Assert.True(door.IsTerminal(State.Locked));
+            TransitionResult<State, Trigger> result = door.Fire(State.Closed, Trigger.Open);
+
+            Assert.Equal(TransitionOutcome.Accepted, result.Outcome);
+            Assert.Equal(State.Closed, result.PreviousState);
+            Assert.Equal(State.Open, result.ResultingState);
+            Assert.Equal(Trigger.Open, result.Trigger);
+            Assert.Equal("open", result.TransitionId);
+            Assert.Null(result.GuardException);
         }
 
         /// <summary>
@@ -209,6 +165,50 @@ namespace AnointedAutomation.StateMachines.Tests
             TransitionResult<string, string> afterLock = door.Fire("Locked", "Open");
             Assert.Equal(TransitionOutcome.TerminalState, afterLock.Outcome);
             Assert.Equal("Locked", afterLock.ResultingState);
+        }
+
+        /// <summary>
+        /// Proves <see cref="StateMachineDefinition{TState, TTrigger}.States"/> lists the added states in order and
+        /// <see cref="StateMachineDefinition{TState, TTrigger}.IsTerminal"/> reports the terminal flag.
+        /// </summary>
+        [Fact]
+        public void States_AndIsTerminal_ReportTheDefinition()
+        {
+            StateMachineDefinition<State, Trigger> door = BuildDoor();
+
+            Assert.Equal(3, door.States.Count);
+            Assert.Equal(State.Closed, door.States[0]);
+            Assert.Equal(State.Open, door.States[1]);
+            Assert.Equal(State.Locked, door.States[2]);
+            Assert.False(door.IsTerminal(State.Closed));
+            Assert.True(door.IsTerminal(State.Locked));
+        }
+
+        private static StateMachineDefinition<State, Trigger> BuildDoor()
+        {
+            return new StateMachineBuilder<State, Trigger>()
+                .AddState(State.Closed, false)
+                .AddState(State.Open, false)
+                .AddState(State.Locked, true)
+                .AddTransition("open", State.Closed, Trigger.Open, State.Open)
+                .AddTransition("close", State.Open, Trigger.Close, State.Closed)
+                .AddTransition("lock", State.Closed, Trigger.Lock, State.Locked)
+                .Build();
+        }
+        private enum State
+        {
+            Closed,
+            Open,
+            Locked
+        }
+
+        private enum Trigger
+        {
+            Open,
+            Close,
+            Lock,
+            Unlock,
+            Reset
         }
     }
 }

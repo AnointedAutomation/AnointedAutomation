@@ -13,82 +13,20 @@ namespace AnointedAutomation.Voice.Tests
     /// <summary>Proves each chat payload is read and written in the documented byte layout, and bad input is refused.</summary>
     public sealed class ChatCodecTests
     {
-        private static byte[] Fill(byte value, int length)
-        {
-            byte[] bytes = new byte[length];
-            for (int index = 0; index < length; index++)
-            {
-                bytes[index] = value;
-            }
 
-            return bytes;
-        }
-
-        private static byte[] BundlePayload(int prekeys)
-        {
-            List<byte> payload = new List<byte>();
-            ChatCodec.WriteBytes(payload, Fill(1, 32));
-            ChatCodec.WriteUInt32(payload, 7);
-            ChatCodec.WriteUInt32(payload, 8);
-            ChatCodec.WriteBytes(payload, Fill(2, 32));
-            ChatCodec.WriteBytes(payload, Fill(3, 64));
-            ChatCodec.WriteUInt16(payload, (ushort)prekeys);
-            for (int index = 0; index < prekeys; index++)
-            {
-                ChatCodec.WriteUInt32(payload, (uint)(index + 1));
-                ChatCodec.WriteBytes(payload, Fill((byte)(index + 20), 32));
-            }
-
-            return payload.ToArray();
-        }
-
-        private static byte[] SendPayload(string[] recipients, byte[] envelope)
-        {
-            List<byte> payload = new List<byte>();
-            ChatCodec.WriteBytes(payload, Fill(4, 16));
-            ChatCodec.WriteBytes(payload, Fill(5, 32));
-            payload.Add((byte)recipients.Length);
-            foreach (string recipient in recipients)
-            {
-                ChatCodec.WriteString(payload, recipient);
-            }
-
-            ChatCodec.WriteBytes(payload, envelope);
-            return payload.ToArray();
-        }
-
-        private static byte[] ReportPayload()
-        {
-            List<byte> payload = new List<byte>();
-            ChatCodec.WriteBytes(payload, Fill(6, 16));
-            ChatCodec.WriteString(payload, "sender");
-            ChatCodec.WriteString(payload, "device");
-            ChatCodec.WriteInt64(payload, 1700000000000);
-            ChatCodec.WriteBytes(payload, Fill(7, 32));
-            ChatCodec.WriteBytes(payload, Fill(8, 32));
-            ChatCodec.WriteBytes(payload, Fill(9, 32));
-            ChatCodec.WriteBytes(payload, Encoding.ASCII.GetBytes("hello"));
-            return payload.ToArray();
-        }
-
-        /// <summary>Proves a published bundle round-trips its identity, registration, signed prekey and one-time prekeys.</summary>
+        /// <summary>Proves an acknowledgement must be exactly sixteen bytes.</summary>
         [Fact]
-        public void TryReadBundle_ValidPayload_ReadsEveryField()
+        public void TryReadAck_NotSixteenBytes_ReturnsFalse()
         {
             // Arrange
-            byte[] payload = BundlePayload(2);
+            byte[] payload = new byte[15];
 
             // Act
-            bool ok = ChatCodec.TryReadBundle(payload, out ChatBundle? bundle);
+            bool ok = ChatCodec.TryReadAck(payload, out byte[] messageId);
 
             // Assert
-            Assert.True(ok);
-            Assert.NotNull(bundle);
-            Assert.Equal(7u, bundle.RegistrationId);
-            Assert.Equal(8u, bundle.SignedPrekeyId);
-            Assert.Equal(2, bundle.OneTimePrekeyIds.Count);
-            Assert.Equal(2u, bundle.OneTimePrekeyIds[1]);
-            Assert.Equal(Fill(21, 32), bundle.OneTimePrekeyPublicKeys[1]);
+            Assert.False(ok);
+            Assert.Empty(messageId);
         }
 
         /// <summary>Proves a bundle whose one-time prekey count does not match its bytes is refused.</summary>
@@ -122,6 +60,61 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Null(bundle);
         }
 
+        /// <summary>Proves a published bundle round-trips its identity, registration, signed prekey and one-time prekeys.</summary>
+        [Fact]
+        public void TryReadBundle_ValidPayload_ReadsEveryField()
+        {
+            // Arrange
+            byte[] payload = BundlePayload(2);
+
+            // Act
+            bool ok = ChatCodec.TryReadBundle(payload, out ChatBundle? bundle);
+
+            // Assert
+            Assert.True(ok);
+            Assert.NotNull(bundle);
+            Assert.Equal(7u, bundle.RegistrationId);
+            Assert.Equal(8u, bundle.SignedPrekeyId);
+            Assert.Equal(2, bundle.OneTimePrekeyIds.Count);
+            Assert.Equal(2u, bundle.OneTimePrekeyIds[1]);
+            Assert.Equal(Fill(21, 32), bundle.OneTimePrekeyPublicKeys[1]);
+        }
+
+        /// <summary>Proves a report payload reads all wire fields and keeps the released message bytes.</summary>
+        [Fact]
+        public void TryReadReport_ValidPayload_ReadsEveryField()
+        {
+            // Arrange
+            byte[] payload = ReportPayload();
+
+            // Act
+            bool ok = ChatCodec.TryReadReport(payload, "reporter", out ChatReport? report);
+
+            // Assert
+            Assert.True(ok);
+            Assert.NotNull(report);
+            Assert.Equal("reporter", report.ReporterUserId);
+            Assert.Equal("sender", report.SenderUserId);
+            Assert.Equal("device", report.SenderDeviceId);
+            Assert.Equal(1700000000000L, report.ServerTimeMs);
+            Assert.Equal(Encoding.ASCII.GetBytes("hello"), report.Message.ToArray());
+        }
+
+        /// <summary>Proves a send whose recipient id runs past the payload is refused.</summary>
+        [Fact]
+        public void TryReadSend_TruncatedRecipient_ReturnsFalse()
+        {
+            // Arrange
+            byte[] payload = SendPayload(new[] { "device-a" }, new byte[] { 1 });
+            byte[] truncated = payload.AsSpan(0, payload.Length - 3).ToArray();
+
+            // Act
+            bool ok = ChatCodec.TryReadSend(truncated, out _, out _, out _, out _);
+
+            // Assert
+            Assert.False(ok);
+        }
+
         /// <summary>Proves a send keeps its message id, commitment, recipient ids and envelope bytes unchanged.</summary>
         [Fact]
         public void TryReadSend_TwoRecipients_ReadsIdsAndEnvelope()
@@ -139,21 +132,6 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal(Fill(5, 32), commitment);
             Assert.Equal(new[] { "device-a", "device-b" }, recipients.ToArray());
             Assert.Equal(envelope, readEnvelope);
-        }
-
-        /// <summary>Proves a send whose recipient id runs past the payload is refused.</summary>
-        [Fact]
-        public void TryReadSend_TruncatedRecipient_ReturnsFalse()
-        {
-            // Arrange
-            byte[] payload = SendPayload(new[] { "device-a" }, new byte[] { 1 });
-            byte[] truncated = payload.AsSpan(0, payload.Length - 3).ToArray();
-
-            // Act
-            bool ok = ChatCodec.TryReadSend(truncated, out _, out _, out _, out _);
-
-            // Assert
-            Assert.False(ok);
         }
 
         /// <summary>Proves a bundle result writes the status, device count and optional one-time prekey at the documented offsets.</summary>
@@ -196,41 +174,6 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal(new byte[] { 9, 9 }, frame.AsSpan(frame.Length - 2).ToArray());
         }
 
-        /// <summary>Proves a report payload reads all wire fields and keeps the released message bytes.</summary>
-        [Fact]
-        public void TryReadReport_ValidPayload_ReadsEveryField()
-        {
-            // Arrange
-            byte[] payload = ReportPayload();
-
-            // Act
-            bool ok = ChatCodec.TryReadReport(payload, "reporter", out ChatReport? report);
-
-            // Assert
-            Assert.True(ok);
-            Assert.NotNull(report);
-            Assert.Equal("reporter", report.ReporterUserId);
-            Assert.Equal("sender", report.SenderUserId);
-            Assert.Equal("device", report.SenderDeviceId);
-            Assert.Equal(1700000000000L, report.ServerTimeMs);
-            Assert.Equal(Encoding.ASCII.GetBytes("hello"), report.Message.ToArray());
-        }
-
-        /// <summary>Proves an acknowledgement must be exactly sixteen bytes.</summary>
-        [Fact]
-        public void TryReadAck_NotSixteenBytes_ReturnsFalse()
-        {
-            // Arrange
-            byte[] payload = new byte[15];
-
-            // Act
-            bool ok = ChatCodec.TryReadAck(payload, out byte[] messageId);
-
-            // Assert
-            Assert.False(ok);
-            Assert.Empty(messageId);
-        }
-
         /// <summary>Proves a report result writes the message id followed by the status byte.</summary>
         [Fact]
         public void WriteReportResult_IdAndStatus_WritesSeventeenBytes()
@@ -245,6 +188,63 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal(17, result.Length);
             Assert.Equal(id, result.AsSpan(0, 16).ToArray());
             Assert.Equal((byte)ChatStatus.Ok, result[16]);
+        }
+
+        private static byte[] BundlePayload(int prekeys)
+        {
+            List<byte> payload = new List<byte>();
+            ChatCodec.WriteBytes(payload, Fill(1, 32));
+            ChatCodec.WriteUInt32(payload, 7);
+            ChatCodec.WriteUInt32(payload, 8);
+            ChatCodec.WriteBytes(payload, Fill(2, 32));
+            ChatCodec.WriteBytes(payload, Fill(3, 64));
+            ChatCodec.WriteUInt16(payload, (ushort)prekeys);
+            for (int index = 0; index < prekeys; index++)
+            {
+                ChatCodec.WriteUInt32(payload, (uint)(index + 1));
+                ChatCodec.WriteBytes(payload, Fill((byte)(index + 20), 32));
+            }
+
+            return payload.ToArray();
+        }
+        private static byte[] Fill(byte value, int length)
+        {
+            byte[] bytes = new byte[length];
+            for (int index = 0; index < length; index++)
+            {
+                bytes[index] = value;
+            }
+
+            return bytes;
+        }
+
+        private static byte[] ReportPayload()
+        {
+            List<byte> payload = new List<byte>();
+            ChatCodec.WriteBytes(payload, Fill(6, 16));
+            ChatCodec.WriteString(payload, "sender");
+            ChatCodec.WriteString(payload, "device");
+            ChatCodec.WriteInt64(payload, 1700000000000);
+            ChatCodec.WriteBytes(payload, Fill(7, 32));
+            ChatCodec.WriteBytes(payload, Fill(8, 32));
+            ChatCodec.WriteBytes(payload, Fill(9, 32));
+            ChatCodec.WriteBytes(payload, Encoding.ASCII.GetBytes("hello"));
+            return payload.ToArray();
+        }
+
+        private static byte[] SendPayload(string[] recipients, byte[] envelope)
+        {
+            List<byte> payload = new List<byte>();
+            ChatCodec.WriteBytes(payload, Fill(4, 16));
+            ChatCodec.WriteBytes(payload, Fill(5, 32));
+            payload.Add((byte)recipients.Length);
+            foreach (string recipient in recipients)
+            {
+                ChatCodec.WriteString(payload, recipient);
+            }
+
+            ChatCodec.WriteBytes(payload, envelope);
+            return payload.ToArray();
         }
     }
 }
