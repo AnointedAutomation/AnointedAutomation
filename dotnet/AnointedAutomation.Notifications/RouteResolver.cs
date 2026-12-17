@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Notifications
 {
@@ -30,67 +31,28 @@ namespace AnointedAutomation.Notifications
                 throw new ArgumentNullException(nameof(availableChannelsInFallbackOrder));
             }
 
-            HashSet<string> available = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string channel in availableChannelsInFallbackOrder)
-            {
-                if (channel != null)
-                {
-                    available.Add(channel);
-                }
-            }
-
-            HashSet<string> excluded = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string channel in preferences.ExcludedChannels)
-            {
-                if (channel != null)
-                {
-                    excluded.Add(channel);
-                }
-            }
+            HashSet<string> remaining = new HashSet<string>(
+                availableChannelsInFallbackOrder.Where(channel => channel != null), StringComparer.Ordinal);
+            remaining.ExceptWith(preferences.ExcludedChannels);
 
             List<string> considered = new List<string>();
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            AppendEligible(preferences.PreferredChannels, remaining, considered);
+            bool hasPreferred = considered.Count > 0;
+            AppendEligible(availableChannelsInFallbackOrder, remaining, considered);
 
-            string? channelResult = null;
-            RouteOutcome outcome = RouteOutcome.NoEligibleChannel;
-
-            foreach (string channel in preferences.PreferredChannels)
+            if (considered.Count == 0)
             {
-                if (IsEligible(channel, excluded, available, seen))
-                {
-                    considered.Add(channel);
-                    seen.Add(channel);
-                    if (channelResult == null)
-                    {
-                        channelResult = channel;
-                        outcome = RouteOutcome.Preferred;
-                    }
-                }
+                return new RouteResolution(null, RouteOutcome.NoEligibleChannel, considered);
             }
 
-            foreach (string channel in availableChannelsInFallbackOrder)
-            {
-                if (IsEligible(channel, excluded, available, seen))
-                {
-                    considered.Add(channel);
-                    seen.Add(channel);
-                    if (channelResult == null)
-                    {
-                        channelResult = channel;
-                        outcome = RouteOutcome.Fallback;
-                    }
-                }
-            }
-
-            return new RouteResolution(channelResult, outcome, considered);
+            RouteOutcome outcome = hasPreferred ? RouteOutcome.Preferred : RouteOutcome.Fallback;
+            return new RouteResolution(considered[0], outcome, considered);
         }
 
-        private static bool IsEligible(string? channel, HashSet<string> excluded, HashSet<string> available, HashSet<string> seen)
+        /// <summary>Consume each eligible channel at its first appearance in either sequence.</summary>
+        private static void AppendEligible(IEnumerable<string> channels, HashSet<string> remaining, List<string> considered)
         {
-            return channel != null
-                && !excluded.Contains(channel)
-                && available.Contains(channel)
-                && !seen.Contains(channel);
+            considered.AddRange(channels.Where(remaining.Remove));
         }
     }
 }
