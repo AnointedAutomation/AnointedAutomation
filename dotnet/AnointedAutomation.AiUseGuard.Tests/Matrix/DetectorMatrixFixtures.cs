@@ -107,52 +107,6 @@ namespace AnointedAutomation.AiUseGuard.Tests.Matrix
             }
         }
 
-        /// <summary>Builds a row that expects exactly one category.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="category">The one category the detectors should report.</param>
-        /// <param name="note">Why the row expects that category.</param>
-        /// <returns>The row.</returns>
-        private static object[] Row(string text, RedactionCategory category, string note)
-        {
-            return new object[] { text, new RedactionCategory[] { category }, note };
-        }
-
-        /// <summary>Builds a row that expects one email address.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="note">Why the row expects an address.</param>
-        /// <returns>The row.</returns>
-        private static object[] Email(string text, string note)
-        {
-            return Row(text, RedactionCategory.Email, note);
-        }
-
-        /// <summary>Builds a row that expects one phone number.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="note">Why the row expects a number.</param>
-        /// <returns>The row.</returns>
-        private static object[] Phone(string text, string note)
-        {
-            return Row(text, RedactionCategory.Phone, note);
-        }
-
-        /// <summary>Builds a row that expects one Social Security number.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="note">Why the row expects a number.</param>
-        /// <returns>The row.</returns>
-        private static object[] Ssn(string text, string note)
-        {
-            return Row(text, RedactionCategory.SocialSecurityNumber, note);
-        }
-
-        /// <summary>Builds a row that expects one person name.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="note">Why the row expects a name.</param>
-        /// <returns>The row.</returns>
-        private static object[] Name(string text, string note)
-        {
-            return Row(text, RedactionCategory.PersonName, note);
-        }
-
         /// <summary>Builds a row that expects one street address.</summary>
         /// <param name="text">The prompt.</param>
         /// <param name="note">Why the row expects an address.</param>
@@ -160,24 +114,6 @@ namespace AnointedAutomation.AiUseGuard.Tests.Matrix
         private static object[] Address(string text, string note)
         {
             return Row(text, RedactionCategory.StreetAddress, note);
-        }
-
-        /// <summary>Builds a row that expects one pastoral sentence.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="note">Why the row expects a pastoral note.</param>
-        /// <returns>The row.</returns>
-        private static object[] Pastoral(string text, string note)
-        {
-            return Row(text, RedactionCategory.PastoralNote, note);
-        }
-
-        /// <summary>Builds a row that expects one custom-category sentence.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="note">Why the row expects a custom category.</param>
-        /// <returns>The row.</returns>
-        private static object[] Medical(string text, string note)
-        {
-            return Row(text, RedactionCategory.Custom, note);
         }
 
         /// <summary>Builds a row that expects exactly two categories.</summary>
@@ -204,6 +140,15 @@ namespace AnointedAutomation.AiUseGuard.Tests.Matrix
             return Row(text, RedactionCategory.Custom, note);
         }
 
+        /// <summary>Builds a row that expects one email address.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="note">Why the row expects an address.</param>
+        /// <returns>The row.</returns>
+        private static object[] Email(string text, string note)
+        {
+            return Row(text, RedactionCategory.Email, note);
+        }
+
         /// <summary>Builds a row the heuristics are known to miss, so it expects no category.</summary>
         /// <param name="text">The prompt.</param>
         /// <param name="note">The note, which starts <c>Known miss:</c> and is repeated in the README.</param>
@@ -211,6 +156,61 @@ namespace AnointedAutomation.AiUseGuard.Tests.Matrix
         private static object[] KnownMiss(string text, string note)
         {
             return new object[] { text, new RedactionCategory[0], note };
+        }
+
+        /// <summary>Builds a row that expects one custom-category sentence.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="note">Why the row expects a custom category.</param>
+        /// <returns>The row.</returns>
+        private static object[] Medical(string text, string note)
+        {
+            return Row(text, RedactionCategory.Custom, note);
+        }
+
+        /// <summary>Builds a row that expects one person name.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="note">Why the row expects a name.</param>
+        /// <returns>The row.</returns>
+        private static object[] Name(string text, string note)
+        {
+            return Row(text, RedactionCategory.PersonName, note);
+        }
+
+        /// <summary>Builds a row that expects one pastoral sentence.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="note">Why the row expects a pastoral note.</param>
+        /// <returns>The row.</returns>
+        private static object[] Pastoral(string text, string note)
+        {
+            return Row(text, RedactionCategory.PastoralNote, note);
+        }
+
+        /// <summary>Builds a row that expects one phone number.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="note">Why the row expects a number.</param>
+        /// <returns>The row.</returns>
+        private static object[] Phone(string text, string note)
+        {
+            return Row(text, RedactionCategory.Phone, note);
+        }
+
+        /// <summary>Builds a row that expects exactly one category.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="category">The one category the detectors should report.</param>
+        /// <param name="note">Why the row expects that category.</param>
+        /// <returns>The row.</returns>
+        private static object[] Row(string text, RedactionCategory category, string note)
+        {
+            return new object[] { text, new RedactionCategory[] { category }, note };
+        }
+
+        /// <summary>Builds a row that expects one Social Security number.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="note">Why the row expects a number.</param>
+        /// <returns>The row.</returns>
+        private static object[] Ssn(string text, string note)
+        {
+            return Row(text, RedactionCategory.SocialSecurityNumber, note);
         }
     }
 }

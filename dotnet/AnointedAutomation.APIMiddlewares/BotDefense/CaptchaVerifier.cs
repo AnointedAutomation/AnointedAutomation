@@ -142,9 +142,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     /// </summary>
     public sealed class CaptchaVerifier : ICaptchaVerifier
     {
+        private readonly CaptchaProvider _provider;
         private readonly HttpClient _client;
         private readonly CaptchaOptions _options;
-        private readonly CaptchaProvider _provider;
         private readonly string _secretKey;
 
         /// <summary>
@@ -200,6 +200,21 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             }
         }
 
+        private static string ErrorCodes(JsonElement root)
+        {
+            JsonElement codes;
+            if (root.TryGetProperty("error-codes", out codes) && codes.ValueKind == JsonValueKind.Array)
+            {
+                List<string> list = new List<string>();
+                foreach (JsonElement code in codes.EnumerateArray())
+                {
+                    list.Add(code.ToString());
+                }
+                return string.Join(",", list);
+            }
+            return "no error codes";
+        }
+
         private CaptchaResult Interpret(string body)
         {
             using (JsonDocument document = JsonDocument.Parse(body))
@@ -236,21 +251,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 }
                 return new CaptchaResult { Success = true, Score = score };
             }
-        }
-
-        private static string ErrorCodes(JsonElement root)
-        {
-            JsonElement codes;
-            if (root.TryGetProperty("error-codes", out codes) && codes.ValueKind == JsonValueKind.Array)
-            {
-                List<string> list = new List<string>();
-                foreach (JsonElement code in codes.EnumerateArray())
-                {
-                    list.Add(code.ToString());
-                }
-                return string.Join(",", list);
-            }
-            return "no error codes";
         }
     }
 }

@@ -26,31 +26,12 @@ namespace AnointedAutomation.APIMiddleware
     /// </summary>
     public class InvalidEndpointTrackerMiddleware
     {
-        private sealed class IpAttempts
-        {
-            internal readonly object Gate = new object();
-            internal readonly Queue<KeyValuePair<DateTimeOffset, string>> Hits = new Queue<KeyValuePair<DateTimeOffset, string>>();
-            internal bool Evicted;
-        }
 
-        private sealed class Offense
-        {
-            internal Offense(int count, DateTimeOffset lastBanAt)
-            {
-                Count = count;
-                LastBanAt = lastBanAt;
-            }
-
-            internal int Count { get; }
-
-            internal DateTimeOffset LastBanAt { get; }
-        }
+        private const string Source = "InvalidEndpointTracker";
 
         private static readonly ConcurrentDictionary<string, IpAttempts> _failedAttempts = new ConcurrentDictionary<string, IpAttempts>(StringComparer.Ordinal);
         private static readonly ConcurrentDictionary<string, Offense> _offenses = new ConcurrentDictionary<string, Offense>(StringComparer.Ordinal);
         private static long _lastSweepTicks;
-
-        private const string Source = "InvalidEndpointTracker";
 
         private readonly RequestDelegate _next;
         private readonly InvalidEndpointTrackerOptions _options;
@@ -69,6 +50,23 @@ namespace AnointedAutomation.APIMiddleware
             options.Validate();
             _next = next;
             _options = options;
+        }
+
+        /// <summary>Gets how many IPs currently have a window entry (used by tests).</summary>
+        internal static int TrackedIpCount
+        {
+            get { return _failedAttempts.Count; }
+        }
+
+        // Method to clear failed attempts (for testing purposes)
+        /// <summary>
+        /// Clears all tracked failed attempts and offense history (used for testing purposes and by the admin unban-all action).
+        /// </summary>
+        public static void ClearFailedAttempts()
+        {
+            _failedAttempts.Clear();
+            _offenses.Clear();
+            Interlocked.Exchange(ref _lastSweepTicks, 0);
         }
 
         /// <summary>
@@ -177,15 +175,34 @@ namespace AnointedAutomation.APIMiddleware
             }
         }
 
-        // A trusted caller (BotDefenseOptions.TrustedCaller) is never counted toward a ban. The hook runs at most once per request.
-        private static async Task<bool> IsTrustedAsync(HttpContext context, string clientIP, string? alreadyResolved)
+        /// <summary>
+        /// Gets how many failures from an IP are inside the current window (used by tests).
+        /// </summary>
+        /// <param name="ipAddress">The IP address.</param>
+        /// <returns>The count, 0 when none.</returns>
+        internal int GetAttemptCount(string ipAddress)
         {
-            if (alreadyResolved != null)
+            IpAttempts? attempts;
+            if (!_failedAttempts.TryGetValue(ipAddress, out attempts))
             {
-                return true;
+                return 0;
             }
-            string? trustedCaller = await TrustedCallerResolver.ResolveFromServicesAsync(context, clientIP, Source);
-            return trustedCaller != null;
+            lock (attempts.Gate)
+            {
+                Prune(attempts, IPBlacklist.Time.GetUtcNow());
+                return attempts.Hits.Count;
+            }
+        }
+
+        // BanDuration * RepeatBanMultiplier^(offense - 1), capped at MaxBanDuration without overflowing.
+        private TimeSpan BanLength(int offense)
+        {
+            double ticks = _options.BanDuration.Ticks * Math.Pow(_options.RepeatBanMultiplier, offense - 1);
+            if (double.IsInfinity(ticks) || ticks >= _options.MaxBanDuration.Ticks)
+            {
+                return _options.MaxBanDuration;
+            }
+            return TimeSpan.FromTicks((long)ticks);
         }
 
         // A signed-in caller that is refused is not probing, so it must not count toward a ban.
@@ -199,44 +216,15 @@ namespace AnointedAutomation.APIMiddleware
             return request.Cookies.TryGetValue(_options.RequireAuthCookieName(), out cookie) && !string.IsNullOrEmpty(cookie);
         }
 
-        /// <summary>
-        /// Once per window: drops IPs with no failure inside the window, offense records past their memory, and
-        /// expired bans, so the dictionaries only hold IPs that were recently active.
-        /// </summary>
-        private void SweepIfDue()
+        // A trusted caller (BotDefenseOptions.TrustedCaller) is never counted toward a ban. The hook runs at most once per request.
+        private static async Task<bool> IsTrustedAsync(HttpContext context, string clientIP, string? alreadyResolved)
         {
-            DateTimeOffset now = IPBlacklist.Time.GetUtcNow();
-            long last = Interlocked.Read(ref _lastSweepTicks);
-            if (now.UtcTicks - last < _options.AttemptWindow.Ticks)
+            if (alreadyResolved != null)
             {
-                return;
+                return true;
             }
-            if (Interlocked.CompareExchange(ref _lastSweepTicks, now.UtcTicks, last) != last)
-            {
-                return;
-            }
-
-            foreach (KeyValuePair<string, IpAttempts> pair in _failedAttempts)
-            {
-                lock (pair.Value.Gate)
-                {
-                    Prune(pair.Value, now);
-                    if (pair.Value.Hits.Count == 0)
-                    {
-                        pair.Value.Evicted = true;
-                        _failedAttempts.TryRemove(pair);
-                    }
-                }
-            }
-            TimeSpan memory = OffenseMemory();
-            foreach (KeyValuePair<string, Offense> pair in _offenses)
-            {
-                if (now - pair.Value.LastBanAt > memory)
-                {
-                    _offenses.TryRemove(pair);
-                }
-            }
-            IPBlacklist.RemoveExpired();
+            string? trustedCaller = await TrustedCallerResolver.ResolveFromServicesAsync(context, clientIP, Source);
+            return trustedCaller != null;
         }
 
         private TimeSpan OffenseMemory()
@@ -323,51 +311,63 @@ namespace AnointedAutomation.APIMiddleware
             }
         }
 
-        // BanDuration * RepeatBanMultiplier^(offense - 1), capped at MaxBanDuration without overflowing.
-        private TimeSpan BanLength(int offense)
-        {
-            double ticks = _options.BanDuration.Ticks * Math.Pow(_options.RepeatBanMultiplier, offense - 1);
-            if (double.IsInfinity(ticks) || ticks >= _options.MaxBanDuration.Ticks)
-            {
-                return _options.MaxBanDuration;
-            }
-            return TimeSpan.FromTicks((long)ticks);
-        }
-
-        /// <summary>Gets how many IPs currently have a window entry (used by tests).</summary>
-        internal static int TrackedIpCount
-        {
-            get { return _failedAttempts.Count; }
-        }
-
         /// <summary>
-        /// Gets how many failures from an IP are inside the current window (used by tests).
+        /// Once per window: drops IPs with no failure inside the window, offense records past their memory, and
+        /// expired bans, so the dictionaries only hold IPs that were recently active.
         /// </summary>
-        /// <param name="ipAddress">The IP address.</param>
-        /// <returns>The count, 0 when none.</returns>
-        internal int GetAttemptCount(string ipAddress)
+        private void SweepIfDue()
         {
-            IpAttempts? attempts;
-            if (!_failedAttempts.TryGetValue(ipAddress, out attempts))
+            DateTimeOffset now = IPBlacklist.Time.GetUtcNow();
+            long last = Interlocked.Read(ref _lastSweepTicks);
+            if (now.UtcTicks - last < _options.AttemptWindow.Ticks)
             {
-                return 0;
+                return;
             }
-            lock (attempts.Gate)
+            if (Interlocked.CompareExchange(ref _lastSweepTicks, now.UtcTicks, last) != last)
             {
-                Prune(attempts, IPBlacklist.Time.GetUtcNow());
-                return attempts.Hits.Count;
+                return;
             }
+
+            foreach (KeyValuePair<string, IpAttempts> pair in _failedAttempts)
+            {
+                lock (pair.Value.Gate)
+                {
+                    Prune(pair.Value, now);
+                    if (pair.Value.Hits.Count == 0)
+                    {
+                        pair.Value.Evicted = true;
+                        _failedAttempts.TryRemove(pair);
+                    }
+                }
+            }
+            TimeSpan memory = OffenseMemory();
+            foreach (KeyValuePair<string, Offense> pair in _offenses)
+            {
+                if (now - pair.Value.LastBanAt > memory)
+                {
+                    _offenses.TryRemove(pair);
+                }
+            }
+            IPBlacklist.RemoveExpired();
+        }
+        private sealed class IpAttempts
+        {
+            internal readonly object Gate = new object();
+            internal readonly Queue<KeyValuePair<DateTimeOffset, string>> Hits = new Queue<KeyValuePair<DateTimeOffset, string>>();
+            internal bool Evicted;
         }
 
-        // Method to clear failed attempts (for testing purposes)
-        /// <summary>
-        /// Clears all tracked failed attempts and offense history (used for testing purposes and by the admin unban-all action).
-        /// </summary>
-        public static void ClearFailedAttempts()
+        private sealed class Offense
         {
-            _failedAttempts.Clear();
-            _offenses.Clear();
-            Interlocked.Exchange(ref _lastSweepTicks, 0);
+            internal Offense(int count, DateTimeOffset lastBanAt)
+            {
+                Count = count;
+                LastBanAt = lastBanAt;
+            }
+
+            internal int Count { get; }
+
+            internal DateTimeOffset LastBanAt { get; }
         }
     }
 }

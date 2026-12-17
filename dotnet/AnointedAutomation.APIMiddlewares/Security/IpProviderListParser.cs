@@ -65,16 +65,6 @@ namespace AnointedAutomation.APIMiddleware.Security
             return result;
         }
 
-        private static string RequireString(JsonElement element, string property)
-        {
-            string? value = element.GetString();
-            if (value == null)
-            {
-                throw new FormatException("Provider JSON has a null entry for '" + property + "'.");
-            }
-            return value;
-        }
-
         private static void AddArray(JsonElement root, string property, List<string> result)
         {
             JsonElement array;
@@ -103,6 +93,16 @@ namespace AnointedAutomation.APIMiddleware.Security
                     result.Add(RequireString(item.GetProperty(cidrProperty), cidrProperty));
                 }
             }
+        }
+
+        private static string RequireString(JsonElement element, string property)
+        {
+            string? value = element.GetString();
+            if (value == null)
+            {
+                throw new FormatException("Provider JSON has a null entry for '" + property + "'.");
+            }
+            return value;
         }
     }
 }

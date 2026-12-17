@@ -16,56 +16,6 @@ namespace AnointedAutomation.AdGrantsCompliance
     /// </summary>
     public static class ComplianceReportWriter
     {
-        /// <summary>Writes the report as plain text.</summary>
-        /// <param name="report">The report. Not null.</param>
-        /// <returns>The text, with a header, the counts, the findings and the policy sources.</returns>
-        /// <exception cref="ArgumentNullException">The report is null.</exception>
-        public static string ToText(ComplianceReport report)
-        {
-            if (report == null)
-            {
-                throw new ArgumentNullException(nameof(report));
-            }
-
-            StringBuilder builder = new StringBuilder();
-            builder.Append("Google Ad Grants compliance report").Append('\n');
-            builder.Append(new string('=', 34)).Append('\n').Append('\n');
-            builder.Append("Result: ").Append(report.Passed ? "PASS" : "FAIL").Append('\n');
-            builder.Append("Errors: ").Append(Number(report.errorCount)).Append('\n');
-            builder.Append("Warnings: ").Append(Number(report.warningCount)).Append('\n');
-            builder.Append("Info: ").Append(Number(report.infoCount)).Append('\n');
-
-            builder.Append('\n').Append("Findings").Append('\n');
-            builder.Append(new string('-', 8)).Append('\n');
-            if (report.Findings.Count == 0)
-            {
-                builder.Append("None. The export follows every rule this kit checks.").Append('\n');
-            }
-            else
-            {
-                for (int i = 0; i < report.Findings.Count; i++)
-                {
-                    AdGrantsFinding finding = report.Findings[i];
-                    builder.Append(finding.ToString());
-                    if (finding.confidence == FindingConfidence.Unconfirmed)
-                    {
-                        builder.Append(" [unconfirmed wording]");
-                    }
-                    builder.Append('\n');
-                    builder.Append("    Source: ").Append(finding.Source.ToString()).Append('\n');
-                }
-            }
-
-            builder.Append('\n').Append("Policy sources").Append('\n');
-            builder.Append(new string('-', 14)).Append('\n');
-            for (int i = 0; i < PolicySources.All.Count; i++)
-            {
-                PolicySource source = PolicySources.All[i];
-                builder.Append(source.Id).Append(": ").Append(source.ToString()).Append('\n');
-            }
-
-            return builder.ToString();
-        }
 
         /// <summary>Writes the report as JSON in a fixed order.</summary>
         /// <param name="report">The report. Not null.</param>
@@ -119,6 +69,61 @@ namespace AnointedAutomation.AdGrantsCompliance
                 return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
             }
         }
+        /// <summary>Writes the report as plain text.</summary>
+        /// <param name="report">The report. Not null.</param>
+        /// <returns>The text, with a header, the counts, the findings and the policy sources.</returns>
+        /// <exception cref="ArgumentNullException">The report is null.</exception>
+        public static string ToText(ComplianceReport report)
+        {
+            if (report == null)
+            {
+                throw new ArgumentNullException(nameof(report));
+            }
+
+            StringBuilder builder = new StringBuilder();
+            builder.Append("Google Ad Grants compliance report").Append('\n');
+            builder.Append(new string('=', 34)).Append('\n').Append('\n');
+            builder.Append("Result: ").Append(report.Passed ? "PASS" : "FAIL").Append('\n');
+            builder.Append("Errors: ").Append(Number(report.errorCount)).Append('\n');
+            builder.Append("Warnings: ").Append(Number(report.warningCount)).Append('\n');
+            builder.Append("Info: ").Append(Number(report.infoCount)).Append('\n');
+
+            builder.Append('\n').Append("Findings").Append('\n');
+            builder.Append(new string('-', 8)).Append('\n');
+            if (report.Findings.Count == 0)
+            {
+                builder.Append("None. The export follows every rule this kit checks.").Append('\n');
+            }
+            else
+            {
+                for (int i = 0; i < report.Findings.Count; i++)
+                {
+                    AdGrantsFinding finding = report.Findings[i];
+                    builder.Append(finding.ToString());
+                    if (finding.confidence == FindingConfidence.Unconfirmed)
+                    {
+                        builder.Append(" [unconfirmed wording]");
+                    }
+                    builder.Append('\n');
+                    builder.Append("    Source: ").Append(finding.Source.ToString()).Append('\n');
+                }
+            }
+
+            builder.Append('\n').Append("Policy sources").Append('\n');
+            builder.Append(new string('-', 14)).Append('\n');
+            for (int i = 0; i < PolicySources.All.Count; i++)
+            {
+                PolicySource source = PolicySources.All[i];
+                builder.Append(source.Id).Append(": ").Append(source.ToString()).Append('\n');
+            }
+
+            return builder.ToString();
+        }
+
+        private static string Number(int value)
+        {
+            return value.ToString(CultureInfo.InvariantCulture);
+        }
 
         private static void WriteFinding(Utf8JsonWriter writer, AdGrantsFinding finding)
         {
@@ -138,11 +143,6 @@ namespace AnointedAutomation.AdGrantsCompliance
             writer.WriteString("sourceUrl", finding.SourceUrl);
             writer.WriteString("verifiedOn", finding.verifiedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             writer.WriteEndObject();
-        }
-
-        private static string Number(int value)
-        {
-            return value.ToString(CultureInfo.InvariantCulture);
         }
     }
 }

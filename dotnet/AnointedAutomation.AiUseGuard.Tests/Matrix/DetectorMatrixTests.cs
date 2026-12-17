@@ -53,38 +53,6 @@ namespace AnointedAutomation.AiUseGuard.Tests.Matrix
             Assert.Equal(expected, actual);
         }
 
-        /// <summary>The categories the result reports, one entry per detection, in document order.</summary>
-        /// <param name="result">The result of the run.</param>
-        /// <returns>The reported categories.</returns>
-        private static List<RedactionCategory> ReportedCategories(RedactionResult result)
-        {
-            List<RedactionCategory> categories = new List<RedactionCategory>();
-            for (int i = 0; i < result.Detections.Count; i++)
-            {
-                categories.Add(result.Detections[i].category);
-            }
-
-            return categories;
-        }
-
-        /// <summary>The distinct categories of a list, in enum order.</summary>
-        /// <param name="categories">The categories, with duplicates possible.</param>
-        /// <returns>The distinct categories, sorted.</returns>
-        private static RedactionCategory[] Sorted(IReadOnlyList<RedactionCategory> categories)
-        {
-            List<RedactionCategory> distinct = new List<RedactionCategory>();
-            for (int i = 0; i < categories.Count; i++)
-            {
-                if (!distinct.Contains(categories[i]))
-                {
-                    distinct.Add(categories[i]);
-                }
-            }
-
-            distinct.Sort();
-            return distinct.ToArray();
-        }
-
         /// <summary>Writes a category list for the test output.</summary>
         /// <param name="categories">The categories.</param>
         /// <returns>The names, separated by commas.</returns>
@@ -129,6 +97,38 @@ namespace AnointedAutomation.AiUseGuard.Tests.Matrix
             detectors.Add(new CategoryDetector(CategoryPackLoader.LoadExample(CategoryPackLoader.Medical)));
 
             return new RedactionPolicy(detectors, MaskingKind.Label, 0.0);
+        }
+
+        /// <summary>The categories the result reports, one entry per detection, in document order.</summary>
+        /// <param name="result">The result of the run.</param>
+        /// <returns>The reported categories.</returns>
+        private static List<RedactionCategory> ReportedCategories(RedactionResult result)
+        {
+            List<RedactionCategory> categories = new List<RedactionCategory>();
+            for (int i = 0; i < result.Detections.Count; i++)
+            {
+                categories.Add(result.Detections[i].category);
+            }
+
+            return categories;
+        }
+
+        /// <summary>The distinct categories of a list, in enum order.</summary>
+        /// <param name="categories">The categories, with duplicates possible.</param>
+        /// <returns>The distinct categories, sorted.</returns>
+        private static RedactionCategory[] Sorted(IReadOnlyList<RedactionCategory> categories)
+        {
+            List<RedactionCategory> distinct = new List<RedactionCategory>();
+            for (int i = 0; i < categories.Count; i++)
+            {
+                if (!distinct.Contains(categories[i]))
+                {
+                    distinct.Add(categories[i]);
+                }
+            }
+
+            distinct.Sort();
+            return distinct.ToArray();
         }
     }
 }

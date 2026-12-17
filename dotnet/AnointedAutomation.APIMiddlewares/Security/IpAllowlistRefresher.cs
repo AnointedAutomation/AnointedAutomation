@@ -56,8 +56,8 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// </summary>
     public sealed class IpAllowlistRefresher
     {
-        private readonly IpAllowlistState _state;
         private readonly IProviderRangeFetcher _fetcher;
+        private readonly IpAllowlistState _state;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="IpAllowlistRefresher"/> class.

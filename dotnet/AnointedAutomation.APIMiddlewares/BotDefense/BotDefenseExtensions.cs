@@ -46,15 +46,19 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         }
 
         /// <summary>
-        /// Adds the middleware. Invalid options throw here, at startup.
+        /// Registers captcha verification for one provider.
         /// </summary>
-        /// <param name="app">The application builder.</param>
-        /// <returns>The builder.</returns>
-        public static IApplicationBuilder UseBotDefense(this IApplicationBuilder app)
+        /// <param name="services">The services.</param>
+        /// <param name="configure">Sets the options (Provider and SecretKey are required).</param>
+        /// <returns>The services.</returns>
+        public static IServiceCollection AddCaptchaVerifier(this IServiceCollection services, Action<CaptchaOptions> configure)
         {
-            ArgumentNullException.ThrowIfNull(app);
-            app.ApplicationServices.GetRequiredService<IOptions<BotDefenseOptions>>().Value.Validate();
-            return app.UseMiddleware<BotDefenseMiddleware>();
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(configure);
+            services.Configure(configure);
+            services.TryAddSingleton<ICaptchaVerifier>(provider =>
+                new CaptchaVerifier(new HttpClient { Timeout = TimeSpan.FromSeconds(10) }, provider.GetRequiredService<IOptions<CaptchaOptions>>().Value));
+            return services;
         }
 
         /// <summary>
@@ -88,19 +92,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         }
 
         /// <summary>
-        /// Registers captcha verification for one provider.
+        /// Adds the middleware. Invalid options throw here, at startup.
         /// </summary>
-        /// <param name="services">The services.</param>
-        /// <param name="configure">Sets the options (Provider and SecretKey are required).</param>
-        /// <returns>The services.</returns>
-        public static IServiceCollection AddCaptchaVerifier(this IServiceCollection services, Action<CaptchaOptions> configure)
+        /// <param name="app">The application builder.</param>
+        /// <returns>The builder.</returns>
+        public static IApplicationBuilder UseBotDefense(this IApplicationBuilder app)
         {
-            ArgumentNullException.ThrowIfNull(services);
-            ArgumentNullException.ThrowIfNull(configure);
-            services.Configure(configure);
-            services.TryAddSingleton<ICaptchaVerifier>(provider =>
-                new CaptchaVerifier(new HttpClient { Timeout = TimeSpan.FromSeconds(10) }, provider.GetRequiredService<IOptions<CaptchaOptions>>().Value));
-            return services;
+            ArgumentNullException.ThrowIfNull(app);
+            app.ApplicationServices.GetRequiredService<IOptions<BotDefenseOptions>>().Value.Validate();
+            return app.UseMiddleware<BotDefenseMiddleware>();
         }
 
         private static IServiceCollection AddBotDefenseCore(IServiceCollection services)

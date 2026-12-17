@@ -38,16 +38,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return true;
         }
 
-        private sealed class Resolved
-        {
-            internal Resolved(string? id)
-            {
-                Id = id;
-            }
-
-            internal string? Id { get; }
-        }
-
         /// <summary>
         /// Runs the hook. Null when no hook is set, the hook returns a blank id, or it throws (logged at Error, fail closed); a cancelled request rethrows. Cached per request.
         /// </summary>
@@ -72,6 +62,24 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             string? id = await RunHookAsync(hook, context, ip, source);
             context.Items[CacheKey] = new Resolved(id);
             return id;
+        }
+
+        /// <summary>
+        /// Runs the hook registered on <see cref="BotDefenseOptions"/> in the request's services. Null when BotDefense options are
+        /// not registered (no hook), or as <see cref="ResolveAsync(Func{HttpContext, Task{string}}, HttpContext, string, string)"/>.
+        /// </summary>
+        /// <param name="context">The HTTP context.</param>
+        /// <param name="ip">The client IP for the log, or null when unknown.</param>
+        /// <param name="source">The middleware name for the log.</param>
+        /// <returns>The trusted caller id, or null.</returns>
+        internal static Task<string?> ResolveFromServicesAsync(HttpContext context, string? ip, string source)
+        {
+            IOptions<BotDefenseOptions>? options = context.RequestServices == null ? null : context.RequestServices.GetService<IOptions<BotDefenseOptions>>();
+            if (options == null)
+            {
+                return Task.FromResult<string?>(null);
+            }
+            return ResolveAsync(options.Value.TrustedCaller, context, ip, source);
         }
 
         private static async Task<string?> RunHookAsync(Func<HttpContext, Task<string?>> hook, HttpContext context, string? ip, string source)
@@ -100,22 +108,14 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return id;
         }
 
-        /// <summary>
-        /// Runs the hook registered on <see cref="BotDefenseOptions"/> in the request's services. Null when BotDefense options are
-        /// not registered (no hook), or as <see cref="ResolveAsync(Func{HttpContext, Task{string}}, HttpContext, string, string)"/>.
-        /// </summary>
-        /// <param name="context">The HTTP context.</param>
-        /// <param name="ip">The client IP for the log, or null when unknown.</param>
-        /// <param name="source">The middleware name for the log.</param>
-        /// <returns>The trusted caller id, or null.</returns>
-        internal static Task<string?> ResolveFromServicesAsync(HttpContext context, string? ip, string source)
+        private sealed class Resolved
         {
-            IOptions<BotDefenseOptions>? options = context.RequestServices == null ? null : context.RequestServices.GetService<IOptions<BotDefenseOptions>>();
-            if (options == null)
+            internal Resolved(string? id)
             {
-                return Task.FromResult<string?>(null);
+                Id = id;
             }
-            return ResolveAsync(options.Value.TrustedCaller, context, ip, source);
+
+            internal string? Id { get; }
         }
     }
 }

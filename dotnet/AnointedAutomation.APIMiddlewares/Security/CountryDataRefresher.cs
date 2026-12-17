@@ -58,9 +58,9 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// </summary>
     public sealed class CountryDataRefresher
     {
-        private readonly CountryDataState _state;
         private readonly ICountryDataFetcher _fetcher;
         private readonly CountryBlockOptions _options;
+        private readonly CountryDataState _state;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CountryDataRefresher"/> class.
@@ -120,9 +120,9 @@ namespace AnointedAutomation.APIMiddleware.Security
     public sealed class CountryDataRefreshService : BackgroundService
     {
         private readonly CountryBlockOptions _options;
-        private readonly CountryDataState _state;
         private readonly CountryDataRefresher _refresher;
         private readonly ICountryLookup _registeredLookup;
+        private readonly CountryDataState _state;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CountryDataRefreshService"/> class.
