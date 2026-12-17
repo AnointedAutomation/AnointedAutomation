@@ -14,6 +14,16 @@ namespace AnointedAutomation.AdGrantsCompliance
     /// </summary>
     public sealed class AccountSnapshotBuilder
     {
+        private const string CampaignsExport = "campaigns";
+        private const string AdGroupsExport = "ad-groups";
+        private const string KeywordsExport = "keywords";
+        private const string LocationsExport = "locations";
+        private const string PerformanceExport = "performance";
+        private const string SitelinksExport = "sitelinks";
+        private const string CampaignIdColumn = "Campaign ID";
+        private const string CampaignNameColumn = "Campaign";
+        private const string AdGroupIdColumn = "Ad group ID";
+
         private readonly List<CampaignDraft> _campaigns = new List<CampaignDraft>();
         private readonly Dictionary<string, CampaignDraft> _campaignsById = new Dictionary<string, CampaignDraft>(StringComparer.Ordinal);
         private readonly Dictionary<string, AdGroupDraft> _adGroupsById = new Dictionary<string, AdGroupDraft>(StringComparer.Ordinal);
@@ -28,16 +38,16 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <exception cref="AdGrantsFormatException">The export is malformed, or an id or name is missing.</exception>
         public AccountSnapshotBuilder AddCampaignsCsv(string csv)
         {
-            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, "campaigns");
-            Dictionary<string, int> columns = Header(rows[0], "campaigns", "Campaign ID", "Campaign");
+            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, CampaignsExport);
+            Dictionary<string, int> columns = Header(rows[0], CampaignsExport, CampaignIdColumn, CampaignNameColumn);
             for (int i = 1; i < rows.Count; i++)
             {
                 CsvRow row = rows[i];
-                string id = Required(row, columns, "Campaign ID", "campaigns");
-                string name = Required(row, columns, "Campaign", "campaigns");
+                string id = Required(row, columns, CampaignIdColumn, CampaignsExport);
+                string name = Required(row, columns, CampaignNameColumn, CampaignsExport);
                 if (_campaignsById.ContainsKey(id))
                 {
-                    throw new AdGrantsFormatException("The campaign id '" + id + "' appears twice.", "campaigns", row.line);
+                    throw new AdGrantsFormatException(DuplicateMessage("campaign id", id), CampaignsExport, row.line);
                 }
 
                 CampaignDraft draft = new CampaignDraft(id, name);
@@ -54,18 +64,18 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <exception cref="AdGrantsFormatException">A row names an unknown campaign, an id repeats, or a value is missing.</exception>
         public AccountSnapshotBuilder AddAdGroupsCsv(string csv)
         {
-            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, "ad-groups");
-            Dictionary<string, int> columns = Header(rows[0], "ad-groups", "Campaign ID", "Ad group ID", "Ad group");
+            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, AdGroupsExport);
+            Dictionary<string, int> columns = Header(rows[0], AdGroupsExport, CampaignIdColumn, AdGroupIdColumn, "Ad group");
             for (int i = 1; i < rows.Count; i++)
             {
                 CsvRow row = rows[i];
-                string campaignId = Required(row, columns, "Campaign ID", "ad-groups");
-                string id = Required(row, columns, "Ad group ID", "ad-groups");
-                string name = Required(row, columns, "Ad group", "ad-groups");
-                CampaignDraft campaign = Campaign(campaignId, row.line, "ad-groups");
+                string campaignId = Required(row, columns, CampaignIdColumn, AdGroupsExport);
+                string id = Required(row, columns, AdGroupIdColumn, AdGroupsExport);
+                string name = Required(row, columns, "Ad group", AdGroupsExport);
+                CampaignDraft campaign = Campaign(campaignId, row.line, AdGroupsExport);
                 if (_adGroupsById.ContainsKey(id))
                 {
-                    throw new AdGrantsFormatException("The ad group id '" + id + "' appears twice.", "ad-groups", row.line);
+                    throw new AdGrantsFormatException(DuplicateMessage("ad group id", id), AdGroupsExport, row.line);
                 }
 
                 AdGroupDraft draft = new AdGroupDraft(id, name, campaign);
@@ -83,19 +93,19 @@ namespace AnointedAutomation.AdGrantsCompliance
         public AccountSnapshotBuilder AddAdsCsv(string csv)
         {
             IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, "ads");
-            Dictionary<string, int> columns = Header(rows[0], "ads", "Campaign ID", "Ad group ID", "Ad ID", "Ad type", "Ad status");
+            Dictionary<string, int> columns = Header(rows[0], "ads", CampaignIdColumn, AdGroupIdColumn, "Ad ID", "Ad type", "Ad status");
             for (int i = 1; i < rows.Count; i++)
             {
                 CsvRow row = rows[i];
-                string campaignId = Required(row, columns, "Campaign ID", "ads");
-                string adGroupId = Required(row, columns, "Ad group ID", "ads");
+                string campaignId = Required(row, columns, CampaignIdColumn, "ads");
+                string adGroupId = Required(row, columns, AdGroupIdColumn, "ads");
                 string id = Required(row, columns, "Ad ID", "ads");
                 AdType type = ParseAdType(Required(row, columns, "Ad type", "ads"), row.line);
                 AdStatus status = ParseAdStatus(Required(row, columns, "Ad status", "ads"), row.line);
                 AdGroupDraft adGroup = AdGroup(adGroupId, campaignId, row.line, "ads");
                 if (!_adIds.Add(id))
                 {
-                    throw new AdGrantsFormatException("The ad id '" + id + "' appears twice.", "ads", row.line);
+                    throw new AdGrantsFormatException(DuplicateMessage("ad id", id), "ads", row.line);
                 }
 
                 adGroup.Ads.Add(new AdData(id, type, status));
@@ -110,17 +120,17 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <exception cref="AdGrantsFormatException">A row names an unknown ad group, or a value is missing or invalid.</exception>
         public AccountSnapshotBuilder AddKeywordsCsv(string csv)
         {
-            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, "keywords");
-            Dictionary<string, int> columns = Header(rows[0], "keywords", "Campaign ID", "Ad group ID", "Keyword", "Quality Score");
+            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, KeywordsExport);
+            Dictionary<string, int> columns = Header(rows[0], KeywordsExport, CampaignIdColumn, AdGroupIdColumn, "Keyword", "Quality Score");
             for (int i = 1; i < rows.Count; i++)
             {
                 CsvRow row = rows[i];
-                string campaignId = Required(row, columns, "Campaign ID", "keywords");
-                string adGroupId = Required(row, columns, "Ad group ID", "keywords");
-                string text = Required(row, columns, "Keyword", "keywords");
-                string scoreText = Required(row, columns, "Quality Score", "keywords");
+                string campaignId = Required(row, columns, CampaignIdColumn, KeywordsExport);
+                string adGroupId = Required(row, columns, AdGroupIdColumn, KeywordsExport);
+                string text = Required(row, columns, "Keyword", KeywordsExport);
+                string scoreText = Required(row, columns, "Quality Score", KeywordsExport);
                 int score = ParseQualityScore(scoreText, row.line);
-                AdGroupDraft adGroup = AdGroup(adGroupId, campaignId, row.line, "keywords");
+                AdGroupDraft adGroup = AdGroup(adGroupId, campaignId, row.line, KeywordsExport);
                 adGroup.Keywords.Add(new KeywordData(text, score, null, null));
             }
 
@@ -136,20 +146,20 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <exception cref="AdGrantsFormatException">A row has a missing or invalid value, or a column is missing.</exception>
         public AccountSnapshotBuilder AddSitelinksCsv(string csv)
         {
-            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, "sitelinks");
-            Dictionary<string, int> columns = Header(rows[0], "sitelinks", "Asset", "Final URL", "Status");
+            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, SitelinksExport);
+            Dictionary<string, int> columns = Header(rows[0], SitelinksExport, "Asset", "Final URL", "Status");
             int campaignIndex = -1;
-            if (columns.ContainsKey("Campaign"))
+            if (columns.ContainsKey(CampaignNameColumn))
             {
-                campaignIndex = columns["Campaign"];
+                campaignIndex = columns[CampaignNameColumn];
             }
 
             for (int i = 1; i < rows.Count; i++)
             {
                 CsvRow row = rows[i];
-                string text = Required(row, columns, "Asset", "sitelinks");
-                string finalUrl = Required(row, columns, "Final URL", "sitelinks");
-                EntityStatus status = ParseEntityStatus(Required(row, columns, "Status", "sitelinks"), row.line);
+                string text = Required(row, columns, "Asset", SitelinksExport);
+                string finalUrl = Required(row, columns, "Final URL", SitelinksExport);
+                EntityStatus status = ParseEntityStatus(Required(row, columns, "Status", SitelinksExport), row.line);
                 string? campaignName = null;
                 if (campaignIndex >= 0 && campaignIndex < row.Fields.Count)
                 {
@@ -175,16 +185,16 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <exception cref="AdGrantsFormatException">A row names an unknown campaign, or a value is not recognized.</exception>
         public AccountSnapshotBuilder AddLocationsCsv(string csv)
         {
-            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, "locations");
-            Dictionary<string, int> columns = Header(rows[0], "locations", "Campaign ID", "Location setting", "Location", "Location type");
+            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, LocationsExport);
+            Dictionary<string, int> columns = Header(rows[0], LocationsExport, CampaignIdColumn, "Location setting", "Location", "Location type");
             for (int i = 1; i < rows.Count; i++)
             {
                 CsvRow row = rows[i];
-                string campaignId = Required(row, columns, "Campaign ID", "locations");
-                string settingText = Required(row, columns, "Location setting", "locations");
-                string location = Required(row, columns, "Location", "locations");
-                string typeText = Required(row, columns, "Location type", "locations");
-                CampaignDraft campaign = Campaign(campaignId, row.line, "locations");
+                string campaignId = Required(row, columns, CampaignIdColumn, LocationsExport);
+                string settingText = Required(row, columns, "Location setting", LocationsExport);
+                string location = Required(row, columns, "Location", LocationsExport);
+                string typeText = Required(row, columns, "Location type", LocationsExport);
+                CampaignDraft campaign = Campaign(campaignId, row.line, LocationsExport);
                 GeoSetting setting = ParseGeoSetting(settingText, row.line);
                 GeoSpecificity specificity = ParseGeoSpecificity(typeText, row.line);
 
@@ -197,7 +207,7 @@ namespace AnointedAutomation.AdGrantsCompliance
                 {
                     throw new AdGrantsFormatException(
                         "Campaign '" + campaignId + "' has more than one location setting.",
-                        "locations",
+                        LocationsExport,
                         row.line);
                 }
 
@@ -216,10 +226,10 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <exception cref="AdGrantsFormatException">A month repeats, or a value is missing or invalid.</exception>
         public AccountSnapshotBuilder AddPerformanceCsv(string csv)
         {
-            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, "performance");
+            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, PerformanceExport);
             Dictionary<string, int> columns = Header(
                 rows[0],
-                "performance",
+                PerformanceExport,
                 "Month",
                 "Impressions",
                 "Clicks",
@@ -230,20 +240,20 @@ namespace AnointedAutomation.AdGrantsCompliance
             for (int i = 1; i < rows.Count; i++)
             {
                 CsvRow row = rows[i];
-                DateOnly month = ParseMonth(Required(row, columns, "Month", "performance"), row.line);
-                long impressions = ParseCount(Required(row, columns, "Impressions", "performance"), "Impressions", row.line);
-                long clicks = ParseCount(Required(row, columns, "Clicks", "performance"), "Clicks", row.line);
-                long conversions = ParseCount(Required(row, columns, "Conversions", "performance"), "Conversions", row.line);
-                bool tracking = ParseTracking(Required(row, columns, "Conversion tracking", "performance"), row.line);
+                DateOnly month = ParseMonth(Required(row, columns, "Month", PerformanceExport), row.line);
+                long impressions = ParseCount(Required(row, columns, "Impressions", PerformanceExport), "Impressions", row.line);
+                long clicks = ParseCount(Required(row, columns, "Clicks", PerformanceExport), "Clicks", row.line);
+                long conversions = ParseCount(Required(row, columns, "Conversions", PerformanceExport), "Conversions", row.line);
+                bool tracking = ParseTracking(Required(row, columns, "Conversion tracking", PerformanceExport), row.line);
                 ConversionCategory category = ParseConversionCategory(
-                    Required(row, columns, "Conversion category", "performance"),
+                    Required(row, columns, "Conversion category", PerformanceExport),
                     row.line);
 
                 if (!_monthKeys.Add(month))
                 {
                     throw new AdGrantsFormatException(
-                        "The month '" + Required(row, columns, "Month", "performance") + "' appears twice.",
-                        "performance",
+                        DuplicateMessage("month", Required(row, columns, "Month", PerformanceExport)),
+                        PerformanceExport,
                         row.line);
                 }
 
@@ -257,7 +267,7 @@ namespace AnointedAutomation.AdGrantsCompliance
                 {
                     throw new AdGrantsFormatException(
                         "Every month row needs the same conversion tracking and category.",
-                        "performance",
+                        PerformanceExport,
                         row.line);
                 }
             }
@@ -325,6 +335,15 @@ namespace AnointedAutomation.AdGrantsCompliance
             return new AccountSnapshot(campaigns.AsReadOnly(), months.AsReadOnly(), _sitelinks.AsReadOnly(), this.Conversion);
         }
 
+        /// <summary>Describe a repeated identifier or header in the source export.</summary>
+        private static string DuplicateMessage(string kind, string value) => $"The {kind} '{value}' appears twice.";
+
+        /// <summary>Quote the column name consistently in import errors.</summary>
+        private static string ColumnLabel(string column) => $"The column '{column}'";
+
+        /// <summary>Describe a required cell with no usable value.</summary>
+        private static string MissingValueMessage(string column) => ColumnLabel(column) + " has no value.";
+
         private static int CompareMonths(MonthlyPerformance left, MonthlyPerformance right)
         {
             return left.Month.CompareTo(right.Month);
@@ -343,7 +362,7 @@ namespace AnointedAutomation.AdGrantsCompliance
                 if (columns.ContainsKey(name))
                 {
                     throw new AdGrantsFormatException(
-                        "The column '" + name + "' appears twice.",
+                        DuplicateMessage("column", name),
                         export,
                         header.line);
                 }
@@ -355,7 +374,7 @@ namespace AnointedAutomation.AdGrantsCompliance
                 if (!columns.ContainsKey(names[i]))
                 {
                     throw new AdGrantsFormatException(
-                        "The column '" + names[i] + "' is missing.",
+                        ColumnLabel(names[i]) + " is missing.",
                         export,
                         header.line);
                 }
@@ -369,13 +388,13 @@ namespace AnointedAutomation.AdGrantsCompliance
             int index = columns[column];
             if (index >= row.Fields.Count)
             {
-                throw new AdGrantsFormatException("The column '" + column + "' has no value.", export, row.line);
+                throw new AdGrantsFormatException(MissingValueMessage(column), export, row.line);
             }
 
             string value = row.Fields[index].Trim();
             if (value.Length == 0)
             {
-                throw new AdGrantsFormatException("The column '" + column + "' has no value.", export, row.line);
+                throw new AdGrantsFormatException(MissingValueMessage(column), export, row.line);
             }
 
             return value;
@@ -428,7 +447,7 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new AdGrantsFormatException(
                     "The Quality Score '" + text + "' is not a number from 1 to 10.",
-                    "keywords",
+                    KeywordsExport,
                     line);
             }
 
@@ -442,8 +461,8 @@ namespace AnointedAutomation.AdGrantsCompliance
             if (!long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out value))
             {
                 throw new AdGrantsFormatException(
-                    "The column '" + column + "' has the value '" + text + "', which is not a whole number.",
-                    "performance",
+                    ColumnLabel(column) + " has the value '" + text + "', which is not a whole number.",
+                    PerformanceExport,
                     line);
             }
 
@@ -464,7 +483,7 @@ namespace AnointedAutomation.AdGrantsCompliance
 
             throw new AdGrantsFormatException(
                 "The month '" + text + "' is not yyyy-MM or yyyy-MM-dd.",
-                "performance",
+                PerformanceExport,
                 line);
         }
 
@@ -481,7 +500,7 @@ namespace AnointedAutomation.AdGrantsCompliance
 
             throw new AdGrantsFormatException(
                 "The conversion tracking '" + text + "' is not enabled or disabled.",
-                "performance",
+                PerformanceExport,
                 line);
         }
 
@@ -498,7 +517,7 @@ namespace AnointedAutomation.AdGrantsCompliance
 
             throw new AdGrantsFormatException(
                 "The conversion category '" + text + "' is not Other.",
-                "performance",
+                PerformanceExport,
                 line);
         }
 
@@ -515,7 +534,7 @@ namespace AnointedAutomation.AdGrantsCompliance
 
             throw new AdGrantsFormatException(
                 "The location setting '" + text + "' is not presence or presence or interest.",
-                "locations",
+                LocationsExport,
                 line);
         }
 
@@ -543,7 +562,7 @@ namespace AnointedAutomation.AdGrantsCompliance
 
             throw new AdGrantsFormatException(
                 "The location type '" + text + "' is not worldwide, country, region or city.",
-                "locations",
+                LocationsExport,
                 line);
         }
 
@@ -589,7 +608,7 @@ namespace AnointedAutomation.AdGrantsCompliance
 
             throw new AdGrantsFormatException(
                 "The status '" + text + "' is not enabled, paused or removed.",
-                "sitelinks",
+                SitelinksExport,
                 line);
         }
 
