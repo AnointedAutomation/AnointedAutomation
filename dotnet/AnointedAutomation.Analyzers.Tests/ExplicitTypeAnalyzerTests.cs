@@ -372,8 +372,7 @@ class C
             test.TestState.ExpectedDiagnostics.Add(
                 new DiagnosticResult(DiagnosticIds.InvalidOption, DiagnosticSeverity.Error)
                     .WithArguments(ExplicitTypeAnalyzer.AllowInTestsKey, "maybe"));
-            test.SolutionTransforms.Add((solution, projectId) => solution.WithProjectAssemblyName(projectId, "Company.Product.Tests"));
-            await test.RunAsync();
+            await AnalyzerTest.VerifyAsync(test, (solution, projectId) => solution.WithProjectAssemblyName(projectId, "Company.Product.Tests"));
         }
 
         /// <summary>
