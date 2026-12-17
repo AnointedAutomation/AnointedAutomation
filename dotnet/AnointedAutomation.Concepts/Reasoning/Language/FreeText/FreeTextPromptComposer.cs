@@ -19,9 +19,6 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
     /// </summary>
     public static class FreeTextPromptComposer
     {
-        // Readable Hebrew, Greek and punctuation in the prompt; quotes, backslashes and line breaks are still escaped, so the
-        // question stays one JSON string on one line. The prompt is model input, never HTML.
-        private static readonly JsonSerializerOptions QuestionJson = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
         /// <summary>
         /// The JSON schema of the reply.
@@ -53,6 +50,9 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
             "    }\n" +
             "  }\n" +
             "}";
+        // Readable Hebrew, Greek and punctuation in the prompt; quotes, backslashes and line breaks are still escaped, so the
+        // question stays one JSON string on one line. The prompt is model input, never HTML.
+        private static readonly JsonSerializerOptions QuestionJson = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
         /// <summary>
         /// Composes the prompt for a question.

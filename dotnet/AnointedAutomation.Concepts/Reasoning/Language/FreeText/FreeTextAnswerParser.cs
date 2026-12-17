@@ -53,6 +53,19 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
             }
         }
 
+        private static InterpretationRejected LogRejected(InterpretationRejected rejected, string promptId, string model)
+        {
+            LogMessage.Error(
+                "Free-text reply rejected for prompt " + promptId + " from model " + model + ": " + rejected.Reason + ". Reply: " + rejected.Reply,
+                rejected);
+            return rejected;
+        }
+
+        private static InterpretationRejected LogRejection(string reason, string reply, Exception inner, string promptId, string model)
+        {
+            return LogRejected(new InterpretationRejected(reason, reply, inner), promptId, model);
+        }
+
         private static FreeTextAnswer ParseStrict(string reply, string promptId, string model)
         {
             if (string.IsNullOrWhiteSpace(reply))
@@ -97,17 +110,6 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
             }
         }
 
-        private static string RequireNonBlank(JsonElement element, string field, string reply)
-        {
-            string value = InterpretationParser.RequireString(element, field, reply);
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                throw new InterpretationRejected(field + " is blank.", reply, null);
-            }
-
-            return value;
-        }
-
         private static OriginalLanguage ReadLanguage(string text, string reply)
         {
             if (text.Equals("hebrew", StringComparison.Ordinal))
@@ -128,17 +130,15 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
             throw new InterpretationRejected("language must be hebrew, aramaic or greek, got '" + text + "'.", reply, null);
         }
 
-        private static InterpretationRejected LogRejection(string reason, string reply, Exception inner, string promptId, string model)
+        private static string RequireNonBlank(JsonElement element, string field, string reply)
         {
-            return LogRejected(new InterpretationRejected(reason, reply, inner), promptId, model);
-        }
+            string value = InterpretationParser.RequireString(element, field, reply);
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new InterpretationRejected(field + " is blank.", reply, null);
+            }
 
-        private static InterpretationRejected LogRejected(InterpretationRejected rejected, string promptId, string model)
-        {
-            LogMessage.Error(
-                "Free-text reply rejected for prompt " + promptId + " from model " + model + ": " + rejected.Reason + ". Reply: " + rejected.Reply,
-                rejected);
-            return rejected;
+            return value;
         }
     }
 }

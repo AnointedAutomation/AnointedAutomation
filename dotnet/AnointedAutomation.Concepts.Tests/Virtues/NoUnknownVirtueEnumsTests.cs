@@ -24,19 +24,19 @@ namespace AnointedAutomation.Concepts.Tests.Virtues
         private static readonly string[] ForbiddenNames = { "Unknown", "None", "Default", "Undefined", "NotSet", "Unspecified" };
 
         [Fact]
-        public void VirtueId_HasNoUnknownOrNoneMember_AndNothingIsZero()
-        {
-            AssertNoPlaceholderMember(typeof(VirtueId));
-            Assert.DoesNotContain(Enum.GetValues<VirtueId>(), id => (uint)id == 0u);
-            Assert.False(Enum.IsDefined(default(VirtueId)));
-        }
-
-        [Fact]
         public void VirtueCategory_HasNoUnknownOrNoneMember_AndNothingIsZero()
         {
             AssertNoPlaceholderMember(typeof(VirtueCategory));
             Assert.DoesNotContain(Enum.GetValues<VirtueCategory>(), category => (uint)category == 0u);
             Assert.False(Enum.IsDefined(default(VirtueCategory)));
+        }
+
+        [Fact]
+        public void VirtueId_HasNoUnknownOrNoneMember_AndNothingIsZero()
+        {
+            AssertNoPlaceholderMember(typeof(VirtueId));
+            Assert.DoesNotContain(Enum.GetValues<VirtueId>(), id => (uint)id == 0u);
+            Assert.False(Enum.IsDefined(default(VirtueId)));
         }
 
         private static void AssertNoPlaceholderMember(Type enumType)

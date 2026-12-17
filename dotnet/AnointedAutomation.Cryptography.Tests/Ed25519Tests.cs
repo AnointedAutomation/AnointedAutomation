@@ -72,28 +72,39 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Proves that each RFC 8032 section 7.1 signature verifies under its published public key.
+        /// Proves that a seed of the wrong length is rejected before any signing work starts.
         /// </summary>
-        /// <param name="index">The index of the vector to check.</param>
-        [Theory]
-        [InlineData(0)]
-        [InlineData(1)]
-        [InlineData(2)]
-        [InlineData(3)]
-        [InlineData(4)]
-        public void VerifyStrict_Rfc8032Vectors_ReturnsTrue(int index)
+        [Fact]
+        public void Sign_WrongSeedLength_ThrowsArgumentException()
         {
             // Arrange
-            RfcVector vector = Vectors[index];
-            byte[] publicKey = TestVectors.FromHex(vector.PublicKey);
-            byte[] message = TestVectors.FromHex(vector.Message);
-            byte[] signature = TestVectors.FromHex(vector.Signature);
+            byte[] shortSeed = new byte[31];
+            byte[] signature = new byte[64];
+
+            // Act
+            Action sign = () => Ed25519.Sign(shortSeed, Array.Empty<byte>(), signature);
+
+            // Assert
+            Assert.Throws<ArgumentException>(sign);
+        }
+
+        /// <summary>
+        /// Proves that the small order identity point is rejected as a public key.
+        /// </summary>
+        [Fact]
+        public void VerifyStrict_IdentityPublicKey_ReturnsFalse()
+        {
+            // Arrange
+            byte[] publicKey = new byte[32];
+            publicKey[0] = 1;
+            byte[] message = TestVectors.FromHex("af82");
+            byte[] signature = new byte[64];
 
             // Act
             bool verified = Ed25519.VerifyStrict(publicKey, message, signature);
 
             // Assert
-            Assert.True(verified, "RFC 8032 vector " + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + " did not verify.");
+            Assert.False(verified);
         }
 
         /// <summary>
@@ -137,6 +148,49 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
+        /// Proves that a public key encoding whose y coordinate equals the field prime is rejected as non-canonical.
+        /// </summary>
+        [Fact]
+        public void VerifyStrict_NonCanonicalPublicKey_ReturnsFalse()
+        {
+            // Arrange
+            byte[] publicKey = TestVectors.FromHex("edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f");
+            byte[] message = TestVectors.FromHex("af82");
+            byte[] signature = new byte[64];
+
+            // Act
+            bool verified = Ed25519.VerifyStrict(publicKey, message, signature);
+
+            // Assert
+            Assert.False(verified);
+        }
+
+        /// <summary>
+        /// Proves that each RFC 8032 section 7.1 signature verifies under its published public key.
+        /// </summary>
+        /// <param name="index">The index of the vector to check.</param>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        [InlineData(4)]
+        public void VerifyStrict_Rfc8032Vectors_ReturnsTrue(int index)
+        {
+            // Arrange
+            RfcVector vector = Vectors[index];
+            byte[] publicKey = TestVectors.FromHex(vector.PublicKey);
+            byte[] message = TestVectors.FromHex(vector.Message);
+            byte[] signature = TestVectors.FromHex(vector.Signature);
+
+            // Act
+            bool verified = Ed25519.VerifyStrict(publicKey, message, signature);
+
+            // Assert
+            Assert.True(verified, "RFC 8032 vector " + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + " did not verify.");
+        }
+
+        /// <summary>
         /// Proves that a signature whose S equals the group order is rejected rather than reduced, so a malleable
         /// signature cannot pass.
         /// </summary>
@@ -150,43 +204,6 @@ namespace AnointedAutomation.Cryptography.Tests
             byte[] signature = TestVectors.FromHex(vector.Signature);
             byte[] groupOrder = TestVectors.FromHex("edd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010");
             groupOrder.CopyTo(signature, 32);
-
-            // Act
-            bool verified = Ed25519.VerifyStrict(publicKey, message, signature);
-
-            // Assert
-            Assert.False(verified);
-        }
-
-        /// <summary>
-        /// Proves that the small order identity point is rejected as a public key.
-        /// </summary>
-        [Fact]
-        public void VerifyStrict_IdentityPublicKey_ReturnsFalse()
-        {
-            // Arrange
-            byte[] publicKey = new byte[32];
-            publicKey[0] = 1;
-            byte[] message = TestVectors.FromHex("af82");
-            byte[] signature = new byte[64];
-
-            // Act
-            bool verified = Ed25519.VerifyStrict(publicKey, message, signature);
-
-            // Assert
-            Assert.False(verified);
-        }
-
-        /// <summary>
-        /// Proves that a public key encoding whose y coordinate equals the field prime is rejected as non-canonical.
-        /// </summary>
-        [Fact]
-        public void VerifyStrict_NonCanonicalPublicKey_ReturnsFalse()
-        {
-            // Arrange
-            byte[] publicKey = TestVectors.FromHex("edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f");
-            byte[] message = TestVectors.FromHex("af82");
-            byte[] signature = new byte[64];
 
             // Act
             bool verified = Ed25519.VerifyStrict(publicKey, message, signature);
@@ -214,23 +231,6 @@ namespace AnointedAutomation.Cryptography.Tests
             // Assert
             Assert.False(shortKeyResult);
             Assert.False(longSignatureResult);
-        }
-
-        /// <summary>
-        /// Proves that a seed of the wrong length is rejected before any signing work starts.
-        /// </summary>
-        [Fact]
-        public void Sign_WrongSeedLength_ThrowsArgumentException()
-        {
-            // Arrange
-            byte[] shortSeed = new byte[31];
-            byte[] signature = new byte[64];
-
-            // Act
-            Action sign = () => Ed25519.Sign(shortSeed, Array.Empty<byte>(), signature);
-
-            // Assert
-            Assert.Throws<ArgumentException>(sign);
         }
     }
 }

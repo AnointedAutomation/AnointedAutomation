@@ -11,13 +11,6 @@ namespace AnointedAutomation.DataMapper
     /// </summary>
     public sealed class DataMapDefinitionException : Exception
     {
-        /// <summary>
-        /// Gets the list of definition problems.
-        /// </summary>
-        public IReadOnlyList<string> Problems
-        {
-            get;
-        }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="DataMapDefinitionException"/> class with the given problems.
@@ -33,6 +26,13 @@ namespace AnointedAutomation.DataMapper
             }
 
             Problems = problems;
+        }
+        /// <summary>
+        /// Gets the list of definition problems.
+        /// </summary>
+        public IReadOnlyList<string> Problems
+        {
+            get;
         }
 
         private static string FormatMessage(IReadOnlyList<string> problems)

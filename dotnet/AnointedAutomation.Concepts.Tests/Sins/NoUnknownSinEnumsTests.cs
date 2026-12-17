@@ -27,11 +27,10 @@ namespace AnointedAutomation.Concepts.Tests.Sins
         private static readonly string[] ForbiddenNames = { "Unknown", "None", "Default", "Undefined", "NotSet", "Unspecified" };
 
         [Fact]
-        public void SinId_HasNoUnknownOrNoneMember_AndNothingIsZero()
+        public void CoarseSin_StillStartsAtBlasphemyZero()
         {
-            AssertNoPlaceholderMember(typeof(SinId));
-            Assert.DoesNotContain(Enum.GetValues<SinId>(), id => (uint)id == 0u);
-            Assert.False(Enum.IsDefined(default(SinId)));
+            Assert.Equal(0u, (uint)Sin.Blasphemy);
+            AssertNoPlaceholderMember(typeof(Sin));
         }
 
         [Fact]
@@ -43,10 +42,11 @@ namespace AnointedAutomation.Concepts.Tests.Sins
         }
 
         [Fact]
-        public void CoarseSin_StillStartsAtBlasphemyZero()
+        public void SinId_HasNoUnknownOrNoneMember_AndNothingIsZero()
         {
-            Assert.Equal(0u, (uint)Sin.Blasphemy);
-            AssertNoPlaceholderMember(typeof(Sin));
+            AssertNoPlaceholderMember(typeof(SinId));
+            Assert.DoesNotContain(Enum.GetValues<SinId>(), id => (uint)id == 0u);
+            Assert.False(Enum.IsDefined(default(SinId)));
         }
 
         private static void AssertNoPlaceholderMember(Type enumType)

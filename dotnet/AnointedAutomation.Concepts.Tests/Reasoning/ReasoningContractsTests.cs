@@ -12,58 +12,26 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
     {
         private static readonly System.DateTimeOffset Now = new System.DateTimeOffset(2026, 11, 12, 0, 0, 0, System.TimeSpan.Zero);
 
-        private static Assertion AbortionViolatesJustice()
-        {
-            return new Assertion(ConceptRef.Of(SinId.Abortion), RelationKind.Violates, new ConceptRef("DivineAttribute", "Justice"));
-        }
-
-        private static Query AnyQuery()
-        {
-            return new Query(AbortionViolatesJustice(), new List<Circumstance> { new Circumstance("Duress") });
-        }
-
-        private static Justification AnyJustification()
-        {
-            return new Justification(
-                new List<ProofStep> { new ProofStep(1, "A -> B", "A implies B.") },
-                new List<ScriptureReference> { new ScriptureReference(BibleBook.FirstCorinthians, 6, 18, 0) },
-                new List<Assertion> { AbortionViolatesJustice() },
-                "Because the canon says so.");
-        }
-
-        private static Provenance AnyProvenance()
-        {
-            return new Provenance(AnswerSource.Canon, "canon-engine@1", Now, VerificationStatus.Verified, "rule:sin-violates");
-        }
-
         [Fact]
-        public void ConceptRef_OfSinIdAndOfCataloguedSin_NameTheSameConcept()
+        public void Answer_RequiresEveryField_AndKeepsUnknownAsUnknown()
         {
-            ConceptRef byId = ConceptRef.Of(SinId.Abortion);
-            ConceptRef byConcept = ConceptRef.Of(SinCatalog.Concept(SinId.Abortion));
+            Answer answer = new Answer(AnyQuery(), TruthValue.Unknown, 0.4, new List<ConceptRef>(), AnyJustification(), AnyProvenance());
 
-            Assert.Equal(byId, byConcept);
-            Assert.Equal(ConceptRef.SinKind, byId.Kind);
-            Assert.Equal("Abortion", byId.Id);
-        }
-
-        [Fact]
-        public void ConceptRef_OfMoralConcept_UsesItsName()
-        {
-            MoralConcept compassion = VirtueCatalog.Concept(VirtueId.Compassion);
-            ConceptRef reference = ConceptRef.Of(compassion);
-
-            Assert.Equal(ConceptRef.MoralConceptKind, reference.Kind);
-            Assert.Equal(compassion.Name, reference.Id);
-        }
-
-        [Fact]
-        public void ConceptRef_RejectsMissingParts()
-        {
-            Assert.Throws<System.ArgumentException>(() => new ConceptRef(" ", "id"));
-            Assert.Throws<System.ArgumentException>(() => { new ConceptRef("kind", NullArgument.Of<string>()); });
-            Assert.Throws<System.ArgumentNullException>(() => ConceptRef.Of(NullArgument.Of<MoralConcept>()));
-            Assert.Throws<System.ArgumentOutOfRangeException>(() => ConceptRef.Of((SinId)999999));
+            Assert.Equal(TruthValue.Unknown, answer.Truth);
+            Assert.Throws<System.ArgumentNullException>(
+                () => new Answer(NullArgument.Of<Query>(), TruthValue.True, 0.4, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
+            Assert.Throws<System.ArgumentOutOfRangeException>(
+                () => new Answer(AnyQuery(), (TruthValue)9, 0.4, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
+            Assert.Throws<System.ArgumentOutOfRangeException>(
+                () => new Answer(AnyQuery(), TruthValue.True, 1.5, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
+            Assert.Throws<System.ArgumentOutOfRangeException>(
+                () => new Answer(AnyQuery(), TruthValue.True, double.NaN, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
+            Assert.Throws<System.ArgumentNullException>(
+                () => new Answer(AnyQuery(), TruthValue.True, 0.4, NullArgument.Of<IReadOnlyList<ConceptRef>>(), AnyJustification(), AnyProvenance()));
+            Assert.Throws<System.ArgumentNullException>(
+                () => new Answer(AnyQuery(), TruthValue.True, 0.4, new List<ConceptRef>(), NullArgument.Of<Justification>(), AnyProvenance()));
+            Assert.Throws<System.ArgumentNullException>(
+                () => new Answer(AnyQuery(), TruthValue.True, 0.4, new List<ConceptRef>(), AnyJustification(), NullArgument.Of<Provenance>()));
         }
 
         [Fact]
@@ -79,16 +47,33 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
         }
 
         [Fact]
-        public void Query_RequiresAssertionAndContext_AndCopiesContext()
+        public void ConceptRef_OfMoralConcept_UsesItsName()
         {
-            List<Circumstance> context = new List<Circumstance> { new Circumstance("Duress") };
-            Query query = new Query(AbortionViolatesJustice(), context);
-            context.Add(new Circumstance("Ignorance"));
+            MoralConcept compassion = VirtueCatalog.Concept(VirtueId.Compassion);
+            ConceptRef reference = ConceptRef.Of(compassion);
 
-            Assert.Single(query.Context);
-            Assert.Throws<System.ArgumentNullException>(() => { new Query(NullArgument.Of<Assertion>(), new List<Circumstance>()); });
-            Assert.Throws<System.ArgumentNullException>(() => { new Query(AbortionViolatesJustice(), NullArgument.Of<IReadOnlyList<Circumstance>>()); });
-            Assert.Throws<System.ArgumentException>(() => new Query(AbortionViolatesJustice(), new List<Circumstance> { NullArgument.Of<Circumstance>() }));
+            Assert.Equal(ConceptRef.MoralConceptKind, reference.Kind);
+            Assert.Equal(compassion.Name, reference.Id);
+        }
+
+        [Fact]
+        public void ConceptRef_OfSinIdAndOfCataloguedSin_NameTheSameConcept()
+        {
+            ConceptRef byId = ConceptRef.Of(SinId.Abortion);
+            ConceptRef byConcept = ConceptRef.Of(SinCatalog.Concept(SinId.Abortion));
+
+            Assert.Equal(byId, byConcept);
+            Assert.Equal(ConceptRef.SinKind, byId.Kind);
+            Assert.Equal("Abortion", byId.Id);
+        }
+
+        [Fact]
+        public void ConceptRef_RejectsMissingParts()
+        {
+            Assert.Throws<System.ArgumentException>(() => new ConceptRef(" ", "id"));
+            Assert.Throws<System.ArgumentException>(() => { new ConceptRef("kind", NullArgument.Of<string>()); });
+            Assert.Throws<System.ArgumentNullException>(() => ConceptRef.Of(NullArgument.Of<MoralConcept>()));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => ConceptRef.Of((SinId)999999));
         }
 
         [Fact]
@@ -121,25 +106,16 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
         }
 
         [Fact]
-        public void Answer_RequiresEveryField_AndKeepsUnknownAsUnknown()
+        public void Query_RequiresAssertionAndContext_AndCopiesContext()
         {
-            Answer answer = new Answer(AnyQuery(), TruthValue.Unknown, 0.4, new List<ConceptRef>(), AnyJustification(), AnyProvenance());
+            List<Circumstance> context = new List<Circumstance> { new Circumstance("Duress") };
+            Query query = new Query(AbortionViolatesJustice(), context);
+            context.Add(new Circumstance("Ignorance"));
 
-            Assert.Equal(TruthValue.Unknown, answer.Truth);
-            Assert.Throws<System.ArgumentNullException>(
-                () => new Answer(NullArgument.Of<Query>(), TruthValue.True, 0.4, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
-            Assert.Throws<System.ArgumentOutOfRangeException>(
-                () => new Answer(AnyQuery(), (TruthValue)9, 0.4, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
-            Assert.Throws<System.ArgumentOutOfRangeException>(
-                () => new Answer(AnyQuery(), TruthValue.True, 1.5, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
-            Assert.Throws<System.ArgumentOutOfRangeException>(
-                () => new Answer(AnyQuery(), TruthValue.True, double.NaN, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
-            Assert.Throws<System.ArgumentNullException>(
-                () => new Answer(AnyQuery(), TruthValue.True, 0.4, NullArgument.Of<IReadOnlyList<ConceptRef>>(), AnyJustification(), AnyProvenance()));
-            Assert.Throws<System.ArgumentNullException>(
-                () => new Answer(AnyQuery(), TruthValue.True, 0.4, new List<ConceptRef>(), NullArgument.Of<Justification>(), AnyProvenance()));
-            Assert.Throws<System.ArgumentNullException>(
-                () => new Answer(AnyQuery(), TruthValue.True, 0.4, new List<ConceptRef>(), AnyJustification(), NullArgument.Of<Provenance>()));
+            Assert.Single(query.Context);
+            Assert.Throws<System.ArgumentNullException>(() => { new Query(NullArgument.Of<Assertion>(), new List<Circumstance>()); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Query(AbortionViolatesJustice(), NullArgument.Of<IReadOnlyList<Circumstance>>()); });
+            Assert.Throws<System.ArgumentException>(() => new Query(AbortionViolatesJustice(), new List<Circumstance> { NullArgument.Of<Circumstance>() }));
         }
 
         [Fact]
@@ -149,6 +125,30 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
             Assert.Equal(0, (int)RelationKind.None);
             Assert.Equal(0, (int)AnswerSource.Unknown);
             Assert.Equal(0, (int)VerificationStatus.Unknown);
+        }
+
+        private static Assertion AbortionViolatesJustice()
+        {
+            return new Assertion(ConceptRef.Of(SinId.Abortion), RelationKind.Violates, new ConceptRef("DivineAttribute", "Justice"));
+        }
+
+        private static Justification AnyJustification()
+        {
+            return new Justification(
+                new List<ProofStep> { new ProofStep(1, "A -> B", "A implies B.") },
+                new List<ScriptureReference> { new ScriptureReference(BibleBook.FirstCorinthians, 6, 18, 0) },
+                new List<Assertion> { AbortionViolatesJustice() },
+                "Because the canon says so.");
+        }
+
+        private static Provenance AnyProvenance()
+        {
+            return new Provenance(AnswerSource.Canon, "canon-engine@1", Now, VerificationStatus.Verified, "rule:sin-violates");
+        }
+
+        private static Query AnyQuery()
+        {
+            return new Query(AbortionViolatesJustice(), new List<Circumstance> { new Circumstance("Duress") });
         }
     }
 }

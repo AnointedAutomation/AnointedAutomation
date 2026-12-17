@@ -12,35 +12,55 @@ namespace AnointedAutomation.Cryptography.Tests
     /// </summary>
     public class WycheproofTests
     {
+
         /// <summary>
-        /// Proves every case of <c>Wycheproof/x25519_test.json</c>: a zero shared secret must fail, and any other case
-        /// must return the published secret.
+        /// Proves every case of <c>Wycheproof/aes_gcm_test.json</c>: the supported parameter sets match, and every other
+        /// parameter set is rejected with an argument error or a failed authentication.
         /// </summary>
         [Fact]
-        public void X25519_WycheproofFile_MatchesVerificationPolicy()
+        public void AesGcm_WycheproofFile_MatchesVerificationPolicy()
         {
             // Arrange
-            using JsonDocument document = TestVectors.Load("Wycheproof", "x25519_test.json");
+            using JsonDocument document = TestVectors.Load("Wycheproof", "aes_gcm_test.json");
 
             // Act and assert
             foreach (JsonElement group in document.RootElement.GetProperty("testGroups").EnumerateArray())
             {
+                int keySize = group.GetProperty("keySize").GetInt32();
+                int ivSize = group.GetProperty("ivSize").GetInt32();
+                int tagSize = group.GetProperty("tagSize").GetInt32();
                 foreach (JsonElement test in group.GetProperty("tests").EnumerateArray())
                 {
-                    byte[] privateKey = TestVectors.FromHex(test.GetProperty("private").GetString()!);
-                    byte[] publicKey = TestVectors.FromHex(test.GetProperty("public").GetString()!);
-                    byte[] expected = TestVectors.FromHex(test.GetProperty("shared").GetString()!);
-                    byte[] actual = new byte[32];
-                    bool agreed = X25519.TryAgree(privateKey, publicKey, actual);
-                    string identifier = "tcId " + test.GetProperty("tcId").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture) + ": " + test.GetProperty("comment").GetString();
-                    if (IsAllZero(expected))
+                    byte[] key = TestVectors.FromHex(test.GetProperty("key").GetString()!);
+                    byte[] iv = TestVectors.FromHex(test.GetProperty("iv").GetString()!);
+                    byte[] aad = TestVectors.FromHex(test.GetProperty("aad").GetString()!);
+                    byte[] message = TestVectors.FromHex(test.GetProperty("msg").GetString()!);
+                    byte[] ciphertext = TestVectors.FromHex(test.GetProperty("ct").GetString()!);
+                    byte[] tag = TestVectors.FromHex(test.GetProperty("tag").GetString()!);
+                    if (keySize != 256 || ivSize != 96 || tagSize != 128)
                     {
-                        Assert.False(agreed, identifier);
+                        byte[] destination = new byte[message.Length + 16];
+                        Action seal = () => AesGcm256.Seal(key, iv, message, aad, destination);
+                        Assert.Throws<ArgumentException>(seal);
+                        continue;
+                    }
+
+                    byte[] expected = new byte[ciphertext.Length + tag.Length];
+                    ciphertext.CopyTo(expected, 0);
+                    tag.CopyTo(expected, ciphertext.Length);
+                    byte[] opened = new byte[message.Length];
+                    bool valid = AesGcm256.TryOpen(key, iv, expected, aad, opened);
+                    if (string.Equals(test.GetProperty("result").GetString(), "valid", StringComparison.Ordinal))
+                    {
+                        byte[] sealedValue = new byte[message.Length + 16];
+                        AesGcm256.Seal(key, iv, message, aad, sealedValue);
+                        Assert.Equal(expected, sealedValue);
+                        Assert.True(valid);
+                        Assert.Equal(message, opened);
                     }
                     else
                     {
-                        Assert.True(agreed, identifier);
-                        Assert.Equal(expected, actual);
+                        Assert.False(valid);
                     }
                 }
             }
@@ -127,59 +147,6 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Proves every case of <c>Wycheproof/aes_gcm_test.json</c>: the supported parameter sets match, and every other
-        /// parameter set is rejected with an argument error or a failed authentication.
-        /// </summary>
-        [Fact]
-        public void AesGcm_WycheproofFile_MatchesVerificationPolicy()
-        {
-            // Arrange
-            using JsonDocument document = TestVectors.Load("Wycheproof", "aes_gcm_test.json");
-
-            // Act and assert
-            foreach (JsonElement group in document.RootElement.GetProperty("testGroups").EnumerateArray())
-            {
-                int keySize = group.GetProperty("keySize").GetInt32();
-                int ivSize = group.GetProperty("ivSize").GetInt32();
-                int tagSize = group.GetProperty("tagSize").GetInt32();
-                foreach (JsonElement test in group.GetProperty("tests").EnumerateArray())
-                {
-                    byte[] key = TestVectors.FromHex(test.GetProperty("key").GetString()!);
-                    byte[] iv = TestVectors.FromHex(test.GetProperty("iv").GetString()!);
-                    byte[] aad = TestVectors.FromHex(test.GetProperty("aad").GetString()!);
-                    byte[] message = TestVectors.FromHex(test.GetProperty("msg").GetString()!);
-                    byte[] ciphertext = TestVectors.FromHex(test.GetProperty("ct").GetString()!);
-                    byte[] tag = TestVectors.FromHex(test.GetProperty("tag").GetString()!);
-                    if (keySize != 256 || ivSize != 96 || tagSize != 128)
-                    {
-                        byte[] destination = new byte[message.Length + 16];
-                        Action seal = () => AesGcm256.Seal(key, iv, message, aad, destination);
-                        Assert.Throws<ArgumentException>(seal);
-                        continue;
-                    }
-
-                    byte[] expected = new byte[ciphertext.Length + tag.Length];
-                    ciphertext.CopyTo(expected, 0);
-                    tag.CopyTo(expected, ciphertext.Length);
-                    byte[] opened = new byte[message.Length];
-                    bool valid = AesGcm256.TryOpen(key, iv, expected, aad, opened);
-                    if (string.Equals(test.GetProperty("result").GetString(), "valid", StringComparison.Ordinal))
-                    {
-                        byte[] sealedValue = new byte[message.Length + 16];
-                        AesGcm256.Seal(key, iv, message, aad, sealedValue);
-                        Assert.Equal(expected, sealedValue);
-                        Assert.True(valid);
-                        Assert.Equal(message, opened);
-                    }
-                    else
-                    {
-                        Assert.False(valid);
-                    }
-                }
-            }
-        }
-
-        /// <summary>
         /// Proves every case of <c>Wycheproof/pbkdf2_hmacsha256_test.json</c> and
         /// <c>Wycheproof/pbkdf2_hmacsha512_test.json</c> with iteration counts up to one million.
         /// </summary>
@@ -213,6 +180,39 @@ namespace AnointedAutomation.Cryptography.Tests
                             Pbkdf2.DeriveSha256Raw(password, salt, iterations, actual);
                         }
 
+                        Assert.Equal(expected, actual);
+                    }
+                }
+            }
+        }
+        /// <summary>
+        /// Proves every case of <c>Wycheproof/x25519_test.json</c>: a zero shared secret must fail, and any other case
+        /// must return the published secret.
+        /// </summary>
+        [Fact]
+        public void X25519_WycheproofFile_MatchesVerificationPolicy()
+        {
+            // Arrange
+            using JsonDocument document = TestVectors.Load("Wycheproof", "x25519_test.json");
+
+            // Act and assert
+            foreach (JsonElement group in document.RootElement.GetProperty("testGroups").EnumerateArray())
+            {
+                foreach (JsonElement test in group.GetProperty("tests").EnumerateArray())
+                {
+                    byte[] privateKey = TestVectors.FromHex(test.GetProperty("private").GetString()!);
+                    byte[] publicKey = TestVectors.FromHex(test.GetProperty("public").GetString()!);
+                    byte[] expected = TestVectors.FromHex(test.GetProperty("shared").GetString()!);
+                    byte[] actual = new byte[32];
+                    bool agreed = X25519.TryAgree(privateKey, publicKey, actual);
+                    string identifier = "tcId " + test.GetProperty("tcId").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture) + ": " + test.GetProperty("comment").GetString();
+                    if (IsAllZero(expected))
+                    {
+                        Assert.False(agreed, identifier);
+                    }
+                    else
+                    {
+                        Assert.True(agreed, identifier);
                         Assert.Equal(expected, actual);
                     }
                 }

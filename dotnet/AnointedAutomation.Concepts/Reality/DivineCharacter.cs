@@ -22,6 +22,8 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class DivineCharacter
     {
+
+        private readonly DivineAttribute[] facets;
         /// <summary>
         /// Initializes a new instance of the <see cref="DivineCharacter"/> class from the facets that
         /// are all always live.
@@ -42,8 +44,6 @@ namespace AnointedAutomation.Concepts
 
             this.facets = facets;
         }
-
-        private readonly DivineAttribute[] facets;
 
         /// <summary>
         /// Gets every facet of God's character, all always live (added in 1.1.0).
@@ -85,26 +85,6 @@ namespace AnointedAutomation.Concepts
             double restoration = Restoration(act);
 
             return new Resolution(coherence, disorder, readings, restoration);
-        }
-
-        /// <summary>
-        /// How much a deed restores the order sin has broken: the strongest restorative concept it
-        /// carries (repentance, atonement, forgiveness, grace). 2 Chronicles 7:14; Romans 5:20.
-        /// </summary>
-        /// <param name="act">The deed being witnessed.</param>
-        /// <returns>The restoration it offers, from 0.0 to 1.0.</returns>
-        private static double Restoration(Act act)
-        {
-            double restoration = 0.0;
-            foreach (MoralConcept concept in act.Concepts)
-            {
-                if (concept.Restoration > restoration)
-                {
-                    restoration = concept.Restoration;
-                }
-            }
-
-            return restoration;
         }
 
         /// <summary>
@@ -150,6 +130,26 @@ namespace AnointedAutomation.Concepts
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// How much a deed restores the order sin has broken: the strongest restorative concept it
+        /// carries (repentance, atonement, forgiveness, grace). 2 Chronicles 7:14; Romans 5:20.
+        /// </summary>
+        /// <param name="act">The deed being witnessed.</param>
+        /// <returns>The restoration it offers, from 0.0 to 1.0.</returns>
+        private static double Restoration(Act act)
+        {
+            double restoration = 0.0;
+            foreach (MoralConcept concept in act.Concepts)
+            {
+                if (concept.Restoration > restoration)
+                {
+                    restoration = concept.Restoration;
+                }
+            }
+
+            return restoration;
         }
 
         /// <summary>

@@ -12,6 +12,9 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class Situation
     {
+
+        private readonly System.Collections.Generic.List<Circumstance> circumstances =
+            new System.Collections.Generic.List<Circumstance>();
         /// <summary>
         /// Initializes a new instance of the <see cref="Situation"/> class.
         /// </summary>
@@ -27,9 +30,6 @@ namespace AnointedAutomation.Concepts
         {
             Description = description;
         }
-
-        private readonly System.Collections.Generic.List<Circumstance> circumstances =
-            new System.Collections.Generic.List<Circumstance>();
 
         /// <summary>
         /// Gets the circumstances that hold in this situation.
@@ -48,23 +48,6 @@ namespace AnointedAutomation.Concepts
         public string? Description
         {
             get; set;
-        }
-
-        /// <summary>
-        /// Adds a circumstance that holds in this situation, and returns the situation for fluent
-        /// chaining.
-        /// </summary>
-        /// <param name="circumstance">The circumstance that holds.</param>
-        /// <returns>This <see cref="Situation"/>, for chaining.</returns>
-        public Situation With(Circumstance circumstance)
-        {
-            if (circumstance == null)
-            {
-                throw new System.ArgumentNullException(nameof(circumstance));
-            }
-
-            circumstances.Add(circumstance);
-            return this;
         }
 
         /// <summary>
@@ -89,6 +72,23 @@ namespace AnointedAutomation.Concepts
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Adds a circumstance that holds in this situation, and returns the situation for fluent
+        /// chaining.
+        /// </summary>
+        /// <param name="circumstance">The circumstance that holds.</param>
+        /// <returns>This <see cref="Situation"/>, for chaining.</returns>
+        public Situation With(Circumstance circumstance)
+        {
+            if (circumstance == null)
+            {
+                throw new System.ArgumentNullException(nameof(circumstance));
+            }
+
+            circumstances.Add(circumstance);
+            return this;
         }
     }
 }

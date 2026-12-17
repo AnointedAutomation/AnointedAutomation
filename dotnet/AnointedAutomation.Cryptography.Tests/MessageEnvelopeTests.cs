@@ -16,139 +16,6 @@ namespace AnointedAutomation.Cryptography.Tests
     /// </summary>
     public class MessageEnvelopeTests
     {
-        /// <summary>
-        /// Proves that one envelope decrypts for two devices, one with and one without a one-time prekey, and that both
-        /// see the authenticated sender, conversation and content.
-        /// </summary>
-        [Fact]
-        public void EncryptThenDecrypt_TwoRecipientsWithAndWithoutOneTimePrekey_ReturnsSenderAndContent()
-        {
-            // Arrange
-            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
-            using IdentityKeys recipientA = IdentityKeys.FromSeed(Fill(0x11, 32));
-            using IdentityKeys recipientB = IdentityKeys.FromSeed(Fill(0x12, 32));
-            byte[] content = Encoding.UTF8.GetBytes("hello envelope");
-            TestRecipient a = TestRecipient.Create("device-a", recipientA, 1, 7);
-            TestRecipient b = TestRecipient.Create("device-b", recipientB, 2, null);
-            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", "sender-device");
-            RecipientDevice[] devices = { a.Public, b.Public };
-
-            // Act
-            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(content, senderIdentity, devices, "conversation-1");
-            DecryptedEnvelope decryptedA = MessageEnvelope.Decrypt(envelope.Bytes, "device-a", a.SignedPrekeyPrivate, a.Lookup);
-            DecryptedEnvelope decryptedB = MessageEnvelope.Decrypt(envelope.Bytes, "device-b", b.SignedPrekeyPrivate, b.Lookup);
-
-            // Assert
-            Assert.Equal(2, envelope.WrappedDeviceIds.Count);
-            Assert.Empty(envelope.SkippedDeviceIds);
-            Assert.Equal(new[] { "device-a", "device-b" }, envelope.WrappedDeviceIds);
-            Assert.Equal(content, decryptedA.Content);
-            Assert.Equal(content, decryptedB.Content);
-            Assert.Equal("user-1", decryptedA.SenderUserId);
-            Assert.Equal("sender-device", decryptedA.SenderDeviceId);
-            Assert.Equal("conversation-1", decryptedA.ConversationId);
-            Assert.Equal(sender.PublicKey.ToArray(), decryptedA.SenderIdentityKey);
-        }
-
-        /// <summary>
-        /// Proves that a device with an invalid signed prekey signature is skipped, and that when every device is
-        /// skipped encryption throws <see cref="EnvelopeError.NoValidRecipients"/>.
-        /// </summary>
-        [Fact]
-        public void EncryptForDevices_InvalidSignedPrekey_SkipsDeviceOrThrows()
-        {
-            // Arrange
-            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
-            using IdentityKeys recipientA = IdentityKeys.FromSeed(Fill(0x11, 32));
-            using IdentityKeys recipientB = IdentityKeys.FromSeed(Fill(0x12, 32));
-            TestRecipient a = TestRecipient.Create("device-a", recipientA, 1, null);
-            TestRecipient b = TestRecipient.Create("device-b", recipientB, 1, null);
-            byte[] badSignature = a.Public.SignedPrekeySignature.ToArray();
-            badSignature[0] ^= 0x01;
-            RecipientDevice invalidA = new RecipientDevice("device-a", a.Public.IdentityPublicKey, a.Public.SignedPrekeyId, a.Public.SignedPrekeyPublic, badSignature, null, null);
-            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", null);
-
-            // Act
-            EncryptedEnvelope mixed = MessageEnvelope.EncryptForDevices(new byte[1], senderIdentity, new[] { invalidA, b.Public }, null);
-            Action allSkipped = () => MessageEnvelope.EncryptForDevices(new byte[1], senderIdentity, new[] { invalidA }, null);
-
-            // Assert
-            Assert.Equal(new[] { "device-b" }, mixed.WrappedDeviceIds);
-            Assert.Equal(new[] { "device-a" }, mixed.SkippedDeviceIds);
-            EnvelopeException error = Assert.Throws<EnvelopeException>(allSkipped);
-            Assert.Equal(EnvelopeError.NoValidRecipients, error.Error);
-        }
-
-        /// <summary>
-        /// Proves that a low order signed prekey and a low order one-time prekey both skip the device instead of
-        /// silently falling back to the other key.
-        /// </summary>
-        [Fact]
-        public void EncryptForDevices_LowOrderPrekey_SkipsDevice()
-        {
-            // Arrange
-            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
-            using IdentityKeys recipient = IdentityKeys.FromSeed(Fill(0x11, 32));
-            byte[] zeroPublic = new byte[32];
-            byte[] signature = OwnVectors.SignSignedPrekey(recipient, 1, zeroPublic);
-            RecipientDevice zeroSignedPrekey = new RecipientDevice("device-a", recipient.PublicKey.ToArray(), 1, zeroPublic, signature, null, null);
-            TestRecipient valid = TestRecipient.Create("device-b", recipient, 1, 9);
-            RecipientDevice zeroOneTime = new RecipientDevice("device-c", valid.Public.IdentityPublicKey, valid.Public.SignedPrekeyId, valid.Public.SignedPrekeyPublic, valid.Public.SignedPrekeySignature, 9, zeroPublic);
-            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", null);
-
-            // Act
-            EncryptedEnvelope first = MessageEnvelope.EncryptForDevices(new byte[1], senderIdentity, new[] { zeroSignedPrekey, valid.Public }, null);
-            EncryptedEnvelope second = MessageEnvelope.EncryptForDevices(new byte[1], senderIdentity, new[] { zeroOneTime, valid.Public }, null);
-
-            // Assert
-            Assert.Equal(new[] { "device-a" }, first.SkippedDeviceIds);
-            Assert.Equal(new[] { "device-c" }, second.SkippedDeviceIds);
-            Assert.Single(first.WrappedDeviceIds);
-            Assert.Single(second.WrappedDeviceIds);
-        }
-
-        /// <summary>
-        /// Proves that decrypting as a device with no entry throws <see cref="EnvelopeError.NoRecipientEntry"/>.
-        /// </summary>
-        [Fact]
-        public void Decrypt_UnknownDevice_ThrowsNoRecipientEntry()
-        {
-            // Arrange
-            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
-            using IdentityKeys recipient = IdentityKeys.FromSeed(Fill(0x11, 32));
-            TestRecipient a = TestRecipient.Create("device-a", recipient, 1, null);
-            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", null);
-            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(new byte[1], senderIdentity, new[] { a.Public }, null);
-
-            // Act
-            Action decrypt = () => MessageEnvelope.Decrypt(envelope.Bytes, "device-z", a.SignedPrekeyPrivate, a.Lookup);
-
-            // Assert
-            EnvelopeException error = Assert.Throws<EnvelopeException>(decrypt);
-            Assert.Equal(EnvelopeError.NoRecipientEntry, error.Error);
-        }
-
-        /// <summary>
-        /// Proves that an unknown one-time prekey identifier throws
-        /// <see cref="EnvelopeError.UnknownOneTimePrekey"/>.
-        /// </summary>
-        [Fact]
-        public void Decrypt_UnknownOneTimePrekey_ThrowsUnknownOneTimePrekey()
-        {
-            // Arrange
-            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
-            using IdentityKeys recipient = IdentityKeys.FromSeed(Fill(0x11, 32));
-            TestRecipient a = TestRecipient.Create("device-a", recipient, 1, 7);
-            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", null);
-            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(new byte[1], senderIdentity, new[] { a.Public }, null);
-
-            // Act
-            Action decrypt = () => MessageEnvelope.Decrypt(envelope.Bytes, "device-a", a.SignedPrekeyPrivate, _ => null);
-
-            // Assert
-            EnvelopeException error = Assert.Throws<EnvelopeException>(decrypt);
-            Assert.Equal(EnvelopeError.UnknownOneTimePrekey, error.Error);
-        }
 
         /// <summary>
         /// Proves each named single-byte change and truncation of a valid two-recipient envelope: the format byte,
@@ -195,6 +62,78 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
+        /// Proves that decrypting as a device with no entry throws <see cref="EnvelopeError.NoRecipientEntry"/>.
+        /// </summary>
+        [Fact]
+        public void Decrypt_UnknownDevice_ThrowsNoRecipientEntry()
+        {
+            // Arrange
+            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
+            using IdentityKeys recipient = IdentityKeys.FromSeed(Fill(0x11, 32));
+            TestRecipient a = TestRecipient.Create("device-a", recipient, 1, null);
+            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", null);
+            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(new byte[1], senderIdentity, new[] { a.Public }, null);
+
+            // Act
+            Action decrypt = () => MessageEnvelope.Decrypt(envelope.Bytes, "device-z", a.SignedPrekeyPrivate, a.Lookup);
+
+            // Assert
+            EnvelopeException error = Assert.Throws<EnvelopeException>(decrypt);
+            Assert.Equal(EnvelopeError.NoRecipientEntry, error.Error);
+        }
+
+        /// <summary>
+        /// Proves that an unknown one-time prekey identifier throws
+        /// <see cref="EnvelopeError.UnknownOneTimePrekey"/>.
+        /// </summary>
+        [Fact]
+        public void Decrypt_UnknownOneTimePrekey_ThrowsUnknownOneTimePrekey()
+        {
+            // Arrange
+            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
+            using IdentityKeys recipient = IdentityKeys.FromSeed(Fill(0x11, 32));
+            TestRecipient a = TestRecipient.Create("device-a", recipient, 1, 7);
+            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", null);
+            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(new byte[1], senderIdentity, new[] { a.Public }, null);
+
+            // Act
+            Action decrypt = () => MessageEnvelope.Decrypt(envelope.Bytes, "device-a", a.SignedPrekeyPrivate, _ => null);
+
+            // Assert
+            EnvelopeException error = Assert.Throws<EnvelopeException>(decrypt);
+            Assert.Equal(EnvelopeError.UnknownOneTimePrekey, error.Error);
+        }
+
+        /// <summary>
+        /// Proves that a device with an invalid signed prekey signature is skipped, and that when every device is
+        /// skipped encryption throws <see cref="EnvelopeError.NoValidRecipients"/>.
+        /// </summary>
+        [Fact]
+        public void EncryptForDevices_InvalidSignedPrekey_SkipsDeviceOrThrows()
+        {
+            // Arrange
+            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
+            using IdentityKeys recipientA = IdentityKeys.FromSeed(Fill(0x11, 32));
+            using IdentityKeys recipientB = IdentityKeys.FromSeed(Fill(0x12, 32));
+            TestRecipient a = TestRecipient.Create("device-a", recipientA, 1, null);
+            TestRecipient b = TestRecipient.Create("device-b", recipientB, 1, null);
+            byte[] badSignature = a.Public.SignedPrekeySignature.ToArray();
+            badSignature[0] ^= 0x01;
+            RecipientDevice invalidA = new RecipientDevice("device-a", a.Public.IdentityPublicKey, a.Public.SignedPrekeyId, a.Public.SignedPrekeyPublic, badSignature, null, null);
+            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", null);
+
+            // Act
+            EncryptedEnvelope mixed = MessageEnvelope.EncryptForDevices(new byte[1], senderIdentity, new[] { invalidA, b.Public }, null);
+            Action allSkipped = () => MessageEnvelope.EncryptForDevices(new byte[1], senderIdentity, new[] { invalidA }, null);
+
+            // Assert
+            Assert.Equal(new[] { "device-b" }, mixed.WrappedDeviceIds);
+            Assert.Equal(new[] { "device-a" }, mixed.SkippedDeviceIds);
+            EnvelopeException error = Assert.Throws<EnvelopeException>(allSkipped);
+            Assert.Equal(EnvelopeError.NoValidRecipients, error.Error);
+        }
+
+        /// <summary>
         /// Proves that content above the maximum, an empty recipient list and too many recipients are rejected.
         /// </summary>
         [Fact]
@@ -225,6 +164,34 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
+        /// Proves that a low order signed prekey and a low order one-time prekey both skip the device instead of
+        /// silently falling back to the other key.
+        /// </summary>
+        [Fact]
+        public void EncryptForDevices_LowOrderPrekey_SkipsDevice()
+        {
+            // Arrange
+            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
+            using IdentityKeys recipient = IdentityKeys.FromSeed(Fill(0x11, 32));
+            byte[] zeroPublic = new byte[32];
+            byte[] signature = OwnVectors.SignSignedPrekey(recipient, 1, zeroPublic);
+            RecipientDevice zeroSignedPrekey = new RecipientDevice("device-a", recipient.PublicKey.ToArray(), 1, zeroPublic, signature, null, null);
+            TestRecipient valid = TestRecipient.Create("device-b", recipient, 1, 9);
+            RecipientDevice zeroOneTime = new RecipientDevice("device-c", valid.Public.IdentityPublicKey, valid.Public.SignedPrekeyId, valid.Public.SignedPrekeyPublic, valid.Public.SignedPrekeySignature, 9, zeroPublic);
+            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", null);
+
+            // Act
+            EncryptedEnvelope first = MessageEnvelope.EncryptForDevices(new byte[1], senderIdentity, new[] { zeroSignedPrekey, valid.Public }, null);
+            EncryptedEnvelope second = MessageEnvelope.EncryptForDevices(new byte[1], senderIdentity, new[] { zeroOneTime, valid.Public }, null);
+
+            // Assert
+            Assert.Equal(new[] { "device-a" }, first.SkippedDeviceIds);
+            Assert.Equal(new[] { "device-c" }, second.SkippedDeviceIds);
+            Assert.Single(first.WrappedDeviceIds);
+            Assert.Single(second.WrappedDeviceIds);
+        }
+
+        /// <summary>
         /// Proves that a message of exactly <see cref="MessageEnvelope.MaxContentBytes"/> encrypts and decrypts without
         /// touching the thread stack.
         /// </summary>
@@ -250,6 +217,39 @@ namespace AnointedAutomation.Cryptography.Tests
             Assert.Equal(content.Length, decrypted.Content.Length);
             Assert.Equal(content, decrypted.Content);
             Assert.Equal("c1", decrypted.ConversationId);
+        }
+        /// <summary>
+        /// Proves that one envelope decrypts for two devices, one with and one without a one-time prekey, and that both
+        /// see the authenticated sender, conversation and content.
+        /// </summary>
+        [Fact]
+        public void EncryptThenDecrypt_TwoRecipientsWithAndWithoutOneTimePrekey_ReturnsSenderAndContent()
+        {
+            // Arrange
+            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
+            using IdentityKeys recipientA = IdentityKeys.FromSeed(Fill(0x11, 32));
+            using IdentityKeys recipientB = IdentityKeys.FromSeed(Fill(0x12, 32));
+            byte[] content = Encoding.UTF8.GetBytes("hello envelope");
+            TestRecipient a = TestRecipient.Create("device-a", recipientA, 1, 7);
+            TestRecipient b = TestRecipient.Create("device-b", recipientB, 2, null);
+            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", "sender-device");
+            RecipientDevice[] devices = { a.Public, b.Public };
+
+            // Act
+            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(content, senderIdentity, devices, "conversation-1");
+            DecryptedEnvelope decryptedA = MessageEnvelope.Decrypt(envelope.Bytes, "device-a", a.SignedPrekeyPrivate, a.Lookup);
+            DecryptedEnvelope decryptedB = MessageEnvelope.Decrypt(envelope.Bytes, "device-b", b.SignedPrekeyPrivate, b.Lookup);
+
+            // Assert
+            Assert.Equal(2, envelope.WrappedDeviceIds.Count);
+            Assert.Empty(envelope.SkippedDeviceIds);
+            Assert.Equal(new[] { "device-a", "device-b" }, envelope.WrappedDeviceIds);
+            Assert.Equal(content, decryptedA.Content);
+            Assert.Equal(content, decryptedB.Content);
+            Assert.Equal("user-1", decryptedA.SenderUserId);
+            Assert.Equal("sender-device", decryptedA.SenderDeviceId);
+            Assert.Equal("conversation-1", decryptedA.ConversationId);
+            Assert.Equal(sender.PublicKey.ToArray(), decryptedA.SenderIdentityKey);
         }
 
         /// <summary>
@@ -323,43 +323,6 @@ namespace AnointedAutomation.Cryptography.Tests
             Assert.Equal(expected, error.Error);
         }
 
-        private static int EntryOffset(byte[] envelope, int entryNumber)
-        {
-            int offset = 1 + 32 + 12;
-            int count = BinaryPrimitives.ReadUInt16BigEndian(envelope.AsSpan(offset, 2));
-            offset += 2;
-            for (int index = 1; index < entryNumber && index <= count; index++)
-            {
-                int idLength = envelope[offset];
-                offset += 1 + idLength;
-                int flags = envelope[offset];
-                offset += 1;
-                if ((flags & 1) != 0)
-                {
-                    offset += 4;
-                }
-
-                offset += 12 + 48;
-            }
-
-            return offset;
-        }
-
-        private static int WrappedKeyOffset(byte[] envelope, int entryNumber)
-        {
-            int offset = EntryOffset(envelope, entryNumber);
-            int idLength = envelope[offset];
-            offset += 1 + idLength;
-            int flags = envelope[offset];
-            offset += 1;
-            if ((flags & 1) != 0)
-            {
-                offset += 4;
-            }
-
-            return offset + 12;
-        }
-
         private static int CiphertextOffset(byte[] envelope)
         {
             int offset = 1 + 32 + 12;
@@ -382,6 +345,28 @@ namespace AnointedAutomation.Cryptography.Tests
             return offset + 4;
         }
 
+        private static int EntryOffset(byte[] envelope, int entryNumber)
+        {
+            int offset = 1 + 32 + 12;
+            int count = BinaryPrimitives.ReadUInt16BigEndian(envelope.AsSpan(offset, 2));
+            offset += 2;
+            for (int index = 1; index < entryNumber && index <= count; index++)
+            {
+                int idLength = envelope[offset];
+                offset += 1 + idLength;
+                int flags = envelope[offset];
+                offset += 1;
+                if ((flags & 1) != 0)
+                {
+                    offset += 4;
+                }
+
+                offset += 12 + 48;
+            }
+
+            return offset;
+        }
+
         private static byte[] Fill(byte value, int length)
         {
             byte[] bytes = new byte[length];
@@ -391,6 +376,21 @@ namespace AnointedAutomation.Cryptography.Tests
             }
 
             return bytes;
+        }
+
+        private static int WrappedKeyOffset(byte[] envelope, int entryNumber)
+        {
+            int offset = EntryOffset(envelope, entryNumber);
+            int idLength = envelope[offset];
+            offset += 1 + idLength;
+            int flags = envelope[offset];
+            offset += 1;
+            if ((flags & 1) != 0)
+            {
+                offset += 4;
+            }
+
+            return offset + 12;
         }
 
         private sealed class TestRecipient
@@ -403,23 +403,13 @@ namespace AnointedAutomation.Cryptography.Tests
                 OneTimeId = oneTimeId;
             }
 
-            internal RecipientDevice Public { get; }
-
-            internal byte[] SignedPrekeyPrivate { get; }
+            internal uint? OneTimeId { get; }
 
             internal byte[]? OneTimePrivate { get; }
 
-            internal uint? OneTimeId { get; }
+            internal RecipientDevice Public { get; }
 
-            internal byte[]? Lookup(uint id)
-            {
-                if (OneTimeId.HasValue && id == OneTimeId.Value)
-                {
-                    return OneTimePrivate;
-                }
-
-                return null;
-            }
+            internal byte[] SignedPrekeyPrivate { get; }
 
             internal static TestRecipient Create(string deviceId, IdentityKeys identity, uint signedPrekeyId, uint? oneTimeId)
             {
@@ -439,6 +429,16 @@ namespace AnointedAutomation.Cryptography.Tests
 
                 RecipientDevice device = new RecipientDevice(deviceId, identity.PublicKey.ToArray(), signedPrekeyId, signedPrekeyPublic, signature, oneTimeId, oneTimePublic);
                 return new TestRecipient(device, signedPrekeyPrivate, oneTimePrivate, oneTimeId);
+            }
+
+            internal byte[]? Lookup(uint id)
+            {
+                if (OneTimeId.HasValue && id == OneTimeId.Value)
+                {
+                    return OneTimePrivate;
+                }
+
+                return null;
             }
         }
     }

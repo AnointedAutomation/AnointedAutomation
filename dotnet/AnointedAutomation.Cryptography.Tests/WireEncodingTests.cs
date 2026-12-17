@@ -41,6 +41,28 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
+        /// Proves that hexadecimal output is lower case and that both cases decode to the same bytes.
+        /// </summary>
+        [Fact]
+        public void Hex_EncodeAndDecode_RoundTripsBothCases()
+        {
+            // Arrange
+            byte[] bytes = TestVectors.FromHex("00abcdef");
+            string lower = WireEncoding.ToHex(bytes);
+            string upper = "00ABCDEF";
+
+            // Act
+            bool lowerOk = WireEncoding.TryFromHex(lower, out byte[] lowerBack);
+            bool upperOk = WireEncoding.TryFromHex(upper, out byte[] upperBack);
+
+            // Assert
+            Assert.Equal("00abcdef", lower);
+            Assert.True(lowerOk && upperOk);
+            Assert.Equal(bytes, lowerBack);
+            Assert.Equal(bytes, upperBack);
+        }
+
+        /// <summary>
         /// Proves that whitespace, a missing pad, a wrong length and a non-zero trailing bit are rejected by the strict
         /// base64 decoder.
         /// </summary>
@@ -70,28 +92,6 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Proves that hexadecimal output is lower case and that both cases decode to the same bytes.
-        /// </summary>
-        [Fact]
-        public void Hex_EncodeAndDecode_RoundTripsBothCases()
-        {
-            // Arrange
-            byte[] bytes = TestVectors.FromHex("00abcdef");
-            string lower = WireEncoding.ToHex(bytes);
-            string upper = "00ABCDEF";
-
-            // Act
-            bool lowerOk = WireEncoding.TryFromHex(lower, out byte[] lowerBack);
-            bool upperOk = WireEncoding.TryFromHex(upper, out byte[] upperBack);
-
-            // Assert
-            Assert.Equal("00abcdef", lower);
-            Assert.True(lowerOk && upperOk);
-            Assert.Equal(bytes, lowerBack);
-            Assert.Equal(bytes, upperBack);
-        }
-
-        /// <summary>
         /// Proves that odd length or non-hexadecimal text is rejected without throwing.
         /// </summary>
         [Fact]
@@ -108,32 +108,6 @@ namespace AnointedAutomation.Cryptography.Tests
             // Assert
             Assert.False(oddOk);
             Assert.False(invalidOk);
-        }
-
-        /// <summary>
-        /// Proves that the wire writer stores integers big-endian and that the reader parses them back.
-        /// </summary>
-        [Fact]
-        public void WireWriterAndReader_Integers_RoundTripBigEndian()
-        {
-            // Arrange
-            byte[] buffer = new byte[32];
-            WireWriter writer = new WireWriter(buffer);
-
-            // Act
-            bool wrote = writer.TryWriteU8(0x12)
-                && writer.TryWriteU16(0x3456)
-                && writer.TryWriteU32(0x789abcde)
-                && writer.TryWriteU64(0x0f1e2d3c4b5a6978);
-            bool readAll = TryReadAll(buffer, writer.Position, out byte u8, out ushort u16, out uint u32, out ulong u64);
-
-            // Assert
-            Assert.True(wrote);
-            Assert.True(readAll);
-            Assert.Equal(0x12, u8);
-            Assert.Equal(0x3456, u16);
-            Assert.Equal(0x789abcdeU, u32);
-            Assert.Equal(0x0f1e2d3c4b5a6978UL, u64);
         }
 
         /// <summary>
@@ -179,6 +153,32 @@ namespace AnointedAutomation.Cryptography.Tests
             Assert.True(read);
             Assert.Equal(5, buffer[0]);
             Assert.Equal(value, actual.ToArray());
+        }
+
+        /// <summary>
+        /// Proves that the wire writer stores integers big-endian and that the reader parses them back.
+        /// </summary>
+        [Fact]
+        public void WireWriterAndReader_Integers_RoundTripBigEndian()
+        {
+            // Arrange
+            byte[] buffer = new byte[32];
+            WireWriter writer = new WireWriter(buffer);
+
+            // Act
+            bool wrote = writer.TryWriteU8(0x12)
+                && writer.TryWriteU16(0x3456)
+                && writer.TryWriteU32(0x789abcde)
+                && writer.TryWriteU64(0x0f1e2d3c4b5a6978);
+            bool readAll = TryReadAll(buffer, writer.Position, out byte u8, out ushort u16, out uint u32, out ulong u64);
+
+            // Assert
+            Assert.True(wrote);
+            Assert.True(readAll);
+            Assert.Equal(0x12, u8);
+            Assert.Equal(0x3456, u16);
+            Assert.Equal(0x789abcdeU, u32);
+            Assert.Equal(0x0f1e2d3c4b5a6978UL, u64);
         }
 
         private static bool TryReadAll(byte[] buffer, int length, out byte u8, out ushort u16, out uint u32, out ulong u64)
