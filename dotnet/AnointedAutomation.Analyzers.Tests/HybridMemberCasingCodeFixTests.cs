@@ -76,8 +76,7 @@ namespace AnointedAutomation.Analyzers.Tests
 
             test.TestState.Sources.Add(("Other.cs", second));
             test.FixedState.Sources.Add(("Other.cs", fixedSecond));
-            test.SolutionTransforms.Add(AnalyzerTest.UseLatestLanguageVersion);
-            await test.RunAsync();
+            await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
         }
 
         /// <summary>

@@ -475,8 +475,7 @@ class C
             test.TestState.ExpectedDiagnostics.Add(
                 new DiagnosticResult(DiagnosticIds.InvalidOption, DiagnosticSeverity.Error)
                     .WithArguments(IsPatternComparisonAnalyzer.ReportNullChecksKey, "maybe"));
-            test.SolutionTransforms.Add(AnalyzerTest.UseLatestLanguageVersion);
-            await test.RunAsync();
+            await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
         }
     }
 }

@@ -378,8 +378,7 @@ class C
                 TestCode = source
             };
 
-            test.SolutionTransforms.Add(AnalyzerTest.UseLatestLanguageVersion);
-            await test.RunAsync();
+            await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
         }
 
         /// <summary>
