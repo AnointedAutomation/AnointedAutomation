@@ -12,7 +12,7 @@ trap 'rm -rf "$work"' EXIT
 cd "$root"
 {
   git ls-files -- '*.csproj' 'js/*/package.json'
-  printf '%s\n' .github/scripts/check-package-lists.sh .github/workflows/nuget-publish.yml \
+  printf '%s\n' .github/scripts/check-package-lists.sh .github/scripts/dotnet-packages.sh .github/workflows/nuget-publish.yml \
     .github/workflows/version-increment.yml .github/workflows/npm-publish.yml dotnet/publish-packages.sh \
     dotnet/PUBLISHING.md README.md llms.txt llms.md llms.json PROJECT_STRUCTURE_LIBRARIES.md
 } | tar -cf - -T - | tar -xf - -C "$work"
@@ -56,10 +56,10 @@ printf '<Project></Project>\n' > "$fake/dotnet/T/T.csproj"
 printf '<Project><ItemGroup><PackageReference Include="AnointedAutomation.A" Version="*" /></ItemGroup></Project>\n' > "$fake/dotnet/T/content/App/App.csproj"
 mv "$fake/dotnet/A/A.csproj" "$fake/dotnet/A/AnointedAutomation.A.csproj"
 sed -i 's|<Project>|<Project><PropertyGroup><PackageId>AnointedAutomation.A</PackageId></PropertyGroup>|' "$fake/dotnet/A/AnointedAutomation.A.csproj"
-got="$("$fake/.github/scripts/dotnet-packages.sh" | tr '\n' ' ')"
-want="C/C.csproj B/B.csproj A/AnointedAutomation.A.csproj T/T.csproj "
+got="$("$fake/.github/scripts/dotnet-packages.sh" | tr '\t\n' ': ')"
+want="C/C.csproj:Cee B/B.csproj:B A/AnointedAutomation.A.csproj:AnointedAutomation.A T/T.csproj:T "
 if [ "$got" = "$want" ]; then
-  echo "ok: dotnet-packages.sh skips non-packages and orders dependencies first"
+  echo "ok: dotnet-packages.sh skips non-packages, orders dependencies first and names each id"
 else
   echo "FAIL: dotnet-packages.sh printed '$got', wanted '$want'"
   failures=$((failures + 1))

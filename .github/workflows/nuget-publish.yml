@@ -95,12 +95,14 @@ jobs:
           : > "$RUNNER_TEMP/selected-nupkgs.txt"
 
           # Every packable csproj under dotnet/, dependencies first (.github/scripts/dotnet-packages.sh); never list packages here.
-          mapfile -t PACKAGE_ORDER < <(../.github/scripts/dotnet-packages.sh)
-          if [ "${#PACKAGE_ORDER[@]}" -eq 0 ]; then echo "::error::dotnet-packages.sh listed no packages"; exit 1; fi
+          PACKAGE_LIST="$(../.github/scripts/dotnet-packages.sh)"
+          if [ -z "$PACKAGE_LIST" ]; then echo "::error::dotnet-packages.sh listed no packages"; exit 1; fi
+          PACKAGE_ORDER=()
           declare -A PACKAGES=()
-          for PROJECT_PATH in "${PACKAGE_ORDER[@]}"; do
-            PACKAGES["$PROJECT_PATH"]=$(PID=$(sed -n '/<PackageId>/{s/.*<PackageId>\([^<]*\)<\/PackageId>.*/\1/p;q}' "$PROJECT_PATH"); [ -n "$PID" ] || PID=$(basename "$PROJECT_PATH" .csproj); printf '%s' "$PID" | tr '[:upper:]' '[:lower:]')
-          done
+          while IFS=$'\t' read -r PROJECT_PATH PACKAGE_ID; do
+            PACKAGE_ORDER+=("$PROJECT_PATH")
+            PACKAGES["$PROJECT_PATH"]=$(printf '%s' "$PACKAGE_ID" | tr '[:upper:]' '[:lower:]')
+          done <<< "$PACKAGE_LIST"
 
           for PROJECT_PATH in "${PACKAGE_ORDER[@]}"; do
             PACKAGE_NAME="${PACKAGES[$PROJECT_PATH]}"

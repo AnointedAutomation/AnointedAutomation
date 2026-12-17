@@ -49,17 +49,9 @@ for spec in "${dotnet_name_lists[@]}" "${npm_name_lists[@]}"; do
   require_file "${spec%%|*}"
 done
 
-while IFS= read -r csproj; do
-  case "$csproj" in
-    *.Tests.csproj | */content/* | dotnet/examples/*) continue ;;
-  esac
-  if grep -q '<IsPackable>[[:space:]]*false' "$csproj"; then
-    continue
-  fi
-  id="$(sed -n '/<PackageId>/{s/.*<PackageId>\([^<]*\)<\/PackageId>.*/\1/p;q}' "$csproj")"
-  if [ -z "$id" ]; then
-    id="$(basename "$csproj" .csproj)"
-  fi
+# The packages and their ids come from dotnet-packages.sh, the same discovery the publish workflows use.
+dotnet_packages="$(.github/scripts/dotnet-packages.sh)"
+while IFS=$'\t' read -r csproj id; do
   checked=$((checked + 1))
   for spec in "${dotnet_name_lists[@]}"; do
     list="${spec%%|*}"
@@ -67,7 +59,7 @@ while IFS= read -r csproj; do
       gaps+=("$id is missing from $list")
     fi
   done
-done < <(find dotnet -name '*.csproj' -not -path '*/bin/*' -not -path '*/obj/*' | LC_ALL=C sort)
+done <<< "$dotnet_packages"
 
 npm_checked=0
 for manifest in js/*/package.json; do
