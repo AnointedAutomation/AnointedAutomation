@@ -108,6 +108,31 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal("pantry, tutoring", Assert.Single(report.Fields).Text);
         }
 
+        /// <summary>Proves filter and [*] source paths resolve without a transform in the profile-capable mapper too.</summary>
+        [Fact]
+        public void Map_SelectorPathsWithoutTransform_ResolveFixtureValues()
+        {
+            List<TemplateField> fields = new List<TemplateField>
+            {
+                Field("program-names", true, "programs[*].name", null, null),
+                Field("youth-participants", true, "programs[name=Youth].participants", null, null),
+            };
+            List<TemplateSection> sections = new List<TemplateSection>
+            {
+                new TemplateSection("main", "Main", fields),
+            };
+            ReportTemplate template = new ReportTemplate("selector-template", "Selector template", 1, sections);
+
+            MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
+                template,
+                ProgramData.FromJson(Fixtures.ProgramData()),
+                null);
+
+            Assert.Equal("Youth, Seniors", report.Fields[0].Text);
+            Assert.Equal("40", report.Fields[1].Text);
+            Assert.Empty(report.Findings);
+        }
+
         /// <summary>Proves an optional field with no value at its path is null text and a path-not-found finding.</summary>
         [Fact]
         public void Map_OptionalPathMissing_ReportsPathNotFound()

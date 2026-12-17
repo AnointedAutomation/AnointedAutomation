@@ -39,7 +39,6 @@ namespace AnointedAutomation.GrantKit.Profile
         /// <param name="Extra">The top-level keys the kit does not know, as one object. Not null.</param>
         /// <param name="Sensitive">The demographic keys, as one object. Not null.</param>
         /// <param name="MappingRoot">The one object a <c>profile.</c> template path resolves against. Not null.</param>
-        /// <param name="MappingData">The resolver over <paramref name="MappingRoot"/>. Not null.</param>
         /// <param name="LoadFindings">The findings of the load, in order. Not null.</param>
         /// <exception cref="ArgumentNullException">A dependency is null.</exception>
         /// <exception cref="ArgumentException">A JSON element is not an object.</exception>
@@ -63,7 +62,6 @@ namespace AnointedAutomation.GrantKit.Profile
             JsonElement Extra,
             JsonElement Sensitive,
             JsonElement MappingRoot,
-            ProgramData MappingData,
             IReadOnlyList<MappingFinding> LoadFindings)
         {
             if (Programs == null)
@@ -73,10 +71,6 @@ namespace AnointedAutomation.GrantKit.Profile
             if (BoardOfDirectors == null)
             {
                 throw new ArgumentNullException(nameof(BoardOfDirectors));
-            }
-            if (MappingData == null)
-            {
-                throw new ArgumentNullException(nameof(MappingData));
             }
             if (LoadFindings == null)
             {
@@ -123,7 +117,6 @@ namespace AnointedAutomation.GrantKit.Profile
             this.Extra = Extra;
             this.Sensitive = Sensitive;
             this.MappingRoot = MappingRoot;
-            this.MappingData = MappingData;
             this.LoadFindings = findings.AsReadOnly();
         }
 
@@ -186,9 +179,6 @@ namespace AnointedAutomation.GrantKit.Profile
 
         /// <summary>The findings of the load, in order.</summary>
         public IReadOnlyList<MappingFinding> LoadFindings { get; }
-
-        /// <summary>The resolver over <see cref="MappingRoot"/>.</summary>
-        internal ProgramData MappingData { get; }
 
         private static void RequireObject(JsonElement element, string name)
         {

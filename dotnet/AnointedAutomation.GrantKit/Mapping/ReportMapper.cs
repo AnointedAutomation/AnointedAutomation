@@ -181,7 +181,6 @@ namespace AnointedAutomation.GrantKit.Mapping
         {
             string pathText = path;
             JsonElement jsonRoot;
-            TemplateNode? node = null;
             if (IsProfilePath(path))
             {
                 if (IsSensitivePath(path))
@@ -205,23 +204,15 @@ namespace AnointedAutomation.GrantKit.Mapping
                 }
                 pathText = path.Substring(ProfilePrefix.Length);
                 jsonRoot = profile.MappingRoot;
-                if (field.Transform == null)
-                {
-                    node = profile.MappingData.Find(pathText);
-                }
             }
             else
             {
                 jsonRoot = data.JsonRoot;
-                if (field.Transform == null)
-                {
-                    node = data.Find(path);
-                }
             }
 
+            PathResult resolved = PathResolver.Resolve(DataPath.Parse(pathText), jsonRoot);
             if (field.Transform != null)
             {
-                PathResult resolved = PathResolver.Resolve(DataPath.Parse(pathText), jsonRoot);
                 if (!resolved.found)
                 {
                     AddMissingField(field, sectionId, path, fields, findings);
@@ -267,7 +258,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return;
             }
 
-            if (node == null || (node.kind == TemplateNodeKind.Scalar && node.Scalar == null))
+            if (!resolved.found || IsNullValue(resolved.Values))
             {
                 fields.Add(new MappedField(field.Id, sectionId, null, path, null, null, null, field.Limit));
                 if (field.required)
@@ -292,7 +283,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return;
             }
 
-            string? plainText = PlainText(node);
+            string? plainText = PlainText(resolved.Values);
             if (plainText == null)
             {
                 findings.Add(new MappingFinding(
@@ -377,31 +368,6 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
 
             return false;
-        }
-
-        private static string? PlainText(TemplateNode node)
-        {
-            if (node.kind == TemplateNodeKind.Scalar)
-            {
-                return node.Scalar;
-            }
-            if (node.kind == TemplateNodeKind.Sequence)
-            {
-                List<string> items = new List<string>(node.Items.Count);
-                for (int i = 0; i < node.Items.Count; i++)
-                {
-                    TemplateNode item = node.Items[i];
-                    if (item.kind != TemplateNodeKind.Scalar || item.Scalar == null)
-                    {
-                        return null;
-                    }
-                    items.Add(item.Scalar);
-                }
-
-                return string.Join(", ", items);
-            }
-
-            return null;
         }
 
         private Answer? FindByTag(string tag)

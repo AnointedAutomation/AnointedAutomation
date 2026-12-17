@@ -45,6 +45,71 @@ namespace AnointedAutomation.GrantKit.Tests
         }
 
         /// <summary>
+        /// Proves the shared two-program fixture fills a template with hand-computed values: participants sum to
+        /// 65, programs count 2 and the program budgets sum to 20000.75.
+        /// </summary>
+        [Fact]
+        public void Map_TwoProgramFixture_SumsAndCountsMatch()
+        {
+            using JsonDocument fixture = JsonDocument.Parse(Fixtures.ProgramData());
+            List<TemplateField> fields = new List<TemplateField>
+            {
+                Field("participants", "Participants", "programs[*].participants", null, "sum", true, null),
+                Field("program-count", "Programs", "programs", null, "count", true, null),
+                Field("budget", "Budget", "programs[*].budget", null, "sum", true, null),
+            };
+
+            MappedReport report = ReportMapper.Map(Template(fields), fixture.RootElement, null, Options());
+
+            Assert.Equal("65", Field(report, "participants").Text);
+            Assert.Equal("2", Field(report, "program-count").Text);
+            Assert.Equal("20000.75", Field(report, "budget").Text);
+            Assert.Empty(report.Findings);
+        }
+
+        /// <summary>
+        /// Proves source paths with a filter or [*] work without a transform: the two-program fixture joins both
+        /// program names and reads Youth's participants, so the path grammar applies to every source field.
+        /// </summary>
+        [Fact]
+        public void Map_FixtureSelectorPathsWithoutTransform_ResolveValues()
+        {
+            using JsonDocument fixture = JsonDocument.Parse(Fixtures.ProgramData());
+            List<TemplateField> fields = new List<TemplateField>
+            {
+                Field("programs", "Programs", "programs[*].name", null, null, true, null),
+                Field("youth-participants", "Youth participants", "programs[name=Youth].participants", null, null, true, null),
+            };
+
+            MappedReport report = ReportMapper.Map(Template(fields), fixture.RootElement, null, Options());
+
+            Assert.Equal("Youth, Seniors", Field(report, "programs").Text);
+            Assert.Equal("40", Field(report, "youth-participants").Text);
+            Assert.Empty(report.Findings);
+        }
+
+        /// <summary>
+        /// Proves a required filter path that matches no program is one missing-required error naming the field
+        /// and the original path.
+        /// </summary>
+        [Fact]
+        public void Map_FilterPathWithoutMatch_MissingRequiredNamesPath()
+        {
+            using JsonDocument fixture = JsonDocument.Parse(Fixtures.ProgramData());
+            List<TemplateField> fields = new List<TemplateField>
+            {
+                Field("teens", "Teens served", "programs[name=Teens].participants", null, null, true, null),
+            };
+
+            MappedReport report = ReportMapper.Map(Template(fields), fixture.RootElement, null, Options());
+
+            MappingFinding finding = Assert.Single(report.Findings);
+            Assert.Equal(FindingCodes.MissingRequired, finding.Code);
+            Assert.Equal("teens", finding.FieldId);
+            Assert.Equal("programs[name=Teens].participants", finding.Path);
+        }
+
+        /// <summary>
         /// Proves a required field whose source path is absent is one missing-required error naming the field and the
         /// path, while every other field still renders.
         /// </summary>
