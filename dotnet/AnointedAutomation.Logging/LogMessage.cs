@@ -122,8 +122,7 @@ namespace AnointedAutomation.Optimization.Logging
             MessageSource = MessageSourceSetter;
             LocalOperationName = GetMethodNameFromStackTrace(new StackTrace());
             this.messageType = messageType;
-            this.Message = message;
-            RaiseLogAdded(this);
+            SetMessageAndRaise(message);
         }
 
         /// <summary>
@@ -140,6 +139,11 @@ namespace AnointedAutomation.Optimization.Logging
             MessageSource = MessageSourceSetter;
             LocalOperationName = GetMethodNameFromStackTrace(new StackTrace());
             this.messageType = messageType;
+            SetMessageAndRaise(message);
+        }
+
+        private void SetMessageAndRaise(string? message)
+        {
             this.Message = message;
             RaiseLogAdded(this);
         }
