@@ -305,7 +305,7 @@ namespace AnointedAutomation.A11yAudit.Rules
             for (int i = 0; i < document.AllElements.Count; i++)
             {
                 HtmlElement element = document.AllElements[i];
-                if (element.OwnText.Trim().Length == 0 || IsOutsideLandmarks(element) == false)
+                if (element.OwnText.Trim().Length == 0 || !IsOutsideLandmarks(element))
                 {
                     continue;
                 }
@@ -432,14 +432,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                     break;
                 }
 
-                string? href = element.GetAttribute("href");
-                if (href == null)
-                {
-                    continue;
-                }
-
-                string target = href.Trim();
-                if (target.Length > 1 && target[0] == '#' && RuleSupport.HasIdOrName(document, target.Substring(1)))
+                if (IsWorkingSkipLink(element, document))
                 {
                     return findings;
                 }
@@ -479,6 +472,22 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
 
             return false;
+        }
+
+        /// <summary>Tells whether an element is a working skip link: an in-page link whose target id exists.</summary>
+        /// <param name="element">The link element to read.</param>
+        /// <param name="document">The page, for id lookups.</param>
+        /// <returns>True when the link's href names an existing id on the page.</returns>
+        private static bool IsWorkingSkipLink(HtmlElement element, HtmlDocument document)
+        {
+            string? href = element.GetAttribute("href");
+            if (href == null)
+            {
+                return false;
+            }
+
+            string target = href.Trim();
+            return target.Length > 1 && target[0] == '#' && RuleSupport.HasIdOrName(document, target.Substring(1));
         }
     }
 
@@ -649,7 +658,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                 A11yLevel.A,
                 A11yImpact.Moderate,
                 "Put the help or contact link in the same place, in the same order, on every page.",
-                "https://www.w3.org/WAI/WCAG22/Understanding/consistent-help");
+                A11yRule.HelpUrlPrefix + "consistent-help");
         }
 
         /// <summary>The rule's metadata.</summary>

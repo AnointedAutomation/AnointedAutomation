@@ -33,6 +33,16 @@ namespace AnointedAutomation.A11yAudit.Rules
             { "search", "search" }
         };
 
+        /// <summary>The landmark a tag carries, when HTML itself gives the tag a landmark role.</summary>
+        private static readonly Dictionary<string, string> TagLandmarks = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { "main", "main" },
+            { "nav", "navigation" },
+            { "header", "banner" },
+            { "footer", "contentinfo" },
+            { "aside", "complementary" },
+        };
+
         /// <summary>The element a page-level finding reports: the body, or the root of a page without one.</summary>
         /// <param name="document">The page to read.</param>
         /// <returns>The body element when the page has one.</returns>
@@ -197,8 +207,7 @@ namespace AnointedAutomation.A11yAudit.Rules
             if (role != null)
             {
                 string trimmed = role.Trim();
-                string? mapped;
-                if (RoleLandmarks.TryGetValue(trimmed, out mapped))
+                if (RoleLandmarks.TryGetValue(trimmed, out string? mapped))
                 {
                     return mapped;
                 }
@@ -209,33 +218,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                 }
             }
 
-            string tag = element.TagName;
-            if (string.Equals(tag, "main", StringComparison.Ordinal))
-            {
-                return "main";
-            }
-            if (string.Equals(tag, "nav", StringComparison.Ordinal))
-            {
-                return "navigation";
-            }
-            if (string.Equals(tag, "header", StringComparison.Ordinal))
-            {
-                return "banner";
-            }
-            if (string.Equals(tag, "footer", StringComparison.Ordinal))
-            {
-                return "contentinfo";
-            }
-            if (string.Equals(tag, "aside", StringComparison.Ordinal))
-            {
-                return "complementary";
-            }
-            if (string.Equals(tag, "form", StringComparison.Ordinal) || string.Equals(tag, "section", StringComparison.Ordinal))
-            {
-                return HasName(element) ? (string.Equals(tag, "form", StringComparison.Ordinal) ? "form" : "region") : string.Empty;
-            }
-
-            return string.Empty;
+            return TagLandmark(element);
         }
 
         /// <summary>
@@ -322,6 +305,37 @@ namespace AnointedAutomation.A11yAudit.Rules
             string normalized = style.Replace(" ", string.Empty).ToLowerInvariant();
             return normalized.Contains("display:none", StringComparison.Ordinal)
                 || normalized.Contains("visibility:hidden", StringComparison.Ordinal);
+        }
+
+        /// <summary>The landmark of a named <c>form</c> or <c>section</c> element.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <param name="tag">The tag of the element, either <c>form</c> or <c>section</c>.</param>
+        /// <returns>form or region when the element has a name, otherwise an empty string.</returns>
+        private static string NamedLandmark(HtmlElement element, string tag)
+        {
+            if (!HasName(element))
+            {
+                return string.Empty;
+            }
+
+            return string.Equals(tag, "form", StringComparison.Ordinal) ? "form" : "region";
+        }
+
+        /// <summary>The landmark an element's tag carries, when the tag itself is a landmark.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>The role name, or an empty string when the element is not a landmark.</returns>
+        private static string TagLandmark(HtmlElement element)
+        {
+            string tag = element.TagName;
+            if (TagLandmarks.TryGetValue(tag, out string? landmark))
+            {
+                return landmark;
+            }
+            if (string.Equals(tag, "form", StringComparison.Ordinal) || string.Equals(tag, "section", StringComparison.Ordinal))
+            {
+                return NamedLandmark(element, tag);
+            }
+            return string.Empty;
         }
     }
 }

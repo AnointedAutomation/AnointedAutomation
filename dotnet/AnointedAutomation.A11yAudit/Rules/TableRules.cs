@@ -162,65 +162,111 @@ namespace AnointedAutomation.A11yAudit.Rules
             List<A11yFinding> findings = new List<A11yFinding>();
             foreach (HtmlElement table in Elements(document, "table"))
             {
-                HashSet<string> headers = new HashSet<string>(StringComparer.Ordinal);
-                Stack<HtmlElement> stack = new Stack<HtmlElement>();
-                stack.Push(table);
-                while (stack.Count > 0)
-                {
-                    HtmlElement element = stack.Pop();
-                    if (string.Equals(element.TagName, "th", StringComparison.Ordinal))
-                    {
-                        string? id = element.GetAttribute("id");
-                        if (id != null && id.Trim().Length > 0)
-                        {
-                            headers.Add(id);
-                        }
-                    }
-
-                    for (int i = element.Children.Count - 1; i >= 0; i--)
-                    {
-                        stack.Push(element.Children[i]);
-                    }
-                }
-
-                stack.Push(table);
-                while (stack.Count > 0)
-                {
-                    HtmlElement element = stack.Pop();
-                    if (string.Equals(element.TagName, "td", StringComparison.Ordinal)
-                        || string.Equals(element.TagName, "th", StringComparison.Ordinal))
-                    {
-                        string? value = element.GetAttribute("headers");
-                        if (value != null)
-                        {
-                            string[] parts = value.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-                            for (int p = 0; p < parts.Length; p++)
-                            {
-                                if (headers.Contains(parts[p]))
-                                {
-                                    continue;
-                                }
-
-                                findings.Add(RuleSupport.Failed(
-                                    Rule,
-                                    document,
-                                    context,
-                                    element,
-                                    "This cell names \"" + parts[p]
-                                    + "\" in its headers attribute, but no header cell of this table has that id, so a screen reader cannot pair the cell with a header."));
-                                break;
-                            }
-                        }
-                    }
-
-                    for (int i = element.Children.Count - 1; i >= 0; i--)
-                    {
-                        stack.Push(element.Children[i]);
-                    }
-                }
+                HashSet<string> headers = HeaderCellIds(table);
+                ReportMissingHeaders(document, context, table, headers, findings);
             }
 
             return findings;
+        }
+
+        /// <summary>Collects the ids of every header cell in a table.</summary>
+        /// <param name="table">The table to read.</param>
+        /// <returns>The header cell ids.</returns>
+        private static HashSet<string> HeaderCellIds(HtmlElement table)
+        {
+            HashSet<string> headers = new HashSet<string>(StringComparer.Ordinal);
+            Stack<HtmlElement> stack = new Stack<HtmlElement>();
+            stack.Push(table);
+            while (stack.Count > 0)
+            {
+                HtmlElement element = stack.Pop();
+                if (string.Equals(element.TagName, "th", StringComparison.Ordinal))
+                {
+                    string? id = element.GetAttribute("id");
+                    if (id != null && id.Trim().Length > 0)
+                    {
+                        headers.Add(id);
+                    }
+                }
+
+                for (int i = element.Children.Count - 1; i >= 0; i--)
+                {
+                    stack.Push(element.Children[i]);
+                }
+            }
+
+            return headers;
+        }
+
+        /// <summary>Reports every cell whose headers attribute names an id that is not a header cell of its table.</summary>
+        /// <param name="document">The parsed page.</param>
+        /// <param name="context">The page being audited.</param>
+        /// <param name="table">The table to read.</param>
+        /// <param name="headers">The header cell ids of the table.</param>
+        /// <param name="findings">The findings to add to.</param>
+        private void ReportMissingHeaders(
+            HtmlDocument document,
+            PageContext context,
+            HtmlElement table,
+            HashSet<string> headers,
+            List<A11yFinding> findings)
+        {
+            Stack<HtmlElement> stack = new Stack<HtmlElement>();
+            stack.Push(table);
+            while (stack.Count > 0)
+            {
+                HtmlElement element = stack.Pop();
+                ReportMissingHeadersInCell(element, headers, document, context, findings);
+
+                for (int i = element.Children.Count - 1; i >= 0; i--)
+                {
+                    stack.Push(element.Children[i]);
+                }
+            }
+        }
+
+        /// <summary>Reports the missing header references of one cell.</summary>
+        /// <param name="element">The cell to read.</param>
+        /// <param name="headers">The header cell ids of the table.</param>
+        /// <param name="document">The parsed page.</param>
+        /// <param name="context">The page being audited.</param>
+        /// <param name="findings">The findings to add to.</param>
+        private void ReportMissingHeadersInCell(
+            HtmlElement element,
+            HashSet<string> headers,
+            HtmlDocument document,
+            PageContext context,
+            List<A11yFinding> findings)
+        {
+            if (!string.Equals(element.TagName, "td", StringComparison.Ordinal)
+                && !string.Equals(element.TagName, "th", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            string? value = element.GetAttribute("headers");
+            if (value == null)
+            {
+                return;
+            }
+
+            string[] parts = value.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int p = 0; p < parts.Length; p++)
+            {
+                if (headers.Contains(parts[p]))
+                {
+                    continue;
+                }
+
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    element,
+                    "This cell names \"" + parts[p]
+                    + "\" in its headers attribute, but no header cell of this table has that id, so a screen reader cannot pair the cell with a header."));
+                break;
+            }
         }
     }
 
