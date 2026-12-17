@@ -58,46 +58,17 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             DocumentIndex index = IndexOf(document);
             bool dynamic = IsTemplate(element);
-            string? labelledBy = element.GetAttribute("aria-labelledby");
-            if (labelledBy != null && labelledBy.Trim().Length > 0)
-            {
-                bool missing = false;
-                string[] ids = labelledBy.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-                List<string> parts = new List<string>(ids.Length);
-                for (int i = 0; i < ids.Length; i++)
-                {
-                    HtmlElement? target = index.Find(ids[i]);
-                    if (target == null)
-                    {
-                        missing = true;
-                        continue;
-                    }
-                    if (IsTemplate(target))
-                    {
-                        dynamic = true;
-                    }
-                    string partText = target.TextContent();
-                    if (partText.Length > 0)
-                    {
-                        parts.Add(partText);
-                    }
-                }
 
-                string named = string.Join(" ", parts);
-                if (named.Length > 0)
-                {
-                    return new AccessibleNameResult(named, dynamic);
-                }
-                if (missing && index.hasScript)
-                {
-                    dynamic = true;
-                }
+            string? nameFromLabelledBy = TryGetNameFromLabelledBy(index, element, ref dynamic);
+            if (nameFromLabelledBy != null)
+            {
+                return new AccessibleNameResult(nameFromLabelledBy, dynamic);
             }
 
-            string? ariaLabel = element.GetAttribute("aria-label");
-            if (ariaLabel != null && ariaLabel.Trim().Length > 0)
+            string? nameFromAriaLabel = TryGetNameFromAriaLabel(element);
+            if (nameFromAriaLabel != null)
             {
-                return new AccessibleNameResult(ariaLabel.Trim(), dynamic);
+                return new AccessibleNameResult(nameFromAriaLabel, dynamic);
             }
 
             string native = NativeName(index, element);
@@ -121,10 +92,10 @@ namespace AnointedAutomation.A11yAudit.Rules
                 return new AccessibleNameResult(imageAlt, dynamic);
             }
 
-            string? title = element.GetAttribute("title");
-            if (title != null && title.Trim().Length > 0)
+            string? nameFromTitle = TryGetNameFromTitle(element);
+            if (nameFromTitle != null)
             {
-                return new AccessibleNameResult(title.Trim(), dynamic);
+                return new AccessibleNameResult(nameFromTitle, dynamic);
             }
 
             return new AccessibleNameResult(string.Empty, dynamic);
@@ -176,29 +147,9 @@ namespace AnointedAutomation.A11yAudit.Rules
             for (int i = 0; i < elements.Count; i++)
             {
                 HtmlElement element = elements[i];
-                if (string.Equals(element.TagName, "script", StringComparison.Ordinal))
-                {
-                    index.hasScript = true;
-                }
-
-                string? id = element.GetAttribute("id");
-                if (id != null && id.Length > 0 && !index.ById.ContainsKey(id))
-                {
-                    index.ById.Add(id, element);
-                }
-
-                if (string.Equals(element.TagName, "label", StringComparison.Ordinal))
-                {
-                    string? target = element.GetAttribute("for");
-                    if (target != null)
-                    {
-                        string trimmed = target.Trim();
-                        if (trimmed.Length > 0 && !index.LabelsByFor.ContainsKey(trimmed))
-                        {
-                            index.LabelsByFor.Add(trimmed, element);
-                        }
-                    }
-                }
+                ProcessScriptElement(element, index);
+                ProcessIdAttribute(element, index);
+                ProcessLabelElement(element, index);
             }
 
             return index;
@@ -250,18 +201,64 @@ namespace AnointedAutomation.A11yAudit.Rules
             return Indexes.GetValue(document, BuildIndex);
         }
 
+        /// <summary>Reads the name an input takes from its type, or null when it gets its name from a label.</summary>
+        /// <param name="element">The input element.</param>
+        /// <returns>The alt text for an image input, the value for a button-like input, or null for any other type.</returns>
+        private static string? InputName(HtmlElement element)
+        {
+            string? type = element.GetAttribute("type");
+            string kind = type == null ? "text" : type.Trim().ToLowerInvariant();
+
+            if (string.Equals(kind, "image", StringComparison.Ordinal))
+            {
+                return AttributeText(element, "alt");
+            }
+            if (IsButtonLikeInput(kind))
+            {
+                return AttributeText(element, "value");
+            }
+
+            return null;
+        }
+
+        /// <summary>Tells whether an input type is button-like and uses the value attribute for its name.</summary>
+        /// <param name="kind">The lower-case input type.</param>
+        /// <returns>True for submit, reset and button inputs.</returns>
+        private static bool IsButtonLikeInput(string kind)
+        {
+            return string.Equals(kind, "submit", StringComparison.Ordinal)
+                || string.Equals(kind, "reset", StringComparison.Ordinal)
+                || string.Equals(kind, "button", StringComparison.Ordinal);
+        }
+
         /// <summary>Tells whether an element is a form control, whose own content is not its name.</summary>
         /// <param name="element">The element to read.</param>
         /// <returns>True for an input, a select, a textarea, a meter, a progress and an output.</returns>
         private static bool IsFormControl(HtmlElement element)
         {
-            string tag = element.TagName;
+            return IsFormControl(element.TagName);
+        }
+
+        /// <summary>Tells whether a tag is a form control that gets its name from a label.</summary>
+        /// <param name="tag">The lower-case tag name.</param>
+        /// <returns>True for input, select, textarea, meter, progress and output.</returns>
+        private static bool IsFormControl(string tag)
+        {
             return string.Equals(tag, "input", StringComparison.Ordinal)
                 || string.Equals(tag, "select", StringComparison.Ordinal)
                 || string.Equals(tag, "textarea", StringComparison.Ordinal)
                 || string.Equals(tag, "meter", StringComparison.Ordinal)
                 || string.Equals(tag, "progress", StringComparison.Ordinal)
                 || string.Equals(tag, "output", StringComparison.Ordinal);
+        }
+
+        /// <summary>Tells whether a tag is an img or area element that uses alt for its name.</summary>
+        /// <param name="tag">The lower-case tag name.</param>
+        /// <returns>True for img and area.</returns>
+        private static bool IsImageOrArea(string tag)
+        {
+            return string.Equals(tag, "img", StringComparison.Ordinal)
+                || string.Equals(tag, "area", StringComparison.Ordinal);
         }
 
         /// <summary>Tells whether an element looks like a page template that a browser would fill in later.</summary>
@@ -334,49 +331,162 @@ namespace AnointedAutomation.A11yAudit.Rules
         private static string NativeName(DocumentIndex index, HtmlElement element)
         {
             string tag = element.TagName;
-            if (string.Equals(tag, "img", StringComparison.Ordinal)
-                || string.Equals(tag, "area", StringComparison.Ordinal))
+
+            if (IsImageOrArea(tag))
             {
                 return AttributeText(element, "alt");
             }
+
             if (string.Equals(tag, "input", StringComparison.Ordinal))
             {
-                string? type = element.GetAttribute("type");
-                string kind = type == null ? "text" : type.Trim().ToLowerInvariant();
-                if (string.Equals(kind, "image", StringComparison.Ordinal))
+                string? inputName = InputName(element);
+                if (inputName != null)
                 {
-                    return AttributeText(element, "alt");
+                    return inputName;
                 }
-                if (string.Equals(kind, "submit", StringComparison.Ordinal)
-                    || string.Equals(kind, "reset", StringComparison.Ordinal)
-                    || string.Equals(kind, "button", StringComparison.Ordinal))
-                {
-                    return AttributeText(element, "value");
-                }
+                return LabelName(index, element);
             }
-            if (string.Equals(tag, "input", StringComparison.Ordinal)
-                || string.Equals(tag, "select", StringComparison.Ordinal)
-                || string.Equals(tag, "textarea", StringComparison.Ordinal)
-                || string.Equals(tag, "meter", StringComparison.Ordinal)
-                || string.Equals(tag, "progress", StringComparison.Ordinal)
-                || string.Equals(tag, "output", StringComparison.Ordinal))
+
+            if (IsFormControl(tag))
             {
                 return LabelName(index, element);
             }
+
             if (string.Equals(tag, "svg", StringComparison.Ordinal))
             {
                 return ChildText(element, "title");
             }
+
             if (string.Equals(tag, "table", StringComparison.Ordinal))
             {
                 return ChildText(element, "caption");
             }
+
             if (string.Equals(tag, "fieldset", StringComparison.Ordinal))
             {
                 return ChildText(element, "legend");
             }
 
             return string.Empty;
+        }
+
+        /// <summary>Records the id of an element when it is the first element with that id.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <param name="index">The document index.</param>
+        private static void ProcessIdAttribute(HtmlElement element, DocumentIndex index)
+        {
+            string? id = element.GetAttribute("id");
+            if (id != null && id.Length > 0 && !index.ById.ContainsKey(id))
+            {
+                index.ById.Add(id, element);
+            }
+        }
+
+        /// <summary>Records the first label that names an id through its <c>for</c> attribute.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <param name="index">The document index.</param>
+        private static void ProcessLabelElement(HtmlElement element, DocumentIndex index)
+        {
+            if (!string.Equals(element.TagName, "label", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            string? target = element.GetAttribute("for");
+            if (target == null)
+            {
+                return;
+            }
+
+            string trimmed = target.Trim();
+            if (trimmed.Length > 0 && !index.LabelsByFor.ContainsKey(trimmed))
+            {
+                index.LabelsByFor.Add(trimmed, element);
+            }
+        }
+
+        /// <summary>Records that the page has a script element.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <param name="index">The document index.</param>
+        private static void ProcessScriptElement(HtmlElement element, DocumentIndex index)
+        {
+            if (string.Equals(element.TagName, "script", StringComparison.Ordinal))
+            {
+                index.hasScript = true;
+            }
+        }
+
+        /// <summary>Tries to get the name from <c>aria-label</c>.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>The trimmed name, or null when not present or empty.</returns>
+        private static string? TryGetNameFromAriaLabel(HtmlElement element)
+        {
+            string? ariaLabel = element.GetAttribute("aria-label");
+            if (ariaLabel != null && ariaLabel.Trim().Length > 0)
+            {
+                return ariaLabel.Trim();
+            }
+            return null;
+        }
+
+        /// <summary>Tries to get the name from <c>aria-labelledby</c>.</summary>
+        /// <param name="index">The document index.</param>
+        /// <param name="element">The element to name.</param>
+        /// <param name="dynamic">Set to true when a referenced part may come from a template.</param>
+        /// <returns>The joined name, or null when not present or empty.</returns>
+        private static string? TryGetNameFromLabelledBy(DocumentIndex index, HtmlElement element, ref bool dynamic)
+        {
+            string? labelledBy = element.GetAttribute("aria-labelledby");
+            if (labelledBy == null || labelledBy.Trim().Length == 0)
+            {
+                return null;
+            }
+
+            bool missing = false;
+            string[] ids = labelledBy.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+            List<string> parts = new List<string>(ids.Length);
+            for (int i = 0; i < ids.Length; i++)
+            {
+                HtmlElement? target = index.Find(ids[i]);
+                if (target == null)
+                {
+                    missing = true;
+                    continue;
+                }
+                if (IsTemplate(target))
+                {
+                    dynamic = true;
+                }
+                string partText = target.TextContent();
+                if (partText.Length > 0)
+                {
+                    parts.Add(partText);
+                }
+            }
+
+            string named = string.Join(" ", parts);
+            if (named.Length > 0)
+            {
+                return named;
+            }
+            if (missing && index.hasScript)
+            {
+                dynamic = true;
+            }
+            return null;
+        }
+
+        /// <summary>Tries to get the name from the <c>title</c> attribute.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>The trimmed name, or null when not present or empty.</returns>
+        private static string? TryGetNameFromTitle(HtmlElement element)
+        {
+            string? title = element.GetAttribute("title");
+            if (title != null && title.Trim().Length > 0)
+            {
+                return title.Trim();
+            }
+            return null;
         }
 
         /// <summary>The ids, the for-labels and the script flag of one document, read once.</summary>
