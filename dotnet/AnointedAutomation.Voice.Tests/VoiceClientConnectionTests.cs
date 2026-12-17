@@ -95,39 +95,34 @@ namespace AnointedAutomation.Voice.Tests
     /// <summary>The read-loop cancellation path: an expected close, never a fault, always cleaned up.</summary>
     public sealed class VoiceClientConnectionTests
     {
-        private static VoiceClientConnection NewConnection(StallingStream stream, VoiceServerOptions options, VoiceRegistry registry, string userId, string roomId, out VoiceRoom room)
-        {
-            VoiceClientConnection connection = new VoiceClientConnection(7, new VoiceToken(userId, roomId, 1, 2), stream, options, new VoiceMetrics());
-            VoiceCloseReason reject;
-            VoiceRoom? admitted = registry.Admit(connection, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out reject);
-            Assert.NotNull(admitted);
-            room = admitted;
-            return connection;
-        }
 
-        private static async Task<List<LogMessage>> RunCollectingLogs(Func<Task> body)
+        /// <summary>
+        /// A send that throws before it completes must not add to BytesOut: the write loop counts bytes only after the
+        /// awaited WriteAsync returns, so a failed or timed-out write never inflates the egress gauge. Proves the fix for
+        /// the earlier count that ran before the write and overstated egress on a failed send.
+        /// </summary>
+        [Fact]
+        public async Task BytesOut_IsNotCountedWhenTheWriteFails()
         {
-            List<LogMessage> logs = new List<LogMessage>();
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                lock (logs)
-                {
-                    logs.Add(e.Log);
-                }
-            };
-            LogMessage.LogAdded += handler;
-            try
-            {
-                await body();
-            }
-            finally
-            {
-                LogMessage.LogAdded -= handler;
-            }
-            lock (logs)
-            {
-                return new List<LogMessage>(logs);
-            }
+            // Arrange: a connection whose stream throws on every write, with one frame queued to send.
+            string userId = "user-" + Guid.NewGuid().ToString("N");
+            string roomId = "room-" + Guid.NewGuid().ToString("N");
+            VoiceServerOptions options = new VoiceServerOptions();
+            VoiceMetrics metrics = new VoiceMetrics();
+            VoiceRegistry registry = new VoiceRegistry(options, new VoiceMetrics());
+            WriteThrowingStream stream = new WriteThrowingStream();
+            VoiceClientConnection connection = new VoiceClientConnection(7, new VoiceToken(userId, roomId, 1, 2), stream, options, metrics);
+            VoiceCloseReason reject;
+            VoiceRoom? room = registry.Admit(connection, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out reject);
+            Assert.NotNull(room);
+            connection.Enqueue(new byte[64]);
+
+            // Act: run the connection until the failing write ends it.
+            await connection.RunAsync(room, registry).WaitAsync(TimeSpan.FromSeconds(5));
+
+            // Assert: the failed write left the egress gauge at zero and still disposed the stream.
+            Assert.Equal(0, metrics.BytesOut);
+            Assert.True(stream.Disposed);
         }
 
         [Fact]
@@ -195,34 +190,39 @@ namespace AnointedAutomation.Voice.Tests
             Assert.True(stream.Disposed);
             Assert.Equal(0, room.MemberCount);
         }
-
-        /// <summary>
-        /// A send that throws before it completes must not add to BytesOut: the write loop counts bytes only after the
-        /// awaited WriteAsync returns, so a failed or timed-out write never inflates the egress gauge. Proves the fix for
-        /// the earlier count that ran before the write and overstated egress on a failed send.
-        /// </summary>
-        [Fact]
-        public async Task BytesOut_IsNotCountedWhenTheWriteFails()
+        private static VoiceClientConnection NewConnection(StallingStream stream, VoiceServerOptions options, VoiceRegistry registry, string userId, string roomId, out VoiceRoom room)
         {
-            // Arrange: a connection whose stream throws on every write, with one frame queued to send.
-            string userId = "user-" + Guid.NewGuid().ToString("N");
-            string roomId = "room-" + Guid.NewGuid().ToString("N");
-            VoiceServerOptions options = new VoiceServerOptions();
-            VoiceMetrics metrics = new VoiceMetrics();
-            VoiceRegistry registry = new VoiceRegistry(options, new VoiceMetrics());
-            WriteThrowingStream stream = new WriteThrowingStream();
-            VoiceClientConnection connection = new VoiceClientConnection(7, new VoiceToken(userId, roomId, 1, 2), stream, options, metrics);
+            VoiceClientConnection connection = new VoiceClientConnection(7, new VoiceToken(userId, roomId, 1, 2), stream, options, new VoiceMetrics());
             VoiceCloseReason reject;
-            VoiceRoom? room = registry.Admit(connection, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out reject);
-            Assert.NotNull(room);
-            connection.Enqueue(new byte[64]);
+            VoiceRoom? admitted = registry.Admit(connection, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out reject);
+            Assert.NotNull(admitted);
+            room = admitted;
+            return connection;
+        }
 
-            // Act: run the connection until the failing write ends it.
-            await connection.RunAsync(room, registry).WaitAsync(TimeSpan.FromSeconds(5));
-
-            // Assert: the failed write left the egress gauge at zero and still disposed the stream.
-            Assert.Equal(0, metrics.BytesOut);
-            Assert.True(stream.Disposed);
+        private static async Task<List<LogMessage>> RunCollectingLogs(Func<Task> body)
+        {
+            List<LogMessage> logs = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                lock (logs)
+                {
+                    logs.Add(e.Log);
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                await body();
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+            lock (logs)
+            {
+                return new List<LogMessage>(logs);
+            }
         }
     }
 }

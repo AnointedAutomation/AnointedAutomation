@@ -9,11 +9,6 @@ namespace AnointedAutomation.Shopify.Tests
 {
     public class FalseToNullConverterTests
     {
-        private sealed class Holder
-        {
-            [JsonConverter(typeof(FalseToNullConverter))]
-            public bool? Flag { get; set; }
-        }
 
         [Theory]
         [InlineData("{\"Flag\":null}", false)]
@@ -40,6 +35,11 @@ namespace AnointedAutomation.Shopify.Tests
         public void WriteJson_WritesFalseAsNull(bool value, string expected)
         {
             Assert.Equal(expected, JsonConvert.SerializeObject(new Holder { Flag = value }));
+        }
+        private sealed class Holder
+        {
+            [JsonConverter(typeof(FalseToNullConverter))]
+            public bool? Flag { get; set; }
         }
     }
 }

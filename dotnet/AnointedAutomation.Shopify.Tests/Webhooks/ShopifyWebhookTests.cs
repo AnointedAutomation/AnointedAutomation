@@ -24,18 +24,6 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
         private const string Secret = "test_secret";
         private static readonly byte[] Body = Encoding.UTF8.GetBytes("{\"id\":1,\"note\":\"café\"}");
 
-        private static string Sign(byte[] body) => Convert.ToBase64String(HMACSHA256.HashData(Encoding.UTF8.GetBytes(Secret), body));
-
-        [Fact]
-        public void Valid_Signature_Verifies()
-        {
-            string header = Sign(Body);
-            Assert.Equal(header, ShopifyWebhookHmac.Compute(Body, Secret));
-            Assert.True(ShopifyWebhookHmac.Verify(Body, header, Secret));
-            Assert.True(ShopifyWebhookHmac.Verify(Body, " " + header + " ", Secret));
-            Assert.True(ShopifyWebhookHmac.Verify(Encoding.UTF8.GetString(Body), header, Secret));
-        }
-
         [Fact]
         public void Invalid_Signatures_Fail()
         {
@@ -65,16 +53,40 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
             Assert.Throws<ArgumentException>(() => { ShopifyWebhookHmac.Compute(Body, nullArg); });
         }
 
+        [Fact]
+        public void Valid_Signature_Verifies()
+        {
+            string header = Sign(Body);
+            Assert.Equal(header, ShopifyWebhookHmac.Compute(Body, Secret));
+            Assert.True(ShopifyWebhookHmac.Verify(Body, header, Secret));
+            Assert.True(ShopifyWebhookHmac.Verify(Body, " " + header + " ", Secret));
+            Assert.True(ShopifyWebhookHmac.Verify(Encoding.UTF8.GetString(Body), header, Secret));
+        }
+
         private static void AssertRejectsNull(Delegate method, object?[] arguments)
         {
             TargetInvocationException thrown = Assert.Throws<TargetInvocationException>(() => method.DynamicInvoke(arguments));
             Assert.IsType<ArgumentNullException>(thrown.InnerException);
         }
+
+        private static string Sign(byte[] body) => Convert.ToBase64String(HMACSHA256.HashData(Encoding.UTF8.GetBytes(Secret), body));
     }
 
     public class ShopifyWebhookRegistrarTests
     {
         private const string Prefix = "https://hooks.example.com/shopify/";
+
+        [Fact]
+        public async Task Delete_RequiresId()
+        {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Harness h = new Harness();
+            ShopifyWebhookRegistrar registrar = new ShopifyWebhookRegistrar(h.Client());
+            await Assert.ThrowsAsync<ArgumentException>(() => registrar.DeleteAsync(" ", CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => registrar.CreateAsync(nullArg, CancellationToken.None));
+        }
 
         [Fact]
         public void Diff_CreatesMissing_KeepsExisting_DeletesStaleUnderPrefixOnly()
@@ -111,38 +123,6 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
             Assert.Throws<ArgumentException>(() => ShopifyWebhookRegistrar.Diff(new[] { new ShopifyWebhookTarget("T", "") }, new ShopifyWebhookSubscription[0], Prefix));
             Assert.Throws<ArgumentNullException>(() => { ShopifyWebhookRegistrar.Diff(nullArg, new ShopifyWebhookSubscription[0], Prefix); });
             Assert.Throws<ArgumentNullException>(() => { ShopifyWebhookRegistrar.Diff(new ShopifyWebhookTarget[0], nullArg, Prefix); });
-        }
-
-        [Fact]
-        public async Task Sync_ListsPages_CreatesAndDeletes_ReportsFailures()
-        {
-            Harness h = new Harness();
-            h.Handler
-                .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptions\":{\"nodes\":[{\"id\":\"1\",\"topic\":\"ORDERS_CREATE\",\"uri\":\"" + Prefix + "orders\"}],\"pageInfo\":{\"hasNextPage\":true,\"endCursor\":\"c1\"}}}}")
-                .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptions\":{\"nodes\":[{\"id\":\"9\",\"topic\":\"SHOP_UPDATE\",\"uri\":\"" + Prefix + "shop\"}],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null}}}}")
-                .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptionCreate\":{\"webhookSubscription\":{\"id\":\"10\",\"topic\":\"PRODUCTS_UPDATE\",\"uri\":\"u\"},\"userErrors\":[]}}}")
-                .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptionCreate\":{\"webhookSubscription\":null,\"userErrors\":[{\"field\":[\"topic\"],\"message\":\"Access denied for topic\"}]}}}")
-                .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptionDelete\":{\"deletedWebhookSubscriptionId\":\"9\",\"userErrors\":[]}}}");
-            ShopifyWebhookRegistrar registrar = new ShopifyWebhookRegistrar(h.Client());
-
-            IReadOnlyList<ShopifyWebhookOutcome> outcomes = await registrar.SyncAsync(new[]
-            {
-                new ShopifyWebhookTarget("ORDERS_CREATE", Prefix + "orders"),
-                new ShopifyWebhookTarget("PRODUCTS_UPDATE", Prefix + "products"),
-                new ShopifyWebhookTarget("ORDERS_PAID", Prefix + "paid"),
-            }, Prefix, CancellationToken.None);
-
-            Assert.Equal(new[] { ShopifyWebhookChange.Kept, ShopifyWebhookChange.Created, ShopifyWebhookChange.Failed, ShopifyWebhookChange.Deleted },
-                outcomes.Select(o => o.Change));
-            Assert.Equal("10", outcomes[1].SubscriptionId);
-            Assert.Contains("Access denied", outcomes[2].Error, StringComparison.Ordinal);
-            using JsonDocument page2 = JsonDocument.Parse(h.Handler.BodyOf(1));
-            Assert.Equal("c1", page2.RootElement.GetProperty("variables").GetProperty("after").GetString());
-            using JsonDocument create = JsonDocument.Parse(h.Handler.BodyOf(2));
-            JsonElement sub = create.RootElement.GetProperty("variables").GetProperty("webhookSubscription");
-            Assert.Equal(Prefix + "products", sub.GetProperty("uri").GetString());
-            Assert.Equal("JSON", sub.GetProperty("format").GetString());
-            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && string.Equals(e.ExceptionType, typeof(ShopifyGraphQlException).FullName, StringComparison.Ordinal));
         }
 
         [Theory]
@@ -217,15 +197,35 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
         }
 
         [Fact]
-        public async Task Delete_RequiresId()
+        public async Task Sync_ListsPages_CreatesAndDeletes_ReportsFailures()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             Harness h = new Harness();
+            h.Handler
+                .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptions\":{\"nodes\":[{\"id\":\"1\",\"topic\":\"ORDERS_CREATE\",\"uri\":\"" + Prefix + "orders\"}],\"pageInfo\":{\"hasNextPage\":true,\"endCursor\":\"c1\"}}}}")
+                .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptions\":{\"nodes\":[{\"id\":\"9\",\"topic\":\"SHOP_UPDATE\",\"uri\":\"" + Prefix + "shop\"}],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null}}}}")
+                .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptionCreate\":{\"webhookSubscription\":{\"id\":\"10\",\"topic\":\"PRODUCTS_UPDATE\",\"uri\":\"u\"},\"userErrors\":[]}}}")
+                .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptionCreate\":{\"webhookSubscription\":null,\"userErrors\":[{\"field\":[\"topic\"],\"message\":\"Access denied for topic\"}]}}}")
+                .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptionDelete\":{\"deletedWebhookSubscriptionId\":\"9\",\"userErrors\":[]}}}");
             ShopifyWebhookRegistrar registrar = new ShopifyWebhookRegistrar(h.Client());
-            await Assert.ThrowsAsync<ArgumentException>(() => registrar.DeleteAsync(" ", CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => registrar.CreateAsync(nullArg, CancellationToken.None));
+
+            IReadOnlyList<ShopifyWebhookOutcome> outcomes = await registrar.SyncAsync(new[]
+            {
+                new ShopifyWebhookTarget("ORDERS_CREATE", Prefix + "orders"),
+                new ShopifyWebhookTarget("PRODUCTS_UPDATE", Prefix + "products"),
+                new ShopifyWebhookTarget("ORDERS_PAID", Prefix + "paid"),
+            }, Prefix, CancellationToken.None);
+
+            Assert.Equal(new[] { ShopifyWebhookChange.Kept, ShopifyWebhookChange.Created, ShopifyWebhookChange.Failed, ShopifyWebhookChange.Deleted },
+                outcomes.Select(o => o.Change));
+            Assert.Equal("10", outcomes[1].SubscriptionId);
+            Assert.Contains("Access denied", outcomes[2].Error, StringComparison.Ordinal);
+            using JsonDocument page2 = JsonDocument.Parse(h.Handler.BodyOf(1));
+            Assert.Equal("c1", page2.RootElement.GetProperty("variables").GetProperty("after").GetString());
+            using JsonDocument create = JsonDocument.Parse(h.Handler.BodyOf(2));
+            JsonElement sub = create.RootElement.GetProperty("variables").GetProperty("webhookSubscription");
+            Assert.Equal(Prefix + "products", sub.GetProperty("uri").GetString());
+            Assert.Equal("JSON", sub.GetProperty("format").GetString());
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && string.Equals(e.ExceptionType, typeof(ShopifyGraphQlException).FullName, StringComparison.Ordinal));
         }
     }
 }

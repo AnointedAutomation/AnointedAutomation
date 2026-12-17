@@ -15,14 +15,48 @@ namespace AnointedAutomation.Voice.Tests
     /// <summary>One TLS chat connection used by the relay tests: frame send, frame receive and clean disposal.</summary>
     internal sealed class ChatTestClient : IAsyncDisposable, IDisposable
     {
-        private readonly TcpClient _tcp;
-        private readonly SslStream _ssl;
         private readonly SemaphoreSlim _sendGate = new SemaphoreSlim(1, 1);
+        private readonly SslStream _ssl;
+        private readonly TcpClient _tcp;
 
         private ChatTestClient(TcpClient tcp, SslStream ssl)
         {
             _tcp = tcp;
             _ssl = ssl;
+        }
+
+        public void Dispose()
+        {
+            _ssl.Dispose();
+            _tcp.Dispose();
+            _sendGate.Dispose();
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
+
+        internal static async Task<ChatTestClient> ConnectAsync(int port, string token, RemoteCertificateValidationCallback pin, TimeSpan timeout)
+        {
+            ChatTestClient client = await OpenAsync(port, pin, timeout).ConfigureAwait(false);
+            await client.SendAsync(ChatFrameType.Hello, Encoding.ASCII.GetBytes(token), timeout).ConfigureAwait(false);
+            ChatFrame frame = await client.ReceiveAsync(timeout).ConfigureAwait(false);
+            if (frame.Type == ChatFrameType.Closing)
+            {
+                VoiceCloseReason reason = (VoiceCloseReason)frame.Payload[0];
+                client.Dispose();
+                throw new ChatRejectedException(reason);
+            }
+
+            if (frame.Type != ChatFrameType.HelloOk || frame.Payload.Length != 1 || frame.Payload[0] != (byte)ChatStatus.Ok)
+            {
+                client.Dispose();
+                throw new InvalidOperationException("The chat relay did not answer Hello with HelloOk.");
+            }
+
+            return client;
         }
 
         internal static async Task<ChatTestClient> OpenAsync(int port, RemoteCertificateValidationCallback pin, TimeSpan timeout)
@@ -57,46 +91,6 @@ namespace AnointedAutomation.Voice.Tests
             }
         }
 
-        internal static async Task<ChatTestClient> ConnectAsync(int port, string token, RemoteCertificateValidationCallback pin, TimeSpan timeout)
-        {
-            ChatTestClient client = await OpenAsync(port, pin, timeout).ConfigureAwait(false);
-            await client.SendAsync(ChatFrameType.Hello, Encoding.ASCII.GetBytes(token), timeout).ConfigureAwait(false);
-            ChatFrame frame = await client.ReceiveAsync(timeout).ConfigureAwait(false);
-            if (frame.Type == ChatFrameType.Closing)
-            {
-                VoiceCloseReason reason = (VoiceCloseReason)frame.Payload[0];
-                client.Dispose();
-                throw new ChatRejectedException(reason);
-            }
-
-            if (frame.Type != ChatFrameType.HelloOk || frame.Payload.Length != 1 || frame.Payload[0] != (byte)ChatStatus.Ok)
-            {
-                client.Dispose();
-                throw new InvalidOperationException("The chat relay did not answer Hello with HelloOk.");
-            }
-
-            return client;
-        }
-
-        internal async Task SendAsync(ChatFrameType type, byte[] payload, TimeSpan timeout)
-        {
-            byte[] frame = new byte[VoiceProtocol.HeaderSize + payload.Length];
-            VoiceProtocol.WriteHeader(frame, (VoiceFrameType)(byte)type, payload.Length);
-            payload.CopyTo(frame, VoiceProtocol.HeaderSize);
-            await _sendGate.WaitAsync(timeout).ConfigureAwait(false);
-            try
-            {
-                using (CancellationTokenSource cts = new CancellationTokenSource(timeout))
-                {
-                    await _ssl.WriteAsync(frame, cts.Token).ConfigureAwait(false);
-                }
-            }
-            finally
-            {
-                _sendGate.Release();
-            }
-        }
-
         internal async Task<ChatFrame> ReceiveAsync(TimeSpan timeout)
         {
             using (CancellationTokenSource cts = new CancellationTokenSource(timeout))
@@ -118,17 +112,23 @@ namespace AnointedAutomation.Voice.Tests
             }
         }
 
-        public ValueTask DisposeAsync()
+        internal async Task SendAsync(ChatFrameType type, byte[] payload, TimeSpan timeout)
         {
-            Dispose();
-            return ValueTask.CompletedTask;
-        }
-
-        public void Dispose()
-        {
-            _ssl.Dispose();
-            _tcp.Dispose();
-            _sendGate.Dispose();
+            byte[] frame = new byte[VoiceProtocol.HeaderSize + payload.Length];
+            VoiceProtocol.WriteHeader(frame, (VoiceFrameType)(byte)type, payload.Length);
+            payload.CopyTo(frame, VoiceProtocol.HeaderSize);
+            await _sendGate.WaitAsync(timeout).ConfigureAwait(false);
+            try
+            {
+                using (CancellationTokenSource cts = new CancellationTokenSource(timeout))
+                {
+                    await _ssl.WriteAsync(frame, cts.Token).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                _sendGate.Release();
+            }
         }
     }
 
@@ -141,9 +141,9 @@ namespace AnointedAutomation.Voice.Tests
             Payload = payload;
         }
 
-        internal ChatFrameType Type { get; }
-
         internal byte[] Payload { get; }
+
+        internal ChatFrameType Type { get; }
     }
 
     /// <summary>The relay closed the connection with a reason during the handshake.</summary>

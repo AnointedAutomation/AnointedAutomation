@@ -38,27 +38,6 @@ namespace AnointedAutomation.StateMachines
         public IReadOnlyList<TState> States { get; }
 
         /// <summary>
-        /// Tells whether a state is terminal (no transition may leave it).
-        /// </summary>
-        /// <param name="state">A state that was added to the definition.</param>
-        /// <returns>True when the state was added as terminal.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="state"/> is null.</exception>
-        /// <exception cref="ArgumentException"><paramref name="state"/> was not added to the definition.</exception>
-        public bool IsTerminal(TState state)
-        {
-            ArgumentNullException.ThrowIfNull(state);
-
-            if (!states.Contains(state))
-            {
-                throw new ArgumentException(
-                    "The state '" + state.ToString() + "' was not added to the state machine.",
-                    nameof(state));
-            }
-
-            return terminalStates.Contains(state);
-        }
-
-        /// <summary>
         /// Evaluates one trigger against the supplied current state and returns the explicit result. The definition
         /// never stores or advances state: the caller keeps the resulting state when the outcome is
         /// <see cref="TransitionOutcome.Accepted"/>.
@@ -146,6 +125,27 @@ namespace AnointedAutomation.StateMachines
                 TransitionOutcome.Accepted,
                 transition.Id,
                 null);
+        }
+
+        /// <summary>
+        /// Tells whether a state is terminal (no transition may leave it).
+        /// </summary>
+        /// <param name="state">A state that was added to the definition.</param>
+        /// <returns>True when the state was added as terminal.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="state"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="state"/> was not added to the definition.</exception>
+        public bool IsTerminal(TState state)
+        {
+            ArgumentNullException.ThrowIfNull(state);
+
+            if (!states.Contains(state))
+            {
+                throw new ArgumentException(
+                    "The state '" + state.ToString() + "' was not added to the state machine.",
+                    nameof(state));
+            }
+
+            return terminalStates.Contains(state);
         }
 
     }

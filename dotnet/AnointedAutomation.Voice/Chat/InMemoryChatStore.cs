@@ -341,27 +341,17 @@ namespace AnointedAutomation.Voice.Chat
                 ReplaceBundle(bundle);
             }
 
-            internal string UserId { get; }
+            internal ChatBundle? Bundle { get; private set; }
 
             internal string DeviceId { get; }
 
-            internal byte[] IdentityKey { get; }
-
             internal object Gate { get; }
 
-            internal ChatBundle? Bundle { get; private set; }
+            internal byte[] IdentityKey { get; }
 
             internal Queue<OneTimePrekey> OneTimePrekeys { get; } = new Queue<OneTimePrekey>();
 
-            internal void ReplaceBundle(ChatBundle bundle)
-            {
-                Bundle = bundle;
-                OneTimePrekeys.Clear();
-                for (int index = 0; index < bundle.OneTimePrekeyIds.Count; index++)
-                {
-                    OneTimePrekeys.Enqueue(new OneTimePrekey(bundle.OneTimePrekeyIds[index], bundle.OneTimePrekeyPublicKeys[index]));
-                }
-            }
+            internal string UserId { get; }
 
             internal ChatDeviceBundle ClaimBundle()
             {
@@ -378,6 +368,16 @@ namespace AnointedAutomation.Voice.Chat
                     }
 
                     return new ChatDeviceBundle(DeviceId, bundle.IdentityKey.ToArray(), bundle.RegistrationId, bundle.SignedPrekeyId, bundle.SignedPrekey.ToArray(), bundle.SignedPrekeySignature.ToArray(), oneTimeId, oneTimePublic);
+                }
+            }
+
+            internal void ReplaceBundle(ChatBundle bundle)
+            {
+                Bundle = bundle;
+                OneTimePrekeys.Clear();
+                for (int index = 0; index < bundle.OneTimePrekeyIds.Count; index++)
+                {
+                    OneTimePrekeys.Enqueue(new OneTimePrekey(bundle.OneTimePrekeyIds[index], bundle.OneTimePrekeyPublicKeys[index]));
                 }
             }
         }

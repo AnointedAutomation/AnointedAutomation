@@ -143,41 +143,6 @@ namespace AnointedAutomation.Voice.LoadClient
             return pass ? 0 : 1;
         }
 
-        private static async Task<VoiceCloseReason> TryJoin(string host, int port, string token, RemoteCertificateValidationCallback? validation, CancellationToken cancellationToken)
-        {
-            try
-            {
-                using (VoiceClient client = await VoiceClient.ConnectAsync(host, port, token, validation, cancellationToken).ConfigureAwait(false))
-                {
-                    return VoiceCloseReason.None;
-                }
-            }
-            catch (VoiceRejectedException ex)
-            {
-                LogMessage.Warning("Join refused as the check expects (host " + host + ", port " + port.ToString(CultureInfo.InvariantCulture) + "): " + ex.Reason.ToString(), ex);
-                return ex.Reason;
-            }
-        }
-
-        private static async Task RequireOk(VoiceControlClient control, VoiceControlCommand command, CancellationToken cancellationToken)
-        {
-            VoiceControlStatus status = await control.SendAsync(command, cancellationToken).ConfigureAwait(false);
-            if (status != VoiceControlStatus.Ok)
-            {
-                throw new InvalidOperationException("Control command " + command.Op.ToString() + " returned " + status.ToString() + ".");
-            }
-        }
-
-        private static double Percentile(double[] sorted, double q)
-        {
-            if (sorted.Length == 0)
-            {
-                return -1;
-            }
-            int index = (int)Math.Ceiling(q * sorted.Length) - 1;
-            return sorted[Math.Max(0, Math.Min(sorted.Length - 1, index))];
-        }
-
         private static Dictionary<string, string> ParseArgs(string[] args)
         {
             Dictionary<string, string> result = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -190,6 +155,16 @@ namespace AnointedAutomation.Voice.LoadClient
                 result[args[i].Substring(2)] = args[i + 1];
             }
             return result;
+        }
+
+        private static double Percentile(double[] sorted, double q)
+        {
+            if (sorted.Length == 0)
+            {
+                return -1;
+            }
+            int index = (int)Math.Ceiling(q * sorted.Length) - 1;
+            return sorted[Math.Max(0, Math.Min(sorted.Length - 1, index))];
         }
 
         private static string RequireArg(Dictionary<string, string> options, string name)
@@ -210,6 +185,31 @@ namespace AnointedAutomation.Voice.LoadClient
                 throw new InvalidOperationException("Missing required environment variable " + name + ".");
             }
             return value;
+        }
+
+        private static async Task RequireOk(VoiceControlClient control, VoiceControlCommand command, CancellationToken cancellationToken)
+        {
+            VoiceControlStatus status = await control.SendAsync(command, cancellationToken).ConfigureAwait(false);
+            if (status != VoiceControlStatus.Ok)
+            {
+                throw new InvalidOperationException("Control command " + command.Op.ToString() + " returned " + status.ToString() + ".");
+            }
+        }
+
+        private static async Task<VoiceCloseReason> TryJoin(string host, int port, string token, RemoteCertificateValidationCallback? validation, CancellationToken cancellationToken)
+        {
+            try
+            {
+                using (VoiceClient client = await VoiceClient.ConnectAsync(host, port, token, validation, cancellationToken).ConfigureAwait(false))
+                {
+                    return VoiceCloseReason.None;
+                }
+            }
+            catch (VoiceRejectedException ex)
+            {
+                LogMessage.Warning("Join refused as the check expects (host " + host + ", port " + port.ToString(CultureInfo.InvariantCulture) + "): " + ex.Reason.ToString(), ex);
+                return ex.Reason;
+            }
         }
     }
 }

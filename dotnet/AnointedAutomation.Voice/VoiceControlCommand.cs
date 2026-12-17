@@ -157,41 +157,6 @@ namespace AnointedAutomation.Voice
             return true;
         }
 
-        private static int WriteString(byte[] buffer, int offset, string value)
-        {
-            buffer[offset++] = (byte)value.Length;
-            Encoding.ASCII.GetBytes(value, 0, value.Length, buffer, offset);
-            return offset + value.Length;
-        }
-
-        private static int WriteList(byte[] buffer, int offset, IReadOnlyList<string> values)
-        {
-            BinaryPrimitives.WriteUInt16BigEndian(buffer.AsSpan(offset, 2), (ushort)values.Count);
-            offset += 2;
-            for (int i = 0; i < values.Count; i++)
-            {
-                offset = WriteString(buffer, offset, values[i]);
-            }
-            return offset;
-        }
-
-        private static bool TryReadString(ReadOnlySpan<byte> payload, ref int offset, [NotNullWhen(true)] out string? value)
-        {
-            value = null;
-            if (offset >= payload.Length)
-            {
-                return false;
-            }
-            int length = payload[offset++];
-            if (length > VoiceProtocol.MaxIdLength || offset + length > payload.Length)
-            {
-                return false;
-            }
-            value = Encoding.ASCII.GetString(payload.Slice(offset, length));
-            offset += length;
-            return true;
-        }
-
         private static bool TryReadList(ReadOnlySpan<byte> payload, ref int offset, [NotNullWhen(true)] out string[]? values)
         {
             values = null;
@@ -217,6 +182,41 @@ namespace AnointedAutomation.Voice
             }
             values = list;
             return true;
+        }
+
+        private static bool TryReadString(ReadOnlySpan<byte> payload, ref int offset, [NotNullWhen(true)] out string? value)
+        {
+            value = null;
+            if (offset >= payload.Length)
+            {
+                return false;
+            }
+            int length = payload[offset++];
+            if (length > VoiceProtocol.MaxIdLength || offset + length > payload.Length)
+            {
+                return false;
+            }
+            value = Encoding.ASCII.GetString(payload.Slice(offset, length));
+            offset += length;
+            return true;
+        }
+
+        private static int WriteList(byte[] buffer, int offset, IReadOnlyList<string> values)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(buffer.AsSpan(offset, 2), (ushort)values.Count);
+            offset += 2;
+            for (int i = 0; i < values.Count; i++)
+            {
+                offset = WriteString(buffer, offset, values[i]);
+            }
+            return offset;
+        }
+
+        private static int WriteString(byte[] buffer, int offset, string value)
+        {
+            buffer[offset++] = (byte)value.Length;
+            Encoding.ASCII.GetBytes(value, 0, value.Length, buffer, offset);
+            return offset + value.Length;
         }
     }
 }

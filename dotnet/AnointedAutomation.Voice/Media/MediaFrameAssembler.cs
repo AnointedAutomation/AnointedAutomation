@@ -293,13 +293,13 @@ namespace AnointedAutomation.Voice.Media
                 Fragments = new byte[count][];
             }
 
-            internal uint FrameId { get; }
+            internal int Count { get; }
 
             internal byte Flags { get; }
 
-            internal int Count { get; }
-
             internal byte[]?[] Fragments { get; }
+
+            internal uint FrameId { get; }
 
             internal int Received { get; set; }
 

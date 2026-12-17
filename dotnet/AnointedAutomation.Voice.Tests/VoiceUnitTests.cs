@@ -164,6 +164,31 @@ namespace AnointedAutomation.Voice.Tests
 
     public class VoiceProtocolTests
     {
+
+        [Fact]
+        public void AudioOut_RoundTrips()
+        {
+            byte[] clientPayload = new byte[] { 0, 0, 0, 9, 0xAA, 0xBB };
+            byte[] frame = VoiceProtocol.BuildAudioOut(Encoding.ASCII.GetBytes("speaker"), clientPayload);
+            Assert.Equal((byte)VoiceFrameType.AudioOut, frame[0]);
+            int idLength;
+            uint sequence;
+            int opusOffset;
+            Assert.True(VoiceProtocol.TryParseAudioOut(frame.AsSpan(VoiceProtocol.HeaderSize), out idLength, out sequence, out opusOffset));
+            Assert.Equal(7, idLength);
+            Assert.Equal(9u, sequence);
+            Assert.Equal(0xAA, frame[VoiceProtocol.HeaderSize + opusOffset]);
+        }
+
+        [Theory]
+        [InlineData(4, false)]
+        [InlineData(5, true)]
+        [InlineData(1279, true)]
+        [InlineData(1280, false)]
+        public void AudioPayloadLength_Limits(int length, bool expected)
+        {
+            Assert.Equal(expected, VoiceProtocol.IsValidAudioPayloadLength(length));
+        }
         [Theory]
         [InlineData("party:42", true)]
         [InlineData("guild:ad-astra:7", true)]
@@ -187,37 +212,12 @@ namespace AnointedAutomation.Voice.Tests
             Assert.True(VoiceProtocol.IsValidId(new string('a', VoiceProtocol.MaxIdLength)));
         }
 
-        [Theory]
-        [InlineData(4, false)]
-        [InlineData(5, true)]
-        [InlineData(1279, true)]
-        [InlineData(1280, false)]
-        public void AudioPayloadLength_Limits(int length, bool expected)
-        {
-            Assert.Equal(expected, VoiceProtocol.IsValidAudioPayloadLength(length));
-        }
-
         [Fact]
         public void ServerOnlyTypes_AreNotAllowedFromClients()
         {
             Assert.Equal(-1, VoiceProtocol.MaxClientPayload(VoiceFrameType.AudioOut));
             Assert.Equal(-1, VoiceProtocol.MaxClientPayload(VoiceFrameType.Unknown));
             Assert.Equal(VoiceProtocol.MaxAudioPayload, VoiceProtocol.MaxClientPayload(VoiceFrameType.Audio));
-        }
-
-        [Fact]
-        public void AudioOut_RoundTrips()
-        {
-            byte[] clientPayload = new byte[] { 0, 0, 0, 9, 0xAA, 0xBB };
-            byte[] frame = VoiceProtocol.BuildAudioOut(Encoding.ASCII.GetBytes("speaker"), clientPayload);
-            Assert.Equal((byte)VoiceFrameType.AudioOut, frame[0]);
-            int idLength;
-            uint sequence;
-            int opusOffset;
-            Assert.True(VoiceProtocol.TryParseAudioOut(frame.AsSpan(VoiceProtocol.HeaderSize), out idLength, out sequence, out opusOffset));
-            Assert.Equal(7, idLength);
-            Assert.Equal(9u, sequence);
-            Assert.Equal(0xAA, frame[VoiceProtocol.HeaderSize + opusOffset]);
         }
 
         [Fact]
@@ -233,6 +233,16 @@ namespace AnointedAutomation.Voice.Tests
 
     public class BoundedFrameQueueTests
     {
+
+        [Fact]
+        public void Completed_IgnoresNewFrames()
+        {
+            BoundedFrameQueue queue = new BoundedFrameQueue(2);
+            queue.Complete();
+            Assert.Equal(0, queue.Enqueue(new byte[1]));
+            Assert.Equal(0, queue.Count);
+            Assert.True(queue.IsCompleted);
+        }
         [Fact]
         public void Full_DropsOldest()
         {
@@ -267,12 +277,12 @@ namespace AnointedAutomation.Voice.Tests
         }
 
         [Fact]
-        public void Completed_IgnoresNewFrames()
+        public async Task WaitAsync_WakesOnComplete()
         {
             BoundedFrameQueue queue = new BoundedFrameQueue(2);
+            Task wait = queue.WaitAsync(CancellationToken.None);
             queue.Complete();
-            Assert.Equal(0, queue.Enqueue(new byte[1]));
-            Assert.Equal(0, queue.Count);
+            await wait.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.True(queue.IsCompleted);
         }
 
@@ -286,16 +296,6 @@ namespace AnointedAutomation.Voice.Tests
             await wait.WaitAsync(TimeSpan.FromSeconds(5));
             byte[]? frame;
             Assert.True(queue.TryDequeue(out frame));
-        }
-
-        [Fact]
-        public async Task WaitAsync_WakesOnComplete()
-        {
-            BoundedFrameQueue queue = new BoundedFrameQueue(2);
-            Task wait = queue.WaitAsync(CancellationToken.None);
-            queue.Complete();
-            await wait.WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.True(queue.IsCompleted);
         }
 
         [Fact]
@@ -323,14 +323,6 @@ namespace AnointedAutomation.Voice.Tests
         }
 
         [Fact]
-        public void NeverExceedsBurst()
-        {
-            TokenBucket bucket = new TokenBucket(1000, 10, 0);
-            Assert.False(bucket.TryTake(11, Stopwatch.Frequency * 100));
-            Assert.True(bucket.TryTake(10, Stopwatch.Frequency * 100));
-        }
-
-        [Fact]
         public void ByteBudget_LimitsOversizeTraffic()
         {
             TokenBucket bytes = new TokenBucket(16000, 16000, 0);
@@ -352,11 +344,161 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => new TokenBucket(0, 1, 0));
             Assert.Throws<ArgumentOutOfRangeException>(() => new TokenBucket(1, 0, 0));
         }
+
+        [Fact]
+        public void NeverExceedsBurst()
+        {
+            TokenBucket bucket = new TokenBucket(1000, 10, 0);
+            Assert.False(bucket.TryTake(11, Stopwatch.Frequency * 100));
+            Assert.True(bucket.TryTake(10, Stopwatch.Frequency * 100));
+        }
     }
 
     public class VoiceRoomTests
     {
         private static readonly byte[] Frame = new byte[] { 1, 2, 3 };
+
+        [Fact]
+        public void Attach_ReturnsReplacedConnection_AndDetachKeepsReplacement()
+        {
+            VoiceRoom room = new VoiceRoom("r", 16);
+            FakeConnection first = new FakeConnection("a", "r");
+            FakeConnection second = new FakeConnection("a", "r");
+            IVoiceConnection? previous;
+            Assert.True(room.Attach(first, out previous));
+            Assert.Null(previous);
+            Assert.True(room.Attach(second, out previous));
+            Assert.Same(first, previous);
+            Assert.False(room.Detach(first, 1));
+            Assert.Equal(1, room.MemberCount);
+            Assert.True(room.Detach(second, 1));
+            Assert.Equal(0, room.MemberCount);
+        }
+
+        [Fact]
+        public void ChangeAllowed_AddsAndRemoves()
+        {
+            VoiceRoom room = new VoiceRoom("r", 16);
+            room.ChangeAllowed("b", new[] { "a", "c" }, new string[0], 0);
+            Assert.True(room.IsAllowed("b", "a"));
+            room.ChangeAllowed("b", new string[0], new[] { "a" }, 0);
+            Assert.False(room.IsAllowed("b", "a"));
+            Assert.True(room.IsAllowed("b", "c"));
+        }
+
+        [Fact]
+        public void DepartedMembersState_Expires_WhileOthersStay()
+        {
+            VoiceRoom room = new VoiceRoom("r", 16);
+            FakeConnection a = new FakeConnection("a", "r");
+            FakeConnection b = new FakeConnection("b", "r");
+            Join(room, a);
+            Join(room, b);
+            room.SetAllowed("a", new[] { "b" }, 0);
+            room.SetAllowed("b", new[] { "a" }, 0);
+            room.SetMuted("a", true, 0);
+            room.Detach(a, 100);
+            Assert.Equal(0, room.ExpireHostState(99));
+            Assert.Equal(1, room.ExpireHostState(100));
+            Assert.False(room.IsAllowed("a", "b"));
+            Assert.False(room.IsMuted("a"));
+            Assert.True(room.IsAllowed("b", "a"));
+            Assert.Equal(1, room.AllowedSetCount);
+            Assert.False(room.TryEvict(100));
+        }
+
+        [Fact]
+        public void Detach_KeepsTheLeaversAllowedSet_RevokeDropsIt()
+        {
+            VoiceRoom room = new VoiceRoom("r", 16);
+            FakeConnection a = new FakeConnection("a", "r");
+            FakeConnection b = new FakeConnection("b", "r");
+            Join(room, a);
+            Join(room, b);
+            room.SetAllowed("a", new[] { "b" }, 0);
+            room.SetAllowed("b", new[] { "a" }, 0);
+            room.Detach(a, 0);
+            Assert.Equal(2, room.AllowedSetCount);
+            Assert.True(room.IsAllowed("a", "b"));
+            FakeConnection again = new FakeConnection("a", "r");
+            Join(room, again);
+            int dropped;
+            Assert.Equal(1, room.Forward("b", new byte[1], out dropped));
+            Assert.Same(again, room.Revoke("a", 0));
+            Assert.Equal(1, room.AllowedSetCount);
+            Assert.False(room.IsAllowed("a", "b"));
+        }
+
+        [Fact]
+        public void EmptyRoom_WithoutHostState_EvictsAtOnce_WithHostState_OnlyAfterCutoff()
+        {
+            VoiceRoom bare = new VoiceRoom("bare", 16);
+            Assert.True(bare.TryEvict(long.MinValue));
+            VoiceRoom pushed = new VoiceRoom("pushed", 16);
+            pushed.SetMuted("a", true, 10);
+            Assert.False(pushed.TryEvict(9));
+            Assert.True(pushed.TryEvict(10));
+        }
+
+        [Fact]
+        public void EvictedRoom_RefusesEveryMutator()
+        {
+            VoiceRoom room = new VoiceRoom("r", 16);
+            room.SetAllowed("x", new[] { "y" }, 10);
+            Assert.False(room.TryEvict(9));
+            Assert.True(room.TryEvict(10));
+            Assert.True(room.IsEvicted);
+            IVoiceConnection? previous;
+            Assert.False(room.Attach(new FakeConnection("a", "r"), out previous));
+            Assert.False(room.SetAllowed("a", new[] { "b" }, 0));
+            Assert.False(room.ChangeAllowed("a", new[] { "b" }, new string[0], 0));
+            Assert.False(room.SetMuted("a", true, 0));
+        }
+
+        [Fact]
+        public void Forward_NeverVisitsDepartedListeners()
+        {
+            VoiceRoom room = new VoiceRoom("r", 16);
+            FakeConnection speaker = new FakeConnection("s", "r");
+            Join(room, speaker);
+            for (int i = 0; i < 10; i++)
+            {
+                room.SetAllowed("l" + i, new[] { "s" }, 0);
+            }
+            int dropped;
+            Assert.Equal(0, room.Forward("s", Frame, out dropped));
+            FakeConnection live = new FakeConnection("l3", "r");
+            Join(room, live);
+            Assert.Equal(1, room.Forward("s", Frame, out dropped));
+            room.Detach(live, 5);
+            Assert.Equal(0, room.Forward("s", Frame, out dropped));
+            Assert.Single(live.Frames);
+        }
+
+        [Fact]
+        public void ListenerCannotAllowItself_AndCapApplies()
+        {
+            VoiceRoom room = new VoiceRoom("r", 2);
+            room.SetAllowed("b", new[] { "b", "x", "y", "z" }, 0);
+            Assert.False(room.IsAllowed("b", "b"));
+            Assert.True(room.IsAllowed("b", "x"));
+            Assert.True(room.IsAllowed("b", "y"));
+            Assert.False(room.IsAllowed("b", "z"));
+        }
+
+        [Fact]
+        public void MutedSpeaker_ReachesNobody()
+        {
+            VoiceRoom room = new VoiceRoom("r", 16);
+            FakeConnection b = new FakeConnection("b", "r");
+            Join(room, b);
+            room.SetAllowed("b", new[] { "a" }, 0);
+            room.SetMuted("a", true, 0);
+            int dropped;
+            Assert.Equal(0, room.Forward("a", Frame, out dropped));
+            room.SetMuted("a", false, 0);
+            Assert.Equal(1, room.Forward("a", Frame, out dropped));
+        }
 
         [Fact]
         public void NoAllowedSet_HearsNothing()
@@ -390,116 +532,6 @@ namespace AnointedAutomation.Voice.Tests
         }
 
         [Fact]
-        public void SetAllowed_ReplacesPreviousSet()
-        {
-            VoiceRoom room = new VoiceRoom("r", 16);
-            FakeConnection b = new FakeConnection("b", "r");
-            Join(room, b);
-            room.SetAllowed("b", new[] { "a" }, 0);
-            room.SetAllowed("b", new[] { "c" }, 0);
-            int dropped;
-            Assert.Equal(0, room.Forward("a", Frame, out dropped));
-            Assert.Equal(1, room.Forward("c", Frame, out dropped));
-            Assert.False(room.IsAllowed("b", "a"));
-        }
-
-        [Fact]
-        public void ChangeAllowed_AddsAndRemoves()
-        {
-            VoiceRoom room = new VoiceRoom("r", 16);
-            room.ChangeAllowed("b", new[] { "a", "c" }, new string[0], 0);
-            Assert.True(room.IsAllowed("b", "a"));
-            room.ChangeAllowed("b", new string[0], new[] { "a" }, 0);
-            Assert.False(room.IsAllowed("b", "a"));
-            Assert.True(room.IsAllowed("b", "c"));
-        }
-
-        [Fact]
-        public void ListenerCannotAllowItself_AndCapApplies()
-        {
-            VoiceRoom room = new VoiceRoom("r", 2);
-            room.SetAllowed("b", new[] { "b", "x", "y", "z" }, 0);
-            Assert.False(room.IsAllowed("b", "b"));
-            Assert.True(room.IsAllowed("b", "x"));
-            Assert.True(room.IsAllowed("b", "y"));
-            Assert.False(room.IsAllowed("b", "z"));
-        }
-
-        [Fact]
-        public void MutedSpeaker_ReachesNobody()
-        {
-            VoiceRoom room = new VoiceRoom("r", 16);
-            FakeConnection b = new FakeConnection("b", "r");
-            Join(room, b);
-            room.SetAllowed("b", new[] { "a" }, 0);
-            room.SetMuted("a", true, 0);
-            int dropped;
-            Assert.Equal(0, room.Forward("a", Frame, out dropped));
-            room.SetMuted("a", false, 0);
-            Assert.Equal(1, room.Forward("a", Frame, out dropped));
-        }
-
-        [Fact]
-        public void Attach_ReturnsReplacedConnection_AndDetachKeepsReplacement()
-        {
-            VoiceRoom room = new VoiceRoom("r", 16);
-            FakeConnection first = new FakeConnection("a", "r");
-            FakeConnection second = new FakeConnection("a", "r");
-            IVoiceConnection? previous;
-            Assert.True(room.Attach(first, out previous));
-            Assert.Null(previous);
-            Assert.True(room.Attach(second, out previous));
-            Assert.Same(first, previous);
-            Assert.False(room.Detach(first, 1));
-            Assert.Equal(1, room.MemberCount);
-            Assert.True(room.Detach(second, 1));
-            Assert.Equal(0, room.MemberCount);
-        }
-
-        [Fact]
-        public void Detach_KeepsTheLeaversAllowedSet_RevokeDropsIt()
-        {
-            VoiceRoom room = new VoiceRoom("r", 16);
-            FakeConnection a = new FakeConnection("a", "r");
-            FakeConnection b = new FakeConnection("b", "r");
-            Join(room, a);
-            Join(room, b);
-            room.SetAllowed("a", new[] { "b" }, 0);
-            room.SetAllowed("b", new[] { "a" }, 0);
-            room.Detach(a, 0);
-            Assert.Equal(2, room.AllowedSetCount);
-            Assert.True(room.IsAllowed("a", "b"));
-            FakeConnection again = new FakeConnection("a", "r");
-            Join(room, again);
-            int dropped;
-            Assert.Equal(1, room.Forward("b", new byte[1], out dropped));
-            Assert.Same(again, room.Revoke("a", 0));
-            Assert.Equal(1, room.AllowedSetCount);
-            Assert.False(room.IsAllowed("a", "b"));
-        }
-
-        [Fact]
-        public void DepartedMembersState_Expires_WhileOthersStay()
-        {
-            VoiceRoom room = new VoiceRoom("r", 16);
-            FakeConnection a = new FakeConnection("a", "r");
-            FakeConnection b = new FakeConnection("b", "r");
-            Join(room, a);
-            Join(room, b);
-            room.SetAllowed("a", new[] { "b" }, 0);
-            room.SetAllowed("b", new[] { "a" }, 0);
-            room.SetMuted("a", true, 0);
-            room.Detach(a, 100);
-            Assert.Equal(0, room.ExpireHostState(99));
-            Assert.Equal(1, room.ExpireHostState(100));
-            Assert.False(room.IsAllowed("a", "b"));
-            Assert.False(room.IsMuted("a"));
-            Assert.True(room.IsAllowed("b", "a"));
-            Assert.Equal(1, room.AllowedSetCount);
-            Assert.False(room.TryEvict(100));
-        }
-
-        [Fact]
         public void ReconnectWithinTtl_KeepsState_AndLiveUserNeverExpires()
         {
             VoiceRoom room = new VoiceRoom("r", 16);
@@ -519,57 +551,25 @@ namespace AnointedAutomation.Voice.Tests
         }
 
         [Fact]
-        public void Forward_NeverVisitsDepartedListeners()
-        {
-            VoiceRoom room = new VoiceRoom("r", 16);
-            FakeConnection speaker = new FakeConnection("s", "r");
-            Join(room, speaker);
-            for (int i = 0; i < 10; i++)
-            {
-                room.SetAllowed("l" + i, new[] { "s" }, 0);
-            }
-            int dropped;
-            Assert.Equal(0, room.Forward("s", Frame, out dropped));
-            FakeConnection live = new FakeConnection("l3", "r");
-            Join(room, live);
-            Assert.Equal(1, room.Forward("s", Frame, out dropped));
-            room.Detach(live, 5);
-            Assert.Equal(0, room.Forward("s", Frame, out dropped));
-            Assert.Single(live.Frames);
-        }
-
-        [Fact]
-        public void EmptyRoom_WithoutHostState_EvictsAtOnce_WithHostState_OnlyAfterCutoff()
-        {
-            VoiceRoom bare = new VoiceRoom("bare", 16);
-            Assert.True(bare.TryEvict(long.MinValue));
-            VoiceRoom pushed = new VoiceRoom("pushed", 16);
-            pushed.SetMuted("a", true, 10);
-            Assert.False(pushed.TryEvict(9));
-            Assert.True(pushed.TryEvict(10));
-        }
-
-        [Fact]
-        public void EvictedRoom_RefusesEveryMutator()
-        {
-            VoiceRoom room = new VoiceRoom("r", 16);
-            room.SetAllowed("x", new[] { "y" }, 10);
-            Assert.False(room.TryEvict(9));
-            Assert.True(room.TryEvict(10));
-            Assert.True(room.IsEvicted);
-            IVoiceConnection? previous;
-            Assert.False(room.Attach(new FakeConnection("a", "r"), out previous));
-            Assert.False(room.SetAllowed("a", new[] { "b" }, 0));
-            Assert.False(room.ChangeAllowed("a", new[] { "b" }, new string[0], 0));
-            Assert.False(room.SetMuted("a", true, 0));
-        }
-
-        [Fact]
         public void RoomWithMembers_IsNeverEvicted()
         {
             VoiceRoom room = new VoiceRoom("r", 16);
             Join(room, new FakeConnection("a", "r"));
             Assert.False(room.TryEvict(long.MaxValue));
+        }
+
+        [Fact]
+        public void SetAllowed_ReplacesPreviousSet()
+        {
+            VoiceRoom room = new VoiceRoom("r", 16);
+            FakeConnection b = new FakeConnection("b", "r");
+            Join(room, b);
+            room.SetAllowed("b", new[] { "a" }, 0);
+            room.SetAllowed("b", new[] { "c" }, 0);
+            int dropped;
+            Assert.Equal(0, room.Forward("a", Frame, out dropped));
+            Assert.Equal(1, room.Forward("c", Frame, out dropped));
+            Assert.False(room.IsAllowed("b", "a"));
         }
 
         internal static void Join(VoiceRoom room, IVoiceConnection connection)
@@ -583,11 +583,101 @@ namespace AnointedAutomation.Voice.Tests
     {
         private long _now = 1000;
 
-        private VoiceRegistry NewRegistry(int maxRooms)
+        [Fact]
+        public void Churn_WithoutHostState_NeverHitsRoomCap()
         {
-            VoiceServerOptions options = new VoiceServerOptions();
-            options.MaxRooms = maxRooms;
-            return new VoiceRegistry(options, new VoiceMetrics(), () => _now);
+            VoiceRegistry registry = NewRegistry(2);
+            VoiceCloseReason reason;
+            for (int i = 0; i < 500; i++)
+            {
+                FakeConnection c = new FakeConnection("u" + i, "room-" + i);
+                Assert.NotNull(registry.Admit(c, 1, out reason));
+                registry.Remove(c);
+            }
+            Assert.Equal(0, registry.RoomCount);
+            Assert.NotNull(registry.Admit(new FakeConnection("z", "room-final"), 1, out reason));
+        }
+
+        [Fact]
+        public void CloseRoom_DropsEveryone()
+        {
+            VoiceRegistry registry = NewRegistry(10);
+            FakeConnection a = new FakeConnection("a", "r");
+            FakeConnection b = new FakeConnection("b", "r");
+            VoiceCloseReason reason;
+            registry.Admit(a, 1, out reason);
+            registry.Admit(b, 1, out reason);
+            Assert.Equal(VoiceControlStatus.Ok, registry.Apply(VoiceControlCommand.CloseRoom("r"), 2));
+            Assert.Equal(VoiceCloseReason.RoomClosed, a.ClosedWith);
+            Assert.Equal(VoiceCloseReason.RoomClosed, b.ClosedWith);
+            Assert.Null(registry.FindRoom("r"));
+        }
+
+        [Fact]
+        public void InvalidateBetweenCheckAndAttach_EvictsRoomItCreated()
+        {
+            VoiceRegistry registry = NewRegistry(10);
+            VoiceCloseReason reason;
+            FakeConnection racer = new FakeConnection("solo", "party:solo", () => registry.Invalidate("solo", 1010));
+            Assert.Null(registry.Admit(racer, 1000, out reason));
+            Assert.Equal(VoiceCloseReason.Invalidated, reason);
+            Assert.Equal(0, registry.RoomCount);
+        }
+
+        [Fact]
+        public void InvalidateBetweenCheckAndAttach_StillRejectsAndCloses()
+        {
+            VoiceRegistry registry = NewRegistry(10);
+            VoiceCloseReason reason;
+            Assert.NotNull(registry.Admit(new FakeConnection("other", "party:race"), 1000, out reason));
+            FakeConnection racer = new FakeConnection("racer", "party:race", () => registry.Invalidate("racer", 1010));
+            Assert.Null(registry.Admit(racer, 1000, out reason));
+            Assert.Equal(VoiceCloseReason.Invalidated, reason);
+            VoiceRoom? raceRoom = registry.FindRoom("party:race");
+            Assert.NotNull(raceRoom);
+            Assert.Equal(1, raceRoom.MemberCount);
+        }
+
+        [Fact]
+        public void Invalidate_DropsLiveConnection_AndBlocksOlderTokens()
+        {
+            VoiceRegistry registry = NewRegistry(10);
+            FakeConnection a = new FakeConnection("a", "party:1");
+            VoiceCloseReason reason;
+            Assert.NotNull(registry.Admit(a, 1000, out reason));
+            Assert.Equal(VoiceControlStatus.Ok, registry.Apply(VoiceControlCommand.Invalidate("a"), 1010));
+            Assert.Equal(VoiceCloseReason.Invalidated, a.ClosedWith);
+            Assert.Null(registry.FindRoom("party:1"));
+            Assert.Equal(0, registry.RoomCount);
+            Assert.Null(registry.Admit(new FakeConnection("a", "party:1"), 1005, out reason));
+            Assert.Equal(VoiceCloseReason.Invalidated, reason);
+            Assert.NotNull(registry.Admit(new FakeConnection("a", "party:1"), 1011, out reason));
+        }
+
+        [Fact]
+        public void KickAndInvalidate_EvictEmptiedRooms()
+        {
+            VoiceRegistry registry = NewRegistry(10);
+            VoiceCloseReason reason;
+            registry.Admit(new FakeConnection("a", "r1"), 1, out reason);
+            registry.Admit(new FakeConnection("b", "r2"), 1, out reason);
+            registry.Apply(VoiceControlCommand.Kick("r1", "a"), 2);
+            registry.Apply(VoiceControlCommand.Invalidate("b"), 2);
+            Assert.Equal(0, registry.RoomCount);
+        }
+
+        [Fact]
+        public void Kick_DropsOnlyThatRoom()
+        {
+            VoiceRegistry registry = NewRegistry(10);
+            FakeConnection inRoom1 = new FakeConnection("a", "room1");
+            FakeConnection inRoom2 = new FakeConnection("a", "room2");
+            VoiceCloseReason reason;
+            registry.Admit(inRoom1, 1, out reason);
+            registry.Admit(inRoom2, 1, out reason);
+            registry.Apply(VoiceControlCommand.Kick("room1", "a"), 2);
+            Assert.Equal(VoiceCloseReason.Kicked, inRoom1.ClosedWith);
+            Assert.Equal(VoiceCloseReason.None, inRoom2.ClosedWith);
         }
 
         [Fact]
@@ -606,18 +696,18 @@ namespace AnointedAutomation.Voice.Tests
         }
 
         [Fact]
-        public void Churn_WithoutHostState_NeverHitsRoomCap()
+        public void LeaveThenRejoin_KeepsHostMutes()
         {
-            VoiceRegistry registry = NewRegistry(2);
+            VoiceRegistry registry = NewRegistry(10);
             VoiceCloseReason reason;
-            for (int i = 0; i < 500; i++)
-            {
-                FakeConnection c = new FakeConnection("u" + i, "room-" + i);
-                Assert.NotNull(registry.Admit(c, 1, out reason));
-                registry.Remove(c);
-            }
-            Assert.Equal(0, registry.RoomCount);
-            Assert.NotNull(registry.Admit(new FakeConnection("z", "room-final"), 1, out reason));
+            FakeConnection loud = new FakeConnection("loud", "party:m");
+            Assert.NotNull(registry.Admit(loud, 1, out reason));
+            registry.Apply(VoiceControlCommand.Mute("party:m", "loud"), 1);
+            registry.Remove(loud);
+            _now += 10;
+            VoiceRoom? room = registry.Admit(new FakeConnection("loud", "party:m"), 1, out reason);
+            Assert.NotNull(room);
+            Assert.True(room.IsMuted("loud"));
         }
 
         [Fact]
@@ -646,6 +736,22 @@ namespace AnointedAutomation.Voice.Tests
         }
 
         [Fact]
+        public void MuteFromControl_StopsForwarding()
+        {
+            VoiceRegistry registry = NewRegistry(10);
+            FakeConnection b = new FakeConnection("b", "r");
+            VoiceCloseReason reason;
+            VoiceRoom? room = registry.Admit(b, 1, out reason);
+            registry.Apply(VoiceControlCommand.SetAllowed("r", "b", new[] { "a" }), 1);
+            registry.Apply(VoiceControlCommand.Mute("r", "a"), 1);
+            int dropped;
+            Assert.NotNull(room);
+            Assert.Equal(0, room.Forward("a", new byte[1], out dropped));
+            registry.Apply(VoiceControlCommand.Unmute("r", "a"), 1);
+            Assert.Equal(1, room.Forward("a", new byte[1], out dropped));
+        }
+
+        [Fact]
         public void PushThenConnect_WithinTtl_KeepsState()
         {
             VoiceRegistry registry = NewRegistry(10);
@@ -661,6 +767,16 @@ namespace AnointedAutomation.Voice.Tests
             Assert.True(room.IsMuted("loud"));
             int dropped;
             Assert.Equal(1, room.Forward("speaker", new byte[1], out dropped));
+        }
+
+        [Fact]
+        public void PushThenExpire_Evicts()
+        {
+            VoiceRegistry registry = NewRegistry(10);
+            registry.Apply(VoiceControlCommand.SetAllowed("party:x", "listener", new[] { "speaker" }), 1);
+            _now += VoiceRegistry.EmptyRoomMaxAgeSeconds;
+            Assert.Equal(1, registry.SweepEmptyRooms());
+            Assert.Null(registry.FindRoom("party:x"));
         }
 
         [Fact]
@@ -682,28 +798,25 @@ namespace AnointedAutomation.Voice.Tests
         }
 
         [Fact]
-        public void PushThenExpire_Evicts()
+        public void RoomCap_RefusesNewRooms()
         {
-            VoiceRegistry registry = NewRegistry(10);
-            registry.Apply(VoiceControlCommand.SetAllowed("party:x", "listener", new[] { "speaker" }), 1);
-            _now += VoiceRegistry.EmptyRoomMaxAgeSeconds;
-            Assert.Equal(1, registry.SweepEmptyRooms());
-            Assert.Null(registry.FindRoom("party:x"));
+            VoiceRegistry registry = NewRegistry(1);
+            VoiceCloseReason reason;
+            Assert.NotNull(registry.Admit(new FakeConnection("a", "r1"), 1, out reason));
+            Assert.Null(registry.Admit(new FakeConnection("b", "r2"), 1, out reason));
+            Assert.Equal(VoiceCloseReason.ServerFull, reason);
+            Assert.Equal(VoiceControlStatus.RoomLimitReached, registry.Apply(VoiceControlCommand.Mute("r3", "a"), 1));
         }
 
         [Fact]
-        public void LeaveThenRejoin_KeepsHostMutes()
+        public void SecondJoin_ReplacesFirst()
         {
             VoiceRegistry registry = NewRegistry(10);
+            FakeConnection first = new FakeConnection("a", "r");
             VoiceCloseReason reason;
-            FakeConnection loud = new FakeConnection("loud", "party:m");
-            Assert.NotNull(registry.Admit(loud, 1, out reason));
-            registry.Apply(VoiceControlCommand.Mute("party:m", "loud"), 1);
-            registry.Remove(loud);
-            _now += 10;
-            VoiceRoom? room = registry.Admit(new FakeConnection("loud", "party:m"), 1, out reason);
-            Assert.NotNull(room);
-            Assert.True(room.IsMuted("loud"));
+            registry.Admit(first, 1, out reason);
+            registry.Admit(new FakeConnection("a", "r"), 1, out reason);
+            Assert.Equal(VoiceCloseReason.Replaced, first.ClosedWith);
         }
 
         [Fact]
@@ -723,124 +836,11 @@ namespace AnointedAutomation.Voice.Tests
             Assert.NotNull(registry.Admit(new FakeConnection("c", "other"), 1, out reason));
         }
 
-        [Fact]
-        public void KickAndInvalidate_EvictEmptiedRooms()
+        private VoiceRegistry NewRegistry(int maxRooms)
         {
-            VoiceRegistry registry = NewRegistry(10);
-            VoiceCloseReason reason;
-            registry.Admit(new FakeConnection("a", "r1"), 1, out reason);
-            registry.Admit(new FakeConnection("b", "r2"), 1, out reason);
-            registry.Apply(VoiceControlCommand.Kick("r1", "a"), 2);
-            registry.Apply(VoiceControlCommand.Invalidate("b"), 2);
-            Assert.Equal(0, registry.RoomCount);
-        }
-
-        [Fact]
-        public void Invalidate_DropsLiveConnection_AndBlocksOlderTokens()
-        {
-            VoiceRegistry registry = NewRegistry(10);
-            FakeConnection a = new FakeConnection("a", "party:1");
-            VoiceCloseReason reason;
-            Assert.NotNull(registry.Admit(a, 1000, out reason));
-            Assert.Equal(VoiceControlStatus.Ok, registry.Apply(VoiceControlCommand.Invalidate("a"), 1010));
-            Assert.Equal(VoiceCloseReason.Invalidated, a.ClosedWith);
-            Assert.Null(registry.FindRoom("party:1"));
-            Assert.Equal(0, registry.RoomCount);
-            Assert.Null(registry.Admit(new FakeConnection("a", "party:1"), 1005, out reason));
-            Assert.Equal(VoiceCloseReason.Invalidated, reason);
-            Assert.NotNull(registry.Admit(new FakeConnection("a", "party:1"), 1011, out reason));
-        }
-
-        [Fact]
-        public void InvalidateBetweenCheckAndAttach_StillRejectsAndCloses()
-        {
-            VoiceRegistry registry = NewRegistry(10);
-            VoiceCloseReason reason;
-            Assert.NotNull(registry.Admit(new FakeConnection("other", "party:race"), 1000, out reason));
-            FakeConnection racer = new FakeConnection("racer", "party:race", () => registry.Invalidate("racer", 1010));
-            Assert.Null(registry.Admit(racer, 1000, out reason));
-            Assert.Equal(VoiceCloseReason.Invalidated, reason);
-            VoiceRoom? raceRoom = registry.FindRoom("party:race");
-            Assert.NotNull(raceRoom);
-            Assert.Equal(1, raceRoom.MemberCount);
-        }
-
-        [Fact]
-        public void InvalidateBetweenCheckAndAttach_EvictsRoomItCreated()
-        {
-            VoiceRegistry registry = NewRegistry(10);
-            VoiceCloseReason reason;
-            FakeConnection racer = new FakeConnection("solo", "party:solo", () => registry.Invalidate("solo", 1010));
-            Assert.Null(registry.Admit(racer, 1000, out reason));
-            Assert.Equal(VoiceCloseReason.Invalidated, reason);
-            Assert.Equal(0, registry.RoomCount);
-        }
-
-        [Fact]
-        public void Kick_DropsOnlyThatRoom()
-        {
-            VoiceRegistry registry = NewRegistry(10);
-            FakeConnection inRoom1 = new FakeConnection("a", "room1");
-            FakeConnection inRoom2 = new FakeConnection("a", "room2");
-            VoiceCloseReason reason;
-            registry.Admit(inRoom1, 1, out reason);
-            registry.Admit(inRoom2, 1, out reason);
-            registry.Apply(VoiceControlCommand.Kick("room1", "a"), 2);
-            Assert.Equal(VoiceCloseReason.Kicked, inRoom1.ClosedWith);
-            Assert.Equal(VoiceCloseReason.None, inRoom2.ClosedWith);
-        }
-
-        [Fact]
-        public void SecondJoin_ReplacesFirst()
-        {
-            VoiceRegistry registry = NewRegistry(10);
-            FakeConnection first = new FakeConnection("a", "r");
-            VoiceCloseReason reason;
-            registry.Admit(first, 1, out reason);
-            registry.Admit(new FakeConnection("a", "r"), 1, out reason);
-            Assert.Equal(VoiceCloseReason.Replaced, first.ClosedWith);
-        }
-
-        [Fact]
-        public void CloseRoom_DropsEveryone()
-        {
-            VoiceRegistry registry = NewRegistry(10);
-            FakeConnection a = new FakeConnection("a", "r");
-            FakeConnection b = new FakeConnection("b", "r");
-            VoiceCloseReason reason;
-            registry.Admit(a, 1, out reason);
-            registry.Admit(b, 1, out reason);
-            Assert.Equal(VoiceControlStatus.Ok, registry.Apply(VoiceControlCommand.CloseRoom("r"), 2));
-            Assert.Equal(VoiceCloseReason.RoomClosed, a.ClosedWith);
-            Assert.Equal(VoiceCloseReason.RoomClosed, b.ClosedWith);
-            Assert.Null(registry.FindRoom("r"));
-        }
-
-        [Fact]
-        public void RoomCap_RefusesNewRooms()
-        {
-            VoiceRegistry registry = NewRegistry(1);
-            VoiceCloseReason reason;
-            Assert.NotNull(registry.Admit(new FakeConnection("a", "r1"), 1, out reason));
-            Assert.Null(registry.Admit(new FakeConnection("b", "r2"), 1, out reason));
-            Assert.Equal(VoiceCloseReason.ServerFull, reason);
-            Assert.Equal(VoiceControlStatus.RoomLimitReached, registry.Apply(VoiceControlCommand.Mute("r3", "a"), 1));
-        }
-
-        [Fact]
-        public void MuteFromControl_StopsForwarding()
-        {
-            VoiceRegistry registry = NewRegistry(10);
-            FakeConnection b = new FakeConnection("b", "r");
-            VoiceCloseReason reason;
-            VoiceRoom? room = registry.Admit(b, 1, out reason);
-            registry.Apply(VoiceControlCommand.SetAllowed("r", "b", new[] { "a" }), 1);
-            registry.Apply(VoiceControlCommand.Mute("r", "a"), 1);
-            int dropped;
-            Assert.NotNull(room);
-            Assert.Equal(0, room.Forward("a", new byte[1], out dropped));
-            registry.Apply(VoiceControlCommand.Unmute("r", "a"), 1);
-            Assert.Equal(1, room.Forward("a", new byte[1], out dropped));
+            VoiceServerOptions options = new VoiceServerOptions();
+            options.MaxRooms = maxRooms;
+            return new VoiceRegistry(options, new VoiceMetrics(), () => _now);
         }
     }
 
@@ -862,6 +862,12 @@ namespace AnointedAutomation.Voice.Tests
         }
 
         [Fact]
+        public void Encode_RejectsInvalidIds()
+        {
+            Assert.Throws<ArgumentException>(() => VoiceControlCodec.Encode(VoiceControlCommand.Mute("room", "bad id")));
+        }
+
+        [Fact]
         public void Invalidate_AndCloseRoom_RoundTrip()
         {
             VoiceControlCommand? decoded;
@@ -872,9 +878,11 @@ namespace AnointedAutomation.Voice.Tests
         }
 
         [Fact]
-        public void Encode_RejectsInvalidIds()
+        public void TryDecode_AcceptsMinimalMute()
         {
-            Assert.Throws<ArgumentException>(() => VoiceControlCodec.Encode(VoiceControlCommand.Mute("room", "bad id")));
+            VoiceControlCommand? decoded;
+            Assert.True(VoiceControlCodec.TryDecode(new byte[] { 3, 1, (byte)'r', 1, (byte)'u', 0, 0, 0, 0 }, out decoded));
+            Assert.Equal(VoiceControlOp.Mute, decoded.Op);
         }
 
         [Theory]
@@ -890,14 +898,6 @@ namespace AnointedAutomation.Voice.Tests
             VoiceControlCommand? decoded;
             Assert.False(VoiceControlCodec.TryDecode(payload, out decoded));
             Assert.Null(decoded);
-        }
-
-        [Fact]
-        public void TryDecode_AcceptsMinimalMute()
-        {
-            VoiceControlCommand? decoded;
-            Assert.True(VoiceControlCodec.TryDecode(new byte[] { 3, 1, (byte)'r', 1, (byte)'u', 0, 0, 0, 0 }, out decoded));
-            Assert.Equal(VoiceControlOp.Mute, decoded.Op);
         }
     }
 }

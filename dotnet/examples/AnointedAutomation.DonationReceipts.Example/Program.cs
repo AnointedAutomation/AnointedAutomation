@@ -208,18 +208,6 @@ namespace AnointedAutomation.DonationReceipts.Example
                 return html.ToString();
             }
 
-            /// <summary>Renders the receipt as one line of plain text.</summary>
-            /// <param name="receipt">The receipt to render.</param>
-            /// <returns>The plain text.</returns>
-            public string RenderText(Receipt receipt)
-            {
-                string amount = receipt.AmountMinor.HasValue
-                    ? MoneyFormat.Usd(receipt.AmountMinor.Value)
-                    : receipt.NonCashDescription + " (not valued)";
-                return receipt.ReceiptNumber + " " + receipt.IssuedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-                    + " " + receipt.DonorName + " " + amount + " " + receipt.Statement;
-            }
-
             /// <summary>Renders the year-end statement as one HTML document.</summary>
             /// <param name="statement">The statement to render.</param>
             /// <returns>The HTML document.</returns>
@@ -248,6 +236,18 @@ namespace AnointedAutomation.DonationReceipts.Example
                 html.AppendLine("</body>");
                 html.AppendLine("</html>");
                 return html.ToString();
+            }
+
+            /// <summary>Renders the receipt as one line of plain text.</summary>
+            /// <param name="receipt">The receipt to render.</param>
+            /// <returns>The plain text.</returns>
+            public string RenderText(Receipt receipt)
+            {
+                string amount = receipt.AmountMinor.HasValue
+                    ? MoneyFormat.Usd(receipt.AmountMinor.Value)
+                    : receipt.NonCashDescription + " (not valued)";
+                return receipt.ReceiptNumber + " " + receipt.IssuedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                    + " " + receipt.DonorName + " " + amount + " " + receipt.Statement;
             }
 
             /// <summary>Renders the year-end statement as plain text.</summary>

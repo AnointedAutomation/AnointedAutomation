@@ -20,73 +20,6 @@ namespace AnointedAutomation.Shared
     /// </summary>
     internal static class HostGuard
     {
-        /// <summary>
-        /// Resolves a host and refuses the answer when any address is not public. A resolver failure is a refusal,
-        /// never a pass.
-        /// </summary>
-        /// <param name="host">The host name or literal address (brackets around an IPv6 literal are allowed).</param>
-        /// <param name="allowPrivateHosts">When true, non-public names and addresses are allowed.</param>
-        /// <param name="resolveHost">The resolver, or null to use the system resolver.</param>
-        /// <param name="cancellationToken">Cancellation.</param>
-        /// <returns>The addresses that may be connected to; never empty.</returns>
-        /// <exception cref="HttpRequestException">The host is empty, private, unresolvable or has no addresses.</exception>
-        internal static async Task<IReadOnlyList<IPAddress>> ResolveAsync(string host, bool allowPrivateHosts, Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveHost, CancellationToken cancellationToken)
-        {
-            if (string.IsNullOrWhiteSpace(host))
-            {
-                throw new HttpRequestException("The host is empty.");
-            }
-            IPAddress? literal;
-            if (IPAddress.TryParse(host.Trim('[', ']'), out literal))
-            {
-                if (!allowPrivateHosts && IsBlockedAddress(literal))
-                {
-                    throw new HttpRequestException("The host " + host + " is not a public address.");
-                }
-                return new IPAddress[] { literal };
-            }
-            if (!allowPrivateHosts && IsBlockedHostName(host))
-            {
-                throw new HttpRequestException("The host " + host + " is not a public host name.");
-            }
-            IReadOnlyList<IPAddress>? addresses;
-            try
-            {
-                if (resolveHost != null)
-                {
-                    addresses = await resolveHost(host, cancellationToken).ConfigureAwait(false);
-                }
-                else
-                {
-                    addresses = await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
-                }
-            }
-            catch (SocketException ex)
-            {
-                LogMessage.Warning("The host " + host + " could not be resolved.", ex);
-                throw new HttpRequestException("The host " + host + " could not be resolved.", ex);
-            }
-            catch (ArgumentException ex)
-            {
-                LogMessage.Warning("The host " + host + " could not be resolved: the name is not valid.", ex);
-                throw new HttpRequestException("The host " + host + " could not be resolved.", ex);
-            }
-            if (addresses == null || addresses.Count == 0)
-            {
-                throw new HttpRequestException("The host " + host + " did not resolve to an address.");
-            }
-            if (!allowPrivateHosts)
-            {
-                for (int i = 0; i < addresses.Count; i++)
-                {
-                    if (IsBlockedAddress(addresses[i]))
-                    {
-                        throw new HttpRequestException("The host " + host + " resolves to a non-public address.");
-                    }
-                }
-            }
-            return addresses;
-        }
 
         /// <summary>
         /// Creates a handler that never follows redirects and whose connect callback calls
@@ -241,6 +174,73 @@ namespace AnointedAutomation.Shared
                 || name.EndsWith(".internal", StringComparison.Ordinal)
                 || name.EndsWith(".home.arpa", StringComparison.Ordinal)
                 || name.EndsWith(".lan", StringComparison.Ordinal);
+        }
+        /// <summary>
+        /// Resolves a host and refuses the answer when any address is not public. A resolver failure is a refusal,
+        /// never a pass.
+        /// </summary>
+        /// <param name="host">The host name or literal address (brackets around an IPv6 literal are allowed).</param>
+        /// <param name="allowPrivateHosts">When true, non-public names and addresses are allowed.</param>
+        /// <param name="resolveHost">The resolver, or null to use the system resolver.</param>
+        /// <param name="cancellationToken">Cancellation.</param>
+        /// <returns>The addresses that may be connected to; never empty.</returns>
+        /// <exception cref="HttpRequestException">The host is empty, private, unresolvable or has no addresses.</exception>
+        internal static async Task<IReadOnlyList<IPAddress>> ResolveAsync(string host, bool allowPrivateHosts, Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveHost, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(host))
+            {
+                throw new HttpRequestException("The host is empty.");
+            }
+            IPAddress? literal;
+            if (IPAddress.TryParse(host.Trim('[', ']'), out literal))
+            {
+                if (!allowPrivateHosts && IsBlockedAddress(literal))
+                {
+                    throw new HttpRequestException("The host " + host + " is not a public address.");
+                }
+                return new IPAddress[] { literal };
+            }
+            if (!allowPrivateHosts && IsBlockedHostName(host))
+            {
+                throw new HttpRequestException("The host " + host + " is not a public host name.");
+            }
+            IReadOnlyList<IPAddress>? addresses;
+            try
+            {
+                if (resolveHost != null)
+                {
+                    addresses = await resolveHost(host, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    addresses = await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            catch (SocketException ex)
+            {
+                LogMessage.Warning("The host " + host + " could not be resolved.", ex);
+                throw new HttpRequestException("The host " + host + " could not be resolved.", ex);
+            }
+            catch (ArgumentException ex)
+            {
+                LogMessage.Warning("The host " + host + " could not be resolved: the name is not valid.", ex);
+                throw new HttpRequestException("The host " + host + " could not be resolved.", ex);
+            }
+            if (addresses == null || addresses.Count == 0)
+            {
+                throw new HttpRequestException("The host " + host + " did not resolve to an address.");
+            }
+            if (!allowPrivateHosts)
+            {
+                for (int i = 0; i < addresses.Count; i++)
+                {
+                    if (IsBlockedAddress(addresses[i]))
+                    {
+                        throw new HttpRequestException("The host " + host + " resolves to a non-public address.");
+                    }
+                }
+            }
+            return addresses;
         }
 
         private static bool OnlyZeros(byte[] bytes, int start, int end)
