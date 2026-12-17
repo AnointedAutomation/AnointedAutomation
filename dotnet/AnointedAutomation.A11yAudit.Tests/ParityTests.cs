@@ -63,7 +63,7 @@ namespace AnointedAutomation.A11yAudit.Tests
                     throw new InvalidOperationException("The expected sequence holds an empty entry.");
                 }
 
-                sequence.Add(text!);
+                sequence.Add(text);
             }
 
             return sequence;

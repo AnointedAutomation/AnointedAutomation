@@ -218,7 +218,7 @@ namespace AnointedAutomation.Voice.Tests
             connection.Enqueue(new byte[64]);
 
             // Act: run the connection until the failing write ends it.
-            await connection.RunAsync(room!, registry).WaitAsync(TimeSpan.FromSeconds(5));
+            await connection.RunAsync(room, registry).WaitAsync(TimeSpan.FromSeconds(5));
 
             // Assert: the failed write left the egress gauge at zero and still disposed the stream.
             Assert.Equal(0, metrics.BytesOut);
