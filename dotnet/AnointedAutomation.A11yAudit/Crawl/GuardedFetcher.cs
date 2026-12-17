@@ -56,6 +56,30 @@ namespace AnointedAutomation.A11yAudit.Crawl
     /// <returns>The answer.</returns>
     public delegate Task<CrawlHttpResponse> CrawlHttpHandler(Uri uri, CancellationToken cancellationToken);
 
+    /// <summary>The body text a fetcher read, with its byte count and cap flag.</summary>
+    internal sealed class GuardedBody
+    {
+        /// <summary>Creates a read body.</summary>
+        /// <param name="body">The body text as it was read.</param>
+        /// <param name="bytesRead">The bytes read.</param>
+        /// <param name="truncated">True when the body was cut at the byte cap.</param>
+        internal GuardedBody(string body, long bytesRead, bool truncated)
+        {
+            Body = body;
+            this.bytesRead = bytesRead;
+            this.truncated = truncated;
+        }
+
+        /// <summary>The body text as it was read.</summary>
+        internal string Body { get; }
+
+        /// <summary>The bytes read.</summary>
+        internal long bytesRead { get; }
+
+        /// <summary>True when the body was cut at the byte cap.</summary>
+        internal bool truncated { get; }
+    }
+
     /// <summary>One page the crawler tried to read, with what it found and where it came from.</summary>
     public sealed class GuardedFetchResult
     {
@@ -64,27 +88,23 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <param name="finalUrl">The URL after the one hop, or null.</param>
         /// <param name="statusCode">The HTTP status, or null when no answer was read.</param>
         /// <param name="contentType">The content type, or null.</param>
-        /// <param name="body">The body text as it was read.</param>
-        /// <param name="bytesRead">The bytes read.</param>
-        /// <param name="truncated">True when the body was cut at the byte cap.</param>
+        /// <param name="body">The body text and its read counts.</param>
         /// <param name="failure">Why the page could not be read, or null.</param>
         internal GuardedFetchResult(
             string url,
             string? finalUrl,
             int? statusCode,
             string? contentType,
-            string body,
-            long bytesRead,
-            bool truncated,
+            GuardedBody body,
             string? failure)
         {
             Url = url;
             FinalUrl = finalUrl;
             this.statusCode = statusCode;
             ContentType = contentType;
-            Body = body;
-            this.bytesRead = bytesRead;
-            this.truncated = truncated;
+            Body = body.Body;
+            this.bytesRead = body.bytesRead;
+            this.truncated = body.truncated;
             Failure = failure;
         }
 
@@ -123,7 +143,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
             if (!string.IsNullOrWhiteSpace(ContentType))
             {
-                string type = ContentType!.ToLowerInvariant();
+                string type = ContentType.ToLowerInvariant();
                 return type.Contains("html", StringComparison.Ordinal) || type.Contains("xml", StringComparison.Ordinal);
             }
 
@@ -252,23 +272,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <exception cref="ArgumentException">The URL is blank or is not http or https.</exception>
         public async Task<GuardedFetchResult> FetchAsync(string url, CancellationToken cancellationToken)
         {
-            if (string.IsNullOrWhiteSpace(url))
-            {
-                throw new ArgumentException("A fetch needs a URL.", nameof(url));
-            }
-
-            string normalized;
-            Uri start;
-            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out start!))
-            {
-                throw new ArgumentException("The URL '" + url + "' is not an absolute URL.", nameof(url));
-            }
-            if (!string.Equals(start.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
-                && !string.Equals(start.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
-            {
-                throw new ArgumentException("The URL '" + url + "' is not http or https.", nameof(url));
-            }
-            normalized = UrlGuard.Normalize(url);
+            string normalized = ValidateUrl(url, out Uri start);
 
             if (UrlGuard.IsBlockedAddress(start.Host))
             {
@@ -302,23 +306,11 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
             if (IsRedirect(answer.statusCode))
             {
-                if (string.IsNullOrWhiteSpace(answer.Location))
-                {
-                    return Failed(normalized, "The page redirected (HTTP " + answer.statusCode + ") without a Location header.");
-                }
-
                 Uri target;
-                if (!Uri.TryCreate(start, answer.Location, out target!))
+                GuardedFetchResult? redirectFailure = ValidateRedirect(start, answer, normalized, out target);
+                if (redirectFailure != null)
                 {
-                    return Failed(normalized, "The redirect target '" + answer.Location + "' is not a URL.");
-                }
-                if (UrlGuard.IsBlockedAddress(target.Host))
-                {
-                    return Failed(normalized, "The redirect goes to the loopback or private host " + target.Host + ", so the crawler stopped.");
-                }
-                if (!string.Equals(target.Host, start.Host, StringComparison.OrdinalIgnoreCase))
-                {
-                    return Failed(normalized, "The redirect leaves " + start.Host + " for " + target.Host + ", so the crawler stopped after one hop.");
+                    return redirectFailure;
                 }
 
                 try
@@ -353,12 +345,65 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 normalized,
                 answer.statusCode,
                 answer.ContentType,
-                text,
-                length,
-                truncated,
+                new GuardedBody(text, length, truncated),
                 answer.statusCode >= 200 && answer.statusCode <= 299
                     ? null
                     : "The page answered HTTP " + answer.statusCode + ".");
+        }
+
+        /// <summary>Validates a URL and returns its normalized form.</summary>
+        /// <param name="url">The absolute http or https URL.</param>
+        /// <param name="start">The parsed start URL.</param>
+        /// <returns>The normalized URL.</returns>
+        /// <exception cref="ArgumentException">The URL is blank or is not http or https.</exception>
+        private static string ValidateUrl(string url, out Uri start)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                throw new ArgumentException("A fetch needs a URL.", nameof(url));
+            }
+
+            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out start!))
+            {
+                throw new ArgumentException("The URL '" + url + "' is not an absolute URL.", nameof(url));
+            }
+            if (!string.Equals(start.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
+                && !string.Equals(start.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
+            {
+                throw new ArgumentException("The URL '" + url + "' is not http or https.", nameof(url));
+            }
+
+            return UrlGuard.Normalize(url);
+        }
+
+        /// <summary>Validates the target of a redirect before the crawler follows it once.</summary>
+        /// <param name="start">The URL the redirect came from.</param>
+        /// <param name="answer">The redirect answer.</param>
+        /// <param name="normalized">The normalized URL of the page, for a failure.</param>
+        /// <param name="target">The redirect target when it is valid.</param>
+        /// <returns>The failure, or null when the redirect may be followed.</returns>
+        private static GuardedFetchResult? ValidateRedirect(Uri start, CrawlHttpResponse answer, string normalized, out Uri target)
+        {
+            target = start;
+            if (string.IsNullOrWhiteSpace(answer.Location))
+            {
+                return Failed(normalized, "The page redirected (HTTP " + answer.statusCode + ") without a Location header.");
+            }
+
+            if (!Uri.TryCreate(start, answer.Location, out target!))
+            {
+                return Failed(normalized, "The redirect target '" + answer.Location + "' is not a URL.");
+            }
+            if (UrlGuard.IsBlockedAddress(target.Host))
+            {
+                return Failed(normalized, "The redirect goes to the loopback or private host " + target.Host + ", so the crawler stopped.");
+            }
+            if (!string.Equals(target.Host, start.Host, StringComparison.OrdinalIgnoreCase))
+            {
+                return Failed(normalized, "The redirect leaves " + start.Host + " for " + target.Host + ", so the crawler stopped after one hop.");
+            }
+
+            return null;
         }
 
         /// <summary>Tells whether a status is a redirect the crawler may follow once.</summary>
@@ -375,7 +420,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <returns>The failure result.</returns>
         private static GuardedFetchResult Failed(string url, string failure)
         {
-            return new GuardedFetchResult(url, null, null, null, string.Empty, 0, false, failure);
+            return new GuardedFetchResult(url, null, null, null, new GuardedBody(string.Empty, 0, false), failure);
         }
 
         /// <summary>Creates the client the default transport reads through.</summary>
