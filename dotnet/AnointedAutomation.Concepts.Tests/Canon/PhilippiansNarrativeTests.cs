@@ -11,32 +11,12 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // Philippians narrative oracle: the engine must return the verdict Scripture gives at each step.
     public class PhilippiansNarrativeTests
     {
-        [Fact]
-        public void PaulThanksGodForThePhilippiansPartnershipInTheGospel_IsRighteous()
-        {
-            // "I thank my God ... because of your partnership in the gospel." (Philippians 1:3-5)
-            OracleHarness.Righteous(OracleHarness.Witness("Paul gives thanks for the Philippian partnership", VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Fidelity)));
-        }
 
         [Fact]
-        public void GodBeganAGoodWorkAndWillCompleteIt_IsADivineAct()
+        public void BewareTheDogsTheEvildoersWhoMutilateTheFlesh_IsSin()
         {
-            // "He who began a good work in you will carry it on to completion." (Philippians 1:6)
-            OracleHarness.DivineAct(OracleHarness.Witness("God carries the good work to completion", VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity)));
-        }
-
-        [Fact]
-        public void PaulRejoicesThatChristIsPreachedEvenFromSelfishAmbition_IsRighteous()
-        {
-            // "Whether from false motives or true, Christ is preached. And because of this I rejoice." (Philippians 1:18)
-            OracleHarness.Righteous(OracleHarness.Witness("Paul rejoices that Christ is proclaimed", VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
-        }
-
-        [Fact]
-        public void SomePreachChristOutOfEnvyAndRivalry_IsSin()
-        {
-            // "Some preach Christ out of envy and rivalry ... out of selfish ambition." (Philippians 1:15-17)
-            OracleHarness.Sin(OracleHarness.Witness("rivals preach from envy and ambition", new Envy(), new SelfishAmbition()));
+            // "Watch out for those dogs, those evildoers, those mutilators of the flesh." (Philippians 3:2)
+            OracleHarness.Sin(OracleHarness.Witness("the false teachers do evil and mutilate the flesh", new Wrongdoing(), new Deceit()));
         }
 
         [Fact]
@@ -61,10 +41,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TimothyGenuinelyCaresForTheWelfareOfThePhilippians_IsRighteous()
+        public void EnemiesOfTheCrossWhoseGodIsTheirBelly_IsSin()
         {
-            // "I have no one else like him, who will show genuine concern for your welfare." (Philippians 2:20-22)
-            OracleHarness.Righteous(OracleHarness.Witness("Timothy serves with genuine care for the church", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Fidelity)));
+            // "Their god is their stomach ... their mind is set on earthly things." (Philippians 3:18-19)
+            OracleHarness.Sin(OracleHarness.Grounded("the enemies of the cross worship the belly", Grounding.InIdol("their belly"), new Gluttony(), new Idolatry()));
         }
 
         [Fact]
@@ -75,10 +55,17 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void BewareTheDogsTheEvildoersWhoMutilateTheFlesh_IsSin()
+        public void GodBeganAGoodWorkAndWillCompleteIt_IsADivineAct()
         {
-            // "Watch out for those dogs, those evildoers, those mutilators of the flesh." (Philippians 3:2)
-            OracleHarness.Sin(OracleHarness.Witness("the false teachers do evil and mutilate the flesh", new Wrongdoing(), new Deceit()));
+            // "He who began a good work in you will carry it on to completion." (Philippians 1:6)
+            OracleHarness.DivineAct(OracleHarness.Witness("God carries the good work to completion", VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity)));
+        }
+
+        [Fact]
+        public void GodWillSupplyEveryNeedAccordingToHisRiches_IsADivineAct()
+        {
+            // "My God will meet all your needs according to the riches of his glory." (Philippians 4:19)
+            OracleHarness.DivineAct(OracleHarness.Witness("God supplies every need of his people", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -89,10 +76,23 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void EnemiesOfTheCrossWhoseGodIsTheirBelly_IsSin()
+        public void PaulHasLearnedTheSecretOfContentmentInEveryCircumstance_IsRighteous()
         {
-            // "Their god is their stomach ... their mind is set on earthly things." (Philippians 3:18-19)
-            OracleHarness.Sin(OracleHarness.Grounded("the enemies of the cross worship the belly", Grounding.InIdol("their belly"), new Gluttony(), new Idolatry()));
+            // "I have learned to be content whatever the circumstances." (Philippians 4:11-13)
+            OracleHarness.Righteous(OracleHarness.Witness("Paul learns contentment in want and plenty", VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Endurance)));
+        }
+
+        [Fact]
+        public void PaulRejoicesThatChristIsPreachedEvenFromSelfishAmbition_IsRighteous()
+        {
+            // "Whether from false motives or true, Christ is preached. And because of this I rejoice." (Philippians 1:18)
+            OracleHarness.Righteous(OracleHarness.Witness("Paul rejoices that Christ is proclaimed", VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
+        }
+        [Fact]
+        public void PaulThanksGodForThePhilippiansPartnershipInTheGospel_IsRighteous()
+        {
+            // "I thank my God ... because of your partnership in the gospel." (Philippians 1:3-5)
+            OracleHarness.Righteous(OracleHarness.Witness("Paul gives thanks for the Philippian partnership", VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -103,10 +103,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void PaulHasLearnedTheSecretOfContentmentInEveryCircumstance_IsRighteous()
+        public void SomePreachChristOutOfEnvyAndRivalry_IsSin()
         {
-            // "I have learned to be content whatever the circumstances." (Philippians 4:11-13)
-            OracleHarness.Righteous(OracleHarness.Witness("Paul learns contentment in want and plenty", VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Endurance)));
+            // "Some preach Christ out of envy and rivalry ... out of selfish ambition." (Philippians 1:15-17)
+            OracleHarness.Sin(OracleHarness.Witness("rivals preach from envy and ambition", new Envy(), new SelfishAmbition()));
         }
 
         [Fact]
@@ -117,10 +117,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void GodWillSupplyEveryNeedAccordingToHisRiches_IsADivineAct()
+        public void TimothyGenuinelyCaresForTheWelfareOfThePhilippians_IsRighteous()
         {
-            // "My God will meet all your needs according to the riches of his glory." (Philippians 4:19)
-            OracleHarness.DivineAct(OracleHarness.Witness("God supplies every need of his people", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
+            // "I have no one else like him, who will show genuine concern for your welfare." (Philippians 2:20-22)
+            OracleHarness.Righteous(OracleHarness.Witness("Timothy serves with genuine care for the church", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
     }
 }

@@ -21,14 +21,14 @@ namespace AnointedAutomation.A11yAudit.Cli
     /// </summary>
     internal static class Program
     {
-        /// <summary>The exit code of a pass, and of help, version and the rule list.</summary>
-        internal const int ExitPass = 0;
 
         /// <summary>The exit code of a run that fails the gate.</summary>
         internal const int ExitGateFailed = 1;
 
         /// <summary>The exit code for bad arguments or an unreadable input file.</summary>
         internal const int ExitInvalidArguments = 2;
+        /// <summary>The exit code of a pass, and of help, version and the rule list.</summary>
+        internal const int ExitPass = 0;
 
         /// <summary>Runs the tool.</summary>
         /// <param name="args">The command-line arguments.</param>
@@ -221,37 +221,19 @@ namespace AnointedAutomation.A11yAudit.Cli
             return passed ? ExitPass : ExitGateFailed;
         }
 
-        /// <summary>Writes one report to the terminal or a file, or one file per format into the output directory.</summary>
-        /// <param name="site">The run to write.</param>
-        /// <param name="options">The parsed arguments.</param>
-        /// <param name="output">Where a report without a file goes.</param>
-        private static void WriteReports(A11ySiteResult site, CliOptions options, TextWriter output)
+        /// <summary>Names the gate mode in the summary.</summary>
+        /// <param name="failOn">The mode.</param>
+        /// <returns>The name, for example <c>new</c>.</returns>
+        private static string FailOnName(FailOn failOn)
         {
-            if (options.outDirPath != null)
+            switch (failOn)
             {
-                Directory.CreateDirectory(options.outDirPath);
-                IReadOnlyList<ReportFormat> formats = options.Formats;
-                for (int i = 0; i < formats.Count; i++)
-                {
-                    string path = Path.Combine(options.outDirPath, ReportFileName(formats[i]));
-                    File.WriteAllText(path, WriteReport(site, formats[i]));
-                }
-
-                return;
-            }
-
-            string report = WriteReport(site, options.Formats[0]);
-            if (options.outputPath == null)
-            {
-                output.Write(report);
-                if (!report.EndsWith("\n", StringComparison.Ordinal))
-                {
-                    output.WriteLine();
-                }
-            }
-            else
-            {
-                File.WriteAllText(options.outputPath, report);
+                case FailOn.Any:
+                    return "any";
+                case FailOn.Never:
+                    return "none";
+                default:
+                    return "new";
             }
         }
 
@@ -272,22 +254,6 @@ namespace AnointedAutomation.A11yAudit.Cli
                     return "a11y-report.sarif";
                 default:
                     return "a11y-report.txt";
-            }
-        }
-
-        /// <summary>Names the gate mode in the summary.</summary>
-        /// <param name="failOn">The mode.</param>
-        /// <returns>The name, for example <c>new</c>.</returns>
-        private static string FailOnName(FailOn failOn)
-        {
-            switch (failOn)
-            {
-                case FailOn.Any:
-                    return "any";
-                case FailOn.Never:
-                    return "none";
-                default:
-                    return "new";
             }
         }
 
@@ -324,6 +290,20 @@ namespace AnointedAutomation.A11yAudit.Cli
             return line;
         }
 
+        /// <summary>Reads the tool's own version.</summary>
+        /// <returns>The version as major.minor.build.</returns>
+        /// <exception cref="InvalidOperationException">The assembly carries no version.</exception>
+        private static string Version()
+        {
+            System.Version? version = Assembly.GetExecutingAssembly().GetName().Version;
+            if (version == null)
+            {
+                throw new InvalidOperationException("The tool assembly carries no version, so --version cannot answer.");
+            }
+
+            return version.Major + "." + version.Minor + "." + version.Build;
+        }
+
         /// <summary>Writes the report in the format the call asked for.</summary>
         /// <param name="site">The run to write.</param>
         /// <param name="format">The format.</param>
@@ -345,6 +325,40 @@ namespace AnointedAutomation.A11yAudit.Cli
             }
         }
 
+        /// <summary>Writes one report to the terminal or a file, or one file per format into the output directory.</summary>
+        /// <param name="site">The run to write.</param>
+        /// <param name="options">The parsed arguments.</param>
+        /// <param name="output">Where a report without a file goes.</param>
+        private static void WriteReports(A11ySiteResult site, CliOptions options, TextWriter output)
+        {
+            if (options.outDirPath != null)
+            {
+                Directory.CreateDirectory(options.outDirPath);
+                IReadOnlyList<ReportFormat> formats = options.Formats;
+                for (int i = 0; i < formats.Count; i++)
+                {
+                    string path = Path.Combine(options.outDirPath, ReportFileName(formats[i]));
+                    File.WriteAllText(path, WriteReport(site, formats[i]));
+                }
+
+                return;
+            }
+
+            string report = WriteReport(site, options.Formats[0]);
+            if (options.outputPath == null)
+            {
+                output.Write(report);
+                if (!report.EndsWith("\n", StringComparison.Ordinal))
+                {
+                    output.WriteLine();
+                }
+            }
+            else
+            {
+                File.WriteAllText(options.outputPath, report);
+            }
+        }
+
         /// <summary>Writes every rule of the kit, so a user can see what is checked.</summary>
         /// <param name="writer">Where the list goes.</param>
         private static void WriteRules(TextWriter writer)
@@ -359,20 +373,6 @@ namespace AnointedAutomation.A11yAudit.Cli
                 writer.WriteLine("    " + rule.Help);
                 writer.WriteLine("    " + rule.HelpUrl);
             }
-        }
-
-        /// <summary>Reads the tool's own version.</summary>
-        /// <returns>The version as major.minor.build.</returns>
-        /// <exception cref="InvalidOperationException">The assembly carries no version.</exception>
-        private static string Version()
-        {
-            System.Version? version = Assembly.GetExecutingAssembly().GetName().Version;
-            if (version == null)
-            {
-                throw new InvalidOperationException("The tool assembly carries no version, so --version cannot answer.");
-            }
-
-            return version.Major + "." + version.Minor + "." + version.Build;
         }
 
         /// <summary>Writes the usage text.</summary>

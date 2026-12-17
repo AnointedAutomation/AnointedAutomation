@@ -17,26 +17,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests
     /// </summary>
     public class LlmsFilesTests
     {
-        private static string RepoRoot()
-        {
-            DirectoryInfo? dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "llms.json")))
-            {
-                dir = dir.Parent;
-            }
-            if (dir == null)
-            {
-                throw new InvalidOperationException("llms.json not found above " + AppContext.BaseDirectory + ".");
-            }
-            return dir.FullName;
-        }
-
-        private static string RequireString(JsonElement element, string property)
-        {
-            string? value = element.GetProperty(property).GetString();
-            Assert.False(string.IsNullOrWhiteSpace(value), "llms.json package has no " + property + ".");
-            return value;
-        }
 
         /// <summary>
         /// Proves llms.json is valid JSON with a non-empty packages array and a fileHeader, so an AI client can parse
@@ -121,6 +101,26 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                         "llms.txt has no entry for " + id + " at version " + version + ".");
                 }
             }
+        }
+        private static string RepoRoot()
+        {
+            DirectoryInfo? dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "llms.json")))
+            {
+                dir = dir.Parent;
+            }
+            if (dir == null)
+            {
+                throw new InvalidOperationException("llms.json not found above " + AppContext.BaseDirectory + ".");
+            }
+            return dir.FullName;
+        }
+
+        private static string RequireString(JsonElement element, string property)
+        {
+            string? value = element.GetProperty(property).GetString();
+            Assert.False(string.IsNullOrWhiteSpace(value), "llms.json package has no " + property + ".");
+            return value;
         }
     }
 }

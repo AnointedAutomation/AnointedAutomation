@@ -263,11 +263,6 @@ namespace AnointedAutomation.SEO.Llms
     {
         private static readonly Regex Whitespace = new Regex("\\s+", RegexOptions.CultureInvariant);
 
-        internal static string Inline(string value)
-        {
-            return Whitespace.Replace(value, " ").Trim();
-        }
-
         internal static string Block(string value)
         {
             string[] lines = value.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
@@ -281,6 +276,11 @@ namespace AnointedAutomation.SEO.Llms
                 builder.Append(lines[i].TrimEnd());
             }
             return builder.ToString().Trim();
+        }
+
+        internal static string Escape(string value)
+        {
+            return value.Replace("\\", "\\\\").Replace("[", "\\[").Replace("]", "\\]");
         }
 
         internal static string Indent(string value)
@@ -298,34 +298,9 @@ namespace AnointedAutomation.SEO.Llms
             return builder.ToString();
         }
 
-        internal static string Escape(string value)
+        internal static string Inline(string value)
         {
-            return value.Replace("\\", "\\\\").Replace("[", "\\[").Replace("]", "\\]");
-        }
-
-        internal static string Url(string value)
-        {
-            for (int i = 0; i < value.Length; i++)
-            {
-                char c = value[i];
-                if (char.IsWhiteSpace(c) || c == '(' || c == ')')
-                {
-                    return "<" + value + ">";
-                }
-            }
-            return value;
-        }
-
-        internal static string Line(LlmsLink link)
-        {
-            StringBuilder builder = new StringBuilder(64);
-            builder.Append("- [").Append(Escape(Inline(link.Name))).Append("](").Append(Url(link.Url)).Append(')');
-            if (link.Description != null)
-            {
-                builder.Append(": ").Append(Inline(link.Description));
-            }
-            builder.Append('\n');
-            return builder.ToString();
+            return Whitespace.Replace(value, " ").Trim();
         }
 
         internal static string Json(string value)
@@ -364,6 +339,31 @@ namespace AnointedAutomation.SEO.Llms
                 }
             }
             return builder.ToString();
+        }
+
+        internal static string Line(LlmsLink link)
+        {
+            StringBuilder builder = new StringBuilder(64);
+            builder.Append("- [").Append(Escape(Inline(link.Name))).Append("](").Append(Url(link.Url)).Append(')');
+            if (link.Description != null)
+            {
+                builder.Append(": ").Append(Inline(link.Description));
+            }
+            builder.Append('\n');
+            return builder.ToString();
+        }
+
+        internal static string Url(string value)
+        {
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (char.IsWhiteSpace(c) || c == '(' || c == ')')
+                {
+                    return "<" + value + ">";
+                }
+            }
+            return value;
         }
     }
 }

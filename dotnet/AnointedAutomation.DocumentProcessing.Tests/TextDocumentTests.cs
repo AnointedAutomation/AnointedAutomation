@@ -11,21 +11,20 @@ namespace AnointedAutomation.DocumentProcessing.Tests
     /// </summary>
     public class TextDocumentTests
     {
+
         /// <summary>
-        /// Proves that parsing a simple text produces numbered lines in order.
+        /// Proves that blank lines are included in Lines and split the content into sections.
         /// </summary>
         [Fact]
-        public void Parse_SimpleText_NumbersLines()
+        public void Parse_BlankLines_SplitSections()
         {
-            TextDocument doc = TextDocument.Parse("Line 1\nLine 2\nLine 3");
+            TextDocument doc = TextDocument.Parse("Line 1\n\nLine 3");
 
             Assert.Equal(3, doc.Lines.Count);
-            Assert.Equal(1, doc.Lines[0].LineNumber);
-            Assert.Equal("Line 1", doc.Lines[0].Text);
-            Assert.Equal(2, doc.Lines[1].LineNumber);
-            Assert.Equal("Line 2", doc.Lines[1].Text);
-            Assert.Equal(3, doc.Lines[2].LineNumber);
-            Assert.Equal("Line 3", doc.Lines[2].Text);
+            Assert.Equal("", doc.Lines[1].Text);
+            Assert.Equal(2, doc.Sections.Count);
+            Assert.Single(doc.Sections[0].Lines);
+            Assert.Single(doc.Sections[1].Lines);
         }
 
         /// <summary>
@@ -76,48 +75,15 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         }
 
         /// <summary>
-        /// Proves that mixed line endings are all handled.
+        /// Proves that an empty string produces no lines and no sections.
         /// </summary>
         [Fact]
-        public void Parse_MixedEndings_AllHandled()
+        public void Parse_Empty_NoLinesNoSections()
         {
-            TextDocument doc = TextDocument.Parse("Line 1\nLine 2\r\nLine 3\rLine 4");
+            TextDocument doc = TextDocument.Parse("");
 
-            Assert.Equal(4, doc.Lines.Count);
-            Assert.Equal("Line 1", doc.Lines[0].Text);
-            Assert.Equal("Line 2", doc.Lines[1].Text);
-            Assert.Equal("Line 3", doc.Lines[2].Text);
-            Assert.Equal("Line 4", doc.Lines[3].Text);
-        }
-
-        /// <summary>
-        /// Proves that blank lines are included in Lines and split the content into sections.
-        /// </summary>
-        [Fact]
-        public void Parse_BlankLines_SplitSections()
-        {
-            TextDocument doc = TextDocument.Parse("Line 1\n\nLine 3");
-
-            Assert.Equal(3, doc.Lines.Count);
-            Assert.Equal("", doc.Lines[1].Text);
-            Assert.Equal(2, doc.Sections.Count);
-            Assert.Single(doc.Sections[0].Lines);
-            Assert.Single(doc.Sections[1].Lines);
-        }
-
-        /// <summary>
-        /// Proves that whitespace-only lines are blank and create no section.
-        /// </summary>
-        [Fact]
-        public void Parse_WhitespaceOnlyLines_AreBlank()
-        {
-            TextDocument doc = TextDocument.Parse("Line 1\n   \nLine 3");
-
-            Assert.Equal(3, doc.Lines.Count);
-            Assert.Equal("   ", doc.Lines[1].Text);
-            Assert.Equal(2, doc.Sections.Count);
-            Assert.Single(doc.Sections[0].Lines);
-            Assert.Single(doc.Sections[1].Lines);
+            Assert.Empty(doc.Lines);
+            Assert.Empty(doc.Sections);
         }
 
         /// <summary>
@@ -134,18 +100,18 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         }
 
         /// <summary>
-        /// Proves that trailing blank lines create no section.
+        /// Proves that mixed line endings are all handled.
         /// </summary>
         [Fact]
-        public void Parse_TrailingBlanks_NoSection()
+        public void Parse_MixedEndings_AllHandled()
         {
-            TextDocument doc = TextDocument.Parse("Line 1\nLine 2\n\n");
+            TextDocument doc = TextDocument.Parse("Line 1\nLine 2\r\nLine 3\rLine 4");
 
-            Assert.Equal(3, doc.Lines.Count);
-            Assert.Equal(3, doc.Lines[2].LineNumber);
-            Assert.Equal("", doc.Lines[2].Text);
-            Assert.Single(doc.Sections);
-            Assert.Equal(2, doc.Sections[0].Lines.Count);
+            Assert.Equal(4, doc.Lines.Count);
+            Assert.Equal("Line 1", doc.Lines[0].Text);
+            Assert.Equal("Line 2", doc.Lines[1].Text);
+            Assert.Equal("Line 3", doc.Lines[2].Text);
+            Assert.Equal("Line 4", doc.Lines[3].Text);
         }
 
         /// <summary>
@@ -163,39 +129,14 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         }
 
         /// <summary>
-        /// Proves that an empty string produces no lines and no sections.
+        /// Proves that null encoding throws ArgumentNullException.
         /// </summary>
         [Fact]
-        public void Parse_Empty_NoLinesNoSections()
+        public void Parse_NullEncoding_Throws()
         {
-            TextDocument doc = TextDocument.Parse("");
-
-            Assert.Empty(doc.Lines);
-            Assert.Empty(doc.Sections);
-        }
-
-        /// <summary>
-        /// Proves that null input throws ArgumentNullException.
-        /// </summary>
-        [Fact]
-        public void Parse_Null_Throws()
-        {
-            Assert.Throws<ArgumentNullException>(() => TextDocument.Parse((string)null!));
-        }
-
-        /// <summary>
-        /// Proves that Stream overload reads to end and produces the same result.
-        /// </summary>
-        [Fact]
-        public void Parse_Stream_SameResult()
-        {
-            using (System.IO.MemoryStream stream = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes("Line 1\nLine 2")))
+            using (System.IO.MemoryStream stream = new System.IO.MemoryStream())
             {
-                TextDocument doc = TextDocument.Parse(stream, System.Text.Encoding.UTF8);
-
-                Assert.Equal(2, doc.Lines.Count);
-                Assert.Equal("Line 1", doc.Lines[0].Text);
-                Assert.Equal("Line 2", doc.Lines[1].Text);
+                Assert.Throws<ArgumentNullException>(() => TextDocument.Parse(stream, null!));
             }
         }
 
@@ -209,15 +150,12 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         }
 
         /// <summary>
-        /// Proves that null encoding throws ArgumentNullException.
+        /// Proves that null input throws ArgumentNullException.
         /// </summary>
         [Fact]
-        public void Parse_NullEncoding_Throws()
+        public void Parse_Null_Throws()
         {
-            using (System.IO.MemoryStream stream = new System.IO.MemoryStream())
-            {
-                Assert.Throws<ArgumentNullException>(() => TextDocument.Parse(stream, null!));
-            }
+            Assert.Throws<ArgumentNullException>(() => TextDocument.Parse((string)null!));
         }
 
         /// <summary>
@@ -237,6 +175,67 @@ namespace AnointedAutomation.DocumentProcessing.Tests
             Assert.Equal(4, doc.Sections[1].Lines[0].LineNumber);
             Assert.Equal(5, doc.Sections[1].Lines[1].LineNumber);
         }
+        /// <summary>
+        /// Proves that parsing a simple text produces numbered lines in order.
+        /// </summary>
+        [Fact]
+        public void Parse_SimpleText_NumbersLines()
+        {
+            TextDocument doc = TextDocument.Parse("Line 1\nLine 2\nLine 3");
+
+            Assert.Equal(3, doc.Lines.Count);
+            Assert.Equal(1, doc.Lines[0].LineNumber);
+            Assert.Equal("Line 1", doc.Lines[0].Text);
+            Assert.Equal(2, doc.Lines[1].LineNumber);
+            Assert.Equal("Line 2", doc.Lines[1].Text);
+            Assert.Equal(3, doc.Lines[2].LineNumber);
+            Assert.Equal("Line 3", doc.Lines[2].Text);
+        }
+
+        /// <summary>
+        /// Proves that the Stream overload does not dispose the stream; the caller owns it.
+        /// </summary>
+        [Fact]
+        public void Parse_Stream_DoesNotDispose()
+        {
+            System.IO.MemoryStream stream = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes("Line 1\nLine 2"));
+            TextDocument doc = TextDocument.Parse(stream, System.Text.Encoding.UTF8);
+
+            Assert.True(stream.CanRead);
+            Assert.Equal(2, doc.Lines.Count);
+            stream.Dispose();
+        }
+
+        /// <summary>
+        /// Proves that Stream overload reads to end and produces the same result.
+        /// </summary>
+        [Fact]
+        public void Parse_Stream_SameResult()
+        {
+            using (System.IO.MemoryStream stream = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes("Line 1\nLine 2")))
+            {
+                TextDocument doc = TextDocument.Parse(stream, System.Text.Encoding.UTF8);
+
+                Assert.Equal(2, doc.Lines.Count);
+                Assert.Equal("Line 1", doc.Lines[0].Text);
+                Assert.Equal("Line 2", doc.Lines[1].Text);
+            }
+        }
+
+        /// <summary>
+        /// Proves that trailing blank lines create no section.
+        /// </summary>
+        [Fact]
+        public void Parse_TrailingBlanks_NoSection()
+        {
+            TextDocument doc = TextDocument.Parse("Line 1\nLine 2\n\n");
+
+            Assert.Equal(3, doc.Lines.Count);
+            Assert.Equal(3, doc.Lines[2].LineNumber);
+            Assert.Equal("", doc.Lines[2].Text);
+            Assert.Single(doc.Sections);
+            Assert.Equal(2, doc.Sections[0].Lines.Count);
+        }
 
         /// <summary>
         /// Proves that Unicode text (Hebrew and emoji) is preserved correctly.
@@ -254,17 +253,18 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         }
 
         /// <summary>
-        /// Proves that the Stream overload does not dispose the stream; the caller owns it.
+        /// Proves that whitespace-only lines are blank and create no section.
         /// </summary>
         [Fact]
-        public void Parse_Stream_DoesNotDispose()
+        public void Parse_WhitespaceOnlyLines_AreBlank()
         {
-            System.IO.MemoryStream stream = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes("Line 1\nLine 2"));
-            TextDocument doc = TextDocument.Parse(stream, System.Text.Encoding.UTF8);
+            TextDocument doc = TextDocument.Parse("Line 1\n   \nLine 3");
 
-            Assert.True(stream.CanRead);
-            Assert.Equal(2, doc.Lines.Count);
-            stream.Dispose();
+            Assert.Equal(3, doc.Lines.Count);
+            Assert.Equal("   ", doc.Lines[1].Text);
+            Assert.Equal(2, doc.Sections.Count);
+            Assert.Single(doc.Sections[0].Lines);
+            Assert.Single(doc.Sections[1].Lines);
         }
     }
 }

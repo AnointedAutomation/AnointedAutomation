@@ -22,6 +22,18 @@ namespace AnointedAutomation.Concepts.Anthropic
         {
         }
 
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            HttpResponseMessage response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            RetryAfterSlot? slot = Current.Value;
+            if (slot != null)
+            {
+                slot.Delay = Read(response.Headers.RetryAfter, DateTimeOffset.UtcNow);
+            }
+
+            return response;
+        }
+
         internal static TimeSpan? Read(RetryConditionHeaderValue? header, DateTimeOffset now)
         {
             if (header == null)
@@ -41,18 +53,6 @@ namespace AnointedAutomation.Concepts.Anthropic
             }
 
             return null;
-        }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            HttpResponseMessage response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            RetryAfterSlot? slot = Current.Value;
-            if (slot != null)
-            {
-                slot.Delay = Read(response.Headers.RetryAfter, DateTimeOffset.UtcNow);
-            }
-
-            return response;
         }
     }
 

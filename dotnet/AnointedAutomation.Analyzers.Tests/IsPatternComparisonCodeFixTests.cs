@@ -22,25 +22,27 @@ namespace AnointedAutomation.Analyzers.Tests
     /// </summary>
     public class IsPatternComparisonCodeFixTests
     {
+
         /// <summary>
-        /// Proves <c>is null</c> becomes <c>== null</c>.
+        /// Proves the fix parenthesizes the comparison where its new precedence needs it: the pattern in
+        /// <c>flag == value is null</c> is the right operand of <c>==</c>, so the rewrite keeps that grouping.
         /// </summary>
         [Fact]
-        public async Task IsNull_FixesToEqualsNull()
+        public async Task BeforeEqualsChain_Parenthesizes()
         {
             string source = @"class C
 {
-    bool M(object value)
+    bool M(object value, bool flag)
     {
-        return value {|AA0003:is|} null;
+        return flag == value {|AA0003:is|} null;
     }
 }";
 
             string fixedSource = @"class C
 {
-    bool M(object value)
+    bool M(object value, bool flag)
     {
-        return value == null;
+        return flag == (value == null);
     }
 }";
 
@@ -48,50 +50,58 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves <c>is not null</c> becomes <c>!= null</c>.
+        /// Proves the batch fixer rewrites all four single-constant patterns in one pass (the harness applies the
+        /// FixAll provider and compares it with the expected source).
         /// </summary>
         [Fact]
-        public async Task IsNotNull_FixesToNotEqualsNull()
+        public async Task FixAll_FourPatterns_AllFixed()
         {
             string source = @"class C
 {
-    bool M(object value)
+    bool M(object value, int number)
     {
-        return value {|AA0003:is|} not null;
+        bool a = value {|AA0003:is|} null;
+        bool b = value {|AA0003:is|} not null;
+        bool c = number {|AA0003:is|} 5;
+        bool d = number {|AA0003:is|} not 7;
+        return a || b || c || d;
     }
 }";
 
             string fixedSource = @"class C
 {
-    bool M(object value)
+    bool M(object value, int number)
     {
-        return value != null;
+        bool a = value == null;
+        bool b = value != null;
+        bool c = number == 5;
+        bool d = number != 7;
+        return a || b || c || d;
     }
 }";
 
-            await AnalyzerTest.VerifyCodeFixAsync<IsPatternComparisonAnalyzer, CodeFix>(source, fixedSource);
+            await AnalyzerTest.VerifyFixAllAsync<IsPatternComparisonAnalyzer, CodeFix>(source, fixedSource);
         }
 
         /// <summary>
-        /// Proves a nullable value type keeps working: <c>int?</c> compares to <c>null</c> with <c>==</c>, and the
-        /// nullable operator is the same check the pattern performs.
+        /// Proves the rewrite composes inside an <c>&amp;&amp;</c> chain without new parentheses.
         /// </summary>
         [Fact]
-        public async Task NullableInt_IsNull_Fixes()
+        public async Task InsideAndChain_Fixes()
         {
             string source = @"class C
 {
-    bool M(int? value)
+    bool M(object value, int number)
     {
-        return value {|AA0003:is|} null;
+        return value {|AA0003:is|} null && number {|AA0003:is|} 1;
     }
 }";
 
             string fixedSource = @"class C
 {
-    bool M(int? value)
+    bool M(object value, int number)
     {
-        return value == null;
+        return value == null && number == 1;
     }
 }";
 
@@ -149,24 +159,48 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves the rewrite composes inside an <c>&amp;&amp;</c> chain without new parentheses.
+        /// Proves <c>is not null</c> becomes <c>!= null</c>.
         /// </summary>
         [Fact]
-        public async Task InsideAndChain_Fixes()
+        public async Task IsNotNull_FixesToNotEqualsNull()
         {
             string source = @"class C
 {
-    bool M(object value, int number)
+    bool M(object value)
     {
-        return value {|AA0003:is|} null && number {|AA0003:is|} 1;
+        return value {|AA0003:is|} not null;
     }
 }";
 
             string fixedSource = @"class C
 {
-    bool M(object value, int number)
+    bool M(object value)
     {
-        return value == null && number == 1;
+        return value != null;
+    }
+}";
+
+            await AnalyzerTest.VerifyCodeFixAsync<IsPatternComparisonAnalyzer, CodeFix>(source, fixedSource);
+        }
+        /// <summary>
+        /// Proves <c>is null</c> becomes <c>== null</c>.
+        /// </summary>
+        [Fact]
+        public async Task IsNull_FixesToEqualsNull()
+        {
+            string source = @"class C
+{
+    bool M(object value)
+    {
+        return value {|AA0003:is|} null;
+    }
+}";
+
+            string fixedSource = @"class C
+{
+    bool M(object value)
+    {
+        return value == null;
     }
 }";
 
@@ -174,29 +208,46 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves the fix parenthesizes the comparison where its new precedence needs it: the pattern in
-        /// <c>flag == value is null</c> is the right operand of <c>==</c>, so the rewrite keeps that grouping.
+        /// Proves a nullable value type keeps working: <c>int?</c> compares to <c>null</c> with <c>==</c>, and the
+        /// nullable operator is the same check the pattern performs.
         /// </summary>
         [Fact]
-        public async Task BeforeEqualsChain_Parenthesizes()
+        public async Task NullableInt_IsNull_Fixes()
         {
             string source = @"class C
 {
-    bool M(object value, bool flag)
+    bool M(int? value)
     {
-        return flag == value {|AA0003:is|} null;
+        return value {|AA0003:is|} null;
     }
 }";
 
             string fixedSource = @"class C
 {
-    bool M(object value, bool flag)
+    bool M(int? value)
     {
-        return flag == (value == null);
+        return value == null;
     }
 }";
 
             await AnalyzerTest.VerifyCodeFixAsync<IsPatternComparisonAnalyzer, CodeFix>(source, fixedSource);
+        }
+
+        /// <summary>
+        /// Proves a combined <c>or</c> pattern gets no fix: there is no single comparison to write.
+        /// </summary>
+        [Fact]
+        public async Task OrPattern_NoFixOffered()
+        {
+            string source = @"class C
+{
+    bool M(int value)
+    {
+        return value is 1 or 2;
+    }
+}";
+
+            await AssertNoFixOfferedAsync(source);
         }
 
         /// <summary>
@@ -261,57 +312,6 @@ class C
 }";
 
             await AssertNoFixOfferedAsync(source);
-        }
-
-        /// <summary>
-        /// Proves a combined <c>or</c> pattern gets no fix: there is no single comparison to write.
-        /// </summary>
-        [Fact]
-        public async Task OrPattern_NoFixOffered()
-        {
-            string source = @"class C
-{
-    bool M(int value)
-    {
-        return value is 1 or 2;
-    }
-}";
-
-            await AssertNoFixOfferedAsync(source);
-        }
-
-        /// <summary>
-        /// Proves the batch fixer rewrites all four single-constant patterns in one pass (the harness applies the
-        /// FixAll provider and compares it with the expected source).
-        /// </summary>
-        [Fact]
-        public async Task FixAll_FourPatterns_AllFixed()
-        {
-            string source = @"class C
-{
-    bool M(object value, int number)
-    {
-        bool a = value {|AA0003:is|} null;
-        bool b = value {|AA0003:is|} not null;
-        bool c = number {|AA0003:is|} 5;
-        bool d = number {|AA0003:is|} not 7;
-        return a || b || c || d;
-    }
-}";
-
-            string fixedSource = @"class C
-{
-    bool M(object value, int number)
-    {
-        bool a = value == null;
-        bool b = value != null;
-        bool c = number == 5;
-        bool d = number != 7;
-        return a || b || c || d;
-    }
-}";
-
-            await AnalyzerTest.VerifyFixAllAsync<IsPatternComparisonAnalyzer, CodeFix>(source, fixedSource);
         }
 
         private static async Task AssertNoFixOfferedAsync(string source)

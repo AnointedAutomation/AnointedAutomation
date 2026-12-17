@@ -22,13 +22,13 @@ namespace AnointedAutomation.Deliverability.Spf
     /// </summary>
     public static class SpfChecker
     {
-        private const string SpfVersion = "v=spf1";
         private const int MaxLookups = 10;
-        private const int MaxVoidLookups = 2;
-        private const int MaxTraversalLookups = 50;
         private const int MaxMxHosts = 10;
         private const int MaxRanges = 500;
         private const int MaxRecordBytes = 450;
+        private const int MaxTraversalLookups = 50;
+        private const int MaxVoidLookups = 2;
+        private const string SpfVersion = "v=spf1";
 
         /// <summary>Checks the SPF record of a domain.</summary>
         /// <param name="domain">The domain, for example <c>example.com</c>.</param>
@@ -94,34 +94,19 @@ namespace AnointedAutomation.Deliverability.Spf
             return new SpfResult(domain, null, 0, 0, Array.Empty<string>(), Array.Empty<string>(), one.Findings);
         }
 
-        /// <summary>Keeps the TXT records that are SPF records, trimmed, in answer order.</summary>
-        /// <param name="records">The TXT records of one name.</param>
-        /// <returns>The SPF records.</returns>
-        private static List<string> SelectRecords(IReadOnlyList<string> records)
+        /// <summary>Builds the finding for a DNS answer that stops a branch of the tree.</summary>
+        /// <param name="type">The record type queried.</param>
+        /// <param name="name">The name queried.</param>
+        /// <param name="status">The answer status.</param>
+        /// <returns>The warning finding.</returns>
+        private static DeliverabilityFinding DnsError(string type, string name, DnsStatus status)
         {
-            List<string> spf = new List<string>();
-            for (int i = 0; i < records.Count; i++)
-            {
-                string record = records[i].Trim();
-                if (SpfRecordParser.IsVersion(record))
-                {
-                    spf.Add(record);
-                }
-            }
-            return spf;
-        }
-
-        /// <summary>Normalizes a DNS name: trimmed, one trailing dot removed, lower case.</summary>
-        /// <param name="name">The name.</param>
-        /// <returns>The normalized name.</returns>
-        private static string NormalizeName(string name)
-        {
-            string trimmed = name.Trim();
-            if (trimmed.EndsWith(".", StringComparison.Ordinal))
-            {
-                trimmed = trimmed.Substring(0, trimmed.Length - 1);
-            }
-            return trimmed.ToLowerInvariant();
+            return Finding(
+                "spf.dns-error",
+                DeliverabilitySeverity.Warning,
+                "The DNS " + type + " query for " + name + " returned " + status + ", so that branch of the SPF tree is not followed.",
+                type + " " + name + " returned " + status,
+                "4.4");
         }
 
         /// <summary>Builds a finding whose documentation is a section of RFC 7208.</summary>
@@ -167,31 +152,46 @@ namespace AnointedAutomation.Deliverability.Spf
                 "4.5");
         }
 
-        /// <summary>Builds the finding for a DNS answer that stops a branch of the tree.</summary>
-        /// <param name="type">The record type queried.</param>
-        /// <param name="name">The name queried.</param>
-        /// <param name="status">The answer status.</param>
-        /// <returns>The warning finding.</returns>
-        private static DeliverabilityFinding DnsError(string type, string name, DnsStatus status)
+        /// <summary>Normalizes a DNS name: trimmed, one trailing dot removed, lower case.</summary>
+        /// <param name="name">The name.</param>
+        /// <returns>The normalized name.</returns>
+        private static string NormalizeName(string name)
         {
-            return Finding(
-                "spf.dns-error",
-                DeliverabilitySeverity.Warning,
-                "The DNS " + type + " query for " + name + " returned " + status + ", so that branch of the SPF tree is not followed.",
-                type + " " + name + " returned " + status,
-                "4.4");
+            string trimmed = name.Trim();
+            if (trimmed.EndsWith(".", StringComparison.Ordinal))
+            {
+                trimmed = trimmed.Substring(0, trimmed.Length - 1);
+            }
+            return trimmed.ToLowerInvariant();
+        }
+
+        /// <summary>Keeps the TXT records that are SPF records, trimmed, in answer order.</summary>
+        /// <param name="records">The TXT records of one name.</param>
+        /// <returns>The SPF records.</returns>
+        private static List<string> SelectRecords(IReadOnlyList<string> records)
+        {
+            List<string> spf = new List<string>();
+            for (int i = 0; i < records.Count; i++)
+            {
+                string record = records[i].Trim();
+                if (SpfRecordParser.IsVersion(record))
+                {
+                    spf.Add(record);
+                }
+            }
+            return spf;
         }
 
         /// <summary>Walks one tree and collects its counts, ranges and findings.</summary>
         private sealed class SpfWalker
         {
-            private readonly IDnsResolver _resolver;
             private readonly DeliverabilityReport _findings = new DeliverabilityReport();
             private readonly List<string> _lookupPath = new List<string>();
             private readonly SortedSet<string> _ranges = new SortedSet<string>(StringComparer.Ordinal);
+            private readonly IDnsResolver _resolver;
+            private bool _capped;
             private int _lookupCount;
             private int _voidCount;
-            private bool _capped;
 
             /// <summary>Creates a walker.</summary>
             /// <param name="resolver">The resolver every read goes through.</param>
@@ -434,6 +434,34 @@ namespace AnointedAutomation.Deliverability.Spf
                 }
             }
 
+            /// <summary>Adds resolved addresses as /32 or /128 ranges.</summary>
+            /// <param name="records">The addresses as text.</param>
+            /// <param name="ipv4">True for IPv4 answers.</param>
+            private void AddAddresses(IReadOnlyList<string> records, bool ipv4)
+            {
+                for (int i = 0; i < records.Count; i++)
+                {
+                    IPAddress? address;
+                    if (!IPAddress.TryParse(records[i].Trim(), out address) || address == null)
+                    {
+                        continue;
+                    }
+                    bool isV4 = address.AddressFamily == AddressFamily.InterNetwork;
+                    if (isV4 != ipv4)
+                    {
+                        continue;
+                    }
+                    if (ipv4)
+                    {
+                        _ranges.Add(address.ToString() + "/32");
+                    }
+                    else
+                    {
+                        _ranges.Add(address.ToString() + "/128");
+                    }
+                }
+            }
+
             /// <summary>Reports the verdict an <c>all</c> term gives.</summary>
             /// <param name="domain">The checked domain.</param>
             /// <param name="qualifier">The qualifier of the <c>all</c> term.</param>
@@ -470,6 +498,93 @@ namespace AnointedAutomation.Deliverability.Spf
                     "The SPF record at " + domain + " ends with +all or a bare all, which authorizes every sender in the world to send as the domain.",
                     record,
                     "5.1"));
+            }
+
+            /// <summary>Adds the range an <c>ip4</c> or <c>ip6</c> term names.</summary>
+            /// <param name="term">The term.</param>
+            private void AddNetwork(SpfTerm term)
+            {
+                IPAddress? address = term.Address;
+                if (address == null)
+                {
+                    throw new InvalidOperationException("The SPF parser produced an " + term.Name + " term without an address.");
+                }
+                _ranges.Add(address.ToString() + "/" + term.PrefixLength.ToString(CultureInfo.InvariantCulture));
+            }
+
+            /// <summary>Tells whether the path already holds a domain.</summary>
+            /// <param name="path">The normalized domains on the current path.</param>
+            /// <param name="domain">The normalized domain.</param>
+            /// <returns>True when the domain is already on the path.</returns>
+            private static bool ContainsDomain(IReadOnlyList<string> path, string domain)
+            {
+                for (int i = 0; i < path.Count; i++)
+                {
+                    if (string.Equals(path[i], domain, StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /// <summary>Renders the path a loop closes.</summary>
+            /// <param name="path">The normalized domains on the current path.</param>
+            /// <param name="domain">The domain that closes the loop.</param>
+            /// <returns>The path as <c>a -&gt; b -&gt; a</c>.</returns>
+            private static string DescribePath(IReadOnlyList<string> path, string domain)
+            {
+                return string.Join(" -> ", path) + " -> " + domain;
+            }
+
+            /// <summary>Takes the domain a term names, or the record's own domain when it names none.</summary>
+            /// <param name="term">The term.</param>
+            /// <param name="domain">The domain that publishes the record.</param>
+            /// <returns>The target domain.</returns>
+            private static string EffectiveDomain(SpfTerm term, string domain)
+            {
+                string? target = term.Domain;
+                if (target == null)
+                {
+                    return domain;
+                }
+                return target;
+            }
+
+            /// <summary>Reads the addresses an <c>a</c> mechanism selects, and counts a void lookup when none exists.</summary>
+            /// <param name="target">The normalized target domain.</param>
+            /// <param name="ct">Cancels the DNS reads.</param>
+            /// <returns>A task that ends when the answers are read.</returns>
+            private async Task FollowAddressAsync(string target, CancellationToken ct)
+            {
+                DnsResult v4 = await _resolver.QueryAAsync(target, ct);
+                DnsResult v6 = await _resolver.QueryAaaaAsync(target, ct);
+                bool resolved = false;
+
+                if (v4.Status == DnsStatus.Ok)
+                {
+                    resolved = true;
+                    AddAddresses(v4.Records, true);
+                }
+                else if (v4.Status == DnsStatus.Timeout || v4.Status == DnsStatus.ServerFail)
+                {
+                    _findings.Add(DnsError("A", target, v4.Status));
+                }
+
+                if (v6.Status == DnsStatus.Ok)
+                {
+                    resolved = true;
+                    AddAddresses(v6.Records, false);
+                }
+                else if (v6.Status == DnsStatus.Timeout || v6.Status == DnsStatus.ServerFail)
+                {
+                    _findings.Add(DnsError("AAAA", target, v6.Status));
+                }
+
+                if (!resolved)
+                {
+                    _voidCount++;
+                }
             }
 
             /// <summary>Follows an <c>include</c> or a <c>redirect</c> to its target record.</summary>
@@ -559,42 +674,6 @@ namespace AnointedAutomation.Deliverability.Spf
                 await WalkAsync(target, records[0], next, isPolicyRecord && isRedirect, ct);
             }
 
-            /// <summary>Reads the addresses an <c>a</c> mechanism selects, and counts a void lookup when none exists.</summary>
-            /// <param name="target">The normalized target domain.</param>
-            /// <param name="ct">Cancels the DNS reads.</param>
-            /// <returns>A task that ends when the answers are read.</returns>
-            private async Task FollowAddressAsync(string target, CancellationToken ct)
-            {
-                DnsResult v4 = await _resolver.QueryAAsync(target, ct);
-                DnsResult v6 = await _resolver.QueryAaaaAsync(target, ct);
-                bool resolved = false;
-
-                if (v4.Status == DnsStatus.Ok)
-                {
-                    resolved = true;
-                    AddAddresses(v4.Records, true);
-                }
-                else if (v4.Status == DnsStatus.Timeout || v4.Status == DnsStatus.ServerFail)
-                {
-                    _findings.Add(DnsError("A", target, v4.Status));
-                }
-
-                if (v6.Status == DnsStatus.Ok)
-                {
-                    resolved = true;
-                    AddAddresses(v6.Records, false);
-                }
-                else if (v6.Status == DnsStatus.Timeout || v6.Status == DnsStatus.ServerFail)
-                {
-                    _findings.Add(DnsError("AAAA", target, v6.Status));
-                }
-
-                if (!resolved)
-                {
-                    _voidCount++;
-                }
-            }
-
             /// <summary>Reads an <c>exists</c> name, and counts a void lookup when it does not exist.</summary>
             /// <param name="target">The normalized target name.</param>
             /// <param name="ct">Cancels the DNS read.</param>
@@ -670,44 +749,32 @@ namespace AnointedAutomation.Deliverability.Spf
                 }
             }
 
-            /// <summary>Adds the range an <c>ip4</c> or <c>ip6</c> term names.</summary>
-            /// <param name="term">The term.</param>
-            private void AddNetwork(SpfTerm term)
+            /// <summary>Takes the host out of an MX record such as <c>10 mail.example.com</c>.</summary>
+            /// <param name="record">The MX record.</param>
+            /// <returns>The host, or the whole record when it has no preference.</returns>
+            private static string HostOf(string record)
             {
-                IPAddress? address = term.Address;
-                if (address == null)
+                string trimmed = record.Trim();
+                int space = trimmed.IndexOf(' ');
+                if (space < 0)
                 {
-                    throw new InvalidOperationException("The SPF parser produced an " + term.Name + " term without an address.");
+                    return trimmed;
                 }
-                _ranges.Add(address.ToString() + "/" + term.PrefixLength.ToString(CultureInfo.InvariantCulture));
+                return trimmed.Substring(space + 1).Trim();
             }
 
-            /// <summary>Adds resolved addresses as /32 or /128 ranges.</summary>
-            /// <param name="records">The addresses as text.</param>
-            /// <param name="ipv4">True for IPv4 answers.</param>
-            private void AddAddresses(IReadOnlyList<string> records, bool ipv4)
+            /// <summary>Takes the domain an <c>include</c> or <c>exists</c> term must name.</summary>
+            /// <param name="term">The term.</param>
+            /// <returns>The target domain.</returns>
+            /// <exception cref="InvalidOperationException">The parser produced a term without a domain.</exception>
+            private static string RequiredDomain(SpfTerm term)
             {
-                for (int i = 0; i < records.Count; i++)
+                string? domain = term.Domain;
+                if (domain == null)
                 {
-                    IPAddress? address;
-                    if (!IPAddress.TryParse(records[i].Trim(), out address) || address == null)
-                    {
-                        continue;
-                    }
-                    bool isV4 = address.AddressFamily == AddressFamily.InterNetwork;
-                    if (isV4 != ipv4)
-                    {
-                        continue;
-                    }
-                    if (ipv4)
-                    {
-                        _ranges.Add(address.ToString() + "/32");
-                    }
-                    else
-                    {
-                        _ranges.Add(address.ToString() + "/128");
-                    }
+                    throw new InvalidOperationException("The SPF parser produced an " + term.Name + " term without a domain.");
                 }
+                return domain;
             }
 
             /// <summary>Counts one lookup, or stops the walk when the traversal cap is reached.</summary>
@@ -725,59 +792,6 @@ namespace AnointedAutomation.Deliverability.Spf
                 return true;
             }
 
-            /// <summary>Takes the domain a term names, or the record's own domain when it names none.</summary>
-            /// <param name="term">The term.</param>
-            /// <param name="domain">The domain that publishes the record.</param>
-            /// <returns>The target domain.</returns>
-            private static string EffectiveDomain(SpfTerm term, string domain)
-            {
-                string? target = term.Domain;
-                if (target == null)
-                {
-                    return domain;
-                }
-                return target;
-            }
-
-            /// <summary>Takes the domain an <c>include</c> or <c>exists</c> term must name.</summary>
-            /// <param name="term">The term.</param>
-            /// <returns>The target domain.</returns>
-            /// <exception cref="InvalidOperationException">The parser produced a term without a domain.</exception>
-            private static string RequiredDomain(SpfTerm term)
-            {
-                string? domain = term.Domain;
-                if (domain == null)
-                {
-                    throw new InvalidOperationException("The SPF parser produced an " + term.Name + " term without a domain.");
-                }
-                return domain;
-            }
-
-            /// <summary>Tells whether the path already holds a domain.</summary>
-            /// <param name="path">The normalized domains on the current path.</param>
-            /// <param name="domain">The normalized domain.</param>
-            /// <returns>True when the domain is already on the path.</returns>
-            private static bool ContainsDomain(IReadOnlyList<string> path, string domain)
-            {
-                for (int i = 0; i < path.Count; i++)
-                {
-                    if (string.Equals(path[i], domain, StringComparison.Ordinal))
-                    {
-                        return true;
-                    }
-                }
-                return false;
-            }
-
-            /// <summary>Renders the path a loop closes.</summary>
-            /// <param name="path">The normalized domains on the current path.</param>
-            /// <param name="domain">The domain that closes the loop.</param>
-            /// <returns>The path as <c>a -&gt; b -&gt; a</c>.</returns>
-            private static string DescribePath(IReadOnlyList<string> path, string domain)
-            {
-                return string.Join(" -> ", path) + " -> " + domain;
-            }
-
             /// <summary>The term name, for a message.</summary>
             /// <param name="isRedirect">True for a redirect.</param>
             /// <returns><c>redirect</c> or <c>include</c>.</returns>
@@ -788,20 +802,6 @@ namespace AnointedAutomation.Deliverability.Spf
                     return "redirect";
                 }
                 return "include";
-            }
-
-            /// <summary>Takes the host out of an MX record such as <c>10 mail.example.com</c>.</summary>
-            /// <param name="record">The MX record.</param>
-            /// <returns>The host, or the whole record when it has no preference.</returns>
-            private static string HostOf(string record)
-            {
-                string trimmed = record.Trim();
-                int space = trimmed.IndexOf(' ');
-                if (space < 0)
-                {
-                    return trimmed;
-                }
-                return trimmed.Substring(space + 1).Trim();
             }
         }
     }

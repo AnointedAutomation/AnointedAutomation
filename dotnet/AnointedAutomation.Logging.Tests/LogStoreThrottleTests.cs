@@ -17,78 +17,6 @@ namespace AnointedAutomation.Logging.Tests
     {
         private DateTime _now = new DateTime(2026, 11, 12, 0, 0, 0, DateTimeKind.Utc);
 
-        private LogStoreThrottle NewThrottle() => new LogStoreThrottle(TimeSpan.FromMinutes(10), () => _now);
-
-        [Fact]
-        public void IdenticalText_PassesFiveTimesPerWindow_ThenSummarizesWhenWindowEnds()
-        {
-            LogStoreThrottle throttle = NewThrottle();
-            int passed = 0;
-            for (int i = 0; i < 8; i++)
-            {
-                if (throttle.TryPass("Cat", MessageType.Warning, null, "same text"))
-                {
-                    passed++;
-                }
-            }
-
-            Assert.Equal(LogStoreThrottle.MaxIdenticalPerWindow, passed);
-            Assert.Empty(throttle.TakeSummaries(force: false));
-
-            _now = _now.AddMinutes(11);
-            IReadOnlyList<LogStoreThrottleSummary> summaries = throttle.TakeSummaries(force: false);
-            LogStoreThrottleSummary summary = Assert.Single(summaries);
-            Assert.Equal(3, summary.Suppressed);
-            Assert.Equal("Cat", summary.Category);
-            Assert.Equal(MessageType.Warning, summary.Level);
-            Assert.Contains("same text", summary.Text);
-            Assert.True(throttle.TryPass("Cat", MessageType.Warning, null, "same text"));
-        }
-
-        [Fact]
-        public void Template_CapsWarningsAndErrorsSeparately()
-        {
-            LogStoreThrottle throttle = NewThrottle();
-            int warnings = 0;
-            int errors = 0;
-            for (int i = 0; i < 300; i++)
-            {
-                if (throttle.TryPass("Cat", MessageType.Warning, "order {Id}", "order " + i)) warnings++;
-                if (throttle.TryPass("Cat", MessageType.Error, "order {Id}", "order " + i)) errors++;
-            }
-
-            Assert.Equal(LogStoreThrottle.MaxWarningsPerTemplatePerWindow, warnings);
-            Assert.Equal(LogStoreThrottle.MaxErrorsPerTemplatePerWindow, errors);
-        }
-
-        [Fact]
-        public void Critical_IsNeverThrottled()
-        {
-            LogStoreThrottle throttle = NewThrottle();
-            for (int i = 0; i < 50; i++)
-            {
-                Assert.True(throttle.TryPass("Cat", MessageType.Critical, null, "same"));
-            }
-        }
-
-        [Fact]
-        public void ForcedSummaries_ReportOpenWindowsOnce_AndRolledWindowsQueueTheirSummary()
-        {
-            LogStoreThrottle throttle = NewThrottle();
-            for (int i = 0; i < 7; i++)
-            {
-                throttle.TryPass("Cat", MessageType.Error, null, "x");
-            }
-
-            Assert.Equal(2, Assert.Single(throttle.TakeSummaries(force: true)).Suppressed);
-            Assert.Empty(throttle.TakeSummaries(force: true));
-
-            throttle.TryPass("Cat", MessageType.Error, null, "x");
-            _now = _now.AddMinutes(10);
-            Assert.True(throttle.TryPass("Cat", MessageType.Error, null, "x"));
-            Assert.Equal(1, Assert.Single(throttle.TakeSummaries(force: false)).Suppressed);
-        }
-
         [Fact]
         public async Task ConcurrentPassesAndSummaries_NeverLoseACount()
         {
@@ -145,5 +73,77 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle().TryPass(nullCategory, MessageType.Warning, null, "x"));
             Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle().TryPass(nullCategory, MessageType.Critical, null, "x"));
         }
+
+        [Fact]
+        public void Critical_IsNeverThrottled()
+        {
+            LogStoreThrottle throttle = NewThrottle();
+            for (int i = 0; i < 50; i++)
+            {
+                Assert.True(throttle.TryPass("Cat", MessageType.Critical, null, "same"));
+            }
+        }
+
+        [Fact]
+        public void ForcedSummaries_ReportOpenWindowsOnce_AndRolledWindowsQueueTheirSummary()
+        {
+            LogStoreThrottle throttle = NewThrottle();
+            for (int i = 0; i < 7; i++)
+            {
+                throttle.TryPass("Cat", MessageType.Error, null, "x");
+            }
+
+            Assert.Equal(2, Assert.Single(throttle.TakeSummaries(force: true)).Suppressed);
+            Assert.Empty(throttle.TakeSummaries(force: true));
+
+            throttle.TryPass("Cat", MessageType.Error, null, "x");
+            _now = _now.AddMinutes(10);
+            Assert.True(throttle.TryPass("Cat", MessageType.Error, null, "x"));
+            Assert.Equal(1, Assert.Single(throttle.TakeSummaries(force: false)).Suppressed);
+        }
+
+        [Fact]
+        public void IdenticalText_PassesFiveTimesPerWindow_ThenSummarizesWhenWindowEnds()
+        {
+            LogStoreThrottle throttle = NewThrottle();
+            int passed = 0;
+            for (int i = 0; i < 8; i++)
+            {
+                if (throttle.TryPass("Cat", MessageType.Warning, null, "same text"))
+                {
+                    passed++;
+                }
+            }
+
+            Assert.Equal(LogStoreThrottle.MaxIdenticalPerWindow, passed);
+            Assert.Empty(throttle.TakeSummaries(force: false));
+
+            _now = _now.AddMinutes(11);
+            IReadOnlyList<LogStoreThrottleSummary> summaries = throttle.TakeSummaries(force: false);
+            LogStoreThrottleSummary summary = Assert.Single(summaries);
+            Assert.Equal(3, summary.Suppressed);
+            Assert.Equal("Cat", summary.Category);
+            Assert.Equal(MessageType.Warning, summary.Level);
+            Assert.Contains("same text", summary.Text);
+            Assert.True(throttle.TryPass("Cat", MessageType.Warning, null, "same text"));
+        }
+
+        [Fact]
+        public void Template_CapsWarningsAndErrorsSeparately()
+        {
+            LogStoreThrottle throttle = NewThrottle();
+            int warnings = 0;
+            int errors = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                if (throttle.TryPass("Cat", MessageType.Warning, "order {Id}", "order " + i)) warnings++;
+                if (throttle.TryPass("Cat", MessageType.Error, "order {Id}", "order " + i)) errors++;
+            }
+
+            Assert.Equal(LogStoreThrottle.MaxWarningsPerTemplatePerWindow, warnings);
+            Assert.Equal(LogStoreThrottle.MaxErrorsPerTemplatePerWindow, errors);
+        }
+
+        private LogStoreThrottle NewThrottle() => new LogStoreThrottle(TimeSpan.FromMinutes(10), () => _now);
     }
 }

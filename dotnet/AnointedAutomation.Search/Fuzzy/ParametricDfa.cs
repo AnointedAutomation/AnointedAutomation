@@ -14,12 +14,12 @@ namespace AnointedAutomation.Search.Fuzzy
     /// transposition) pair, then specialized to a query in <see cref="BuildDfa"/>.</summary>
     internal sealed class ParametricDfa
     {
-        private readonly int[] _distance;
-        private readonly int[] _transitionShape;
-        private readonly int[] _transitionDelta;
+        private readonly int _diameter;
         private readonly int _maxDistance;
         private readonly int _transitionStride;
-        private readonly int _diameter;
+        private readonly int[] _distance;
+        private readonly int[] _transitionDelta;
+        private readonly int[] _transitionShape;
 
         private ParametricDfa(int[] distance, int[] transitionShape, int[] transitionDelta, int maxDistance, int transitionStride, int diameter)
         {
@@ -34,64 +34,6 @@ namespace AnointedAutomation.Search.Fuzzy
         public int MaxDistance => _maxDistance;
 
         public int NumShapes => _transitionShape.Length / _transitionStride;
-
-        private readonly struct ParametricState
-        {
-            public ParametricState(int shapeId, int offset)
-            {
-                ShapeId = shapeId;
-                Offset = offset;
-            }
-
-            public int ShapeId { get; }
-            public int Offset { get; }
-            public bool IsDeadEnd => ShapeId == 0;
-        }
-
-        private ParametricState Apply(ParametricState state, int chi)
-        {
-            int index = _transitionStride * state.ShapeId + chi;
-            int dest = _transitionShape[index];
-            return new ParametricState(dest, dest == 0 ? 0 : state.Offset + _transitionDelta[index]);
-        }
-
-        private LevenshteinDistance Distance(ParametricState state, int queryLen)
-        {
-            int remaining = queryLen - state.Offset;
-            if (state.IsDeadEnd || remaining < 0 || remaining >= _diameter)
-            {
-                return LevenshteinDistance.AtLeast(_maxDistance + 1);
-            }
-            int d = _distance[_diameter * state.ShapeId + remaining];
-            return d > _maxDistance ? LevenshteinDistance.AtLeast(d) : LevenshteinDistance.Exact(d);
-        }
-
-        private bool IsPrefixSink(ParametricState state, int queryLen)
-        {
-            if (state.IsDeadEnd)
-            {
-                return true;
-            }
-            int remaining = queryLen - state.Offset;
-            if (remaining < 0 || remaining >= _diameter)
-            {
-                return false;
-            }
-            int baseIndex = _diameter * state.ShapeId;
-            int prefixDistance = _distance[baseIndex + remaining];
-            if (prefixDistance > _maxDistance)
-            {
-                return false;
-            }
-            for (int i = 0; i < remaining; i++)
-            {
-                if (_distance[baseIndex + i] < prefixDistance)
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
 
         /// <summary>The DFA accepting every string within the maximum distance of <paramref name="query"/>
         /// (or, with <paramref name="prefix"/>, every string starting with such a string).</summary>
@@ -166,19 +108,6 @@ namespace AnointedAutomation.Search.Fuzzy
             return new LevenshteinDfa(defaults.ToArray(), transitions.ToArray(), distances.ToArray(), initial);
         }
 
-        private static uint ShiftAndMask(uint[] bits, int offset, uint mask)
-        {
-            int bucket = offset / 32;
-            int align = offset - bucket * 32;
-            if (align == 0)
-            {
-                return bits[bucket] & mask;
-            }
-            uint left = bits[bucket] >> align;
-            uint right = bits[bucket + 1] << (32 - align);
-            return (left | right) & mask;
-        }
-
         /// <summary>Builds the parametric DFA by exploring every NFA multistate shape reachable from the start.</summary>
         public static ParametricDfa FromNfa(LevenshteinNfa nfa)
         {
@@ -225,6 +154,77 @@ namespace AnointedAutomation.Search.Fuzzy
                 }
             }
             return new ParametricDfa(distance, shapeIds.ToArray(), deltas.ToArray(), nfa.MaxDistance, numChi, diameter);
+        }
+
+        private ParametricState Apply(ParametricState state, int chi)
+        {
+            int index = _transitionStride * state.ShapeId + chi;
+            int dest = _transitionShape[index];
+            return new ParametricState(dest, dest == 0 ? 0 : state.Offset + _transitionDelta[index]);
+        }
+
+        private LevenshteinDistance Distance(ParametricState state, int queryLen)
+        {
+            int remaining = queryLen - state.Offset;
+            if (state.IsDeadEnd || remaining < 0 || remaining >= _diameter)
+            {
+                return LevenshteinDistance.AtLeast(_maxDistance + 1);
+            }
+            int d = _distance[_diameter * state.ShapeId + remaining];
+            return d > _maxDistance ? LevenshteinDistance.AtLeast(d) : LevenshteinDistance.Exact(d);
+        }
+
+        private bool IsPrefixSink(ParametricState state, int queryLen)
+        {
+            if (state.IsDeadEnd)
+            {
+                return true;
+            }
+            int remaining = queryLen - state.Offset;
+            if (remaining < 0 || remaining >= _diameter)
+            {
+                return false;
+            }
+            int baseIndex = _diameter * state.ShapeId;
+            int prefixDistance = _distance[baseIndex + remaining];
+            if (prefixDistance > _maxDistance)
+            {
+                return false;
+            }
+            for (int i = 0; i < remaining; i++)
+            {
+                if (_distance[baseIndex + i] < prefixDistance)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static uint ShiftAndMask(uint[] bits, int offset, uint mask)
+        {
+            int bucket = offset / 32;
+            int align = offset - bucket * 32;
+            if (align == 0)
+            {
+                return bits[bucket] & mask;
+            }
+            uint left = bits[bucket] >> align;
+            uint right = bits[bucket + 1] << (32 - align);
+            return (left | right) & mask;
+        }
+
+        private readonly struct ParametricState
+        {
+            public ParametricState(int shapeId, int offset)
+            {
+                ShapeId = shapeId;
+                Offset = offset;
+            }
+
+            public int ShapeId { get; }
+            public int Offset { get; }
+            public bool IsDeadEnd => ShapeId == 0;
         }
     }
 }

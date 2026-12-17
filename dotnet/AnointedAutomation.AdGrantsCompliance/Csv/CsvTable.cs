@@ -137,10 +137,10 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.Fields = fields;
         }
 
-        /// <summary>The 1-based line in the file.</summary>
-        internal int line { get; }
-
         /// <summary>The fields, in order.</summary>
         internal IReadOnlyList<string> Fields { get; }
+
+        /// <summary>The 1-based line in the file.</summary>
+        internal int line { get; }
     }
 }

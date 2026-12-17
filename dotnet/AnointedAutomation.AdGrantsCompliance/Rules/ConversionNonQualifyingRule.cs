@@ -15,8 +15,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
     /// </summary>
     public sealed class ConversionNonQualifyingRule : AdGrantsRule
     {
-        private readonly List<string> _terms;
         private readonly decimal _clickConversionRatioWarning;
+        private readonly List<string> _terms;
 
         /// <summary>Creates the rule.</summary>
         /// <param name="nonQualifyingTerms">The words that mark an action as non-qualifying, compared in lowercase. Not null.</param>

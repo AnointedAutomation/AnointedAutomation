@@ -69,6 +69,66 @@ namespace AnointedAutomation.Search.Analysis
             return tokens;
         }
 
+        /// <summary>Return whether both neighboring characters are digits.</summary>
+        private static bool BetweenDigits(char before, char after) => char.IsDigit(before) && char.IsDigit(after);
+
+        /// <summary>Return whether both neighboring characters are letters.</summary>
+        private static bool BetweenLetters(char before, char after) => char.IsLetter(before) && char.IsLetter(after);
+
+        /// <summary>Han, Hiragana and Katakana: Lucene emits each as its own token.</summary>
+        private static bool IsIdeographic(char c)
+        {
+            return (c >= '぀' && c <= 'ヿ')
+                || (c >= '㐀' && c <= '䶿')
+                || (c >= '一' && c <= '鿿')
+                || (c >= '豈' && c <= '﫿');
+        }
+
+        /// <summary>UAX#29 MidLetter / MidNum / MidNumLet / ExtendNumLet joins (WB6, WB7, WB11, WB12, WB13a/b).</summary>
+        private static bool IsJoiner(char before, char c, char after)
+        {
+            if (!IsWordChar(after) || IsIdeographic(after))
+            {
+                return false;
+            }
+            return JoinsNeighbors(before, c, after);
+        }
+
+        private static bool IsWordChar(char c)
+        {
+            if (char.IsLetterOrDigit(c))
+            {
+                return true;
+            }
+            UnicodeCategory cat = CharUnicodeInfo.GetUnicodeCategory(c);
+            return cat == UnicodeCategory.NonSpacingMark
+                || cat == UnicodeCategory.SpacingCombiningMark
+                || cat == UnicodeCategory.EnclosingMark
+                || cat == UnicodeCategory.LetterNumber
+                || cat == UnicodeCategory.OtherNumber;
+        }
+
+        /// <summary>Determine which punctuation joins the adjacent characters after boundary validation.</summary>
+        private static bool JoinsNeighbors(char before, char c, char after)
+        {
+            switch (c)
+            {
+                case '_':
+                    return true;
+                case '\'':
+                case '’':
+                case ':':
+                    return BetweenLetters(before, after);
+                case '.':
+                    return BetweenLetters(before, after) || BetweenDigits(before, after);
+                case ',':
+                case ';':
+                    return BetweenDigits(before, after);
+                default:
+                    return false;
+            }
+        }
+
         /// <summary>Advance from a non-ideographic word character and classify the complete token before chunking.</summary>
         private static TokenType ReadWord(string text, ref int index)
         {
@@ -94,66 +154,6 @@ namespace AnointedAutomation.Search.Analysis
                 return TokenType.Word;
             }
             return hasLetter ? TokenType.Alphanumeric : TokenType.Number;
-        }
-
-        /// <summary>UAX#29 MidLetter / MidNum / MidNumLet / ExtendNumLet joins (WB6, WB7, WB11, WB12, WB13a/b).</summary>
-        private static bool IsJoiner(char before, char c, char after)
-        {
-            if (!IsWordChar(after) || IsIdeographic(after))
-            {
-                return false;
-            }
-            return JoinsNeighbors(before, c, after);
-        }
-
-        /// <summary>Determine which punctuation joins the adjacent characters after boundary validation.</summary>
-        private static bool JoinsNeighbors(char before, char c, char after)
-        {
-            switch (c)
-            {
-                case '_':
-                    return true;
-                case '\'':
-                case '’':
-                case ':':
-                    return BetweenLetters(before, after);
-                case '.':
-                    return BetweenLetters(before, after) || BetweenDigits(before, after);
-                case ',':
-                case ';':
-                    return BetweenDigits(before, after);
-                default:
-                    return false;
-            }
-        }
-
-        /// <summary>Return whether both neighboring characters are letters.</summary>
-        private static bool BetweenLetters(char before, char after) => char.IsLetter(before) && char.IsLetter(after);
-
-        /// <summary>Return whether both neighboring characters are digits.</summary>
-        private static bool BetweenDigits(char before, char after) => char.IsDigit(before) && char.IsDigit(after);
-
-        private static bool IsWordChar(char c)
-        {
-            if (char.IsLetterOrDigit(c))
-            {
-                return true;
-            }
-            UnicodeCategory cat = CharUnicodeInfo.GetUnicodeCategory(c);
-            return cat == UnicodeCategory.NonSpacingMark
-                || cat == UnicodeCategory.SpacingCombiningMark
-                || cat == UnicodeCategory.EnclosingMark
-                || cat == UnicodeCategory.LetterNumber
-                || cat == UnicodeCategory.OtherNumber;
-        }
-
-        /// <summary>Han, Hiragana and Katakana: Lucene emits each as its own token.</summary>
-        private static bool IsIdeographic(char c)
-        {
-            return (c >= '぀' && c <= 'ヿ')
-                || (c >= '㐀' && c <= '䶿')
-                || (c >= '一' && c <= '鿿')
-                || (c >= '豈' && c <= '﫿');
         }
     }
 }

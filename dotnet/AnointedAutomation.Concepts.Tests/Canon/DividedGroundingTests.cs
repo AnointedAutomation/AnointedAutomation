@@ -16,12 +16,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     /// </summary>
     public class DividedGroundingTests
     {
-        [Fact]
-        public void ADividedHeart_IsNeitherInGodNorAnIdol()
-        {
-            Assert.False(Grounding.Divided().IsInGod);
-            Assert.Equal("a divided heart", Grounding.Divided().Name);
-        }
 
         [Fact]
         public void ADeedOnADividedHeart_DriftsPartway_BetweenGodAndIdol()
@@ -41,6 +35,12 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             Assert.True(onDivided.Coherence > onIdol.Coherence);
             Assert.True(onDivided.Disorder > onGod.Disorder);
             Assert.True(onDivided.Disorder < onIdol.Disorder);
+        }
+        [Fact]
+        public void ADividedHeart_IsNeitherInGodNorAnIdol()
+        {
+            Assert.False(Grounding.Divided().IsInGod);
+            Assert.Equal("a divided heart", Grounding.Divided().Name);
         }
     }
 }

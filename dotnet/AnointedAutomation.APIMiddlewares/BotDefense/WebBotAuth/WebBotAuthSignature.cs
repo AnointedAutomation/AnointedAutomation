@@ -89,6 +89,79 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
     /// </summary>
     public static class WebBotAuthSignatureParser
     {
+
+        /// <summary>
+        /// Builds the RFC 9421 signature base for one signature input: one line per covered component, then the
+        /// <c>@signature-params</c> line.
+        /// </summary>
+        /// <param name="request">The request that was signed.</param>
+        /// <param name="input">The parsed signature input.</param>
+        /// <returns>The UTF-8 signature base bytes.</returns>
+        /// <exception cref="FormatException">A covered component is neither a known derived component nor a request header.</exception>
+        public static byte[] BuildSignatureBase(WebBotAuthRequest request, WebBotAuthSignatureInput input)
+        {
+            if (request == null)
+            {
+                throw new ArgumentNullException(nameof(request));
+            }
+            if (input == null)
+            {
+                throw new ArgumentNullException(nameof(input));
+            }
+            Uri? target;
+            if (!Uri.TryCreate(request.TargetUri, UriKind.Absolute, out target))
+            {
+                throw new FormatException("The target URI is not absolute.");
+            }
+            StringBuilder baseText = new StringBuilder();
+            foreach (string component in input.Components)
+            {
+                string name = WebBotAuthSignatureInput.ComponentName(component);
+                string value;
+                if (name.StartsWith("@", StringComparison.Ordinal))
+                {
+                    value = Derived(request, target, name);
+                }
+                else
+                {
+                    value = HeaderValue(request, name);
+                }
+                baseText.Append(component).Append(": ").Append(value).Append('\n');
+            }
+            baseText.Append("\"@signature-params\": ").Append(input.RawValue);
+            return Encoding.UTF8.GetBytes(baseText.ToString());
+        }
+
+        /// <summary>
+        /// Reads Signature-Agent, which names the agent's key directory origin. The draft sends a structured-field
+        /// string, so quotes are stripped; a bare URL is accepted too.
+        /// </summary>
+        /// <param name="header">The Signature-Agent header value.</param>
+        /// <returns>The agent URI, or null when the header is absent or blank.</returns>
+        /// <exception cref="FormatException">The value is not an absolute http(s) URI.</exception>
+        public static string? ParseSignatureAgent(string? header)
+        {
+            if (string.IsNullOrWhiteSpace(header))
+            {
+                return null;
+            }
+            string value = header.Trim();
+            int comma = value.IndexOf(',');
+            if (comma >= 0)
+            {
+                value = value.Substring(0, comma).Trim();
+            }
+            if (value.Length >= 2 && value[0] == '"' && value[value.Length - 1] == '"')
+            {
+                value = Unquote(value);
+            }
+            Uri? uri;
+            if (!Uri.TryCreate(value, UriKind.Absolute, out uri) || !IsHttpScheme(uri))
+            {
+                throw new FormatException("Signature-Agent is not an absolute http(s) URI.");
+            }
+            return uri.GetLeftPart(UriPartial.Authority);
+        }
         /// <summary>Parses a Signature-Input header into its labelled signatures.</summary>
         /// <param name="header">The Signature-Input header value.</param>
         /// <returns>The parsed inputs, in header order.</returns>
@@ -190,77 +263,35 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             return signatures;
         }
 
-        /// <summary>
-        /// Reads Signature-Agent, which names the agent's key directory origin. The draft sends a structured-field
-        /// string, so quotes are stripped; a bare URL is accepted too.
-        /// </summary>
-        /// <param name="header">The Signature-Agent header value.</param>
-        /// <returns>The agent URI, or null when the header is absent or blank.</returns>
-        /// <exception cref="FormatException">The value is not an absolute http(s) URI.</exception>
-        public static string? ParseSignatureAgent(string? header)
+        internal static int FindClosingQuote(string value)
         {
-            if (string.IsNullOrWhiteSpace(header))
+            for (int i = 1; i < value.Length; i++)
             {
-                return null;
+                if (value[i] == '\\')
+                {
+                    i++;
+                    continue;
+                }
+                if (value[i] == '"')
+                {
+                    return i;
+                }
             }
-            string value = header.Trim();
-            int comma = value.IndexOf(',');
-            if (comma >= 0)
-            {
-                value = value.Substring(0, comma).Trim();
-            }
-            if (value.Length >= 2 && value[0] == '"' && value[value.Length - 1] == '"')
-            {
-                value = Unquote(value);
-            }
-            Uri? uri;
-            if (!Uri.TryCreate(value, UriKind.Absolute, out uri) || !IsHttpScheme(uri))
-            {
-                throw new FormatException("Signature-Agent is not an absolute http(s) URI.");
-            }
-            return uri.GetLeftPart(UriPartial.Authority);
+            return -1;
         }
 
-        /// <summary>
-        /// Builds the RFC 9421 signature base for one signature input: one line per covered component, then the
-        /// <c>@signature-params</c> line.
-        /// </summary>
-        /// <param name="request">The request that was signed.</param>
-        /// <param name="input">The parsed signature input.</param>
-        /// <returns>The UTF-8 signature base bytes.</returns>
-        /// <exception cref="FormatException">A covered component is neither a known derived component nor a request header.</exception>
-        public static byte[] BuildSignatureBase(WebBotAuthRequest request, WebBotAuthSignatureInput input)
+        internal static string Unquote(string quoted)
         {
-            if (request == null)
-            {
-                throw new ArgumentNullException(nameof(request));
-            }
-            if (input == null)
-            {
-                throw new ArgumentNullException(nameof(input));
-            }
-            Uri? target;
-            if (!Uri.TryCreate(request.TargetUri, UriKind.Absolute, out target))
-            {
-                throw new FormatException("The target URI is not absolute.");
-            }
-            StringBuilder baseText = new StringBuilder();
-            foreach (string component in input.Components)
-            {
-                string name = WebBotAuthSignatureInput.ComponentName(component);
-                string value;
-                if (name.StartsWith("@", StringComparison.Ordinal))
-                {
-                    value = Derived(request, target, name);
-                }
-                else
-                {
-                    value = HeaderValue(request, name);
-                }
-                baseText.Append(component).Append(": ").Append(value).Append('\n');
-            }
-            baseText.Append("\"@signature-params\": ").Append(input.RawValue);
-            return Encoding.UTF8.GetBytes(baseText.ToString());
+            string inner = quoted.Substring(1, quoted.Length - 2);
+            return inner.Replace("\\\"", "\"").Replace("\\\\", "\\");
+        }
+
+        private static string Authority(Uri target)
+        {
+            string host = target.Host.ToLowerInvariant();
+            bool defaultPort = (string.Equals(target.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && target.Port == 443)
+                || (string.Equals(target.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && target.Port == 80);
+            return defaultPort ? host : host + ":" + target.Port.ToString(CultureInfo.InvariantCulture);
         }
 
         private static string Derived(WebBotAuthRequest request, Uri target, string name)
@@ -291,18 +322,28 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
         }
 
-        private static bool IsHttpScheme(Uri uri)
+        private static int FindClosingParenthesis(string value)
         {
-            return string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)
-                || string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal);
-        }
-
-        private static string Authority(Uri target)
-        {
-            string host = target.Host.ToLowerInvariant();
-            bool defaultPort = (string.Equals(target.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && target.Port == 443)
-                || (string.Equals(target.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && target.Port == 80);
-            return defaultPort ? host : host + ":" + target.Port.ToString(CultureInfo.InvariantCulture);
+            bool inQuote = false;
+            for (int i = 1; i < value.Length; i++)
+            {
+                char current = value[i];
+                if (current == '\\' && inQuote)
+                {
+                    i++;
+                    continue;
+                }
+                if (current == '"')
+                {
+                    inQuote = !inQuote;
+                    continue;
+                }
+                if (!inQuote && current == ')')
+                {
+                    return i;
+                }
+            }
+            return -1;
         }
 
         private static string HeaderValue(WebBotAuthRequest request, string name)
@@ -324,6 +365,12 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 joined.Append(parts[i].Trim());
             }
             return joined.ToString();
+        }
+
+        private static bool IsHttpScheme(Uri uri)
+        {
+            return string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)
+                || string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal);
         }
 
         private static IReadOnlyDictionary<string, string> ParseParameters(string parameters)
@@ -357,64 +404,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             return parsed;
         }
 
-        internal static string Unquote(string quoted)
-        {
-            string inner = quoted.Substring(1, quoted.Length - 2);
-            return inner.Replace("\\\"", "\"").Replace("\\\\", "\\");
-        }
-
-        private static int FindClosingParenthesis(string value)
-        {
-            bool inQuote = false;
-            for (int i = 1; i < value.Length; i++)
-            {
-                char current = value[i];
-                if (current == '\\' && inQuote)
-                {
-                    i++;
-                    continue;
-                }
-                if (current == '"')
-                {
-                    inQuote = !inQuote;
-                    continue;
-                }
-                if (!inQuote && current == ')')
-                {
-                    return i;
-                }
-            }
-            return -1;
-        }
-
-        private static IEnumerable<string> SplitParameters(string value)
-        {
-            List<string> items = new List<string>();
-            int start = 0;
-            bool inQuote = false;
-            for (int i = 0; i < value.Length; i++)
-            {
-                char current = value[i];
-                if (current == '\\' && inQuote)
-                {
-                    i++;
-                    continue;
-                }
-                if (current == '"')
-                {
-                    inQuote = !inQuote;
-                    continue;
-                }
-                if (!inQuote && current == ';')
-                {
-                    items.Add(value.Substring(start, i - start));
-                    start = i + 1;
-                }
-            }
-            items.Add(value.Substring(start));
-            return items;
-        }
-
         private static IEnumerable<string> SplitInnerList(string inner)
         {
             List<string> items = new List<string>();
@@ -443,21 +432,32 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             return items;
         }
 
-        internal static int FindClosingQuote(string value)
+        private static IEnumerable<string> SplitParameters(string value)
         {
-            for (int i = 1; i < value.Length; i++)
+            List<string> items = new List<string>();
+            int start = 0;
+            bool inQuote = false;
+            for (int i = 0; i < value.Length; i++)
             {
-                if (value[i] == '\\')
+                char current = value[i];
+                if (current == '\\' && inQuote)
                 {
                     i++;
                     continue;
                 }
-                if (value[i] == '"')
+                if (current == '"')
                 {
-                    return i;
+                    inQuote = !inQuote;
+                    continue;
+                }
+                if (!inQuote && current == ';')
+                {
+                    items.Add(value.Substring(start, i - start));
+                    start = i + 1;
                 }
             }
-            return -1;
+            items.Add(value.Substring(start));
+            return items;
         }
 
         private static IEnumerable<string> SplitTopLevel(string value)

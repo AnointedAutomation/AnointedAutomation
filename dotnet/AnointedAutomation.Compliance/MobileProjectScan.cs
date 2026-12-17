@@ -17,6 +17,16 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class ScannedFile
     {
+
+        /// <summary>
+        /// The checkout the text is read from on demand, or null when the text was given.
+        /// </summary>
+        private readonly CollectorContext? context;
+
+        /// <summary>
+        /// The text given at creation, or null when it is read on demand.
+        /// </summary>
+        private readonly string? fixedText;
         /// <summary>
         /// Creates a scanned file.
         /// </summary>
@@ -49,16 +59,6 @@ namespace AnointedAutomation.Compliance
 
             this.context = context;
         }
-
-        /// <summary>
-        /// The text given at creation, or null when it is read on demand.
-        /// </summary>
-        private readonly string? fixedText;
-
-        /// <summary>
-        /// The checkout the text is read from on demand, or null when the text was given.
-        /// </summary>
-        private readonly CollectorContext? context;
 
         /// <summary>
         /// The repository relative path of the file.

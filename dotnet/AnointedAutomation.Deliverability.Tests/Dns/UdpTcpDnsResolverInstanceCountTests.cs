@@ -38,12 +38,12 @@ namespace AnointedAutomation.Deliverability.Tests.Dns
         /// <summary>Answers nothing, so a test can build a resolver without a socket.</summary>
         private sealed class NoAnswerTransport : IDnsTransport
         {
-            public Task<byte[]?> SendUdpAsync(IPAddress server, byte[] query, TimeSpan timeout, CancellationToken ct)
+
+            public Task<byte[]?> SendTcpAsync(IPAddress server, byte[] query, TimeSpan timeout, CancellationToken ct)
             {
                 return Task.FromResult<byte[]?>(null);
             }
-
-            public Task<byte[]?> SendTcpAsync(IPAddress server, byte[] query, TimeSpan timeout, CancellationToken ct)
+            public Task<byte[]?> SendUdpAsync(IPAddress server, byte[] query, TimeSpan timeout, CancellationToken ct)
             {
                 return Task.FromResult<byte[]?>(null);
             }

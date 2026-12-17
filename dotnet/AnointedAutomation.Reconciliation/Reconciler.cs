@@ -112,6 +112,22 @@ namespace AnointedAutomation.Reconciliation
         }
 
         /// <summary>
+        /// Measures the distance between two amounts, whichever way round they are.
+        /// </summary>
+        /// <param name="first">The first amount.</param>
+        /// <param name="second">The second amount.</param>
+        /// <returns>The absolute difference.</returns>
+        private static decimal AbsoluteDifference(decimal first, decimal second)
+        {
+            if (first >= second)
+            {
+                return first - second;
+            }
+
+            return second - first;
+        }
+
+        /// <summary>
         /// Groups the records of one side by their bucket, checking the side as it goes: a null record and a repeated
         /// id are programming errors, and a record without a value for a key field is refused by name.
         /// </summary>
@@ -158,6 +174,108 @@ namespace AnointedAutomation.Reconciliation
         }
 
         /// <summary>
+        /// Orders ambiguous sets by their left ids, then by their right ids.
+        /// </summary>
+        /// <param name="first">The first set to compare.</param>
+        /// <param name="second">The second set to compare.</param>
+        /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
+        private static int CompareAmbiguous(AmbiguousSet first, AmbiguousSet second)
+        {
+            int byLeft = CompareIds(first.LeftIds, second.LeftIds);
+            if (byLeft != 0)
+            {
+                return byLeft;
+            }
+
+            return CompareIds(first.RightIds, second.RightIds);
+        }
+
+        /// <summary>
+        /// Orders records by amount ascending, then by id ordinally, so equal amounts still have one fixed order.
+        /// </summary>
+        /// <param name="first">The first record to compare.</param>
+        /// <param name="second">The second record to compare.</param>
+        /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
+        private static int CompareAmountThenId(ReconRecord first, ReconRecord second)
+        {
+            int byAmount = first.Amount.CompareTo(second.Amount);
+            if (byAmount != 0)
+            {
+                return byAmount;
+            }
+
+            return StringComparer.Ordinal.Compare(first.Id, second.Id);
+        }
+
+        /// <summary>
+        /// Orders conflicts by their left ids, then by their right ids.
+        /// </summary>
+        /// <param name="first">The first conflict to compare.</param>
+        /// <param name="second">The second conflict to compare.</param>
+        /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
+        private static int CompareConflicts(ReconConflict first, ReconConflict second)
+        {
+            int byLeft = CompareIds(first.LeftIds, second.LeftIds);
+            if (byLeft != 0)
+            {
+                return byLeft;
+            }
+
+            return CompareIds(first.RightIds, second.RightIds);
+        }
+
+        /// <summary>
+        /// Compares two id lists element by element, ordinally, and then by length, so the shorter one sorts first
+        /// when it is a prefix of the other.
+        /// </summary>
+        /// <param name="first">The first id list.</param>
+        /// <param name="second">The second id list.</param>
+        /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
+        private static int CompareIds(IReadOnlyList<string> first, IReadOnlyList<string> second)
+        {
+            int shared = first.Count < second.Count ? first.Count : second.Count;
+            for (int i = 0; i < shared; i++)
+            {
+                int compared = StringComparer.Ordinal.Compare(first[i], second[i]);
+                if (compared != 0)
+                {
+                    return compared;
+                }
+            }
+
+            return first.Count.CompareTo(second.Count);
+        }
+
+        /// <summary>
+        /// Orders matched pairs by their left id, which is unique per side.
+        /// </summary>
+        /// <param name="first">The first pair to compare.</param>
+        /// <param name="second">The second pair to compare.</param>
+        /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
+        private static int CompareMatched(MatchedPair first, MatchedPair second)
+        {
+            return StringComparer.Ordinal.Compare(first.LeftId, second.LeftId);
+        }
+
+        /// <summary>
+        /// Gets the component of a root, creating it on first use.
+        /// </summary>
+        /// <param name="components">The components of the bucket by root index.</param>
+        /// <param name="root">The root index to look up.</param>
+        /// <returns>The component of that root.</returns>
+        private static Component ComponentOf(Dictionary<int, Component> components, int root)
+        {
+            Component? component;
+            if (!components.TryGetValue(root, out component))
+            {
+                component = new Component();
+                components.Add(root, component);
+            }
+
+            return component;
+        }
+
+        /// <summary>
         /// Reads the bucket key of one record: the value of every key field in options order, plus the currency.
         /// </summary>
         /// <param name="record">The record to key.</param>
@@ -183,6 +301,57 @@ namespace AnointedAutomation.Reconciliation
             }
 
             return new BucketKey(values, record.Currency);
+        }
+
+        /// <summary>
+        /// Reads the root of an index, compressing the path so later finds stay cheap.
+        /// </summary>
+        /// <param name="parent">The union-find parent of every index of the bucket.</param>
+        /// <param name="node">The index to resolve.</param>
+        /// <returns>The root index the node belongs to.</returns>
+        private static int Find(int[] parent, int node)
+        {
+            int root = node;
+            while (parent[root] != root)
+            {
+                root = parent[root];
+            }
+
+            while (parent[node] != root)
+            {
+                int next = parent[node];
+                parent[node] = root;
+                node = next;
+            }
+
+            return root;
+        }
+
+        /// <summary>
+        /// Finds the index of the first record whose amount is greater than or equal to a value, so the records in
+        /// <c>[low, high]</c> are the slice that starts there.
+        /// </summary>
+        /// <param name="sorted">The records, sorted by amount ascending.</param>
+        /// <param name="value">The lower bound to find.</param>
+        /// <returns>The index of the first record at or above the value; the count when there is none.</returns>
+        private static int LowerBound(List<ReconRecord> sorted, decimal value)
+        {
+            int low = 0;
+            int high = sorted.Count;
+            while (low < high)
+            {
+                int middle = low + ((high - low) / 2);
+                if (sorted[middle].Amount < value)
+                {
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            return low;
         }
 
         /// <summary>
@@ -306,105 +475,36 @@ namespace AnointedAutomation.Reconciliation
         }
 
         /// <summary>
-        /// Finds the index of the first record whose amount is greater than or equal to a value, so the records in
-        /// <c>[low, high]</c> are the slice that starts there.
+        /// Finds the smallest absolute difference between a left and a right amount of two amount-sorted lists, by
+        /// walking both sides the way a merge walks them: the smallest difference is always across neighbours.
         /// </summary>
-        /// <param name="sorted">The records, sorted by amount ascending.</param>
-        /// <param name="value">The lower bound to find.</param>
-        /// <returns>The index of the first record at or above the value; the count when there is none.</returns>
-        private static int LowerBound(List<ReconRecord> sorted, decimal value)
+        /// <param name="lefts">The left records, sorted by amount ascending; not empty.</param>
+        /// <param name="rights">The right records, sorted by amount ascending; not empty.</param>
+        /// <returns>The smallest <c>|right - left|</c> over every pair of the two lists.</returns>
+        private static decimal SmallestAbsoluteDifference(List<ReconRecord> lefts, List<ReconRecord> rights)
         {
-            int low = 0;
-            int high = sorted.Count;
-            while (low < high)
+            int leftIndex = 0;
+            int rightIndex = 0;
+            decimal smallest = AbsoluteDifference(lefts[0].Amount, rights[0].Amount);
+            while (leftIndex < lefts.Count && rightIndex < rights.Count)
             {
-                int middle = low + ((high - low) / 2);
-                if (sorted[middle].Amount < value)
+                decimal difference = AbsoluteDifference(lefts[leftIndex].Amount, rights[rightIndex].Amount);
+                if (difference < smallest)
                 {
-                    low = middle + 1;
+                    smallest = difference;
+                }
+
+                if (lefts[leftIndex].Amount < rights[rightIndex].Amount)
+                {
+                    leftIndex++;
                 }
                 else
                 {
-                    high = middle;
+                    rightIndex++;
                 }
             }
 
-            return low;
-        }
-
-        /// <summary>
-        /// Joins two bucket-local indexes into one component.
-        /// </summary>
-        /// <param name="parent">The union-find parent of every index of the bucket.</param>
-        /// <param name="first">The first index to join.</param>
-        /// <param name="second">The second index to join.</param>
-        private static void Union(int[] parent, int first, int second)
-        {
-            int firstRoot = Find(parent, first);
-            int secondRoot = Find(parent, second);
-            if (firstRoot != secondRoot)
-            {
-                parent[secondRoot] = firstRoot;
-            }
-        }
-
-        /// <summary>
-        /// Reads the root of an index, compressing the path so later finds stay cheap.
-        /// </summary>
-        /// <param name="parent">The union-find parent of every index of the bucket.</param>
-        /// <param name="node">The index to resolve.</param>
-        /// <returns>The root index the node belongs to.</returns>
-        private static int Find(int[] parent, int node)
-        {
-            int root = node;
-            while (parent[root] != root)
-            {
-                root = parent[root];
-            }
-
-            while (parent[node] != root)
-            {
-                int next = parent[node];
-                parent[node] = root;
-                node = next;
-            }
-
-            return root;
-        }
-
-        /// <summary>
-        /// Gets the component of a root, creating it on first use.
-        /// </summary>
-        /// <param name="components">The components of the bucket by root index.</param>
-        /// <param name="root">The root index to look up.</param>
-        /// <returns>The component of that root.</returns>
-        private static Component ComponentOf(Dictionary<int, Component> components, int root)
-        {
-            Component? component;
-            if (!components.TryGetValue(root, out component))
-            {
-                component = new Component();
-                components.Add(root, component);
-            }
-
-            return component;
-        }
-
-        /// <summary>
-        /// Orders records by amount ascending, then by id ordinally, so equal amounts still have one fixed order.
-        /// </summary>
-        /// <param name="first">The first record to compare.</param>
-        /// <param name="second">The second record to compare.</param>
-        /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
-        private static int CompareAmountThenId(ReconRecord first, ReconRecord second)
-        {
-            int byAmount = first.Amount.CompareTo(second.Amount);
-            if (byAmount != 0)
-            {
-                return byAmount;
-            }
-
-            return StringComparer.Ordinal.Compare(first.Id, second.Id);
+            return smallest;
         }
 
         /// <summary>
@@ -443,119 +543,19 @@ namespace AnointedAutomation.Reconciliation
         }
 
         /// <summary>
-        /// Finds the smallest absolute difference between a left and a right amount of two amount-sorted lists, by
-        /// walking both sides the way a merge walks them: the smallest difference is always across neighbours.
+        /// Joins two bucket-local indexes into one component.
         /// </summary>
-        /// <param name="lefts">The left records, sorted by amount ascending; not empty.</param>
-        /// <param name="rights">The right records, sorted by amount ascending; not empty.</param>
-        /// <returns>The smallest <c>|right - left|</c> over every pair of the two lists.</returns>
-        private static decimal SmallestAbsoluteDifference(List<ReconRecord> lefts, List<ReconRecord> rights)
+        /// <param name="parent">The union-find parent of every index of the bucket.</param>
+        /// <param name="first">The first index to join.</param>
+        /// <param name="second">The second index to join.</param>
+        private static void Union(int[] parent, int first, int second)
         {
-            int leftIndex = 0;
-            int rightIndex = 0;
-            decimal smallest = AbsoluteDifference(lefts[0].Amount, rights[0].Amount);
-            while (leftIndex < lefts.Count && rightIndex < rights.Count)
+            int firstRoot = Find(parent, first);
+            int secondRoot = Find(parent, second);
+            if (firstRoot != secondRoot)
             {
-                decimal difference = AbsoluteDifference(lefts[leftIndex].Amount, rights[rightIndex].Amount);
-                if (difference < smallest)
-                {
-                    smallest = difference;
-                }
-
-                if (lefts[leftIndex].Amount < rights[rightIndex].Amount)
-                {
-                    leftIndex++;
-                }
-                else
-                {
-                    rightIndex++;
-                }
+                parent[secondRoot] = firstRoot;
             }
-
-            return smallest;
-        }
-
-        /// <summary>
-        /// Measures the distance between two amounts, whichever way round they are.
-        /// </summary>
-        /// <param name="first">The first amount.</param>
-        /// <param name="second">The second amount.</param>
-        /// <returns>The absolute difference.</returns>
-        private static decimal AbsoluteDifference(decimal first, decimal second)
-        {
-            if (first >= second)
-            {
-                return first - second;
-            }
-
-            return second - first;
-        }
-
-        /// <summary>
-        /// Orders matched pairs by their left id, which is unique per side.
-        /// </summary>
-        /// <param name="first">The first pair to compare.</param>
-        /// <param name="second">The second pair to compare.</param>
-        /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
-        private static int CompareMatched(MatchedPair first, MatchedPair second)
-        {
-            return StringComparer.Ordinal.Compare(first.LeftId, second.LeftId);
-        }
-
-        /// <summary>
-        /// Orders conflicts by their left ids, then by their right ids.
-        /// </summary>
-        /// <param name="first">The first conflict to compare.</param>
-        /// <param name="second">The second conflict to compare.</param>
-        /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
-        private static int CompareConflicts(ReconConflict first, ReconConflict second)
-        {
-            int byLeft = CompareIds(first.LeftIds, second.LeftIds);
-            if (byLeft != 0)
-            {
-                return byLeft;
-            }
-
-            return CompareIds(first.RightIds, second.RightIds);
-        }
-
-        /// <summary>
-        /// Orders ambiguous sets by their left ids, then by their right ids.
-        /// </summary>
-        /// <param name="first">The first set to compare.</param>
-        /// <param name="second">The second set to compare.</param>
-        /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
-        private static int CompareAmbiguous(AmbiguousSet first, AmbiguousSet second)
-        {
-            int byLeft = CompareIds(first.LeftIds, second.LeftIds);
-            if (byLeft != 0)
-            {
-                return byLeft;
-            }
-
-            return CompareIds(first.RightIds, second.RightIds);
-        }
-
-        /// <summary>
-        /// Compares two id lists element by element, ordinally, and then by length, so the shorter one sorts first
-        /// when it is a prefix of the other.
-        /// </summary>
-        /// <param name="first">The first id list.</param>
-        /// <param name="second">The second id list.</param>
-        /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
-        private static int CompareIds(IReadOnlyList<string> first, IReadOnlyList<string> second)
-        {
-            int shared = first.Count < second.Count ? first.Count : second.Count;
-            for (int i = 0; i < shared; i++)
-            {
-                int compared = StringComparer.Ordinal.Compare(first[i], second[i]);
-                if (compared != 0)
-                {
-                    return compared;
-                }
-            }
-
-            return first.Count.CompareTo(second.Count);
         }
 
         /// <summary>
@@ -663,14 +663,14 @@ namespace AnointedAutomation.Reconciliation
             /// <summary>The sum of every left amount in the currency.</summary>
             internal decimal LeftTotal;
 
-            /// <summary>The sum of every right amount in the currency.</summary>
-            internal decimal RightTotal;
-
             /// <summary>The sum of the left amounts that are in a matched pair.</summary>
             internal decimal MatchedLeft;
 
             /// <summary>The sum of the right amounts that are in a matched pair.</summary>
             internal decimal MatchedRight;
+
+            /// <summary>The sum of every right amount in the currency.</summary>
+            internal decimal RightTotal;
         }
 
         /// <summary>

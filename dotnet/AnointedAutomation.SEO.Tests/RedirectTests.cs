@@ -9,129 +9,13 @@ namespace AnointedAutomation.SEO.Tests
     /// <summary>Covers #696: the redirect map and canonical URL rules.</summary>
     public class RedirectTests
     {
-        [Fact]
-        public void ExactRuleApplies()
-        {
-            RedirectTable table = new RedirectTable().Add("/old", "/new");
-
-            RedirectResult result = table.Apply("/old");
-
-            Assert.True(result.applies);
-            Assert.Equal("/new", result.Location);
-            Assert.Equal(301, result.statusCode);
-            Assert.False(result.loop);
-        }
 
         [Fact]
-        public void MethodPreservingStatusIsKept()
+        public void CanonicalPathCanAddATrailingSlash()
         {
-            RedirectTable table = new RedirectTable().Add("/old", "/new", 308);
+            CanonicalOptions options = new CanonicalOptions { trailingSlash = TrailingSlashMode.Add };
 
-            RedirectResult result = table.Apply("/old");
-
-            Assert.Equal(308, result.statusCode);
-        }
-
-        [Fact]
-        public void QueryAndTrailingSlashAreIgnoredForMatching()
-        {
-            RedirectTable table = new RedirectTable().Add("/old/", "/new");
-
-            RedirectResult result = table.Apply("/old?utm_source=mail");
-
-            Assert.True(result.applies);
-            Assert.Equal("/new", result.Location);
-        }
-
-        [Fact]
-        public void ChainCollapsesToTheFinalTarget()
-        {
-            RedirectTable table = new RedirectTable()
-                .Add("/a", "/b")
-                .Add("/b", "/c");
-
-            RedirectResult result = table.Apply("/a");
-
-            Assert.True(result.applies);
-            Assert.Equal("/c", result.Location);
-            Assert.Equal(new[] { "/a", "/b" }, result.Chain);
-            Assert.False(result.loop);
-        }
-
-        [Fact]
-        public void LoopIsDetected()
-        {
-            RedirectTable table = new RedirectTable()
-                .Add("/a", "/b")
-                .Add("/b", "/a");
-
-            RedirectResult result = table.Apply("/a");
-
-            Assert.True(result.loop);
-            Assert.Contains("/a", result.Chain);
-        }
-
-        [Fact]
-        public void WildcardCarriesTheRemainder()
-        {
-            RedirectTable table = new RedirectTable().Add("/old/*", "/new/*");
-
-            RedirectResult result = table.Apply("/old/products/shoe");
-
-            Assert.True(result.applies);
-            Assert.Equal("/new/products/shoe", result.Location);
-        }
-
-        [Fact]
-        public void UnmatchedPathDoesNotApply()
-        {
-            RedirectTable table = new RedirectTable().Add("/old", "/new");
-
-            RedirectResult result = table.Apply("/other");
-
-            Assert.False(result.applies);
-            Assert.Null(result.Location);
-            Assert.Equal(0, result.statusCode);
-        }
-
-        [Fact]
-        public void DuplicateSourceIsRejected()
-        {
-            RedirectTable table = new RedirectTable().Add("/old", "/new");
-
-            Assert.Throws<ArgumentException>(() => table.Add("/old/", "/other"));
-        }
-
-        [Fact]
-        public void InvalidStatusIsRejected()
-        {
-            Assert.Throws<ArgumentException>(() => new RedirectRule("/old", "/new", 302));
-        }
-
-        [Fact]
-        public void SelfRedirectIsRejected()
-        {
-            Assert.Throws<ArgumentException>(() => new RedirectRule("/old", "/old"));
-        }
-
-        [Theory]
-        [InlineData("//evil.com")]
-        [InlineData("/\\evil.com")]
-        [InlineData("\\evil.com")]
-        public void SchemeRelativeTargetsAreRejected(string target)
-        {
-            Assert.Throws<ArgumentException>(() => new RedirectRule("/old", target));
-        }
-
-        [Fact]
-        public void WildcardRemainderCannotEscapeTheOrigin()
-        {
-            RedirectTable table = new RedirectTable().Add("/old/*", "/*");
-
-            RedirectResult result = table.Apply("/old///evil.com");
-
-            Assert.True(result.applies);
-            Assert.Equal("/evil.com", result.Location);
+            Assert.Equal("/shop/", CanonicalUrl.NormalizePath("/shop", options));
         }
 
         [Fact]
@@ -142,13 +26,28 @@ namespace AnointedAutomation.SEO.Tests
         }
 
         [Fact]
-        public void EngineCannotBuildASchemeRelativeLocation()
+        public void CanonicalPathHandlesTrailingSlashAndQuery()
         {
-            RedirectEngine engine = new RedirectEngine(new RedirectTable().Add("/old/*", "/*"), new Uri("https://example.com"));
+            string canonical = CanonicalUrl.NormalizePath("/Shop/Shoe/?utm_source=x&b=2&a=1");
 
-            RedirectResult result = engine.Evaluate("/old//evil.com");
+            Assert.Equal("/Shop/Shoe?a=1&b=2", canonical);
+        }
 
-            Assert.Equal("https://example.com/evil.com", result.Location);
+        [Fact]
+        public void CanonicalPathIsNotFlagged()
+        {
+            bool nonCanonical = RedirectEngine.IsNonCanonical("/x?a=1", out string canonical);
+
+            Assert.False(nonCanonical);
+            Assert.Equal("/x?a=1", canonical);
+        }
+
+        [Fact]
+        public void CanonicalUrlCanLowercaseThePath()
+        {
+            CanonicalOptions options = new CanonicalOptions { lowercasePath = true };
+
+            Assert.Equal("https://example.com/shop/shoe", CanonicalUrl.Normalize("https://Example.com/Shop/Shoe", options));
         }
 
         [Fact]
@@ -171,27 +70,64 @@ namespace AnointedAutomation.SEO.Tests
         }
 
         [Fact]
-        public void CanonicalPathHandlesTrailingSlashAndQuery()
+        public void ChainCollapsesToTheFinalTarget()
         {
-            string canonical = CanonicalUrl.NormalizePath("/Shop/Shoe/?utm_source=x&b=2&a=1");
+            RedirectTable table = new RedirectTable()
+                .Add("/a", "/b")
+                .Add("/b", "/c");
 
-            Assert.Equal("/Shop/Shoe?a=1&b=2", canonical);
+            RedirectResult result = table.Apply("/a");
+
+            Assert.True(result.applies);
+            Assert.Equal("/c", result.Location);
+            Assert.Equal(new[] { "/a", "/b" }, result.Chain);
+            Assert.False(result.loop);
         }
 
         [Fact]
-        public void CanonicalPathCanAddATrailingSlash()
+        public void DuplicateSourceIsRejected()
         {
-            CanonicalOptions options = new CanonicalOptions { trailingSlash = TrailingSlashMode.Add };
+            RedirectTable table = new RedirectTable().Add("/old", "/new");
 
-            Assert.Equal("/shop/", CanonicalUrl.NormalizePath("/shop", options));
+            Assert.Throws<ArgumentException>(() => table.Add("/old/", "/other"));
         }
 
         [Fact]
-        public void TrackingParametersAreRecognised()
+        public void EngineCannotBuildASchemeRelativeLocation()
         {
-            Assert.True(CanonicalUrl.IsTrackingParameter("utm_campaign"));
-            Assert.True(CanonicalUrl.IsTrackingParameter("fbclid"));
-            Assert.False(CanonicalUrl.IsTrackingParameter("page"));
+            RedirectEngine engine = new RedirectEngine(new RedirectTable().Add("/old/*", "/*"), new Uri("https://example.com"));
+
+            RedirectResult result = engine.Evaluate("/old//evil.com");
+
+            Assert.Equal("https://example.com/evil.com", result.Location);
+        }
+
+        [Fact]
+        public void EngineResolvesAgainstTheOrigin()
+        {
+            RedirectEngine engine = new RedirectEngine(new RedirectTable().Add("/old", "/new"), new Uri("https://example.com"));
+
+            RedirectResult result = engine.Evaluate("/old");
+
+            Assert.Equal("https://example.com/new", result.Location);
+        }
+        [Fact]
+        public void ExactRuleApplies()
+        {
+            RedirectTable table = new RedirectTable().Add("/old", "/new");
+
+            RedirectResult result = table.Apply("/old");
+
+            Assert.True(result.applies);
+            Assert.Equal("/new", result.Location);
+            Assert.Equal(301, result.statusCode);
+            Assert.False(result.loop);
+        }
+
+        [Fact]
+        public void InvalidStatusIsRejected()
+        {
+            Assert.Throws<ArgumentException>(() => new RedirectRule("/old", "/new", 302));
         }
 
         [Fact]
@@ -204,13 +140,26 @@ namespace AnointedAutomation.SEO.Tests
         }
 
         [Fact]
-        public void EngineResolvesAgainstTheOrigin()
+        public void LoopIsDetected()
         {
-            RedirectEngine engine = new RedirectEngine(new RedirectTable().Add("/old", "/new"), new Uri("https://example.com"));
+            RedirectTable table = new RedirectTable()
+                .Add("/a", "/b")
+                .Add("/b", "/a");
 
-            RedirectResult result = engine.Evaluate("/old");
+            RedirectResult result = table.Apply("/a");
 
-            Assert.Equal("https://example.com/new", result.Location);
+            Assert.True(result.loop);
+            Assert.Contains("/a", result.Chain);
+        }
+
+        [Fact]
+        public void MethodPreservingStatusIsKept()
+        {
+            RedirectTable table = new RedirectTable().Add("/old", "/new", 308);
+
+            RedirectResult result = table.Apply("/old");
+
+            Assert.Equal(308, result.statusCode);
         }
 
         [Fact]
@@ -220,6 +169,52 @@ namespace AnointedAutomation.SEO.Tests
 
             Assert.True(nonCanonical);
             Assert.Equal("/x", canonical);
+        }
+
+        [Fact]
+        public void QueryAndTrailingSlashAreIgnoredForMatching()
+        {
+            RedirectTable table = new RedirectTable().Add("/old/", "/new");
+
+            RedirectResult result = table.Apply("/old?utm_source=mail");
+
+            Assert.True(result.applies);
+            Assert.Equal("/new", result.Location);
+        }
+
+        [Theory]
+        [InlineData("//evil.com")]
+        [InlineData("/\\evil.com")]
+        [InlineData("\\evil.com")]
+        public void SchemeRelativeTargetsAreRejected(string target)
+        {
+            Assert.Throws<ArgumentException>(() => new RedirectRule("/old", target));
+        }
+
+        [Fact]
+        public void SelfRedirectIsRejected()
+        {
+            Assert.Throws<ArgumentException>(() => new RedirectRule("/old", "/old"));
+        }
+
+        [Fact]
+        public void TrackingParametersAreRecognised()
+        {
+            Assert.True(CanonicalUrl.IsTrackingParameter("utm_campaign"));
+            Assert.True(CanonicalUrl.IsTrackingParameter("fbclid"));
+            Assert.False(CanonicalUrl.IsTrackingParameter("page"));
+        }
+
+        [Fact]
+        public void UnmatchedPathDoesNotApply()
+        {
+            RedirectTable table = new RedirectTable().Add("/old", "/new");
+
+            RedirectResult result = table.Apply("/other");
+
+            Assert.False(result.applies);
+            Assert.Null(result.Location);
+            Assert.Equal(0, result.statusCode);
         }
 
         [Fact]
@@ -239,20 +234,25 @@ namespace AnointedAutomation.SEO.Tests
         }
 
         [Fact]
-        public void CanonicalUrlCanLowercaseThePath()
+        public void WildcardCarriesTheRemainder()
         {
-            CanonicalOptions options = new CanonicalOptions { lowercasePath = true };
+            RedirectTable table = new RedirectTable().Add("/old/*", "/new/*");
 
-            Assert.Equal("https://example.com/shop/shoe", CanonicalUrl.Normalize("https://Example.com/Shop/Shoe", options));
+            RedirectResult result = table.Apply("/old/products/shoe");
+
+            Assert.True(result.applies);
+            Assert.Equal("/new/products/shoe", result.Location);
         }
 
         [Fact]
-        public void CanonicalPathIsNotFlagged()
+        public void WildcardRemainderCannotEscapeTheOrigin()
         {
-            bool nonCanonical = RedirectEngine.IsNonCanonical("/x?a=1", out string canonical);
+            RedirectTable table = new RedirectTable().Add("/old/*", "/*");
 
-            Assert.False(nonCanonical);
-            Assert.Equal("/x?a=1", canonical);
+            RedirectResult result = table.Apply("/old///evil.com");
+
+            Assert.True(result.applies);
+            Assert.Equal("/evil.com", result.Location);
         }
     }
 }

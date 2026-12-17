@@ -13,14 +13,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 {
     public class NullRejectionTests
     {
-        [Fact]
-        public void MongoHelperConnector_NullHelper_Throws()
-        {
-            ArgumentNullException error = Assert.Throws<ArgumentNullException>(() =>
-                MongoHelper.MongoHelperConnector(NullArgument.Of<IMongoHelper>(), "db", "user", "pass", "cluster", "region"));
-
-            Assert.Equal("mongoHelper", error.ParamName);
-        }
 
         [Fact]
         public void Database_NotSet_ThrowsInvalidOperation_AndAfterSetReturnsIt()
@@ -32,6 +24,14 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             helper.Database = database.Object;
 
             Assert.Same(database.Object, helper.Database);
+        }
+        [Fact]
+        public void MongoHelperConnector_NullHelper_Throws()
+        {
+            ArgumentNullException error = Assert.Throws<ArgumentNullException>(() =>
+                MongoHelper.MongoHelperConnector(NullArgument.Of<IMongoHelper>(), "db", "user", "pass", "cluster", "region"));
+
+            Assert.Equal("mongoHelper", error.ParamName);
         }
     }
 }

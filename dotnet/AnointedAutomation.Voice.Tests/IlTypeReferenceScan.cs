@@ -17,10 +17,6 @@ namespace AnointedAutomation.Voice.Tests
     /// </summary>
     internal static class IlTypeReferenceScan
     {
-        internal static bool IsScannable(Type type)
-        {
-            return !type.IsNested && !type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false);
-        }
 
         internal static List<string> Find(Type type, string[] forbiddenNames)
         {
@@ -58,6 +54,25 @@ namespace AnointedAutomation.Voice.Tests
 
             return found;
         }
+        internal static bool IsScannable(Type type)
+        {
+            return !type.IsNested && !type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false);
+        }
+
+        private static TypeDefinition FindDefinition(MetadataReader reader, Type type)
+        {
+            foreach (TypeDefinitionHandle handle in reader.TypeDefinitions)
+            {
+                TypeDefinition definition = reader.GetTypeDefinition(handle);
+                if (string.Equals(reader.GetString(definition.Name), type.Name, StringComparison.Ordinal)
+                    && string.Equals(reader.GetString(definition.Namespace), type.Namespace, StringComparison.Ordinal))
+                {
+                    return definition;
+                }
+            }
+
+            throw new InvalidOperationException("The type " + type.FullName + " was not found in its own assembly metadata.");
+        }
 
         private static Dictionary<int, string> ForbiddenTokens(MetadataReader reader, string[] forbiddenNames)
         {
@@ -89,21 +104,6 @@ namespace AnointedAutomation.Voice.Tests
             }
 
             return tokens;
-        }
-
-        private static TypeDefinition FindDefinition(MetadataReader reader, Type type)
-        {
-            foreach (TypeDefinitionHandle handle in reader.TypeDefinitions)
-            {
-                TypeDefinition definition = reader.GetTypeDefinition(handle);
-                if (string.Equals(reader.GetString(definition.Name), type.Name, StringComparison.Ordinal)
-                    && string.Equals(reader.GetString(definition.Namespace), type.Namespace, StringComparison.Ordinal))
-                {
-                    return definition;
-                }
-            }
-
-            throw new InvalidOperationException("The type " + type.FullName + " was not found in its own assembly metadata.");
         }
     }
 }

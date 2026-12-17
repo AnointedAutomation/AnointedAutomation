@@ -48,6 +48,32 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
     /// </summary>
     public sealed class BclWebBotAuthSignatureVerifier : IWebBotAuthSignatureVerifier
     {
+
+        /// <summary>Maps a JOSE or RFC 9421 algorithm name to one spelling, lower case without hyphens where they are noise.</summary>
+        /// <param name="algorithm">The algorithm name.</param>
+        /// <returns>The normalized name, or an empty string when the name is blank.</returns>
+        public static string Normalize(string? algorithm)
+        {
+            if (string.IsNullOrWhiteSpace(algorithm))
+            {
+                return string.Empty;
+            }
+            string value = algorithm.Trim().ToLowerInvariant();
+            switch (value)
+            {
+                case "ecdsa-p256-sha256":
+                    return "es256";
+                case "ecdsa-p384-sha384":
+                    return "es384";
+                case "ecdsa-p521-sha512":
+                    return "es512";
+                case "ed25519":
+                case "eddsa":
+                    return "eddsa";
+                default:
+                    return value;
+            }
+        }
         /// <inheritdoc />
         public WebBotAuthSignatureCheck Verify(string algorithm, WebBotAuthKey key, byte[] signatureBase, byte[] signature)
         {
@@ -97,30 +123,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
         }
 
-        /// <summary>Maps a JOSE or RFC 9421 algorithm name to one spelling, lower case without hyphens where they are noise.</summary>
-        /// <param name="algorithm">The algorithm name.</param>
-        /// <returns>The normalized name, or an empty string when the name is blank.</returns>
-        public static string Normalize(string? algorithm)
+        private static string FailureMessage(string algorithm, WebBotAuthKey key)
         {
-            if (string.IsNullOrWhiteSpace(algorithm))
-            {
-                return string.Empty;
-            }
-            string value = algorithm.Trim().ToLowerInvariant();
-            switch (value)
-            {
-                case "ecdsa-p256-sha256":
-                    return "es256";
-                case "ecdsa-p384-sha384":
-                    return "es384";
-                case "ecdsa-p521-sha512":
-                    return "es512";
-                case "ed25519":
-                case "eddsa":
-                    return "eddsa";
-                default:
-                    return value;
-            }
+            string keyId = key.Kid == null ? "unknown" : key.Kid;
+            return "Web Bot Auth " + algorithm + " verification failed for key '" + keyId + "'.";
         }
 
         private static HashAlgorithmName HashFor(string normalized)
@@ -202,12 +208,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning(FailureMessage("RSA", key), ex));
                 return WebBotAuthSignatureCheck.Invalid;
             }
-        }
-
-        private static string FailureMessage(string algorithm, WebBotAuthKey key)
-        {
-            string keyId = key.Kid == null ? "unknown" : key.Kid;
-            return "Web Bot Auth " + algorithm + " verification failed for key '" + keyId + "'.";
         }
     }
 

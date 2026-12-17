@@ -17,15 +17,8 @@ namespace AnointedAutomation.Analyzers.Tests
     /// </summary>
     public class AnalyzerOptionsReaderTests
     {
-        private const string Key = "anointed_automation.sample";
         private const string IsTestProjectKey = "build_property.IsTestProject";
-
-        private enum SampleMode
-        {
-            Auto,
-            Always,
-            Never
-        }
+        private const string Key = "anointed_automation.sample";
 
         /// <summary>
         /// Proves a configured boolean is read as a bool rather than compared as text.
@@ -36,19 +29,6 @@ namespace AnointedAutomation.Analyzers.Tests
             (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader(" TRUE ");
 
             Assert.True(reader.GetBool(tree, Key, defaultValue: false));
-            Assert.Empty(reader.Diagnostics);
-        }
-
-        /// <summary>
-        /// Proves the reader has no default of its own: without the key it returns the default the rule declares.
-        /// </summary>
-        [Fact]
-        public void GetBool_ReturnsTheCallerDefaultWhenTheKeyIsUnset()
-        {
-            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader(null);
-
-            Assert.True(reader.GetBool(tree, Key, defaultValue: true));
-            Assert.False(reader.GetBool(tree, Key, defaultValue: false));
             Assert.Empty(reader.Diagnostics);
         }
 
@@ -70,39 +50,15 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves the list option splits on <c>;</c>, trims each entry and drops empty entries.
+        /// Proves the reader has no default of its own: without the key it returns the default the rule declares.
         /// </summary>
         [Fact]
-        public void GetStringList_SplitsOnSemicolonAndTrimsEntries()
-        {
-            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("first; second ;;third ");
-
-            Assert.Equal(new[] { "first", "second", "third" }, reader.GetStringList(tree, Key));
-            Assert.Empty(reader.Diagnostics);
-        }
-
-        /// <summary>
-        /// Proves a list also splits on a comma, the separator that survives in .editorconfig (a semicolon starts a
-        /// comment there, so only the first entry would reach the analyzer).
-        /// </summary>
-        [Fact]
-        public void GetStringList_SplitsOnCommaToo()
-        {
-            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("first, second; third");
-
-            Assert.Equal(new[] { "first", "second", "third" }, reader.GetStringList(tree, Key));
-            Assert.Empty(reader.Diagnostics);
-        }
-
-        /// <summary>
-        /// Proves an unset list is empty rather than a single empty entry.
-        /// </summary>
-        [Fact]
-        public void GetStringList_IsEmptyWhenTheKeyIsUnset()
+        public void GetBool_ReturnsTheCallerDefaultWhenTheKeyIsUnset()
         {
             (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader(null);
 
-            Assert.Empty(reader.GetStringList(tree, Key));
+            Assert.True(reader.GetBool(tree, Key, defaultValue: true));
+            Assert.False(reader.GetBool(tree, Key, defaultValue: false));
             Assert.Empty(reader.Diagnostics);
         }
 
@@ -116,6 +72,18 @@ namespace AnointedAutomation.Analyzers.Tests
 
             Assert.Equal(SampleMode.Always, reader.GetEnum(tree, Key, SampleMode.Auto));
             Assert.Empty(reader.Diagnostics);
+        }
+
+        /// <summary>
+        /// Proves a number is not accepted as an enum member, so a value cannot silently select a member by position.
+        /// </summary>
+        [Fact]
+        public void GetEnum_RejectsANumber()
+        {
+            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("1");
+
+            Assert.Equal(SampleMode.Auto, reader.GetEnum(tree, Key, SampleMode.Auto));
+            Assert.Single(reader.Diagnostics);
         }
 
         /// <summary>
@@ -134,68 +102,19 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves a number is not accepted as an enum member, so a value cannot silently select a member by position.
+        /// Proves a value that is not a whole number is not parsed as one: the rule keeps its default and AA9000 names
+        /// the key and the value.
         /// </summary>
         [Fact]
-        public void GetEnum_RejectsANumber()
+        public void GetInt_NotNumber_ReportsAA9000AndDefault()
         {
-            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("1");
+            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("many");
 
-            Assert.Equal(SampleMode.Auto, reader.GetEnum(tree, Key, SampleMode.Auto));
-            Assert.Single(reader.Diagnostics);
-        }
+            Assert.Equal(2, reader.GetInt(tree, Key, defaultValue: 2, minimum: 0, maximum: 5));
 
-        /// <summary>
-        /// Proves one bad key reports one error even when several trees read it, so a build is not flooded.
-        /// </summary>
-        [Fact]
-        public void InvalidOption_IsReportedOncePerKey()
-        {
-            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("sometimes");
-
-            reader.GetBool(tree, Key, defaultValue: false);
-            reader.GetBool(tree, Key, defaultValue: false);
-
-            Assert.Single(reader.Diagnostics);
-        }
-
-        /// <summary>
-        /// Proves a test assembly is recognized by its name suffix, in both spellings, and a normal assembly is not.
-        /// </summary>
-        /// <param name="assemblyName">The assembly name to check.</param>
-        /// <param name="expected">Whether the name marks a test project.</param>
-        [Theory]
-        [InlineData("Company.Product.Tests", true)]
-        [InlineData("Company.Product.Test", true)]
-        [InlineData("Company.Product", false)]
-        public void IsTestProject_ReadsTheAssemblyNameSuffix(string assemblyName, bool expected)
-        {
-            Assert.Equal(expected, AnalyzerOptionsReader.IsTestProject(CreateOptions(null), CSharpCompilation.Create(assemblyName)));
-        }
-
-        /// <summary>
-        /// Proves the MSBuild property the package's props file exposes wins over a non-test assembly name.
-        /// </summary>
-        [Fact]
-        public void IsTestProject_IsTrueWhenBuildPropertyIsTestProjectIsTrue()
-        {
-            AnalyzerOptions options = CreateOptions(
-                treeValues: null,
-                globalValues: new Dictionary<string, string> { [IsTestProjectKey] = "true" });
-
-            Assert.True(AnalyzerOptionsReader.IsTestProject(options, CSharpCompilation.Create("Company.Specs")));
-        }
-
-        /// <summary>
-        /// Proves a whole number inside its range is read as an int, so a depth or a count is not compared as text.
-        /// </summary>
-        [Fact]
-        public void GetInt_Valid_ReturnsValue()
-        {
-            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader(" 3 ");
-
-            Assert.Equal(3, reader.GetInt(tree, Key, defaultValue: 2, minimum: 0, maximum: 5));
-            Assert.Empty(reader.Diagnostics);
+            Diagnostic diagnostic = Assert.Single(reader.Diagnostics);
+            Assert.Equal(DiagnosticIds.InvalidOption, diagnostic.Id);
+            Assert.Equal("Invalid analyzer option " + Key + ": many", diagnostic.GetMessage());
         }
 
         /// <summary>
@@ -216,31 +135,93 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves a value that is not a whole number is not parsed as one: the rule keeps its default and AA9000 names
-        /// the key and the value.
+        /// Proves a whole number inside its range is read as an int, so a depth or a count is not compared as text.
         /// </summary>
         [Fact]
-        public void GetInt_NotNumber_ReportsAA9000AndDefault()
+        public void GetInt_Valid_ReturnsValue()
         {
-            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("many");
+            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader(" 3 ");
 
-            Assert.Equal(2, reader.GetInt(tree, Key, defaultValue: 2, minimum: 0, maximum: 5));
-
-            Diagnostic diagnostic = Assert.Single(reader.Diagnostics);
-            Assert.Equal(DiagnosticIds.InvalidOption, diagnostic.Id);
-            Assert.Equal("Invalid analyzer option " + Key + ": many", diagnostic.GetMessage());
+            Assert.Equal(3, reader.GetInt(tree, Key, defaultValue: 2, minimum: 0, maximum: 5));
+            Assert.Empty(reader.Diagnostics);
         }
 
-        private static (AnalyzerOptionsReader Reader, SyntaxTree Tree) CreateReader(string? configuredValue)
+        /// <summary>
+        /// Proves an unset list is empty rather than a single empty entry.
+        /// </summary>
+        [Fact]
+        public void GetStringList_IsEmptyWhenTheKeyIsUnset()
         {
-            SyntaxTree tree = CSharpSyntaxTree.ParseText("class C { }", path: "C.cs");
-            Dictionary<string, string> values = new Dictionary<string, string>();
-            if (configuredValue != null)
-            {
-                values[Key] = configuredValue;
-            }
+            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader(null);
 
-            return (new AnalyzerOptionsReader(CreateOptions(values)), tree);
+            Assert.Empty(reader.GetStringList(tree, Key));
+            Assert.Empty(reader.Diagnostics);
+        }
+
+        /// <summary>
+        /// Proves a list also splits on a comma, the separator that survives in .editorconfig (a semicolon starts a
+        /// comment there, so only the first entry would reach the analyzer).
+        /// </summary>
+        [Fact]
+        public void GetStringList_SplitsOnCommaToo()
+        {
+            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("first, second; third");
+
+            Assert.Equal(new[] { "first", "second", "third" }, reader.GetStringList(tree, Key));
+            Assert.Empty(reader.Diagnostics);
+        }
+
+        /// <summary>
+        /// Proves the list option splits on <c>;</c>, trims each entry and drops empty entries.
+        /// </summary>
+        [Fact]
+        public void GetStringList_SplitsOnSemicolonAndTrimsEntries()
+        {
+            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("first; second ;;third ");
+
+            Assert.Equal(new[] { "first", "second", "third" }, reader.GetStringList(tree, Key));
+            Assert.Empty(reader.Diagnostics);
+        }
+
+        /// <summary>
+        /// Proves one bad key reports one error even when several trees read it, so a build is not flooded.
+        /// </summary>
+        [Fact]
+        public void InvalidOption_IsReportedOncePerKey()
+        {
+            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("sometimes");
+
+            reader.GetBool(tree, Key, defaultValue: false);
+            reader.GetBool(tree, Key, defaultValue: false);
+
+            Assert.Single(reader.Diagnostics);
+        }
+
+        /// <summary>
+        /// Proves the MSBuild property the package's props file exposes wins over a non-test assembly name.
+        /// </summary>
+        [Fact]
+        public void IsTestProject_IsTrueWhenBuildPropertyIsTestProjectIsTrue()
+        {
+            AnalyzerOptions options = CreateOptions(
+                treeValues: null,
+                globalValues: new Dictionary<string, string> { [IsTestProjectKey] = "true" });
+
+            Assert.True(AnalyzerOptionsReader.IsTestProject(options, CSharpCompilation.Create("Company.Specs")));
+        }
+
+        /// <summary>
+        /// Proves a test assembly is recognized by its name suffix, in both spellings, and a normal assembly is not.
+        /// </summary>
+        /// <param name="assemblyName">The assembly name to check.</param>
+        /// <param name="expected">Whether the name marks a test project.</param>
+        [Theory]
+        [InlineData("Company.Product.Tests", true)]
+        [InlineData("Company.Product.Test", true)]
+        [InlineData("Company.Product", false)]
+        public void IsTestProject_ReadsTheAssemblyNameSuffix(string assemblyName, bool expected)
+        {
+            Assert.Equal(expected, AnalyzerOptionsReader.IsTestProject(CreateOptions(null), CSharpCompilation.Create(assemblyName)));
         }
 
         private static AnalyzerOptions CreateOptions(Dictionary<string, string>? treeValues)
@@ -255,22 +236,23 @@ namespace AnointedAutomation.Analyzers.Tests
                 new TestOptionsProvider(treeValues, globalValues));
         }
 
-        private sealed class TestOptionsProvider : AnalyzerConfigOptionsProvider
+        private static (AnalyzerOptionsReader Reader, SyntaxTree Tree) CreateReader(string? configuredValue)
         {
-            private readonly TestOptions treeOptions;
-            private readonly TestOptions globalOptions;
-
-            internal TestOptionsProvider(Dictionary<string, string>? treeValues, Dictionary<string, string>? globalValues)
+            SyntaxTree tree = CSharpSyntaxTree.ParseText("class C { }", path: "C.cs");
+            Dictionary<string, string> values = new Dictionary<string, string>();
+            if (configuredValue != null)
             {
-                treeOptions = new TestOptions(treeValues);
-                globalOptions = new TestOptions(globalValues);
+                values[Key] = configuredValue;
             }
 
-            public override AnalyzerConfigOptions GlobalOptions => globalOptions;
+            return (new AnalyzerOptionsReader(CreateOptions(values)), tree);
+        }
 
-            public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => treeOptions;
-
-            public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => TestOptions.Empty;
+        private enum SampleMode
+        {
+            Auto,
+            Always,
+            Never
         }
 
         private sealed class TestOptions : AnalyzerConfigOptions
@@ -295,6 +277,24 @@ namespace AnointedAutomation.Analyzers.Tests
                 value = null;
                 return false;
             }
+        }
+
+        private sealed class TestOptionsProvider : AnalyzerConfigOptionsProvider
+        {
+            private readonly TestOptions globalOptions;
+            private readonly TestOptions treeOptions;
+
+            internal TestOptionsProvider(Dictionary<string, string>? treeValues, Dictionary<string, string>? globalValues)
+            {
+                treeOptions = new TestOptions(treeValues);
+                globalOptions = new TestOptions(globalValues);
+            }
+
+            public override AnalyzerConfigOptions GlobalOptions => globalOptions;
+
+            public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => treeOptions;
+
+            public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => TestOptions.Empty;
         }
     }
 }

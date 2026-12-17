@@ -24,6 +24,16 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
+        /// Encodes bytes as lower case hexadecimal without a prefix.
+        /// </summary>
+        /// <param name="bytes">The bytes to encode.</param>
+        /// <returns>The hexadecimal text.</returns>
+        public static string ToHex(ReadOnlySpan<byte> bytes)
+        {
+            return Convert.ToHexStringLower(bytes);
+        }
+
+        /// <summary>
         /// Decodes padded standard base64, rejecting whitespace, a length that is not a multiple of four, characters
         /// outside the standard alphabet, missing padding and non-zero trailing bits.
         /// </summary>
@@ -125,16 +135,6 @@ namespace AnointedAutomation.Cryptography
 
             bytes = decoded;
             return true;
-        }
-
-        /// <summary>
-        /// Encodes bytes as lower case hexadecimal without a prefix.
-        /// </summary>
-        /// <param name="bytes">The bytes to encode.</param>
-        /// <returns>The hexadecimal text.</returns>
-        public static string ToHex(ReadOnlySpan<byte> bytes)
-        {
-            return Convert.ToHexStringLower(bytes);
         }
 
         /// <summary>
@@ -242,16 +242,36 @@ namespace AnointedAutomation.Cryptography
             }
         }
 
-        internal bool TryWriteU8(byte value)
+        internal bool TryWriteBytes(ReadOnlySpan<byte> value)
         {
-            if (buffer.Length - position < 1)
+            if (buffer.Length - position < value.Length)
             {
                 return false;
             }
 
-            buffer[position] = value;
-            position++;
+            value.CopyTo(buffer.Slice(position));
+            position += value.Length;
             return true;
+        }
+
+        internal bool TryWriteByteString(ReadOnlySpan<byte> value)
+        {
+            if (value.Length > byte.MaxValue || TryWriteU8((byte)value.Length) == false)
+            {
+                return false;
+            }
+
+            return TryWriteBytes(value);
+        }
+
+        internal bool TryWriteLongByteString(ReadOnlySpan<byte> value)
+        {
+            if (TryWriteU32((uint)value.Length) == false)
+            {
+                return false;
+            }
+
+            return TryWriteBytes(value);
         }
 
         internal bool TryWriteU16(ushort value)
@@ -290,36 +310,16 @@ namespace AnointedAutomation.Cryptography
             return true;
         }
 
-        internal bool TryWriteBytes(ReadOnlySpan<byte> value)
+        internal bool TryWriteU8(byte value)
         {
-            if (buffer.Length - position < value.Length)
+            if (buffer.Length - position < 1)
             {
                 return false;
             }
 
-            value.CopyTo(buffer.Slice(position));
-            position += value.Length;
+            buffer[position] = value;
+            position++;
             return true;
-        }
-
-        internal bool TryWriteByteString(ReadOnlySpan<byte> value)
-        {
-            if (value.Length > byte.MaxValue || TryWriteU8((byte)value.Length) == false)
-            {
-                return false;
-            }
-
-            return TryWriteBytes(value);
-        }
-
-        internal bool TryWriteLongByteString(ReadOnlySpan<byte> value)
-        {
-            if (TryWriteU32((uint)value.Length) == false)
-            {
-                return false;
-            }
-
-            return TryWriteBytes(value);
         }
     }
 
@@ -354,17 +354,39 @@ namespace AnointedAutomation.Cryptography
             }
         }
 
-        internal bool TryReadU8(out byte value)
+        internal bool TryReadBytes(int length, out ReadOnlySpan<byte> value)
         {
-            value = 0;
-            if (buffer.Length - position < 1)
+            value = default;
+            if (length < 0 || buffer.Length - position < length)
             {
                 return false;
             }
 
-            value = buffer[position];
-            position++;
+            value = buffer.Slice(position, length);
+            position += length;
             return true;
+        }
+
+        internal bool TryReadByteString(out ReadOnlySpan<byte> value)
+        {
+            value = default;
+            if (TryReadU8(out byte length) == false)
+            {
+                return false;
+            }
+
+            return TryReadBytes(length, out value);
+        }
+
+        internal bool TryReadLongByteString(out ReadOnlySpan<byte> value)
+        {
+            value = default;
+            if (TryReadU32(out uint length) == false || length > int.MaxValue)
+            {
+                return false;
+            }
+
+            return TryReadBytes((int)length, out value);
         }
 
         internal bool TryReadU16(out ushort value)
@@ -406,39 +428,17 @@ namespace AnointedAutomation.Cryptography
             return true;
         }
 
-        internal bool TryReadBytes(int length, out ReadOnlySpan<byte> value)
+        internal bool TryReadU8(out byte value)
         {
-            value = default;
-            if (length < 0 || buffer.Length - position < length)
+            value = 0;
+            if (buffer.Length - position < 1)
             {
                 return false;
             }
 
-            value = buffer.Slice(position, length);
-            position += length;
+            value = buffer[position];
+            position++;
             return true;
-        }
-
-        internal bool TryReadByteString(out ReadOnlySpan<byte> value)
-        {
-            value = default;
-            if (TryReadU8(out byte length) == false)
-            {
-                return false;
-            }
-
-            return TryReadBytes(length, out value);
-        }
-
-        internal bool TryReadLongByteString(out ReadOnlySpan<byte> value)
-        {
-            value = default;
-            if (TryReadU32(out uint length) == false || length > int.MaxValue)
-            {
-                return false;
-            }
-
-            return TryReadBytes((int)length, out value);
         }
     }
 }

@@ -207,6 +207,22 @@ namespace AnointedAutomation.SEO.Redirects
             return normalizedQuery == null ? working : working + "?" + normalizedQuery;
         }
 
+        private static bool IsKept(string name, CanonicalOptions rules)
+        {
+            if (rules.keepQueryParameters == null)
+            {
+                return false;
+            }
+            foreach (string kept in rules.keepQueryParameters)
+            {
+                if (string.Equals(kept, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private static string? NormalizeQuery(string? query, CanonicalOptions rules)
         {
             if (string.IsNullOrEmpty(query))
@@ -246,22 +262,6 @@ namespace AnointedAutomation.SEO.Redirects
                 kept.Sort(StringComparer.Ordinal);
             }
             return string.Join("&", kept);
-        }
-
-        private static bool IsKept(string name, CanonicalOptions rules)
-        {
-            if (rules.keepQueryParameters == null)
-            {
-                return false;
-            }
-            foreach (string kept in rules.keepQueryParameters)
-            {
-                if (string.Equals(kept, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
         }
     }
 }

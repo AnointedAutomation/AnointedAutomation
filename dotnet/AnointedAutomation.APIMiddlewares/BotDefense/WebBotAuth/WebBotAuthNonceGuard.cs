@@ -16,19 +16,12 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
     {
         /// <summary>The default most signers (agent origin plus key id) tracked at once.</summary>
         public const int DefaultMaxSigners = 1000;
-
-        private sealed class Partition
-        {
-            public Dictionary<string, DateTimeOffset> Seen { get; } = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
-
-            public DateTimeOffset earliestExpiry { get; set; } = DateTimeOffset.MaxValue;
-        }
-
-        private readonly object _gate = new object();
-        private readonly Dictionary<string, Partition> _partitions = new Dictionary<string, Partition>(StringComparer.Ordinal);
         private readonly int _capacity;
         private readonly int _maxSigners;
         private readonly Func<DateTimeOffset> _clock;
+
+        private readonly object _gate = new object();
+        private readonly Dictionary<string, Partition> _partitions = new Dictionary<string, Partition>(StringComparer.Ordinal);
         private int _count;
 
         /// <summary>Creates a guard with a capacity of 10000 nonces per signer.</summary>
@@ -192,6 +185,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             _count -= expired.Count;
             partition.earliestExpiry = earliest;
+        }
+
+        private sealed class Partition
+        {
+            public Dictionary<string, DateTimeOffset> Seen { get; } = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+
+            public DateTimeOffset earliestExpiry { get; set; } = DateTimeOffset.MaxValue;
         }
     }
 }

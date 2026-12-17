@@ -21,6 +21,15 @@ namespace AnointedAutomation.Pipelines
             this.reason = reason;
         }
 
+        /// <summary>Gets the stage outcome kind.</summary>
+        internal StageOutcomeKind Kind
+        {
+            get
+            {
+                return kind;
+            }
+        }
+
         /// <summary>
         /// Continues the pipeline with the value for the next stage.
         /// </summary>
@@ -29,19 +38,6 @@ namespace AnointedAutomation.Pipelines
         public static StageResult<T> Continue(T value)
         {
             return new StageResult<T>(StageOutcomeKind.Continue, value, null);
-        }
-
-        /// <summary>
-        /// Stops the pipeline before the next stage runs. The run returns <see cref="PipelineOutcome.Stopped"/>.
-        /// </summary>
-        /// <param name="reason">Why the pipeline stopped; must not be null or white space.</param>
-        /// <returns>The stage result.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="reason"/> is null.</exception>
-        /// <exception cref="ArgumentException"><paramref name="reason"/> is empty or white space.</exception>
-        public static StageResult<T> Stop(string reason)
-        {
-            RequireReason(reason, nameof(reason));
-            return new StageResult<T>(StageOutcomeKind.Stop, default(T), reason);
         }
 
         /// <summary>
@@ -57,13 +53,17 @@ namespace AnointedAutomation.Pipelines
             return new StageResult<T>(StageOutcomeKind.Fail, default(T), reason);
         }
 
-        /// <summary>Gets the stage outcome kind.</summary>
-        internal StageOutcomeKind Kind
+        /// <summary>
+        /// Stops the pipeline before the next stage runs. The run returns <see cref="PipelineOutcome.Stopped"/>.
+        /// </summary>
+        /// <param name="reason">Why the pipeline stopped; must not be null or white space.</param>
+        /// <returns>The stage result.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="reason"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="reason"/> is empty or white space.</exception>
+        public static StageResult<T> Stop(string reason)
         {
-            get
-            {
-                return kind;
-            }
+            RequireReason(reason, nameof(reason));
+            return new StageResult<T>(StageOutcomeKind.Stop, default(T), reason);
         }
 
         /// <summary>

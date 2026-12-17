@@ -34,6 +34,17 @@ namespace AnointedAutomation.APIMiddleware.Security
         }
 
         /// <summary>
+        /// The header a read should use: the one set on the section's options when it names one, otherwise the
+        /// process-wide <see cref="Current"/>.
+        /// </summary>
+        /// <param name="sectionHeader"><see cref="ClientIpOptions.ClientIpHeader"/> of the section being read, or null.</param>
+        /// <returns>The header name, or null when client IP headers are not in use (forwarded headers behave as before).</returns>
+        public static string? Effective(string? sectionHeader)
+        {
+            return string.IsNullOrWhiteSpace(sectionHeader) ? Current : sectionHeader.Trim();
+        }
+
+        /// <summary>
         /// Checks a header name and returns it trimmed.
         /// </summary>
         /// <param name="headerName">The name.</param>
@@ -55,17 +66,6 @@ namespace AnointedAutomation.APIMiddleware.Security
                 }
             }
             return name;
-        }
-
-        /// <summary>
-        /// The header a read should use: the one set on the section's options when it names one, otherwise the
-        /// process-wide <see cref="Current"/>.
-        /// </summary>
-        /// <param name="sectionHeader"><see cref="ClientIpOptions.ClientIpHeader"/> of the section being read, or null.</param>
-        /// <returns>The header name, or null when client IP headers are not in use (forwarded headers behave as before).</returns>
-        public static string? Effective(string? sectionHeader)
-        {
-            return string.IsNullOrWhiteSpace(sectionHeader) ? Current : sectionHeader.Trim();
         }
 
         /// <summary>Clears the setting (tests).</summary>

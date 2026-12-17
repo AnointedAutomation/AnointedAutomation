@@ -20,22 +20,122 @@ namespace AnointedAutomation.Cryptography
         /// </summary>
         public const byte Format = 0x01;
 
+        private const int KeyLength = 32;
+        private const int MaximumContentLength = int.MaxValue - 1024;
+
         /// <summary>
         /// The length, in bytes, of a channel message id.
         /// </summary>
         public const int MessageIdLength = 16;
+        private const int NonceLength = 12;
 
         /// <summary>
         /// The length, in bytes, of the sender signature.
         /// </summary>
         public const int SignatureLength = Ed25519.SignatureLength;
-
-        private const int KeyLength = 32;
-        private const int NonceLength = 12;
         private const int TagLength = 16;
-        private const int MaximumContentLength = int.MaxValue - 1024;
         private static readonly byte[] AadLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.Channel.Aad");
         private static readonly byte[] SignatureLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.Channel.Signature");
+
+        /// <summary>
+        /// Decrypts a channel message. The checks run in order: structure, format, key for the epoch, sender signature,
+        /// AES-GCM, and finally the replay ledger, so only an authentic message can enter the ledger.
+        /// </summary>
+        /// <param name="wire">The channel message bytes.</param>
+        /// <param name="channelId">The channel identifier the message was written for.</param>
+        /// <param name="keyring">The keyring holding the message epoch key.</param>
+        /// <param name="senderIdentityPublicKey">The 32 byte identity public key of the claimed sender.</param>
+        /// <param name="ledger">The replay ledger.</param>
+        /// <param name="nowUnixSeconds">The current time in Unix seconds.</param>
+        /// <returns>The content on success, otherwise the error that stopped the checks.</returns>
+        public static ChannelOpenResult Decrypt(ReadOnlySpan<byte> wire, string channelId, ChannelKeyring keyring, ReadOnlySpan<byte> senderIdentityPublicKey, ReplayLedger ledger, long nowUnixSeconds)
+        {
+            ArgumentNullException.ThrowIfNull(keyring);
+            ArgumentNullException.ThrowIfNull(ledger);
+            byte[] channelBytes = VoiceKeys.EncodeChannelId(channelId);
+            try
+            {
+                ParsedMessage? parsed = Parse(wire);
+                if (parsed == null)
+                {
+                    return ChannelOpenResult.Failure(ChannelError.Malformed);
+                }
+
+                if (parsed.Format != Format)
+                {
+                    return ChannelOpenResult.Failure(ChannelError.UnsupportedFormat);
+                }
+
+                byte[] key = SecretBuffer.Allocate(KeyLength);
+                if (keyring.TryGetKey(parsed.Epoch, key) == false)
+                {
+                    CryptographicOperations.ZeroMemory(key);
+                    return ChannelOpenResult.Failure(ChannelError.UnknownEpoch);
+                }
+
+                try
+                {
+                    byte[] signatureMessage = BuildSignatureMessage(channelBytes, parsed.PrefixBeforeSignature);
+                    bool signatureValid;
+                    try
+                    {
+                        signatureValid = Ed25519.VerifyStrict(senderIdentityPublicKey, signatureMessage, parsed.Signature);
+                    }
+                    finally
+                    {
+                        CryptographicOperations.ZeroMemory(signatureMessage);
+                    }
+
+                    if (signatureValid == false)
+                    {
+                        return ChannelOpenResult.Failure(ChannelError.SignatureInvalid);
+                    }
+
+                    byte[] content = SecretBuffer.Allocate(parsed.CiphertextLength);
+                    bool opened = false;
+                    try
+                    {
+                        byte[] aad = BuildAad(channelBytes, parsed.PrefixBeforeCiphertext);
+                        try
+                        {
+                            if (AesGcm256.TryOpen(key, parsed.Nonce, parsed.CiphertextAndTag, aad, content) == false)
+                            {
+                                return ChannelOpenResult.Failure(ChannelError.ContentAuthFailed);
+                            }
+                        }
+                        finally
+                        {
+                            CryptographicOperations.ZeroMemory(aad);
+                        }
+
+                        opened = ledger.Claim(channelId, parsed.SenderUserId, parsed.SenderDeviceId, parsed.MessageId, nowUnixSeconds);
+                        if (opened == false)
+                        {
+                            return ChannelOpenResult.Failure(ChannelError.Replay);
+                        }
+
+                        ChannelOpenResult result = new ChannelOpenResult(ChannelError.None, content);
+                        content = Array.Empty<byte>();
+                        return result;
+                    }
+                    finally
+                    {
+                        if (content.Length > 0 && opened == false)
+                        {
+                            CryptographicOperations.ZeroMemory(content);
+                        }
+                    }
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(key);
+                }
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(channelBytes);
+            }
+        }
 
         /// <summary>
         /// Encrypts content for a channel with the newest keyring key, a fresh nonce and a fresh random message id.
@@ -56,6 +156,26 @@ namespace AnointedAutomation.Cryptography
             byte[] messageId = new byte[MessageIdLength];
             RandomNumberGenerator.Fill(messageId);
             return EncryptWithRandomness(content, channelId, keyring, sender, nonce, messageId);
+        }
+
+        /// <summary>
+        /// Reads the readable header of a channel message without a key: epoch, sender and message id. Returns false for
+        /// a malformed wire and never throws on input.
+        /// </summary>
+        /// <param name="wire">The channel message bytes.</param>
+        /// <param name="header">The parsed header, or null.</param>
+        /// <returns>True when the wire is structurally valid.</returns>
+        public static bool TryReadHeader(ReadOnlySpan<byte> wire, out ChannelHeader? header)
+        {
+            header = null;
+            ParsedMessage? parsed = Parse(wire);
+            if (parsed == null)
+            {
+                return false;
+            }
+
+            header = new ChannelHeader(parsed.Epoch, parsed.SenderUserId, parsed.SenderDeviceId, parsed.MessageId);
+            return true;
         }
 
         /// <summary>
@@ -157,126 +277,6 @@ namespace AnointedAutomation.Cryptography
                 CryptographicOperations.ZeroMemory(channelBytes);
                 CryptographicOperations.ZeroMemory(userBytes);
                 CryptographicOperations.ZeroMemory(deviceBytes);
-            }
-        }
-
-        /// <summary>
-        /// Reads the readable header of a channel message without a key: epoch, sender and message id. Returns false for
-        /// a malformed wire and never throws on input.
-        /// </summary>
-        /// <param name="wire">The channel message bytes.</param>
-        /// <param name="header">The parsed header, or null.</param>
-        /// <returns>True when the wire is structurally valid.</returns>
-        public static bool TryReadHeader(ReadOnlySpan<byte> wire, out ChannelHeader? header)
-        {
-            header = null;
-            ParsedMessage? parsed = Parse(wire);
-            if (parsed == null)
-            {
-                return false;
-            }
-
-            header = new ChannelHeader(parsed.Epoch, parsed.SenderUserId, parsed.SenderDeviceId, parsed.MessageId);
-            return true;
-        }
-
-        /// <summary>
-        /// Decrypts a channel message. The checks run in order: structure, format, key for the epoch, sender signature,
-        /// AES-GCM, and finally the replay ledger, so only an authentic message can enter the ledger.
-        /// </summary>
-        /// <param name="wire">The channel message bytes.</param>
-        /// <param name="channelId">The channel identifier the message was written for.</param>
-        /// <param name="keyring">The keyring holding the message epoch key.</param>
-        /// <param name="senderIdentityPublicKey">The 32 byte identity public key of the claimed sender.</param>
-        /// <param name="ledger">The replay ledger.</param>
-        /// <param name="nowUnixSeconds">The current time in Unix seconds.</param>
-        /// <returns>The content on success, otherwise the error that stopped the checks.</returns>
-        public static ChannelOpenResult Decrypt(ReadOnlySpan<byte> wire, string channelId, ChannelKeyring keyring, ReadOnlySpan<byte> senderIdentityPublicKey, ReplayLedger ledger, long nowUnixSeconds)
-        {
-            ArgumentNullException.ThrowIfNull(keyring);
-            ArgumentNullException.ThrowIfNull(ledger);
-            byte[] channelBytes = VoiceKeys.EncodeChannelId(channelId);
-            try
-            {
-                ParsedMessage? parsed = Parse(wire);
-                if (parsed == null)
-                {
-                    return ChannelOpenResult.Failure(ChannelError.Malformed);
-                }
-
-                if (parsed.Format != Format)
-                {
-                    return ChannelOpenResult.Failure(ChannelError.UnsupportedFormat);
-                }
-
-                byte[] key = SecretBuffer.Allocate(KeyLength);
-                if (keyring.TryGetKey(parsed.Epoch, key) == false)
-                {
-                    CryptographicOperations.ZeroMemory(key);
-                    return ChannelOpenResult.Failure(ChannelError.UnknownEpoch);
-                }
-
-                try
-                {
-                    byte[] signatureMessage = BuildSignatureMessage(channelBytes, parsed.PrefixBeforeSignature);
-                    bool signatureValid;
-                    try
-                    {
-                        signatureValid = Ed25519.VerifyStrict(senderIdentityPublicKey, signatureMessage, parsed.Signature);
-                    }
-                    finally
-                    {
-                        CryptographicOperations.ZeroMemory(signatureMessage);
-                    }
-
-                    if (signatureValid == false)
-                    {
-                        return ChannelOpenResult.Failure(ChannelError.SignatureInvalid);
-                    }
-
-                    byte[] content = SecretBuffer.Allocate(parsed.CiphertextLength);
-                    bool opened = false;
-                    try
-                    {
-                        byte[] aad = BuildAad(channelBytes, parsed.PrefixBeforeCiphertext);
-                        try
-                        {
-                            if (AesGcm256.TryOpen(key, parsed.Nonce, parsed.CiphertextAndTag, aad, content) == false)
-                            {
-                                return ChannelOpenResult.Failure(ChannelError.ContentAuthFailed);
-                            }
-                        }
-                        finally
-                        {
-                            CryptographicOperations.ZeroMemory(aad);
-                        }
-
-                        opened = ledger.Claim(channelId, parsed.SenderUserId, parsed.SenderDeviceId, parsed.MessageId, nowUnixSeconds);
-                        if (opened == false)
-                        {
-                            return ChannelOpenResult.Failure(ChannelError.Replay);
-                        }
-
-                        ChannelOpenResult result = new ChannelOpenResult(ChannelError.None, content);
-                        content = Array.Empty<byte>();
-                        return result;
-                    }
-                    finally
-                    {
-                        if (content.Length > 0 && opened == false)
-                        {
-                            CryptographicOperations.ZeroMemory(content);
-                        }
-                    }
-                }
-                finally
-                {
-                    CryptographicOperations.ZeroMemory(key);
-                }
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(channelBytes);
             }
         }
 
@@ -443,25 +443,25 @@ namespace AnointedAutomation.Cryptography
                 Signature = signature;
             }
 
-            internal byte Format { get; }
-
-            internal uint Epoch { get; }
-
-            internal byte[] Nonce { get; }
-
-            internal string SenderUserId { get; }
-
-            internal string SenderDeviceId { get; }
-
-            internal byte[] MessageId { get; }
-
-            internal byte[] PrefixBeforeCiphertext { get; }
+            internal byte[] CiphertextAndTag { get; }
 
             internal int CiphertextLength { get; }
 
-            internal byte[] CiphertextAndTag { get; }
+            internal uint Epoch { get; }
+
+            internal byte Format { get; }
+
+            internal byte[] MessageId { get; }
+
+            internal byte[] Nonce { get; }
+
+            internal byte[] PrefixBeforeCiphertext { get; }
 
             internal byte[] PrefixBeforeSignature { get; }
+
+            internal string SenderDeviceId { get; }
+
+            internal string SenderUserId { get; }
 
             internal byte[] Signature { get; }
         }

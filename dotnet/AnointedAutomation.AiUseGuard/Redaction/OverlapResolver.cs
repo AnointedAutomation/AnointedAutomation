@@ -62,24 +62,13 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             return kept.AsReadOnly();
         }
 
-        /// <summary>Tells whether a detection shares a character with a kept one.</summary>
-        /// <param name="candidate">The detection to test.</param>
-        /// <param name="kept">The kept detections.</param>
-        /// <returns>True when one kept detection overlaps the candidate.</returns>
-        private static bool OverlapsAny(Detection candidate, List<Detection> kept)
+        /// <summary>Orders the kept detections by start, then by the order they were kept.</summary>
+        /// <param name="left">The first detection.</param>
+        /// <param name="right">The second detection.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareByStart(Detection left, Detection right)
         {
-            int candidateEnd = candidate.start + candidate.length;
-            for (int i = 0; i < kept.Count; i++)
-            {
-                Detection other = kept[i];
-                int otherEnd = other.start + other.length;
-                if (candidate.start < otherEnd && other.start < candidateEnd)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return left.start.CompareTo(right.start);
         }
 
         /// <summary>Orders the stronger detection first: longer, then surer, then stricter, then the smaller id.</summary>
@@ -108,13 +97,24 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             return left.start.CompareTo(right.start);
         }
 
-        /// <summary>Orders the kept detections by start, then by the order they were kept.</summary>
-        /// <param name="left">The first detection.</param>
-        /// <param name="right">The second detection.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareByStart(Detection left, Detection right)
+        /// <summary>Tells whether a detection shares a character with a kept one.</summary>
+        /// <param name="candidate">The detection to test.</param>
+        /// <param name="kept">The kept detections.</param>
+        /// <returns>True when one kept detection overlaps the candidate.</returns>
+        private static bool OverlapsAny(Detection candidate, List<Detection> kept)
         {
-            return left.start.CompareTo(right.start);
+            int candidateEnd = candidate.start + candidate.length;
+            for (int i = 0; i < kept.Count; i++)
+            {
+                Detection other = kept[i];
+                int otherEnd = other.start + other.length;
+                if (candidate.start < otherEnd && other.start < candidateEnd)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>Ranks how strictly the package treats a category, higher being stricter.</summary>

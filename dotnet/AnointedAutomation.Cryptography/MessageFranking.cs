@@ -48,51 +48,6 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Seals a message with a caller-supplied key, so the format can be reproduced from a fixed vector.
-        /// </summary>
-        /// <param name="frankingKey">The 32 byte sender franking key.</param>
-        /// <param name="message">The message bytes.</param>
-        /// <returns>The content to encrypt and the commitment the relay stores.</returns>
-        /// <exception cref="ArgumentException">The key is not 32 bytes long.</exception>
-        internal static FrankedContent SealWithKey(ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
-        {
-            if (frankingKey.Length != Length)
-            {
-                throw new ArgumentException("A franking key must be " + Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.", nameof(frankingKey));
-            }
-
-            byte[] content = GC.AllocateUninitializedArray<byte>(Length + message.Length, pinned: true);
-            frankingKey.CopyTo(content);
-            message.CopyTo(content.AsSpan(Length));
-            byte[] commitment = ComputeCommitment(frankingKey, message);
-            return new FrankedContent(content, commitment);
-        }
-
-        /// <summary>
-        /// Splits franked content back into the franking key and the message, so a recipient can report exactly the
-        /// message it received.
-        /// </summary>
-        /// <param name="content">The content produced by <see cref="Seal"/>.</param>
-        /// <param name="frankingKey">The 32 byte sender franking key.</param>
-        /// <param name="message">The message bytes.</param>
-        /// <returns>False when the content is shorter than 32 bytes.</returns>
-        public static bool TryOpen(ReadOnlySpan<byte> content, out byte[] frankingKey, out byte[] message)
-        {
-            if (content.Length < Length)
-            {
-                frankingKey = Array.Empty<byte>();
-                message = Array.Empty<byte>();
-                return false;
-            }
-
-            frankingKey = GC.AllocateUninitializedArray<byte>(Length, pinned: true);
-            content.Slice(0, Length).CopyTo(frankingKey);
-            message = GC.AllocateUninitializedArray<byte>(content.Length - Length, pinned: true);
-            content.Slice(Length).CopyTo(message);
-            return true;
-        }
-
-        /// <summary>
         /// Stamps a commitment and its message metadata with the relay key, so a report cannot be altered or replayed
         /// under another sender, device, message id or time.
         /// </summary>
@@ -125,6 +80,30 @@ namespace AnointedAutomation.Cryptography
             {
                 CryptographicOperations.ZeroMemory(message);
             }
+        }
+
+        /// <summary>
+        /// Splits franked content back into the franking key and the message, so a recipient can report exactly the
+        /// message it received.
+        /// </summary>
+        /// <param name="content">The content produced by <see cref="Seal"/>.</param>
+        /// <param name="frankingKey">The 32 byte sender franking key.</param>
+        /// <param name="message">The message bytes.</param>
+        /// <returns>False when the content is shorter than 32 bytes.</returns>
+        public static bool TryOpen(ReadOnlySpan<byte> content, out byte[] frankingKey, out byte[] message)
+        {
+            if (content.Length < Length)
+            {
+                frankingKey = Array.Empty<byte>();
+                message = Array.Empty<byte>();
+                return false;
+            }
+
+            frankingKey = GC.AllocateUninitializedArray<byte>(Length, pinned: true);
+            content.Slice(0, Length).CopyTo(frankingKey);
+            message = GC.AllocateUninitializedArray<byte>(content.Length - Length, pinned: true);
+            content.Slice(Length).CopyTo(message);
+            return true;
         }
 
         /// <summary>
@@ -181,20 +160,25 @@ namespace AnointedAutomation.Cryptography
             }
         }
 
-        private static byte[] ComputeCommitment(ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
+        /// <summary>
+        /// Seals a message with a caller-supplied key, so the format can be reproduced from a fixed vector.
+        /// </summary>
+        /// <param name="frankingKey">The 32 byte sender franking key.</param>
+        /// <param name="message">The message bytes.</param>
+        /// <returns>The content to encrypt and the commitment the relay stores.</returns>
+        /// <exception cref="ArgumentException">The key is not 32 bytes long.</exception>
+        internal static FrankedContent SealWithKey(ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
         {
-            byte[] input = GC.AllocateUninitializedArray<byte>(CommitmentLabel.Length + 1 + message.Length, pinned: true);
-            try
+            if (frankingKey.Length != Length)
             {
-                CommitmentLabel.CopyTo(input, 0);
-                input[CommitmentLabel.Length] = 0;
-                message.CopyTo(input.AsSpan(CommitmentLabel.Length + 1));
-                return HMACSHA256.HashData(frankingKey, input);
+                throw new ArgumentException("A franking key must be " + Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.", nameof(frankingKey));
             }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(input);
-            }
+
+            byte[] content = GC.AllocateUninitializedArray<byte>(Length + message.Length, pinned: true);
+            frankingKey.CopyTo(content);
+            message.CopyTo(content.AsSpan(Length));
+            byte[] commitment = ComputeCommitment(frankingKey, message);
+            return new FrankedContent(content, commitment);
         }
 
         private static byte[] BuildStampMessage(ReadOnlySpan<byte> commitment, string senderUserId, string senderDeviceId, ReadOnlySpan<byte> messageId, long serverTimeMs)
@@ -245,6 +229,22 @@ namespace AnointedAutomation.Cryptography
 
                 CryptographicOperations.ZeroMemory(userBytes);
                 CryptographicOperations.ZeroMemory(deviceBytes);
+            }
+        }
+
+        private static byte[] ComputeCommitment(ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
+        {
+            byte[] input = GC.AllocateUninitializedArray<byte>(CommitmentLabel.Length + 1 + message.Length, pinned: true);
+            try
+            {
+                CommitmentLabel.CopyTo(input, 0);
+                input[CommitmentLabel.Length] = 0;
+                message.CopyTo(input.AsSpan(CommitmentLabel.Length + 1));
+                return HMACSHA256.HashData(frankingKey, input);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(input);
             }
         }
     }

@@ -18,6 +18,17 @@ namespace AnointedAutomation.Analyzers.Tests
     {
         internal const string EditorConfigHeader = "root = true\n[*.cs]\n";
 
+        internal static Solution UseLatestLanguageVersion(Solution solution, ProjectId projectId)
+        {
+            Project? project = solution.GetProject(projectId);
+            if (project == null || !(project.ParseOptions is CSharpParseOptions parseOptions))
+            {
+                return solution;
+            }
+
+            return solution.WithProjectParseOptions(projectId, parseOptions.WithLanguageVersion(LanguageVersion.Latest));
+        }
+
         /// <summary>
         /// Runs an analyzer over a source file and asserts the reported diagnostics.
         /// </summary>
@@ -35,6 +46,23 @@ namespace AnointedAutomation.Analyzers.Tests
             };
 
             Configure(test, settings, assemblyName, globalSettings: null);
+            await test.RunAsync();
+        }
+
+        /// <summary>
+        /// Runs an analyzer over a named source file. The name matters for the generated-code guard, which reads the
+        /// tree path.
+        /// </summary>
+        /// <typeparam name="TAnalyzer">The analyzer under test.</typeparam>
+        /// <param name="fileName">The file name of the source, for example <c>X.g.cs</c>.</param>
+        /// <param name="source">The test source with markup.</param>
+        /// <returns>A task that completes when the test has run.</returns>
+        internal static async Task VerifyAnalyzerInFileAsync<TAnalyzer>(string fileName, string source)
+            where TAnalyzer : DiagnosticAnalyzer, new()
+        {
+            CSharpAnalyzerTest<TAnalyzer, DefaultVerifier> test = new CSharpAnalyzerTest<TAnalyzer, DefaultVerifier>();
+            test.TestState.Sources.Add((fileName, source));
+            Configure(test, settings: null, assemblyName: null, globalSettings: null);
             await test.RunAsync();
         }
 
@@ -58,21 +86,13 @@ namespace AnointedAutomation.Analyzers.Tests
             await VerifyAsync(test, UseLatestLanguageVersion);
         }
 
-        /// <summary>
-        /// Runs an analyzer over a named source file. The name matters for the generated-code guard, which reads the
-        /// tree path.
-        /// </summary>
-        /// <typeparam name="TAnalyzer">The analyzer under test.</typeparam>
-        /// <param name="fileName">The file name of the source, for example <c>X.g.cs</c>.</param>
-        /// <param name="source">The test source with markup.</param>
-        /// <returns>A task that completes when the test has run.</returns>
-        internal static async Task VerifyAnalyzerInFileAsync<TAnalyzer>(string fileName, string source)
-            where TAnalyzer : DiagnosticAnalyzer, new()
+        /// <summary>Apply the fixture's solution transform before Roslyn verifies diagnostics and fixes.</summary>
+        internal static Task VerifyAsync(
+            AnalyzerTest<DefaultVerifier> test,
+            System.Func<Solution, ProjectId, Solution> transform)
         {
-            CSharpAnalyzerTest<TAnalyzer, DefaultVerifier> test = new CSharpAnalyzerTest<TAnalyzer, DefaultVerifier>();
-            test.TestState.Sources.Add((fileName, source));
-            Configure(test, settings: null, assemblyName: null, globalSettings: null);
-            await test.RunAsync();
+            test.SolutionTransforms.Add(transform);
+            return test.RunAsync();
         }
 
         /// <summary>
@@ -122,15 +142,6 @@ namespace AnointedAutomation.Analyzers.Tests
             await test.RunAsync();
         }
 
-        /// <summary>Apply the fixture's solution transform before Roslyn verifies diagnostics and fixes.</summary>
-        internal static Task VerifyAsync(
-            AnalyzerTest<DefaultVerifier> test,
-            System.Func<Solution, ProjectId, Solution> transform)
-        {
-            test.SolutionTransforms.Add(transform);
-            return test.RunAsync();
-        }
-
         private static void Configure<TVerifier>(
             AnalyzerTest<TVerifier> test,
             string? settings,
@@ -154,17 +165,6 @@ namespace AnointedAutomation.Analyzers.Tests
             }
 
             test.SolutionTransforms.Add(UseLatestLanguageVersion);
-        }
-
-        internal static Solution UseLatestLanguageVersion(Solution solution, ProjectId projectId)
-        {
-            Project? project = solution.GetProject(projectId);
-            if (project == null || !(project.ParseOptions is CSharpParseOptions parseOptions))
-            {
-                return solution;
-            }
-
-            return solution.WithProjectParseOptions(projectId, parseOptions.WithLanguageVersion(LanguageVersion.Latest));
         }
     }
 }

@@ -47,34 +47,6 @@ namespace AnointedAutomation.A11yAudit.Tests
         }
 
         /// <summary>
-        /// Proves the verdict speaks about one problem in the singular and says it is not urgent, because a wrong plural
-        /// is the first thing a reader notices.
-        /// </summary>
-        [Fact]
-        public void Verdict_SingularForms()
-        {
-            A11yReport report = A11yReportBuilder.Build(ReportTestSites.OneMinor(), ReportTestSites.GeneratedOn);
-
-            Assert.Equal(
-                "Your site has 1 problem that makes it hard for some visitors to use; it is not urgent.",
-                report.Verdict);
-        }
-
-        /// <summary>
-        /// Proves the place of a finding reads the element's own words first, then the heading above it, then its HTML,
-        /// each behind the label the spec names, so a content owner reads words and not markup wherever words exist.
-        /// </summary>
-        [Fact]
-        public void Where_UsesElementTextThenHeadingThenSnippet()
-        {
-            A11yReport report = A11yReportBuilder.Build(ReportTestSites.WhereOrder(), ReportTestSites.GeneratedOn);
-
-            Assert.Equal("Where: Give", report.Pages[0].Items[0].Where);
-            Assert.Equal("Where: Our team", report.Pages[0].Items[1].Where);
-            Assert.Equal("Where: <input type=\"email\" name=\"email\">", report.Pages[0].Items[2].Where);
-        }
-
-        /// <summary>
         /// Proves a snippet that carries a script tag reaches the HTML report escaped, so a page cannot inject markup or
         /// code into the report a person opens.
         /// </summary>
@@ -101,6 +73,34 @@ namespace AnointedAutomation.A11yAudit.Tests
             string markdown = A11yReportRenderer.ToMarkdown(report);
 
             Assert.Contains("\\<script\\>", markdown, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Proves the verdict speaks about one problem in the singular and says it is not urgent, because a wrong plural
+        /// is the first thing a reader notices.
+        /// </summary>
+        [Fact]
+        public void Verdict_SingularForms()
+        {
+            A11yReport report = A11yReportBuilder.Build(ReportTestSites.OneMinor(), ReportTestSites.GeneratedOn);
+
+            Assert.Equal(
+                "Your site has 1 problem that makes it hard for some visitors to use; it is not urgent.",
+                report.Verdict);
+        }
+
+        /// <summary>
+        /// Proves the place of a finding reads the element's own words first, then the heading above it, then its HTML,
+        /// each behind the label the spec names, so a content owner reads words and not markup wherever words exist.
+        /// </summary>
+        [Fact]
+        public void Where_UsesElementTextThenHeadingThenSnippet()
+        {
+            A11yReport report = A11yReportBuilder.Build(ReportTestSites.WhereOrder(), ReportTestSites.GeneratedOn);
+
+            Assert.Equal("Where: Give", report.Pages[0].Items[0].Where);
+            Assert.Equal("Where: Our team", report.Pages[0].Items[1].Where);
+            Assert.Equal("Where: <input type=\"email\" name=\"email\">", report.Pages[0].Items[2].Where);
         }
 
         /// <summary>Counts the non-overlapping occurrences of a text.</summary>

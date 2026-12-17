@@ -75,9 +75,9 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Gets the seed in hexadecimal.
+        /// Gets the message in hexadecimal.
         /// </summary>
-        internal string Secret { get; }
+        internal string Message { get; }
 
         /// <summary>
         /// Gets the public key in hexadecimal.
@@ -85,9 +85,9 @@ namespace AnointedAutomation.Cryptography.Tests
         internal string PublicKey { get; }
 
         /// <summary>
-        /// Gets the message in hexadecimal.
+        /// Gets the seed in hexadecimal.
         /// </summary>
-        internal string Message { get; }
+        internal string Secret { get; }
 
         /// <summary>
         /// Gets the signature in hexadecimal.

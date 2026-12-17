@@ -22,8 +22,8 @@ namespace AnointedAutomation.AiUseGuard.Policy
     /// </remarks>
     public static class PolicyTemplateGenerator
     {
-        private const string TokenOpen = "{{";
         private const string TokenClose = "}}";
+        private const string TokenOpen = "{{";
 
         /// <summary>Writes the policy.</summary>
         /// <param name="options">The organization's values. Not null.</param>
@@ -65,50 +65,18 @@ namespace AnointedAutomation.AiUseGuard.Policy
             return document;
         }
 
-        /// <summary>Builds the value of every token from the options.</summary>
-        /// <param name="options">The organization's values.</param>
-        /// <returns>The token-to-value map.</returns>
-        private static Dictionary<string, string> Values(PolicyOptions options)
+        /// <summary>Writes the allowed data classes, or the sentence that no class is approved.</summary>
+        /// <param name="dataClasses">Every data class.</param>
+        /// <returns>The bullets, or the no-allowed-class sentence.</returns>
+        private static string Allowed(IReadOnlyList<DataClass> dataClasses)
         {
-            Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.Ordinal);
-            values.Add("{{organizationName}}", options.OrganizationName);
-            values.Add("{{effectiveDate}}", options.effectiveDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            values.Add("{{ownerRole}}", options.OwnerRole);
-            values.Add("{{contactRole}}", options.ContactRole);
-            values.Add("{{reviewIntervalMonths}}", options.reviewIntervalMonths.ToString(CultureInfo.InvariantCulture));
-            values.Add("{{approvedTools}}", Bullets(options.ApprovedTools));
-            values.Add("{{allowedClasses}}", Allowed(options.DataClasses));
-            values.Add("{{forbiddenClasses}}", Classes(options.DataClasses, DataClassRule.Forbidden));
-            values.Add("{{guardedCategories}}", Guarded(options.GuardedCategories));
-            return values;
-        }
-
-        /// <summary>Writes one section: its heading, a blank line, the filled body and a blank line.</summary>
-        /// <param name="builder">The document.</param>
-        /// <param name="heading">The heading after "## ".</param>
-        /// <param name="template">The body template.</param>
-        /// <param name="values">The token values.</param>
-        private static void Section(StringBuilder builder, string heading, string template, Dictionary<string, string> values)
-        {
-            Line(builder, "## " + heading);
-            Line(builder, string.Empty);
-            Block(builder, Fill(template, values));
-            Line(builder, string.Empty);
-        }
-
-        /// <summary>Fills every token in one template.</summary>
-        /// <param name="template">The template.</param>
-        /// <param name="values">The token values.</param>
-        /// <returns>The filled text.</returns>
-        private static string Fill(string template, Dictionary<string, string> values)
-        {
-            string filled = template;
-            foreach (KeyValuePair<string, string> value in values)
+            string bullets = Classes(dataClasses, DataClassRule.Allowed);
+            if (bullets.Length == 0)
             {
-                filled = filled.Replace(value.Key, value.Value, StringComparison.Ordinal);
+                return "No data class is approved for prompts.";
             }
 
-            return filled;
+            return bullets;
         }
 
         /// <summary>Writes a block and its line ending, so a body without a final newline still ends the block.</summary>
@@ -121,15 +89,6 @@ namespace AnointedAutomation.AiUseGuard.Policy
             {
                 builder.Append('\n');
             }
-        }
-
-        /// <summary>Writes one Markdown line and its newline.</summary>
-        /// <param name="builder">The document.</param>
-        /// <param name="text">The line, or an empty string for a blank line.</param>
-        private static void Line(StringBuilder builder, string text)
-        {
-            builder.Append(text);
-            builder.Append('\n');
         }
 
         /// <summary>Writes a list of names as Markdown bullets, in the order given.</summary>
@@ -150,20 +109,6 @@ namespace AnointedAutomation.AiUseGuard.Policy
             }
 
             return text.ToString();
-        }
-
-        /// <summary>Writes the allowed data classes, or the sentence that no class is approved.</summary>
-        /// <param name="dataClasses">Every data class.</param>
-        /// <returns>The bullets, or the no-allowed-class sentence.</returns>
-        private static string Allowed(IReadOnlyList<DataClass> dataClasses)
-        {
-            string bullets = Classes(dataClasses, DataClassRule.Allowed);
-            if (bullets.Length == 0)
-            {
-                return "No data class is approved for prompts.";
-            }
-
-            return bullets;
         }
 
         /// <summary>Writes the data classes with one rule as bullets, in the order given.</summary>
@@ -197,6 +142,21 @@ namespace AnointedAutomation.AiUseGuard.Policy
             return text.ToString();
         }
 
+        /// <summary>Fills every token in one template.</summary>
+        /// <param name="template">The template.</param>
+        /// <param name="values">The token values.</param>
+        /// <returns>The filled text.</returns>
+        private static string Fill(string template, Dictionary<string, string> values)
+        {
+            string filled = template;
+            foreach (KeyValuePair<string, string> value in values)
+            {
+                filled = filled.Replace(value.Key, value.Value, StringComparison.Ordinal);
+            }
+
+            return filled;
+        }
+
         /// <summary>Writes the guarded categories, or the sentence that no guard is configured.</summary>
         /// <param name="categories">The categories. May be empty.</param>
         /// <returns>The bullets, or the no-guard sentence.</returns>
@@ -208,6 +168,15 @@ namespace AnointedAutomation.AiUseGuard.Policy
             }
 
             return Bullets(categories);
+        }
+
+        /// <summary>Writes one Markdown line and its newline.</summary>
+        /// <param name="builder">The document.</param>
+        /// <param name="text">The line, or an empty string for a blank line.</param>
+        private static void Line(StringBuilder builder, string text)
+        {
+            builder.Append(text);
+            builder.Append('\n');
         }
 
         /// <summary>Fails the call when a token had no value, so a draft never carries <c>{{name}}</c> to a reader.</summary>
@@ -234,6 +203,37 @@ namespace AnointedAutomation.AiUseGuard.Policy
 
             throw new InvalidOperationException(
                 "The policy text left the token '" + token + "' without a value; every token needs a value from the options.");
+        }
+
+        /// <summary>Writes one section: its heading, a blank line, the filled body and a blank line.</summary>
+        /// <param name="builder">The document.</param>
+        /// <param name="heading">The heading after "## ".</param>
+        /// <param name="template">The body template.</param>
+        /// <param name="values">The token values.</param>
+        private static void Section(StringBuilder builder, string heading, string template, Dictionary<string, string> values)
+        {
+            Line(builder, "## " + heading);
+            Line(builder, string.Empty);
+            Block(builder, Fill(template, values));
+            Line(builder, string.Empty);
+        }
+
+        /// <summary>Builds the value of every token from the options.</summary>
+        /// <param name="options">The organization's values.</param>
+        /// <returns>The token-to-value map.</returns>
+        private static Dictionary<string, string> Values(PolicyOptions options)
+        {
+            Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.Ordinal);
+            values.Add("{{organizationName}}", options.OrganizationName);
+            values.Add("{{effectiveDate}}", options.effectiveDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            values.Add("{{ownerRole}}", options.OwnerRole);
+            values.Add("{{contactRole}}", options.ContactRole);
+            values.Add("{{reviewIntervalMonths}}", options.reviewIntervalMonths.ToString(CultureInfo.InvariantCulture));
+            values.Add("{{approvedTools}}", Bullets(options.ApprovedTools));
+            values.Add("{{allowedClasses}}", Allowed(options.DataClasses));
+            values.Add("{{forbiddenClasses}}", Classes(options.DataClasses, DataClassRule.Forbidden));
+            values.Add("{{guardedCategories}}", Guarded(options.GuardedCategories));
+            return values;
         }
     }
 }

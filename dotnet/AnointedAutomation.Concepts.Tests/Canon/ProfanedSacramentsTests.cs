@@ -17,21 +17,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     /// </summary>
     public class ProfanedSacramentsTests
     {
-        [Fact]
-        public void TheSacramentInItself_IsAHolyMystery()
-        {
-            OracleHarness.FullyDivine(OracleHarness.Witness("the Lord's table", new Eucharist()));
-        }
-
-        [Fact]
-        public void UnworthyCommunion_IsProfaned_NotFullyDivine()
-        {
-            // The same table approached with sacrilege brings judgment, not pure blessing (1 Cor 11:29).
-            Resolution r = OracleHarness.Witness("the table approached unworthily", new Eucharist(), new Sacrilege());
-
-            Assert.True(r.Disorder > 0.0, "An unworthily-received sacrament carries judgment.");
-            Assert.True(r.Coherence < 1.0, "It is no longer a pure divine act.");
-        }
 
         [Fact]
         public void SimoniacalOrdination_IsProfaned()
@@ -43,6 +28,11 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             Assert.True(r.Disorder > 0.0);
             Assert.True(r.Coherence < 1.0);
         }
+        [Fact]
+        public void TheSacramentInItself_IsAHolyMystery()
+        {
+            OracleHarness.FullyDivine(OracleHarness.Witness("the Lord's table", new Eucharist()));
+        }
 
         [Fact]
         public void TheSinOfElisSons_AtTheAltar_IsProfanation()
@@ -51,6 +41,16 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             Resolution r = OracleHarness.Witness("contempt for the LORD's offering", VirtueCatalog.Concept(VirtueId.Worship), new Sacrilege(), new Greed());
 
             Assert.True(r.Disorder > 0.0);
+        }
+
+        [Fact]
+        public void UnworthyCommunion_IsProfaned_NotFullyDivine()
+        {
+            // The same table approached with sacrilege brings judgment, not pure blessing (1 Cor 11:29).
+            Resolution r = OracleHarness.Witness("the table approached unworthily", new Eucharist(), new Sacrilege());
+
+            Assert.True(r.Disorder > 0.0, "An unworthily-received sacrament carries judgment.");
+            Assert.True(r.Coherence < 1.0, "It is no longer a pure divine act.");
         }
     }
 }

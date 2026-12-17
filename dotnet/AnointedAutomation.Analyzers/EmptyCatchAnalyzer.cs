@@ -16,13 +16,13 @@ namespace AnointedAutomation.Analyzers
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class EmptyCatchAnalyzer : DiagnosticAnalyzer
     {
+
+        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0006.md";
         /// <summary>
         /// The exception types a catch may swallow. A <c>;</c> separated list of fully qualified type names; empty by
         /// default.
         /// </summary>
         public const string IgnoredExceptionTypesKey = "aa0006.ignored_exception_types";
-
-        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0006.md";
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticIds.Rule6,

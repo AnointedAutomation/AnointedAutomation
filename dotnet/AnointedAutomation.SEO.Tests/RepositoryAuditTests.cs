@@ -22,6 +22,122 @@ namespace AnointedAutomation.SEO.Tests
             + "</body></html>";
 
         [Fact]
+        public void An_html_page_over_the_file_cap_is_warned_and_skipped()
+        {
+            using TempRepo repo = new TempRepo();
+            repo.Write("public/index.html", "<html><head></head><body>" + new string('x', 4000001) + "</body></html>");
+
+            RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
+
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.file.over_cap", StringComparison.Ordinal)
+                && string.Equals(finding.Page, "public/index.html", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "meta.title.missing", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void An_invalid_sitemap_and_jsonld_are_errors()
+        {
+            using TempRepo repo = new TempRepo();
+            repo.Write("public/index.html", "<html><head><title>Example</title></head><body><script type=\"application/ld+json\">{not json}</script></body></html>");
+            repo.Write("public/sitemap.xml", "not xml");
+
+            RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
+
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "sitemap.invalid", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "jsonld.block.invalid", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+            Assert.False(result.Report.Passed);
+        }
+
+        [Fact]
+        public void A_directory_in_place_of_a_file_is_reported_as_unreadable()
+        {
+            using TempRepo repo = new TempRepo();
+            Directory.CreateDirectory(Path.Combine(repo.Root, "robots.txt"));
+            SeoReport report = new SeoReport();
+
+            bool read = RepositoryAudit.TryReadFile(Path.Combine(repo.Root, "robots.txt"), "/robots.txt", 100, report, out string? text);
+
+            Assert.False(read);
+            Assert.Null(text);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "repository.file.unreadable", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void A_file_exactly_at_the_cap_is_read_and_one_byte_over_is_not()
+        {
+            using TempRepo repo = new TempRepo();
+            repo.Write("llms.txt", "0123456789");
+            SeoReport report = new SeoReport();
+
+            bool atCap = RepositoryAudit.TryReadFile(Path.Combine(repo.Root, "llms.txt"), "/llms.txt", 10, report, out string? whole);
+            bool overCap = RepositoryAudit.TryReadFile(Path.Combine(repo.Root, "llms.txt"), "/llms.txt", 9, report, out string? cut);
+
+            Assert.True(atCap);
+            Assert.Equal("0123456789", whole);
+            Assert.False(overCap);
+            Assert.Null(cut);
+            SeoFinding finding = Assert.Single(report.Findings);
+            Assert.Equal("audit.file.over_cap", finding.Code);
+            Assert.Equal(SeoSeverity.Warning, finding.Severity);
+        }
+
+        [Fact]
+        public void A_missing_directory_is_rejected()
+        {
+            Assert.Throws<DirectoryNotFoundException>(() => RepositoryAudit.Check(Path.Combine(Path.GetTempPath(), "anointed-seo-missing-" + Guid.NewGuid().ToString("N"))));
+            Assert.Throws<ArgumentException>(() => RepositoryAudit.Check(" "));
+        }
+
+        [Fact]
+        public void A_missing_file_is_reported_as_unreadable_with_the_error()
+        {
+            using TempRepo repo = new TempRepo();
+            SeoReport report = new SeoReport();
+
+            bool read = RepositoryAudit.TryReadFile(Path.Combine(repo.Root, "gone.txt"), "/gone.txt", 100, report, out string? text);
+
+            Assert.False(read);
+            Assert.Null(text);
+            SeoFinding finding = Assert.Single(report.Findings);
+            Assert.Equal("repository.file.unreadable", finding.Code);
+            Assert.Equal(SeoSeverity.Warning, finding.Severity);
+            Assert.Equal("/gone.txt", finding.Page);
+            Assert.Contains("gone.txt", finding.Message, StringComparison.Ordinal);
+            Assert.True(finding.Message.Length > "The audit could not read /gone.txt: ".Length);
+        }
+
+        [Fact]
+        public void A_sitemap_over_the_protocol_cap_is_warned_not_invalid()
+        {
+            using TempRepo repo = new TempRepo();
+            repo.Write("public/index.html", PageFor("/"));
+            string sitemap = Path.Combine(repo.Root, "public", "sitemap.xml");
+            using (FileStream stream = new FileStream(sitemap, FileMode.Create, FileAccess.Write))
+            {
+                stream.SetLength(AnointedAutomation.SEO.Sitemaps.SitemapBuilder.ProtocolMaxBytes + 1L);
+            }
+
+            RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
+
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.file.over_cap", StringComparison.Ordinal)
+                && finding.Severity == SeoSeverity.Warning
+                && string.Equals(finding.Page, "/sitemap.xml", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "sitemap.invalid", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "sitemap.route.missing", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void A_top_level_jsonld_array_is_valid()
+        {
+            using TempRepo repo = new TempRepo();
+            repo.Write("public/index.html", "<html><head><title>Example</title></head><body><script type=\"application/ld+json\">[{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"name\":\"Example\"},{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Example\"}]</script></body></html>");
+
+            RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
+
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "jsonld.block.invalid", StringComparison.Ordinal));
+        }
+
+        [Fact]
         public void It_maps_routes_from_every_supported_convention()
         {
             using TempRepo repo = new TempRepo();
@@ -96,23 +212,6 @@ namespace AnointedAutomation.SEO.Tests
         }
 
         [Fact]
-        public void The_json_output_lists_the_endpoints_and_resources()
-        {
-            using TempRepo repo = new TempRepo();
-            repo.Write("app/page.tsx", "export default function Page() { return null; }");
-            repo.Write("public/robots.txt", "User-agent: *\n");
-
-            RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
-            using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(result.ToJson());
-
-            Assert.Equal(repo.Root, document.RootElement.GetProperty("root").GetString());
-            Assert.Equal(1, document.RootElement.GetProperty("endpoints").GetArrayLength());
-            Assert.Equal("/", document.RootElement.GetProperty("endpoints")[0].GetProperty("path").GetString());
-            Assert.Contains(document.RootElement.GetProperty("resources").EnumerateArray(), resource => string.Equals(resource.GetProperty("path").GetString(), "/robots.txt", StringComparison.Ordinal) && resource.GetProperty("found").GetBoolean());
-            Assert.Contains(document.RootElement.GetProperty("findings").EnumerateArray(), finding => string.Equals(finding.GetProperty("code").GetString(), "repository.sitemap.missing", StringComparison.Ordinal));
-        }
-
-        [Fact]
         public void Missing_agent_files_are_reported_without_failing_the_audit()
         {
             using TempRepo repo = new TempRepo();
@@ -129,119 +228,20 @@ namespace AnointedAutomation.SEO.Tests
         }
 
         [Fact]
-        public void A_top_level_jsonld_array_is_valid()
+        public void The_json_output_lists_the_endpoints_and_resources()
         {
             using TempRepo repo = new TempRepo();
-            repo.Write("public/index.html", "<html><head><title>Example</title></head><body><script type=\"application/ld+json\">[{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"name\":\"Example\"},{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Example\"}]</script></body></html>");
+            repo.Write("app/page.tsx", "export default function Page() { return null; }");
+            repo.Write("public/robots.txt", "User-agent: *\n");
 
             RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
+            using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(result.ToJson());
 
-            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "jsonld.block.invalid", StringComparison.Ordinal));
-        }
-
-        [Fact]
-        public void An_invalid_sitemap_and_jsonld_are_errors()
-        {
-            using TempRepo repo = new TempRepo();
-            repo.Write("public/index.html", "<html><head><title>Example</title></head><body><script type=\"application/ld+json\">{not json}</script></body></html>");
-            repo.Write("public/sitemap.xml", "not xml");
-
-            RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
-
-            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "sitemap.invalid", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
-            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "jsonld.block.invalid", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
-            Assert.False(result.Report.Passed);
-        }
-
-        [Fact]
-        public void A_missing_directory_is_rejected()
-        {
-            Assert.Throws<DirectoryNotFoundException>(() => RepositoryAudit.Check(Path.Combine(Path.GetTempPath(), "anointed-seo-missing-" + Guid.NewGuid().ToString("N"))));
-            Assert.Throws<ArgumentException>(() => RepositoryAudit.Check(" "));
-        }
-
-        [Fact]
-        public void A_missing_file_is_reported_as_unreadable_with_the_error()
-        {
-            using TempRepo repo = new TempRepo();
-            SeoReport report = new SeoReport();
-
-            bool read = RepositoryAudit.TryReadFile(Path.Combine(repo.Root, "gone.txt"), "/gone.txt", 100, report, out string? text);
-
-            Assert.False(read);
-            Assert.Null(text);
-            SeoFinding finding = Assert.Single(report.Findings);
-            Assert.Equal("repository.file.unreadable", finding.Code);
-            Assert.Equal(SeoSeverity.Warning, finding.Severity);
-            Assert.Equal("/gone.txt", finding.Page);
-            Assert.Contains("gone.txt", finding.Message, StringComparison.Ordinal);
-            Assert.True(finding.Message.Length > "The audit could not read /gone.txt: ".Length);
-        }
-
-        [Fact]
-        public void A_directory_in_place_of_a_file_is_reported_as_unreadable()
-        {
-            using TempRepo repo = new TempRepo();
-            Directory.CreateDirectory(Path.Combine(repo.Root, "robots.txt"));
-            SeoReport report = new SeoReport();
-
-            bool read = RepositoryAudit.TryReadFile(Path.Combine(repo.Root, "robots.txt"), "/robots.txt", 100, report, out string? text);
-
-            Assert.False(read);
-            Assert.Null(text);
-            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "repository.file.unreadable", StringComparison.Ordinal));
-        }
-
-        [Fact]
-        public void A_file_exactly_at_the_cap_is_read_and_one_byte_over_is_not()
-        {
-            using TempRepo repo = new TempRepo();
-            repo.Write("llms.txt", "0123456789");
-            SeoReport report = new SeoReport();
-
-            bool atCap = RepositoryAudit.TryReadFile(Path.Combine(repo.Root, "llms.txt"), "/llms.txt", 10, report, out string? whole);
-            bool overCap = RepositoryAudit.TryReadFile(Path.Combine(repo.Root, "llms.txt"), "/llms.txt", 9, report, out string? cut);
-
-            Assert.True(atCap);
-            Assert.Equal("0123456789", whole);
-            Assert.False(overCap);
-            Assert.Null(cut);
-            SeoFinding finding = Assert.Single(report.Findings);
-            Assert.Equal("audit.file.over_cap", finding.Code);
-            Assert.Equal(SeoSeverity.Warning, finding.Severity);
-        }
-
-        [Fact]
-        public void A_sitemap_over_the_protocol_cap_is_warned_not_invalid()
-        {
-            using TempRepo repo = new TempRepo();
-            repo.Write("public/index.html", PageFor("/"));
-            string sitemap = Path.Combine(repo.Root, "public", "sitemap.xml");
-            using (FileStream stream = new FileStream(sitemap, FileMode.Create, FileAccess.Write))
-            {
-                stream.SetLength(AnointedAutomation.SEO.Sitemaps.SitemapBuilder.ProtocolMaxBytes + 1L);
-            }
-
-            RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
-
-            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.file.over_cap", StringComparison.Ordinal)
-                && finding.Severity == SeoSeverity.Warning
-                && string.Equals(finding.Page, "/sitemap.xml", StringComparison.Ordinal));
-            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "sitemap.invalid", StringComparison.Ordinal));
-            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "sitemap.route.missing", StringComparison.Ordinal));
-        }
-
-        [Fact]
-        public void An_html_page_over_the_file_cap_is_warned_and_skipped()
-        {
-            using TempRepo repo = new TempRepo();
-            repo.Write("public/index.html", "<html><head></head><body>" + new string('x', 4000001) + "</body></html>");
-
-            RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
-
-            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.file.over_cap", StringComparison.Ordinal)
-                && string.Equals(finding.Page, "public/index.html", StringComparison.Ordinal));
-            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "meta.title.missing", StringComparison.Ordinal));
+            Assert.Equal(repo.Root, document.RootElement.GetProperty("root").GetString());
+            Assert.Equal(1, document.RootElement.GetProperty("endpoints").GetArrayLength());
+            Assert.Equal("/", document.RootElement.GetProperty("endpoints")[0].GetProperty("path").GetString());
+            Assert.Contains(document.RootElement.GetProperty("resources").EnumerateArray(), resource => string.Equals(resource.GetProperty("path").GetString(), "/robots.txt", StringComparison.Ordinal) && resource.GetProperty("found").GetBoolean());
+            Assert.Contains(document.RootElement.GetProperty("findings").EnumerateArray(), finding => string.Equals(finding.GetProperty("code").GetString(), "repository.sitemap.missing", StringComparison.Ordinal));
         }
 
         private static string PageFor(string path)
@@ -259,6 +259,11 @@ namespace AnointedAutomation.SEO.Tests
 
             internal string Root { get; }
 
+            public void Dispose()
+            {
+                Directory.Delete(Root, true);
+            }
+
             internal void Write(string relative, string content)
             {
                 string path = Path.Combine(Root, relative.Replace('/', Path.DirectorySeparatorChar));
@@ -266,11 +271,6 @@ namespace AnointedAutomation.SEO.Tests
                 Assert.NotNull(directory);
                 Directory.CreateDirectory(directory);
                 File.WriteAllText(path, content);
-            }
-
-            public void Dispose()
-            {
-                Directory.Delete(Root, true);
             }
         }
     }

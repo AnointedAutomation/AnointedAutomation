@@ -51,6 +51,12 @@ namespace AnointedAutomation.Objects.Demo
             RealityDemo.Run();
         }
 
+        private static void Decide(string loveName, Love love, Situation situation)
+        {
+            LoveAction action = love.Decide(situation);
+            Console.WriteLine("  " + loveName + " -> " + action.Deed + "  [" + action.Reference + "]");
+        }
+
         private static void RunAllLoves(Situation situation)
         {
             Console.WriteLine("SITUATION: " + situation.Description);
@@ -58,12 +64,6 @@ namespace AnointedAutomation.Objects.Demo
             Decide("SelfSeekingLove", new SelfSeekingLove(), situation);
             Decide("SacrificialLove", new SacrificialLove(), situation);
             Console.WriteLine();
-        }
-
-        private static void Decide(string loveName, Love love, Situation situation)
-        {
-            LoveAction action = love.Decide(situation);
-            Console.WriteLine("  " + loveName + " -> " + action.Deed + "  [" + action.Reference + "]");
         }
     }
 }

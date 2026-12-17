@@ -10,13 +10,34 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
 {
     public class FoundationalClaimTests
     {
-        private static Proposition Causality()
+
+        [Fact]
+        public void FoundationalClaim_CanBeConstructedAsAConjecture()
         {
-            return new Proposition(
-                "EffectsHaveCauses",
+            FoundationalClaim collatz = new FoundationalClaim(
+                "CollatzConjecture",
+                "Every positive integer eventually reaches 1 under the Collatz map.",
+                LawDomain.Unrestricted,
+                new List<Proposition> { Causality() },
+                new List<Proposition>(),
+                0.0,
+                EpistemicStatus.Conjecture);
+
+            Assert.Equal(EpistemicStatus.Conjecture, collatz.Status);
+        }
+
+        [Fact]
+        public void FoundationalClaim_ExistingConstructor_DefaultsToLawStatus()
+        {
+            FoundationalClaim causality = new FoundationalClaim(
+                "Causality",
                 "Within the universe, effects have causes.",
-                Testability.EmpiricallyTestable,
-                TruthValue.True);
+                LawDomain.IntraUniverse,
+                new List<Proposition> { Causality() },
+                new List<Proposition>(),
+                0.99);
+
+            Assert.Equal(EpistemicStatus.Law, causality.Status);
         }
 
         [Fact]
@@ -39,32 +60,17 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         }
 
         [Fact]
-        public void FoundationalClaim_ExistingConstructor_DefaultsToLawStatus()
+        public void FoundationalClaim_ThrowsOnNullArguments()
         {
-            FoundationalClaim causality = new FoundationalClaim(
-                "Causality",
-                "Within the universe, effects have causes.",
-                LawDomain.IntraUniverse,
-                new List<Proposition> { Causality() },
-                new List<Proposition>(),
-                0.99);
-
-            Assert.Equal(EpistemicStatus.Law, causality.Status);
-        }
-
-        [Fact]
-        public void FoundationalClaim_CanBeConstructedAsAConjecture()
-        {
-            FoundationalClaim collatz = new FoundationalClaim(
-                "CollatzConjecture",
-                "Every positive integer eventually reaches 1 under the Collatz map.",
-                LawDomain.Unrestricted,
-                new List<Proposition> { Causality() },
-                new List<Proposition>(),
-                0.0,
-                EpistemicStatus.Conjecture);
-
-            Assert.Equal(EpistemicStatus.Conjecture, collatz.Status);
+            Assert.Throws<System.ArgumentException>(() => new FoundationalClaim(
+                NullArgument.Of<string>(), "s", LawDomain.IntraUniverse,
+                new List<Proposition> { Causality() }, new List<Proposition>(), 0.5));
+            Assert.Throws<System.ArgumentNullException>(() => new FoundationalClaim(
+                "Causality", "s", LawDomain.IntraUniverse,
+                NullArgument.Of<IEnumerable<Proposition>>(), new List<Proposition>(), 0.5));
+            Assert.Throws<System.ArgumentNullException>(() => new FoundationalClaim(
+                "Causality", "s", LawDomain.IntraUniverse,
+                new List<Proposition> { Causality() }, NullArgument.Of<IEnumerable<Proposition>>(), 0.5));
         }
 
         [Fact]
@@ -90,19 +96,13 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
                 new List<Proposition>(),
                 0.5));
         }
-
-        [Fact]
-        public void FoundationalClaim_ThrowsOnNullArguments()
+        private static Proposition Causality()
         {
-            Assert.Throws<System.ArgumentException>(() => new FoundationalClaim(
-                NullArgument.Of<string>(), "s", LawDomain.IntraUniverse,
-                new List<Proposition> { Causality() }, new List<Proposition>(), 0.5));
-            Assert.Throws<System.ArgumentNullException>(() => new FoundationalClaim(
-                "Causality", "s", LawDomain.IntraUniverse,
-                NullArgument.Of<IEnumerable<Proposition>>(), new List<Proposition>(), 0.5));
-            Assert.Throws<System.ArgumentNullException>(() => new FoundationalClaim(
-                "Causality", "s", LawDomain.IntraUniverse,
-                new List<Proposition> { Causality() }, NullArgument.Of<IEnumerable<Proposition>>(), 0.5));
+            return new Proposition(
+                "EffectsHaveCauses",
+                "Within the universe, effects have causes.",
+                Testability.EmpiricallyTestable,
+                TruthValue.True);
         }
     }
 }

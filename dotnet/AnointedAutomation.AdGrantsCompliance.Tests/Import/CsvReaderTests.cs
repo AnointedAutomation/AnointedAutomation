@@ -10,16 +10,15 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
 {
     public sealed class CsvReaderTests
     {
-        /// <summary>Proves a quoted field holds its comma and its newline as one cell, not two cells or two rows.</summary>
+
+        /// <summary>Proves a UTF-8 byte order mark is not left on the first cell, so the first header matches.</summary>
         [Fact]
-        public void Parse_QuotedCommaAndNewline_OneCell()
+        public void Parse_Bom_Stripped()
         {
             IReadOnlyList<AnointedAutomation.AdGrantsCompliance.Import.CsvRow> rows =
-                CsvReader.Parse(new StringReader("\"a,b\nc\""));
+                CsvReader.Parse(new StringReader("\uFEFFCampaign,Campaign status\n"));
 
-            Assert.Single(rows);
-            Assert.Single(rows[0].Cells);
-            Assert.Equal("a,b\nc", rows[0].Cells[0]);
+            Assert.Equal("Campaign", rows[0].Cells[0]);
         }
 
         /// <summary>Proves a doubled quote inside a quoted field becomes one quote.</summary>
@@ -32,15 +31,16 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Single(rows);
             Assert.Equal("say \"hi\"", rows[0].Cells[0]);
         }
-
-        /// <summary>Proves a UTF-8 byte order mark is not left on the first cell, so the first header matches.</summary>
+        /// <summary>Proves a quoted field holds its comma and its newline as one cell, not two cells or two rows.</summary>
         [Fact]
-        public void Parse_Bom_Stripped()
+        public void Parse_QuotedCommaAndNewline_OneCell()
         {
             IReadOnlyList<AnointedAutomation.AdGrantsCompliance.Import.CsvRow> rows =
-                CsvReader.Parse(new StringReader("\uFEFFCampaign,Campaign status\n"));
+                CsvReader.Parse(new StringReader("\"a,b\nc\""));
 
-            Assert.Equal("Campaign", rows[0].Cells[0]);
+            Assert.Single(rows);
+            Assert.Single(rows[0].Cells);
+            Assert.Equal("a,b\nc", rows[0].Cells[0]);
         }
 
         /// <summary>Proves a quote that is never closed is refused with its starting line, not read as data.</summary>

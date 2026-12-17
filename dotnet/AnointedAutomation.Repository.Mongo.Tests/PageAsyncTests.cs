@@ -18,6 +18,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 {
     public class PageAsyncTests : IClassFixture<MongoServerFixture>
     {
+
+        private static readonly SortDefinition<TestDoc> ByValue = Builders<TestDoc>.Sort.Ascending(d => d.Value);
         private readonly IMongoHelper _helper;
 
         public PageAsyncTests(MongoServerFixture fixture)
@@ -25,16 +27,211 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             _helper = fixture.Helper;
         }
 
-        private static string NewCollection() => "p_" + Guid.NewGuid().ToString("N");
+        [Fact]
+        public async Task DefaultInterfaceBodies_ReadThroughDatabase()
+        {
+            string coll = await SeedValuesAsync(5);
+            Mock<IMongoHelper> minimal = new Mock<IMongoHelper> { CallBase = true };
+            minimal.SetupGet(m => m.Database).Returns(_helper.Database);
+            IMongoHelper implementer = minimal.Object;
 
-        private static readonly SortDefinition<TestDoc> ByValue = Builders<TestDoc>.Sort.Ascending(d => d.Value);
+            PaginatedResponse<TestDoc> docs = await implementer.GetPageAsync(coll, FilterDefinition<TestDoc>.Empty, ByValue, 2, 2);
+            PaginatedResponse<string> idPage = await implementer.GetDocumentIdPageAsync(coll, 3, 2);
 
-        private async Task<string> SeedValuesAsync(int count, string name = "n")
+            Assert.Equal(new[] { 3, 4 }, docs.Data.Select(d => d.Value).ToArray());
+            Assert.Equal(5L, docs.totalItems);
+            Assert.Equal(3, docs.totalPages);
+            Assert.Single(idPage.Data);
+            Assert.Equal(5L, idPage.totalItems);
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => implementer.GetPageAsync(coll, FilterDefinition<TestDoc>.Empty, ByValue, 0, 2));
+        }
+
+        [Fact]
+        public async Task DelegatingHelper_ForwardsBothPageReads()
+        {
+            string coll = await SeedValuesAsync(3);
+            Forward forward = new Forward(_helper);
+
+            PaginatedResponse<TestDoc> docs = await forward.GetPageAsync(coll, FilterDefinition<TestDoc>.Empty, ByValue, 2, 2);
+            PaginatedResponse<string> idPage = await forward.GetDocumentIdPageAsync(coll, 1, 2);
+
+            Assert.Equal(new[] { 3 }, docs.Data.Select(d => d.Value).ToArray());
+            Assert.Equal(3L, idPage.totalItems);
+            Assert.Equal(2, idPage.Data.Count);
+        }
+
+        [Fact]
+        public async Task GetDocumentIdPageAsync_EmptyCollection_ZeroTotalZeroPages()
+        {
+            PaginatedResponse<string> result = await _helper.GetDocumentIdPageAsync(NewCollection(), 1, 10);
+
+            Assert.Empty(result.Data);
+            Assert.Equal(0L, result.totalItems);
+            Assert.Equal(0, result.totalPages);
+        }
+
+        [Theory]
+        [InlineData(0, 10)]
+        [InlineData(1, 0)]
+        [InlineData(1, MongoPaging.MaxPageSize + 1)]
+        public async Task GetDocumentIdPageAsync_InvalidArguments_Throw(int page, int pageSize)
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _helper.GetDocumentIdPageAsync(NewCollection(), page, pageSize));
+        }
+
+        [Fact]
+        public async Task GetDocumentIdPageAsync_PreCancelledToken_ThrowsBeforeAnyRead()
+        {
+            Mock<IMongoCollection<BsonDocument>> collection = new Mock<IMongoCollection<BsonDocument>>();
+            using CancellationTokenSource cts = new CancellationTokenSource();
+            cts.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => MongoPaging.GetDocumentIdPageAsync(collection.Object, 1, 3, cts.Token));
+
+            collection.Verify(c => c.FindAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<FindOptions<BsonDocument, BsonDocument>>(), It.IsAny<CancellationToken>()), Times.Never);
+            collection.Verify(c => c.EstimatedDocumentCountAsync(It.IsAny<EstimatedDocumentCountOptions>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task GetDocumentIdPageAsync_ReturnsOrderedIdsAndTotals()
         {
             string coll = NewCollection();
-            TestDoc[] docs = Enumerable.Range(1, count).Select(i => new TestDoc { Name = name, Value = i }).Reverse().ToArray();
-            await _helper.CreateManyAsync(coll, docs);
-            return coll;
+            List<string> ids = Enumerable.Range(0, 5).Select(_ => ObjectId.GenerateNewId().ToString()).ToList();
+            await _helper.CreateManyAsync(coll, ids.Select(id => new TestDoc { Id = id, Name = "secret", Value = 1 }).ToArray());
+            List<string> sorted = ids.OrderBy(i => i, StringComparer.Ordinal).ToList();
+
+            PaginatedResponse<string> page2 = await _helper.GetDocumentIdPageAsync(coll, 2, 2);
+
+            Assert.Equal(sorted.Skip(2).Take(2).ToList(), page2.Data);
+            Assert.Equal(5L, page2.totalItems);
+            Assert.Equal(3, page2.totalPages);
+            Assert.All(page2.Data, id => Assert.DoesNotContain("secret", id));
+        }
+
+        [Fact]
+        public async Task GetDocumentIdPageAsync_TokenReachesFindAndEstimatedCount()
+        {
+            Mock<IAsyncCursor<BsonDocument>> cursor = new Mock<IAsyncCursor<BsonDocument>>();
+            cursor.Setup(c => c.MoveNextAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
+            Mock<IMongoCollection<BsonDocument>> collection = new Mock<IMongoCollection<BsonDocument>>();
+            using CancellationTokenSource cts = new CancellationTokenSource();
+            CancellationToken token = cts.Token;
+            collection.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<FindOptions<BsonDocument, BsonDocument>>(), token))
+                .ReturnsAsync(cursor.Object);
+            collection.Setup(c => c.EstimatedDocumentCountAsync(It.IsAny<EstimatedDocumentCountOptions>(), token))
+                .ReturnsAsync(4L);
+
+            PaginatedResponse<string> result = await MongoPaging.GetDocumentIdPageAsync(collection.Object, 1, 3, token);
+
+            Assert.Equal(4L, result.totalItems);
+            collection.Verify(c => c.EstimatedDocumentCountAsync(It.IsAny<EstimatedDocumentCountOptions>(), token), Times.Once);
+        }
+
+        [Fact]
+        public async Task GetDocumentIdPageAsync_UsesEstimatedCount_NotFullCount()
+        {
+            Mock<IAsyncCursor<BsonDocument>> cursor = new Mock<IAsyncCursor<BsonDocument>>();
+            cursor.Setup(c => c.MoveNextAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
+            Mock<IMongoCollection<BsonDocument>> collection = new Mock<IMongoCollection<BsonDocument>>();
+            collection.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<FindOptions<BsonDocument, BsonDocument>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(cursor.Object);
+            collection.Setup(c => c.EstimatedDocumentCountAsync(It.IsAny<EstimatedDocumentCountOptions>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(42L);
+
+            PaginatedResponse<string> result = await MongoPaging.GetDocumentIdPageAsync(collection.Object, 1, 10);
+
+            Assert.Equal(42L, result.totalItems);
+            Assert.Equal(5, result.totalPages);
+            collection.Verify(c => c.CountDocumentsAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<CountOptions>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task GetPageAsync_CountCancelledMidRead_PropagatesCancellation()
+        {
+            Mock<IAsyncCursor<TestDoc>> cursor = new Mock<IAsyncCursor<TestDoc>>();
+            cursor.Setup(c => c.MoveNextAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
+            Mock<IMongoCollection<TestDoc>> collection = new Mock<IMongoCollection<TestDoc>>();
+            using CancellationTokenSource cts = new CancellationTokenSource();
+            collection.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<FindOptions<TestDoc, TestDoc>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(cursor.Object);
+            collection.Setup(c => c.CountDocumentsAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CountOptions>(), It.IsAny<CancellationToken>()))
+                .Returns((FilterDefinition<TestDoc> f, CountOptions o, CancellationToken t) =>
+                {
+                    cts.Cancel();
+                    return Task.FromCanceled<long>(t);
+                });
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => MongoPaging.GetPageAsync(collection.Object, FilterDefinition<TestDoc>.Empty, ByValue, 1, 3, cts.Token));
+        }
+
+        [Fact]
+        public async Task GetPageAsync_EmptyCollection_ZeroTotalZeroPages()
+        {
+            PaginatedResponse<TestDoc> result = await _helper.GetPageAsync(NewCollection(), FilterDefinition<TestDoc>.Empty, ByValue, 1, 10);
+
+            Assert.Empty(result.Data);
+            Assert.Equal(0L, result.totalItems);
+            Assert.Equal(0, result.totalPages);
+            Assert.False(result.hasNextPage);
+        }
+
+        [Fact]
+        public async Task GetPageAsync_ExactMultiple_UsesIntegerCeiling()
+        {
+            string coll = await SeedValuesAsync(6);
+
+            PaginatedResponse<TestDoc> result = await _helper.GetPageAsync(coll, FilterDefinition<TestDoc>.Empty, ByValue, 1, 3);
+
+            Assert.Equal(2, result.totalPages);
+        }
+
+        [Theory]
+        [InlineData(0, 10)]
+        [InlineData(-1, 10)]
+        [InlineData(1, 0)]
+        [InlineData(1, MongoPaging.MaxPageSize + 1)]
+        [InlineData(int.MaxValue, MongoPaging.MaxPageSize)]
+        public async Task GetPageAsync_InvalidArguments_Throw(int page, int pageSize)
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+                () => _helper.GetPageAsync(NewCollection(), FilterDefinition<TestDoc>.Empty, ByValue, page, pageSize));
+        }
+
+        [Fact]
+        public async Task GetPageAsync_MaxPageSize_IsAccepted()
+        {
+            PaginatedResponse<TestDoc> result = await _helper.GetPageAsync(NewCollection(), FilterDefinition<TestDoc>.Empty, ByValue, 1, MongoPaging.MaxPageSize);
+
+            Assert.Equal(MongoPaging.MaxPageSize, result.pageSize);
+        }
+
+        [Fact]
+        public async Task GetPageAsync_PastTheEnd_EmptyDataButRealTotals()
+        {
+            string coll = await SeedValuesAsync(4);
+
+            PaginatedResponse<TestDoc> result = await _helper.GetPageAsync(coll, FilterDefinition<TestDoc>.Empty, ByValue, 5, 2);
+
+            Assert.Empty(result.Data);
+            Assert.Equal(4L, result.totalItems);
+            Assert.Equal(2, result.totalPages);
+            Assert.False(result.hasNextPage);
+        }
+
+        [Fact]
+        public async Task GetPageAsync_PreCancelledToken_ThrowsBeforeAnyRead()
+        {
+            Mock<IMongoCollection<TestDoc>> collection = new Mock<IMongoCollection<TestDoc>>();
+            using CancellationTokenSource cts = new CancellationTokenSource();
+            cts.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => MongoPaging.GetPageAsync(collection.Object, FilterDefinition<TestDoc>.Empty, ByValue, 1, 3, cts.Token));
+
+            collection.Verify(c => c.FindAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<FindOptions<TestDoc, TestDoc>>(), It.IsAny<CancellationToken>()), Times.Never);
+            collection.Verify(c => c.CountDocumentsAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CountOptions>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Theory]
@@ -57,37 +254,23 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public async Task GetPageAsync_ExactMultiple_UsesIntegerCeiling()
+        public async Task GetPageAsync_TokenReachesFindAndCount()
         {
-            string coll = await SeedValuesAsync(6);
+            Mock<IAsyncCursor<TestDoc>> cursor = new Mock<IAsyncCursor<TestDoc>>();
+            cursor.Setup(c => c.MoveNextAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
+            Mock<IMongoCollection<TestDoc>> collection = new Mock<IMongoCollection<TestDoc>>();
+            using CancellationTokenSource cts = new CancellationTokenSource();
+            CancellationToken token = cts.Token;
+            collection.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<FindOptions<TestDoc, TestDoc>>(), token))
+                .ReturnsAsync(cursor.Object);
+            collection.Setup(c => c.CountDocumentsAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CountOptions>(), token))
+                .ReturnsAsync(7L);
 
-            PaginatedResponse<TestDoc> result = await _helper.GetPageAsync(coll, FilterDefinition<TestDoc>.Empty, ByValue, 1, 3);
+            PaginatedResponse<TestDoc> result = await MongoPaging.GetPageAsync(collection.Object, FilterDefinition<TestDoc>.Empty, ByValue, 1, 3, token);
 
-            Assert.Equal(2, result.totalPages);
-        }
-
-        [Fact]
-        public async Task GetPageAsync_EmptyCollection_ZeroTotalZeroPages()
-        {
-            PaginatedResponse<TestDoc> result = await _helper.GetPageAsync(NewCollection(), FilterDefinition<TestDoc>.Empty, ByValue, 1, 10);
-
-            Assert.Empty(result.Data);
-            Assert.Equal(0L, result.totalItems);
-            Assert.Equal(0, result.totalPages);
-            Assert.False(result.hasNextPage);
-        }
-
-        [Fact]
-        public async Task GetPageAsync_PastTheEnd_EmptyDataButRealTotals()
-        {
-            string coll = await SeedValuesAsync(4);
-
-            PaginatedResponse<TestDoc> result = await _helper.GetPageAsync(coll, FilterDefinition<TestDoc>.Empty, ByValue, 5, 2);
-
-            Assert.Empty(result.Data);
-            Assert.Equal(4L, result.totalItems);
-            Assert.Equal(2, result.totalPages);
-            Assert.False(result.hasNextPage);
+            Assert.Equal(7L, result.totalItems);
+            collection.Verify(c => c.FindAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<FindOptions<TestDoc, TestDoc>>(), token), Times.Once);
+            collection.Verify(c => c.CountDocumentsAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CountOptions>(), token), Times.Once);
         }
 
         [Fact]
@@ -113,93 +296,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal(2, result.totalPages);
         }
 
-        [Theory]
-        [InlineData(0, 10)]
-        [InlineData(-1, 10)]
-        [InlineData(1, 0)]
-        [InlineData(1, MongoPaging.MaxPageSize + 1)]
-        [InlineData(int.MaxValue, MongoPaging.MaxPageSize)]
-        public async Task GetPageAsync_InvalidArguments_Throw(int page, int pageSize)
-        {
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-                () => _helper.GetPageAsync(NewCollection(), FilterDefinition<TestDoc>.Empty, ByValue, page, pageSize));
-        }
-
-        [Fact]
-        public async Task GetPageAsync_MaxPageSize_IsAccepted()
-        {
-            PaginatedResponse<TestDoc> result = await _helper.GetPageAsync(NewCollection(), FilterDefinition<TestDoc>.Empty, ByValue, 1, MongoPaging.MaxPageSize);
-
-            Assert.Equal(MongoPaging.MaxPageSize, result.pageSize);
-        }
-
-        [Theory]
-        [InlineData(0, 10)]
-        [InlineData(1, 0)]
-        [InlineData(1, MongoPaging.MaxPageSize + 1)]
-        public async Task GetDocumentIdPageAsync_InvalidArguments_Throw(int page, int pageSize)
-        {
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _helper.GetDocumentIdPageAsync(NewCollection(), page, pageSize));
-        }
-
-        [Fact]
-        public async Task GetDocumentIdPageAsync_ReturnsOrderedIdsAndTotals()
-        {
-            string coll = NewCollection();
-            List<string> ids = Enumerable.Range(0, 5).Select(_ => ObjectId.GenerateNewId().ToString()).ToList();
-            await _helper.CreateManyAsync(coll, ids.Select(id => new TestDoc { Id = id, Name = "secret", Value = 1 }).ToArray());
-            List<string> sorted = ids.OrderBy(i => i, StringComparer.Ordinal).ToList();
-
-            PaginatedResponse<string> page2 = await _helper.GetDocumentIdPageAsync(coll, 2, 2);
-
-            Assert.Equal(sorted.Skip(2).Take(2).ToList(), page2.Data);
-            Assert.Equal(5L, page2.totalItems);
-            Assert.Equal(3, page2.totalPages);
-            Assert.All(page2.Data, id => Assert.DoesNotContain("secret", id));
-        }
-
-        [Fact]
-        public async Task GetDocumentIdPageAsync_EmptyCollection_ZeroTotalZeroPages()
-        {
-            PaginatedResponse<string> result = await _helper.GetDocumentIdPageAsync(NewCollection(), 1, 10);
-
-            Assert.Empty(result.Data);
-            Assert.Equal(0L, result.totalItems);
-            Assert.Equal(0, result.totalPages);
-        }
-
-        [Fact]
-        public async Task DelegatingHelper_ForwardsBothPageReads()
-        {
-            string coll = await SeedValuesAsync(3);
-            Forward forward = new Forward(_helper);
-
-            PaginatedResponse<TestDoc> docs = await forward.GetPageAsync(coll, FilterDefinition<TestDoc>.Empty, ByValue, 2, 2);
-            PaginatedResponse<string> idPage = await forward.GetDocumentIdPageAsync(coll, 1, 2);
-
-            Assert.Equal(new[] { 3 }, docs.Data.Select(d => d.Value).ToArray());
-            Assert.Equal(3L, idPage.totalItems);
-            Assert.Equal(2, idPage.Data.Count);
-        }
-
-        [Fact]
-        public async Task GetDocumentIdPageAsync_UsesEstimatedCount_NotFullCount()
-        {
-            Mock<IAsyncCursor<BsonDocument>> cursor = new Mock<IAsyncCursor<BsonDocument>>();
-            cursor.Setup(c => c.MoveNextAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
-            Mock<IMongoCollection<BsonDocument>> collection = new Mock<IMongoCollection<BsonDocument>>();
-            collection.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<FindOptions<BsonDocument, BsonDocument>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(cursor.Object);
-            collection.Setup(c => c.EstimatedDocumentCountAsync(It.IsAny<EstimatedDocumentCountOptions>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(42L);
-
-            PaginatedResponse<string> result = await MongoPaging.GetDocumentIdPageAsync(collection.Object, 1, 10);
-
-            Assert.Equal(42L, result.totalItems);
-            Assert.Equal(5, result.totalPages);
-            collection.Verify(c => c.CountDocumentsAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<CountOptions>(), It.IsAny<CancellationToken>()), Times.Never);
-        }
-
         [Fact]
         public async Task GetPageAsync_UsesExactFilteredCount()
         {
@@ -218,31 +314,28 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public async Task GetPageAsync_PreCancelledToken_ThrowsBeforeAnyRead()
+        public async Task Helper_LiveToken_ReturnsSamePageAsTokenlessOverload()
         {
-            Mock<IMongoCollection<TestDoc>> collection = new Mock<IMongoCollection<TestDoc>>();
+            string coll = await SeedValuesAsync(5);
             using CancellationTokenSource cts = new CancellationTokenSource();
-            cts.Cancel();
 
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => MongoPaging.GetPageAsync(collection.Object, FilterDefinition<TestDoc>.Empty, ByValue, 1, 3, cts.Token));
+            PaginatedResponse<TestDoc> page = await _helper.GetPageAsync(coll, FilterDefinition<TestDoc>.Empty, ByValue, 2, 2, cts.Token);
+            PaginatedResponse<string> ids = await _helper.GetDocumentIdPageAsync(coll, 1, 10, cts.Token);
 
-            collection.Verify(c => c.FindAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<FindOptions<TestDoc, TestDoc>>(), It.IsAny<CancellationToken>()), Times.Never);
-            collection.Verify(c => c.CountDocumentsAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CountOptions>(), It.IsAny<CancellationToken>()), Times.Never);
+            Assert.Equal(new[] { 3, 4 }, page.Data.Select(d => d.Value).ToArray());
+            Assert.Equal(5L, page.totalItems);
+            Assert.Equal(5, ids.Data.Count);
         }
 
         [Fact]
-        public async Task GetDocumentIdPageAsync_PreCancelledToken_ThrowsBeforeAnyRead()
+        public async Task Helper_OversizedPage_ThrowsArgumentOutOfRangeBeforeAnyRead()
         {
-            Mock<IMongoCollection<BsonDocument>> collection = new Mock<IMongoCollection<BsonDocument>>();
-            using CancellationTokenSource cts = new CancellationTokenSource();
-            cts.Cancel();
+            int oversized = int.MaxValue / MongoPaging.MaxPageSize + 2;
 
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => MongoPaging.GetDocumentIdPageAsync(collection.Object, 1, 3, cts.Token));
-
-            collection.Verify(c => c.FindAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<FindOptions<BsonDocument, BsonDocument>>(), It.IsAny<CancellationToken>()), Times.Never);
-            collection.Verify(c => c.EstimatedDocumentCountAsync(It.IsAny<EstimatedDocumentCountOptions>(), It.IsAny<CancellationToken>()), Times.Never);
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+                () => _helper.GetPageAsync(NewCollection(), FilterDefinition<TestDoc>.Empty, ByValue, oversized, MongoPaging.MaxPageSize, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+                () => _helper.GetDocumentIdPageAsync(NewCollection(), oversized, MongoPaging.MaxPageSize, CancellationToken.None));
         }
 
         [Fact]
@@ -258,77 +351,29 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 () => _helper.GetDocumentIdPageAsync(coll, 1, 3, cts.Token));
         }
 
-        [Fact]
-        public async Task Helper_LiveToken_ReturnsSamePageAsTokenlessOverload()
+        [Theory]
+        [InlineData(0L, 3, 0)]
+        [InlineData(1L, 3, 1)]
+        [InlineData(3L, 3, 1)]
+        [InlineData(4L, 3, 2)]
+        [InlineData(int.MaxValue, 1, int.MaxValue)]
+        public void TotalPages_IntegerCeiling(long total, int pageSize, int expected)
         {
-            string coll = await SeedValuesAsync(5);
-            using CancellationTokenSource cts = new CancellationTokenSource();
+            Assert.Equal(expected, MongoPaging.TotalPages(total, pageSize));
+        }
 
-            PaginatedResponse<TestDoc> page = await _helper.GetPageAsync(coll, FilterDefinition<TestDoc>.Empty, ByValue, 2, 2, cts.Token);
-            PaginatedResponse<string> ids = await _helper.GetDocumentIdPageAsync(coll, 1, 10, cts.Token);
-
-            Assert.Equal(new[] { 3, 4 }, page.Data.Select(d => d.Value).ToArray());
-            Assert.Equal(5L, page.totalItems);
-            Assert.Equal(5, ids.Data.Count);
+        [Theory]
+        [InlineData(-1L, 1)]
+        [InlineData(1L, 0)]
+        public void TotalPages_InvalidArguments_Throw(long total, int pageSize)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => MongoPaging.TotalPages(total, pageSize));
         }
 
         [Fact]
-        public async Task GetPageAsync_TokenReachesFindAndCount()
+        public void TotalPages_TooManyPages_ThrowsOverflowInsteadOfWrapping()
         {
-            Mock<IAsyncCursor<TestDoc>> cursor = new Mock<IAsyncCursor<TestDoc>>();
-            cursor.Setup(c => c.MoveNextAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
-            Mock<IMongoCollection<TestDoc>> collection = new Mock<IMongoCollection<TestDoc>>();
-            using CancellationTokenSource cts = new CancellationTokenSource();
-            CancellationToken token = cts.Token;
-            collection.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<FindOptions<TestDoc, TestDoc>>(), token))
-                .ReturnsAsync(cursor.Object);
-            collection.Setup(c => c.CountDocumentsAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CountOptions>(), token))
-                .ReturnsAsync(7L);
-
-            PaginatedResponse<TestDoc> result = await MongoPaging.GetPageAsync(collection.Object, FilterDefinition<TestDoc>.Empty, ByValue, 1, 3, token);
-
-            Assert.Equal(7L, result.totalItems);
-            collection.Verify(c => c.FindAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<FindOptions<TestDoc, TestDoc>>(), token), Times.Once);
-            collection.Verify(c => c.CountDocumentsAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CountOptions>(), token), Times.Once);
-        }
-
-        [Fact]
-        public async Task GetDocumentIdPageAsync_TokenReachesFindAndEstimatedCount()
-        {
-            Mock<IAsyncCursor<BsonDocument>> cursor = new Mock<IAsyncCursor<BsonDocument>>();
-            cursor.Setup(c => c.MoveNextAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
-            Mock<IMongoCollection<BsonDocument>> collection = new Mock<IMongoCollection<BsonDocument>>();
-            using CancellationTokenSource cts = new CancellationTokenSource();
-            CancellationToken token = cts.Token;
-            collection.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<BsonDocument>>(), It.IsAny<FindOptions<BsonDocument, BsonDocument>>(), token))
-                .ReturnsAsync(cursor.Object);
-            collection.Setup(c => c.EstimatedDocumentCountAsync(It.IsAny<EstimatedDocumentCountOptions>(), token))
-                .ReturnsAsync(4L);
-
-            PaginatedResponse<string> result = await MongoPaging.GetDocumentIdPageAsync(collection.Object, 1, 3, token);
-
-            Assert.Equal(4L, result.totalItems);
-            collection.Verify(c => c.EstimatedDocumentCountAsync(It.IsAny<EstimatedDocumentCountOptions>(), token), Times.Once);
-        }
-
-        [Fact]
-        public async Task GetPageAsync_CountCancelledMidRead_PropagatesCancellation()
-        {
-            Mock<IAsyncCursor<TestDoc>> cursor = new Mock<IAsyncCursor<TestDoc>>();
-            cursor.Setup(c => c.MoveNextAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
-            Mock<IMongoCollection<TestDoc>> collection = new Mock<IMongoCollection<TestDoc>>();
-            using CancellationTokenSource cts = new CancellationTokenSource();
-            collection.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<FindOptions<TestDoc, TestDoc>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(cursor.Object);
-            collection.Setup(c => c.CountDocumentsAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CountOptions>(), It.IsAny<CancellationToken>()))
-                .Returns((FilterDefinition<TestDoc> f, CountOptions o, CancellationToken t) =>
-                {
-                    cts.Cancel();
-                    return Task.FromCanceled<long>(t);
-                });
-
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => MongoPaging.GetPageAsync(collection.Object, FilterDefinition<TestDoc>.Empty, ByValue, 1, 3, cts.Token));
+            Assert.Throws<OverflowException>(() => MongoPaging.TotalPages((long)int.MaxValue + 1, 1));
         }
 
         [Fact]
@@ -353,59 +398,14 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal("page", ex.ParamName);
         }
 
-        [Fact]
-        public async Task Helper_OversizedPage_ThrowsArgumentOutOfRangeBeforeAnyRead()
+        private static string NewCollection() => "p_" + Guid.NewGuid().ToString("N");
+
+        private async Task<string> SeedValuesAsync(int count, string name = "n")
         {
-            int oversized = int.MaxValue / MongoPaging.MaxPageSize + 2;
-
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-                () => _helper.GetPageAsync(NewCollection(), FilterDefinition<TestDoc>.Empty, ByValue, oversized, MongoPaging.MaxPageSize, CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-                () => _helper.GetDocumentIdPageAsync(NewCollection(), oversized, MongoPaging.MaxPageSize, CancellationToken.None));
-        }
-
-        [Theory]
-        [InlineData(0L, 3, 0)]
-        [InlineData(1L, 3, 1)]
-        [InlineData(3L, 3, 1)]
-        [InlineData(4L, 3, 2)]
-        [InlineData(int.MaxValue, 1, int.MaxValue)]
-        public void TotalPages_IntegerCeiling(long total, int pageSize, int expected)
-        {
-            Assert.Equal(expected, MongoPaging.TotalPages(total, pageSize));
-        }
-
-        [Fact]
-        public void TotalPages_TooManyPages_ThrowsOverflowInsteadOfWrapping()
-        {
-            Assert.Throws<OverflowException>(() => MongoPaging.TotalPages((long)int.MaxValue + 1, 1));
-        }
-
-        [Theory]
-        [InlineData(-1L, 1)]
-        [InlineData(1L, 0)]
-        public void TotalPages_InvalidArguments_Throw(long total, int pageSize)
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => MongoPaging.TotalPages(total, pageSize));
-        }
-
-        [Fact]
-        public async Task DefaultInterfaceBodies_ReadThroughDatabase()
-        {
-            string coll = await SeedValuesAsync(5);
-            Mock<IMongoHelper> minimal = new Mock<IMongoHelper> { CallBase = true };
-            minimal.SetupGet(m => m.Database).Returns(_helper.Database);
-            IMongoHelper implementer = minimal.Object;
-
-            PaginatedResponse<TestDoc> docs = await implementer.GetPageAsync(coll, FilterDefinition<TestDoc>.Empty, ByValue, 2, 2);
-            PaginatedResponse<string> idPage = await implementer.GetDocumentIdPageAsync(coll, 3, 2);
-
-            Assert.Equal(new[] { 3, 4 }, docs.Data.Select(d => d.Value).ToArray());
-            Assert.Equal(5L, docs.totalItems);
-            Assert.Equal(3, docs.totalPages);
-            Assert.Single(idPage.Data);
-            Assert.Equal(5L, idPage.totalItems);
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => implementer.GetPageAsync(coll, FilterDefinition<TestDoc>.Empty, ByValue, 0, 2));
+            string coll = NewCollection();
+            TestDoc[] docs = Enumerable.Range(1, count).Select(i => new TestDoc { Name = name, Value = i }).Reverse().ToArray();
+            await _helper.CreateManyAsync(coll, docs);
+            return coll;
         }
 
         private sealed class Forward : DelegatingMongoHelper

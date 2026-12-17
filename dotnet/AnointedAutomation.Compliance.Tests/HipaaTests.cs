@@ -31,49 +31,16 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// Proves that a connection string that authenticates as the default SQL Server administrator fails unique user
-        /// identification at the line that declares it, because nothing in the log can then name a person.
+        /// Proves that authentication configured with no idle timeout or token lifetime fails automatic logoff at the
+        /// authentication call, because the session would never end on its own.
         /// </summary>
         [Fact]
-        public void UniqueUserIds_FailsOnASharedAccount()
-        {
-            using TempRoot root = new TempRoot();
-            root.Write("src/Settings.cs.txt", "public class Settings\n{\n    private const string ConnectionString = \"Server=db;User ID=sa;Password=x;\";\n}\n");
-
-            ControlResult control = Find(root, "HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS");
-
-            Assert.Equal(ControlStatus.Fail, control.status);
-            Finding finding = Assert.Single(control.Findings);
-            Assert.Equal("src/Settings.cs.txt", finding.FilePath);
-            Assert.Equal(3, finding.line);
-            Assert.Equal(control.ControlId, finding.RuleId);
-            Assert.False(string.IsNullOrWhiteSpace(finding.Remediation));
-        }
-
-        /// <summary>
-        /// Proves that a per-user identity passes unique user identification, so a service that names each account is
-        /// not punished for using a database connection.
-        /// </summary>
-        [Fact]
-        public void UniqueUserIds_PassesOnAnIndividualIdentity()
-        {
-            using TempRoot root = new TempRoot();
-            root.Write("src/Session.cs.txt", "public class Session\n{\n    public string UserId { get; set; }\n}\n");
-
-            Assert.Equal(ControlStatus.Pass, Find(root, "HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS").status);
-        }
-
-        /// <summary>
-        /// Proves that authentication configured with no credential verification fails person authentication, because
-        /// naming an authentication scheme is not verifying who the person is.
-        /// </summary>
-        [Fact]
-        public void PersonAuthentication_FailsWhenNothingVerifiesACredential()
+        public void AutomaticLogoff_FailsWhenNoSessionExpires()
         {
             using TempRoot root = new TempRoot();
             root.Write("src/Startup.cs.txt", "public class Startup\n{\n    public void Configure(IServiceCollection services)\n    {\n        services.AddAuthentication(\"Cookies\");\n    }\n}\n");
 
-            ControlResult control = Find(root, "HIPAA-164.312(d)-PERSON-AUTHENTICATION");
+            ControlResult control = Find(root, "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF");
 
             Assert.Equal(ControlStatus.Fail, control.status);
             Finding finding = Assert.Single(control.Findings);
@@ -82,19 +49,18 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// Proves that a second factor passes person authentication and that a checkout that authenticates nothing is not
-        /// applicable rather than a failure.
+        /// Proves that an idle timeout passes automatic logoff and that a checkout with no session is not applicable.
         /// </summary>
         [Fact]
-        public void PersonAuthentication_PassesOnSecondFactorAndIgnoresAStatelessService()
+        public void AutomaticLogoff_PassesOnAnIdleTimeoutAndIgnoresASessionlessService()
         {
-            using TempRoot verified = new TempRoot();
-            verified.Write("src/Startup.cs.txt", "public class Startup\n{\n    public void Configure(IServiceCollection services)\n    {\n        services.AddAuthentication(\"Bearer\");\n        services.AddMfa(options => options.RequireTotp = true);\n    }\n}\n");
-            Assert.Equal(ControlStatus.Pass, Find(verified, "HIPAA-164.312(d)-PERSON-AUTHENTICATION").status);
+            using TempRoot expiring = new TempRoot();
+            expiring.Write("src/Startup.cs.txt", "public class Startup\n{\n    public void Configure(IServiceCollection services)\n    {\n        services.AddSession(options => options.IdleTimeout = TimeSpan.FromMinutes(15));\n    }\n}\n");
+            Assert.Equal(ControlStatus.Pass, Find(expiring, "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF").status);
 
             using TempRoot stateless = new TempRoot();
             stateless.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
-            Assert.Equal(ControlStatus.NotApplicable, Find(stateless, "HIPAA-164.312(d)-PERSON-AUTHENTICATION").status);
+            Assert.Equal(ControlStatus.NotApplicable, Find(stateless, "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF").status);
         }
 
         /// <summary>
@@ -132,16 +98,49 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// Proves that authentication configured with no idle timeout or token lifetime fails automatic logoff at the
-        /// authentication call, because the session would never end on its own.
+        /// Proves that a query that reads every column of a patient table fails minimum necessary at the query, because
+        /// it reads PHI the task does not need.
         /// </summary>
         [Fact]
-        public void AutomaticLogoff_FailsWhenNoSessionExpires()
+        public void MinimumNecessary_FailsOnASelectStarPatientQuery()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("src/Search.cs.txt", "public class Search\n{\n    public string All(string term)\n    {\n        return database.ExecuteQuery(\"select * from patients where name = '\" + term + \"'\");\n    }\n}\n");
+
+            ControlResult control = Find(root, "HIPAA-164.502(b)-MINIMUM-NECESSARY");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Search.cs.txt", finding.FilePath);
+            Assert.Equal(5, finding.line);
+        }
+
+        /// <summary>
+        /// Proves that a query that names its columns passes, and that a checkout with no PHI query is not applicable.
+        /// </summary>
+        [Fact]
+        public void MinimumNecessary_PassesOnNamedColumnsAndIgnoresAQueryFreeService()
+        {
+            using TempRoot projecting = new TempRoot();
+            projecting.Write("src/Records.cs.txt", "public class Records\n{\n    public string Find(string id)\n    {\n        return database.ExecuteQuery(\"select id, name from patient_records where id = @id\");\n    }\n}\n");
+            Assert.Equal(ControlStatus.Pass, Find(projecting, "HIPAA-164.502(b)-MINIMUM-NECESSARY").status);
+
+            using TempRoot plain = new TempRoot();
+            plain.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
+            Assert.Equal(ControlStatus.NotApplicable, Find(plain, "HIPAA-164.502(b)-MINIMUM-NECESSARY").status);
+        }
+
+        /// <summary>
+        /// Proves that authentication configured with no credential verification fails person authentication, because
+        /// naming an authentication scheme is not verifying who the person is.
+        /// </summary>
+        [Fact]
+        public void PersonAuthentication_FailsWhenNothingVerifiesACredential()
         {
             using TempRoot root = new TempRoot();
             root.Write("src/Startup.cs.txt", "public class Startup\n{\n    public void Configure(IServiceCollection services)\n    {\n        services.AddAuthentication(\"Cookies\");\n    }\n}\n");
 
-            ControlResult control = Find(root, "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF");
+            ControlResult control = Find(root, "HIPAA-164.312(d)-PERSON-AUTHENTICATION");
 
             Assert.Equal(ControlStatus.Fail, control.status);
             Finding finding = Assert.Single(control.Findings);
@@ -150,18 +149,19 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// Proves that an idle timeout passes automatic logoff and that a checkout with no session is not applicable.
+        /// Proves that a second factor passes person authentication and that a checkout that authenticates nothing is not
+        /// applicable rather than a failure.
         /// </summary>
         [Fact]
-        public void AutomaticLogoff_PassesOnAnIdleTimeoutAndIgnoresASessionlessService()
+        public void PersonAuthentication_PassesOnSecondFactorAndIgnoresAStatelessService()
         {
-            using TempRoot expiring = new TempRoot();
-            expiring.Write("src/Startup.cs.txt", "public class Startup\n{\n    public void Configure(IServiceCollection services)\n    {\n        services.AddSession(options => options.IdleTimeout = TimeSpan.FromMinutes(15));\n    }\n}\n");
-            Assert.Equal(ControlStatus.Pass, Find(expiring, "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF").status);
+            using TempRoot verified = new TempRoot();
+            verified.Write("src/Startup.cs.txt", "public class Startup\n{\n    public void Configure(IServiceCollection services)\n    {\n        services.AddAuthentication(\"Bearer\");\n        services.AddMfa(options => options.RequireTotp = true);\n    }\n}\n");
+            Assert.Equal(ControlStatus.Pass, Find(verified, "HIPAA-164.312(d)-PERSON-AUTHENTICATION").status);
 
             using TempRoot stateless = new TempRoot();
             stateless.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
-            Assert.Equal(ControlStatus.NotApplicable, Find(stateless, "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF").status);
+            Assert.Equal(ControlStatus.NotApplicable, Find(stateless, "HIPAA-164.312(d)-PERSON-AUTHENTICATION").status);
         }
 
         /// <summary>
@@ -180,6 +180,23 @@ namespace AnointedAutomation.Compliance.Tests
             Finding finding = Assert.Single(control.Findings);
             Assert.Equal("src/Audit.cs.txt", finding.FilePath);
             Assert.Equal(5, finding.line);
+        }
+
+        /// <summary>
+        /// Proves that a test harness is never read as product code, so a test that proves the PHI log check cannot make
+        /// a clean service fail it.
+        /// </summary>
+        [Fact]
+        public void PhiInLogs_IgnoresTestHarnesses()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
+            root.Write("tests/PatientTests.cs.txt", "public class PatientTests\n{\n    public void Record(PatientRecord record)\n    {\n        logger.LogInformation(\"patient {Ssn}\", record.Ssn);\n    }\n}\n");
+
+            ControlResult control = Find(root, "HIPAA-164.312(b)-PHI-IN-LOGS");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
         }
 
         /// <summary>
@@ -230,39 +247,6 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// Proves that a query that reads every column of a patient table fails minimum necessary at the query, because
-        /// it reads PHI the task does not need.
-        /// </summary>
-        [Fact]
-        public void MinimumNecessary_FailsOnASelectStarPatientQuery()
-        {
-            using TempRoot root = new TempRoot();
-            root.Write("src/Search.cs.txt", "public class Search\n{\n    public string All(string term)\n    {\n        return database.ExecuteQuery(\"select * from patients where name = '\" + term + \"'\");\n    }\n}\n");
-
-            ControlResult control = Find(root, "HIPAA-164.502(b)-MINIMUM-NECESSARY");
-
-            Assert.Equal(ControlStatus.Fail, control.status);
-            Finding finding = Assert.Single(control.Findings);
-            Assert.Equal("src/Search.cs.txt", finding.FilePath);
-            Assert.Equal(5, finding.line);
-        }
-
-        /// <summary>
-        /// Proves that a query that names its columns passes, and that a checkout with no PHI query is not applicable.
-        /// </summary>
-        [Fact]
-        public void MinimumNecessary_PassesOnNamedColumnsAndIgnoresAQueryFreeService()
-        {
-            using TempRoot projecting = new TempRoot();
-            projecting.Write("src/Records.cs.txt", "public class Records\n{\n    public string Find(string id)\n    {\n        return database.ExecuteQuery(\"select id, name from patient_records where id = @id\");\n    }\n}\n");
-            Assert.Equal(ControlStatus.Pass, Find(projecting, "HIPAA-164.502(b)-MINIMUM-NECESSARY").status);
-
-            using TempRoot plain = new TempRoot();
-            plain.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
-            Assert.Equal(ControlStatus.NotApplicable, Find(plain, "HIPAA-164.502(b)-MINIMUM-NECESSARY").status);
-        }
-
-        /// <summary>
         /// Proves that the restore test always needs human evidence with a checklist, never a pass, and that the
         /// document a person supplies is recorded when the checkout mentions it.
         /// </summary>
@@ -283,20 +267,36 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// Proves that a test harness is never read as product code, so a test that proves the PHI log check cannot make
-        /// a clean service fail it.
+        /// Proves that a connection string that authenticates as the default SQL Server administrator fails unique user
+        /// identification at the line that declares it, because nothing in the log can then name a person.
         /// </summary>
         [Fact]
-        public void PhiInLogs_IgnoresTestHarnesses()
+        public void UniqueUserIds_FailsOnASharedAccount()
         {
             using TempRoot root = new TempRoot();
-            root.Write("src/Health.cs.txt", "public class Health { public bool IsRunning { get; set; } }\n");
-            root.Write("tests/PatientTests.cs.txt", "public class PatientTests\n{\n    public void Record(PatientRecord record)\n    {\n        logger.LogInformation(\"patient {Ssn}\", record.Ssn);\n    }\n}\n");
+            root.Write("src/Settings.cs.txt", "public class Settings\n{\n    private const string ConnectionString = \"Server=db;User ID=sa;Password=x;\";\n}\n");
 
-            ControlResult control = Find(root, "HIPAA-164.312(b)-PHI-IN-LOGS");
+            ControlResult control = Find(root, "HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS");
 
-            Assert.Equal(ControlStatus.Pass, control.status);
-            Assert.Empty(control.Findings);
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Settings.cs.txt", finding.FilePath);
+            Assert.Equal(3, finding.line);
+            Assert.Equal(control.ControlId, finding.RuleId);
+            Assert.False(string.IsNullOrWhiteSpace(finding.Remediation));
+        }
+
+        /// <summary>
+        /// Proves that a per-user identity passes unique user identification, so a service that names each account is
+        /// not punished for using a database connection.
+        /// </summary>
+        [Fact]
+        public void UniqueUserIds_PassesOnAnIndividualIdentity()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("src/Session.cs.txt", "public class Session\n{\n    public string UserId { get; set; }\n}\n");
+
+            Assert.Equal(ControlStatus.Pass, Find(root, "HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS").status);
         }
 
         /// <summary>
@@ -339,6 +339,17 @@ namespace AnointedAutomation.Compliance.Tests
             public string Path { get; }
 
             /// <summary>
+            /// Removes the root.
+            /// </summary>
+            public void Dispose()
+            {
+                if (Directory.Exists(Path))
+                {
+                    Directory.Delete(Path, true);
+                }
+            }
+
+            /// <summary>
             /// Writes a file under the root, creating its directory.
             /// </summary>
             /// <param name="relativePath">The file path relative to the root.</param>
@@ -348,17 +359,6 @@ namespace AnointedAutomation.Compliance.Tests
                 string path = System.IO.Path.Combine(Path, relativePath);
                 Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
                 File.WriteAllText(path, text);
-            }
-
-            /// <summary>
-            /// Removes the root.
-            /// </summary>
-            public void Dispose()
-            {
-                if (Directory.Exists(Path))
-                {
-                    Directory.Delete(Path, true);
-                }
             }
         }
     }

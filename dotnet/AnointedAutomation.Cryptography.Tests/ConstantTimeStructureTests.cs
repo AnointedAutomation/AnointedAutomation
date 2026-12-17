@@ -77,92 +77,6 @@ namespace AnointedAutomation.Cryptography.Tests
             Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
         }
 
-        private static void Inspect(MethodInfo method, byte[] il, bool loopMethod, List<string> violations)
-        {
-            List<Instruction> instructions = Decode(il);
-            for (int index = 0; index < instructions.Count; index++)
-            {
-                Instruction instruction = instructions[index];
-                if (instruction.Opcode == OpCodes.Switch)
-                {
-                    violations.Add(method.Name + " at IL_" + instruction.Offset.ToString("x4", System.Globalization.CultureInfo.InvariantCulture) + " contains a switch.");
-                    continue;
-                }
-
-                if (instruction.Opcode.FlowControl != FlowControl.Cond_Branch)
-                {
-                    continue;
-                }
-
-                if (loopMethod && IsLoopBranch(instructions, index, instruction))
-                {
-                    continue;
-                }
-
-                violations.Add(method.Name + " at IL_" + instruction.Offset.ToString("x4", System.Globalization.CultureInfo.InvariantCulture) + " contains the conditional branch " + instruction.Opcode.Name + ".");
-            }
-        }
-
-        private static bool IsLoopBranch(List<Instruction> instructions, int branchIndex, Instruction branch)
-        {
-            if (branch.TargetOffset < 0 || branch.TargetOffset >= branch.Offset)
-            {
-                return false;
-            }
-
-            if (branchIndex >= 2)
-            {
-                Instruction second = instructions[branchIndex - 1];
-                Instruction first = instructions[branchIndex - 2];
-                if ((IsIntLocalLoad(first) && IsIntConstant(second)) || (IsIntLocalLoad(second) && IsIntConstant(first)))
-                {
-                    return true;
-                }
-            }
-
-            int earliest = branchIndex - 8;
-            if (earliest < 2)
-            {
-                earliest = 2;
-            }
-
-            for (int index = branchIndex - 1; index >= earliest; index--)
-            {
-                OpCode opcode = instructions[index].Opcode;
-                bool comparison = opcode == OpCodes.Clt || opcode == OpCodes.Clt_Un || opcode == OpCodes.Cgt || opcode == OpCodes.Cgt_Un || opcode == OpCodes.Ceq;
-                if (comparison && IsIntLocalLoad(instructions[index - 2]) && IsIntConstant(instructions[index - 1]))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static bool IsIntLocalLoad(Instruction instruction)
-        {
-            OpCode opcode = instruction.Opcode;
-            if (opcode == OpCodes.Ldloc_0 || opcode == OpCodes.Ldloc_1 || opcode == OpCodes.Ldloc_2 || opcode == OpCodes.Ldloc_3)
-            {
-                return true;
-            }
-
-            return opcode == OpCodes.Ldloc_S || opcode == OpCodes.Ldloc;
-        }
-
-        private static bool IsIntConstant(Instruction instruction)
-        {
-            OpCode opcode = instruction.Opcode;
-            if (opcode == OpCodes.Ldc_I4_0 || opcode == OpCodes.Ldc_I4_1 || opcode == OpCodes.Ldc_I4_2 || opcode == OpCodes.Ldc_I4_3
-                || opcode == OpCodes.Ldc_I4_4 || opcode == OpCodes.Ldc_I4_5 || opcode == OpCodes.Ldc_I4_6 || opcode == OpCodes.Ldc_I4_7
-                || opcode == OpCodes.Ldc_I4_8 || opcode == OpCodes.Ldc_I4_M1)
-            {
-                return true;
-            }
-
-            return opcode == OpCodes.Ldc_I4_S || opcode == OpCodes.Ldc_I4;
-        }
-
         private static List<Instruction> Decode(byte[] il)
         {
             List<Instruction> instructions = new List<Instruction>();
@@ -208,6 +122,109 @@ namespace AnointedAutomation.Cryptography.Tests
             return instructions;
         }
 
+        private static void Inspect(MethodInfo method, byte[] il, bool loopMethod, List<string> violations)
+        {
+            List<Instruction> instructions = Decode(il);
+            for (int index = 0; index < instructions.Count; index++)
+            {
+                Instruction instruction = instructions[index];
+                if (instruction.Opcode == OpCodes.Switch)
+                {
+                    violations.Add(method.Name + " at IL_" + instruction.Offset.ToString("x4", System.Globalization.CultureInfo.InvariantCulture) + " contains a switch.");
+                    continue;
+                }
+
+                if (instruction.Opcode.FlowControl != FlowControl.Cond_Branch)
+                {
+                    continue;
+                }
+
+                if (loopMethod && IsLoopBranch(instructions, index, instruction))
+                {
+                    continue;
+                }
+
+                violations.Add(method.Name + " at IL_" + instruction.Offset.ToString("x4", System.Globalization.CultureInfo.InvariantCulture) + " contains the conditional branch " + instruction.Opcode.Name + ".");
+            }
+        }
+
+        private static bool IsIntConstant(Instruction instruction)
+        {
+            OpCode opcode = instruction.Opcode;
+            if (opcode == OpCodes.Ldc_I4_0 || opcode == OpCodes.Ldc_I4_1 || opcode == OpCodes.Ldc_I4_2 || opcode == OpCodes.Ldc_I4_3
+                || opcode == OpCodes.Ldc_I4_4 || opcode == OpCodes.Ldc_I4_5 || opcode == OpCodes.Ldc_I4_6 || opcode == OpCodes.Ldc_I4_7
+                || opcode == OpCodes.Ldc_I4_8 || opcode == OpCodes.Ldc_I4_M1)
+            {
+                return true;
+            }
+
+            return opcode == OpCodes.Ldc_I4_S || opcode == OpCodes.Ldc_I4;
+        }
+
+        private static bool IsIntLocalLoad(Instruction instruction)
+        {
+            OpCode opcode = instruction.Opcode;
+            if (opcode == OpCodes.Ldloc_0 || opcode == OpCodes.Ldloc_1 || opcode == OpCodes.Ldloc_2 || opcode == OpCodes.Ldloc_3)
+            {
+                return true;
+            }
+
+            return opcode == OpCodes.Ldloc_S || opcode == OpCodes.Ldloc;
+        }
+
+        private static bool IsLoopBranch(List<Instruction> instructions, int branchIndex, Instruction branch)
+        {
+            if (branch.TargetOffset < 0 || branch.TargetOffset >= branch.Offset)
+            {
+                return false;
+            }
+
+            if (branchIndex >= 2)
+            {
+                Instruction second = instructions[branchIndex - 1];
+                Instruction first = instructions[branchIndex - 2];
+                if ((IsIntLocalLoad(first) && IsIntConstant(second)) || (IsIntLocalLoad(second) && IsIntConstant(first)))
+                {
+                    return true;
+                }
+            }
+
+            int earliest = branchIndex - 8;
+            if (earliest < 2)
+            {
+                earliest = 2;
+            }
+
+            for (int index = branchIndex - 1; index >= earliest; index--)
+            {
+                OpCode opcode = instructions[index].Opcode;
+                bool comparison = opcode == OpCodes.Clt || opcode == OpCodes.Clt_Un || opcode == OpCodes.Cgt || opcode == OpCodes.Cgt_Un || opcode == OpCodes.Ceq;
+                if (comparison && IsIntLocalLoad(instructions[index - 2]) && IsIntConstant(instructions[index - 1]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static OpCode Lookup(short value)
+        {
+            foreach (FieldInfo field in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
+            {
+                if (field.FieldType == typeof(OpCode))
+                {
+                    OpCode candidate = (OpCode)field.GetValue(null)!;
+                    if (candidate.Value == value)
+                    {
+                        return candidate;
+                    }
+                }
+            }
+
+            throw new InvalidOperationException("Unknown opcode 0x" + value.ToString("x4", System.Globalization.CultureInfo.InvariantCulture) + ".");
+        }
+
         private static int OperandSize(OperandType operandType, byte[] il, int offset)
         {
             if (operandType == OperandType.InlineNone)
@@ -237,23 +254,6 @@ namespace AnointedAutomation.Cryptography.Tests
             }
 
             return 4;
-        }
-
-        private static OpCode Lookup(short value)
-        {
-            foreach (FieldInfo field in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
-            {
-                if (field.FieldType == typeof(OpCode))
-                {
-                    OpCode candidate = (OpCode)field.GetValue(null)!;
-                    if (candidate.Value == value)
-                    {
-                        return candidate;
-                    }
-                }
-            }
-
-            throw new InvalidOperationException("Unknown opcode 0x" + value.ToString("x4", System.Globalization.CultureInfo.InvariantCulture) + ".");
         }
 
         private sealed class Instruction

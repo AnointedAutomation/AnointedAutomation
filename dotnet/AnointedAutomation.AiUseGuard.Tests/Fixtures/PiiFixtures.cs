@@ -10,33 +10,6 @@ namespace AnointedAutomation.AiUseGuard.Tests
     /// </summary>
     public static class PiiFixtures
     {
-        /// <summary>Twenty texts that hold a standard email address and the address each one holds.</summary>
-        /// <returns>The text and the exact address.</returns>
-        public static TheoryData<string, string> EmailPositives()
-        {
-            TheoryData<string, string> data = new TheoryData<string, string>();
-            data.Add("Write to mary@example.org today.", "mary@example.org");
-            data.Add("Contact john.doe@sub.example.co.uk for details.", "john.doe@sub.example.co.uk");
-            data.Add("jane_doe+tag@example.com", "jane_doe+tag@example.com");
-            data.Add("sales%team@example.net", "sales%team@example.net");
-            data.Add("first-last@example.io", "first-last@example.io");
-            data.Add("user123@example.dev", "user123@example.dev");
-            data.Add("a.b.c@example.museum", "a.b.c@example.museum");
-            data.Add("x@y-z.example.com", "x@y-z.example.com");
-            data.Add("info@sub.domain.example.edu", "info@sub.domain.example.edu");
-            data.Add("no-reply@service.example.app", "no-reply@service.example.app");
-            data.Add("office@st-marys.church", "office@st-marys.church");
-            data.Add("help@example.travel", "help@example.travel");
-            data.Add("person@example.technology", "person@example.technology");
-            data.Add("test.user@example.photography", "test.user@example.photography");
-            data.Add("name@example.co", "name@example.co");
-            data.Add("user@example.info", "user@example.info");
-            data.Add("user@example.biz", "user@example.biz");
-            data.Add("user@example.mobi", "user@example.mobi");
-            data.Add("user@example.name", "user@example.name");
-            data.Add("user@example.aero", "user@example.aero");
-            return data;
-        }
 
         /// <summary>Twenty texts that look like an email address but are not one.</summary>
         /// <returns>The text to scan.</returns>
@@ -65,32 +38,31 @@ namespace AnointedAutomation.AiUseGuard.Tests
             data.Add("x@site.o");
             return data;
         }
-
-        /// <summary>Twenty texts that hold a phone number, the exact number and its confidence.</summary>
-        /// <returns>The text, the exact number and the confidence.</returns>
-        public static TheoryData<string, string, double> PhonePositives()
+        /// <summary>Twenty texts that hold a standard email address and the address each one holds.</summary>
+        /// <returns>The text and the exact address.</returns>
+        public static TheoryData<string, string> EmailPositives()
         {
-            TheoryData<string, string, double> data = new TheoryData<string, string, double>();
-            data.Add("Call (555) 234-5678 now.", "(555) 234-5678", 0.80);
-            data.Add("Call (555)234-5678 now.", "(555)234-5678", 0.80);
-            data.Add("Call 555-234-5678 now.", "555-234-5678", 0.80);
-            data.Add("Call 555.234.5678 now.", "555.234.5678", 0.80);
-            data.Add("Call 555 234 5678 now.", "555 234 5678", 0.80);
-            data.Add("Call +1 555 234 5678 now.", "+1 555 234 5678", 0.80);
-            data.Add("Call +1-555-234-5678 now.", "+1-555-234-5678", 0.80);
-            data.Add("Call 1-555-234-5678 now.", "1-555-234-5678", 0.80);
-            data.Add("Call 1.555.234.5678 now.", "1.555.234.5678", 0.80);
-            data.Add("Call +1 (555) 234-5678 now.", "+1 (555) 234-5678", 0.80);
-            data.Add("Call 1 (555) 234-5678 now.", "1 (555) 234-5678", 0.80);
-            data.Add("Call +15552345678 now.", "+15552345678", 0.90);
-            data.Add("Call +442071838750 now.", "+442071838750", 0.90);
-            data.Add("Call +4930901820 now.", "+4930901820", 0.90);
-            data.Add("Call +61299998888 now.", "+61299998888", 0.90);
-            data.Add("Call +819012345678 now.", "+819012345678", 0.90);
-            data.Add("Phone: 212-555-0199.", "212-555-0199", 0.80);
-            data.Add("Phone: (212) 555-0199.", "(212) 555-0199", 0.80);
-            data.Add("Phone: 415.555.2671.", "415.555.2671", 0.80);
-            data.Add("Phone: +1 415 555 2671.", "+1 415 555 2671", 0.80);
+            TheoryData<string, string> data = new TheoryData<string, string>();
+            data.Add("Write to mary@example.org today.", "mary@example.org");
+            data.Add("Contact john.doe@sub.example.co.uk for details.", "john.doe@sub.example.co.uk");
+            data.Add("jane_doe+tag@example.com", "jane_doe+tag@example.com");
+            data.Add("sales%team@example.net", "sales%team@example.net");
+            data.Add("first-last@example.io", "first-last@example.io");
+            data.Add("user123@example.dev", "user123@example.dev");
+            data.Add("a.b.c@example.museum", "a.b.c@example.museum");
+            data.Add("x@y-z.example.com", "x@y-z.example.com");
+            data.Add("info@sub.domain.example.edu", "info@sub.domain.example.edu");
+            data.Add("no-reply@service.example.app", "no-reply@service.example.app");
+            data.Add("office@st-marys.church", "office@st-marys.church");
+            data.Add("help@example.travel", "help@example.travel");
+            data.Add("person@example.technology", "person@example.technology");
+            data.Add("test.user@example.photography", "test.user@example.photography");
+            data.Add("name@example.co", "name@example.co");
+            data.Add("user@example.info", "user@example.info");
+            data.Add("user@example.biz", "user@example.biz");
+            data.Add("user@example.mobi", "user@example.mobi");
+            data.Add("user@example.name", "user@example.name");
+            data.Add("user@example.aero", "user@example.aero");
             return data;
         }
 
@@ -122,31 +94,31 @@ namespace AnointedAutomation.AiUseGuard.Tests
             return data;
         }
 
-        /// <summary>Twenty texts that hold an issued Social Security number and the exact number each one holds.</summary>
-        /// <returns>The text and the exact number.</returns>
-        public static TheoryData<string, string> SsnPositives()
+        /// <summary>Twenty texts that hold a phone number, the exact number and its confidence.</summary>
+        /// <returns>The text, the exact number and the confidence.</returns>
+        public static TheoryData<string, string, double> PhonePositives()
         {
-            TheoryData<string, string> data = new TheoryData<string, string>();
-            data.Add("SSN 123-45-6789 on file.", "123-45-6789");
-            data.Add("Her number is 234-56-7890.", "234-56-7890");
-            data.Add("Record 345-67-8901.", "345-67-8901");
-            data.Add("File 456-78-9012.", "456-78-9012");
-            data.Add("ID 567-89-0123.", "567-89-0123");
-            data.Add("Tax 678-90-1234.", "678-90-1234");
-            data.Add("Form 789-01-2345.", "789-01-2345");
-            data.Add("Copy 890-12-3456.", "890-12-3456");
-            data.Add("Note 801-23-4567.", "801-23-4567");
-            data.Add("Case 012-34-5678.", "012-34-5678");
-            data.Add("SSN 234 56 7890.", "234 56 7890");
-            data.Add("Number 345 67 8901.", "345 67 8901");
-            data.Add("Record 456 78 9012.", "456 78 9012");
-            data.Add("File 567 89 0123.", "567 89 0123");
-            data.Add("Tax 678 90 1234.", "678 90 1234");
-            data.Add("SSN: 789012345.", "789012345");
-            data.Add("Social security number 890123456.", "890123456");
-            data.Add("SSN 801234567.", "801234567");
-            data.Add("Social Security 012345678.", "012345678");
-            data.Add("SSN#123456789.", "123456789");
+            TheoryData<string, string, double> data = new TheoryData<string, string, double>();
+            data.Add("Call (555) 234-5678 now.", "(555) 234-5678", 0.80);
+            data.Add("Call (555)234-5678 now.", "(555)234-5678", 0.80);
+            data.Add("Call 555-234-5678 now.", "555-234-5678", 0.80);
+            data.Add("Call 555.234.5678 now.", "555.234.5678", 0.80);
+            data.Add("Call 555 234 5678 now.", "555 234 5678", 0.80);
+            data.Add("Call +1 555 234 5678 now.", "+1 555 234 5678", 0.80);
+            data.Add("Call +1-555-234-5678 now.", "+1-555-234-5678", 0.80);
+            data.Add("Call 1-555-234-5678 now.", "1-555-234-5678", 0.80);
+            data.Add("Call 1.555.234.5678 now.", "1.555.234.5678", 0.80);
+            data.Add("Call +1 (555) 234-5678 now.", "+1 (555) 234-5678", 0.80);
+            data.Add("Call 1 (555) 234-5678 now.", "1 (555) 234-5678", 0.80);
+            data.Add("Call +15552345678 now.", "+15552345678", 0.90);
+            data.Add("Call +442071838750 now.", "+442071838750", 0.90);
+            data.Add("Call +4930901820 now.", "+4930901820", 0.90);
+            data.Add("Call +61299998888 now.", "+61299998888", 0.90);
+            data.Add("Call +819012345678 now.", "+819012345678", 0.90);
+            data.Add("Phone: 212-555-0199.", "212-555-0199", 0.80);
+            data.Add("Phone: (212) 555-0199.", "(212) 555-0199", 0.80);
+            data.Add("Phone: 415.555.2671.", "415.555.2671", 0.80);
+            data.Add("Phone: +1 415 555 2671.", "+1 415 555 2671", 0.80);
             return data;
         }
 
@@ -175,6 +147,34 @@ namespace AnointedAutomation.AiUseGuard.Tests
             data.Add("123-45 6789");
             data.Add("123 45-6789");
             data.Add("1234567890");
+            return data;
+        }
+
+        /// <summary>Twenty texts that hold an issued Social Security number and the exact number each one holds.</summary>
+        /// <returns>The text and the exact number.</returns>
+        public static TheoryData<string, string> SsnPositives()
+        {
+            TheoryData<string, string> data = new TheoryData<string, string>();
+            data.Add("SSN 123-45-6789 on file.", "123-45-6789");
+            data.Add("Her number is 234-56-7890.", "234-56-7890");
+            data.Add("Record 345-67-8901.", "345-67-8901");
+            data.Add("File 456-78-9012.", "456-78-9012");
+            data.Add("ID 567-89-0123.", "567-89-0123");
+            data.Add("Tax 678-90-1234.", "678-90-1234");
+            data.Add("Form 789-01-2345.", "789-01-2345");
+            data.Add("Copy 890-12-3456.", "890-12-3456");
+            data.Add("Note 801-23-4567.", "801-23-4567");
+            data.Add("Case 012-34-5678.", "012-34-5678");
+            data.Add("SSN 234 56 7890.", "234 56 7890");
+            data.Add("Number 345 67 8901.", "345 67 8901");
+            data.Add("Record 456 78 9012.", "456 78 9012");
+            data.Add("File 567 89 0123.", "567 89 0123");
+            data.Add("Tax 678 90 1234.", "678 90 1234");
+            data.Add("SSN: 789012345.", "789012345");
+            data.Add("Social security number 890123456.", "890123456");
+            data.Add("SSN 801234567.", "801234567");
+            data.Add("Social Security 012345678.", "012345678");
+            data.Add("SSN#123456789.", "123456789");
             return data;
         }
     }

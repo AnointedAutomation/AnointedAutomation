@@ -11,6 +11,21 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // Oracle 45 & 46: Sirach (Joshua son of Sirach) and Josephas son of Bengorion (Ethiopic Yosippon).
     public class SirachJosephasOracleTests
     {
+
+        [Fact]
+        public void Josephas_ApostasyBringsRuin_IsSin()
+        {
+            // And ruined when they turned to idols and treachery.
+            OracleHarness.Sin(OracleHarness.Witness("apostasy brings ruin", new Idolatry(), new Rebellion()));
+        }
+
+        [Fact]
+        public void Josephas_FaithfulnessAcrossHistory_IsRighteous()
+        {
+            // The Ethiopic history recounts the people kept by God when they were faithful.
+            OracleHarness.Righteous(OracleHarness.Witness("faithfulness across history",
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
+        }
         [Fact]
         public void Sirach_MercyAndAlmsgiving_IsRighteous()
         {
@@ -23,21 +38,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "The fear of the Lord is the beginning of wisdom." (Sirach 1:14)
             OracleHarness.Righteous(OracleHarness.Witness("the fear of the Lord", VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
-        }
-
-        [Fact]
-        public void Josephas_FaithfulnessAcrossHistory_IsRighteous()
-        {
-            // The Ethiopic history recounts the people kept by God when they were faithful.
-            OracleHarness.Righteous(OracleHarness.Witness("faithfulness across history",
-                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
-        }
-
-        [Fact]
-        public void Josephas_ApostasyBringsRuin_IsSin()
-        {
-            // And ruined when they turned to idols and treachery.
-            OracleHarness.Sin(OracleHarness.Witness("apostasy brings ruin", new Idolatry(), new Rebellion()));
         }
     }
 }

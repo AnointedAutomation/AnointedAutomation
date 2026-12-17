@@ -123,6 +123,27 @@ namespace AnointedAutomation.Deliverability.Dkim
             return ModulusBits(der, modulusStart, modulusEnd);
         }
 
+        /// <summary>Compares a DER OBJECT IDENTIFIER value with the rsaEncryption OID body.</summary>
+        /// <param name="data">The DER bytes.</param>
+        /// <param name="start">The first value byte.</param>
+        /// <param name="end">The byte after the last value byte.</param>
+        /// <returns>True when the OID is 1.2.840.113549.1.1.1.</returns>
+        private static bool MatchesOid(byte[] data, int start, int end)
+        {
+            if (end - start != RsaEncryptionOid.Length)
+            {
+                return false;
+            }
+            for (int i = 0; i < RsaEncryptionOid.Length; i++)
+            {
+                if (data[start + i] != RsaEncryptionOid[i])
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         /// <summary>Counts the bits of a DER INTEGER value, dropping the sign byte and leading zero bytes.</summary>
         /// <param name="data">The DER bytes.</param>
         /// <param name="start">The first value byte.</param>
@@ -207,27 +228,6 @@ namespace AnointedAutomation.Deliverability.Dkim
             start = offset;
             stop = offset + length;
             offset = stop;
-            return true;
-        }
-
-        /// <summary>Compares a DER OBJECT IDENTIFIER value with the rsaEncryption OID body.</summary>
-        /// <param name="data">The DER bytes.</param>
-        /// <param name="start">The first value byte.</param>
-        /// <param name="end">The byte after the last value byte.</param>
-        /// <returns>True when the OID is 1.2.840.113549.1.1.1.</returns>
-        private static bool MatchesOid(byte[] data, int start, int end)
-        {
-            if (end - start != RsaEncryptionOid.Length)
-            {
-                return false;
-            }
-            for (int i = 0; i < RsaEncryptionOid.Length; i++)
-            {
-                if (data[start + i] != RsaEncryptionOid[i])
-                {
-                    return false;
-                }
-            }
             return true;
         }
     }

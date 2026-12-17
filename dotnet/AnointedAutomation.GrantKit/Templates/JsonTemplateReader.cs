@@ -49,45 +49,18 @@ namespace AnointedAutomation.GrantKit.Templates
             return root;
         }
 
-        private static TemplateNode ReadValue(ref Utf8JsonReader reader, LineMap lineMap)
+        private static TemplateNode ReadArray(ref Utf8JsonReader reader, LineMap lineMap, int line, int column)
         {
-            int line = lineMap.LineOf(reader.TokenStartIndex);
-            int column = lineMap.ColumnOf(reader.TokenStartIndex);
-            if (reader.TokenType == JsonTokenType.StartObject)
+            List<TemplateNode> items = new List<TemplateNode>();
+            while (reader.Read())
             {
-                return ReadObject(ref reader, lineMap, line, column);
+                if (reader.TokenType == JsonTokenType.EndArray)
+                {
+                    break;
+                }
+                items.Add(ReadValue(ref reader, lineMap));
             }
-            if (reader.TokenType == JsonTokenType.StartArray)
-            {
-                return ReadArray(ref reader, lineMap, line, column);
-            }
-            if (reader.TokenType == JsonTokenType.True)
-            {
-                return TemplateNode.CreateScalar("true", line, column);
-            }
-            if (reader.TokenType == JsonTokenType.False)
-            {
-                return TemplateNode.CreateScalar("false", line, column);
-            }
-            if (reader.TokenType == JsonTokenType.Null)
-            {
-                return TemplateNode.CreateScalar(null, line, column);
-            }
-            if (reader.TokenType == JsonTokenType.String)
-            {
-                return TemplateNode.CreateScalar(reader.GetString(), line, column);
-            }
-            if (reader.TokenType == JsonTokenType.Number)
-            {
-                return TemplateNode.CreateScalar(
-                    Encoding.UTF8.GetString(reader.ValueSpan),
-                    line,
-                    column);
-            }
-            throw new GrantKitFormatException(
-                "A JSON value is missing at this position.",
-                line,
-                column);
+            return TemplateNode.CreateSequence(items, line, column);
         }
 
         private static TemplateNode ReadObject(ref Utf8JsonReader reader, LineMap lineMap, int line, int column)
@@ -137,18 +110,45 @@ namespace AnointedAutomation.GrantKit.Templates
             return TemplateNode.CreateMapping(entries, line, column);
         }
 
-        private static TemplateNode ReadArray(ref Utf8JsonReader reader, LineMap lineMap, int line, int column)
+        private static TemplateNode ReadValue(ref Utf8JsonReader reader, LineMap lineMap)
         {
-            List<TemplateNode> items = new List<TemplateNode>();
-            while (reader.Read())
+            int line = lineMap.LineOf(reader.TokenStartIndex);
+            int column = lineMap.ColumnOf(reader.TokenStartIndex);
+            if (reader.TokenType == JsonTokenType.StartObject)
             {
-                if (reader.TokenType == JsonTokenType.EndArray)
-                {
-                    break;
-                }
-                items.Add(ReadValue(ref reader, lineMap));
+                return ReadObject(ref reader, lineMap, line, column);
             }
-            return TemplateNode.CreateSequence(items, line, column);
+            if (reader.TokenType == JsonTokenType.StartArray)
+            {
+                return ReadArray(ref reader, lineMap, line, column);
+            }
+            if (reader.TokenType == JsonTokenType.True)
+            {
+                return TemplateNode.CreateScalar("true", line, column);
+            }
+            if (reader.TokenType == JsonTokenType.False)
+            {
+                return TemplateNode.CreateScalar("false", line, column);
+            }
+            if (reader.TokenType == JsonTokenType.Null)
+            {
+                return TemplateNode.CreateScalar(null, line, column);
+            }
+            if (reader.TokenType == JsonTokenType.String)
+            {
+                return TemplateNode.CreateScalar(reader.GetString(), line, column);
+            }
+            if (reader.TokenType == JsonTokenType.Number)
+            {
+                return TemplateNode.CreateScalar(
+                    Encoding.UTF8.GetString(reader.ValueSpan),
+                    line,
+                    column);
+            }
+            throw new GrantKitFormatException(
+                "A JSON value is missing at this position.",
+                line,
+                column);
         }
 
         /// <summary>
@@ -157,8 +157,8 @@ namespace AnointedAutomation.GrantKit.Templates
         /// </summary>
         private sealed class LineMap
         {
-            private readonly int[] newlineOffsets;
             private readonly int length;
+            private readonly int[] newlineOffsets;
 
             /// <summary>Finds every newline position once.</summary>
             /// <param name="bytes">The UTF-8 text.</param>
@@ -176,14 +176,6 @@ namespace AnointedAutomation.GrantKit.Templates
                 length = bytes.Length;
             }
 
-            /// <summary>Finds the one-based line of a byte offset.</summary>
-            /// <param name="index">The byte offset.</param>
-            /// <returns>The line number.</returns>
-            internal int LineOf(long index)
-            {
-                return CountNewlinesBefore(index) + 1;
-            }
-
             /// <summary>Finds the one-based column of a byte offset, counted in bytes from the start of its line.</summary>
             /// <param name="index">The byte offset.</param>
             /// <returns>The column number.</returns>
@@ -197,6 +189,27 @@ namespace AnointedAutomation.GrantKit.Templates
                     lineStart = (long)newlineOffsets[count - 1] + 1;
                 }
                 return (int)(position - lineStart) + 1;
+            }
+
+            /// <summary>Finds the one-based line of a byte offset.</summary>
+            /// <param name="index">The byte offset.</param>
+            /// <returns>The line number.</returns>
+            internal int LineOf(long index)
+            {
+                return CountNewlinesBefore(index) + 1;
+            }
+
+            private long Clamp(long index)
+            {
+                if (index < 0)
+                {
+                    return 0;
+                }
+                if (index > length)
+                {
+                    return length;
+                }
+                return index;
             }
 
             private int CountNewlinesBefore(long index)
@@ -217,19 +230,6 @@ namespace AnointedAutomation.GrantKit.Templates
                     }
                 }
                 return low;
-            }
-
-            private long Clamp(long index)
-            {
-                if (index < 0)
-                {
-                    return 0;
-                }
-                if (index > length)
-                {
-                    return length;
-                }
-                return index;
             }
         }
     }

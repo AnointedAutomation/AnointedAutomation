@@ -18,32 +18,6 @@ namespace AnointedAutomation.Repository.MySql
     /// <typeparam name="T">The entity type this repository manages.</typeparam>
     public interface IGenericRepository<T> where T : class
     {
-        /// <summary>
-        /// Gets an entity by its primary key.
-        /// </summary>
-        /// <param name="id">The primary key value.</param>
-        /// <returns>The entity if found, otherwise null.</returns>
-        Task<T?> GetByIdAsync(object id);
-
-        /// <summary>
-        /// Gets all entities of type T.
-        /// </summary>
-        /// <returns>An enumerable of all entities.</returns>
-        Task<IEnumerable<T>> GetAllAsync();
-
-        /// <summary>
-        /// Finds entities that match the specified predicate.
-        /// </summary>
-        /// <param name="predicate">The filter expression.</param>
-        /// <returns>An enumerable of matching entities.</returns>
-        Task<IEnumerable<T>> FindAsync(Expression<Func<T, bool>> predicate);
-
-        /// <summary>
-        /// Finds a single entity that matches the specified predicate.
-        /// </summary>
-        /// <param name="predicate">The filter expression.</param>
-        /// <returns>The first matching entity, or null if none found.</returns>
-        Task<T?> FindSingleAsync(Expression<Func<T, bool>> predicate);
 
         /// <summary>
         /// Adds a new entity to the database.
@@ -60,11 +34,18 @@ namespace AnointedAutomation.Repository.MySql
         Task<int> AddRangeAsync(IEnumerable<T> entities);
 
         /// <summary>
-        /// Updates an existing entity in the database.
+        /// Returns true if any entity exists (optionally matching the predicate).
         /// </summary>
-        /// <param name="entity">The entity with updated values.</param>
-        /// <returns>The updated entity.</returns>
-        Task<T> UpdateAsync(T entity);
+        /// <param name="predicate">The filter expression, or null to test for any row.</param>
+        /// <returns>True if any matching entity exists.</returns>
+        Task<bool> AnyAsync(Expression<Func<T, bool>>? predicate = null);
+
+        /// <summary>
+        /// Counts entities that match the specified predicate.
+        /// </summary>
+        /// <param name="predicate">The filter expression, or null to count all.</param>
+        /// <returns>The count of matching entities.</returns>
+        Task<int> CountAsync(Expression<Func<T, bool>>? predicate = null);
 
         /// <summary>
         /// Deletes an entity by its primary key.
@@ -95,11 +76,40 @@ namespace AnointedAutomation.Repository.MySql
         Task<bool> ExistsAsync(Expression<Func<T, bool>> predicate);
 
         /// <summary>
-        /// Counts entities that match the specified predicate.
+        /// Finds entities that match the specified predicate.
         /// </summary>
-        /// <param name="predicate">The filter expression, or null to count all.</param>
-        /// <returns>The count of matching entities.</returns>
-        Task<int> CountAsync(Expression<Func<T, bool>>? predicate = null);
+        /// <param name="predicate">The filter expression.</param>
+        /// <returns>An enumerable of matching entities.</returns>
+        Task<IEnumerable<T>> FindAsync(Expression<Func<T, bool>> predicate);
+
+        /// <summary>
+        /// Finds a single entity that matches the specified predicate.
+        /// </summary>
+        /// <param name="predicate">The filter expression.</param>
+        /// <returns>The first matching entity, or null if none found.</returns>
+        Task<T?> FindSingleAsync(Expression<Func<T, bool>> predicate);
+
+        /// <summary>
+        /// Gets all entities of type T.
+        /// </summary>
+        /// <returns>An enumerable of all entities.</returns>
+        Task<IEnumerable<T>> GetAllAsync();
+        /// <summary>
+        /// Gets an entity by its primary key.
+        /// </summary>
+        /// <param name="id">The primary key value.</param>
+        /// <returns>The entity if found, otherwise null.</returns>
+        Task<T?> GetByIdAsync(object id);
+
+        /// <summary>
+        /// Gets entities (optionally filtered) ordered by a key.
+        /// </summary>
+        /// <typeparam name="TKey">The ordering key type.</typeparam>
+        /// <param name="orderBy">The key selector to order by.</param>
+        /// <param name="descending">True to order descending; false for ascending.</param>
+        /// <param name="predicate">The filter expression, or null for no filter.</param>
+        /// <returns>The ordered entities.</returns>
+        Task<IEnumerable<T>> GetOrderedAsync<TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>>? predicate = null);
 
         // ---- Standard read queries (additive) ------------------------------
 
@@ -116,16 +126,6 @@ namespace AnointedAutomation.Repository.MySql
         Task<IEnumerable<T>> GetPagedAsync<TKey>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TKey>> orderBy, bool descending, int skip, int take);
 
         /// <summary>
-        /// Gets entities (optionally filtered) ordered by a key.
-        /// </summary>
-        /// <typeparam name="TKey">The ordering key type.</typeparam>
-        /// <param name="orderBy">The key selector to order by.</param>
-        /// <param name="descending">True to order descending; false for ascending.</param>
-        /// <param name="predicate">The filter expression, or null for no filter.</param>
-        /// <returns>The ordered entities.</returns>
-        Task<IEnumerable<T>> GetOrderedAsync<TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>>? predicate = null);
-
-        /// <summary>
         /// Projects matching entities to a smaller shape, selecting only what you need.
         /// </summary>
         /// <typeparam name="TResult">The projected result type.</typeparam>
@@ -135,11 +135,11 @@ namespace AnointedAutomation.Repository.MySql
         Task<IEnumerable<TResult>> SelectAsync<TResult>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TResult>> selector);
 
         /// <summary>
-        /// Returns true if any entity exists (optionally matching the predicate).
+        /// Updates an existing entity in the database.
         /// </summary>
-        /// <param name="predicate">The filter expression, or null to test for any row.</param>
-        /// <returns>True if any matching entity exists.</returns>
-        Task<bool> AnyAsync(Expression<Func<T, bool>>? predicate = null);
+        /// <param name="entity">The entity with updated values.</param>
+        /// <returns>The updated entity.</returns>
+        Task<T> UpdateAsync(T entity);
 
         // ---- Standard write queries (additive) -----------------------------
 

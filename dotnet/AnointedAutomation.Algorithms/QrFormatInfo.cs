@@ -8,11 +8,11 @@ namespace AnointedAutomation.Algorithms.QrCode
     /// </summary>
     internal static class QrFormatInfo
     {
-        // Format-info 2-bit indicator differs from the enum order: L=01, M=00, Q=11, H=10.
-        private static readonly int[] EccIndicator = { 1, 0, 3, 2 };
         private const int FormatGenerator = 0x537;   // x^10 + x^8 + x^5 + x^4 + x^2 + x + 1
         private const int FormatMask = 0x5412;        // applied to scramble all-zero data
         private const int VersionGenerator = 0x1F25;  // degree-12 BCH generator
+        // Format-info 2-bit indicator differs from the enum order: L=01, M=00, Q=11, H=10.
+        private static readonly int[] EccIndicator = { 1, 0, 3, 2 };
 
         /// <summary>15-bit format information for the EC level + mask pattern.</summary>
         public static int Build(QrErrorCorrectionLevel ecc, int mask)

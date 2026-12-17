@@ -326,9 +326,9 @@ namespace AnointedAutomation.Cryptography
                 Key = key;
             }
 
-            internal uint Epoch { get; }
-
             internal long CreatedUnixSeconds { get; }
+
+            internal uint Epoch { get; }
 
             internal byte[] Key { get; }
         }

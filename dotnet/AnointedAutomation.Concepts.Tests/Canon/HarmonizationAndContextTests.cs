@@ -17,11 +17,16 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     /// </summary>
     public class HarmonizationAndContextTests
     {
+
         [Fact]
-        public void DivineCharacter_WithNoFacets_Throws()
+        public void AnUnrelatedContext_DoesNotSuppressDeceit()
         {
-            // God's character is never empty; the engine refuses to model it as such.
-            Assert.Throws<ArgumentException>(() => new DivineCharacter());
+            // Only the defense of innocent life recontextualizes a deception. A deception in some
+            // other circumstance (say, war for gain) is still the lie God condemns.
+            Resolution r = OracleHarness.WitnessInContext("a deception for advantage",
+                new[] { new Circumstance("war") }, new Deceit());
+
+            OracleHarness.Sin(r);
         }
 
         [Fact]
@@ -32,21 +37,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
 
             Assert.Equal(1.0, r.Coherence);
             Assert.Equal(0.0, r.Disorder);
-        }
-
-        [Fact]
-        public void EverySin_UnleashesDisorderExactlyEqualToItsGravity()
-        {
-            // The graded-severity behavior, verified for ALL sins, not just murder/theft/rudeness:
-            // capital 1.0, grave 0.75, serious 0.5, minor 0.25. Catches any mis-tiered concept or a
-            // broken gravity-to-disorder mapping.
-            foreach (MoralConcept vice in Vices())
-            {
-                double expected = (double)(int)vice.Gravity / (double)(int)Gravity.Capital;
-                Resolution r = Reality.Revealed().Witness(new Act(vice.Name, vice));
-
-                Assert.Equal(expected, r.Disorder);
-            }
         }
 
         [Fact]
@@ -62,21 +52,31 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void AnUnrelatedContext_DoesNotSuppressDeceit()
-        {
-            // Only the defense of innocent life recontextualizes a deception. A deception in some
-            // other circumstance (say, war for gain) is still the lie God condemns.
-            Resolution r = OracleHarness.WitnessInContext("a deception for advantage",
-                new[] { new Circumstance("war") }, new Deceit());
-
-            OracleHarness.Sin(r);
-        }
-
-        [Fact]
         public void DeceitWithNoContext_IsStillSin()
         {
             // The default path: without any mitigating context, deceit offends the God of truth.
             OracleHarness.Sin(OracleHarness.Witness("a bare deception", new Deceit()));
+        }
+        [Fact]
+        public void DivineCharacter_WithNoFacets_Throws()
+        {
+            // God's character is never empty; the engine refuses to model it as such.
+            Assert.Throws<ArgumentException>(() => new DivineCharacter());
+        }
+
+        [Fact]
+        public void EverySin_UnleashesDisorderExactlyEqualToItsGravity()
+        {
+            // The graded-severity behavior, verified for ALL sins, not just murder/theft/rudeness:
+            // capital 1.0, grave 0.75, serious 0.5, minor 0.25. Catches any mis-tiered concept or a
+            // broken gravity-to-disorder mapping.
+            foreach (MoralConcept vice in Vices())
+            {
+                double expected = (double)(int)vice.Gravity / (double)(int)Gravity.Capital;
+                Resolution r = Reality.Revealed().Witness(new Act(vice.Name, vice));
+
+                Assert.Equal(expected, r.Disorder);
+            }
         }
 
         private static IEnumerable<MoralConcept> Vices()

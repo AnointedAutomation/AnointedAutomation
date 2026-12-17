@@ -11,6 +11,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
 {
     public class PathExemptionsAndPresetsTests
     {
+
+        [Fact]
+        public void Constructor_RejectsPrefixWithoutSlashAndRootPrefix()
+        {
+            Assert.Throws<ArgumentException>(() => new PathExemptions(new string[] { "health" }));
+            Assert.Throws<ArgumentException>(() => new PathExemptions(new string[] { "/" }));
+        }
         [Theory]
         [InlineData("/health", true)]
         [InlineData("/HEALTH", true)]
@@ -25,10 +32,15 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         }
 
         [Fact]
-        public void Constructor_RejectsPrefixWithoutSlashAndRootPrefix()
+        public void ShippedRanges_AreAllValidAndSourcesDocumented()
         {
-            Assert.Throws<ArgumentException>(() => new PathExemptions(new string[] { "health" }));
-            Assert.Throws<ArgumentException>(() => new PathExemptions(new string[] { "/" }));
+            foreach (string name in IpProviderPresets.Names)
+            {
+                IpProviderSource source = IpProviderPresets.GetSource(name);
+                Assert.NotEmpty(source.Urls);
+                Assert.All(source.Urls, url => Assert.StartsWith("https://", url, StringComparison.Ordinal));
+                Assert.True(IpNetworkList.Parse(IpProviderPresets.GetShippedRanges(name)).Count > 5);
+            }
         }
 
         [Theory]
@@ -42,18 +54,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             IpNetworkList list = IpNetworkList.Parse(IpProviderPresets.GetShippedRanges(provider));
             Assert.True(list.Contains(IPAddress.Parse(address)), provider + " should contain " + address);
             Assert.False(list.Contains(IPAddress.Parse("192.0.2.1")));
-        }
-
-        [Fact]
-        public void ShippedRanges_AreAllValidAndSourcesDocumented()
-        {
-            foreach (string name in IpProviderPresets.Names)
-            {
-                IpProviderSource source = IpProviderPresets.GetSource(name);
-                Assert.NotEmpty(source.Urls);
-                Assert.All(source.Urls, url => Assert.StartsWith("https://", url, StringComparison.Ordinal));
-                Assert.True(IpNetworkList.Parse(IpProviderPresets.GetShippedRanges(name)).Count > 5);
-            }
         }
 
         [Fact]

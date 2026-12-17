@@ -24,69 +24,151 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             _helper = fixture.Helper;
         }
 
-        private static string NewCollection() => "g_" + Guid.NewGuid().ToString("N");
-
-        private static TestDoc Doc(string name, int value)
-        {
-            return new TestDoc { Id = ObjectId.GenerateNewId().ToString(), Name = name, Value = value };
-        }
-
-        private async Task<string> SeedAsync(params TestDoc[] docs)
-        {
-            string collection = NewCollection();
-            await _helper.CreateManyAsync(collection, docs);
-            return collection;
-        }
-
-        private static CancellationToken Cancelled()
-        {
-            CancellationTokenSource source = new CancellationTokenSource();
-            source.Cancel();
-            return source.Token;
-        }
-
-        // ---- FindOneAndUpdate / FindOneAndDelete with options ----
-
         [Fact]
-        public async Task FindOneAndUpdate_WithSort_ClaimsTheLowestSortKeyFirst()
+        public async Task Aggregate_NullOptions_Throws()
         {
-            string coll = await SeedAsync(Doc("c", 3), Doc("a", 1), Doc("b", 2));
-            FindOneAndUpdateOptions<TestDoc, TestDoc> options = new FindOneAndUpdateOptions<TestDoc, TestDoc>
-            {
-                Sort = Builders<TestDoc>.Sort.Ascending(d => d.Value),
-                ReturnDocument = ReturnDocument.After
-            };
+            PipelineDefinition<TestDoc, TestDoc> pipeline = new EmptyPipelineDefinition<TestDoc>().Match(Builders<TestDoc>.Filter.Empty);
 
-            TestDoc? claimed = await _helper.FindOneAndUpdateAsync(coll, Builders<TestDoc>.Filter.Empty,
-                Builders<TestDoc>.Update.Set(d => d.Name, "claimed"), options, CancellationToken.None);
-
-            Assert.NotNull(claimed);
-            Assert.Equal(1, claimed.Value);
-            Assert.Equal("claimed", claimed.Name);
-            Assert.Equal(1, await _helper.CountAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Name, "claimed")));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.AggregateAsync(NewCollection(), pipeline, NullArgument.Of<AggregateOptions>(), CancellationToken.None));
         }
 
         [Fact]
-        public async Task FindOneAndUpdate_ReturnBeforeWithProjection_ReturnsOldProjectedDocument()
+        public async Task Aggregate_WithAllowDiskUseOptions_ReturnsResults()
         {
-            TestDoc seeded = Doc("old", 7);
-            string coll = await SeedAsync(seeded);
-            FindOneAndUpdateOptions<TestDoc, TestDoc> options = new FindOneAndUpdateOptions<TestDoc, TestDoc>
+            string coll = await SeedAsync(Doc("a", 1), Doc("b", 2), Doc("c", 3));
+            PipelineDefinition<TestDoc, TestDoc> pipeline = new EmptyPipelineDefinition<TestDoc>().Match(Builders<TestDoc>.Filter.Gte(d => d.Value, 2));
+
+            List<TestDoc> result = await _helper.AggregateAsync(coll, pipeline, new AggregateOptions { AllowDiskUse = true }, CancellationToken.None);
+
+            Assert.Equal(2, result.Count);
+        }
+
+        [Fact]
+        public async Task CountUpTo_LimitBelowOne_Throws()
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _helper.CountUpToAsync(NewCollection(), Builders<TestDoc>.Filter.Empty, 0, CancellationToken.None));
+        }
+
+        // ---- Count with a limit, aggregate options, projected window ----
+
+        [Fact]
+        public async Task CountUpTo_StopsAtTheLimit()
+        {
+            string coll = await SeedAsync(Doc("a", 1), Doc("b", 2), Doc("c", 3), Doc("d", 4));
+
+            long capped = await _helper.CountUpToAsync(coll, Builders<TestDoc>.Filter.Empty, 2, CancellationToken.None);
+            long all = await _helper.CountUpToAsync(coll, Builders<TestDoc>.Filter.Empty, 10, CancellationToken.None);
+
+            Assert.Equal(2, capped);
+            Assert.Equal(4, all);
+        }
+
+        [Fact]
+        public async Task CreateDocument_DuplicateKey_SurfacesTheDriverWriteException()
+        {
+            string coll = NewCollection();
+            TestDoc doc = Doc("a", 1);
+            await _helper.CreateDocumentAsync(coll, doc, CancellationToken.None);
+
+            MongoWriteException error = await Assert.ThrowsAsync<MongoWriteException>(() => _helper.CreateDocumentAsync(coll, doc, CancellationToken.None));
+
+            Assert.Equal(ServerErrorCategory.DuplicateKey, error.WriteError.Category);
+        }
+
+        [Fact]
+        public async Task EnsureIndexes_EmptySequence_MakesNoCallAndReturnsEmpty()
+        {
+            string coll = NewCollection();
+
+            List<string> names = await _helper.EnsureIndexesAsync(coll, Array.Empty<CreateIndexModel<TestDoc>>(), CancellationToken.None);
+
+            Assert.Empty(names);
+        }
+
+        [Fact]
+        public async Task EnsureIndex_NullModelOrBlankDropName_Throws()
+        {
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.EnsureIndexAsync(NewCollection(), NullArgument.Of<CreateIndexModel<TestDoc>>(), CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.EnsureIndexesAsync(NewCollection(), NullArgument.Of<IEnumerable<CreateIndexModel<TestDoc>>>(), CancellationToken.None));
+            await Assert.ThrowsAnyAsync<ArgumentException>(() => _helper.DropIndexAsync(NewCollection(), " ", CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task EnsureIndex_SameNameDifferentSpec_ThrowsConflict_ThenDropAndRecreateWorks()
+        {
+            string coll = NewCollection();
+            CreateIndexModel<TestDoc> original = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name" });
+            CreateIndexModel<TestDoc> changed = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name", Unique = true });
+            await _helper.EnsureIndexAsync(coll, original, CancellationToken.None);
+
+            MongoCommandException conflict = await Assert.ThrowsAsync<MongoCommandException>(() => _helper.EnsureIndexAsync(coll, changed, CancellationToken.None));
+            await _helper.DropIndexAsync(coll, "by_name", CancellationToken.None);
+            await _helper.EnsureIndexAsync(coll, changed, CancellationToken.None);
+
+            Assert.Contains("Conflict", conflict.CodeName);
+            Assert.True((await IndexesAsync(coll)).Single(i => string.Equals(i["name"].AsString, "by_name", StringComparison.Ordinal))["unique"].AsBoolean);
+        }
+
+        [Fact]
+        public async Task EnsureIndex_SameSpecTwice_IsIdempotent()
+        {
+            string coll = NewCollection();
+            CreateIndexModel<TestDoc> model = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "name_1" });
+
+            await _helper.EnsureIndexAsync(coll, model, CancellationToken.None);
+            await _helper.EnsureIndexAsync(coll, model, CancellationToken.None);
+
+            Assert.Single(await IndexesAsync(coll), i => string.Equals(i["name"].AsString, "name_1", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public async Task EnsureIndex_TypedSparseAndPartial_AreCreatedWithTheirOptions()
+        {
+            string coll = NewCollection();
+            CreateIndexModel<TestDoc> sparse = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "name_sparse", Sparse = true });
+            CreateIndexModel<TestDoc> partial = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Value),
+                new CreateIndexOptions<TestDoc> { Name = "value_partial", PartialFilterExpression = Builders<TestDoc>.Filter.Gt(d => d.Value, 0) });
+
+            string first = await _helper.EnsureIndexAsync(coll, sparse, CancellationToken.None);
+            List<string> rest = await _helper.EnsureIndexesAsync(coll, new[] { partial }, CancellationToken.None);
+
+            Assert.Equal("name_sparse", first);
+            Assert.Equal(new List<string> { "value_partial" }, rest);
+            List<BsonDocument> indexes = await IndexesAsync(coll);
+            Assert.True(indexes.Single(i => string.Equals(i["name"].AsString, "name_sparse", StringComparison.Ordinal))["sparse"].AsBoolean);
+            Assert.True(indexes.Single(i => string.Equals(i["name"].AsString, "value_partial", StringComparison.Ordinal)).Contains("partialFilterExpression"));
+        }
+
+        [Fact]
+        public async Task FindOneAndDelete_NullOptions_Throws()
+        {
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.FindOneAndDeleteAsync(NewCollection(), Builders<TestDoc>.Filter.Empty,
+                NullArgument.Of<FindOneAndDeleteOptions<TestDoc, TestDoc>>(), CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task FindOneAndDelete_WithSort_DeletesTheHighestSortKey()
+        {
+            string coll = await SeedAsync(Doc("a", 1), Doc("b", 2), Doc("c", 3));
+            FindOneAndDeleteOptions<TestDoc, TestDoc> options = new FindOneAndDeleteOptions<TestDoc, TestDoc>
             {
-                ReturnDocument = ReturnDocument.Before,
-                Projection = Builders<TestDoc>.Projection.Include(d => d.Name)
+                Sort = Builders<TestDoc>.Sort.Descending(d => d.Value)
             };
 
-            TestDoc? before = await _helper.FindOneAndUpdateAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, seeded.Id),
-                Builders<TestDoc>.Update.Set(d => d.Name, "new").Set(d => d.Value, 8), options, CancellationToken.None);
+            TestDoc? deleted = await _helper.FindOneAndDeleteAsync(coll, Builders<TestDoc>.Filter.Empty, options, CancellationToken.None);
 
-            Assert.NotNull(before);
-            Assert.Equal("old", before.Name);
-            Assert.Equal(0, before.Value);
-            TestDoc? stored = await _helper.GetByIdAsync<TestDoc>(coll, seeded.Id!);
-            Assert.NotNull(stored);
-            Assert.Equal("new", stored.Name);
-            Assert.Equal(8, stored.Value);
+            Assert.NotNull(deleted);
+            Assert.Equal(3, deleted.Value);
+            Assert.Equal(2, await _helper.CountAsync(coll, Builders<TestDoc>.Filter.Empty));
+        }
+
+        [Fact]
+        public async Task FindOneAndUpdate_CancelledToken_ThrowsOperationCanceled()
+        {
+            string coll = await SeedAsync(Doc("a", 1));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _helper.FindOneAndUpdateAsync(coll, Builders<TestDoc>.Filter.Empty,
+                Builders<TestDoc>.Update.Set(d => d.Value, 2), new FindOneAndUpdateOptions<TestDoc, TestDoc>(), Cancelled()));
         }
 
         [Fact]
@@ -116,74 +198,56 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public async Task FindOneAndUpdate_CancelledToken_ThrowsOperationCanceled()
+        public async Task FindOneAndUpdate_ReturnBeforeWithProjection_ReturnsOldProjectedDocument()
         {
-            string coll = await SeedAsync(Doc("a", 1));
-
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _helper.FindOneAndUpdateAsync(coll, Builders<TestDoc>.Filter.Empty,
-                Builders<TestDoc>.Update.Set(d => d.Value, 2), new FindOneAndUpdateOptions<TestDoc, TestDoc>(), Cancelled()));
-        }
-
-        [Fact]
-        public async Task FindOneAndDelete_WithSort_DeletesTheHighestSortKey()
-        {
-            string coll = await SeedAsync(Doc("a", 1), Doc("b", 2), Doc("c", 3));
-            FindOneAndDeleteOptions<TestDoc, TestDoc> options = new FindOneAndDeleteOptions<TestDoc, TestDoc>
+            TestDoc seeded = Doc("old", 7);
+            string coll = await SeedAsync(seeded);
+            FindOneAndUpdateOptions<TestDoc, TestDoc> options = new FindOneAndUpdateOptions<TestDoc, TestDoc>
             {
-                Sort = Builders<TestDoc>.Sort.Descending(d => d.Value)
+                ReturnDocument = ReturnDocument.Before,
+                Projection = Builders<TestDoc>.Projection.Include(d => d.Name)
             };
 
-            TestDoc? deleted = await _helper.FindOneAndDeleteAsync(coll, Builders<TestDoc>.Filter.Empty, options, CancellationToken.None);
+            TestDoc? before = await _helper.FindOneAndUpdateAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, seeded.Id),
+                Builders<TestDoc>.Update.Set(d => d.Name, "new").Set(d => d.Value, 8), options, CancellationToken.None);
 
-            Assert.NotNull(deleted);
-            Assert.Equal(3, deleted.Value);
-            Assert.Equal(2, await _helper.CountAsync(coll, Builders<TestDoc>.Filter.Empty));
+            Assert.NotNull(before);
+            Assert.Equal("old", before.Name);
+            Assert.Equal(0, before.Value);
+            TestDoc? stored = await _helper.GetByIdAsync<TestDoc>(coll, seeded.Id!);
+            Assert.NotNull(stored);
+            Assert.Equal("new", stored.Name);
+            Assert.Equal(8, stored.Value);
+        }
+
+        // ---- FindOneAndUpdate / FindOneAndDelete with options ----
+
+        [Fact]
+        public async Task FindOneAndUpdate_WithSort_ClaimsTheLowestSortKeyFirst()
+        {
+            string coll = await SeedAsync(Doc("c", 3), Doc("a", 1), Doc("b", 2));
+            FindOneAndUpdateOptions<TestDoc, TestDoc> options = new FindOneAndUpdateOptions<TestDoc, TestDoc>
+            {
+                Sort = Builders<TestDoc>.Sort.Ascending(d => d.Value),
+                ReturnDocument = ReturnDocument.After
+            };
+
+            TestDoc? claimed = await _helper.FindOneAndUpdateAsync(coll, Builders<TestDoc>.Filter.Empty,
+                Builders<TestDoc>.Update.Set(d => d.Name, "claimed"), options, CancellationToken.None);
+
+            Assert.NotNull(claimed);
+            Assert.Equal(1, claimed.Value);
+            Assert.Equal("claimed", claimed.Name);
+            Assert.Equal(1, await _helper.CountAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Name, "claimed")));
         }
 
         [Fact]
-        public async Task FindOneAndDelete_NullOptions_Throws()
+        public async Task GetProjectedPaged_NegativeSkipOrZeroLimit_Throws()
         {
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.FindOneAndDeleteAsync(NewCollection(), Builders<TestDoc>.Filter.Empty,
-                NullArgument.Of<FindOneAndDeleteOptions<TestDoc, TestDoc>>(), CancellationToken.None));
-        }
+            ProjectionDefinition<TestDoc, NameOnly> projection = Builders<TestDoc>.Projection.Expression(d => new NameOnly { Name = d.Name });
 
-        // ---- Count with a limit, aggregate options, projected window ----
-
-        [Fact]
-        public async Task CountUpTo_StopsAtTheLimit()
-        {
-            string coll = await SeedAsync(Doc("a", 1), Doc("b", 2), Doc("c", 3), Doc("d", 4));
-
-            long capped = await _helper.CountUpToAsync(coll, Builders<TestDoc>.Filter.Empty, 2, CancellationToken.None);
-            long all = await _helper.CountUpToAsync(coll, Builders<TestDoc>.Filter.Empty, 10, CancellationToken.None);
-
-            Assert.Equal(2, capped);
-            Assert.Equal(4, all);
-        }
-
-        [Fact]
-        public async Task CountUpTo_LimitBelowOne_Throws()
-        {
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _helper.CountUpToAsync(NewCollection(), Builders<TestDoc>.Filter.Empty, 0, CancellationToken.None));
-        }
-
-        [Fact]
-        public async Task Aggregate_WithAllowDiskUseOptions_ReturnsResults()
-        {
-            string coll = await SeedAsync(Doc("a", 1), Doc("b", 2), Doc("c", 3));
-            PipelineDefinition<TestDoc, TestDoc> pipeline = new EmptyPipelineDefinition<TestDoc>().Match(Builders<TestDoc>.Filter.Gte(d => d.Value, 2));
-
-            List<TestDoc> result = await _helper.AggregateAsync(coll, pipeline, new AggregateOptions { AllowDiskUse = true }, CancellationToken.None);
-
-            Assert.Equal(2, result.Count);
-        }
-
-        [Fact]
-        public async Task Aggregate_NullOptions_Throws()
-        {
-            PipelineDefinition<TestDoc, TestDoc> pipeline = new EmptyPipelineDefinition<TestDoc>().Match(Builders<TestDoc>.Filter.Empty);
-
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.AggregateAsync(NewCollection(), pipeline, NullArgument.Of<AggregateOptions>(), CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _helper.GetProjectedPagedAsync(NewCollection(), Builders<TestDoc>.Filter.Empty, projection, null, -1, 1, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _helper.GetProjectedPagedAsync(NewCollection(), Builders<TestDoc>.Filter.Empty, projection, null, 0, 0, CancellationToken.None));
         }
 
         [Fact]
@@ -199,12 +263,44 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public async Task GetProjectedPaged_NegativeSkipOrZeroLimit_Throws()
+        public async Task StreamProjected_YieldsOnlyTheProjectedShape()
         {
-            ProjectionDefinition<TestDoc, NameOnly> projection = Builders<TestDoc>.Projection.Expression(d => new NameOnly { Name = d.Name });
+            string coll = await SeedAsync(Doc("a", 1), Doc("b", 2));
+            List<string?> names = new List<string?>();
 
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _helper.GetProjectedPagedAsync(NewCollection(), Builders<TestDoc>.Filter.Empty, projection, null, -1, 1, CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _helper.GetProjectedPagedAsync(NewCollection(), Builders<TestDoc>.Filter.Empty, projection, null, 0, 0, CancellationToken.None));
+            await foreach (NameOnly item in _helper.StreamProjectedAsync(coll, Builders<TestDoc>.Filter.Empty,
+                Builders<TestDoc>.Projection.Expression(d => new NameOnly { Name = d.Name }), Builders<TestDoc>.Sort.Ascending(d => d.Value), 1, CancellationToken.None))
+            {
+                names.Add(item.Name);
+            }
+
+            Assert.Equal(new List<string?> { "a", "b" }, names);
+        }
+
+        [Fact]
+        public async Task Stream_BatchSizeBelowOne_Throws()
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
+            {
+                await foreach (TestDoc doc in _helper.StreamAsync(NewCollection(), Builders<TestDoc>.Filter.Empty, null, 0, CancellationToken.None))
+                {
+                    Assert.NotNull(doc);
+                }
+            });
+        }
+
+        [Fact]
+        public async Task Stream_CancelledToken_ThrowsOperationCanceled()
+        {
+            string coll = await SeedAsync(Doc("a", 1));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            {
+                await foreach (TestDoc doc in _helper.StreamAsync(coll, Builders<TestDoc>.Filter.Empty, null, 10, Cancelled()))
+                {
+                    Assert.NotNull(doc);
+                }
+            });
         }
 
         // ---- Streaming ----
@@ -225,116 +321,16 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public async Task StreamProjected_YieldsOnlyTheProjectedShape()
-        {
-            string coll = await SeedAsync(Doc("a", 1), Doc("b", 2));
-            List<string?> names = new List<string?>();
-
-            await foreach (NameOnly item in _helper.StreamProjectedAsync(coll, Builders<TestDoc>.Filter.Empty,
-                Builders<TestDoc>.Projection.Expression(d => new NameOnly { Name = d.Name }), Builders<TestDoc>.Sort.Ascending(d => d.Value), 1, CancellationToken.None))
-            {
-                names.Add(item.Name);
-            }
-
-            Assert.Equal(new List<string?> { "a", "b" }, names);
-        }
-
-        [Fact]
-        public async Task Stream_CancelledToken_ThrowsOperationCanceled()
-        {
-            string coll = await SeedAsync(Doc("a", 1));
-
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-            {
-                await foreach (TestDoc doc in _helper.StreamAsync(coll, Builders<TestDoc>.Filter.Empty, null, 10, Cancelled()))
-                {
-                    Assert.NotNull(doc);
-                }
-            });
-        }
-
-        [Fact]
-        public async Task Stream_BatchSizeBelowOne_Throws()
-        {
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
-            {
-                await foreach (TestDoc doc in _helper.StreamAsync(NewCollection(), Builders<TestDoc>.Filter.Empty, null, 0, CancellationToken.None))
-                {
-                    Assert.NotNull(doc);
-                }
-            });
-        }
-
-        // ---- Typed indexes ----
-
-        private async Task<List<BsonDocument>> IndexesAsync(string collection)
-        {
-            IAsyncCursor<BsonDocument> cursor = await _helper.Database.GetCollection<BsonDocument>(collection).Indexes.ListAsync();
-            return await cursor.ToListAsync();
-        }
-
-        [Fact]
-        public async Task EnsureIndex_TypedSparseAndPartial_AreCreatedWithTheirOptions()
+        public async Task TokenOverloads_CancelledToken_ThrowBeforeAnyWrite()
         {
             string coll = NewCollection();
-            CreateIndexModel<TestDoc> sparse = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "name_sparse", Sparse = true });
-            CreateIndexModel<TestDoc> partial = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Value),
-                new CreateIndexOptions<TestDoc> { Name = "value_partial", PartialFilterExpression = Builders<TestDoc>.Filter.Gt(d => d.Value, 0) });
+            CancellationToken token = Cancelled();
 
-            string first = await _helper.EnsureIndexAsync(coll, sparse, CancellationToken.None);
-            List<string> rest = await _helper.EnsureIndexesAsync(coll, new[] { partial }, CancellationToken.None);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _helper.CreateDocumentAsync(coll, Doc("a", 1), token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _helper.CountAsync(coll, Builders<TestDoc>.Filter.Empty, token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _helper.DeleteManyAsync(coll, Builders<TestDoc>.Filter.Empty, token));
 
-            Assert.Equal("name_sparse", first);
-            Assert.Equal(new List<string> { "value_partial" }, rest);
-            List<BsonDocument> indexes = await IndexesAsync(coll);
-            Assert.True(indexes.Single(i => string.Equals(i["name"].AsString, "name_sparse", StringComparison.Ordinal))["sparse"].AsBoolean);
-            Assert.True(indexes.Single(i => string.Equals(i["name"].AsString, "value_partial", StringComparison.Ordinal)).Contains("partialFilterExpression"));
-        }
-
-        [Fact]
-        public async Task EnsureIndex_SameSpecTwice_IsIdempotent()
-        {
-            string coll = NewCollection();
-            CreateIndexModel<TestDoc> model = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "name_1" });
-
-            await _helper.EnsureIndexAsync(coll, model, CancellationToken.None);
-            await _helper.EnsureIndexAsync(coll, model, CancellationToken.None);
-
-            Assert.Single(await IndexesAsync(coll), i => string.Equals(i["name"].AsString, "name_1", StringComparison.Ordinal));
-        }
-
-        [Fact]
-        public async Task EnsureIndex_SameNameDifferentSpec_ThrowsConflict_ThenDropAndRecreateWorks()
-        {
-            string coll = NewCollection();
-            CreateIndexModel<TestDoc> original = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name" });
-            CreateIndexModel<TestDoc> changed = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name", Unique = true });
-            await _helper.EnsureIndexAsync(coll, original, CancellationToken.None);
-
-            MongoCommandException conflict = await Assert.ThrowsAsync<MongoCommandException>(() => _helper.EnsureIndexAsync(coll, changed, CancellationToken.None));
-            await _helper.DropIndexAsync(coll, "by_name", CancellationToken.None);
-            await _helper.EnsureIndexAsync(coll, changed, CancellationToken.None);
-
-            Assert.Contains("Conflict", conflict.CodeName);
-            Assert.True((await IndexesAsync(coll)).Single(i => string.Equals(i["name"].AsString, "by_name", StringComparison.Ordinal))["unique"].AsBoolean);
-        }
-
-        [Fact]
-        public async Task EnsureIndexes_EmptySequence_MakesNoCallAndReturnsEmpty()
-        {
-            string coll = NewCollection();
-
-            List<string> names = await _helper.EnsureIndexesAsync(coll, Array.Empty<CreateIndexModel<TestDoc>>(), CancellationToken.None);
-
-            Assert.Empty(names);
-        }
-
-        [Fact]
-        public async Task EnsureIndex_NullModelOrBlankDropName_Throws()
-        {
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.EnsureIndexAsync(NewCollection(), NullArgument.Of<CreateIndexModel<TestDoc>>(), CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.EnsureIndexesAsync(NewCollection(), NullArgument.Of<IEnumerable<CreateIndexModel<TestDoc>>>(), CancellationToken.None));
-            await Assert.ThrowsAnyAsync<ArgumentException>(() => _helper.DropIndexAsync(NewCollection(), " ", CancellationToken.None));
+            Assert.Equal(0, await _helper.CountAsync(coll, Builders<TestDoc>.Filter.Empty));
         }
 
         // ---- Cancellation overloads: they work with a live token and observe a cancelled one ----
@@ -387,29 +383,33 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal(1, deletedMany.DeletedCount);
         }
 
-        [Fact]
-        public async Task CreateDocument_DuplicateKey_SurfacesTheDriverWriteException()
+        private static CancellationToken Cancelled()
         {
-            string coll = NewCollection();
-            TestDoc doc = Doc("a", 1);
-            await _helper.CreateDocumentAsync(coll, doc, CancellationToken.None);
-
-            MongoWriteException error = await Assert.ThrowsAsync<MongoWriteException>(() => _helper.CreateDocumentAsync(coll, doc, CancellationToken.None));
-
-            Assert.Equal(ServerErrorCategory.DuplicateKey, error.WriteError.Category);
+            CancellationTokenSource source = new CancellationTokenSource();
+            source.Cancel();
+            return source.Token;
         }
 
-        [Fact]
-        public async Task TokenOverloads_CancelledToken_ThrowBeforeAnyWrite()
+        private static TestDoc Doc(string name, int value)
         {
-            string coll = NewCollection();
-            CancellationToken token = Cancelled();
+            return new TestDoc { Id = ObjectId.GenerateNewId().ToString(), Name = name, Value = value };
+        }
 
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _helper.CreateDocumentAsync(coll, Doc("a", 1), token));
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _helper.CountAsync(coll, Builders<TestDoc>.Filter.Empty, token));
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _helper.DeleteManyAsync(coll, Builders<TestDoc>.Filter.Empty, token));
+        // ---- Typed indexes ----
 
-            Assert.Equal(0, await _helper.CountAsync(coll, Builders<TestDoc>.Filter.Empty));
+        private async Task<List<BsonDocument>> IndexesAsync(string collection)
+        {
+            IAsyncCursor<BsonDocument> cursor = await _helper.Database.GetCollection<BsonDocument>(collection).Indexes.ListAsync();
+            return await cursor.ToListAsync();
+        }
+
+        private static string NewCollection() => "g_" + Guid.NewGuid().ToString("N");
+
+        private async Task<string> SeedAsync(params TestDoc[] docs)
+        {
+            string collection = NewCollection();
+            await _helper.CreateManyAsync(collection, docs);
+            return collection;
         }
     }
 }

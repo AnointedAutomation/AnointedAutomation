@@ -923,15 +923,15 @@ namespace AnointedAutomation.Cryptography
                 EphemeralPublicLength = ephemeralPublic.Length;
             }
 
-            internal int EphemeralPublicLength { get; }
-
             internal RecipientDevice Device { get; }
 
-            internal bool UseOneTime { get; }
+            internal byte[] DeviceIdBytes { get; }
+
+            internal int EphemeralPublicLength { get; }
 
             internal byte[] Ikm { get; }
 
-            internal byte[] DeviceIdBytes { get; }
+            internal bool UseOneTime { get; }
 
             internal byte[]? WrapNonce { get; set; }
         }

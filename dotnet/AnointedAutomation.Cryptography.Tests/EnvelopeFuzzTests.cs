@@ -18,26 +18,21 @@ namespace AnointedAutomation.Cryptography.Tests
         private const int Seed = 12345;
 
         /// <summary>
-        /// Proves that 1000 random byte strings given to <c>Decrypt</c> each throw an
-        /// <see cref="EnvelopeException"/> and finish in under a second.
+        /// Proves that 1000 random byte strings given to <c>BlobCrypto.TryOpen</c> return false.
         /// </summary>
         [Fact]
-        public void Decrypt_RandomBytes_ThrowsOnlyEnvelopeExceptionQuickly()
+        public void BlobTryOpen_RandomBytes_ReturnsFalse()
         {
             // Arrange
             Random random = new Random(Seed);
-            byte[] signedPrekeyPrivate = Fill(0x41, 32);
+            byte[] key = Fill(0x21, 32);
 
             // Act and assert
             for (int iteration = 0; iteration < Iterations; iteration++)
             {
-                byte[] input = new byte[random.Next(0, 400)];
+                byte[] input = new byte[random.Next(0, 200)];
                 random.NextBytes(input);
-                long start = Stopwatch.GetTimestamp();
-                Action decrypt = () => MessageEnvelope.Decrypt(input, "device-a", signedPrekeyPrivate, _ => null);
-                Assert.Throws<EnvelopeException>(decrypt);
-                double seconds = (Stopwatch.GetTimestamp() - start) / (double)Stopwatch.Frequency;
-                Assert.True(seconds < 1.0, "Decrypt of random input took " + seconds.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " seconds.");
+                Assert.False(BlobCrypto.TryOpen(key, input, ReadOnlySpan<byte>.Empty, out _));
             }
         }
 
@@ -94,21 +89,26 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Proves that 1000 random byte strings given to <c>BlobCrypto.TryOpen</c> return false.
+        /// Proves that 1000 random byte strings given to <c>Decrypt</c> each throw an
+        /// <see cref="EnvelopeException"/> and finish in under a second.
         /// </summary>
         [Fact]
-        public void BlobTryOpen_RandomBytes_ReturnsFalse()
+        public void Decrypt_RandomBytes_ThrowsOnlyEnvelopeExceptionQuickly()
         {
             // Arrange
             Random random = new Random(Seed);
-            byte[] key = Fill(0x21, 32);
+            byte[] signedPrekeyPrivate = Fill(0x41, 32);
 
             // Act and assert
             for (int iteration = 0; iteration < Iterations; iteration++)
             {
-                byte[] input = new byte[random.Next(0, 200)];
+                byte[] input = new byte[random.Next(0, 400)];
                 random.NextBytes(input);
-                Assert.False(BlobCrypto.TryOpen(key, input, ReadOnlySpan<byte>.Empty, out _));
+                long start = Stopwatch.GetTimestamp();
+                Action decrypt = () => MessageEnvelope.Decrypt(input, "device-a", signedPrekeyPrivate, _ => null);
+                Assert.Throws<EnvelopeException>(decrypt);
+                double seconds = (Stopwatch.GetTimestamp() - start) / (double)Stopwatch.Frequency;
+                Assert.True(seconds < 1.0, "Decrypt of random input took " + seconds.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " seconds.");
             }
         }
 

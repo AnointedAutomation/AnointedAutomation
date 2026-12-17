@@ -41,38 +41,6 @@ namespace AnointedAutomation.DocumentProcessing
             return new ExtractionResult(extractedFields.AsReadOnly(), problems.AsReadOnly());
         }
 
-        private static void ValidateDefinitions(IReadOnlyList<FieldDefinition> fields)
-        {
-            if (fields == null)
-            {
-                throw new ArgumentNullException(nameof(fields));
-            }
-
-            HashSet<string> seenFieldNames = new HashSet<string>(StringComparer.Ordinal);
-            HashSet<string> seenLabels = new HashSet<string>(StringComparer.Ordinal);
-            foreach (FieldDefinition definition in fields)
-            {
-                if (definition == null)
-                {
-                    throw new ArgumentNullException(nameof(fields), "A field definition must not be null.");
-                }
-
-                if (!seenFieldNames.Add(definition.FieldName))
-                {
-                    throw new ArgumentException(
-                        "The field name '" + definition.FieldName + "' is defined more than once.",
-                        nameof(fields));
-                }
-
-                if (!seenLabels.Add(definition.Label))
-                {
-                    throw new ArgumentException(
-                        "The label '" + definition.Label + "' is defined more than once.",
-                        nameof(fields));
-                }
-            }
-        }
-
         private static void ExtractField(
             TextDocument document,
             FieldDefinition definition,
@@ -141,6 +109,38 @@ namespace AnointedAutomation.DocumentProcessing
         {
             string trimmedStart = lineText.TrimStart();
             return trimmedStart.StartsWith(prefix, StringComparison.Ordinal);
+        }
+
+        private static void ValidateDefinitions(IReadOnlyList<FieldDefinition> fields)
+        {
+            if (fields == null)
+            {
+                throw new ArgumentNullException(nameof(fields));
+            }
+
+            HashSet<string> seenFieldNames = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> seenLabels = new HashSet<string>(StringComparer.Ordinal);
+            foreach (FieldDefinition definition in fields)
+            {
+                if (definition == null)
+                {
+                    throw new ArgumentNullException(nameof(fields), "A field definition must not be null.");
+                }
+
+                if (!seenFieldNames.Add(definition.FieldName))
+                {
+                    throw new ArgumentException(
+                        "The field name '" + definition.FieldName + "' is defined more than once.",
+                        nameof(fields));
+                }
+
+                if (!seenLabels.Add(definition.Label))
+                {
+                    throw new ArgumentException(
+                        "The label '" + definition.Label + "' is defined more than once.",
+                        nameof(fields));
+                }
+            }
         }
 
         private static string ValueAfterLabel(string lineText, string prefix)

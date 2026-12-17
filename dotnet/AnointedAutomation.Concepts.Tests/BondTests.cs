@@ -8,16 +8,6 @@ namespace AnointedAutomation.Concepts.Tests
 {
     public class BondTests
     {
-        [Fact]
-        public void NewBond_IsUndecided_GateZero()
-        {
-            Bond bond = new Bond();
-
-            Assert.Equal(Commitment.Unknown, bond.State);
-            Assert.False(bond.IsCommitted);
-            Assert.Equal(0, bond.Gate);
-            Assert.Empty(bond.History);
-        }
 
         [Fact]
         public void CommitAndWithdraw_AreAuditable()
@@ -29,6 +19,12 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Equal(Commitment.Withdrawn, bond.History[1].State);
             Assert.Equal(2, bond.History[1].Sequence);
             Assert.Equal("turned away", bond.History[1].Reason);
+        }
+
+        [Fact]
+        public void Commitment_ZeroIsUnknown()
+        {
+            Assert.Equal(Commitment.Unknown, default(Commitment));
         }
 
         [Fact]
@@ -50,11 +46,15 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.False(bond.IsCondilectio("the neighbor", "wife"));
             Assert.False(new Bond().Commit("vowed").IsCondilectio("husband", "wife"));
         }
-
         [Fact]
-        public void Commitment_ZeroIsUnknown()
+        public void NewBond_IsUndecided_GateZero()
         {
-            Assert.Equal(Commitment.Unknown, default(Commitment));
+            Bond bond = new Bond();
+
+            Assert.Equal(Commitment.Unknown, bond.State);
+            Assert.False(bond.IsCommitted);
+            Assert.Equal(0, bond.Gate);
+            Assert.Empty(bond.History);
         }
     }
 }

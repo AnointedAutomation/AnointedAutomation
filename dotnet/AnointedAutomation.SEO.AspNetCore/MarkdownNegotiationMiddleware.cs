@@ -174,17 +174,6 @@ namespace AnointedAutomation.SEO.AspNetCore
             return Task.CompletedTask;
         }
 
-        private static bool IsNegotiable(string? contentType)
-        {
-            return IsHtml(contentType)
-                || (contentType != null && contentType.StartsWith("text/markdown", StringComparison.OrdinalIgnoreCase));
-        }
-
-        private static bool IsHtml(string? contentType)
-        {
-            return contentType != null && contentType.StartsWith("text/html", StringComparison.OrdinalIgnoreCase);
-        }
-
         private static void AppendVaryAccept(HttpResponse response)
         {
             string existing = response.Headers.Vary.ToString();
@@ -204,6 +193,17 @@ namespace AnointedAutomation.SEO.AspNetCore
             }
             response.Headers.Append("Vary", "Accept");
         }
+
+        private static bool IsHtml(string? contentType)
+        {
+            return contentType != null && contentType.StartsWith("text/html", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsNegotiable(string? contentType)
+        {
+            return IsHtml(contentType)
+                || (contentType != null && contentType.StartsWith("text/markdown", StringComparison.OrdinalIgnoreCase));
+        }
     }
 
     /// <summary>
@@ -213,9 +213,9 @@ namespace AnointedAutomation.SEO.AspNetCore
     /// </summary>
     internal sealed class CappedBufferStream : Stream
     {
-        private readonly Stream _inner;
         private readonly long _cap;
         private readonly MemoryStream _buffer = new MemoryStream();
+        private readonly Stream _inner;
 
         /// <summary>Creates the stream.</summary>
         /// <param name="inner">The real response body.</param>
@@ -225,9 +225,6 @@ namespace AnointedAutomation.SEO.AspNetCore
             _inner = inner;
             _cap = cap;
         }
-
-        /// <summary>True once the body went past the cap and switched to streaming through.</summary>
-        internal bool overflowed { get; private set; }
 
         /// <inheritdoc/>
         public override bool CanRead { get { return false; } }
@@ -248,29 +245,8 @@ namespace AnointedAutomation.SEO.AspNetCore
             set { throw new NotSupportedException(); }
         }
 
-        /// <summary>Copies the buffered bytes to a stream.</summary>
-        /// <param name="destination">Where the bytes go.</param>
-        /// <param name="cancellationToken">Cancellation.</param>
-        /// <returns>A task that completes when the bytes are written.</returns>
-        internal async Task CopyBufferedToAsync(Stream destination, CancellationToken cancellationToken)
-        {
-            if (_buffer.Length == 0)
-            {
-                return;
-            }
-            await destination.WriteAsync(_buffer.GetBuffer().AsMemory(0, (int)_buffer.Length), cancellationToken).ConfigureAwait(false);
-        }
-
-        /// <summary>Decodes the buffered bytes as UTF-8, honouring a byte order mark.</summary>
-        /// <returns>The buffered text.</returns>
-        internal string ReadBufferedText()
-        {
-            _buffer.Position = 0;
-            using (StreamReader reader = new StreamReader(_buffer, Encoding.UTF8, true, 1024, leaveOpen: true))
-            {
-                return reader.ReadToEnd();
-            }
-        }
+        /// <summary>True once the body went past the cap and switched to streaming through.</summary>
+        internal bool overflowed { get; private set; }
 
         /// <inheritdoc/>
         public override void Flush()
@@ -363,6 +339,30 @@ namespace AnointedAutomation.SEO.AspNetCore
                 _buffer.Dispose();
             }
             base.Dispose(disposing);
+        }
+
+        /// <summary>Copies the buffered bytes to a stream.</summary>
+        /// <param name="destination">Where the bytes go.</param>
+        /// <param name="cancellationToken">Cancellation.</param>
+        /// <returns>A task that completes when the bytes are written.</returns>
+        internal async Task CopyBufferedToAsync(Stream destination, CancellationToken cancellationToken)
+        {
+            if (_buffer.Length == 0)
+            {
+                return;
+            }
+            await destination.WriteAsync(_buffer.GetBuffer().AsMemory(0, (int)_buffer.Length), cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <summary>Decodes the buffered bytes as UTF-8, honouring a byte order mark.</summary>
+        /// <returns>The buffered text.</returns>
+        internal string ReadBufferedText()
+        {
+            _buffer.Position = 0;
+            using (StreamReader reader = new StreamReader(_buffer, Encoding.UTF8, true, 1024, leaveOpen: true))
+            {
+                return reader.ReadToEnd();
+            }
         }
     }
 }

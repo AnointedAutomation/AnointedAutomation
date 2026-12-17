@@ -27,22 +27,6 @@ namespace AnointedAutomation.DataMapper.Tests
         }
 
         /// <summary>
-        /// Create_ParentChildTargets_Throws: proves parent/child target paths throw.
-        /// </summary>
-        [Fact]
-        public void Create_ParentChildTargets_Throws()
-        {
-            FieldMapping[] mappings =
-            {
-                FieldMapping.Create("source1", "parent"),
-                FieldMapping.Create("source2", "parent.child")
-            };
-
-            DataMapDefinitionException exception = Assert.Throws<DataMapDefinitionException>(() => DataMap.Create(mappings));
-            Assert.Contains("is a parent of", exception.Problems[0]);
-        }
-
-        /// <summary>
         /// Create_InvalidPathSyntax_Throws: proves invalid array bracket syntax throws.
         /// </summary>
         [Fact]
@@ -71,6 +55,22 @@ namespace AnointedAutomation.DataMapper.Tests
 
             DataMapDefinitionException exception = Assert.Throws<DataMapDefinitionException>(() => DataMap.Create(mappings));
             Assert.Contains("mismatched array segment counts", exception.Problems[0]);
+        }
+
+        /// <summary>
+        /// Create_ParentChildTargets_Throws: proves parent/child target paths throw.
+        /// </summary>
+        [Fact]
+        public void Create_ParentChildTargets_Throws()
+        {
+            FieldMapping[] mappings =
+            {
+                FieldMapping.Create("source1", "parent"),
+                FieldMapping.Create("source2", "parent.child")
+            };
+
+            DataMapDefinitionException exception = Assert.Throws<DataMapDefinitionException>(() => DataMap.Create(mappings));
+            Assert.Contains("is a parent of", exception.Problems[0]);
         }
     }
 }

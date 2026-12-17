@@ -22,6 +22,25 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             + "\"explanation\":\"Taking an unborn life sheds innocent blood, which God's love forbids.\","
             + "\"scripture\":[\"Jeremiah 1:5\"],\"sinIds\":[\"Abortion\"],\"assertions\":[]}";
 
+        public static Query AbortionViolatesLove()
+        {
+            return new Query(
+                new Assertion(ConceptRef.Of(SinId.Abortion), RelationKind.Violates, new ConceptRef(CanonFacts.AttributeKind, "Love")),
+                new List<Circumstance>());
+        }
+
+        /// <summary>
+        /// A recorded Chat Completions error body.
+        /// </summary>
+        public static HttpResponseMessage Error(int status, string type, string message)
+        {
+            string body = JsonSerializer.Serialize(new
+            {
+                error = new { message, type, param = (string?)null, code = (string?)null },
+            });
+            return Json((HttpStatusCode)status, body);
+        }
+
         public static OpenAILanguageModelOptions Options()
         {
             return new OpenAILanguageModelOptions
@@ -35,21 +54,6 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             };
         }
 
-        public static Query AbortionViolatesLove()
-        {
-            return new Query(
-                new Assertion(ConceptRef.Of(SinId.Abortion), RelationKind.Violates, new ConceptRef(CanonFacts.AttributeKind, "Love")),
-                new List<Circumstance>());
-        }
-
-        /// <summary>
-        /// A recorded Chat Completions success body whose single message carries <paramref name="text"/>.
-        /// </summary>
-        public static HttpResponseMessage Success(string text)
-        {
-            return Completion(text, null);
-        }
-
         /// <summary>
         /// A recorded Chat Completions success body that refused: no content, only the refusal text.
         /// </summary>
@@ -59,15 +63,11 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
         }
 
         /// <summary>
-        /// A recorded Chat Completions error body.
+        /// A recorded Chat Completions success body whose single message carries <paramref name="text"/>.
         /// </summary>
-        public static HttpResponseMessage Error(int status, string type, string message)
+        public static HttpResponseMessage Success(string text)
         {
-            string body = JsonSerializer.Serialize(new
-            {
-                error = new { message, type, param = (string?)null, code = (string?)null },
-            });
-            return Json((HttpStatusCode)status, body);
+            return Completion(text, null);
         }
 
         private static HttpResponseMessage Completion(string? text, string? refusal)

@@ -13,6 +13,34 @@ namespace AnointedAutomation.Reconciliation.Tests
     /// </summary>
     public sealed class ReconciliationOptionsTests
     {
+
+        /// <summary>
+        /// The key field list is copied at construction, so a later change by the caller leaves the options exactly
+        /// as they were built.
+        /// </summary>
+        [Fact]
+        public void Ctor_CopiesKeyFields()
+        {
+            List<string> fields = new List<string> { "invoice" };
+            ReconciliationOptions options = new ReconciliationOptions(fields, 0.01m);
+
+            fields.Add("line");
+            fields[0] = "other";
+
+            Assert.Single(options.KeyFields);
+            Assert.Equal("invoice", options.KeyFields[0]);
+        }
+
+        /// <summary>
+        /// The same key field listed twice is refused, because the bucket key would carry the value twice for no
+        /// reason.
+        /// </summary>
+        [Fact]
+        public void Ctor_DuplicateKeyField_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => new ReconciliationOptions(new string[] { "invoice", "invoice" }, 0.01m));
+        }
         /// <summary>
         /// No key field at all is refused, because records could never be bucketed.
         /// </summary>
@@ -20,6 +48,25 @@ namespace AnointedAutomation.Reconciliation.Tests
         public void Ctor_EmptyKeyFields_Throws()
         {
             Assert.Throws<ArgumentException>(() => new ReconciliationOptions(new string[] { }, 0.01m));
+        }
+
+        /// <summary>
+        /// A negative tolerance is refused, because it is an absolute distance that can never be reached.
+        /// </summary>
+        [Fact]
+        public void Ctor_NegativeTolerance_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new ReconciliationOptions(new string[] { "invoice" }, -0.01m));
+        }
+
+        /// <summary>
+        /// A null or empty key field name is refused, because no record could ever carry a value for it.
+        /// </summary>
+        [Fact]
+        public void Ctor_NullKeyFieldName_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new ReconciliationOptions(new string[] { null! }, 0.01m));
+            Assert.Throws<ArgumentException>(() => new ReconciliationOptions(new string[] { string.Empty }, 0.01m));
         }
 
         /// <summary>
@@ -35,36 +82,6 @@ namespace AnointedAutomation.Reconciliation.Tests
         }
 
         /// <summary>
-        /// A negative tolerance is refused, because it is an absolute distance that can never be reached.
-        /// </summary>
-        [Fact]
-        public void Ctor_NegativeTolerance_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => new ReconciliationOptions(new string[] { "invoice" }, -0.01m));
-        }
-
-        /// <summary>
-        /// The same key field listed twice is refused, because the bucket key would carry the value twice for no
-        /// reason.
-        /// </summary>
-        [Fact]
-        public void Ctor_DuplicateKeyField_Throws()
-        {
-            Assert.Throws<ArgumentException>(
-                () => new ReconciliationOptions(new string[] { "invoice", "invoice" }, 0.01m));
-        }
-
-        /// <summary>
-        /// A null or empty key field name is refused, because no record could ever carry a value for it.
-        /// </summary>
-        [Fact]
-        public void Ctor_NullKeyFieldName_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => new ReconciliationOptions(new string[] { null! }, 0.01m));
-            Assert.Throws<ArgumentException>(() => new ReconciliationOptions(new string[] { string.Empty }, 0.01m));
-        }
-
-        /// <summary>
         /// A tolerance of zero is valid: only equal amounts pair.
         /// </summary>
         [Fact]
@@ -73,23 +90,6 @@ namespace AnointedAutomation.Reconciliation.Tests
             ReconciliationOptions options = new ReconciliationOptions(new string[] { "invoice" }, 0m);
 
             Assert.Equal(0m, options.Tolerance);
-            Assert.Single(options.KeyFields);
-            Assert.Equal("invoice", options.KeyFields[0]);
-        }
-
-        /// <summary>
-        /// The key field list is copied at construction, so a later change by the caller leaves the options exactly
-        /// as they were built.
-        /// </summary>
-        [Fact]
-        public void Ctor_CopiesKeyFields()
-        {
-            List<string> fields = new List<string> { "invoice" };
-            ReconciliationOptions options = new ReconciliationOptions(fields, 0.01m);
-
-            fields.Add("line");
-            fields[0] = "other";
-
             Assert.Single(options.KeyFields);
             Assert.Equal("invoice", options.KeyFields[0]);
         }

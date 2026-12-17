@@ -22,6 +22,30 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
             + "\"explanation\":\"Taking an unborn life sheds innocent blood, which God's love forbids.\","
             + "\"scripture\":[\"Jeremiah 1:5\"],\"sinIds\":[\"Abortion\"],\"assertions\":[]}";
 
+        public static Query AbortionViolatesLove()
+        {
+            return new Query(
+                new Assertion(ConceptRef.Of(SinId.Abortion), RelationKind.Violates, new ConceptRef(CanonFacts.AttributeKind, "Love")),
+                new List<Circumstance>());
+        }
+
+        /// <summary>
+        /// A recorded safety-blocked reply that carries no candidate and therefore no text.
+        /// </summary>
+        public static HttpResponseMessage Blocked()
+        {
+            return Json(HttpStatusCode.OK, "{\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}");
+        }
+
+        /// <summary>
+        /// A recorded Google API error body.
+        /// </summary>
+        public static HttpResponseMessage Error(int status, string statusName, string message)
+        {
+            string body = JsonSerializer.Serialize(new { error = new { code = status, message, status = statusName } });
+            return Json((HttpStatusCode)status, body);
+        }
+
         public static GeminiLanguageModelOptions Options()
         {
             return new GeminiLanguageModelOptions
@@ -33,13 +57,6 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
                 MaxAttempts = 3,
                 RetryBaseDelayMilliseconds = 1,
             };
-        }
-
-        public static Query AbortionViolatesLove()
-        {
-            return new Query(
-                new Assertion(ConceptRef.Of(SinId.Abortion), RelationKind.Violates, new ConceptRef(CanonFacts.AttributeKind, "Love")),
-                new List<Circumstance>());
         }
 
         /// <summary>
@@ -63,23 +80,6 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
                 responseId = "r1",
             });
             return Json(HttpStatusCode.OK, body);
-        }
-
-        /// <summary>
-        /// A recorded Google API error body.
-        /// </summary>
-        public static HttpResponseMessage Error(int status, string statusName, string message)
-        {
-            string body = JsonSerializer.Serialize(new { error = new { code = status, message, status = statusName } });
-            return Json((HttpStatusCode)status, body);
-        }
-
-        /// <summary>
-        /// A recorded safety-blocked reply that carries no candidate and therefore no text.
-        /// </summary>
-        public static HttpResponseMessage Blocked()
-        {
-            return Json(HttpStatusCode.OK, "{\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}");
         }
 
         private static HttpResponseMessage Json(HttpStatusCode status, string body)

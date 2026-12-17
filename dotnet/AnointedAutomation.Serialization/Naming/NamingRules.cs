@@ -30,6 +30,42 @@ namespace AnointedAutomation.Serialization.Naming
     /// </summary>
     public static class NamingRules
     {
+
+        /// <summary>
+        /// True when the hybrid rule wants camelCase: the declaring type is a struct, or the member type
+        /// (nullable unwrapped) is a value type (enums included).
+        /// </summary>
+        public static bool IsCamelMember(Type declaringType, Type memberType)
+        {
+            if (declaringType == null)
+            {
+                throw new ArgumentNullException(nameof(declaringType));
+            }
+
+            if (memberType == null)
+            {
+                throw new ArgumentNullException(nameof(memberType));
+            }
+
+            // Only Nullable<T> has a separate underlying type; any other type is its own underlying type, so nothing
+            // is missing here.
+            Type? nullableUnderlying = Nullable.GetUnderlyingType(memberType);
+            Type underlying = memberType;
+            if (nullableUnderlying != null)
+            {
+                underlying = nullableUnderlying;
+            }
+            return declaringType.IsValueType || underlying.IsValueType;
+        }
+
+        /// <summary>
+        /// True when <paramref name="elementName"/> is just a casing variant of <paramref name="memberName"/> (identical,
+        /// first-char camel, or first-char Pascal). Conventions only re-case such names and leave deliberate renames alone.
+        /// </summary>
+        public static bool IsPureCasingVariant(string? elementName, string? memberName) =>
+            string.Equals(elementName, memberName, StringComparison.Ordinal)
+            || string.Equals(elementName, ToCamel(memberName), StringComparison.Ordinal)
+            || string.Equals(elementName, ToPascal(memberName), StringComparison.Ordinal);
         /// <summary>Lower-cases the first character only. Null/empty or already-lower first char returns the input unchanged.</summary>
         [return: NotNullIfNotNull(nameof(name))]
         public static string? ToCamel(string? name) =>
@@ -39,6 +75,21 @@ namespace AnointedAutomation.Serialization.Naming
         [return: NotNullIfNotNull(nameof(name))]
         public static string? ToCamelJson(string? name) =>
             string.IsNullOrEmpty(name) ? name : JsonNamingPolicy.CamelCase.ConvertName(name);
+
+        /// <summary>
+        /// THE hybrid rule as one call: returns <paramref name="memberName"/> camelCased (in <paramref name="camelStyle"/>)
+        /// when <see cref="IsCamelMember"/> is true, otherwise PascalCased.
+        /// </summary>
+        [return: NotNullIfNotNull(nameof(memberName))]
+        public static string? ToHybrid(string? memberName, Type declaringType, Type memberType, CamelStyle camelStyle)
+        {
+            if (IsCamelMember(declaringType, memberType))
+            {
+                return camelStyle == CamelStyle.SystemTextJson ? ToCamelJson(memberName) : ToCamel(memberName);
+            }
+
+            return ToPascal(memberName);
+        }
 
         /// <summary>Upper-cases the first character only. Null/empty or already-upper first char returns the input unchanged.</summary>
         [return: NotNullIfNotNull(nameof(name))]
@@ -96,56 +147,5 @@ namespace AnointedAutomation.Serialization.Naming
 
             return sb.ToString();
         }
-
-        /// <summary>
-        /// True when the hybrid rule wants camelCase: the declaring type is a struct, or the member type
-        /// (nullable unwrapped) is a value type (enums included).
-        /// </summary>
-        public static bool IsCamelMember(Type declaringType, Type memberType)
-        {
-            if (declaringType == null)
-            {
-                throw new ArgumentNullException(nameof(declaringType));
-            }
-
-            if (memberType == null)
-            {
-                throw new ArgumentNullException(nameof(memberType));
-            }
-
-            // Only Nullable<T> has a separate underlying type; any other type is its own underlying type, so nothing
-            // is missing here.
-            Type? nullableUnderlying = Nullable.GetUnderlyingType(memberType);
-            Type underlying = memberType;
-            if (nullableUnderlying != null)
-            {
-                underlying = nullableUnderlying;
-            }
-            return declaringType.IsValueType || underlying.IsValueType;
-        }
-
-        /// <summary>
-        /// THE hybrid rule as one call: returns <paramref name="memberName"/> camelCased (in <paramref name="camelStyle"/>)
-        /// when <see cref="IsCamelMember"/> is true, otherwise PascalCased.
-        /// </summary>
-        [return: NotNullIfNotNull(nameof(memberName))]
-        public static string? ToHybrid(string? memberName, Type declaringType, Type memberType, CamelStyle camelStyle)
-        {
-            if (IsCamelMember(declaringType, memberType))
-            {
-                return camelStyle == CamelStyle.SystemTextJson ? ToCamelJson(memberName) : ToCamel(memberName);
-            }
-
-            return ToPascal(memberName);
-        }
-
-        /// <summary>
-        /// True when <paramref name="elementName"/> is just a casing variant of <paramref name="memberName"/> (identical,
-        /// first-char camel, or first-char Pascal). Conventions only re-case such names and leave deliberate renames alone.
-        /// </summary>
-        public static bool IsPureCasingVariant(string? elementName, string? memberName) =>
-            string.Equals(elementName, memberName, StringComparison.Ordinal)
-            || string.Equals(elementName, ToCamel(memberName), StringComparison.Ordinal)
-            || string.Equals(elementName, ToPascal(memberName), StringComparison.Ordinal);
     }
 }

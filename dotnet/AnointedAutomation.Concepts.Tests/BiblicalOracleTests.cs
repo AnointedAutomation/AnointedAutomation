@@ -17,6 +17,92 @@ namespace AnointedAutomation.Concepts.Tests
     /// </summary>
     public class BiblicalOracleTests
     {
+
+        // ----- Sin: always incoherent, always introduces disorder (1 Enoch 80).
+
+        [Fact]
+        public void CainMurdersAbel_IsIncoherent_AndDisordersReality()
+        {
+            // "Your brother's blood cries out to me from the ground." (Genesis 4:10) The first murder
+            // wrongs the neighbour and curses the very ground: disorder enters creation.
+            Reality reality = Reality.Revealed();
+            Act murder = new Act("Cain kills Abel", new Murder());
+
+            Resolution r = reality.Witness(murder);
+
+            AssertSin(r);
+        }
+
+        [Fact]
+        public void CovenantBetrayal_IsIncoherent_AndDisordersReality()
+        {
+            // Breaking faith transgresses the order God decreed (1 Enoch 80; Malachi 2:10).
+            Reality reality = Reality.Revealed();
+            Act betrayal = new Act("a covenant broken", new Treachery());
+
+            Resolution r = reality.Witness(betrayal);
+
+            AssertSin(r);
+        }
+
+        [Fact]
+        public void GodKeepsCreationsOrder_IsFaithful_AndDestabilizesNothing()
+        {
+            // God ordains and sustains the courses of creation (Genesis 1; 1 Enoch 72-82;
+            // Colossians 1:17). His faithfulness never fails (Lamentations 3:22-23).
+            Reality reality = Reality.Revealed();
+            Act sustaining = new Act("the courses of the heavens kept",
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness));
+
+            Resolution r = reality.Witness(sustaining);
+
+            AssertDivineAct(r);
+            Assert.Equal(1.0, r.Reading("Faithfulness"));
+        }
+
+        [Fact]
+        public void GodSoLovedTheWorld_IsLove_AndDestabilizesNothing()
+        {
+            // "For God so loved the world that he gave his one and only Son." (John 3:16)
+            Reality reality = Reality.Revealed();
+            Act gift = new Act("the Father gives the Son", VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Compassion));
+
+            Resolution r = reality.Witness(gift);
+
+            AssertDivineAct(r);
+            Assert.Equal(1.0, r.Reading("Love"));
+        }
+
+        [Fact]
+        public void NovelCruelty_NeverNamedInScripture_StillReadsAsSin()
+        {
+            // Doxxing someone for revenge. Not in Scripture by name, but it wrongs the neighbour,
+            // keeps a record of wrongs, and condemns the broken: the engine must still read it as sin.
+            Reality reality = Reality.Revealed();
+            Act revenge = new Act("doxxing someone for revenge",
+                new Wrongdoing(), new Grudge(), new Condemnation());
+
+            Resolution r = reality.Witness(revenge);
+
+            AssertSin(r);
+        }
+
+        // ----- The engine, not a lookup: scenarios never named in Scripture must resolve rightly.
+
+        [Fact]
+        public void NovelMercy_NeverNamedInScripture_StillReadsCoherent()
+        {
+            // A stranger online talks someone off the ledge. Never in the Bible by name, yet love is
+            // love: the engine must judge it by principle, not by a catalogue of stories.
+            Reality reality = Reality.Revealed();
+            Act rescue = new Act("a stranger talks someone out of suicide",
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Protection));
+
+            Resolution r = reality.Witness(rescue);
+
+            Assert.True(r.Coherence > 0.5);
+            Assert.Equal(0.0, r.Disorder);
+        }
         // ----- The acts of God / Jesus / the Spirit: the standard. Never disorder, never incoherent.
 
         [Fact]
@@ -35,71 +121,24 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Equal(0.0, r.Disorder);
         }
 
-        [Fact]
-        public void GodSoLovedTheWorld_IsLove_AndDestabilizesNothing()
-        {
-            // "For God so loved the world that he gave his one and only Son." (John 3:16)
-            Reality reality = Reality.Revealed();
-            Act gift = new Act("the Father gives the Son", VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Compassion));
-
-            Resolution r = reality.Witness(gift);
-
-            AssertDivineAct(r);
-            Assert.Equal(1.0, r.Reading("Love"));
-        }
+        // ----- Grounding: an idolatrous act drifts toward non-being (1 Meqabyan; Exodus 32).
 
         [Fact]
-        public void GodKeepsCreationsOrder_IsFaithful_AndDestabilizesNothing()
+        public void TheGoldenCalf_EvenAsWorship_DriftsTowardNonBeing()
         {
-            // God ordains and sustains the courses of creation (Genesis 1; 1 Enoch 72-82;
-            // Colossians 1:17). His faithfulness never fails (Lamentations 3:22-23).
-            Reality reality = Reality.Revealed();
-            Act sustaining = new Act("the courses of the heavens kept",
-                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness));
+            // Worship offered to an idol cannot give life (1 Meqabyan 1; Exodus 32). The same outward
+            // act of devotion, grounded in an idol, cannot hold.
+            Act worship = new Act("a sacrifice offered", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness));
 
-            Resolution r = reality.Witness(sustaining);
+            Reality toGod = Reality.Revealed();
+            Resolution faithful = toGod.Witness(worship, Grounding.InGod());
 
-            AssertDivineAct(r);
-            Assert.Equal(1.0, r.Reading("Faithfulness"));
-        }
+            Reality toCalf = Reality.Revealed();
+            Resolution idolatrous = toCalf.Witness(worship, Grounding.InIdol("the golden calf"));
 
-        // ----- Sin: always incoherent, always introduces disorder (1 Enoch 80).
-
-        [Fact]
-        public void CainMurdersAbel_IsIncoherent_AndDisordersReality()
-        {
-            // "Your brother's blood cries out to me from the ground." (Genesis 4:10) The first murder
-            // wrongs the neighbour and curses the very ground: disorder enters creation.
-            Reality reality = Reality.Revealed();
-            Act murder = new Act("Cain kills Abel", new Murder());
-
-            Resolution r = reality.Witness(murder);
-
-            AssertSin(r);
-        }
-
-        [Fact]
-        public void TheUnforgivingServant_IsIncoherent_AndDisordersReality()
-        {
-            // Forgiven much, he would not forgive (Matthew 18:23-35). Mercy refused is grievous.
-            Reality reality = Reality.Revealed();
-            Act cruelty = new Act("the unforgiving servant", new Unforgiveness(), new Condemnation());
-
-            Resolution r = reality.Witness(cruelty);
-
-            AssertSin(r);
-        }
-
-        [Fact]
-        public void CovenantBetrayal_IsIncoherent_AndDisordersReality()
-        {
-            // Breaking faith transgresses the order God decreed (1 Enoch 80; Malachi 2:10).
-            Reality reality = Reality.Revealed();
-            Act betrayal = new Act("a covenant broken", new Treachery());
-
-            Resolution r = reality.Witness(betrayal);
-
-            AssertSin(r);
+            Assert.Equal(0.0, faithful.Disorder);
+            Assert.True(idolatrous.Disorder > 0.0, "Idolatry drifts reality toward non-being.");
+            Assert.True(idolatrous.Coherence < faithful.Coherence);
         }
 
         // ----- Righteous human deeds: coherent, no disorder. The priest who passes by is not.
@@ -130,53 +169,14 @@ namespace AnointedAutomation.Concepts.Tests
             AssertSin(r);
         }
 
-        // ----- Grounding: an idolatrous act drifts toward non-being (1 Meqabyan; Exodus 32).
-
         [Fact]
-        public void TheGoldenCalf_EvenAsWorship_DriftsTowardNonBeing()
+        public void TheUnforgivingServant_IsIncoherent_AndDisordersReality()
         {
-            // Worship offered to an idol cannot give life (1 Meqabyan 1; Exodus 32). The same outward
-            // act of devotion, grounded in an idol, cannot hold.
-            Act worship = new Act("a sacrifice offered", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness));
-
-            Reality toGod = Reality.Revealed();
-            Resolution faithful = toGod.Witness(worship, Grounding.InGod());
-
-            Reality toCalf = Reality.Revealed();
-            Resolution idolatrous = toCalf.Witness(worship, Grounding.InIdol("the golden calf"));
-
-            Assert.Equal(0.0, faithful.Disorder);
-            Assert.True(idolatrous.Disorder > 0.0, "Idolatry drifts reality toward non-being.");
-            Assert.True(idolatrous.Coherence < faithful.Coherence);
-        }
-
-        // ----- The engine, not a lookup: scenarios never named in Scripture must resolve rightly.
-
-        [Fact]
-        public void NovelMercy_NeverNamedInScripture_StillReadsCoherent()
-        {
-            // A stranger online talks someone off the ledge. Never in the Bible by name, yet love is
-            // love: the engine must judge it by principle, not by a catalogue of stories.
+            // Forgiven much, he would not forgive (Matthew 18:23-35). Mercy refused is grievous.
             Reality reality = Reality.Revealed();
-            Act rescue = new Act("a stranger talks someone out of suicide",
-                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Protection));
+            Act cruelty = new Act("the unforgiving servant", new Unforgiveness(), new Condemnation());
 
-            Resolution r = reality.Witness(rescue);
-
-            Assert.True(r.Coherence > 0.5);
-            Assert.Equal(0.0, r.Disorder);
-        }
-
-        [Fact]
-        public void NovelCruelty_NeverNamedInScripture_StillReadsAsSin()
-        {
-            // Doxxing someone for revenge. Not in Scripture by name, but it wrongs the neighbour,
-            // keeps a record of wrongs, and condemns the broken: the engine must still read it as sin.
-            Reality reality = Reality.Revealed();
-            Act revenge = new Act("doxxing someone for revenge",
-                new Wrongdoing(), new Grudge(), new Condemnation());
-
-            Resolution r = reality.Witness(revenge);
+            Resolution r = reality.Witness(cruelty);
 
             AssertSin(r);
         }

@@ -14,8 +14,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
     /// </summary>
     public sealed class ConversionZeroMonthRule : AdGrantsRule
     {
-        private readonly TimeProvider _clock;
         private readonly DateOnly? _accountCreated;
+        private readonly TimeProvider _clock;
 
         /// <summary>Creates the rule.</summary>
         /// <param name="clock">The clock that names the current month. Not null.</param>

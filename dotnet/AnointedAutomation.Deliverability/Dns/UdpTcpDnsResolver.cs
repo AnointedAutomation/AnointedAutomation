@@ -22,27 +22,17 @@ namespace AnointedAutomation.Deliverability.Dns
     /// </summary>
     public sealed class UdpTcpDnsResolver : IDnsResolver
     {
-        private const int MaxUdpResponseSize = 4096;
         private const int MaxTcpResponseSize = 65535;
-
-        /// <summary>
-        /// How many resolvers this process has constructed. The parity fixture tests (#846) read it before and after
-        /// their run to prove no fixture built a real resolver, so every DNS read there goes through
-        /// <c>FakeDnsResolver</c>.
-        /// </summary>
-        internal static int InstanceCount
-        {
-            get { return Volatile.Read(ref _instanceCount); }
-        }
+        private const int MaxUdpResponseSize = 4096;
 
         private static int _instanceCount;
-        private readonly DnsResolverOptions _options;
-        private readonly IDnsTransport _transport;
-        private readonly Func<ushort> _idSource;
-        private readonly SemaphoreSlim _gate;
         private readonly ConcurrentDictionary<string, Lazy<Task<DnsResult>>> _cache;
         private readonly object _errorLock = new object();
+        private readonly SemaphoreSlim _gate;
+        private readonly Func<ushort> _idSource;
         private readonly List<string> _lastErrors = new List<string>();
+        private readonly DnsResolverOptions _options;
+        private readonly IDnsTransport _transport;
 
         /// <summary>Creates the resolver with the real transport and a random query id.</summary>
         /// <param name="options">The name servers, timeout, retries and concurrency. Not null.</param>
@@ -95,14 +85,24 @@ namespace AnointedAutomation.Deliverability.Dns
             }
         }
 
-        /// <summary>Reads the TXT records at a name.</summary>
+        /// <summary>
+        /// How many resolvers this process has constructed. The parity fixture tests (#846) read it before and after
+        /// their run to prove no fixture built a real resolver, so every DNS read there goes through
+        /// <c>FakeDnsResolver</c>.
+        /// </summary>
+        internal static int InstanceCount
+        {
+            get { return Volatile.Read(ref _instanceCount); }
+        }
+
+        /// <summary>Reads the AAAA records at a name.</summary>
         /// <param name="name">The absolute DNS name.</param>
         /// <param name="ct">Cancels the query.</param>
-        /// <returns>One record per TXT record, its character-strings joined.</returns>
+        /// <returns>One record per IPv6 address.</returns>
         /// <exception cref="ArgumentException">The name is empty.</exception>
-        public Task<DnsResult> QueryTxtAsync(string name, CancellationToken ct = default)
+        public Task<DnsResult> QueryAaaaAsync(string name, CancellationToken ct = default)
         {
-            return QueryAsync(name, DnsMessage.TypeTxt, ct);
+            return QueryAsync(name, DnsMessage.TypeAaaa, ct);
         }
 
         /// <summary>Reads the A records at a name.</summary>
@@ -115,14 +115,14 @@ namespace AnointedAutomation.Deliverability.Dns
             return QueryAsync(name, DnsMessage.TypeA, ct);
         }
 
-        /// <summary>Reads the AAAA records at a name.</summary>
+        /// <summary>Reads the CNAME record at a name.</summary>
         /// <param name="name">The absolute DNS name.</param>
         /// <param name="ct">Cancels the query.</param>
-        /// <returns>One record per IPv6 address.</returns>
+        /// <returns>The target name when the name is an alias.</returns>
         /// <exception cref="ArgumentException">The name is empty.</exception>
-        public Task<DnsResult> QueryAaaaAsync(string name, CancellationToken ct = default)
+        public Task<DnsResult> QueryCnameAsync(string name, CancellationToken ct = default)
         {
-            return QueryAsync(name, DnsMessage.TypeAaaa, ct);
+            return QueryAsync(name, DnsMessage.TypeCname, ct);
         }
 
         /// <summary>Reads the MX records at a name.</summary>
@@ -151,14 +151,14 @@ namespace AnointedAutomation.Deliverability.Dns
             return QueryAsync(ReverseName(address), DnsMessage.TypePtr, ct);
         }
 
-        /// <summary>Reads the CNAME record at a name.</summary>
+        /// <summary>Reads the TXT records at a name.</summary>
         /// <param name="name">The absolute DNS name.</param>
         /// <param name="ct">Cancels the query.</param>
-        /// <returns>The target name when the name is an alias.</returns>
+        /// <returns>One record per TXT record, its character-strings joined.</returns>
         /// <exception cref="ArgumentException">The name is empty.</exception>
-        public Task<DnsResult> QueryCnameAsync(string name, CancellationToken ct = default)
+        public Task<DnsResult> QueryTxtAsync(string name, CancellationToken ct = default)
         {
-            return QueryAsync(name, DnsMessage.TypeCname, ct);
+            return QueryAsync(name, DnsMessage.TypeTxt, ct);
         }
 
         /// <summary>The reverse lookup name of an address: reversed octets or nibbles under the ARPA domain.</summary>
@@ -186,38 +186,15 @@ namespace AnointedAutomation.Deliverability.Dns
             return builder.ToString();
         }
 
-        private static ushort NextId()
+        private static int CompareMx(string left, string right)
         {
-            return (ushort)RandomNumberGenerator.GetInt32(0, 65536);
-        }
-
-        /// <summary>
-        /// Answers one query from the per-run cache, or asks the name servers. The cached task is created once and runs
-        /// on the resolver's own lifetime, so two concurrent callers share one network query while each caller's token
-        /// cancels only its own wait; a caller that gives up never leaves a canceled answer behind for the next one.
-        /// </summary>
-        private Task<DnsResult> QueryAsync(string name, ushort qtype, CancellationToken ct)
-        {
-            if (string.IsNullOrWhiteSpace(name))
+            int byPreference = Preference(left).CompareTo(Preference(right));
+            if (byPreference != 0)
             {
-                throw new ArgumentException("A DNS query needs a name.", nameof(name));
+                return byPreference;
             }
 
-            string normalized = name.Trim();
-            if (normalized.EndsWith(".", StringComparison.Ordinal))
-            {
-                normalized = normalized.Substring(0, normalized.Length - 1);
-            }
-
-            string key = qtype.ToString(CultureInfo.InvariantCulture) + "|" + normalized.ToLowerInvariant();
-            Lazy<Task<DnsResult>> entry = _cache.GetOrAdd(
-                key,
-                _ => new Lazy<Task<DnsResult>>(
-                    () => ExecuteAsync(normalized, qtype),
-                    LazyThreadSafetyMode.ExecutionAndPublication));
-
-            // The shared query ignores the caller's token on purpose; the wait below is what the token cancels.
-            return entry.Value.WaitAsync(ct);
+            return string.CompareOrdinal(left, right);
         }
 
         /// <summary>
@@ -257,6 +234,68 @@ namespace AnointedAutomation.Deliverability.Dns
             {
                 _gate.Release();
             }
+        }
+
+        private static ushort NextId()
+        {
+            return (ushort)RandomNumberGenerator.GetInt32(0, 65536);
+        }
+
+        /// <summary>Records why a response could not be read and reports the server as failed.</summary>
+        /// <param name="server">The server that answered.</param>
+        /// <param name="name">The name that was asked about.</param>
+        /// <param name="error">The parse failure.</param>
+        /// <returns>A <see cref="DnsStatus.ServerFail"/> answer.</returns>
+        private DnsResult ParseFailure(IPAddress server, string name, DnsParseException error)
+        {
+            RecordError(server, name, error);
+            return new DnsResult(DnsStatus.ServerFail, Array.Empty<string>());
+        }
+
+        private static int Preference(string record)
+        {
+            int space = record.IndexOf(' ');
+            if (space < 0)
+            {
+                return int.MaxValue;
+            }
+
+            int preference;
+            if (!int.TryParse(record.Substring(0, space), NumberStyles.Integer, CultureInfo.InvariantCulture, out preference))
+            {
+                return int.MaxValue;
+            }
+
+            return preference;
+        }
+
+        /// <summary>
+        /// Answers one query from the per-run cache, or asks the name servers. The cached task is created once and runs
+        /// on the resolver's own lifetime, so two concurrent callers share one network query while each caller's token
+        /// cancels only its own wait; a caller that gives up never leaves a canceled answer behind for the next one.
+        /// </summary>
+        private Task<DnsResult> QueryAsync(string name, ushort qtype, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                throw new ArgumentException("A DNS query needs a name.", nameof(name));
+            }
+
+            string normalized = name.Trim();
+            if (normalized.EndsWith(".", StringComparison.Ordinal))
+            {
+                normalized = normalized.Substring(0, normalized.Length - 1);
+            }
+
+            string key = qtype.ToString(CultureInfo.InvariantCulture) + "|" + normalized.ToLowerInvariant();
+            Lazy<Task<DnsResult>> entry = _cache.GetOrAdd(
+                key,
+                _ => new Lazy<Task<DnsResult>>(
+                    () => ExecuteAsync(normalized, qtype),
+                    LazyThreadSafetyMode.ExecutionAndPublication));
+
+            // The shared query ignores the caller's token on purpose; the wait below is what the token cancels.
+            return entry.Value.WaitAsync(ct);
         }
 
         private async Task<(DnsResult? Answer, bool TransportError)> QueryServerAsync(
@@ -331,6 +370,16 @@ namespace AnointedAutomation.Deliverability.Dns
             return new DnsResult(parsed.Status, parsed.Records);
         }
 
+        /// <summary>Records one transport failure for the caller, without the stack trace.</summary>
+        private void RecordError(IPAddress server, string name, Exception error)
+        {
+            string line = server + " " + name + ": " + error.GetType().Name + ": " + error.Message;
+            lock (_errorLock)
+            {
+                _lastErrors.Add(line);
+            }
+        }
+
         /// <summary>
         /// Sends one query over UDP or TCP and carries any transport failure back to the caller instead of swallowing
         /// it, so <see cref="LastErrors"/> names what stopped the call.
@@ -368,6 +417,14 @@ namespace AnointedAutomation.Deliverability.Dns
             }
         }
 
+        /// <summary>Orders MX records by preference, then host, so the same answer always reads the same way.</summary>
+        private static List<string> SortByPreference(IReadOnlyList<string> records)
+        {
+            List<string> sorted = new List<string>(records);
+            sorted.Sort(CompareMx);
+            return sorted;
+        }
+
         /// <summary>Names the transport for a log line.</summary>
         /// <param name="tcp">True for TCP, false for UDP.</param>
         /// <returns>TCP or UDP.</returns>
@@ -379,63 +436,6 @@ namespace AnointedAutomation.Deliverability.Dns
             }
 
             return "UDP";
-        }
-
-        /// <summary>Records why a response could not be read and reports the server as failed.</summary>
-        /// <param name="server">The server that answered.</param>
-        /// <param name="name">The name that was asked about.</param>
-        /// <param name="error">The parse failure.</param>
-        /// <returns>A <see cref="DnsStatus.ServerFail"/> answer.</returns>
-        private DnsResult ParseFailure(IPAddress server, string name, DnsParseException error)
-        {
-            RecordError(server, name, error);
-            return new DnsResult(DnsStatus.ServerFail, Array.Empty<string>());
-        }
-
-        /// <summary>Orders MX records by preference, then host, so the same answer always reads the same way.</summary>
-        private static List<string> SortByPreference(IReadOnlyList<string> records)
-        {
-            List<string> sorted = new List<string>(records);
-            sorted.Sort(CompareMx);
-            return sorted;
-        }
-
-        private static int CompareMx(string left, string right)
-        {
-            int byPreference = Preference(left).CompareTo(Preference(right));
-            if (byPreference != 0)
-            {
-                return byPreference;
-            }
-
-            return string.CompareOrdinal(left, right);
-        }
-
-        private static int Preference(string record)
-        {
-            int space = record.IndexOf(' ');
-            if (space < 0)
-            {
-                return int.MaxValue;
-            }
-
-            int preference;
-            if (!int.TryParse(record.Substring(0, space), NumberStyles.Integer, CultureInfo.InvariantCulture, out preference))
-            {
-                return int.MaxValue;
-            }
-
-            return preference;
-        }
-
-        /// <summary>Records one transport failure for the caller, without the stack trace.</summary>
-        private void RecordError(IPAddress server, string name, Exception error)
-        {
-            string line = server + " " + name + ": " + error.GetType().Name + ": " + error.Message;
-            lock (_errorLock)
-            {
-                _lastErrors.Add(line);
-            }
         }
     }
 }

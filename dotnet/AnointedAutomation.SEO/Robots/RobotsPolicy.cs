@@ -385,16 +385,6 @@ namespace AnointedAutomation.SEO.Robots
         private readonly RobotsPolicy _policy = new RobotsPolicy();
         private RobotsGroup? _current;
 
-        /// <summary>Starts a group for the given user agents; later Allow, Disallow and Crawl-delay calls join it.</summary>
-        /// <param name="userAgents">The user agent tokens. At least one.</param>
-        /// <returns>This builder, so calls chain.</returns>
-        /// <exception cref="ArgumentException">No user agent is given, or one is null or whitespace.</exception>
-        public RobotsPolicyBuilder StartGroup(params string[] userAgents)
-        {
-            _current = _policy.AddGroup(userAgents);
-            return this;
-        }
-
         /// <summary>Adds an Allow rule to the current group.</summary>
         /// <param name="path">The path to allow.</param>
         /// <returns>This builder, so calls chain.</returns>
@@ -405,33 +395,52 @@ namespace AnointedAutomation.SEO.Robots
             return this;
         }
 
-        /// <summary>Adds a Disallow rule to the current group.</summary>
-        /// <param name="path">The path to disallow, or <c>/</c> for everything.</param>
+        /// <summary>Allows every crawler (a <c>User-agent: *</c> group with <c>Allow: /</c>).</summary>
         /// <returns>This builder, so calls chain.</returns>
-        /// <exception cref="InvalidOperationException">No group has been started.</exception>
-        public RobotsPolicyBuilder Disallow(string path)
+        public RobotsPolicyBuilder AllowEverything()
         {
-            Current().Disallow(path);
+            return StartGroup("*").Allow("/");
+        }
+
+        /// <summary>
+        /// Opt-in, not the default: allows the AI crawlers that answer queries and cite pages, one <c>Allow: /</c> group
+        /// per <see cref="CrawlerBots.Search"/> entry (OAI-SearchBot, Claude-SearchBot, PerplexityBot). The default
+        /// policy, <see cref="SearchEnginesOnly"/>, blocks them.
+        /// </summary>
+        /// <returns>This builder, so calls chain.</returns>
+        public RobotsPolicyBuilder AllowSearchAndCitationBots()
+        {
+            IReadOnlyList<CrawlerBot> searchBots = CrawlerBots.Search;
+            for (int i = 0; i < searchBots.Count; i++)
+            {
+                StartGroup(searchBots[i].Name).Allow("/");
+            }
+            _policy.WithSearchSignal(ContentSignalValue.Yes);
             return this;
         }
 
-        /// <summary>Sets the Crawl-delay of the current group.</summary>
-        /// <param name="seconds">Seconds between requests. Zero or more.</param>
+        /// <summary>
+        /// Opt-in: blocks training crawlers only, one <c>Disallow: /</c> group per <see cref="CrawlerBots.Training"/>
+        /// entry (GPTBot, ClaudeBot, Google-Extended and the rest) and an <c>ai-train=no</c> Content Signal. The default
+        /// policy, <see cref="SearchEnginesOnly"/>, blocks every AI crawler instead.
+        /// </summary>
         /// <returns>This builder, so calls chain.</returns>
-        /// <exception cref="InvalidOperationException">No group has been started.</exception>
-        public RobotsPolicyBuilder CrawlDelay(double seconds)
+        public RobotsPolicyBuilder BlockTrainingBots()
         {
-            Current().WithCrawlDelay(seconds);
+            IReadOnlyList<CrawlerBot> training = CrawlerBots.Training;
+            for (int i = 0; i < training.Count; i++)
+            {
+                StartGroup(training[i].Name).Disallow("/");
+            }
+            _policy.WithAiTrainSignal(ContentSignalValue.No);
             return this;
         }
 
-        /// <summary>Adds a Sitemap line.</summary>
-        /// <param name="url">The sitemap URL.</param>
-        /// <returns>This builder, so calls chain.</returns>
-        public RobotsPolicyBuilder Sitemap(string url)
+        /// <summary>The policy built so far.</summary>
+        /// <returns>The policy, ready to render with <see cref="RobotsPolicy.ToText"/>.</returns>
+        public RobotsPolicy Build()
         {
-            _policy.AddSitemap(url);
-            return this;
+            return _policy;
         }
 
         /// <summary>Adds a comment line.</summary>
@@ -454,26 +463,38 @@ namespace AnointedAutomation.SEO.Robots
             return this;
         }
 
-        /// <summary>Allows every crawler (a <c>User-agent: *</c> group with <c>Allow: /</c>).</summary>
+        /// <summary>Sets the Crawl-delay of the current group.</summary>
+        /// <param name="seconds">Seconds between requests. Zero or more.</param>
         /// <returns>This builder, so calls chain.</returns>
-        public RobotsPolicyBuilder AllowEverything()
+        /// <exception cref="InvalidOperationException">No group has been started.</exception>
+        public RobotsPolicyBuilder CrawlDelay(double seconds)
         {
-            return StartGroup("*").Allow("/");
+            Current().WithCrawlDelay(seconds);
+            return this;
+        }
+
+        /// <summary>Adds a Disallow rule to the current group.</summary>
+        /// <param name="path">The path to disallow, or <c>/</c> for everything.</param>
+        /// <returns>This builder, so calls chain.</returns>
+        /// <exception cref="InvalidOperationException">No group has been started.</exception>
+        public RobotsPolicyBuilder Disallow(string path)
+        {
+            Current().Disallow(path);
+            return this;
         }
 
         /// <summary>
-        /// The default policy: one <c>Allow: /</c> group naming every <see cref="CrawlerBots.SearchEngines"/> entry, one
-        /// <c>Disallow: /</c> group naming every <see cref="CrawlerBots.Ai"/> entry (training, AI search and citation,
-        /// user triggered fetchers alike), a <c>User-agent: *</c> group with <c>Disallow: /</c> so only search engines are
-        /// allowed, and the Content Signals <c>search=yes, ai-input=no, ai-train=no</c>.
+        /// Opt-in: notes the user triggered fetchers (ChatGPT-User and the rest) in a comment without a rule, for a policy
+        /// that blocks only training. The default policy, <see cref="SearchEnginesOnly"/>, blocks them.
         /// </summary>
         /// <returns>This builder, so calls chain.</returns>
-        public RobotsPolicyBuilder SearchEnginesOnly()
+        public RobotsPolicyBuilder NoteUserTriggeredFetchers()
         {
-            StartGroup(Names(CrawlerBots.SearchEngines)).Allow("/");
-            StartGroup(Names(CrawlerBots.Ai)).Disallow("/");
-            StartGroup("*").Disallow("/");
-            _policy.WithContentSignals(ContentSignalValue.Yes, ContentSignalValue.No, ContentSignalValue.No);
+            IReadOnlyList<CrawlerBot> fetchers = CrawlerBots.UserFetchers;
+            for (int i = 0; i < fetchers.Count; i++)
+            {
+                _policy.WithComment(fetchers[i].Name + " fetches only when a person asks for the page; it is not a training crawler.");
+            }
             return this;
         }
 
@@ -495,59 +516,47 @@ namespace AnointedAutomation.SEO.Robots
         }
 
         /// <summary>
-        /// Opt-in: blocks training crawlers only, one <c>Disallow: /</c> group per <see cref="CrawlerBots.Training"/>
-        /// entry (GPTBot, ClaudeBot, Google-Extended and the rest) and an <c>ai-train=no</c> Content Signal. The default
-        /// policy, <see cref="SearchEnginesOnly"/>, blocks every AI crawler instead.
+        /// The default policy: one <c>Allow: /</c> group naming every <see cref="CrawlerBots.SearchEngines"/> entry, one
+        /// <c>Disallow: /</c> group naming every <see cref="CrawlerBots.Ai"/> entry (training, AI search and citation,
+        /// user triggered fetchers alike), a <c>User-agent: *</c> group with <c>Disallow: /</c> so only search engines are
+        /// allowed, and the Content Signals <c>search=yes, ai-input=no, ai-train=no</c>.
         /// </summary>
         /// <returns>This builder, so calls chain.</returns>
-        public RobotsPolicyBuilder BlockTrainingBots()
+        public RobotsPolicyBuilder SearchEnginesOnly()
         {
-            IReadOnlyList<CrawlerBot> training = CrawlerBots.Training;
-            for (int i = 0; i < training.Count; i++)
-            {
-                StartGroup(training[i].Name).Disallow("/");
-            }
-            _policy.WithAiTrainSignal(ContentSignalValue.No);
+            StartGroup(Names(CrawlerBots.SearchEngines)).Allow("/");
+            StartGroup(Names(CrawlerBots.Ai)).Disallow("/");
+            StartGroup("*").Disallow("/");
+            _policy.WithContentSignals(ContentSignalValue.Yes, ContentSignalValue.No, ContentSignalValue.No);
             return this;
         }
 
-        /// <summary>
-        /// Opt-in, not the default: allows the AI crawlers that answer queries and cite pages, one <c>Allow: /</c> group
-        /// per <see cref="CrawlerBots.Search"/> entry (OAI-SearchBot, Claude-SearchBot, PerplexityBot). The default
-        /// policy, <see cref="SearchEnginesOnly"/>, blocks them.
-        /// </summary>
+        /// <summary>Adds a Sitemap line.</summary>
+        /// <param name="url">The sitemap URL.</param>
         /// <returns>This builder, so calls chain.</returns>
-        public RobotsPolicyBuilder AllowSearchAndCitationBots()
+        public RobotsPolicyBuilder Sitemap(string url)
         {
-            IReadOnlyList<CrawlerBot> searchBots = CrawlerBots.Search;
-            for (int i = 0; i < searchBots.Count; i++)
-            {
-                StartGroup(searchBots[i].Name).Allow("/");
-            }
-            _policy.WithSearchSignal(ContentSignalValue.Yes);
+            _policy.AddSitemap(url);
             return this;
         }
 
-        /// <summary>
-        /// Opt-in: notes the user triggered fetchers (ChatGPT-User and the rest) in a comment without a rule, for a policy
-        /// that blocks only training. The default policy, <see cref="SearchEnginesOnly"/>, blocks them.
-        /// </summary>
+        /// <summary>Starts a group for the given user agents; later Allow, Disallow and Crawl-delay calls join it.</summary>
+        /// <param name="userAgents">The user agent tokens. At least one.</param>
         /// <returns>This builder, so calls chain.</returns>
-        public RobotsPolicyBuilder NoteUserTriggeredFetchers()
+        /// <exception cref="ArgumentException">No user agent is given, or one is null or whitespace.</exception>
+        public RobotsPolicyBuilder StartGroup(params string[] userAgents)
         {
-            IReadOnlyList<CrawlerBot> fetchers = CrawlerBots.UserFetchers;
-            for (int i = 0; i < fetchers.Count; i++)
-            {
-                _policy.WithComment(fetchers[i].Name + " fetches only when a person asks for the page; it is not a training crawler.");
-            }
+            _current = _policy.AddGroup(userAgents);
             return this;
         }
 
-        /// <summary>The policy built so far.</summary>
-        /// <returns>The policy, ready to render with <see cref="RobotsPolicy.ToText"/>.</returns>
-        public RobotsPolicy Build()
+        private RobotsGroup Current()
         {
-            return _policy;
+            if (_current == null)
+            {
+                throw new InvalidOperationException("Start a group with StartGroup before adding rules.");
+            }
+            return _current;
         }
 
         private static string[] Names(IReadOnlyList<CrawlerBot> bots)
@@ -558,15 +567,6 @@ namespace AnointedAutomation.SEO.Robots
                 names[i] = bots[i].Name;
             }
             return names;
-        }
-
-        private RobotsGroup Current()
-        {
-            if (_current == null)
-            {
-                throw new InvalidOperationException("Start a group with StartGroup before adding rules.");
-            }
-            return _current;
         }
     }
 }

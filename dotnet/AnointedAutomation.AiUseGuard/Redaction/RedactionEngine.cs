@@ -186,18 +186,24 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             return restored.ToString();
         }
 
-        /// <summary>Orders two placeholders by length, longest first, then by ordinal so the order is the same every call.</summary>
-        /// <param name="left">The first placeholder.</param>
-        /// <param name="right">The second placeholder.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareLongestThenOrdinal(string left, string right)
+        /// <summary>Drops every detection below the policy's minimum confidence.</summary>
+        /// <param name="detections">The detections to filter.</param>
+        /// <param name="minConfidence">The least confidence a detection needs.</param>
+        /// <returns>The detections that meet the minimum, in their original order.</returns>
+        private static List<Detection> AboveConfidence(List<Detection> detections, double minConfidence)
         {
-            if (left.Length != right.Length)
+            List<Detection> above = new List<Detection>(detections.Count);
+            for (int i = 0; i < detections.Count; i++)
             {
-                return right.Length.CompareTo(left.Length);
+                if (detections[i].confidence < minConfidence)
+                {
+                    continue;
+                }
+
+                above.Add(detections[i]);
             }
 
-            return string.CompareOrdinal(left, right);
+            return above;
         }
 
         /// <summary>Runs every detector and sorts each detection into the masking pile or the blocking pile.</summary>
@@ -253,24 +259,32 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             }
         }
 
-        /// <summary>Drops every detection below the policy's minimum confidence.</summary>
-        /// <param name="detections">The detections to filter.</param>
-        /// <param name="minConfidence">The least confidence a detection needs.</param>
-        /// <returns>The detections that meet the minimum, in their original order.</returns>
-        private static List<Detection> AboveConfidence(List<Detection> detections, double minConfidence)
+        /// <summary>Orders blocking detections by start, then by detector id, so the first one decides.</summary>
+        /// <param name="left">The first detection.</param>
+        /// <param name="right">The second detection.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareByStartThenDetector(Detection left, Detection right)
         {
-            List<Detection> above = new List<Detection>(detections.Count);
-            for (int i = 0; i < detections.Count; i++)
+            if (left.start != right.start)
             {
-                if (detections[i].confidence < minConfidence)
-                {
-                    continue;
-                }
-
-                above.Add(detections[i]);
+                return left.start.CompareTo(right.start);
             }
 
-            return above;
+            return string.CompareOrdinal(left.DetectorId, right.DetectorId);
+        }
+
+        /// <summary>Orders two placeholders by length, longest first, then by ordinal so the order is the same every call.</summary>
+        /// <param name="left">The first placeholder.</param>
+        /// <param name="right">The second placeholder.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareLongestThenOrdinal(string left, string right)
+        {
+            if (left.Length != right.Length)
+            {
+                return right.Length.CompareTo(left.Length);
+            }
+
+            return string.CompareOrdinal(left, right);
         }
 
         /// <summary>Writes the replacement of one detection with the style its category uses.</summary>
@@ -304,20 +318,6 @@ namespace AnointedAutomation.AiUseGuard.Redaction
                     throw new InvalidOperationException(
                         "The policy carries a mask style the engine cannot write: " + policy.maskStyle + ".");
             }
-        }
-
-        /// <summary>Orders blocking detections by start, then by detector id, so the first one decides.</summary>
-        /// <param name="left">The first detection.</param>
-        /// <param name="right">The second detection.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareByStartThenDetector(Detection left, Detection right)
-        {
-            if (left.start != right.start)
-            {
-                return left.start.CompareTo(right.start);
-            }
-
-            return string.CompareOrdinal(left.DetectorId, right.DetectorId);
         }
     }
 }

@@ -24,6 +24,91 @@ namespace AnointedAutomation.Analyzers.Tests
     /// </summary>
     public class HybridMemberCasingCodeFixTests
     {
+
+        /// <summary>
+        /// Proves the fix offers nothing when the new name already names a member of the type, so a rename can never
+        /// silently collide.
+        /// </summary>
+        [Fact]
+        public async Task Collision_NoFixOffered()
+        {
+            string source = @"class C
+{
+    public int Count { get; set; }
+
+    public int count;
+}";
+
+            await AssertNoFixOfferedAsync(source, "count");
+        }
+
+        /// <summary>
+        /// Proves a document with five members is fixed in one batch pass, so the rule can be adopted on a file at once.
+        /// </summary>
+        [Fact]
+        public async Task FixAll_FiveMembers_AllFixed()
+        {
+            string source = @"class C
+{
+    public int {|AA0007:A|};
+    public int {|AA0007:B|};
+    public int {|AA0007:D|};
+    public int {|AA0007:F|};
+    public int {|AA0007:G|};
+}";
+
+            string fixedSource = @"class C
+{
+    public int a;
+    public int b;
+    public int d;
+    public int f;
+    public int g;
+}";
+
+            await AnalyzerTest.VerifyFixAllAsync<HybridMemberCasingAnalyzer, CodeFix>(source, fixedSource);
+        }
+
+        /// <summary>
+        /// Proves the fix offers nothing when a base type already has a member with the new name, so the rename cannot
+        /// hide an inherited member.
+        /// </summary>
+        [Fact]
+        public async Task InheritedMemberCollision_NoFixOffered()
+        {
+            string source = @"class Base
+{
+    public int count;
+}
+
+class C : Base
+{
+    public int Count { get; set; }
+}";
+
+            await AssertNoFixOfferedAsync(source, "count");
+        }
+
+        /// <summary>
+        /// Proves the fix offers nothing when a local in the scope of a reference already has the new name, so the
+        /// rename cannot shadow it.
+        /// </summary>
+        [Fact]
+        public async Task LocalInScopeCollision_NoFixOffered()
+        {
+            string source = @"class C
+{
+    public int Count { get; set; }
+
+    public int Read()
+    {
+        int count = 1;
+        return Count + count;
+    }
+}";
+
+            await AssertNoFixOfferedAsync(source, "count");
+        }
         /// <summary>
         /// Proves the rename follows a reference in another file, because the fix renames the symbol rather than the
         /// text.
@@ -79,64 +164,6 @@ namespace AnointedAutomation.Analyzers.Tests
             await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
         }
 
-        /// <summary>
-        /// Proves the fix offers nothing when the new name already names a member of the type, so a rename can never
-        /// silently collide.
-        /// </summary>
-        [Fact]
-        public async Task Collision_NoFixOffered()
-        {
-            string source = @"class C
-{
-    public int Count { get; set; }
-
-    public int count;
-}";
-
-            await AssertNoFixOfferedAsync(source, "count");
-        }
-
-        /// <summary>
-        /// Proves the fix offers nothing when a base type already has a member with the new name, so the rename cannot
-        /// hide an inherited member.
-        /// </summary>
-        [Fact]
-        public async Task InheritedMemberCollision_NoFixOffered()
-        {
-            string source = @"class Base
-{
-    public int count;
-}
-
-class C : Base
-{
-    public int Count { get; set; }
-}";
-
-            await AssertNoFixOfferedAsync(source, "count");
-        }
-
-        /// <summary>
-        /// Proves the fix offers nothing when a local in the scope of a reference already has the new name, so the
-        /// rename cannot shadow it.
-        /// </summary>
-        [Fact]
-        public async Task LocalInScopeCollision_NoFixOffered()
-        {
-            string source = @"class C
-{
-    public int Count { get; set; }
-
-    public int Read()
-    {
-        int count = 1;
-        return Count + count;
-    }
-}";
-
-            await AssertNoFixOfferedAsync(source, "count");
-        }
-
         private static async Task AssertNoFixOfferedAsync(string source, string expected)
         {
             using AdhocWorkspace workspace = new AdhocWorkspace();
@@ -160,33 +187,6 @@ class C : Base
                     CancellationToken.None));
 
             Assert.Empty(actions);
-        }
-
-        /// <summary>
-        /// Proves a document with five members is fixed in one batch pass, so the rule can be adopted on a file at once.
-        /// </summary>
-        [Fact]
-        public async Task FixAll_FiveMembers_AllFixed()
-        {
-            string source = @"class C
-{
-    public int {|AA0007:A|};
-    public int {|AA0007:B|};
-    public int {|AA0007:D|};
-    public int {|AA0007:F|};
-    public int {|AA0007:G|};
-}";
-
-            string fixedSource = @"class C
-{
-    public int a;
-    public int b;
-    public int d;
-    public int f;
-    public int g;
-}";
-
-            await AnalyzerTest.VerifyFixAllAsync<HybridMemberCasingAnalyzer, CodeFix>(source, fixedSource);
         }
 
         private static Diagnostic DiagnosticFor(ISymbol symbol, string expected)

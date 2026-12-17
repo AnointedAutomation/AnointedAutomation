@@ -31,60 +31,23 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Reset();
         }
 
-        public void Dispose()
-        {
-            Reset();
-        }
-
-        private static void Reset()
-        {
-            TrustedProxySetting.Reset();
-            ClientIpHeaderSetting.Reset();
-            ClientIpResolver.HeaderProblemThrottle.Reset();
-            APIUtility.MissingIpThrottle.Reset();
-            APIUtility.SpoofedHeaderThrottle.Reset();
-            IPBlacklistMiddleware.ClearLogs();
-        }
-
-        private static DefaultHttpContext Make(string peer, string? forwarded, string? realIp, string path)
-        {
-            DefaultHttpContext context = new DefaultHttpContext();
-            context.Request.Method = "GET";
-            context.Request.Path = path;
-            context.Connection.RemoteIpAddress = IPAddress.Parse(peer);
-            if (forwarded != null)
-            {
-                context.Request.Headers["X-Forwarded-For"] = forwarded;
-            }
-            if (realIp != null)
-            {
-                context.Request.Headers[Header] = realIp;
-            }
-            return context;
-        }
-
-        // The buffer is process-wide and other test classes write to it in parallel, so only lines naming this
-        // request's unique path are asserted on.
-        private static List<LogMessage> LogsFor(string path)
-        {
-            return IPBlacklistMiddleware.GetLogs().Where(l => l.Message != null && l.Message.Contains(path, StringComparison.Ordinal)).ToList();
-        }
-
         /// <summary>
-        /// Registering trusted proxies with a missing service collection or a missing network list is rejected with an
-        /// argument error, and the process-wide setting is left untouched. Bad wiring is normally a start-up mistake,
-        /// so failing immediately tells the operator instead of silently trusting nobody, or worse, throwing on the
-        /// first request once the site is already serving visitors.
+        /// Registering an IPv4 range and a Cloudflare IPv6 range leaves exactly two networks configured that contain
+        /// addresses from inside each range and exclude an outside public address. It proves the registration really
+        /// reaches the resolver and that nearby addresses are not swept in, because trusting too wide a range would
+        /// let any client in it forge a forwarding header and pick its own identity.
         /// </summary>
         [Fact]
-        public void AddTrustedProxies_RejectsNullServicesAndNullList()
+        public void AddTrustedProxies_ConfiguresTheNetworks()
         {
-            ServiceCollection services = new ServiceCollection();
+            new ServiceCollection().AddTrustedProxies("10.0.0.0/8", "2400:cb00::/32");
 
-            Assert.Throws<ArgumentNullException>(() => NullArgument.Of<IServiceCollection>().AddTrustedProxies("10.0.0.0/8"));
-            Assert.Throws<ArgumentNullException>(() => services.AddTrustedProxies(NullArgument.Of<string[]>()));
-
-            Assert.Null(TrustedProxySetting.Current);
+            IpNetworkList? current = TrustedProxySetting.Current;
+            Assert.NotNull(current);
+            Assert.Equal(2, current.Count);
+            Assert.True(current.Contains(IPAddress.Parse("10.1.2.3")));
+            Assert.True(current.Contains(IPAddress.Parse("2400:cb00::1")));
+            Assert.False(current.Contains(IPAddress.Parse("198.51.100.9")));
         }
 
         /// <summary>
@@ -108,22 +71,20 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         }
 
         /// <summary>
-        /// Registering an IPv4 range and a Cloudflare IPv6 range leaves exactly two networks configured that contain
-        /// addresses from inside each range and exclude an outside public address. It proves the registration really
-        /// reaches the resolver and that nearby addresses are not swept in, because trusting too wide a range would
-        /// let any client in it forge a forwarding header and pick its own identity.
+        /// Registering trusted proxies with a missing service collection or a missing network list is rejected with an
+        /// argument error, and the process-wide setting is left untouched. Bad wiring is normally a start-up mistake,
+        /// so failing immediately tells the operator instead of silently trusting nobody, or worse, throwing on the
+        /// first request once the site is already serving visitors.
         /// </summary>
         [Fact]
-        public void AddTrustedProxies_ConfiguresTheNetworks()
+        public void AddTrustedProxies_RejectsNullServicesAndNullList()
         {
-            new ServiceCollection().AddTrustedProxies("10.0.0.0/8", "2400:cb00::/32");
+            ServiceCollection services = new ServiceCollection();
 
-            IpNetworkList? current = TrustedProxySetting.Current;
-            Assert.NotNull(current);
-            Assert.Equal(2, current.Count);
-            Assert.True(current.Contains(IPAddress.Parse("10.1.2.3")));
-            Assert.True(current.Contains(IPAddress.Parse("2400:cb00::1")));
-            Assert.False(current.Contains(IPAddress.Parse("198.51.100.9")));
+            Assert.Throws<ArgumentNullException>(() => NullArgument.Of<IServiceCollection>().AddTrustedProxies("10.0.0.0/8"));
+            Assert.Throws<ArgumentNullException>(() => services.AddTrustedProxies(NullArgument.Of<string[]>()));
+
+            Assert.Null(TrustedProxySetting.Current);
         }
 
         /// <summary>
@@ -145,6 +106,35 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.NotNull(current);
             Assert.Equal(1, current.Count);
             Assert.True(current.Contains(IPAddress.Parse("10.1.2.3")));
+        }
+
+        public void Dispose()
+        {
+            Reset();
+        }
+
+        /// <summary>
+        /// Reading the client from a named header that claims a private or carrier-grade NAT address returns the
+        /// connection's peer instead and logs a single warning quoting the header name and the claimed value. Builds
+        /// that resolve the client themselves need the same guard, or one spoofed header would let a caller appear as
+        /// internal infrastructure and escape the bans and limits applied to their real address.
+        /// </summary>
+        [Theory]
+        [InlineData("10.0.0.5")]
+        [InlineData("100.64.0.9")]
+        public void ResolveFromHeader_NonPublicHeader_LogsWarningAndUsesThePeer(string claimed)
+        {
+            string path = "/non-public-header-" + Guid.NewGuid().ToString("N");
+
+            IPAddress? resolved = ClientIpResolver.ResolveFromHeader(Make(PublicPeer, null, claimed, path), Header);
+
+            Assert.NotNull(resolved);
+            Assert.Equal(PublicPeer, resolved.ToString());
+            LogMessage warning = Assert.Single(LogsFor(path));
+            Assert.Equal(MessageType.Warning, warning.messageType);
+            Assert.Contains(Header, warning.Message);
+            Assert.Contains("claims a loopback or private address", warning.Message);
+            Assert.Contains(claimed, warning.Message);
         }
 
         /// <summary>
@@ -175,28 +165,38 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Single(LogsFor(path));
         }
 
-        /// <summary>
-        /// Reading the client from a named header that claims a private or carrier-grade NAT address returns the
-        /// connection's peer instead and logs a single warning quoting the header name and the claimed value. Builds
-        /// that resolve the client themselves need the same guard, or one spoofed header would let a caller appear as
-        /// internal infrastructure and escape the bans and limits applied to their real address.
-        /// </summary>
-        [Theory]
-        [InlineData("10.0.0.5")]
-        [InlineData("100.64.0.9")]
-        public void ResolveFromHeader_NonPublicHeader_LogsWarningAndUsesThePeer(string claimed)
+        // The buffer is process-wide and other test classes write to it in parallel, so only lines naming this
+        // request's unique path are asserted on.
+        private static List<LogMessage> LogsFor(string path)
         {
-            string path = "/non-public-header-" + Guid.NewGuid().ToString("N");
+            return IPBlacklistMiddleware.GetLogs().Where(l => l.Message != null && l.Message.Contains(path, StringComparison.Ordinal)).ToList();
+        }
 
-            IPAddress? resolved = ClientIpResolver.ResolveFromHeader(Make(PublicPeer, null, claimed, path), Header);
+        private static DefaultHttpContext Make(string peer, string? forwarded, string? realIp, string path)
+        {
+            DefaultHttpContext context = new DefaultHttpContext();
+            context.Request.Method = "GET";
+            context.Request.Path = path;
+            context.Connection.RemoteIpAddress = IPAddress.Parse(peer);
+            if (forwarded != null)
+            {
+                context.Request.Headers["X-Forwarded-For"] = forwarded;
+            }
+            if (realIp != null)
+            {
+                context.Request.Headers[Header] = realIp;
+            }
+            return context;
+        }
 
-            Assert.NotNull(resolved);
-            Assert.Equal(PublicPeer, resolved.ToString());
-            LogMessage warning = Assert.Single(LogsFor(path));
-            Assert.Equal(MessageType.Warning, warning.messageType);
-            Assert.Contains(Header, warning.Message);
-            Assert.Contains("claims a loopback or private address", warning.Message);
-            Assert.Contains(claimed, warning.Message);
+        private static void Reset()
+        {
+            TrustedProxySetting.Reset();
+            ClientIpHeaderSetting.Reset();
+            ClientIpResolver.HeaderProblemThrottle.Reset();
+            APIUtility.MissingIpThrottle.Reset();
+            APIUtility.SpoofedHeaderThrottle.Reset();
+            IPBlacklistMiddleware.ClearLogs();
         }
     }
 }

@@ -14,125 +14,6 @@ namespace AnointedAutomation.Pipelines.Tests
     /// </summary>
     public class PipelineTests
     {
-        /// <summary>
-        /// Proves an empty same-type pipeline succeeds and returns the input value unchanged.
-        /// </summary>
-        [Fact]
-        public async Task Run_Empty_ReturnsInput()
-        {
-            Pipeline<int, int> pipeline = Pipeline.Start<int>().Build();
-
-            PipelineResult<int> result = await pipeline.RunAsync(42, CancellationToken.None);
-
-            Assert.Equal(PipelineOutcome.Succeeded, result.Outcome);
-            Assert.Equal(42, result.Value);
-            Assert.Null(result.StageId);
-            Assert.Null(result.Reason);
-            Assert.Null(result.Exception);
-            Assert.False(string.IsNullOrWhiteSpace(result.RunId));
-            Assert.Empty(pipeline.StageIds);
-        }
-
-        /// <summary>
-        /// Proves three stages (sync, async, sync) run in order and transform the value int to string to int.
-        /// </summary>
-        [Fact]
-        public async Task Run_SyncAndAsyncStages_RunInOrder()
-        {
-            List<string> order = new List<string>();
-            Pipeline<int, int> pipeline = Pipeline.Start<int>()
-                .Then("s1", (value, context) =>
-                {
-                    order.Add("s1");
-                    return StageResult<int>.Continue(value + 1);
-                })
-                .ThenAsync("s2", async (value, context, cancellationToken) =>
-                {
-                    await Task.Yield();
-                    order.Add("s2");
-                    return StageResult<string>.Continue(value.ToString());
-                })
-                .Then("s3", (value, context) =>
-                {
-                    order.Add("s3");
-                    return StageResult<int>.Continue(int.Parse(value));
-                })
-                .Build();
-
-            PipelineResult<int> result = await pipeline.RunAsync(2, CancellationToken.None);
-
-            Assert.Equal(PipelineOutcome.Succeeded, result.Outcome);
-            Assert.Equal(3, result.Value);
-            Assert.Equal(new[] { "s1", "s2", "s3" }, order);
-            Assert.Equal(new[] { "s1", "s2", "s3" }, pipeline.StageIds);
-        }
-
-        /// <summary>
-        /// Proves a stop in stage 2 returns Stopped with stage id "s2" and stage 3 never runs.
-        /// </summary>
-        [Fact]
-        public async Task Run_Stop_LaterStagesNotRun()
-        {
-            int stage3Runs = 0;
-            Pipeline<int, int> pipeline = Pipeline.Start<int>()
-                .Then("s1", (value, context) => StageResult<int>.Continue(value + 1))
-                .Then("s2", (value, context) => StageResult<int>.Stop("stop here"))
-                .Then("s3", (value, context) =>
-                {
-                    stage3Runs++;
-                    return StageResult<int>.Continue(value + 1);
-                })
-                .Build();
-
-            PipelineResult<int> result = await pipeline.RunAsync(1, CancellationToken.None);
-
-            Assert.Equal(PipelineOutcome.Stopped, result.Outcome);
-            Assert.Equal("s2", result.StageId);
-            Assert.Equal("stop here", result.Reason);
-            Assert.Null(result.Exception);
-            Assert.Equal(0, stage3Runs);
-        }
-
-        /// <summary>
-        /// Proves a fail in stage 2 returns Failed with the stage id and reason and no exception.
-        /// </summary>
-        [Fact]
-        public async Task Run_Fail_ReportsStageAndReason()
-        {
-            Pipeline<int, int> pipeline = Pipeline.Start<int>()
-                .Then("s1", (value, context) => StageResult<int>.Continue(value + 1))
-                .Then("s2", (value, context) => StageResult<int>.Fail("bad value"))
-                .Build();
-
-            PipelineResult<int> result = await pipeline.RunAsync(1, CancellationToken.None);
-
-            Assert.Equal(PipelineOutcome.Failed, result.Outcome);
-            Assert.Equal("s2", result.StageId);
-            Assert.Equal("bad value", result.Reason);
-            Assert.Null(result.Exception);
-        }
-
-        /// <summary>
-        /// Proves a stage that throws yields Failed with the same exception instance and the stage id.
-        /// </summary>
-        [Fact]
-        public async Task Run_StageThrows_PreservesExceptionInstance()
-        {
-            InvalidOperationException thrown = new InvalidOperationException("boom");
-            Pipeline<int, int> pipeline = Pipeline.Start<int>()
-                .Then<int>("s1", (value, context) =>
-                {
-                    throw thrown;
-                })
-                .Build();
-
-            PipelineResult<int> result = await pipeline.RunAsync(1, CancellationToken.None);
-
-            Assert.Equal(PipelineOutcome.Failed, result.Outcome);
-            Assert.Equal("s1", result.StageId);
-            Assert.Same(thrown, result.Exception);
-            Assert.Equal("boom", result.Reason);
-        }
 
         /// <summary>
         /// Proves a token canceled before the run returns Canceled naming stage 1 and no stage runs.
@@ -191,30 +72,6 @@ namespace AnointedAutomation.Pipelines.Tests
         }
 
         /// <summary>
-        /// Proves a stage that throws OperationCanceledException while the caller token is canceled yields
-        /// Canceled with the original exception.
-        /// </summary>
-        [Fact]
-        public async Task Run_StageThrowsOperationCanceled_ReturnsCanceled()
-        {
-            using CancellationTokenSource source = new CancellationTokenSource();
-            OperationCanceledException thrown = new OperationCanceledException("stage canceled");
-            Pipeline<int, int> pipeline = Pipeline.Start<int>()
-                .Then<int>("s1", (value, context) =>
-                {
-                    source.Cancel();
-                    throw thrown;
-                })
-                .Build();
-
-            PipelineResult<int> result = await pipeline.RunAsync(1, source.Token);
-
-            Assert.Equal(PipelineOutcome.Canceled, result.Outcome);
-            Assert.Equal("s1", result.StageId);
-            Assert.Same(thrown, result.Exception);
-        }
-
-        /// <summary>
         /// Proves 50 concurrent runs each get their own context: each run captures its input in its items
         /// around a yield, reads it back unchanged, and every run id is distinct.
         /// </summary>
@@ -249,6 +106,149 @@ namespace AnointedAutomation.Pipelines.Tests
             }
 
             Assert.Equal(50, runIds.Count);
+        }
+        /// <summary>
+        /// Proves an empty same-type pipeline succeeds and returns the input value unchanged.
+        /// </summary>
+        [Fact]
+        public async Task Run_Empty_ReturnsInput()
+        {
+            Pipeline<int, int> pipeline = Pipeline.Start<int>().Build();
+
+            PipelineResult<int> result = await pipeline.RunAsync(42, CancellationToken.None);
+
+            Assert.Equal(PipelineOutcome.Succeeded, result.Outcome);
+            Assert.Equal(42, result.Value);
+            Assert.Null(result.StageId);
+            Assert.Null(result.Reason);
+            Assert.Null(result.Exception);
+            Assert.False(string.IsNullOrWhiteSpace(result.RunId));
+            Assert.Empty(pipeline.StageIds);
+        }
+
+        /// <summary>
+        /// Proves a fail in stage 2 returns Failed with the stage id and reason and no exception.
+        /// </summary>
+        [Fact]
+        public async Task Run_Fail_ReportsStageAndReason()
+        {
+            Pipeline<int, int> pipeline = Pipeline.Start<int>()
+                .Then("s1", (value, context) => StageResult<int>.Continue(value + 1))
+                .Then("s2", (value, context) => StageResult<int>.Fail("bad value"))
+                .Build();
+
+            PipelineResult<int> result = await pipeline.RunAsync(1, CancellationToken.None);
+
+            Assert.Equal(PipelineOutcome.Failed, result.Outcome);
+            Assert.Equal("s2", result.StageId);
+            Assert.Equal("bad value", result.Reason);
+            Assert.Null(result.Exception);
+        }
+
+        /// <summary>
+        /// Proves a stage that throws OperationCanceledException while the caller token is canceled yields
+        /// Canceled with the original exception.
+        /// </summary>
+        [Fact]
+        public async Task Run_StageThrowsOperationCanceled_ReturnsCanceled()
+        {
+            using CancellationTokenSource source = new CancellationTokenSource();
+            OperationCanceledException thrown = new OperationCanceledException("stage canceled");
+            Pipeline<int, int> pipeline = Pipeline.Start<int>()
+                .Then<int>("s1", (value, context) =>
+                {
+                    source.Cancel();
+                    throw thrown;
+                })
+                .Build();
+
+            PipelineResult<int> result = await pipeline.RunAsync(1, source.Token);
+
+            Assert.Equal(PipelineOutcome.Canceled, result.Outcome);
+            Assert.Equal("s1", result.StageId);
+            Assert.Same(thrown, result.Exception);
+        }
+
+        /// <summary>
+        /// Proves a stage that throws yields Failed with the same exception instance and the stage id.
+        /// </summary>
+        [Fact]
+        public async Task Run_StageThrows_PreservesExceptionInstance()
+        {
+            InvalidOperationException thrown = new InvalidOperationException("boom");
+            Pipeline<int, int> pipeline = Pipeline.Start<int>()
+                .Then<int>("s1", (value, context) =>
+                {
+                    throw thrown;
+                })
+                .Build();
+
+            PipelineResult<int> result = await pipeline.RunAsync(1, CancellationToken.None);
+
+            Assert.Equal(PipelineOutcome.Failed, result.Outcome);
+            Assert.Equal("s1", result.StageId);
+            Assert.Same(thrown, result.Exception);
+            Assert.Equal("boom", result.Reason);
+        }
+
+        /// <summary>
+        /// Proves a stop in stage 2 returns Stopped with stage id "s2" and stage 3 never runs.
+        /// </summary>
+        [Fact]
+        public async Task Run_Stop_LaterStagesNotRun()
+        {
+            int stage3Runs = 0;
+            Pipeline<int, int> pipeline = Pipeline.Start<int>()
+                .Then("s1", (value, context) => StageResult<int>.Continue(value + 1))
+                .Then("s2", (value, context) => StageResult<int>.Stop("stop here"))
+                .Then("s3", (value, context) =>
+                {
+                    stage3Runs++;
+                    return StageResult<int>.Continue(value + 1);
+                })
+                .Build();
+
+            PipelineResult<int> result = await pipeline.RunAsync(1, CancellationToken.None);
+
+            Assert.Equal(PipelineOutcome.Stopped, result.Outcome);
+            Assert.Equal("s2", result.StageId);
+            Assert.Equal("stop here", result.Reason);
+            Assert.Null(result.Exception);
+            Assert.Equal(0, stage3Runs);
+        }
+
+        /// <summary>
+        /// Proves three stages (sync, async, sync) run in order and transform the value int to string to int.
+        /// </summary>
+        [Fact]
+        public async Task Run_SyncAndAsyncStages_RunInOrder()
+        {
+            List<string> order = new List<string>();
+            Pipeline<int, int> pipeline = Pipeline.Start<int>()
+                .Then("s1", (value, context) =>
+                {
+                    order.Add("s1");
+                    return StageResult<int>.Continue(value + 1);
+                })
+                .ThenAsync("s2", async (value, context, cancellationToken) =>
+                {
+                    await Task.Yield();
+                    order.Add("s2");
+                    return StageResult<string>.Continue(value.ToString());
+                })
+                .Then("s3", (value, context) =>
+                {
+                    order.Add("s3");
+                    return StageResult<int>.Continue(int.Parse(value));
+                })
+                .Build();
+
+            PipelineResult<int> result = await pipeline.RunAsync(2, CancellationToken.None);
+
+            Assert.Equal(PipelineOutcome.Succeeded, result.Outcome);
+            Assert.Equal(3, result.Value);
+            Assert.Equal(new[] { "s1", "s2", "s3" }, order);
+            Assert.Equal(new[] { "s1", "s2", "s3" }, pipeline.StageIds);
         }
     }
 }

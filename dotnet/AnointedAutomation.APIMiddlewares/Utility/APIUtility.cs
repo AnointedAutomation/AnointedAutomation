@@ -32,98 +32,6 @@ namespace AnointedAutomation.APIMiddleware.Utility
         internal static readonly WindowLogGate SpoofedHeaderThrottle = new WindowLogGate(TimeSpan.FromMinutes(5));
 
         /// <summary>
-        /// "METHOD /path" for log lines (no query string, which can carry tokens). Never throws.
-        /// </summary>
-        /// <param name="context">The request, or null.</param>
-        /// <returns>The description.</returns>
-        internal static string DescribeRequest(HttpContext? context)
-        {
-            if (context == null || context.Request == null)
-            {
-                return "(no HttpContext)";
-            }
-            return $"{context.Request.Method} {context.Request.Path}";
-        }
-
-        /// <summary>
-        /// Records a request that carried no client IP at all. Not an outage (health checks, Unix-socket fronting,
-        /// in-memory hosts), so it is a Warning, at most once per window, with the number held back.
-        /// </summary>
-        /// <param name="context">The request.</param>
-        private static void LogMissingClientIp(HttpContext? context)
-        {
-            if (!MissingIpThrottle.TryEnter(DateTime.UtcNow, out int suppressed))
-            {
-                return;
-            }
-            IPBlacklistMiddleware.AddLog(
-                LogMessage.Warning(
-                    $"APIUtility.GetClientPublicIPAddress: no client IP for {DescribeRequest(context)} (no X-Forwarded-For, null RemoteIpAddress); using {UnknownClientIp}. "
-                    + $"{suppressed} more in the previous {MissingIpThrottle.Window.TotalMinutes:0} min were not logged."
-                )
-            );
-        }
-
-        /// <summary>
-        /// The raw client IP text: the named header (normalized, with the socket peer as the logged fallback) when one
-        /// is given, otherwise the resolver's answer, which reads X-Forwarded-For only from a trusted proxy and never
-        /// believes a forwarded loopback, private or link-local claim.
-        /// </summary>
-        private static string? ReadClientIp(HttpContext context, string? clientIpHeader)
-        {
-            if (!string.IsNullOrWhiteSpace(clientIpHeader))
-            {
-                IPAddress? resolvedHeader = ClientIpResolver.ResolveFromHeader(context, clientIpHeader.Trim());
-                return resolvedHeader == null ? null : resolvedHeader.ToString();
-            }
-            IPAddress? resolved = ClientIpResolver.Resolve(context, TrustedProxySetting.Current, false, null, null);
-            if (!StringValues.IsNullOrEmpty(context.Request.Headers["X-Forwarded-For"]))
-            {
-                // A trusted proxy forwarding a loopback or private claim is spoofed: no real visitor arrives from
-                // such an address, so the claim decides nothing and the peer that delivered the request is the client.
-                IPAddress? peer = ClientIpResolver.Normalize(context.Connection.RemoteIpAddress);
-                if (resolved != null && ClientIpResolver.IsNonPublic(resolved) && !resolved.Equals(peer))
-                {
-                    resolved = peer;
-                }
-                WarnIfSpoofedForwardedFor(context, resolved);
-            }
-            // Null = no socket peer at all (RemoteIpAddress is null for IP-less requests: DefaultHttpContext /
-            // TestServer / some health checks).
-            return resolved == null ? null : ClientIpResolver.Normalize(resolved).ToString();
-        }
-
-        /// <summary>
-        /// Warns once per window when X-Forwarded-For claims a loopback or private address, since only a spoofing
-        /// probe (or a broken edge) sends one and the claim was ignored.
-        /// </summary>
-        /// <param name="context">The request.</param>
-        /// <param name="resolved">The address that was actually used, or null.</param>
-        private static void WarnIfSpoofedForwardedFor(HttpContext context, IPAddress? resolved)
-        {
-            string raw = context.Request.Headers["X-Forwarded-For"].ToString();
-            foreach (string entry in raw.Split(','))
-            {
-                IPAddress? parsed;
-                if (!IPAddress.TryParse(entry.Trim(), out parsed) || !ClientIpResolver.IsNonPublic(parsed))
-                {
-                    continue;
-                }
-                if (SpoofedHeaderThrottle.TryEnter(DateTime.UtcNow, out int suppressed))
-                {
-                    IPBlacklistMiddleware.AddLog(
-                        LogMessage.Warning(
-                            "APIUtility: X-Forwarded-For claims a loopback or private address for " + DescribeRequest(context)
-                            + " (raw X-Forwarded-For: '" + raw + "'); ignored, using " + (resolved == null ? "(none)" : resolved.ToString())
-                            + ". Possible spoofing probe. " + suppressed + " more in the previous 5 min were not logged."
-                        )
-                    );
-                }
-                return;
-            }
-        }
-
-        /// <summary>
         /// Gets the client's public IP address from an HttpContext.
         /// </summary>
         /// <param name="context">The HTTP context containing request information.</param>
@@ -234,6 +142,98 @@ namespace AnointedAutomation.APIMiddleware.Utility
             }
 
             return ipAddress;
+        }
+
+        /// <summary>
+        /// "METHOD /path" for log lines (no query string, which can carry tokens). Never throws.
+        /// </summary>
+        /// <param name="context">The request, or null.</param>
+        /// <returns>The description.</returns>
+        internal static string DescribeRequest(HttpContext? context)
+        {
+            if (context == null || context.Request == null)
+            {
+                return "(no HttpContext)";
+            }
+            return $"{context.Request.Method} {context.Request.Path}";
+        }
+
+        /// <summary>
+        /// Records a request that carried no client IP at all. Not an outage (health checks, Unix-socket fronting,
+        /// in-memory hosts), so it is a Warning, at most once per window, with the number held back.
+        /// </summary>
+        /// <param name="context">The request.</param>
+        private static void LogMissingClientIp(HttpContext? context)
+        {
+            if (!MissingIpThrottle.TryEnter(DateTime.UtcNow, out int suppressed))
+            {
+                return;
+            }
+            IPBlacklistMiddleware.AddLog(
+                LogMessage.Warning(
+                    $"APIUtility.GetClientPublicIPAddress: no client IP for {DescribeRequest(context)} (no X-Forwarded-For, null RemoteIpAddress); using {UnknownClientIp}. "
+                    + $"{suppressed} more in the previous {MissingIpThrottle.Window.TotalMinutes:0} min were not logged."
+                )
+            );
+        }
+
+        /// <summary>
+        /// The raw client IP text: the named header (normalized, with the socket peer as the logged fallback) when one
+        /// is given, otherwise the resolver's answer, which reads X-Forwarded-For only from a trusted proxy and never
+        /// believes a forwarded loopback, private or link-local claim.
+        /// </summary>
+        private static string? ReadClientIp(HttpContext context, string? clientIpHeader)
+        {
+            if (!string.IsNullOrWhiteSpace(clientIpHeader))
+            {
+                IPAddress? resolvedHeader = ClientIpResolver.ResolveFromHeader(context, clientIpHeader.Trim());
+                return resolvedHeader == null ? null : resolvedHeader.ToString();
+            }
+            IPAddress? resolved = ClientIpResolver.Resolve(context, TrustedProxySetting.Current, false, null, null);
+            if (!StringValues.IsNullOrEmpty(context.Request.Headers["X-Forwarded-For"]))
+            {
+                // A trusted proxy forwarding a loopback or private claim is spoofed: no real visitor arrives from
+                // such an address, so the claim decides nothing and the peer that delivered the request is the client.
+                IPAddress? peer = ClientIpResolver.Normalize(context.Connection.RemoteIpAddress);
+                if (resolved != null && ClientIpResolver.IsNonPublic(resolved) && !resolved.Equals(peer))
+                {
+                    resolved = peer;
+                }
+                WarnIfSpoofedForwardedFor(context, resolved);
+            }
+            // Null = no socket peer at all (RemoteIpAddress is null for IP-less requests: DefaultHttpContext /
+            // TestServer / some health checks).
+            return resolved == null ? null : ClientIpResolver.Normalize(resolved).ToString();
+        }
+
+        /// <summary>
+        /// Warns once per window when X-Forwarded-For claims a loopback or private address, since only a spoofing
+        /// probe (or a broken edge) sends one and the claim was ignored.
+        /// </summary>
+        /// <param name="context">The request.</param>
+        /// <param name="resolved">The address that was actually used, or null.</param>
+        private static void WarnIfSpoofedForwardedFor(HttpContext context, IPAddress? resolved)
+        {
+            string raw = context.Request.Headers["X-Forwarded-For"].ToString();
+            foreach (string entry in raw.Split(','))
+            {
+                IPAddress? parsed;
+                if (!IPAddress.TryParse(entry.Trim(), out parsed) || !ClientIpResolver.IsNonPublic(parsed))
+                {
+                    continue;
+                }
+                if (SpoofedHeaderThrottle.TryEnter(DateTime.UtcNow, out int suppressed))
+                {
+                    IPBlacklistMiddleware.AddLog(
+                        LogMessage.Warning(
+                            "APIUtility: X-Forwarded-For claims a loopback or private address for " + DescribeRequest(context)
+                            + " (raw X-Forwarded-For: '" + raw + "'); ignored, using " + (resolved == null ? "(none)" : resolved.ToString())
+                            + ". Possible spoofing probe. " + suppressed + " more in the previous 5 min were not logged."
+                        )
+                    );
+                }
+                return;
+            }
         }
     }
 }

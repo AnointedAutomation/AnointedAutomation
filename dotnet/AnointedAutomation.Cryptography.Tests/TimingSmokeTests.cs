@@ -13,8 +13,8 @@ namespace AnointedAutomation.Cryptography.Tests
     /// </summary>
     public class TimingSmokeTests
     {
-        private const int Samples = 2000;
         private const double Limit = 10.0;
+        private const int Samples = 2000;
         private readonly ITestOutputHelper testOutput;
 
         /// <summary>
@@ -65,6 +65,17 @@ namespace AnointedAutomation.Cryptography.Tests
             Assert.True(statistic < Limit, "The Welch t-statistic was " + statistic.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + ".");
         }
 
+        private static double Mean(double[] samples)
+        {
+            double total = 0;
+            for (int index = 0; index < samples.Length; index++)
+            {
+                total += samples[index];
+            }
+
+            return total / samples.Length;
+        }
+
         private static double Measure(byte[] zeroBits, byte[] oneBits, byte[] peerPublic, byte[] output)
         {
             double[] zeroSamples = new double[Samples];
@@ -91,17 +102,6 @@ namespace AnointedAutomation.Cryptography.Tests
             }
 
             return Math.Abs(zeroMean - oneMean) / denominator;
-        }
-
-        private static double Mean(double[] samples)
-        {
-            double total = 0;
-            for (int index = 0; index < samples.Length; index++)
-            {
-                total += samples[index];
-            }
-
-            return total / samples.Length;
         }
 
         private static double Variance(double[] samples, double mean)

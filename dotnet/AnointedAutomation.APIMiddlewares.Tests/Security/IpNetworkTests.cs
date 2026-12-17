@@ -10,6 +10,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
 {
     public class IpNetworkTests
     {
+
+        [Fact]
+        public void Contains_DoesNotMatchAcrossFamilies()
+        {
+            Assert.False(IpNetwork.Parse("0.0.0.0/0").Contains(IPAddress.Parse("2001:db8::1")));
+            Assert.False(IpNetwork.Parse("::/0").Contains(IPAddress.Parse("8.8.8.8")));
+        }
         [Theory]
         [InlineData("203.0.113.7", "203.0.113.7", true)]
         [InlineData("203.0.113.7", "203.0.113.8", false)]
@@ -34,10 +41,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         }
 
         [Fact]
-        public void Contains_DoesNotMatchAcrossFamilies()
+        public void Contains_NullIsFalse()
         {
-            Assert.False(IpNetwork.Parse("0.0.0.0/0").Contains(IPAddress.Parse("2001:db8::1")));
-            Assert.False(IpNetwork.Parse("::/0").Contains(IPAddress.Parse("8.8.8.8")));
+            Assert.False(IpNetwork.Parse("10.0.0.0/8").Contains(null));
         }
 
         [Fact]
@@ -48,9 +54,29 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         }
 
         [Fact]
-        public void Contains_NullIsFalse()
+        public void List_FindMatchReturnsFirstMatchingRule()
         {
-            Assert.False(IpNetwork.Parse("10.0.0.0/8").Contains(null));
+            IpNetworkList list = IpNetworkList.Parse(new string[] { "10.0.0.0/8", "2001:db8::/32" });
+            IpNetwork? ipv4 = list.FindMatch(IPAddress.Parse("10.1.2.3"));
+            Assert.NotNull(ipv4);
+            Assert.Equal("10.0.0.0/8", ipv4.Text);
+            IpNetwork? ipv6 = list.FindMatch(IPAddress.Parse("2001:db8::5"));
+            Assert.NotNull(ipv6);
+            Assert.Equal("2001:db8::/32", ipv6.Text);
+            Assert.Null(list.FindMatch(IPAddress.Parse("8.8.8.8")));
+            Assert.False(IpNetworkList.Empty.Contains(IPAddress.Parse("8.8.8.8")));
+        }
+
+        [Fact]
+        public void List_ParseThrowsOnAnyInvalidEntry()
+        {
+            Assert.Throws<FormatException>(() => IpNetworkList.Parse(new string[] { "10.0.0.0/8", "oops" }));
+        }
+
+        [Fact]
+        public void Parse_ThrowsFormatExceptionOnInvalid()
+        {
+            Assert.Throws<FormatException>(() => IpNetwork.Parse("bogus"));
         }
 
         [Theory]
@@ -74,32 +100,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             IpNetwork? network;
             Assert.False(IpNetwork.TryParse(text, out network));
             Assert.Null(network);
-        }
-
-        [Fact]
-        public void Parse_ThrowsFormatExceptionOnInvalid()
-        {
-            Assert.Throws<FormatException>(() => IpNetwork.Parse("bogus"));
-        }
-
-        [Fact]
-        public void List_FindMatchReturnsFirstMatchingRule()
-        {
-            IpNetworkList list = IpNetworkList.Parse(new string[] { "10.0.0.0/8", "2001:db8::/32" });
-            IpNetwork? ipv4 = list.FindMatch(IPAddress.Parse("10.1.2.3"));
-            Assert.NotNull(ipv4);
-            Assert.Equal("10.0.0.0/8", ipv4.Text);
-            IpNetwork? ipv6 = list.FindMatch(IPAddress.Parse("2001:db8::5"));
-            Assert.NotNull(ipv6);
-            Assert.Equal("2001:db8::/32", ipv6.Text);
-            Assert.Null(list.FindMatch(IPAddress.Parse("8.8.8.8")));
-            Assert.False(IpNetworkList.Empty.Contains(IPAddress.Parse("8.8.8.8")));
-        }
-
-        [Fact]
-        public void List_ParseThrowsOnAnyInvalidEntry()
-        {
-            Assert.Throws<FormatException>(() => IpNetworkList.Parse(new string[] { "10.0.0.0/8", "oops" }));
         }
     }
 }

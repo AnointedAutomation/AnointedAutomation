@@ -27,23 +27,6 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Empty(profile.LoadFindings);
         }
 
-        /// <summary>Proves an unknown top-level field is kept in the extra bag and reported once as an info
-        /// finding, so a later template can still ask for it.</summary>
-        [Fact]
-        [Trait("finding", FindingCodes.ProfileUnknownField)]
-        public void Load_UnknownField_KeptInExtra()
-        {
-            string json = "{\n  \"organization_name\": \"Example Organization\",\n  \"demographics_noted\": \"kept for a later report\"\n}";
-
-            OrgProfile profile = OrgProfileJson.Load(json);
-
-            Assert.Equal("kept for a later report", profile.Extra.GetProperty("demographics_noted").GetString());
-            MappingFinding finding = Assert.Single(profile.LoadFindings);
-            Assert.Equal(FindingCodes.ProfileUnknownField, finding.Code);
-            Assert.Equal(FindingSeverity.Info, finding.severity);
-            Assert.Equal("demographics_noted", finding.Path);
-        }
-
         /// <summary>Proves a malformed EIN is a normal outcome: it is reported as a warning finding and never
         /// thrown.</summary>
         [Fact]
@@ -59,6 +42,23 @@ namespace AnointedAutomation.GrantKit.Tests
             MappingFinding finding = Assert.Single(profile.LoadFindings);
             Assert.Equal(FindingCodes.ProfileInvalidEin, finding.Code);
             Assert.Equal(FindingSeverity.Warning, finding.severity);
+        }
+
+        /// <summary>Proves an unknown top-level field is kept in the extra bag and reported once as an info
+        /// finding, so a later template can still ask for it.</summary>
+        [Fact]
+        [Trait("finding", FindingCodes.ProfileUnknownField)]
+        public void Load_UnknownField_KeptInExtra()
+        {
+            string json = "{\n  \"organization_name\": \"Example Organization\",\n  \"demographics_noted\": \"kept for a later report\"\n}";
+
+            OrgProfile profile = OrgProfileJson.Load(json);
+
+            Assert.Equal("kept for a later report", profile.Extra.GetProperty("demographics_noted").GetString());
+            MappingFinding finding = Assert.Single(profile.LoadFindings);
+            Assert.Equal(FindingCodes.ProfileUnknownField, finding.Code);
+            Assert.Equal(FindingSeverity.Info, finding.severity);
+            Assert.Equal("demographics_noted", finding.Path);
         }
 
         /// <summary>Proves a present field of the wrong JSON type is a finding that names the field and leaves the

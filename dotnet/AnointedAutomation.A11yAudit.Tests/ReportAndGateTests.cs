@@ -19,74 +19,32 @@ namespace AnointedAutomation.A11yAudit.Tests
         /// <summary>Two pages: one with a critical finding, one with a needs-review finding and a failure.</summary>
         private static readonly A11ySiteResult Site = BuildSite();
 
-        /// <summary>Proves the text report names the site, counts the pages and carries the note about the limits of a static check.</summary>
+        /// <summary>Proves invalid baseline JSON reaches the log at Warning before the parse rethrows, so no catch hides the failure.</summary>
         [Fact]
-        public void Text_NamesTheSiteAndTheLimits()
+        public void Baseline_InvalidJson_LogsAWarningBeforeItThrows()
         {
-            string report = A11yReportWriter.ToText(Site);
-
-            Assert.Contains("Accessibility report for https://example.com/", report);
-            Assert.Contains("2 pages checked", report);
-            Assert.Contains("img-alt", report);
-            Assert.Contains("Check the site by hand", report);
-        }
-
-        /// <summary>Proves the Markdown report lists the same problems as the text report, so a pull request comment cannot disagree.</summary>
-        [Fact]
-        public void Markdown_ListsTheSameProblems()
-        {
-            string report = A11yReportWriter.ToMarkdown(Site);
-
-            Assert.Contains("# Accessibility report for https://example.com/", report);
-            Assert.Contains("`img-alt`", report);
-            Assert.Contains("| Critical | 1 |", report);
-            Assert.Contains("Check the site by hand", report);
-        }
-
-        /// <summary>Proves the HTML report is one escaped page that names the problem and its element, so no markup can leak.</summary>
-        [Fact]
-        public void Html_EscapesTheFindingText()
-        {
-            string report = A11yReportWriter.ToHtml(Site);
-
-            Assert.StartsWith("<!DOCTYPE html>", report);
-            Assert.Contains("impact-critical", report);
-            Assert.DoesNotContain("<img src=", report);
-            Assert.Contains("&lt;img", report);
-        }
-
-        /// <summary>Proves the JSON export carries the counts and the lower-case impact names the npm kit writes.</summary>
-        [Fact]
-        public void Json_CarriesTheCounts()
-        {
-            string json = A11yJsonReport.Write(Site);
-
-            using (JsonDocument document = JsonDocument.Parse(json))
+            List<LogMessage> seen = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                JsonElement root = document.RootElement;
-                Assert.Equal("https://example.com/", root.GetProperty("siteUrl").GetString());
-                Assert.Equal(2, root.GetProperty("pagesAudited").GetInt32());
-                Assert.Equal(1, root.GetProperty("failedByImpact").GetProperty("critical").GetInt32());
-                Assert.Equal(1, root.GetProperty("needsReviewCount").GetInt32());
-                Assert.Equal("failed", root.GetProperty("pages")[0].GetProperty("findings")[0].GetProperty("status").GetString());
-            }
-        }
-
-        /// <summary>Proves the SARIF export is 2.1.0 with one result per finding and an error level for a serious problem.</summary>
-        [Fact]
-        public void Sarif_WritesOneResultPerFinding()
-        {
-            string sarif = A11ySarifExport.Write(Site);
-
-            using (JsonDocument document = JsonDocument.Parse(sarif))
+                lock (seen)
+                {
+                    seen.Add(e.Log);
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
             {
-                JsonElement root = document.RootElement;
-                Assert.Equal("2.1.0", root.GetProperty("version").GetString());
-                JsonElement results = root.GetProperty("runs")[0].GetProperty("results");
-                Assert.Equal(2, results.GetArrayLength());
-                Assert.Equal("error", results[0].GetProperty("level").GetString());
-                Assert.Equal("note", results[1].GetProperty("level").GetString());
+                Assert.Throws<ArgumentException>(() => A11yBaseline.Parse("{ not json"));
             }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            LogMessage warning = Assert.Single(seen, log => log.messageType == MessageType.Warning
+                && log.Message != null
+                && log.Message.Contains("A11yBaseline.Parse", StringComparison.Ordinal));
+            Assert.NotNull(warning.Message);
         }
 
         /// <summary>Proves a baseline survives a round trip, so a committed baseline file keeps accepting the same problems.</summary>
@@ -100,6 +58,24 @@ namespace AnointedAutomation.A11yAudit.Tests
 
             Assert.Equal(1, reloaded.Count);
             Assert.True(reloaded.Contains(finding));
+        }
+
+        /// <summary>Proves a baseline of another version is refused, so an old file cannot silently accept nothing.</summary>
+        [Fact]
+        public void Baseline_WrongVersion_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => A11yBaseline.Parse("{\"version\": 9, \"findings\": []}"));
+        }
+
+        /// <summary>Proves the gate counts the pages a run read, so the summary can say how many pages were audited.</summary>
+        [Fact]
+        public void Gate_CountsThePagesItRead()
+        {
+            A11yGateResult gate = A11yGate.Evaluate(Site, 1, null);
+
+            Assert.Equal(2, gate.pagesRead);
+            Assert.False(gate.readNothing);
+            Assert.True(gate.passed);
         }
 
         /// <summary>Proves the gate fails on a new problem and passes when the baseline accepts it.</summary>
@@ -116,24 +92,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal(1, withoutBaseline.newFailed);
             Assert.True(withBaseline.passed);
             Assert.Equal(1, withBaseline.acceptedByBaseline);
-        }
-
-        /// <summary>Proves a fail-under threshold is a ceiling, so one known problem passes at 1 and fails at 0.</summary>
-        [Fact]
-        public void Gate_HonoursTheThreshold()
-        {
-            Assert.True(A11yGate.Evaluate(Site, 1, null).passed);
-            Assert.False(A11yGate.Evaluate(Site, 0, null).passed);
-        }
-
-        /// <summary>Proves a needs-review finding never fails the gate, because only a person can decide it.</summary>
-        [Fact]
-        public void Gate_IgnoresNeedsReview()
-        {
-            A11yGateResult gate = A11yGate.Evaluate(Site, 0, null);
-
-            Assert.Equal(1, gate.needsReview);
-            Assert.Equal(1, gate.failed);
         }
 
         /// <summary>
@@ -168,50 +126,92 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.False(gate.passed);
         }
 
-        /// <summary>Proves the gate counts the pages a run read, so the summary can say how many pages were audited.</summary>
+        /// <summary>Proves a fail-under threshold is a ceiling, so one known problem passes at 1 and fails at 0.</summary>
         [Fact]
-        public void Gate_CountsThePagesItRead()
+        public void Gate_HonoursTheThreshold()
         {
-            A11yGateResult gate = A11yGate.Evaluate(Site, 1, null);
-
-            Assert.Equal(2, gate.pagesRead);
-            Assert.False(gate.readNothing);
-            Assert.True(gate.passed);
+            Assert.True(A11yGate.Evaluate(Site, 1, null).passed);
+            Assert.False(A11yGate.Evaluate(Site, 0, null).passed);
         }
 
-        /// <summary>Proves a baseline of another version is refused, so an old file cannot silently accept nothing.</summary>
+        /// <summary>Proves a needs-review finding never fails the gate, because only a person can decide it.</summary>
         [Fact]
-        public void Baseline_WrongVersion_Throws()
+        public void Gate_IgnoresNeedsReview()
         {
-            Assert.Throws<ArgumentException>(() => A11yBaseline.Parse("{\"version\": 9, \"findings\": []}"));
+            A11yGateResult gate = A11yGate.Evaluate(Site, 0, null);
+
+            Assert.Equal(1, gate.needsReview);
+            Assert.Equal(1, gate.failed);
         }
 
-        /// <summary>Proves invalid baseline JSON reaches the log at Warning before the parse rethrows, so no catch hides the failure.</summary>
+        /// <summary>Proves the HTML report is one escaped page that names the problem and its element, so no markup can leak.</summary>
         [Fact]
-        public void Baseline_InvalidJson_LogsAWarningBeforeItThrows()
+        public void Html_EscapesTheFindingText()
         {
-            List<LogMessage> seen = new List<LogMessage>();
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                lock (seen)
-                {
-                    seen.Add(e.Log);
-                }
-            };
-            LogMessage.LogAdded += handler;
-            try
-            {
-                Assert.Throws<ArgumentException>(() => A11yBaseline.Parse("{ not json"));
-            }
-            finally
-            {
-                LogMessage.LogAdded -= handler;
-            }
+            string report = A11yReportWriter.ToHtml(Site);
 
-            LogMessage warning = Assert.Single(seen, log => log.messageType == MessageType.Warning
-                && log.Message != null
-                && log.Message.Contains("A11yBaseline.Parse", StringComparison.Ordinal));
-            Assert.NotNull(warning.Message);
+            Assert.StartsWith("<!DOCTYPE html>", report);
+            Assert.Contains("impact-critical", report);
+            Assert.DoesNotContain("<img src=", report);
+            Assert.Contains("&lt;img", report);
+        }
+
+        /// <summary>Proves the JSON export carries the counts and the lower-case impact names the npm kit writes.</summary>
+        [Fact]
+        public void Json_CarriesTheCounts()
+        {
+            string json = A11yJsonReport.Write(Site);
+
+            using (JsonDocument document = JsonDocument.Parse(json))
+            {
+                JsonElement root = document.RootElement;
+                Assert.Equal("https://example.com/", root.GetProperty("siteUrl").GetString());
+                Assert.Equal(2, root.GetProperty("pagesAudited").GetInt32());
+                Assert.Equal(1, root.GetProperty("failedByImpact").GetProperty("critical").GetInt32());
+                Assert.Equal(1, root.GetProperty("needsReviewCount").GetInt32());
+                Assert.Equal("failed", root.GetProperty("pages")[0].GetProperty("findings")[0].GetProperty("status").GetString());
+            }
+        }
+
+        /// <summary>Proves the Markdown report lists the same problems as the text report, so a pull request comment cannot disagree.</summary>
+        [Fact]
+        public void Markdown_ListsTheSameProblems()
+        {
+            string report = A11yReportWriter.ToMarkdown(Site);
+
+            Assert.Contains("# Accessibility report for https://example.com/", report);
+            Assert.Contains("`img-alt`", report);
+            Assert.Contains("| Critical | 1 |", report);
+            Assert.Contains("Check the site by hand", report);
+        }
+
+        /// <summary>Proves the SARIF export is 2.1.0 with one result per finding and an error level for a serious problem.</summary>
+        [Fact]
+        public void Sarif_WritesOneResultPerFinding()
+        {
+            string sarif = A11ySarifExport.Write(Site);
+
+            using (JsonDocument document = JsonDocument.Parse(sarif))
+            {
+                JsonElement root = document.RootElement;
+                Assert.Equal("2.1.0", root.GetProperty("version").GetString());
+                JsonElement results = root.GetProperty("runs")[0].GetProperty("results");
+                Assert.Equal(2, results.GetArrayLength());
+                Assert.Equal("error", results[0].GetProperty("level").GetString());
+                Assert.Equal("note", results[1].GetProperty("level").GetString());
+            }
+        }
+
+        /// <summary>Proves the text report names the site, counts the pages and carries the note about the limits of a static check.</summary>
+        [Fact]
+        public void Text_NamesTheSiteAndTheLimits()
+        {
+            string report = A11yReportWriter.ToText(Site);
+
+            Assert.Contains("Accessibility report for https://example.com/", report);
+            Assert.Contains("2 pages checked", report);
+            Assert.Contains("img-alt", report);
+            Assert.Contains("Check the site by hand", report);
         }
 
         /// <summary>Builds the fixed run the tests read: one critical image finding and one needs-review target-size finding.</summary>

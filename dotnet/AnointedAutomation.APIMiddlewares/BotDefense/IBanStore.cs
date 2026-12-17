@@ -57,13 +57,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     /// </summary>
     public interface IBanStore
     {
-        /// <summary>
-        /// Gets the active ban for an IP.
-        /// </summary>
-        /// <param name="ip">The IP text.</param>
-        /// <param name="cancellationToken">Cancellation.</param>
-        /// <returns>The active ban, or null when the IP is not banned (expired bans must read as null).</returns>
-        Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken);
 
         /// <summary>
         /// Bans an IP until the duration passes. Banning an already banned IP extends the ban.
@@ -78,6 +71,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <param name="cancellationToken">Cancellation.</param>
         /// <returns>A task.</returns>
         Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken);
+        /// <summary>
+        /// Gets the active ban for an IP.
+        /// </summary>
+        /// <param name="ip">The IP text.</param>
+        /// <param name="cancellationToken">Cancellation.</param>
+        /// <returns>The active ban, or null when the IP is not banned (expired bans must read as null).</returns>
+        Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken);
 
         /// <summary>
         /// Removes a ban.
@@ -119,22 +119,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         }
 
         /// <inheritdoc />
-        public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
-        {
-            BanRecord? record;
-            if (_bans.TryGetValue(ip, out record))
-            {
-                if (record.ExpiresAt > _clock())
-                {
-                    return Task.FromResult<BanRecord?>(record);
-                }
-                BanRecord? removed;
-                _bans.TryRemove(ip, out removed);
-            }
-            return Task.FromResult<BanRecord?>(null);
-        }
-
-        /// <inheritdoc />
         public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
         {
             DateTimeOffset now = _clock();
@@ -148,6 +132,22 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 new BanRecord { Ip = ip, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = now, ExpiresAt = expires },
                 (key, existing) => new BanRecord { Ip = ip, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = existing.CreatedAt, ExpiresAt = existing.ExpiresAt > expires ? existing.ExpiresAt : expires });
             return Task.CompletedTask;
+        }
+
+        /// <inheritdoc />
+        public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
+        {
+            BanRecord? record;
+            if (_bans.TryGetValue(ip, out record))
+            {
+                if (record.ExpiresAt > _clock())
+                {
+                    return Task.FromResult<BanRecord?>(record);
+                }
+                BanRecord? removed;
+                _bans.TryRemove(ip, out removed);
+            }
+            return Task.FromResult<BanRecord?>(null);
         }
 
         /// <inheritdoc />

@@ -15,82 +15,32 @@ namespace AnointedAutomation.Optimization.Tests
 {
     public class BsonMapTests
     {
-        private static BsonDocument Sample() => new BsonDocument
-        {
-            { "name", "widget" },
-            { "count", 7 },
-            { "big", 9000000000L },
-            { "price", 12.5 },
-            { "active", true },
-            { "when", new BsonDateTime(new DateTime(2026, 7, 30, 0, 0, 0, DateTimeKind.Utc)) },
-            { "nothing", BsonNull.Value },
-        };
 
         /// <summary>
-        /// Proves Has is true only for an element that exists and is neither BsonNull nor missing, so a caller can
-        /// distinguish an absent field from a stored null.
+        /// Proves the BsonValue accessors coerce like their document counterparts, truncating doubles, parsing numeric
+        /// strings and rejecting non-boolean or non-date values.
         /// </summary>
         [Fact]
-        public void Has_TrueForPresent_FalseForMissingOrNull()
+        public void BsonValueOverloads_CoerceLikeTheirDocumentCounterparts()
         {
-            BsonDocument doc = Sample();
-            Assert.True(doc.Has("name"));
-            Assert.False(doc.Has("nothing"));
-            Assert.False(doc.Has("absent"));
-        }
+            Assert.Equal("hi", ((BsonValue?)new BsonString("hi")).AsStringOrNull());
+            Assert.Equal("7", ((BsonValue?)new BsonInt32(7)).AsStringOrNull());
+            Assert.Null(((BsonValue?)null).AsStringOrNull());
 
-        /// <summary>
-        /// Proves GetStringOr returns the string only for a real BSON string and otherwise the fallback, so a numeric
-        /// or null field never renders as text.
-        /// </summary>
-        [Fact]
-        public void GetStringOr_ReadsOrFallsBack()
-        {
-            BsonDocument doc = Sample();
-            Assert.Equal("widget", doc.GetStringOr("name"));
-            Assert.Equal("def", doc.GetStringOr("absent", "def"));
-            Assert.Equal("def", doc.GetStringOr("nothing", "def"));
-            Assert.Equal("def", doc.GetStringOr("count", "def"));
-        }
+            Assert.Equal(9L, ((BsonValue?)new BsonInt64(9L)).AsInt64Or());
+            Assert.Equal(3L, ((BsonValue?)new BsonDouble(3.9)).AsInt64Or());
+            Assert.Equal(42L, ((BsonValue?)new BsonString("42")).AsInt64Or());
+            Assert.Equal(-1L, ((BsonValue?)new BsonString("x")).AsInt64Or(-1));
+            Assert.Equal(0L, ((BsonValue?)null).AsInt64Or());
 
-        /// <summary>
-        /// Proves GetStringOrNull keeps an empty string but returns null for a wrong type, BsonNull or a missing key.
-        /// </summary>
-        [Fact]
-        public void GetStringOrNull_StrictString_ElseNull()
-        {
-            BsonDocument doc = Sample();
-            Assert.Equal("widget", doc.GetStringOrNull("name"));
-            Assert.Null(doc.GetStringOrNull("absent"));
-            Assert.Null(doc.GetStringOrNull("nothing"));
-            Assert.Null(doc.GetStringOrNull("count"));
-        }
+            Assert.True(((BsonValue?)new BsonBoolean(true)).AsBooleanOr());
+            Assert.False(((BsonValue?)new BsonString("true")).AsBooleanOr());
+            Assert.True(((BsonValue?)null).AsBooleanOr(true));
 
-        /// <summary>
-        /// Proves the strict numeric readers convert a numeric field and otherwise return the supplied fallback, so a
-        /// partially populated document never throws.
-        /// </summary>
-        [Fact]
-        public void NumericGetters_ReadOrFallBack()
-        {
-            BsonDocument doc = Sample();
-            Assert.Equal(7, doc.GetIntOr("count"));
-            Assert.Equal(-1, doc.GetIntOr("name", -1));
-            Assert.Equal(9000000000L, doc.GetLongOr("big"));
-            Assert.Equal(12.5, doc.GetDoubleOr("price"));
-            Assert.Equal(1.0, doc.GetDoubleOr("absent", 1.0));
-        }
-
-        /// <summary>
-        /// Proves GetBoolOr accepts only a BSON boolean and returns the fallback for a missing or string value.
-        /// </summary>
-        [Fact]
-        public void GetBoolOr_ReadsOrFallsBack()
-        {
-            BsonDocument doc = Sample();
-            Assert.True(doc.GetBoolOr("active"));
-            Assert.True(doc.GetBoolOr("absent", true));
-            Assert.False(doc.GetBoolOr("name", false));
+            DateTime when = new DateTime(2026, 7, 30, 0, 0, 0, DateTimeKind.Utc);
+            Assert.Equal(when, ((BsonValue?)new BsonDateTime(when)).AsNullableUtcDateTime());
+            Assert.Null(((BsonValue?)new BsonString("nope")).AsNullableUtcDateTime());
+            Assert.Null(((BsonValue?)null).AsNullableUtcDateTime());
         }
 
         /// <summary>
@@ -108,65 +58,56 @@ namespace AnointedAutomation.Optimization.Tests
         }
 
         /// <summary>
-        /// Proves GetTrimmedStringOrNull trims a string and treats a blank result as absent while rejecting non-strings.
+        /// Proves GetBoolCoercedOrNull accepts a boolean or the strings "true"/"false" and returns null for any other
+        /// value or a missing key.
         /// </summary>
         [Fact]
-        public void GetTrimmedStringOrNull_TrimsAndCollapsesBlank()
+        public void GetBoolCoercedOrNull_BoolOrStringOrNull()
         {
-            BsonDocument doc = new BsonDocument
-            {
-                { "padded", "  hi  " },
-                { "blank", "   " },
-                { "num", 5 },
-                { "nul", BsonNull.Value },
-            };
-            Assert.Equal("hi", doc.GetTrimmedStringOrNull("padded"));
-            Assert.Null(doc.GetTrimmedStringOrNull("blank"));
-            Assert.Null(doc.GetTrimmedStringOrNull("num"));
-            Assert.Null(doc.GetTrimmedStringOrNull("nul"));
-            Assert.Null(doc.GetTrimmedStringOrNull("absent"));
+            Assert.True(new BsonDocument { { "b", true } }.GetBoolCoercedOrNull("b"));
+            Assert.True(new BsonDocument { { "b", "true" } }.GetBoolCoercedOrNull("b"));
+            Assert.False(new BsonDocument { { "b", "false" } }.GetBoolCoercedOrNull("b"));
+            Assert.Null(new BsonDocument { { "b", "maybe" } }.GetBoolCoercedOrNull("b"));
+            Assert.Null(new BsonDocument().GetBoolCoercedOrNull("b"));
         }
 
         /// <summary>
-        /// Proves the primary key wins even when it is unusable and the fallback key is consulted only when the
-        /// primary is entirely absent, matching the hybrid-casing cache reads.
+        /// Proves GetBoolOr accepts only a BSON boolean and returns the fallback for a missing or string value.
         /// </summary>
         [Fact]
-        public void GetTrimmedStringOrNull_PascalCamel_FirstPresentKeyWins()
+        public void GetBoolOr_ReadsOrFallsBack()
         {
-            BsonDocument primaryBad = new BsonDocument { { "Sku", 7 }, { "sku", "legacy" } };
-            Assert.Null(primaryBad.GetTrimmedStringOrNull("Sku", "sku"));
-
-            BsonDocument fallback = new BsonDocument { { "sku", "  legacy  " } };
-            Assert.Equal("legacy", fallback.GetTrimmedStringOrNull("Sku", "sku"));
-
-            BsonDocument primaryGood = new BsonDocument { { "Sku", "pascal" }, { "sku", "legacy" } };
-            Assert.Equal("pascal", primaryGood.GetTrimmedStringOrNull("Sku", "sku"));
+            BsonDocument doc = Sample();
+            Assert.True(doc.GetBoolOr("active"));
+            Assert.True(doc.GetBoolOr("absent", true));
+            Assert.False(doc.GetBoolOr("name", false));
         }
 
         /// <summary>
-        /// Proves GetNumberAsStringOrNull renders a numeric value in integral form and returns null for a string or a
-        /// missing key.
+        /// Proves GetDoubleCoercedOrNull returns a nullable double for a number or numeric string and null for a bad
+        /// string, BsonNull or a missing key.
         /// </summary>
         [Fact]
-        public void GetNumberAsStringOrNull_RendersIntegralForm()
+        public void GetDoubleCoercedOrNull_NumericStringOrNull()
         {
-            BsonDocument doc = new BsonDocument { { "id", 4200000000L }, { "d", 12.9 }, { "s", "x" } };
-            Assert.Equal("4200000000", doc.GetNumberAsStringOrNull("id"));
-            Assert.Equal("12", doc.GetNumberAsStringOrNull("d"));
-            Assert.Null(doc.GetNumberAsStringOrNull("s"));
-            Assert.Null(doc.GetNumberAsStringOrNull("absent"));
+            Assert.Equal(5.0, new BsonDocument { { "a", 5 } }.GetDoubleCoercedOrNull("a"));
+            Assert.Equal(6.25, new BsonDocument { { "a", "6.25" } }.GetDoubleCoercedOrNull("a"));
+            Assert.Null(new BsonDocument { { "a", "bad" } }.GetDoubleCoercedOrNull("a"));
+            Assert.Null(new BsonDocument { { "a", BsonNull.Value } }.GetDoubleCoercedOrNull("a"));
+            Assert.Null(new BsonDocument().GetDoubleCoercedOrNull("a"));
         }
 
         /// <summary>
-        /// Proves GetNumberAsStringOrNull keeps an Int64 above 2^53 exact (no double round-trip), which the old
-        /// Optimization copy lost.
+        /// Proves GetDoubleCoercedOr reads a numeric or numeric-string value under the primary or fallback key and
+        /// falls back when the value is missing, null or unparseable.
         /// </summary>
         [Fact]
-        public void GetNumberAsStringOrNull_KeepsPrecisionAbove2Pow53()
+        public void GetDoubleCoercedOr_PascalCamel_NumericOrString()
         {
-            BsonDocument doc = new BsonDocument { { "id", 9007199254740993L } };
-            Assert.Equal("9007199254740993", doc.GetNumberAsStringOrNull("id"));
+            Assert.Equal(12.5, new BsonDocument { { "Price", 12.5 } }.GetDoubleCoercedOr("Price", "price"));
+            Assert.Equal(19.99, new BsonDocument { { "price", "19.99" } }.GetDoubleCoercedOr("Price", "price"));
+            Assert.Equal(3.0, new BsonDocument { { "price", "n/a" } }.GetDoubleCoercedOr("Price", "price", 3.0));
+            Assert.Equal(0.0, new BsonDocument().GetDoubleCoercedOr("Price", "price"));
         }
 
         /// <summary>
@@ -210,71 +151,120 @@ namespace AnointedAutomation.Optimization.Tests
         }
 
         /// <summary>
-        /// Proves GetDoubleCoercedOr reads a numeric or numeric-string value under the primary or fallback key and
-        /// falls back when the value is missing, null or unparseable.
+        /// Proves GetNumberAsStringOrNull keeps an Int64 above 2^53 exact (no double round-trip), which the old
+        /// Optimization copy lost.
         /// </summary>
         [Fact]
-        public void GetDoubleCoercedOr_PascalCamel_NumericOrString()
+        public void GetNumberAsStringOrNull_KeepsPrecisionAbove2Pow53()
         {
-            Assert.Equal(12.5, new BsonDocument { { "Price", 12.5 } }.GetDoubleCoercedOr("Price", "price"));
-            Assert.Equal(19.99, new BsonDocument { { "price", "19.99" } }.GetDoubleCoercedOr("Price", "price"));
-            Assert.Equal(3.0, new BsonDocument { { "price", "n/a" } }.GetDoubleCoercedOr("Price", "price", 3.0));
-            Assert.Equal(0.0, new BsonDocument().GetDoubleCoercedOr("Price", "price"));
+            BsonDocument doc = new BsonDocument { { "id", 9007199254740993L } };
+            Assert.Equal("9007199254740993", doc.GetNumberAsStringOrNull("id"));
         }
 
         /// <summary>
-        /// Proves GetDoubleCoercedOrNull returns a nullable double for a number or numeric string and null for a bad
-        /// string, BsonNull or a missing key.
+        /// Proves GetNumberAsStringOrNull renders a numeric value in integral form and returns null for a string or a
+        /// missing key.
         /// </summary>
         [Fact]
-        public void GetDoubleCoercedOrNull_NumericStringOrNull()
+        public void GetNumberAsStringOrNull_RendersIntegralForm()
         {
-            Assert.Equal(5.0, new BsonDocument { { "a", 5 } }.GetDoubleCoercedOrNull("a"));
-            Assert.Equal(6.25, new BsonDocument { { "a", "6.25" } }.GetDoubleCoercedOrNull("a"));
-            Assert.Null(new BsonDocument { { "a", "bad" } }.GetDoubleCoercedOrNull("a"));
-            Assert.Null(new BsonDocument { { "a", BsonNull.Value } }.GetDoubleCoercedOrNull("a"));
-            Assert.Null(new BsonDocument().GetDoubleCoercedOrNull("a"));
+            BsonDocument doc = new BsonDocument { { "id", 4200000000L }, { "d", 12.9 }, { "s", "x" } };
+            Assert.Equal("4200000000", doc.GetNumberAsStringOrNull("id"));
+            Assert.Equal("12", doc.GetNumberAsStringOrNull("d"));
+            Assert.Null(doc.GetNumberAsStringOrNull("s"));
+            Assert.Null(doc.GetNumberAsStringOrNull("absent"));
         }
 
         /// <summary>
-        /// Proves GetBoolCoercedOrNull accepts a boolean or the strings "true"/"false" and returns null for any other
-        /// value or a missing key.
+        /// Proves GetStringOrNull keeps an empty string but returns null for a wrong type, BsonNull or a missing key.
         /// </summary>
         [Fact]
-        public void GetBoolCoercedOrNull_BoolOrStringOrNull()
+        public void GetStringOrNull_StrictString_ElseNull()
         {
-            Assert.True(new BsonDocument { { "b", true } }.GetBoolCoercedOrNull("b"));
-            Assert.True(new BsonDocument { { "b", "true" } }.GetBoolCoercedOrNull("b"));
-            Assert.False(new BsonDocument { { "b", "false" } }.GetBoolCoercedOrNull("b"));
-            Assert.Null(new BsonDocument { { "b", "maybe" } }.GetBoolCoercedOrNull("b"));
-            Assert.Null(new BsonDocument().GetBoolCoercedOrNull("b"));
+            BsonDocument doc = Sample();
+            Assert.Equal("widget", doc.GetStringOrNull("name"));
+            Assert.Null(doc.GetStringOrNull("absent"));
+            Assert.Null(doc.GetStringOrNull("nothing"));
+            Assert.Null(doc.GetStringOrNull("count"));
         }
 
         /// <summary>
-        /// Proves the BsonValue accessors coerce like their document counterparts, truncating doubles, parsing numeric
-        /// strings and rejecting non-boolean or non-date values.
+        /// Proves GetStringOr returns the string only for a real BSON string and otherwise the fallback, so a numeric
+        /// or null field never renders as text.
         /// </summary>
         [Fact]
-        public void BsonValueOverloads_CoerceLikeTheirDocumentCounterparts()
+        public void GetStringOr_ReadsOrFallsBack()
         {
-            Assert.Equal("hi", ((BsonValue?)new BsonString("hi")).AsStringOrNull());
-            Assert.Equal("7", ((BsonValue?)new BsonInt32(7)).AsStringOrNull());
-            Assert.Null(((BsonValue?)null).AsStringOrNull());
+            BsonDocument doc = Sample();
+            Assert.Equal("widget", doc.GetStringOr("name"));
+            Assert.Equal("def", doc.GetStringOr("absent", "def"));
+            Assert.Equal("def", doc.GetStringOr("nothing", "def"));
+            Assert.Equal("def", doc.GetStringOr("count", "def"));
+        }
 
-            Assert.Equal(9L, ((BsonValue?)new BsonInt64(9L)).AsInt64Or());
-            Assert.Equal(3L, ((BsonValue?)new BsonDouble(3.9)).AsInt64Or());
-            Assert.Equal(42L, ((BsonValue?)new BsonString("42")).AsInt64Or());
-            Assert.Equal(-1L, ((BsonValue?)new BsonString("x")).AsInt64Or(-1));
-            Assert.Equal(0L, ((BsonValue?)null).AsInt64Or());
+        /// <summary>
+        /// Proves the primary key wins even when it is unusable and the fallback key is consulted only when the
+        /// primary is entirely absent, matching the hybrid-casing cache reads.
+        /// </summary>
+        [Fact]
+        public void GetTrimmedStringOrNull_PascalCamel_FirstPresentKeyWins()
+        {
+            BsonDocument primaryBad = new BsonDocument { { "Sku", 7 }, { "sku", "legacy" } };
+            Assert.Null(primaryBad.GetTrimmedStringOrNull("Sku", "sku"));
 
-            Assert.True(((BsonValue?)new BsonBoolean(true)).AsBooleanOr());
-            Assert.False(((BsonValue?)new BsonString("true")).AsBooleanOr());
-            Assert.True(((BsonValue?)null).AsBooleanOr(true));
+            BsonDocument fallback = new BsonDocument { { "sku", "  legacy  " } };
+            Assert.Equal("legacy", fallback.GetTrimmedStringOrNull("Sku", "sku"));
 
-            DateTime when = new DateTime(2026, 7, 30, 0, 0, 0, DateTimeKind.Utc);
-            Assert.Equal(when, ((BsonValue?)new BsonDateTime(when)).AsNullableUtcDateTime());
-            Assert.Null(((BsonValue?)new BsonString("nope")).AsNullableUtcDateTime());
-            Assert.Null(((BsonValue?)null).AsNullableUtcDateTime());
+            BsonDocument primaryGood = new BsonDocument { { "Sku", "pascal" }, { "sku", "legacy" } };
+            Assert.Equal("pascal", primaryGood.GetTrimmedStringOrNull("Sku", "sku"));
+        }
+
+        /// <summary>
+        /// Proves GetTrimmedStringOrNull trims a string and treats a blank result as absent while rejecting non-strings.
+        /// </summary>
+        [Fact]
+        public void GetTrimmedStringOrNull_TrimsAndCollapsesBlank()
+        {
+            BsonDocument doc = new BsonDocument
+            {
+                { "padded", "  hi  " },
+                { "blank", "   " },
+                { "num", 5 },
+                { "nul", BsonNull.Value },
+            };
+            Assert.Equal("hi", doc.GetTrimmedStringOrNull("padded"));
+            Assert.Null(doc.GetTrimmedStringOrNull("blank"));
+            Assert.Null(doc.GetTrimmedStringOrNull("num"));
+            Assert.Null(doc.GetTrimmedStringOrNull("nul"));
+            Assert.Null(doc.GetTrimmedStringOrNull("absent"));
+        }
+
+        /// <summary>
+        /// Proves Has is true only for an element that exists and is neither BsonNull nor missing, so a caller can
+        /// distinguish an absent field from a stored null.
+        /// </summary>
+        [Fact]
+        public void Has_TrueForPresent_FalseForMissingOrNull()
+        {
+            BsonDocument doc = Sample();
+            Assert.True(doc.Has("name"));
+            Assert.False(doc.Has("nothing"));
+            Assert.False(doc.Has("absent"));
+        }
+
+        /// <summary>
+        /// Proves the strict numeric readers convert a numeric field and otherwise return the supplied fallback, so a
+        /// partially populated document never throws.
+        /// </summary>
+        [Fact]
+        public void NumericGetters_ReadOrFallBack()
+        {
+            BsonDocument doc = Sample();
+            Assert.Equal(7, doc.GetIntOr("count"));
+            Assert.Equal(-1, doc.GetIntOr("name", -1));
+            Assert.Equal(9000000000L, doc.GetLongOr("big"));
+            Assert.Equal(12.5, doc.GetDoubleOr("price"));
+            Assert.Equal(1.0, doc.GetDoubleOr("absent", 1.0));
         }
 
         /// <summary>
@@ -288,5 +278,15 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.Equal(-1L, new BsonDouble(1e30).AsInt64Or(-1));
             Assert.Equal(-1L, BsonNull.Value.AsInt64Or(-1));
         }
+        private static BsonDocument Sample() => new BsonDocument
+        {
+            { "name", "widget" },
+            { "count", 7 },
+            { "big", 9000000000L },
+            { "price", 12.5 },
+            { "active", true },
+            { "when", new BsonDateTime(new DateTime(2026, 7, 30, 0, 0, 0, DateTimeKind.Utc)) },
+            { "nothing", BsonNull.Value },
+        };
     }
 }

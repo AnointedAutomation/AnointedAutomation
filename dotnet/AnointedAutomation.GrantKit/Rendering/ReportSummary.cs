@@ -36,35 +36,35 @@ namespace AnointedAutomation.GrantKit.Rendering
             this.FieldsById = FieldsById;
         }
 
-        /// <summary>How many template fields have text.</summary>
-        internal int filled { get; }
-
-        /// <summary>How many template fields have no text.</summary>
-        internal int missing { get; }
-
-        /// <summary>How many template fields have an over-limit finding.</summary>
-        internal int overLimit { get; }
-
-        /// <summary>The ids of the missing fields, in template order.</summary>
-        internal IReadOnlyList<string> MissingIds { get; }
-
-        /// <summary>The ids of the fields with an over-limit finding, in template order.</summary>
-        internal IReadOnlyList<string> OverLimitIds { get; }
-
-        /// <summary>One row per field with a limit, in template order.</summary>
-        internal IReadOnlyList<SummaryLimitRow> Limits { get; }
-
         /// <summary>One row per field filled from the bank, in template order.</summary>
         internal IReadOnlyList<SummaryAnswerUse> AnswersUsed { get; }
-
-        /// <summary>Every finding of the run, in the order the run reported them.</summary>
-        internal IReadOnlyList<MappingFinding> Findings { get; }
 
         /// <summary>
         /// The report fields by field id, so a renderer finds the text of a template field in one lookup instead of
         /// a scan per field. A template field without a report row is not a key.
         /// </summary>
         internal IReadOnlyDictionary<string, MappedField> FieldsById { get; }
+
+        /// <summary>How many template fields have text.</summary>
+        internal int filled { get; }
+
+        /// <summary>Every finding of the run, in the order the run reported them.</summary>
+        internal IReadOnlyList<MappingFinding> Findings { get; }
+
+        /// <summary>One row per field with a limit, in template order.</summary>
+        internal IReadOnlyList<SummaryLimitRow> Limits { get; }
+
+        /// <summary>How many template fields have no text.</summary>
+        internal int missing { get; }
+
+        /// <summary>The ids of the missing fields, in template order.</summary>
+        internal IReadOnlyList<string> MissingIds { get; }
+
+        /// <summary>How many template fields have an over-limit finding.</summary>
+        internal int overLimit { get; }
+
+        /// <summary>The ids of the fields with an over-limit finding, in template order.</summary>
+        internal IReadOnlyList<string> OverLimitIds { get; }
 
         /// <summary>Builds the summary, checking that the report belongs to the template.</summary>
         /// <param name="template">The template. Not null.</param>
@@ -241,11 +241,11 @@ namespace AnointedAutomation.GrantKit.Rendering
             this.unit = unit;
         }
 
-        /// <summary>The template field id.</summary>
-        internal string FieldId { get; }
-
         /// <summary>How much of the limit the text uses, in the limit unit.</summary>
         internal int count { get; }
+
+        /// <summary>The template field id.</summary>
+        internal string FieldId { get; }
 
         /// <summary>The funder's maximum.</summary>
         internal int max { get; }
@@ -265,11 +265,11 @@ namespace AnointedAutomation.GrantKit.Rendering
             this.version = version;
         }
 
-        /// <summary>The template field id.</summary>
-        internal string FieldId { get; }
-
         /// <summary>The bank answer id.</summary>
         internal string AnswerId { get; }
+
+        /// <summary>The template field id.</summary>
+        internal string FieldId { get; }
 
         /// <summary>The answer version used.</summary>
         internal int version { get; }

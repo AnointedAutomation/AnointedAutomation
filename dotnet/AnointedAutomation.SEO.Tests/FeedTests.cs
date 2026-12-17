@@ -48,6 +48,24 @@ namespace AnointedAutomation.SEO.Tests
             }
         }
 
+        /// <summary>The OpenAI feed's required brand, seller and country fields fail closed.</summary>
+        [Fact]
+        public void AcpRequiresSellerAndCountryFields()
+        {
+            FeedProduct product = new FeedProduct("sku-6", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/6", "https://shop.example/6.png")
+            {
+                priceAmount = 10m,
+                Currency = "USD"
+            };
+
+            SeoReport report = FeedValidator.Validate(new FeedProduct[] { product });
+
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.brand.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.seller_name.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.target_countries.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.store_country.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+        }
+
         /// <summary>TSV has the documented header and one escaped row per variant.</summary>
         [Fact]
         public void AcpTsvHasHeaderAndEscapedRows()
@@ -88,6 +106,46 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal(AcpFeedBuilder.ToJsonLines(products), Unzip(gzip));
         }
 
+        /// <summary>The gzipped Merchant feed round-trips.</summary>
+        [Fact]
+        public void GzippedMerchantXmlRoundTrips()
+        {
+            IReadOnlyList<FeedProduct> products = Catalog();
+
+            Assert.Equal(MerchantFeedBuilder.ToXml(products, "https://shop.example"), Unzip(MerchantFeedBuilder.ToGzippedXml(products, "https://shop.example")));
+        }
+
+        /// <summary>Gzipped TSV round-trips to the plain document.</summary>
+        [Fact]
+        public void GzippedTsvRoundTrips()
+        {
+            IReadOnlyList<FeedProduct> products = Catalog();
+
+            Assert.Equal(AcpFeedBuilder.ToTsv(products), Unzip(AcpFeedBuilder.ToGzippedTsv(products)));
+        }
+
+        /// <summary>Merchant validation does not demand the OpenAI-only brand, seller and country fields.</summary>
+        [Fact]
+        public void MerchantValidationUsesTheTargetsOwnRequiredFields()
+        {
+            FeedProduct product = new FeedProduct("sku-7", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/7", "https://shop.example/7.png")
+            {
+                priceAmount = 10m,
+                Currency = "USD"
+            };
+
+            SeoReport merchant = FeedValidator.Validate(new FeedProduct[] { product }, FeedTarget.Merchant);
+            SeoReport openai = FeedValidator.Validate(new FeedProduct[] { product }, FeedTarget.OpenAi);
+
+            Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.brand", StringComparison.Ordinal));
+            Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.seller_name", StringComparison.Ordinal));
+            Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.target_countries", StringComparison.Ordinal));
+            Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.store_country", StringComparison.Ordinal));
+            Assert.Contains(openai.Findings, finding => string.Equals(finding.Code, "feed.brand.missing", StringComparison.Ordinal));
+            Assert.Contains(openai.Findings, finding => string.Equals(finding.Code, "feed.seller_name.missing", StringComparison.Ordinal));
+            Assert.Contains("<title>Lamp</title>", MerchantFeedBuilder.ToXml(new FeedProduct[] { product }, "https://shop.example"), StringComparison.Ordinal);
+        }
+
         /// <summary>The Merchant feed is RSS 2.0 with the Google namespace and escaped text.</summary>
         [Fact]
         public void MerchantXmlIsRssWithGoogleNamespace()
@@ -105,13 +163,42 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal(2, CountOccurrences(xml, "<item>"));
         }
 
-        /// <summary>The gzipped Merchant feed round-trips.</summary>
+        /// <summary>A variant needs its five required fields at construction.</summary>
         [Fact]
-        public void GzippedMerchantXmlRoundTrips()
+        public void ProductRequiresItsFiveFields()
         {
-            IReadOnlyList<FeedProduct> products = Catalog();
+            Assert.Throws<ArgumentException>(() => new FeedProduct("", "Lamp", "Description", "https://shop.example", "https://shop.example/a.png"));
+            Assert.Throws<ArgumentException>(() => new FeedProduct("sku", "", "Description", "https://shop.example", "https://shop.example/a.png"));
+            Assert.Throws<ArgumentException>(() => new FeedProduct("sku", "Lamp", "", "https://shop.example", "https://shop.example/a.png"));
+            Assert.Throws<ArgumentException>(() => new FeedProduct("sku", "Lamp", "Description", "", "https://shop.example/a.png"));
+            Assert.Throws<ArgumentException>(() => new FeedProduct("sku", "Lamp", "Description", "https://shop.example", " "));
+        }
 
-            Assert.Equal(MerchantFeedBuilder.ToXml(products, "https://shop.example"), Unzip(MerchantFeedBuilder.ToGzippedXml(products, "https://shop.example")));
+        /// <summary>A catalog with errors cannot be rendered.</summary>
+        [Fact]
+        public void RendererRejectsAnInvalidCatalog()
+        {
+            FeedProduct product = new FeedProduct("sku-9", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/9", "https://shop.example/9.png")
+            {
+                priceAmount = 5m,
+                Currency = "usd"
+            };
+
+            Assert.Throws<InvalidOperationException>(() => AcpFeedBuilder.ToJsonLines(new FeedProduct[] { product }));
+            Assert.Throws<InvalidOperationException>(() => MerchantFeedBuilder.ToXml(new FeedProduct[] { product }, "https://shop.example"));
+        }
+
+        /// <summary>Duplicate variant ids and relative links are errors.</summary>
+        [Fact]
+        public void ValidatorReportsDuplicateIdsAndRelativeLinks()
+        {
+            FeedProduct first = new FeedProduct("sku-1", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/1", "https://shop.example/1.png");
+            FeedProduct second = new FeedProduct("sku-1", "Shade", "A shade that is described for long enough to be useful to an agent.", "/shade", "https://shop.example/2.png");
+
+            SeoReport report = FeedValidator.Validate(new FeedProduct[] { first, second });
+
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.id.duplicate", StringComparison.Ordinal));
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.link", StringComparison.Ordinal));
         }
 
         /// <summary>A price without a currency is an error and a required missing price is an error.</summary>
@@ -146,93 +233,6 @@ namespace AnointedAutomation.SEO.Tests
 
             Assert.False(report.Passed);
             Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.availability.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
-        }
-
-        /// <summary>Gzipped TSV round-trips to the plain document.</summary>
-        [Fact]
-        public void GzippedTsvRoundTrips()
-        {
-            IReadOnlyList<FeedProduct> products = Catalog();
-
-            Assert.Equal(AcpFeedBuilder.ToTsv(products), Unzip(AcpFeedBuilder.ToGzippedTsv(products)));
-        }
-
-        /// <summary>Duplicate variant ids and relative links are errors.</summary>
-        [Fact]
-        public void ValidatorReportsDuplicateIdsAndRelativeLinks()
-        {
-            FeedProduct first = new FeedProduct("sku-1", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/1", "https://shop.example/1.png");
-            FeedProduct second = new FeedProduct("sku-1", "Shade", "A shade that is described for long enough to be useful to an agent.", "/shade", "https://shop.example/2.png");
-
-            SeoReport report = FeedValidator.Validate(new FeedProduct[] { first, second });
-
-            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.id.duplicate", StringComparison.Ordinal));
-            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.link", StringComparison.Ordinal));
-        }
-
-        /// <summary>A catalog with errors cannot be rendered.</summary>
-        [Fact]
-        public void RendererRejectsAnInvalidCatalog()
-        {
-            FeedProduct product = new FeedProduct("sku-9", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/9", "https://shop.example/9.png")
-            {
-                priceAmount = 5m,
-                Currency = "usd"
-            };
-
-            Assert.Throws<InvalidOperationException>(() => AcpFeedBuilder.ToJsonLines(new FeedProduct[] { product }));
-            Assert.Throws<InvalidOperationException>(() => MerchantFeedBuilder.ToXml(new FeedProduct[] { product }, "https://shop.example"));
-        }
-
-        /// <summary>The OpenAI feed's required brand, seller and country fields fail closed.</summary>
-        [Fact]
-        public void AcpRequiresSellerAndCountryFields()
-        {
-            FeedProduct product = new FeedProduct("sku-6", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/6", "https://shop.example/6.png")
-            {
-                priceAmount = 10m,
-                Currency = "USD"
-            };
-
-            SeoReport report = FeedValidator.Validate(new FeedProduct[] { product });
-
-            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.brand.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
-            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.seller_name.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
-            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.target_countries.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
-            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.store_country.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
-        }
-
-        /// <summary>Merchant validation does not demand the OpenAI-only brand, seller and country fields.</summary>
-        [Fact]
-        public void MerchantValidationUsesTheTargetsOwnRequiredFields()
-        {
-            FeedProduct product = new FeedProduct("sku-7", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/7", "https://shop.example/7.png")
-            {
-                priceAmount = 10m,
-                Currency = "USD"
-            };
-
-            SeoReport merchant = FeedValidator.Validate(new FeedProduct[] { product }, FeedTarget.Merchant);
-            SeoReport openai = FeedValidator.Validate(new FeedProduct[] { product }, FeedTarget.OpenAi);
-
-            Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.brand", StringComparison.Ordinal));
-            Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.seller_name", StringComparison.Ordinal));
-            Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.target_countries", StringComparison.Ordinal));
-            Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.store_country", StringComparison.Ordinal));
-            Assert.Contains(openai.Findings, finding => string.Equals(finding.Code, "feed.brand.missing", StringComparison.Ordinal));
-            Assert.Contains(openai.Findings, finding => string.Equals(finding.Code, "feed.seller_name.missing", StringComparison.Ordinal));
-            Assert.Contains("<title>Lamp</title>", MerchantFeedBuilder.ToXml(new FeedProduct[] { product }, "https://shop.example"), StringComparison.Ordinal);
-        }
-
-        /// <summary>A variant needs its five required fields at construction.</summary>
-        [Fact]
-        public void ProductRequiresItsFiveFields()
-        {
-            Assert.Throws<ArgumentException>(() => new FeedProduct("", "Lamp", "Description", "https://shop.example", "https://shop.example/a.png"));
-            Assert.Throws<ArgumentException>(() => new FeedProduct("sku", "", "Description", "https://shop.example", "https://shop.example/a.png"));
-            Assert.Throws<ArgumentException>(() => new FeedProduct("sku", "Lamp", "", "https://shop.example", "https://shop.example/a.png"));
-            Assert.Throws<ArgumentException>(() => new FeedProduct("sku", "Lamp", "Description", "", "https://shop.example/a.png"));
-            Assert.Throws<ArgumentException>(() => new FeedProduct("sku", "Lamp", "Description", "https://shop.example", " "));
         }
 
         private static IReadOnlyList<FeedProduct> Catalog()
@@ -281,15 +281,6 @@ namespace AnointedAutomation.SEO.Tests
             return new FeedProduct[] { first, second };
         }
 
-        private static string Unzip(byte[] bytes)
-        {
-            using (GZipStream gzip = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress))
-            using (StreamReader reader = new StreamReader(gzip, Encoding.UTF8))
-            {
-                return reader.ReadToEnd();
-            }
-        }
-
         private static int CountOccurrences(string text, string value)
         {
             int count = 0;
@@ -300,6 +291,15 @@ namespace AnointedAutomation.SEO.Tests
                 index += value.Length;
             }
             return count;
+        }
+
+        private static string Unzip(byte[] bytes)
+        {
+            using (GZipStream gzip = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress))
+            using (StreamReader reader = new StreamReader(gzip, Encoding.UTF8))
+            {
+                return reader.ReadToEnd();
+            }
         }
     }
 }
