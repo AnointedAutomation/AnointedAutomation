@@ -1426,8 +1426,7 @@ class C
             test.TestState.ExpectedDiagnostics.Add(
                 new DiagnosticResult(DiagnosticIds.InvalidOption, DiagnosticSeverity.Error)
                     .WithArguments(CatchMustLogAnalyzer.MaxDelegationDepthKey, "many"));
-            test.SolutionTransforms.Add(AnalyzerTest.UseLatestLanguageVersion);
-            await test.RunAsync();
+            await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
         }
 
         /// <summary>

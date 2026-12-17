@@ -146,8 +146,7 @@ class C
                 new DiagnosticResult(DiagnosticIds.Rule7, DiagnosticSeverity.Warning)
                     .WithLocation(8, 19)
                     .WithArguments("Status", "status", "value-type", "camelCase"));
-            test.SolutionTransforms.Add(AnalyzerTest.UseLatestLanguageVersion);
-            await test.RunAsync();
+            await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
         }
 
         /// <summary>

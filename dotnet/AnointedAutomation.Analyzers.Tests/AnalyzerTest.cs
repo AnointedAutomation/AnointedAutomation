@@ -55,8 +55,7 @@ namespace AnointedAutomation.Analyzers.Tests
             };
 
             test.TestState.AnalyzerConfigFiles.Add(("/.globalconfig", "is_global = true\n" + globalSettings));
-            test.SolutionTransforms.Add(UseLatestLanguageVersion);
-            await test.RunAsync();
+            await VerifyAsync(test, UseLatestLanguageVersion);
         }
 
         /// <summary>
@@ -121,6 +120,15 @@ namespace AnointedAutomation.Analyzers.Tests
 
             Configure(test, settings: null, assemblyName: null, globalSettings: null);
             await test.RunAsync();
+        }
+
+        /// <summary>Apply the fixture's solution transform before Roslyn verifies diagnostics and fixes.</summary>
+        internal static Task VerifyAsync(
+            AnalyzerTest<DefaultVerifier> test,
+            System.Func<Solution, ProjectId, Solution> transform)
+        {
+            test.SolutionTransforms.Add(transform);
+            return test.RunAsync();
         }
 
         private static void Configure<TVerifier>(
