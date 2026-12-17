@@ -56,6 +56,132 @@ namespace AnointedAutomation.GrantKit.Profile
             }
         }
 
+        private static JsonElement BuildMappingRoot(Fields fields)
+        {
+            using (MemoryStream stream = new MemoryStream())
+            {
+                using (Utf8JsonWriter writer = new Utf8JsonWriter(stream))
+                {
+                    writer.WriteStartObject();
+                    WriteText(writer, "ein", fields.Ein);
+                    WriteText(writer, "organization_name", fields.OrganizationName);
+                    WriteText(writer, "address_line_1", fields.AddressLine1);
+                    WriteText(writer, "city", fields.City);
+                    WriteText(writer, "state", fields.State);
+                    WriteText(writer, "zip", fields.Zip);
+                    WriteText(writer, "website_url", fields.WebsiteUrl);
+                    if (fields.yearFounded != null)
+                    {
+                        writer.WriteNumber("year_founded", fields.yearFounded.Value);
+                    }
+                    WriteText(writer, "mission", fields.Mission);
+                    WriteText(writer, "ntee_code", fields.NteeCode);
+                    WriteText(writer, "subsection_code", fields.SubsectionCode);
+                    if (fields.Programs.Count > 0)
+                    {
+                        writer.WriteStartArray("programs");
+                        for (int i = 0; i < fields.Programs.Count; i++)
+                        {
+                            WriteProgram(writer, fields.Programs[i]);
+                        }
+                        writer.WriteEndArray();
+                    }
+                    if (fields.totalRevenue != null)
+                    {
+                        writer.WriteNumber("total_revenue", fields.totalRevenue.Value);
+                    }
+                    if (fields.expensesTotal != null)
+                    {
+                        writer.WriteNumber("expenses_total", fields.expensesTotal.Value);
+                    }
+                    WriteText(writer, "board_chair_name", fields.BoardChairName);
+                    if (fields.BoardOfDirectors.Count > 0)
+                    {
+                        writer.WriteStartArray("board_of_directors");
+                        for (int i = 0; i < fields.BoardOfDirectors.Count; i++)
+                        {
+                            writer.WriteStringValue(fields.BoardOfDirectors[i]);
+                        }
+                        writer.WriteEndArray();
+                    }
+                    for (int i = 0; i < fields.Sensitive.Count; i++)
+                    {
+                        writer.WritePropertyName(fields.Sensitive[i].Key);
+                        fields.Sensitive[i].Value.WriteTo(writer);
+                    }
+                    writer.WriteEndObject();
+                }
+
+                return ParseElement(stream);
+            }
+        }
+
+        private static JsonElement BuildObject(List<KeyValuePair<string, JsonElement>> entries)
+        {
+            using (MemoryStream stream = new MemoryStream())
+            {
+                using (Utf8JsonWriter writer = new Utf8JsonWriter(stream))
+                {
+                    writer.WriteStartObject();
+                    for (int i = 0; i < entries.Count; i++)
+                    {
+                        writer.WritePropertyName(entries[i].Key);
+                        entries[i].Value.WriteTo(writer);
+                    }
+                    writer.WriteEndObject();
+                }
+
+                return ParseElement(stream);
+            }
+        }
+
+        private static string Describe(JsonElement value)
+        {
+            string raw = value.GetRawText();
+            if (raw.Length > 40)
+            {
+                return "'" + raw.Substring(0, 40) + "...'";
+            }
+
+            return "'" + raw + "'";
+        }
+
+        private static bool IsValidEin(string ein)
+        {
+            if (ein.Length != 9 && ein.Length != 10)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < ein.Length; i++)
+            {
+                char current = ein[i];
+                if (i == 2 && ein.Length == 10)
+                {
+                    if (current != '-')
+                    {
+                        return false;
+                    }
+                    continue;
+                }
+
+                if (current < '0' || current > '9')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static JsonElement ParseElement(MemoryStream stream)
+        {
+            using (JsonDocument document = JsonDocument.Parse(stream.ToArray()))
+            {
+                return document.RootElement.Clone();
+            }
+        }
+
         private static OrgProfile Read(JsonElement root)
         {
             Fields fields = new Fields();
@@ -180,47 +306,6 @@ namespace AnointedAutomation.GrantKit.Profile
                 findings);
         }
 
-        private static string? ReadText(string name, JsonElement value, List<MappingFinding> findings)
-        {
-            if (value.ValueKind != JsonValueKind.String)
-            {
-                findings.Add(TypeMismatch(name, "text", value));
-                return null;
-            }
-
-            string? text = value.GetString();
-            if (text == null)
-            {
-                return null;
-            }
-
-            string trimmed = text.Trim();
-            if (trimmed.Length == 0)
-            {
-                return null;
-            }
-
-            return trimmed;
-        }
-
-        private static int? ReadYear(string name, JsonElement value, List<MappingFinding> findings)
-        {
-            if (value.ValueKind != JsonValueKind.Number)
-            {
-                findings.Add(TypeMismatch(name, "a whole number", value));
-                return null;
-            }
-
-            int year;
-            if (!value.TryGetInt32(out year))
-            {
-                findings.Add(TypeMismatch(name, "a whole number", value));
-                return null;
-            }
-
-            return year;
-        }
-
         private static decimal? ReadDecimal(string name, JsonElement value, List<MappingFinding> findings)
         {
             if (value.ValueKind != JsonValueKind.Number)
@@ -337,6 +422,47 @@ namespace AnointedAutomation.GrantKit.Profile
             return programs;
         }
 
+        private static string? ReadText(string name, JsonElement value, List<MappingFinding> findings)
+        {
+            if (value.ValueKind != JsonValueKind.String)
+            {
+                findings.Add(TypeMismatch(name, "text", value));
+                return null;
+            }
+
+            string? text = value.GetString();
+            if (text == null)
+            {
+                return null;
+            }
+
+            string trimmed = text.Trim();
+            if (trimmed.Length == 0)
+            {
+                return null;
+            }
+
+            return trimmed;
+        }
+
+        private static int? ReadYear(string name, JsonElement value, List<MappingFinding> findings)
+        {
+            if (value.ValueKind != JsonValueKind.Number)
+            {
+                findings.Add(TypeMismatch(name, "a whole number", value));
+                return null;
+            }
+
+            int year;
+            if (!value.TryGetInt32(out year))
+            {
+                findings.Add(TypeMismatch(name, "a whole number", value));
+                return null;
+            }
+
+            return year;
+        }
+
         private static MappingFinding TypeMismatch(string name, string what, JsonElement value)
         {
             return new MappingFinding(
@@ -345,105 +471,6 @@ namespace AnointedAutomation.GrantKit.Profile
                 "Organization profile field '" + name + "' must be " + what + ", not " + Describe(value) + ".",
                 null,
                 name);
-        }
-
-        private static string Describe(JsonElement value)
-        {
-            string raw = value.GetRawText();
-            if (raw.Length > 40)
-            {
-                return "'" + raw.Substring(0, 40) + "...'";
-            }
-
-            return "'" + raw + "'";
-        }
-
-        private static bool IsValidEin(string ein)
-        {
-            if (ein.Length != 9 && ein.Length != 10)
-            {
-                return false;
-            }
-
-            for (int i = 0; i < ein.Length; i++)
-            {
-                char current = ein[i];
-                if (i == 2 && ein.Length == 10)
-                {
-                    if (current != '-')
-                    {
-                        return false;
-                    }
-                    continue;
-                }
-
-                if (current < '0' || current > '9')
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        private static JsonElement BuildMappingRoot(Fields fields)
-        {
-            using (MemoryStream stream = new MemoryStream())
-            {
-                using (Utf8JsonWriter writer = new Utf8JsonWriter(stream))
-                {
-                    writer.WriteStartObject();
-                    WriteText(writer, "ein", fields.Ein);
-                    WriteText(writer, "organization_name", fields.OrganizationName);
-                    WriteText(writer, "address_line_1", fields.AddressLine1);
-                    WriteText(writer, "city", fields.City);
-                    WriteText(writer, "state", fields.State);
-                    WriteText(writer, "zip", fields.Zip);
-                    WriteText(writer, "website_url", fields.WebsiteUrl);
-                    if (fields.yearFounded != null)
-                    {
-                        writer.WriteNumber("year_founded", fields.yearFounded.Value);
-                    }
-                    WriteText(writer, "mission", fields.Mission);
-                    WriteText(writer, "ntee_code", fields.NteeCode);
-                    WriteText(writer, "subsection_code", fields.SubsectionCode);
-                    if (fields.Programs.Count > 0)
-                    {
-                        writer.WriteStartArray("programs");
-                        for (int i = 0; i < fields.Programs.Count; i++)
-                        {
-                            WriteProgram(writer, fields.Programs[i]);
-                        }
-                        writer.WriteEndArray();
-                    }
-                    if (fields.totalRevenue != null)
-                    {
-                        writer.WriteNumber("total_revenue", fields.totalRevenue.Value);
-                    }
-                    if (fields.expensesTotal != null)
-                    {
-                        writer.WriteNumber("expenses_total", fields.expensesTotal.Value);
-                    }
-                    WriteText(writer, "board_chair_name", fields.BoardChairName);
-                    if (fields.BoardOfDirectors.Count > 0)
-                    {
-                        writer.WriteStartArray("board_of_directors");
-                        for (int i = 0; i < fields.BoardOfDirectors.Count; i++)
-                        {
-                            writer.WriteStringValue(fields.BoardOfDirectors[i]);
-                        }
-                        writer.WriteEndArray();
-                    }
-                    for (int i = 0; i < fields.Sensitive.Count; i++)
-                    {
-                        writer.WritePropertyName(fields.Sensitive[i].Key);
-                        fields.Sensitive[i].Value.WriteTo(writer);
-                    }
-                    writer.WriteEndObject();
-                }
-
-                return ParseElement(stream);
-            }
         }
 
         private static void WriteProgram(Utf8JsonWriter writer, OrgProgram program)
@@ -469,33 +496,6 @@ namespace AnointedAutomation.GrantKit.Profile
             if (value != null)
             {
                 writer.WriteString(name, value);
-            }
-        }
-
-        private static JsonElement BuildObject(List<KeyValuePair<string, JsonElement>> entries)
-        {
-            using (MemoryStream stream = new MemoryStream())
-            {
-                using (Utf8JsonWriter writer = new Utf8JsonWriter(stream))
-                {
-                    writer.WriteStartObject();
-                    for (int i = 0; i < entries.Count; i++)
-                    {
-                        writer.WritePropertyName(entries[i].Key);
-                        entries[i].Value.WriteTo(writer);
-                    }
-                    writer.WriteEndObject();
-                }
-
-                return ParseElement(stream);
-            }
-        }
-
-        private static JsonElement ParseElement(MemoryStream stream)
-        {
-            using (JsonDocument document = JsonDocument.Parse(stream.ToArray()))
-            {
-                return document.RootElement.Clone();
             }
         }
 

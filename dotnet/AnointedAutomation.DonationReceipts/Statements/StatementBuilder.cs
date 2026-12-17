@@ -269,6 +269,50 @@ namespace AnointedAutomation.DonationReceipts.Statements
                 findings);
         }
 
+        /// <summary>Orders findings by code, then subject, then message.</summary>
+        private static int CompareFindings(ReceiptFinding left, ReceiptFinding right)
+        {
+            int byCode = string.CompareOrdinal(left.Code, right.Code);
+            if (byCode != 0)
+            {
+                return byCode;
+            }
+
+            string leftSubject = left.SubjectId == null ? string.Empty : left.SubjectId;
+            string rightSubject = right.SubjectId == null ? string.Empty : right.SubjectId;
+            int bySubject = string.CompareOrdinal(leftSubject, rightSubject);
+            if (bySubject != 0)
+            {
+                return bySubject;
+            }
+
+            return string.CompareOrdinal(left.Message, right.Message);
+        }
+
+        /// <summary>Orders gift lines by date, then gift id ordinally, so the same gifts always print the same way.</summary>
+        private static int CompareGifts(Gift left, Gift right)
+        {
+            int byDate = left.Date.CompareTo(right.Date);
+            if (byDate != 0)
+            {
+                return byDate;
+            }
+
+            return string.CompareOrdinal(left.Id, right.Id);
+        }
+
+        /// <summary>Orders statements by household id ordinally.</summary>
+        private static int CompareStatements(YearEndStatement left, YearEndStatement right)
+        {
+            return string.CompareOrdinal(left.HouseholdId, right.HouseholdId);
+        }
+
+        /// <summary>Formats a date as <c>yyyy-MM-dd</c> without the caller's culture.</summary>
+        private static string DateText(DateOnly date)
+        {
+            return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+
         /// <summary>The gifts of one donor, or an empty list when the donor gave nothing.</summary>
         private static List<Gift> GiftsOf(Dictionary<string, List<Gift>> giftsByDonor, string donorId)
         {
@@ -309,50 +353,6 @@ namespace AnointedAutomation.DonationReceipts.Statements
                 // rule this library can apply. The message names the gift so the caller can find it.
                 throw new ArgumentException("Gift " + included[0].Id + " currency " + included[0].Currency + " is not USD; IRS receipt rules apply to USD only.");
             }
-        }
-
-        /// <summary>Orders gift lines by date, then gift id ordinally, so the same gifts always print the same way.</summary>
-        private static int CompareGifts(Gift left, Gift right)
-        {
-            int byDate = left.Date.CompareTo(right.Date);
-            if (byDate != 0)
-            {
-                return byDate;
-            }
-
-            return string.CompareOrdinal(left.Id, right.Id);
-        }
-
-        /// <summary>Orders statements by household id ordinally.</summary>
-        private static int CompareStatements(YearEndStatement left, YearEndStatement right)
-        {
-            return string.CompareOrdinal(left.HouseholdId, right.HouseholdId);
-        }
-
-        /// <summary>Orders findings by code, then subject, then message.</summary>
-        private static int CompareFindings(ReceiptFinding left, ReceiptFinding right)
-        {
-            int byCode = string.CompareOrdinal(left.Code, right.Code);
-            if (byCode != 0)
-            {
-                return byCode;
-            }
-
-            string leftSubject = left.SubjectId == null ? string.Empty : left.SubjectId;
-            string rightSubject = right.SubjectId == null ? string.Empty : right.SubjectId;
-            int bySubject = string.CompareOrdinal(leftSubject, rightSubject);
-            if (bySubject != 0)
-            {
-                return bySubject;
-            }
-
-            return string.CompareOrdinal(left.Message, right.Message);
-        }
-
-        /// <summary>Formats a date as <c>yyyy-MM-dd</c> without the caller's culture.</summary>
-        private static string DateText(DateOnly date)
-        {
-            return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
         /// <summary>Formats the year without the caller's culture.</summary>

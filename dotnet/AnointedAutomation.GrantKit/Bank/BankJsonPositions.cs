@@ -79,6 +79,20 @@ namespace AnointedAutomation.GrantKit.Bank
             return spots;
         }
 
+        private static int ColumnAt(byte[] bytes, long index)
+        {
+            long start = 0;
+            long end = index < bytes.LongLength ? index : bytes.LongLength;
+            for (long i = 0; i < end; i++)
+            {
+                if (bytes[i] == (byte)'\n')
+                {
+                    start = i + 1;
+                }
+            }
+            return (int)(end - start) + 1;
+        }
+
         private static void CountElement(List<Frame> frames)
         {
             Frame top = frames[frames.Count - 1];
@@ -86,6 +100,20 @@ namespace AnointedAutomation.GrantKit.Bank
             {
                 top.index++;
             }
+        }
+
+        private static int LineAt(byte[] bytes, long index)
+        {
+            int line = 1;
+            long end = index < bytes.LongLength ? index : bytes.LongLength;
+            for (long i = 0; i < end; i++)
+            {
+                if (bytes[i] == (byte)'\n')
+                {
+                    line++;
+                }
+            }
+            return line;
         }
 
         private static string PathOf(List<Frame> frames)
@@ -119,46 +147,18 @@ namespace AnointedAutomation.GrantKit.Bank
             return path;
         }
 
-        private static int LineAt(byte[] bytes, long index)
-        {
-            int line = 1;
-            long end = index < bytes.LongLength ? index : bytes.LongLength;
-            for (long i = 0; i < end; i++)
-            {
-                if (bytes[i] == (byte)'\n')
-                {
-                    line++;
-                }
-            }
-            return line;
-        }
-
-        private static int ColumnAt(byte[] bytes, long index)
-        {
-            long start = 0;
-            long end = index < bytes.LongLength ? index : bytes.LongLength;
-            for (long i = 0; i < end; i++)
-            {
-                if (bytes[i] == (byte)'\n')
-                {
-                    start = i + 1;
-                }
-            }
-            return (int)(end - start) + 1;
-        }
-
         private sealed class Frame
         {
+            internal int index;
+            internal bool isArray;
+
+            internal string name;
             internal Frame(string name, bool isArray)
             {
                 this.name = name;
                 this.isArray = isArray;
                 index = isArray ? -1 : 0;
             }
-
-            internal string name;
-            internal bool isArray;
-            internal int index;
         }
     }
 }

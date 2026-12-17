@@ -88,27 +88,211 @@ namespace AnointedAutomation.GrantKit.Mapping
             return new MappedReport(template.Id, options.Clock.utcNow, fields, findings);
         }
 
-        private static void RequireBankForTagFields(ReportTemplate template, AnswerBank? bank)
+        private static void AddMissingField(
+            TemplateField field,
+            string sectionId,
+            string path,
+            List<MappedField> fields,
+            List<MappingFinding> findings)
         {
-            if (bank != null)
+            fields.Add(new MappedField(field.Id, sectionId, null, path, null, null, null, field.Limit));
+            if (field.required)
             {
+                findings.Add(new MappingFinding(
+                    FindingCodes.MissingRequired,
+                    FindingSeverity.Error,
+                    "Field '" + field.Id + "' is required and has no value at path '" + path + "'.",
+                    field.Id,
+                    path));
                 return;
             }
 
-            for (int i = 0; i < template.Sections.Count; i++)
+            findings.Add(new MappingFinding(
+                FindingCodes.PathNotFound,
+                FindingSeverity.Warning,
+                "Program data has no value at path '" + path + "'.",
+                field.Id,
+                path));
+        }
+
+        private static int? CountOf(string? text, Limit? limit, WordCounting wordCounting)
+        {
+            if (text == null || limit == null)
             {
-                TemplateSection section = template.Sections[i];
-                for (int j = 0; j < section.Fields.Count; j++)
+                return null;
+            }
+            if (limit.unit == LimitUnit.Characters)
+            {
+                return new StringInfo(text).LengthInTextElements;
+            }
+
+            return WordCounter.Count(text, wordCounting);
+        }
+
+        private static string DescribeRemoved(IReadOnlyList<string> removed)
+        {
+            if (removed.Count == 0)
+            {
+                return "nothing";
+            }
+
+            string joined = "'" + removed[0] + "'";
+            for (int i = 1; i < removed.Count; i++)
+            {
+                joined = joined + " '" + removed[i] + "'";
+            }
+
+            return joined;
+        }
+
+        private static List<JsonElement> ExpandedValues(IReadOnlyList<JsonElement> values)
+        {
+            List<JsonElement> items = new List<JsonElement>();
+            if (values.Count == 1 && values[0].ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement item in values[0].EnumerateArray())
                 {
-                    TemplateField field = section.Fields[j];
-                    if (field.BankTag != null)
-                    {
-                        throw new ArgumentException(
-                            "Field '" + field.Id + "' names the bank tag '" + field.BankTag
-                                + "', so the map needs an answer bank.",
-                            nameof(bank));
-                    }
+                    items.Add(item);
                 }
+
+                return items;
+            }
+
+            for (int i = 0; i < values.Count; i++)
+            {
+                items.Add(values[i]);
+            }
+
+            return items;
+        }
+
+        private static bool IsIsoDate(string text)
+        {
+            DateTimeOffset value;
+            return DateTimeOffset.TryParseExact(
+                text,
+                IsoDateFormats,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out value);
+        }
+
+        private static bool IsNullValue(IReadOnlyList<JsonElement> values)
+        {
+            return values.Count == 1 && values[0].ValueKind == JsonValueKind.Null;
+        }
+
+        private static bool IsNumber(string text)
+        {
+            double value;
+            return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        }
+
+        private static void MapBankField(
+            TemplateField field,
+            string sectionId,
+            string tag,
+            AnswerBank bank,
+            MappingOptions options,
+            List<MappedField> fields,
+            List<MappingFinding> findings)
+        {
+            IReadOnlyList<Answer> matches = bank.FindByTags(new string[] { tag }, TagMatch.Any);
+            List<Answer> live = new List<Answer>(matches.Count);
+            for (int i = 0; i < matches.Count; i++)
+            {
+                if (!matches[i].retired)
+                {
+                    live.Add(matches[i]);
+                }
+            }
+
+            if (live.Count == 0)
+            {
+                fields.Add(new MappedField(field.Id, sectionId, null, null, null, null, null, field.Limit));
+                if (field.required)
+                {
+                    findings.Add(new MappingFinding(
+                        FindingCodes.MissingRequired,
+                        FindingSeverity.Error,
+                        "Field '" + field.Id + "' is required and no answer has the tag '" + tag + "'.",
+                        field.Id,
+                        null));
+                    return;
+                }
+
+                findings.Add(new MappingFinding(
+                    FindingCodes.PathNotFound,
+                    FindingSeverity.Warning,
+                    "No answer has the tag '" + tag + "'.",
+                    field.Id,
+                    null));
+                return;
+            }
+
+            // FindByTags orders by id, so the first live answer is the lowest id: a second run picks the same one.
+            Answer answer = live[0];
+            if (live.Count > 1)
+            {
+                findings.Add(new MappingFinding(
+                    FindingCodes.AmbiguousBankTag,
+                    FindingSeverity.Info,
+                    live.Count + " answers have the tag '" + tag + "', so the lowest id '" + answer.Id
+                        + "' was used.",
+                    field.Id,
+                    null));
+            }
+
+            string text = answer.Latest.Text;
+            if (field.Limit != null)
+            {
+                TrimResult trim = AnswerTrimmer.Trim(
+                    answer.Latest.Text,
+                    new TrimOptions(field.Limit, options.wordCounting));
+                if (!trim.fits)
+                {
+                    findings.Add(new MappingFinding(
+                        FindingCodes.OverLimit,
+                        FindingSeverity.Error,
+                        "Field '" + field.Id + "' cannot be cut to the limit of " + field.Limit.max + " "
+                            + UnitName(field.Limit) + ", so the untrimmed answer is kept.",
+                        field.Id,
+                        null));
+                }
+                else if (trim.trimmed)
+                {
+                    text = trim.Text;
+                    findings.Add(new MappingFinding(
+                        FindingCodes.OverLimit,
+                        FindingSeverity.Warning,
+                        "Field '" + field.Id + "' was trimmed to the limit of " + field.Limit.max + " "
+                            + UnitName(field.Limit) + ". Removed: " + DescribeRemoved(trim.RemovedSegments),
+                        field.Id,
+                        null));
+                }
+            }
+
+            int? count = CountOf(text, field.Limit, options.wordCounting);
+            fields.Add(new MappedField(
+                field.Id,
+                sectionId,
+                text,
+                null,
+                answer.Id,
+                answer.latestVersion,
+                count,
+                field.Limit));
+
+            TimeSpan age = options.Clock.utcNow - answer.Latest.createdAt;
+            if (age > options.StaleAfter)
+            {
+                findings.Add(new MappingFinding(
+                    FindingCodes.StaleAnswer,
+                    FindingSeverity.Warning,
+                    "Answer '" + answer.Id + "' version " + answer.latestVersion + " is older than "
+                        + options.StaleAfter.TotalDays.ToString(CultureInfo.InvariantCulture) + " days.",
+                    field.Id,
+                    null));
             }
         }
 
@@ -221,191 +405,6 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
         }
 
-        private static void AddMissingField(
-            TemplateField field,
-            string sectionId,
-            string path,
-            List<MappedField> fields,
-            List<MappingFinding> findings)
-        {
-            fields.Add(new MappedField(field.Id, sectionId, null, path, null, null, null, field.Limit));
-            if (field.required)
-            {
-                findings.Add(new MappingFinding(
-                    FindingCodes.MissingRequired,
-                    FindingSeverity.Error,
-                    "Field '" + field.Id + "' is required and has no value at path '" + path + "'.",
-                    field.Id,
-                    path));
-                return;
-            }
-
-            findings.Add(new MappingFinding(
-                FindingCodes.PathNotFound,
-                FindingSeverity.Warning,
-                "Program data has no value at path '" + path + "'.",
-                field.Id,
-                path));
-        }
-
-        private static void MapBankField(
-            TemplateField field,
-            string sectionId,
-            string tag,
-            AnswerBank bank,
-            MappingOptions options,
-            List<MappedField> fields,
-            List<MappingFinding> findings)
-        {
-            IReadOnlyList<Answer> matches = bank.FindByTags(new string[] { tag }, TagMatch.Any);
-            List<Answer> live = new List<Answer>(matches.Count);
-            for (int i = 0; i < matches.Count; i++)
-            {
-                if (!matches[i].retired)
-                {
-                    live.Add(matches[i]);
-                }
-            }
-
-            if (live.Count == 0)
-            {
-                fields.Add(new MappedField(field.Id, sectionId, null, null, null, null, null, field.Limit));
-                if (field.required)
-                {
-                    findings.Add(new MappingFinding(
-                        FindingCodes.MissingRequired,
-                        FindingSeverity.Error,
-                        "Field '" + field.Id + "' is required and no answer has the tag '" + tag + "'.",
-                        field.Id,
-                        null));
-                    return;
-                }
-
-                findings.Add(new MappingFinding(
-                    FindingCodes.PathNotFound,
-                    FindingSeverity.Warning,
-                    "No answer has the tag '" + tag + "'.",
-                    field.Id,
-                    null));
-                return;
-            }
-
-            // FindByTags orders by id, so the first live answer is the lowest id: a second run picks the same one.
-            Answer answer = live[0];
-            if (live.Count > 1)
-            {
-                findings.Add(new MappingFinding(
-                    FindingCodes.AmbiguousBankTag,
-                    FindingSeverity.Info,
-                    live.Count + " answers have the tag '" + tag + "', so the lowest id '" + answer.Id
-                        + "' was used.",
-                    field.Id,
-                    null));
-            }
-
-            string text = answer.Latest.Text;
-            if (field.Limit != null)
-            {
-                TrimResult trim = AnswerTrimmer.Trim(
-                    answer.Latest.Text,
-                    new TrimOptions(field.Limit, options.wordCounting));
-                if (!trim.fits)
-                {
-                    findings.Add(new MappingFinding(
-                        FindingCodes.OverLimit,
-                        FindingSeverity.Error,
-                        "Field '" + field.Id + "' cannot be cut to the limit of " + field.Limit.max + " "
-                            + UnitName(field.Limit) + ", so the untrimmed answer is kept.",
-                        field.Id,
-                        null));
-                }
-                else if (trim.trimmed)
-                {
-                    text = trim.Text;
-                    findings.Add(new MappingFinding(
-                        FindingCodes.OverLimit,
-                        FindingSeverity.Warning,
-                        "Field '" + field.Id + "' was trimmed to the limit of " + field.Limit.max + " "
-                            + UnitName(field.Limit) + ". Removed: " + DescribeRemoved(trim.RemovedSegments),
-                        field.Id,
-                        null));
-                }
-            }
-
-            int? count = CountOf(text, field.Limit, options.wordCounting);
-            fields.Add(new MappedField(
-                field.Id,
-                sectionId,
-                text,
-                null,
-                answer.Id,
-                answer.latestVersion,
-                count,
-                field.Limit));
-
-            TimeSpan age = options.Clock.utcNow - answer.Latest.createdAt;
-            if (age > options.StaleAfter)
-            {
-                findings.Add(new MappingFinding(
-                    FindingCodes.StaleAnswer,
-                    FindingSeverity.Warning,
-                    "Answer '" + answer.Id + "' version " + answer.latestVersion + " is older than "
-                        + options.StaleAfter.TotalDays.ToString(CultureInfo.InvariantCulture) + " days.",
-                    field.Id,
-                    null));
-            }
-        }
-
-        private static string DescribeRemoved(IReadOnlyList<string> removed)
-        {
-            if (removed.Count == 0)
-            {
-                return "nothing";
-            }
-
-            string joined = "'" + removed[0] + "'";
-            for (int i = 1; i < removed.Count; i++)
-            {
-                joined = joined + " '" + removed[i] + "'";
-            }
-
-            return joined;
-        }
-
-        private static int? CountOf(string? text, Limit? limit, WordCounting wordCounting)
-        {
-            if (text == null || limit == null)
-            {
-                return null;
-            }
-            if (limit.unit == LimitUnit.Characters)
-            {
-                return new StringInfo(text).LengthInTextElements;
-            }
-
-            return WordCounter.Count(text, wordCounting);
-        }
-
-        private static string UnitName(Limit limit)
-        {
-            if (limit.unit == LimitUnit.Characters)
-            {
-                return "characters";
-            }
-
-            return "words";
-        }
-
-        private static string? ProgramText(IReadOnlyList<JsonElement> values)
-        {
-            if (values.Count != 1)
-            {
-                return null;
-            }
-
-            return ScalarText(values[0]);
-        }
-
         private static string? PlainText(IReadOnlyList<JsonElement> values)
         {
             List<JsonElement> items = ExpandedValues(values);
@@ -429,30 +428,38 @@ namespace AnointedAutomation.GrantKit.Mapping
             return string.Join(", ", texts);
         }
 
-        private static bool IsNullValue(IReadOnlyList<JsonElement> values)
+        private static string? ProgramText(IReadOnlyList<JsonElement> values)
         {
-            return values.Count == 1 && values[0].ValueKind == JsonValueKind.Null;
+            if (values.Count != 1)
+            {
+                return null;
+            }
+
+            return ScalarText(values[0]);
         }
 
-        private static List<JsonElement> ExpandedValues(IReadOnlyList<JsonElement> values)
+        private static void RequireBankForTagFields(ReportTemplate template, AnswerBank? bank)
         {
-            List<JsonElement> items = new List<JsonElement>();
-            if (values.Count == 1 && values[0].ValueKind == JsonValueKind.Array)
+            if (bank != null)
             {
-                foreach (JsonElement item in values[0].EnumerateArray())
+                return;
+            }
+
+            for (int i = 0; i < template.Sections.Count; i++)
+            {
+                TemplateSection section = template.Sections[i];
+                for (int j = 0; j < section.Fields.Count; j++)
                 {
-                    items.Add(item);
+                    TemplateField field = section.Fields[j];
+                    if (field.BankTag != null)
+                    {
+                        throw new ArgumentException(
+                            "Field '" + field.Id + "' names the bank tag '" + field.BankTag
+                                + "', so the map needs an answer bank.",
+                            nameof(bank));
+                    }
                 }
-
-                return items;
             }
-
-            for (int i = 0; i < values.Count; i++)
-            {
-                items.Add(values[i]);
-            }
-
-            return items;
         }
 
         private static string? ScalarText(JsonElement element)
@@ -471,21 +478,14 @@ namespace AnointedAutomation.GrantKit.Mapping
             return null;
         }
 
-        private static bool IsNumber(string text)
+        private static string UnitName(Limit limit)
         {
-            double value;
-            return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
-        }
+            if (limit.unit == LimitUnit.Characters)
+            {
+                return "characters";
+            }
 
-        private static bool IsIsoDate(string text)
-        {
-            DateTimeOffset value;
-            return DateTimeOffset.TryParseExact(
-                text,
-                IsoDateFormats,
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out value);
+            return "words";
         }
     }
 }

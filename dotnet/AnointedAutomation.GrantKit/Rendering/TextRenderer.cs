@@ -119,16 +119,6 @@ namespace AnointedAutomation.GrantKit.Rendering
             return builder.ToString();
         }
 
-        private static void AppendUnderlined(StringBuilder builder, string title, char underline)
-        {
-            builder.Append(title).Append('\n');
-            for (int i = 0; i < title.Length; i++)
-            {
-                builder.Append(underline);
-            }
-            builder.Append('\n');
-        }
-
         private static void AppendIndented(StringBuilder builder, string text)
         {
             builder.Append("  ");
@@ -140,6 +130,16 @@ namespace AnointedAutomation.GrantKit.Rendering
                 {
                     builder.Append("  ");
                 }
+            }
+            builder.Append('\n');
+        }
+
+        private static void AppendUnderlined(StringBuilder builder, string title, char underline)
+        {
+            builder.Append(title).Append('\n');
+            for (int i = 0; i < title.Length; i++)
+            {
+                builder.Append(underline);
             }
             builder.Append('\n');
         }

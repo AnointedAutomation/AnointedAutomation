@@ -48,17 +48,8 @@ namespace AnointedAutomation.GrantKit.Templates
             this.Items = Items;
         }
 
-        /// <summary>What the node holds.</summary>
-        internal TemplateNodeKind kind { get; }
-
-        /// <summary>The 1-based line where the node starts.</summary>
-        internal int line { get; }
-
         /// <summary>The 1-based column where the node starts.</summary>
         internal int column { get; }
-
-        /// <summary>The scalar text, or null when the value is empty or JSON null.</summary>
-        internal string? Scalar { get; }
 
         /// <summary>The entries of a mapping, in file order.</summary>
         internal IReadOnlyList<KeyValuePair<string, TemplateNode>> Entries { get; }
@@ -66,17 +57,14 @@ namespace AnointedAutomation.GrantKit.Templates
         /// <summary>The items of a sequence, in file order.</summary>
         internal IReadOnlyList<TemplateNode> Items { get; }
 
-        /// <summary>Makes a scalar node.</summary>
-        /// <param name="value">The text, or null for an empty value.</param>
-        /// <param name="line">The 1-based line. 1 or more.</param>
-        /// <param name="column">The 1-based column. 1 or more.</param>
-        /// <returns>The node.</returns>
-        /// <exception cref="ArgumentException">A position is below 1.</exception>
-        internal static TemplateNode CreateScalar(string? value, int line, int column)
-        {
-            RequirePosition(line, column);
-            return new TemplateNode(TemplateNodeKind.Scalar, line, column, value, NoEntries, NoItems);
-        }
+        /// <summary>What the node holds.</summary>
+        internal TemplateNodeKind kind { get; }
+
+        /// <summary>The 1-based line where the node starts.</summary>
+        internal int line { get; }
+
+        /// <summary>The scalar text, or null when the value is empty or JSON null.</summary>
+        internal string? Scalar { get; }
 
         /// <summary>Makes a mapping node.</summary>
         /// <param name="entries">The entries, in file order. Not null, and no duplicate key.</param>
@@ -112,6 +100,18 @@ namespace AnointedAutomation.GrantKit.Templates
                 }
             }
             return new TemplateNode(TemplateNodeKind.Mapping, line, column, null, entries, NoItems);
+        }
+
+        /// <summary>Makes a scalar node.</summary>
+        /// <param name="value">The text, or null for an empty value.</param>
+        /// <param name="line">The 1-based line. 1 or more.</param>
+        /// <param name="column">The 1-based column. 1 or more.</param>
+        /// <returns>The node.</returns>
+        /// <exception cref="ArgumentException">A position is below 1.</exception>
+        internal static TemplateNode CreateScalar(string? value, int line, int column)
+        {
+            RequirePosition(line, column);
+            return new TemplateNode(TemplateNodeKind.Scalar, line, column, value, NoEntries, NoItems);
         }
 
         /// <summary>Makes a sequence node.</summary>

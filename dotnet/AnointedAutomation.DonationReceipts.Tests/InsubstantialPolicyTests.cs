@@ -12,38 +12,6 @@ namespace AnointedAutomation.DonationReceipts.Tests
     /// </summary>
     public class InsubstantialPolicyTests
     {
-        /// <summary>
-        /// Proves the three paths of the test: a low-cost article passes whatever the payment is, a benefit inside both
-        /// the cap and the share of the payment passes, and a benefit over either limit fails.
-        /// </summary>
-        /// <param name="paymentMinor">The payment in integer minor units.</param>
-        /// <param name="benefitValueMinor">The benefit value in integer minor units.</param>
-        /// <param name="expected">The answer the policy must give.</param>
-        [Theory]
-        [InlineData(1000000L, 2500L, true)]
-        [InlineData(10000L, 2501L, false)]
-        [InlineData(10000L, 2000L, true)]
-        [InlineData(20000L, 3999L, true)]
-        [InlineData(100000L, 4000L, true)]
-        [InlineData(100000L, 4001L, false)]
-        public void IsInsubstantial_Cases(long paymentMinor, long benefitValueMinor, bool expected)
-        {
-            InsubstantialPolicy policy = new InsubstantialPolicy(2500L, 4000L, 2000);
-
-            Assert.Equal(expected, policy.IsInsubstantial(paymentMinor, benefitValueMinor));
-        }
-
-        /// <summary>Proves the share of the payment is exactly a percentage: 20 percent of 100.00 is 20.00, not more.</summary>
-        [Fact]
-        public void IsInsubstantial_UsesIntegerPercentOfPayment()
-        {
-            InsubstantialPolicy policy = new InsubstantialPolicy(0L, 10000L, 2000);
-
-            Assert.True(policy.IsInsubstantial(10000L, 2000L));
-            Assert.False(policy.IsInsubstantial(10000L, 2001L));
-            Assert.True(policy.IsInsubstantial(999L, 199L));
-            Assert.False(policy.IsInsubstantial(999L, 200L));
-        }
 
         /// <summary>Proves the limits are kept as the caller passed them, so no default hides a legal amount.</summary>
         [Fact]
@@ -65,6 +33,26 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => new InsubstantialPolicy(2500L, 4000L, -1));
             Assert.Throws<ArgumentOutOfRangeException>(() => new InsubstantialPolicy(2500L, 4000L, 10001));
         }
+        /// <summary>
+        /// Proves the three paths of the test: a low-cost article passes whatever the payment is, a benefit inside both
+        /// the cap and the share of the payment passes, and a benefit over either limit fails.
+        /// </summary>
+        /// <param name="paymentMinor">The payment in integer minor units.</param>
+        /// <param name="benefitValueMinor">The benefit value in integer minor units.</param>
+        /// <param name="expected">The answer the policy must give.</param>
+        [Theory]
+        [InlineData(1000000L, 2500L, true)]
+        [InlineData(10000L, 2501L, false)]
+        [InlineData(10000L, 2000L, true)]
+        [InlineData(20000L, 3999L, true)]
+        [InlineData(100000L, 4000L, true)]
+        [InlineData(100000L, 4001L, false)]
+        public void IsInsubstantial_Cases(long paymentMinor, long benefitValueMinor, bool expected)
+        {
+            InsubstantialPolicy policy = new InsubstantialPolicy(2500L, 4000L, 2000);
+
+            Assert.Equal(expected, policy.IsInsubstantial(paymentMinor, benefitValueMinor));
+        }
 
         /// <summary>Proves a negative amount is rejected, so money never moves backwards through the rule.</summary>
         [Fact]
@@ -74,6 +62,18 @@ namespace AnointedAutomation.DonationReceipts.Tests
 
             Assert.Throws<ArgumentOutOfRangeException>(() => policy.IsInsubstantial(-1L, 1000L));
             Assert.Throws<ArgumentOutOfRangeException>(() => policy.IsInsubstantial(10000L, -1L));
+        }
+
+        /// <summary>Proves the share of the payment is exactly a percentage: 20 percent of 100.00 is 20.00, not more.</summary>
+        [Fact]
+        public void IsInsubstantial_UsesIntegerPercentOfPayment()
+        {
+            InsubstantialPolicy policy = new InsubstantialPolicy(0L, 10000L, 2000);
+
+            Assert.True(policy.IsInsubstantial(10000L, 2000L));
+            Assert.False(policy.IsInsubstantial(10000L, 2001L));
+            Assert.True(policy.IsInsubstantial(999L, 199L));
+            Assert.False(policy.IsInsubstantial(999L, 200L));
         }
     }
 }

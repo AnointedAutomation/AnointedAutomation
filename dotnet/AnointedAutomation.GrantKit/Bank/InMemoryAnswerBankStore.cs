@@ -13,6 +13,18 @@ namespace AnointedAutomation.GrantKit.Bank
         private readonly SortedDictionary<string, Answer> Answers =
             new SortedDictionary<string, Answer>(StringComparer.Ordinal);
 
+        /// <summary>Every stored answer, ordered by id in ordinal order.</summary>
+        /// <returns>The answers.</returns>
+        public IReadOnlyList<Answer> All()
+        {
+            List<Answer> answers = new List<Answer>(Answers.Count);
+            foreach (KeyValuePair<string, Answer> entry in Answers)
+            {
+                answers.Add(entry.Value);
+            }
+            return answers.AsReadOnly();
+        }
+
         /// <summary>Finds one answer by id.</summary>
         /// <param name="id">The answer id. Not blank.</param>
         /// <returns>The answer, or null when there is none with that id.</returns>
@@ -41,18 +53,6 @@ namespace AnointedAutomation.GrantKit.Bank
                 throw new ArgumentNullException(nameof(answer));
             }
             Answers[answer.Id] = answer;
-        }
-
-        /// <summary>Every stored answer, ordered by id in ordinal order.</summary>
-        /// <returns>The answers.</returns>
-        public IReadOnlyList<Answer> All()
-        {
-            List<Answer> answers = new List<Answer>(Answers.Count);
-            foreach (KeyValuePair<string, Answer> entry in Answers)
-            {
-                answers.Add(entry.Value);
-            }
-            return answers.AsReadOnly();
         }
     }
 }

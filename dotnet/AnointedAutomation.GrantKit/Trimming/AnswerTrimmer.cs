@@ -209,6 +209,57 @@ namespace AnointedAutomation.GrantKit.Trimming
         }
 
         /// <summary>
+        /// Splits one sentence at its clause boundaries: <c>;</c>, <c>:</c>, <c>,</c> and a space, hyphen, space.
+        /// A clause span ends where its delimiter starts, so its end is where the text is cut. A delimiter inside a
+        /// markdown link is ignored, because a link is atomic. The same text and options always give the same result.
+        /// </summary>
+        /// <param name="sentence">The sentence to split. Not null.</param>
+        /// <returns>The clause spans, in order, without their delimiters.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="sentence"/> is null.</exception>
+        internal static IReadOnlyList<TextSpan> SplitClauses(string sentence)
+        {
+            if (sentence == null)
+            {
+                throw new ArgumentNullException(nameof(sentence));
+            }
+            List<TextSpan> spans = new List<TextSpan>();
+            bool[] inLink = MarkLinks(sentence);
+            int start = 0;
+            for (int i = 0; i < sentence.Length; i++)
+            {
+                char current = sentence[i];
+                int cut = -1;
+                if (inLink[i])
+                {
+                    cut = -1;
+                }
+                else if (current == ';' || current == ':' || current == ',')
+                {
+                    cut = i;
+                }
+                else if (current == '-' && i > 0 && i + 1 < sentence.Length
+                    && sentence[i - 1] == ' ' && sentence[i + 1] == ' ')
+                {
+                    cut = i - 1;
+                }
+                if (cut > start)
+                {
+                    spans.Add(new TextSpan(start, cut - start));
+                    start = i + 1;
+                    while (start < sentence.Length && sentence[start] == ' ')
+                    {
+                        start++;
+                    }
+                }
+            }
+            if (start < sentence.Length)
+            {
+                spans.Add(new TextSpan(start, sentence.Length - start));
+            }
+            return spans.AsReadOnly();
+        }
+
+        /// <summary>
         /// Splits one text into sentences with a single forward scan. A boundary inside a markdown link is ignored.
         /// </summary>
         /// <param name="text">The text to split. Not null.</param>
@@ -261,57 +312,6 @@ namespace AnointedAutomation.GrantKit.Trimming
             return spans.AsReadOnly();
         }
 
-        /// <summary>
-        /// Splits one sentence at its clause boundaries: <c>;</c>, <c>:</c>, <c>,</c> and a space, hyphen, space.
-        /// A clause span ends where its delimiter starts, so its end is where the text is cut. A delimiter inside a
-        /// markdown link is ignored, because a link is atomic. The same text and options always give the same result.
-        /// </summary>
-        /// <param name="sentence">The sentence to split. Not null.</param>
-        /// <returns>The clause spans, in order, without their delimiters.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="sentence"/> is null.</exception>
-        internal static IReadOnlyList<TextSpan> SplitClauses(string sentence)
-        {
-            if (sentence == null)
-            {
-                throw new ArgumentNullException(nameof(sentence));
-            }
-            List<TextSpan> spans = new List<TextSpan>();
-            bool[] inLink = MarkLinks(sentence);
-            int start = 0;
-            for (int i = 0; i < sentence.Length; i++)
-            {
-                char current = sentence[i];
-                int cut = -1;
-                if (inLink[i])
-                {
-                    cut = -1;
-                }
-                else if (current == ';' || current == ':' || current == ',')
-                {
-                    cut = i;
-                }
-                else if (current == '-' && i > 0 && i + 1 < sentence.Length
-                    && sentence[i - 1] == ' ' && sentence[i + 1] == ' ')
-                {
-                    cut = i - 1;
-                }
-                if (cut > start)
-                {
-                    spans.Add(new TextSpan(start, cut - start));
-                    start = i + 1;
-                    while (start < sentence.Length && sentence[start] == ' ')
-                    {
-                        start++;
-                    }
-                }
-            }
-            if (start < sentence.Length)
-            {
-                spans.Add(new TextSpan(start, sentence.Length - start));
-            }
-            return spans.AsReadOnly();
-        }
-
         private static int Count(string text, Limit limit, WordCounting mode)
         {
             if (limit.unit == LimitUnit.Characters)
@@ -328,40 +328,6 @@ namespace AnointedAutomation.GrantKit.Trimming
                 return 1;
             }
             return 0;
-        }
-
-        private static bool[] MarkLinks(string text)
-        {
-            bool[] mask = new bool[text.Length];
-            int i = 0;
-            while (i < text.Length)
-            {
-                if (text[i] == '[')
-                {
-                    int close = text.IndexOf(']', i + 1);
-                    bool hasTarget = close > 0 && close + 1 < text.Length && text[close + 1] == '(';
-                    if (hasTarget)
-                    {
-                        int target = text.IndexOf(')', close + 2);
-                        if (target > 0)
-                        {
-                            for (int m = i; m <= target; m++)
-                            {
-                                mask[m] = true;
-                            }
-                            i = target + 1;
-                            continue;
-                        }
-                    }
-                }
-                i++;
-            }
-            return mask;
-        }
-
-        private static bool IsClosing(char value)
-        {
-            return value == '"' || value == '\'' || value == ')';
         }
 
         private static bool IsAbbreviation(string text, int sentenceStart, int periodIndex)
@@ -397,6 +363,40 @@ namespace AnointedAutomation.GrantKit.Trimming
                 return true;
             }
             return false;
+        }
+
+        private static bool IsClosing(char value)
+        {
+            return value == '"' || value == '\'' || value == ')';
+        }
+
+        private static bool[] MarkLinks(string text)
+        {
+            bool[] mask = new bool[text.Length];
+            int i = 0;
+            while (i < text.Length)
+            {
+                if (text[i] == '[')
+                {
+                    int close = text.IndexOf(']', i + 1);
+                    bool hasTarget = close > 0 && close + 1 < text.Length && text[close + 1] == '(';
+                    if (hasTarget)
+                    {
+                        int target = text.IndexOf(')', close + 2);
+                        if (target > 0)
+                        {
+                            for (int m = i; m <= target; m++)
+                            {
+                                mask[m] = true;
+                            }
+                            i = target + 1;
+                            continue;
+                        }
+                    }
+                }
+                i++;
+            }
+            return mask;
         }
     }
 }

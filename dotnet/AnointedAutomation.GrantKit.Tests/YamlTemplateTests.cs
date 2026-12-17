@@ -11,20 +11,6 @@ namespace AnointedAutomation.GrantKit.Tests
     /// subset fails with its position.</summary>
     public class YamlTemplateTests
     {
-        /// <summary>Proves the third fixture template loads with both sections and the bank tags and limits the
-        /// matrix relies on.</summary>
-        [Fact]
-        public void FromYaml_FaithTemplate_LoadsSectionsAndFields()
-        {
-            ReportTemplate template = TemplateLoader.FromYaml(Fixtures.Template("faith-community-grant.yaml"));
-
-            Assert.Equal("faith-community-grant", template.Id);
-            Assert.Equal(2, template.Sections.Count);
-            Assert.Equal(8, template.Sections[0].Fields.Count);
-            Assert.Equal(5, template.Sections[1].Fields.Count);
-            Assert.Equal("mission", template.Sections[1].Fields[0].BankTag);
-            Assert.Equal(120, template.Sections[1].Fields[0].Limit!.max);
-        }
 
         /// <summary>Proves an anchor is refused as outside the YAML subset, with the line it appears on.</summary>
         [Fact]
@@ -44,6 +30,20 @@ namespace AnointedAutomation.GrantKit.Tests
         public void FromYaml_Blank_Throws()
         {
             Assert.Throws<ArgumentException>(() => TemplateLoader.FromYaml("  "));
+        }
+        /// <summary>Proves the third fixture template loads with both sections and the bank tags and limits the
+        /// matrix relies on.</summary>
+        [Fact]
+        public void FromYaml_FaithTemplate_LoadsSectionsAndFields()
+        {
+            ReportTemplate template = TemplateLoader.FromYaml(Fixtures.Template("faith-community-grant.yaml"));
+
+            Assert.Equal("faith-community-grant", template.Id);
+            Assert.Equal(2, template.Sections.Count);
+            Assert.Equal(8, template.Sections[0].Fields.Count);
+            Assert.Equal(5, template.Sections[1].Fields.Count);
+            Assert.Equal("mission", template.Sections[1].Fields[0].BankTag);
+            Assert.Equal(120, template.Sections[1].Fields[0].Limit!.max);
         }
     }
 }

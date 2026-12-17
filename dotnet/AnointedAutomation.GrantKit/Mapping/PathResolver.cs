@@ -62,20 +62,48 @@ namespace AnointedAutomation.GrantKit.Mapping
             return new PathResult(true, current.AsReadOnly(), null);
         }
 
-        private static void Take(JsonElement element, DataPathSegment segment, List<JsonElement> output)
+        private static bool Matches(JsonElement item, DataPathSegment segment)
         {
-            if (element.ValueKind != JsonValueKind.Object)
+            if (item.ValueKind != JsonValueKind.Object)
             {
-                return;
+                return false;
             }
 
-            JsonElement value;
-            if (!element.TryGetProperty(segment.Name, out value))
+            string? filterName = segment.FilterName;
+            if (filterName == null)
             {
-                return;
+                throw new ArgumentException("A filter segment names the property it compares.", nameof(segment));
             }
 
-            Select(value, segment, output);
+            JsonElement property;
+            if (!item.TryGetProperty(filterName, out property))
+            {
+                return false;
+            }
+
+            string? text = StringForm(property);
+            if (text == null)
+            {
+                return false;
+            }
+
+            return string.Equals(text, segment.FilterValue, StringComparison.Ordinal);
+        }
+
+        private static string Prefix(IReadOnlyList<DataPathSegment> segments, int last)
+        {
+            string text = string.Empty;
+            for (int i = 0; i <= last; i++)
+            {
+                if (i > 0)
+                {
+                    text = text + ".";
+                }
+
+                text = text + segments[i].ToString();
+            }
+
+            return text;
         }
 
         private static void Select(JsonElement value, DataPathSegment segment, List<JsonElement> output)
@@ -121,34 +149,6 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
         }
 
-        private static bool Matches(JsonElement item, DataPathSegment segment)
-        {
-            if (item.ValueKind != JsonValueKind.Object)
-            {
-                return false;
-            }
-
-            string? filterName = segment.FilterName;
-            if (filterName == null)
-            {
-                throw new ArgumentException("A filter segment names the property it compares.", nameof(segment));
-            }
-
-            JsonElement property;
-            if (!item.TryGetProperty(filterName, out property))
-            {
-                return false;
-            }
-
-            string? text = StringForm(property);
-            if (text == null)
-            {
-                return false;
-            }
-
-            return string.Equals(text, segment.FilterValue, StringComparison.Ordinal);
-        }
-
         /// <summary>The text a filter compares: the decoded string value, or the raw number or boolean text.</summary>
         /// <param name="element">The element.</param>
         /// <returns>The text, or null for an object, an array or null.</returns>
@@ -168,20 +168,20 @@ namespace AnointedAutomation.GrantKit.Mapping
             return null;
         }
 
-        private static string Prefix(IReadOnlyList<DataPathSegment> segments, int last)
+        private static void Take(JsonElement element, DataPathSegment segment, List<JsonElement> output)
         {
-            string text = string.Empty;
-            for (int i = 0; i <= last; i++)
+            if (element.ValueKind != JsonValueKind.Object)
             {
-                if (i > 0)
-                {
-                    text = text + ".";
-                }
-
-                text = text + segments[i].ToString();
+                return;
             }
 
-            return text;
+            JsonElement value;
+            if (!element.TryGetProperty(segment.Name, out value))
+            {
+                return;
+            }
+
+            Select(value, segment, output);
         }
     }
 }
