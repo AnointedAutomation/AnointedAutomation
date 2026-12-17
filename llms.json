@@ -758,7 +758,7 @@
     },
     {
       "id": "AnointedAutomation.Search",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "targetFramework": "net10.0",
       "description": "In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Search",

@@ -353,7 +353,7 @@ dotnet tool install --global AnointedAutomation.A11yAudit.Cli
 anointed-a11y-audit https://example.com/ --format html --output a11y-report.html
 ```
 
-### AnointedAutomation.Search 2.0.2
+### AnointedAutomation.Search 2.0.3
 
 Full-text search in-process, without Lucene.NET or Elasticsearch. In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).
 
