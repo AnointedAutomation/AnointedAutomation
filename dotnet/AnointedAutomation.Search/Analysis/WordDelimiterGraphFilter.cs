@@ -161,64 +161,7 @@ namespace AnointedAutomation.Search.Analysis
                 return token.PositionLength;
             }
 
-            st.Text = text;
-            st.Parts.Clear();
-            st.Concat.Clear();
-            st.ConcatAll.Clear();
-            st.WordPos = 0;
-            st.LastConcatCount = 0;
-            Part? original = null;
-            if (_options.PreserveOriginal)
-            {
-                original = Buffer(st, null, 0, 1, 0, termLength);
-            }
-            if (iterator.IsSingleWord())
-            {
-                Buffer(st, null, st.WordPos, st.WordPos + 1, iterator.Current, iterator.End);
-                st.WordPos++;
-                iterator.Next();
-            }
-            else
-            {
-                while (iterator.End != WordDelimiterIterator.Done)
-                {
-                    int wordType = iterator.Type();
-                    if (!st.Concat.IsEmpty && (st.Concat.Type & wordType) == 0)
-                    {
-                        FlushConcatenation(st, st.Concat);
-                    }
-                    if (ShouldConcatenate(wordType))
-                    {
-                        Concatenate(st, st.Concat);
-                    }
-                    if (_options.CatenateAll)
-                    {
-                        Concatenate(st, st.ConcatAll);
-                    }
-                    if (ShouldGenerateParts(wordType))
-                    {
-                        Buffer(st, null, st.WordPos, st.WordPos + 1, iterator.Current, iterator.End);
-                        st.WordPos++;
-                    }
-                    iterator.Next();
-                }
-                if (!st.Concat.IsEmpty)
-                {
-                    FlushConcatenation(st, st.Concat);
-                }
-                if (!st.ConcatAll.IsEmpty)
-                {
-                    if (st.ConcatAll.SubwordCount > st.LastConcatCount)
-                    {
-                        if (st.WordPos == st.ConcatAll.StartPos)
-                        {
-                            st.WordPos++;
-                        }
-                        Write(st, st.ConcatAll);
-                    }
-                    st.ConcatAll.Clear();
-                }
-            }
+            Part? original = PrepareParts(st, text);
             if (original != null)
             {
                 if (st.WordPos == 0)
@@ -241,6 +184,79 @@ namespace AnointedAutomation.Search.Analysis
                 Emit(token, part, basePos, output);
             }
             return span;
+        }
+
+        private Part? PrepareParts(State st, char[] text)
+        {
+            WordDelimiterIterator iterator = st.Iterator;
+            st.Text = text;
+            st.Parts.Clear();
+            st.Concat.Clear();
+            st.ConcatAll.Clear();
+            st.WordPos = 0;
+            st.LastConcatCount = 0;
+            Part? original = null;
+            if (_options.PreserveOriginal)
+            {
+                original = AddPart(st, new Part { EndPos = 1, EndPart = text.Length });
+            }
+            if (iterator.IsSingleWord())
+            {
+                AppendCurrent(st);
+                iterator.Next();
+            }
+            else
+            {
+                CollectSubwords(st);
+            }
+            return original;
+        }
+
+        private void CollectSubwords(State st)
+        {
+            WordDelimiterIterator iterator = st.Iterator;
+            while (iterator.End != WordDelimiterIterator.Done)
+            {
+                int wordType = iterator.Type();
+                if (!st.Concat.IsEmpty && (st.Concat.Type & wordType) == 0)
+                {
+                    FlushConcatenation(st, st.Concat);
+                }
+                if (ShouldConcatenate(wordType))
+                {
+                    Concatenate(st, st.Concat);
+                }
+                if (_options.CatenateAll)
+                {
+                    Concatenate(st, st.ConcatAll);
+                }
+                if (ShouldGenerateParts(wordType))
+                {
+                    AppendCurrent(st);
+                }
+                iterator.Next();
+            }
+            if (!st.Concat.IsEmpty)
+            {
+                FlushConcatenation(st, st.Concat);
+            }
+            FlushAll(st);
+        }
+
+        private static void FlushAll(State st)
+        {
+            if (!st.ConcatAll.IsEmpty)
+            {
+                if (st.ConcatAll.SubwordCount > st.LastConcatCount)
+                {
+                    if (st.WordPos == st.ConcatAll.StartPos)
+                    {
+                        st.WordPos++;
+                    }
+                    Write(st, st.ConcatAll);
+                }
+                st.ConcatAll.Clear();
+            }
         }
 
         private static void Emit(Token token, Part part, int basePos, List<Token> output)
@@ -269,17 +285,21 @@ namespace AnointedAutomation.Search.Analysis
             return a.Order.CompareTo(b.Order);
         }
 
-        private static Part Buffer(State st, string? term, int startPos, int endPos, int startPart, int endPart)
+        private static void AppendCurrent(State st)
         {
-            Part part = new Part
+            AddPart(st, new Part
             {
-                Term = term,
-                StartPos = startPos,
-                EndPos = endPos,
-                StartPart = startPart,
-                EndPart = endPart,
-                Order = st.Parts.Count,
-            };
+                StartPos = st.WordPos,
+                EndPos = st.WordPos + 1,
+                StartPart = st.Iterator.Current,
+                EndPart = st.Iterator.End,
+            });
+            st.WordPos++;
+        }
+
+        private static Part AddPart(State st, Part part)
+        {
+            part.Order = st.Parts.Count;
             st.Parts.Add(part);
             return part;
         }
@@ -300,7 +320,14 @@ namespace AnointedAutomation.Search.Analysis
 
         private static void Write(State st, Concatenation concat)
         {
-            Buffer(st, concat.Buffer.ToString(), concat.StartPos, st.WordPos, concat.StartPart, concat.EndPart);
+            AddPart(st, new Part
+            {
+                Term = concat.Buffer.ToString(),
+                StartPos = concat.StartPos,
+                EndPos = st.WordPos,
+                StartPart = concat.StartPart,
+                EndPart = concat.EndPart,
+            });
         }
 
         private bool ShouldConcatenate(int wordType)
