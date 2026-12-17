@@ -375,6 +375,63 @@ namespace AnointedAutomation.SSO.Owin.Tests
 
     public class AnointedSessionStatusCookieEventsTests
     {
+
+        [Fact]
+        public async Task Active_Keeps()
+        {
+            Tuple<CookieValidateIdentityContext, StubStatus> run = await RunAsync(AnointedSessionCheck.Active("active"), new Claim("sub", "u1"));
+            Assert.NotNull(run.Item1.Identity);
+            Assert.Empty(Revoked(run.Item1));
+        }
+
+        [Fact]
+        public async Task Ended_RejectsAndSignsOut()
+        {
+            Tuple<CookieValidateIdentityContext, StubStatus> run = await RunAsync(AnointedSessionCheck.Ended("account_banned"), new Claim("sub", "u1"));
+            Assert.Null(run.Item1.Identity);
+            Assert.Equal(new[] { "u1|True" }, run.Item2.Calls.ToArray());
+            Assert.Equal(new[] { CookieAuthenticationDefaults.AuthenticationType }, Revoked(run.Item1));
+        }
+
+        [Fact]
+        public async Task NoSub_NotChecked()
+        {
+            Tuple<CookieValidateIdentityContext, StubStatus> run = await RunAsync(AnointedSessionCheck.Ended("account_gone"), new Claim("email", "a@b.c"));
+            Assert.NotNull(run.Item1.Identity);
+            Assert.Empty(run.Item2.Calls);
+        }
+
+        [Fact]
+        public async Task Unknown_KeepsFailOpen()
+        {
+            Tuple<CookieValidateIdentityContext, StubStatus> run = await RunAsync(AnointedSessionCheck.Unknown("timeout"), new Claim("sub", "u1"));
+            Assert.NotNull(run.Item1.Identity);
+            Assert.Empty(Revoked(run.Item1));
+        }
+
+        /// <summary>The authentication types revoked on the response, or none.</summary>
+        /// <param name="context">The validation context.</param>
+        /// <returns>The revoked types.</returns>
+        private static string[] Revoked(CookieValidateIdentityContext context)
+        {
+            AuthenticationResponseRevoke revoke = context.OwinContext.Authentication.AuthenticationResponseRevoke;
+            return revoke == null ? new string[0] : revoke.AuthenticationTypes;
+        }
+
+        /// <summary>Runs the hook against an identity with the given claims.</summary>
+        /// <param name="answer">What the session status says.</param>
+        /// <param name="claims">The cookie identity's claims.</param>
+        /// <returns>The context and the stub.</returns>
+        private static async Task<Tuple<CookieValidateIdentityContext, StubStatus>> RunAsync(AnointedSessionCheck answer, params Claim[] claims)
+        {
+            StubStatus status = new StubStatus(answer);
+            OwinContext owin = new OwinContext();
+            ClaimsIdentity identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationType);
+            AuthenticationTicket ticket = new AuthenticationTicket(identity, new AuthenticationProperties());
+            CookieValidateIdentityContext context = new CookieValidateIdentityContext(owin, ticket, new CookieAuthenticationOptions());
+            await AnointedSessionStatusCookieEvents.ValidateIdentityAsync(context, status, true);
+            return Tuple.Create(context, status);
+        }
         /// <summary>A session status stub that returns one fixed answer.</summary>
         private sealed class StubStatus : IAnointedSessionStatus
         {
@@ -400,63 +457,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
                 Calls.Add(userId + "|" + grant.ToString(CultureInfo.InvariantCulture));
                 return Task.FromResult(_answer);
             }
-        }
-
-        /// <summary>Runs the hook against an identity with the given claims.</summary>
-        /// <param name="answer">What the session status says.</param>
-        /// <param name="claims">The cookie identity's claims.</param>
-        /// <returns>The context and the stub.</returns>
-        private static async Task<Tuple<CookieValidateIdentityContext, StubStatus>> RunAsync(AnointedSessionCheck answer, params Claim[] claims)
-        {
-            StubStatus status = new StubStatus(answer);
-            OwinContext owin = new OwinContext();
-            ClaimsIdentity identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationType);
-            AuthenticationTicket ticket = new AuthenticationTicket(identity, new AuthenticationProperties());
-            CookieValidateIdentityContext context = new CookieValidateIdentityContext(owin, ticket, new CookieAuthenticationOptions());
-            await AnointedSessionStatusCookieEvents.ValidateIdentityAsync(context, status, true);
-            return Tuple.Create(context, status);
-        }
-
-        /// <summary>The authentication types revoked on the response, or none.</summary>
-        /// <param name="context">The validation context.</param>
-        /// <returns>The revoked types.</returns>
-        private static string[] Revoked(CookieValidateIdentityContext context)
-        {
-            AuthenticationResponseRevoke revoke = context.OwinContext.Authentication.AuthenticationResponseRevoke;
-            return revoke == null ? new string[0] : revoke.AuthenticationTypes;
-        }
-
-        [Fact]
-        public async Task Ended_RejectsAndSignsOut()
-        {
-            Tuple<CookieValidateIdentityContext, StubStatus> run = await RunAsync(AnointedSessionCheck.Ended("account_banned"), new Claim("sub", "u1"));
-            Assert.Null(run.Item1.Identity);
-            Assert.Equal(new[] { "u1|True" }, run.Item2.Calls.ToArray());
-            Assert.Equal(new[] { CookieAuthenticationDefaults.AuthenticationType }, Revoked(run.Item1));
-        }
-
-        [Fact]
-        public async Task Active_Keeps()
-        {
-            Tuple<CookieValidateIdentityContext, StubStatus> run = await RunAsync(AnointedSessionCheck.Active("active"), new Claim("sub", "u1"));
-            Assert.NotNull(run.Item1.Identity);
-            Assert.Empty(Revoked(run.Item1));
-        }
-
-        [Fact]
-        public async Task Unknown_KeepsFailOpen()
-        {
-            Tuple<CookieValidateIdentityContext, StubStatus> run = await RunAsync(AnointedSessionCheck.Unknown("timeout"), new Claim("sub", "u1"));
-            Assert.NotNull(run.Item1.Identity);
-            Assert.Empty(Revoked(run.Item1));
-        }
-
-        [Fact]
-        public async Task NoSub_NotChecked()
-        {
-            Tuple<CookieValidateIdentityContext, StubStatus> run = await RunAsync(AnointedSessionCheck.Ended("account_gone"), new Claim("email", "a@b.c"));
-            Assert.NotNull(run.Item1.Identity);
-            Assert.Empty(run.Item2.Calls);
         }
     }
 }

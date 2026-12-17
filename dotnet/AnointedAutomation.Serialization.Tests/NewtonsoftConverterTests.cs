@@ -60,6 +60,15 @@ namespace AnointedAutomation.Serialization.Tests
 
     public class NewtonsoftConverterTests
     {
+
+        [Fact]
+        public void DateFormat_WritesFormat()
+        {
+            Assert.Equal("{\"Expires\":\"2026-02-03\"}", JsonConvert.SerializeObject(new DateHolder { Expires = new DateTime(2026, 2, 3, 4, 5, 6) }));
+            DateHolder? read = JsonConvert.DeserializeObject<DateHolder>("{\"Expires\":\"2026-02-03\"}");
+            Assert.NotNull(read);
+            Assert.Equal(new DateTime(2026, 2, 3), read.Expires);
+        }
         [Theory]
         [InlineData("\"in-progress\"", Status.InProgress, Status.InProgress)]
         [InlineData("\"done/ok\"", Status.Done, Status.Done)]
@@ -103,56 +112,6 @@ namespace AnointedAutomation.Serialization.Tests
             Assert.False(new TolerantEnumConverter().CanConvert(typeof(int)));
         }
 
-        [Theory]
-        [InlineData("true", true)]
-        [InlineData("false", false)]
-        [InlineData("\"true\"", true)]
-        [InlineData("\" FALSE \"", false)]
-        [InlineData("\"yes\"", null)]
-        [InlineData("\"\"", null)]
-        [InlineData("null", null)]
-        public void StringOrBool_Reads(string wire, bool? expected)
-        {
-            BoolHolder? holder = JsonConvert.DeserializeObject<BoolHolder>("{\"Flag\":" + wire + "}");
-            Assert.NotNull(holder);
-            Assert.Equal(expected, holder.Flag);
-        }
-
-        [Fact]
-        public void StringOrBool_RejectsNumbers_AndWritesBool()
-        {
-            Assert.Throws<JsonSerializationException>(() => JsonConvert.DeserializeObject<BoolHolder>("{\"Flag\":1}"));
-            Assert.Equal("{\"Flag\":true}", JsonConvert.SerializeObject(new BoolHolder { Flag = true }));
-            Assert.Equal("{\"Flag\":null}", JsonConvert.SerializeObject(new BoolHolder()));
-        }
-
-        [Fact]
-        public void DateFormat_WritesFormat()
-        {
-            Assert.Equal("{\"Expires\":\"2026-02-03\"}", JsonConvert.SerializeObject(new DateHolder { Expires = new DateTime(2026, 2, 3, 4, 5, 6) }));
-            DateHolder? read = JsonConvert.DeserializeObject<DateHolder>("{\"Expires\":\"2026-02-03\"}");
-            Assert.NotNull(read);
-            Assert.Equal(new DateTime(2026, 2, 3), read.Expires);
-        }
-
-        [Fact]
-        public void NullOnError_SwallowsBadValues_AndInvalidShopifyDates()
-        {
-            ErrorHolder? h = JsonConvert.DeserializeObject<ErrorHolder>(
-                "{\"At\":\"0000-12-31T18:09:24-05:50\",\"When\":\"0000-01-01T00:00:00Z\",\"Number\":\"abc\",\"Text\":\"ok\"}");
-            Assert.NotNull(h);
-            Assert.Null(h.At);
-            Assert.Null(h.When);
-            Assert.Null(h.Number);
-            Assert.Equal("ok", h.Text);
-
-            ErrorHolder? good = JsonConvert.DeserializeObject<ErrorHolder>("{\"At\":\"2026-01-01T00:00:00+00:00\",\"Number\":4}");
-            Assert.NotNull(good);
-            Assert.Equal(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), good.At);
-            Assert.Equal(4, good.Number);
-            Assert.False(new NullOnErrorConverter().CanWrite);
-        }
-
         [Fact]
         public void NullOnError_LogsEachDroppedValueWithItsPath_ButNotShopifyZeroDates()
         {
@@ -181,6 +140,47 @@ namespace AnointedAutomation.Serialization.Tests
             {
                 AnointedAutomation.Optimization.Logging.LogMessage.LogAdded -= handler;
             }
+        }
+
+        [Fact]
+        public void NullOnError_SwallowsBadValues_AndInvalidShopifyDates()
+        {
+            ErrorHolder? h = JsonConvert.DeserializeObject<ErrorHolder>(
+                "{\"At\":\"0000-12-31T18:09:24-05:50\",\"When\":\"0000-01-01T00:00:00Z\",\"Number\":\"abc\",\"Text\":\"ok\"}");
+            Assert.NotNull(h);
+            Assert.Null(h.At);
+            Assert.Null(h.When);
+            Assert.Null(h.Number);
+            Assert.Equal("ok", h.Text);
+
+            ErrorHolder? good = JsonConvert.DeserializeObject<ErrorHolder>("{\"At\":\"2026-01-01T00:00:00+00:00\",\"Number\":4}");
+            Assert.NotNull(good);
+            Assert.Equal(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), good.At);
+            Assert.Equal(4, good.Number);
+            Assert.False(new NullOnErrorConverter().CanWrite);
+        }
+
+        [Theory]
+        [InlineData("true", true)]
+        [InlineData("false", false)]
+        [InlineData("\"true\"", true)]
+        [InlineData("\" FALSE \"", false)]
+        [InlineData("\"yes\"", null)]
+        [InlineData("\"\"", null)]
+        [InlineData("null", null)]
+        public void StringOrBool_Reads(string wire, bool? expected)
+        {
+            BoolHolder? holder = JsonConvert.DeserializeObject<BoolHolder>("{\"Flag\":" + wire + "}");
+            Assert.NotNull(holder);
+            Assert.Equal(expected, holder.Flag);
+        }
+
+        [Fact]
+        public void StringOrBool_RejectsNumbers_AndWritesBool()
+        {
+            Assert.Throws<JsonSerializationException>(() => JsonConvert.DeserializeObject<BoolHolder>("{\"Flag\":1}"));
+            Assert.Equal("{\"Flag\":true}", JsonConvert.SerializeObject(new BoolHolder { Flag = true }));
+            Assert.Equal("{\"Flag\":null}", JsonConvert.SerializeObject(new BoolHolder()));
         }
     }
 }

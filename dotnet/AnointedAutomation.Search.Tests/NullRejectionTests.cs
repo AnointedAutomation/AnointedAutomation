@@ -15,26 +15,27 @@ namespace AnointedAutomation.Search.Tests
 {
     public class NullRejectionTests
     {
-        private static TextAnalyzer Analyzer()
-        {
-            return new TextAnalyzer(new StandardTokenizer(StandardTokenizer.DefaultMaxTokenLength), new ITokenFilter[] { new LowerCaseFilter() });
-        }
 
-        private static TextFieldOptions Options()
+        [Fact]
+        public void FastFieldFilter_RejectsNullKeywordList()
         {
-            return new TextFieldOptions { Boost = 1m, Positions = false, K1 = Bm25.DefaultK1, B = Bm25.DefaultB };
+            Assert.Throws<ArgumentException>(() => FastFieldFilter.AnyKeyword("k", NullArgument.Of<IReadOnlyList<string>>()));
+            Assert.Throws<ArgumentException>(() => FastFieldFilter.NoKeyword("k", NullArgument.Of<IReadOnlyList<string>>()));
         }
 
         [Fact]
-        public void TextAnalyzer_RejectsNullTokenizer()
+        public void SearchIndex_RebuildRejectsNullDocumentList()
         {
-            Assert.Throws<ArgumentNullException>(() => new TextAnalyzer(NullArgument.Of<ITokenizer>(), new ITokenFilter[0]));
+            SearchSchema<string> schema = new SearchSchema<string>(Analyzer());
+            schema.AddText("t", s => s, Options());
+            SearchIndex<string> index = new SearchIndex<string>(schema);
+            Assert.Throws<ArgumentNullException>(() => index.Rebuild(NullArgument.Of<IReadOnlyList<string>>()));
         }
 
         [Fact]
-        public void TextAnalyzer_RejectsNullFilterList()
+        public void SearchIndex_RejectsNullSchema()
         {
-            Assert.Throws<ArgumentNullException>(() => new TextAnalyzer(new StandardTokenizer(StandardTokenizer.DefaultMaxTokenLength), NullArgument.Of<IReadOnlyList<ITokenFilter>>()));
+            Assert.Throws<ArgumentNullException>(() => new SearchIndex<string>(NullArgument.Of<SearchSchema<string>>()));
         }
 
         [Fact]
@@ -54,25 +55,24 @@ namespace AnointedAutomation.Search.Tests
         }
 
         [Fact]
-        public void SearchIndex_RejectsNullSchema()
+        public void TextAnalyzer_RejectsNullFilterList()
         {
-            Assert.Throws<ArgumentNullException>(() => new SearchIndex<string>(NullArgument.Of<SearchSchema<string>>()));
+            Assert.Throws<ArgumentNullException>(() => new TextAnalyzer(new StandardTokenizer(StandardTokenizer.DefaultMaxTokenLength), NullArgument.Of<IReadOnlyList<ITokenFilter>>()));
         }
 
         [Fact]
-        public void SearchIndex_RebuildRejectsNullDocumentList()
+        public void TextAnalyzer_RejectsNullTokenizer()
         {
-            SearchSchema<string> schema = new SearchSchema<string>(Analyzer());
-            schema.AddText("t", s => s, Options());
-            SearchIndex<string> index = new SearchIndex<string>(schema);
-            Assert.Throws<ArgumentNullException>(() => index.Rebuild(NullArgument.Of<IReadOnlyList<string>>()));
+            Assert.Throws<ArgumentNullException>(() => new TextAnalyzer(NullArgument.Of<ITokenizer>(), new ITokenFilter[0]));
+        }
+        private static TextAnalyzer Analyzer()
+        {
+            return new TextAnalyzer(new StandardTokenizer(StandardTokenizer.DefaultMaxTokenLength), new ITokenFilter[] { new LowerCaseFilter() });
         }
 
-        [Fact]
-        public void FastFieldFilter_RejectsNullKeywordList()
+        private static TextFieldOptions Options()
         {
-            Assert.Throws<ArgumentException>(() => FastFieldFilter.AnyKeyword("k", NullArgument.Of<IReadOnlyList<string>>()));
-            Assert.Throws<ArgumentException>(() => FastFieldFilter.NoKeyword("k", NullArgument.Of<IReadOnlyList<string>>()));
+            return new TextFieldOptions { Boost = 1m, Positions = false, K1 = Bm25.DefaultK1, B = Bm25.DefaultB };
         }
     }
 }

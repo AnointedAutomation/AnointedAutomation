@@ -19,8 +19,8 @@ namespace AnointedAutomation.SSO
     /// </summary>
     public class AnointedBackchannelLogoutHandler
     {
-        private readonly AnointedLogoutTokenValidator _validator;
         private readonly IAnointedLogoutReplayStore _replayStore;
+        private readonly AnointedLogoutTokenValidator _validator;
 
         /// <summary>Creates the handler.</summary>
         /// <param name="validator">The Logout Token validator.</param>

@@ -105,6 +105,38 @@ namespace AnointedAutomation.SEO.Markdown
             return blocks;
         }
 
+        private static int IndexOfIgnoreCase(string text, string value, int start)
+        {
+            return text.IndexOf(value, start, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string Normalize(string markdown)
+        {
+            string[] lines = markdown.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+            StringBuilder builder = new StringBuilder(markdown.Length);
+            int blank = 0;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].TrimEnd();
+                if (line.Length == 0)
+                {
+                    blank++;
+                    continue;
+                }
+                if (builder.Length > 0)
+                {
+                    builder.Append('\n');
+                    if (blank > 0)
+                    {
+                        builder.Append('\n');
+                    }
+                }
+                builder.Append(line);
+                blank = 0;
+            }
+            return builder.ToString();
+        }
+
         private static string RemoveComments(string html)
         {
             StringBuilder builder = new StringBuilder(html.Length);
@@ -187,38 +219,6 @@ namespace AnointedAutomation.SEO.Markdown
                 index = cursor;
             }
             return builder.ToString();
-        }
-
-        private static string Normalize(string markdown)
-        {
-            string[] lines = markdown.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-            StringBuilder builder = new StringBuilder(markdown.Length);
-            int blank = 0;
-            for (int i = 0; i < lines.Length; i++)
-            {
-                string line = lines[i].TrimEnd();
-                if (line.Length == 0)
-                {
-                    blank++;
-                    continue;
-                }
-                if (builder.Length > 0)
-                {
-                    builder.Append('\n');
-                    if (blank > 0)
-                    {
-                        builder.Append('\n');
-                    }
-                }
-                builder.Append(line);
-                blank = 0;
-            }
-            return builder.ToString();
-        }
-
-        private static int IndexOfIgnoreCase(string text, string value, int start)
-        {
-            return text.IndexOf(value, start, StringComparison.OrdinalIgnoreCase);
         }
 
         private sealed class Renderer

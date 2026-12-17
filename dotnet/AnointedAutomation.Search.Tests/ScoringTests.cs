@@ -21,6 +21,20 @@ namespace AnointedAutomation.Search.Tests
         }
 
         [Fact]
+        public void Phrase_InOrderWithSlop()
+        {
+            Assert.True(PositionIntersection.PhraseMatches(new[] { new[] { 1 }, new[] { 2 } }, 0));
+            Assert.False(PositionIntersection.PhraseMatches(new[] { new[] { 2 }, new[] { 1 } }, 0));
+            Assert.False(PositionIntersection.PhraseMatches(new[] { new[] { 0 }, new[] { 2 } }, 0));
+            Assert.True(PositionIntersection.PhraseMatches(new[] { new[] { 0 }, new[] { 2 } }, 1));
+            // Backtracking: the greedy choice (1) fails, the later one (2) succeeds.
+            Assert.True(PositionIntersection.PhraseMatches(new[] { new[] { 0 }, new[] { 1, 2 }, new[] { 4 } }, 1));
+            Assert.True(PositionIntersection.IntersectionExists(new[] { 1, 4, 9 }, new[] { 2, 9 }));
+            Assert.True(PositionIntersection.Follows(new[] { 3 }, new[] { 5 }, 2));
+            Assert.False(PositionIntersection.Follows(new[] { 3 }, new[] { 6 }, 2));
+        }
+
+        [Fact]
         public void Score_AtAverageLengthAndTfOne()
         {
             // len == avg: norm = k1, tf factor = (k1 + 1) / (1 + k1) = 1, score = idf.
@@ -52,20 +66,6 @@ namespace AnointedAutomation.Search.Tests
                 top.Add(v);
             }
             Assert.Equal(new List<int> { 9, 8, 7 }, top.ToSortedList());
-        }
-
-        [Fact]
-        public void Phrase_InOrderWithSlop()
-        {
-            Assert.True(PositionIntersection.PhraseMatches(new[] { new[] { 1 }, new[] { 2 } }, 0));
-            Assert.False(PositionIntersection.PhraseMatches(new[] { new[] { 2 }, new[] { 1 } }, 0));
-            Assert.False(PositionIntersection.PhraseMatches(new[] { new[] { 0 }, new[] { 2 } }, 0));
-            Assert.True(PositionIntersection.PhraseMatches(new[] { new[] { 0 }, new[] { 2 } }, 1));
-            // Backtracking: the greedy choice (1) fails, the later one (2) succeeds.
-            Assert.True(PositionIntersection.PhraseMatches(new[] { new[] { 0 }, new[] { 1, 2 }, new[] { 4 } }, 1));
-            Assert.True(PositionIntersection.IntersectionExists(new[] { 1, 4, 9 }, new[] { 2, 9 }));
-            Assert.True(PositionIntersection.Follows(new[] { 3 }, new[] { 5 }, 2));
-            Assert.False(PositionIntersection.Follows(new[] { 3 }, new[] { 6 }, 2));
         }
     }
 }

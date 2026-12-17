@@ -48,48 +48,44 @@ namespace AnointedAutomation.SEO.Feeds
             DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
         };
 
-        /// <summary>Renders one JSON object per variant, newline separated, ending with a newline.</summary>
-        /// <param name="products">The variants to render. Must not be null.</param>
-        /// <returns>The JSONL document.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="products"/> is null.</exception>
-        /// <exception cref="InvalidOperationException">The catalog has validation errors.</exception>
-        public static string ToJsonLines(IReadOnlyList<FeedProduct> products)
+        /// <summary>The feed word for an availability, or null for <see cref="ProductAvailability.None"/>.</summary>
+        /// <param name="availability">The availability.</param>
+        /// <returns><c>in_stock</c>, <c>out_of_stock</c>, <c>pre_order</c>, <c>backorder</c>, <c>unknown</c> or null.</returns>
+        public static string? AvailabilityText(ProductAvailability availability)
         {
-            EnsurePublishable(products);
-            StringBuilder builder = new StringBuilder();
-            for (int i = 0; i < products.Count; i++)
+            switch (availability)
             {
-                builder.Append(JsonSerializer.Serialize(ToRow(products[i]), RowOptions));
-                builder.Append('\n');
+                case ProductAvailability.InStock:
+                    return "in_stock";
+                case ProductAvailability.OutOfStock:
+                    return "out_of_stock";
+                case ProductAvailability.Preorder:
+                    return "pre_order";
+                case ProductAvailability.Backorder:
+                    return "backorder";
+                case ProductAvailability.Unknown:
+                    return "unknown";
+                default:
+                    return null;
             }
-            return builder.ToString();
         }
 
-        /// <summary>Renders the catalog as TSV with a header row.</summary>
-        /// <param name="products">The variants to render. Must not be null.</param>
-        /// <returns>The TSV document, newline separated, ending with a newline.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="products"/> is null.</exception>
-        /// <exception cref="InvalidOperationException">The catalog has validation errors.</exception>
-        public static string ToTsv(IReadOnlyList<FeedProduct> products)
+        /// <summary>The feed word for a condition, or null for <see cref="ProductCondition.None"/>.</summary>
+        /// <param name="condition">The condition.</param>
+        /// <returns><c>new</c>, <c>refurbished</c>, <c>used</c> or null.</returns>
+        public static string? ConditionText(ProductCondition condition)
         {
-            EnsurePublishable(products);
-            StringBuilder builder = new StringBuilder();
-            builder.Append(string.Join("\t", Columns));
-            builder.Append('\n');
-            for (int i = 0; i < products.Count; i++)
+            switch (condition)
             {
-                Dictionary<string, object?> row = ToRow(products[i]);
-                for (int c = 0; c < Columns.Count; c++)
-                {
-                    if (c > 0)
-                    {
-                        builder.Append('\t');
-                    }
-                    builder.Append(TsvCell(row[Columns[c]]));
-                }
-                builder.Append('\n');
+                case ProductCondition.New:
+                    return "new";
+                case ProductCondition.Refurbished:
+                    return "refurbished";
+                case ProductCondition.Used:
+                    return "used";
+                default:
+                    return null;
             }
-            return builder.ToString();
         }
 
         /// <summary>Renders <see cref="ToJsonLines"/> and gzips it.</summary>
@@ -106,6 +102,23 @@ namespace AnointedAutomation.SEO.Feeds
         public static byte[] ToGzippedTsv(IReadOnlyList<FeedProduct> products)
         {
             return Gzip(Encoding.UTF8.GetBytes(ToTsv(products)));
+        }
+
+        /// <summary>Renders one JSON object per variant, newline separated, ending with a newline.</summary>
+        /// <param name="products">The variants to render. Must not be null.</param>
+        /// <returns>The JSONL document.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="products"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">The catalog has validation errors.</exception>
+        public static string ToJsonLines(IReadOnlyList<FeedProduct> products)
+        {
+            EnsurePublishable(products);
+            StringBuilder builder = new StringBuilder();
+            for (int i = 0; i < products.Count; i++)
+            {
+                builder.Append(JsonSerializer.Serialize(ToRow(products[i]), RowOptions));
+                builder.Append('\n');
+            }
+            return builder.ToString();
         }
 
         /// <summary>Maps one variant to its feed row, without null columns.</summary>
@@ -149,43 +162,60 @@ namespace AnointedAutomation.SEO.Feeds
             return row;
         }
 
-        /// <summary>The feed word for a condition, or null for <see cref="ProductCondition.None"/>.</summary>
-        /// <param name="condition">The condition.</param>
-        /// <returns><c>new</c>, <c>refurbished</c>, <c>used</c> or null.</returns>
-        public static string? ConditionText(ProductCondition condition)
+        /// <summary>Renders the catalog as TSV with a header row.</summary>
+        /// <param name="products">The variants to render. Must not be null.</param>
+        /// <returns>The TSV document, newline separated, ending with a newline.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="products"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">The catalog has validation errors.</exception>
+        public static string ToTsv(IReadOnlyList<FeedProduct> products)
         {
-            switch (condition)
+            EnsurePublishable(products);
+            StringBuilder builder = new StringBuilder();
+            builder.Append(string.Join("\t", Columns));
+            builder.Append('\n');
+            for (int i = 0; i < products.Count; i++)
             {
-                case ProductCondition.New:
-                    return "new";
-                case ProductCondition.Refurbished:
-                    return "refurbished";
-                case ProductCondition.Used:
-                    return "used";
-                default:
-                    return null;
+                Dictionary<string, object?> row = ToRow(products[i]);
+                for (int c = 0; c < Columns.Count; c++)
+                {
+                    if (c > 0)
+                    {
+                        builder.Append('\t');
+                    }
+                    builder.Append(TsvCell(row[Columns[c]]));
+                }
+                builder.Append('\n');
+            }
+            return builder.ToString();
+        }
+
+        private static bool Blank(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value);
+        }
+
+        private static void EnsurePublishable(IReadOnlyList<FeedProduct>? products)
+        {
+            if (products == null)
+            {
+                throw new ArgumentNullException(nameof(products));
+            }
+            SeoReport report = FeedValidator.Validate(products, FeedTarget.OpenAi);
+            if (!report.Passed)
+            {
+                throw new InvalidOperationException("The catalog has " + report.ErrorCount.ToString(CultureInfo.InvariantCulture) + " validation error(s): " + report.Findings[0]);
             }
         }
 
-        /// <summary>The feed word for an availability, or null for <see cref="ProductAvailability.None"/>.</summary>
-        /// <param name="availability">The availability.</param>
-        /// <returns><c>in_stock</c>, <c>out_of_stock</c>, <c>pre_order</c>, <c>backorder</c>, <c>unknown</c> or null.</returns>
-        public static string? AvailabilityText(ProductAvailability availability)
+        private static byte[] Gzip(byte[] bytes)
         {
-            switch (availability)
+            using (MemoryStream output = new MemoryStream())
             {
-                case ProductAvailability.InStock:
-                    return "in_stock";
-                case ProductAvailability.OutOfStock:
-                    return "out_of_stock";
-                case ProductAvailability.Preorder:
-                    return "pre_order";
-                case ProductAvailability.Backorder:
-                    return "backorder";
-                case ProductAvailability.Unknown:
-                    return "unknown";
-                default:
-                    return null;
+                using (GZipStream gzip = new GZipStream(output, CompressionLevel.Optimal, true))
+                {
+                    gzip.Write(bytes, 0, bytes.Length);
+                }
+                return output.ToArray();
             }
         }
 
@@ -231,36 +261,6 @@ namespace AnointedAutomation.SEO.Feeds
                 text = converted == null ? string.Empty : converted;
             }
             return text.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Trim();
-        }
-
-        private static bool Blank(string? value)
-        {
-            return string.IsNullOrWhiteSpace(value);
-        }
-
-        private static void EnsurePublishable(IReadOnlyList<FeedProduct>? products)
-        {
-            if (products == null)
-            {
-                throw new ArgumentNullException(nameof(products));
-            }
-            SeoReport report = FeedValidator.Validate(products, FeedTarget.OpenAi);
-            if (!report.Passed)
-            {
-                throw new InvalidOperationException("The catalog has " + report.ErrorCount.ToString(CultureInfo.InvariantCulture) + " validation error(s): " + report.Findings[0]);
-            }
-        }
-
-        private static byte[] Gzip(byte[] bytes)
-        {
-            using (MemoryStream output = new MemoryStream())
-            {
-                using (GZipStream gzip = new GZipStream(output, CompressionLevel.Optimal, true))
-                {
-                    gzip.Write(bytes, 0, bytes.Length);
-                }
-                return output.ToArray();
-            }
         }
     }
 }

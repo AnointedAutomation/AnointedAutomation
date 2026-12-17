@@ -11,8 +11,8 @@ namespace AnointedAutomation.SEO.Redirects
     /// </summary>
     public sealed class RedirectEngine
     {
-        private readonly RedirectTable _table;
         private readonly Uri? _origin;
+        private readonly RedirectTable _table;
 
         /// <summary>Creates an engine.</summary>
         /// <param name="table">The redirect table.</param>

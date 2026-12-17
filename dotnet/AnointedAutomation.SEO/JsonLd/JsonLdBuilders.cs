@@ -315,20 +315,6 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <summary>The trail, from the root to the current page.</summary>
         public IReadOnlyList<JsonLdBreadcrumbItem> Items { get; }
 
-        /// <summary>Writes the trail, without <c>@context</c> and <c>@type</c>.</summary>
-        /// <param name="properties">The JSON object to fill.</param>
-        protected override void WriteProperties(JsonObject properties)
-        {
-            JsonArray array = new JsonArray();
-            for (int i = 0; i < Items.Count; i++)
-            {
-                JsonObject item = new JsonObject();
-                Items[i].WriteTo(item, i + 1);
-                array.Add(item);
-            }
-            properties["itemListElement"] = array;
-        }
-
         /// <summary>Validates that every crumb but the last links to an absolute URL.</summary>
         /// <param name="report">The report to fill.</param>
         protected override void ValidateCore(SeoReport report)
@@ -346,6 +332,20 @@ namespace AnointedAutomation.SEO.JsonLd
                 }
                 JsonLdRules.CheckUrl(report, "jsonld.breadcrumb.item.invalid", Items[i].Item, "itemListElement[" + i + "].item", SeoSeverity.Warning);
             }
+        }
+
+        /// <summary>Writes the trail, without <c>@context</c> and <c>@type</c>.</summary>
+        /// <param name="properties">The JSON object to fill.</param>
+        protected override void WriteProperties(JsonObject properties)
+        {
+            JsonArray array = new JsonArray();
+            for (int i = 0; i < Items.Count; i++)
+            {
+                JsonObject item = new JsonObject();
+                Items[i].WriteTo(item, i + 1);
+                array.Add(item);
+            }
+            properties["itemListElement"] = array;
         }
     }
 
@@ -375,20 +375,6 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <summary>The questions and answers.</summary>
         public IReadOnlyList<JsonLdQuestion> Questions { get; }
 
-        /// <summary>Writes the questions, without <c>@context</c> and <c>@type</c>.</summary>
-        /// <param name="properties">The JSON object to fill.</param>
-        protected override void WriteProperties(JsonObject properties)
-        {
-            JsonArray array = new JsonArray();
-            for (int i = 0; i < Questions.Count; i++)
-            {
-                JsonObject question = new JsonObject();
-                Questions[i].WriteTo(question);
-                array.Add(question);
-            }
-            properties["mainEntity"] = array;
-        }
-
         /// <summary>Warns about duplicate questions.</summary>
         /// <param name="report">The report to fill.</param>
         protected override void ValidateCore(SeoReport report)
@@ -401,6 +387,20 @@ namespace AnointedAutomation.SEO.JsonLd
                     report.Add(new SeoFinding("jsonld.faq.duplicate", SeoSeverity.Warning, "The same question appears more than once.", Questions[i].Name));
                 }
             }
+        }
+
+        /// <summary>Writes the questions, without <c>@context</c> and <c>@type</c>.</summary>
+        /// <param name="properties">The JSON object to fill.</param>
+        protected override void WriteProperties(JsonObject properties)
+        {
+            JsonArray array = new JsonArray();
+            for (int i = 0; i < Questions.Count; i++)
+            {
+                JsonObject question = new JsonObject();
+                Questions[i].WriteTo(question);
+                array.Add(question);
+            }
+            properties["mainEntity"] = array;
         }
     }
 

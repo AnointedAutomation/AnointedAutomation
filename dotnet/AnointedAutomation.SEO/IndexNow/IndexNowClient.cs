@@ -19,10 +19,10 @@ namespace AnointedAutomation.SEO.IndexNow
     /// </summary>
     public sealed class IndexNowClient
     {
-        private readonly IndexNowOptions _options;
-        private readonly string _key;
-        private readonly HttpClient _client;
         private readonly bool _ownsClient;
+        private readonly HttpClient _client;
+        private readonly string _key;
+        private readonly IndexNowOptions _options;
 
         /// <summary>Creates a client.</summary>
         /// <param name="options">Endpoint, key and optional key location/host. Validated here.</param>
@@ -64,34 +64,6 @@ namespace AnointedAutomation.SEO.IndexNow
 
         /// <summary>The key, for the key file this client expects at the host root.</summary>
         public string Key { get { return _key; } }
-
-        /// <summary>True when a string is a usable IndexNow key: 8 to 128 letters, digits or dashes.</summary>
-        /// <param name="key">The candidate key.</param>
-        /// <returns>True when the key can be published and submitted.</returns>
-        public static bool IsValidKey([NotNullWhen(true)] string? key)
-        {
-            if (string.IsNullOrWhiteSpace(key))
-            {
-                return false;
-            }
-            if (key.Length < 8 || key.Length > 128)
-            {
-                return false;
-            }
-            for (int i = 0; i < key.Length; i++)
-            {
-                char character = key[i];
-                bool allowed = (character >= 'a' && character <= 'z')
-                    || (character >= 'A' && character <= 'Z')
-                    || (character >= '0' && character <= '9')
-                    || character == '-';
-                if (!allowed)
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
 
         /// <summary>
         /// The body of one IndexNow submission, so a host can log or sign off on exactly what is sent.
@@ -136,6 +108,73 @@ namespace AnointedAutomation.SEO.IndexNow
             }
             builder.Append("]}");
             return builder.ToString();
+        }
+
+        /// <summary>True when a string is a usable IndexNow key: 8 to 128 letters, digits or dashes.</summary>
+        /// <param name="key">The candidate key.</param>
+        /// <returns>True when the key can be published and submitted.</returns>
+        public static bool IsValidKey([NotNullWhen(true)] string? key)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                return false;
+            }
+            if (key.Length < 8 || key.Length > 128)
+            {
+                return false;
+            }
+            for (int i = 0; i < key.Length; i++)
+            {
+                char character = key[i];
+                bool allowed = (character >= 'a' && character <= 'z')
+                    || (character >= 'A' && character <= 'Z')
+                    || (character >= '0' && character <= '9')
+                    || character == '-';
+                if (!allowed)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>Maps an HTTP status to the typed answer.</summary>
+        /// <param name="statusCode">The HTTP status.</param>
+        /// <returns>The typed answer.</returns>
+        public static IndexNowStatus MapStatus(int statusCode)
+        {
+            switch (statusCode)
+            {
+                case 200:
+                    return IndexNowStatus.Ok;
+                case 202:
+                    return IndexNowStatus.Accepted;
+                case 400:
+                    return IndexNowStatus.BadRequest;
+                case 403:
+                    return IndexNowStatus.Forbidden;
+                case 422:
+                    return IndexNowStatus.Unprocessable;
+                case 429:
+                    return IndexNowStatus.TooManyRequests;
+                default:
+                    return IndexNowStatus.Failed;
+            }
+        }
+
+        /// <summary>Returns the host of an absolute URL, without the scheme or path.</summary>
+        /// <param name="url">The URL.</param>
+        /// <returns>The bare host.</returns>
+        /// <exception cref="ArgumentException">The URL is not absolute http or https.</exception>
+        public static string ResolveHost(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url)
+                || !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+                || (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
+            {
+                throw new ArgumentException("A submitted URL must be an absolute http or https URL.", nameof(url));
+            }
+            return uri.Authority.ToLowerInvariant();
         }
 
         /// <summary>
@@ -219,6 +258,44 @@ namespace AnointedAutomation.SEO.IndexNow
             return answers;
         }
 
+        private static string JsonEscape(string value)
+        {
+            StringBuilder builder = new StringBuilder(value.Length + 8);
+            for (int i = 0; i < value.Length; i++)
+            {
+                char character = value[i];
+                switch (character)
+                {
+                    case '"':
+                        builder.Append("\\\"");
+                        break;
+                    case '\\':
+                        builder.Append("\\\\");
+                        break;
+                    case '\n':
+                        builder.Append("\\n");
+                        break;
+                    case '\r':
+                        builder.Append("\\r");
+                        break;
+                    case '\t':
+                        builder.Append("\\t");
+                        break;
+                    default:
+                        if (character < ' ')
+                        {
+                            builder.Append("\\u").Append(((int)character).ToString("x4", CultureInfo.InvariantCulture));
+                        }
+                        else
+                        {
+                            builder.Append(character);
+                        }
+                        break;
+                }
+            }
+            return builder.ToString();
+        }
+
         private async Task<IndexNowBatchResult> SubmitBatchAsync(List<string> urls, CancellationToken cancellationToken)
         {
             string payload;
@@ -285,83 +362,6 @@ namespace AnointedAutomation.SEO.IndexNow
                     return new IndexNowBatchResult(IndexNowStatus.NetworkError, 0, urls.Count, exception.Message);
                 }
             }
-        }
-
-        /// <summary>Maps an HTTP status to the typed answer.</summary>
-        /// <param name="statusCode">The HTTP status.</param>
-        /// <returns>The typed answer.</returns>
-        public static IndexNowStatus MapStatus(int statusCode)
-        {
-            switch (statusCode)
-            {
-                case 200:
-                    return IndexNowStatus.Ok;
-                case 202:
-                    return IndexNowStatus.Accepted;
-                case 400:
-                    return IndexNowStatus.BadRequest;
-                case 403:
-                    return IndexNowStatus.Forbidden;
-                case 422:
-                    return IndexNowStatus.Unprocessable;
-                case 429:
-                    return IndexNowStatus.TooManyRequests;
-                default:
-                    return IndexNowStatus.Failed;
-            }
-        }
-
-        /// <summary>Returns the host of an absolute URL, without the scheme or path.</summary>
-        /// <param name="url">The URL.</param>
-        /// <returns>The bare host.</returns>
-        /// <exception cref="ArgumentException">The URL is not absolute http or https.</exception>
-        public static string ResolveHost(string url)
-        {
-            if (string.IsNullOrWhiteSpace(url)
-                || !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
-                || (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
-            {
-                throw new ArgumentException("A submitted URL must be an absolute http or https URL.", nameof(url));
-            }
-            return uri.Authority.ToLowerInvariant();
-        }
-
-        private static string JsonEscape(string value)
-        {
-            StringBuilder builder = new StringBuilder(value.Length + 8);
-            for (int i = 0; i < value.Length; i++)
-            {
-                char character = value[i];
-                switch (character)
-                {
-                    case '"':
-                        builder.Append("\\\"");
-                        break;
-                    case '\\':
-                        builder.Append("\\\\");
-                        break;
-                    case '\n':
-                        builder.Append("\\n");
-                        break;
-                    case '\r':
-                        builder.Append("\\r");
-                        break;
-                    case '\t':
-                        builder.Append("\\t");
-                        break;
-                    default:
-                        if (character < ' ')
-                        {
-                            builder.Append("\\u").Append(((int)character).ToString("x4", CultureInfo.InvariantCulture));
-                        }
-                        else
-                        {
-                            builder.Append(character);
-                        }
-                        break;
-                }
-            }
-            return builder.ToString();
         }
 
         private static string Truncate(string value)

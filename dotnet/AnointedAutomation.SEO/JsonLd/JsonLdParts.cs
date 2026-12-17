@@ -234,6 +234,22 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <summary>The search URL template.</summary>
         public string Target { get; }
 
+        /// <summary>Validates the template.</summary>
+        /// <returns>A report with one finding per problem.</returns>
+        public SeoReport Validate()
+        {
+            SeoReport report = new SeoReport();
+            if (!Target.Contains("{search_term_string}", StringComparison.Ordinal))
+            {
+                report.Add(new SeoFinding("jsonld.searchAction.template.invalid", SeoSeverity.Error, "The search target must contain the {search_term_string} placeholder.", Target));
+            }
+            if (!JsonLdRules.IsAbsoluteHttpUrl(Target.Replace("{search_term_string}", "test", StringComparison.Ordinal)))
+            {
+                report.Add(new SeoFinding("jsonld.searchAction.target.invalid", SeoSeverity.Warning, "The search target should be an absolute http(s) URL.", Target));
+            }
+            return report;
+        }
+
         /// <summary>Writes the action's members, without <c>@context</c> and <c>@type</c>.</summary>
         /// <param name="target">The JSON object to fill.</param>
         /// <exception cref="ArgumentNullException"><paramref name="target"/> is null.</exception>
@@ -250,22 +266,6 @@ namespace AnointedAutomation.SEO.JsonLd
                 ["urlTemplate"] = Target
             };
             target["query-input"] = "required name=search_term_string";
-        }
-
-        /// <summary>Validates the template.</summary>
-        /// <returns>A report with one finding per problem.</returns>
-        public SeoReport Validate()
-        {
-            SeoReport report = new SeoReport();
-            if (!Target.Contains("{search_term_string}", StringComparison.Ordinal))
-            {
-                report.Add(new SeoFinding("jsonld.searchAction.template.invalid", SeoSeverity.Error, "The search target must contain the {search_term_string} placeholder.", Target));
-            }
-            if (!JsonLdRules.IsAbsoluteHttpUrl(Target.Replace("{search_term_string}", "test", StringComparison.Ordinal)))
-            {
-                report.Add(new SeoFinding("jsonld.searchAction.target.invalid", SeoSeverity.Warning, "The search target should be an absolute http(s) URL.", Target));
-            }
-            return report;
         }
     }
 
@@ -412,6 +412,15 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <summary>A profile URL for the person.</summary>
         public string? Url { get; init; }
 
+        /// <summary>Validates the profile URL.</summary>
+        /// <returns>A report with one finding per problem.</returns>
+        public SeoReport Validate()
+        {
+            SeoReport report = new SeoReport();
+            JsonLdRules.CheckUrl(report, "jsonld.person.url.invalid", Url, "url", SeoSeverity.Warning);
+            return report;
+        }
+
         /// <summary>Writes the person, without <c>@context</c> and <c>@type</c>.</summary>
         /// <param name="target">The JSON object to fill.</param>
         /// <exception cref="ArgumentNullException"><paramref name="target"/> is null.</exception>
@@ -424,15 +433,6 @@ namespace AnointedAutomation.SEO.JsonLd
             target["@type"] = "Person";
             target["name"] = Name;
             JsonLdRules.Put(target, "url", Url);
-        }
-
-        /// <summary>Validates the profile URL.</summary>
-        /// <returns>A report with one finding per problem.</returns>
-        public SeoReport Validate()
-        {
-            SeoReport report = new SeoReport();
-            JsonLdRules.CheckUrl(report, "jsonld.person.url.invalid", Url, "url", SeoSeverity.Warning);
-            return report;
         }
     }
 
