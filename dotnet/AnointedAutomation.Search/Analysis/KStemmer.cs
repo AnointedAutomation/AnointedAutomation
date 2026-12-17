@@ -617,12 +617,14 @@ public sealed class KStemmer
     return dictionary;
   }
 
+  /// <summary>Insert each word in source order using the shared dictionary entry.</summary>
   private static void AddWords(Dictionary<string, DictEntry> dictionary, string[] words, DictEntry entry, string source) {
     foreach (string word in words) {
       AddEntry(dictionary, word, entry, source);
     }
   }
 
+  /// <summary>Insert one ordinal key or report the first duplicate with its source number.</summary>
   private static void AddEntry(Dictionary<string, DictEntry> dictionary, string word, DictEntry entry, string source) {
     if (!dictionary.TryAdd(word, entry)) {
       throw new InvalidOperationException("Warning: Entry [" + word + "] already in dictionary " + source);
