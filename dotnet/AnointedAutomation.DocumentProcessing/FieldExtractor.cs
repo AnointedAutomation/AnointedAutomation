@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.DocumentProcessing
 {
@@ -28,6 +29,20 @@ namespace AnointedAutomation.DocumentProcessing
                 throw new ArgumentNullException(nameof(document));
             }
 
+            ValidateDefinitions(fields);
+
+            List<ExtractedField> extractedFields = new List<ExtractedField>();
+            List<ExtractionProblem> problems = new List<ExtractionProblem>();
+            foreach (FieldDefinition definition in fields)
+            {
+                ExtractField(document, definition, extractedFields, problems);
+            }
+
+            return new ExtractionResult(extractedFields.AsReadOnly(), problems.AsReadOnly());
+        }
+
+        private static void ValidateDefinitions(IReadOnlyList<FieldDefinition> fields)
+        {
             if (fields == null)
             {
                 throw new ArgumentNullException(nameof(fields));
@@ -56,75 +71,70 @@ namespace AnointedAutomation.DocumentProcessing
                         nameof(fields));
                 }
             }
+        }
 
-            List<ExtractedField> extractedFields = new List<ExtractedField>();
-            List<ExtractionProblem> problems = new List<ExtractionProblem>();
-            foreach (FieldDefinition definition in fields)
+        private static void ExtractField(
+            TextDocument document,
+            FieldDefinition definition,
+            List<ExtractedField> extractedFields,
+            List<ExtractionProblem> problems)
+        {
+            string prefix = definition.Label + ":";
+            List<DocumentLine> matches = document.Lines
+                .Where(line => MatchesLabel(line.Text, prefix))
+                .ToList();
+
+            if (matches.Count == 0)
             {
-                List<DocumentLine> matches = new List<DocumentLine>();
-                string prefix = definition.Label + ":";
-                foreach (DocumentLine line in document.Lines)
-                {
-                    if (MatchesLabel(line.Text, prefix))
-                    {
-                        matches.Add(line);
-                    }
-                }
-
-                if (matches.Count == 0)
-                {
-                    if (definition.Required)
-                    {
-                        problems.Add(new ExtractionProblem(
-                            definition.FieldName,
-                            "missing-required",
-                            new int[0]));
-                    }
-
-                    continue;
-                }
-
-                if (matches.Count > 1)
-                {
-                    List<int> duplicateLineNumbers = new List<int>();
-                    foreach (DocumentLine match in matches)
-                    {
-                        duplicateLineNumbers.Add(match.LineNumber);
-                    }
-
-                    problems.Add(new ExtractionProblem(
-                        definition.FieldName,
-                        "duplicate-label",
-                        duplicateLineNumbers.AsReadOnly()));
-                    continue;
-                }
-
-                DocumentLine matchedLine = matches[0];
-                string rawText = ValueAfterLabel(matchedLine.Text, prefix);
-                ConversionResult conversion = definition.Converter.Convert(rawText);
-                if (!conversion.Succeeded)
+                if (definition.Required)
                 {
                     problems.Add(new ExtractionProblem(
                         definition.FieldName,
-                        "invalid-value",
-                        new int[] { matchedLine.LineNumber }.AsReadOnly()));
-                    continue;
+                        "missing-required",
+                        new int[0]));
                 }
 
-                if (conversion.Value == null)
-                {
-                    throw new InvalidOperationException(
-                        "The converter for field '" + definition.FieldName + "' succeeded with a null value.");
-                }
-
-                extractedFields.Add(new ExtractedField(
-                    definition.FieldName,
-                    conversion.Value,
-                    rawText,
-                    matchedLine.LineNumber));
+                return;
             }
 
-            return new ExtractionResult(extractedFields.AsReadOnly(), problems.AsReadOnly());
+            if (matches.Count > 1)
+            {
+                List<int> duplicateLineNumbers = new List<int>();
+                foreach (DocumentLine match in matches)
+                {
+                    duplicateLineNumbers.Add(match.LineNumber);
+                }
+
+                problems.Add(new ExtractionProblem(
+                    definition.FieldName,
+                    "duplicate-label",
+                    duplicateLineNumbers.AsReadOnly()));
+                return;
+            }
+
+            DocumentLine matchedLine = matches[0];
+            string rawText = ValueAfterLabel(matchedLine.Text, prefix);
+            ConversionResult conversion = definition.Converter.Convert(rawText);
+            if (!conversion.Succeeded)
+            {
+                problems.Add(new ExtractionProblem(
+                    definition.FieldName,
+                    "invalid-value",
+                    new int[] { matchedLine.LineNumber }.AsReadOnly()));
+                return;
+            }
+
+            if (conversion.Value == null)
+            {
+                throw new InvalidOperationException(
+                    "The converter for field '" + definition.FieldName + "' succeeded with a null value.");
+            }
+
+            extractedFields.Add(new ExtractedField(
+                definition.FieldName,
+                conversion.Value,
+                rawText,
+                matchedLine.LineNumber));
         }
 
         private static bool MatchesLabel(string lineText, string prefix)
