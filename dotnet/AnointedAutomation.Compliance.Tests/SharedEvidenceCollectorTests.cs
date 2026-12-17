@@ -442,7 +442,7 @@ namespace AnointedAutomation.Compliance.Tests
             string? root = FindRepositoryRoot();
             Assert.False(string.IsNullOrEmpty(root), "The repository root could not be found above " + AppContext.BaseDirectory + ".");
 
-            CollectorContext context = new CollectorContext(root!);
+            CollectorContext context = new CollectorContext(root);
             List<ComplianceRun> runs = new List<ComplianceRun>
             {
                 Soc2Auditor.Audit(context, "1.0.0"),

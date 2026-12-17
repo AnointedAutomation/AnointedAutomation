@@ -39,7 +39,7 @@ namespace AnointedAutomation.Compliance.Tests
             {
                 FrameworkControlDefinition? definition = Iso27001ControlCatalog.Find(controlId);
                 Assert.True(definition != null, "The ISO/IEC 27001 catalog has no control " + controlId + ".");
-                Assert.False(string.IsNullOrWhiteSpace(definition!.Requirement));
+                Assert.False(string.IsNullOrWhiteSpace(definition.Requirement));
                 Assert.False(string.IsNullOrWhiteSpace(definition.Remediation));
             }
         }
@@ -63,7 +63,7 @@ namespace AnointedAutomation.Compliance.Tests
             {
                 FrameworkControlDefinition? definition = Iso27001ControlCatalog.Find(controlId);
                 Assert.True(definition != null, "The ISO/IEC 27001 catalog has no control " + controlId + ".");
-                Assert.True(definition!.NeedsHumanEvidence, controlId + " must need human evidence.");
+                Assert.True(definition.NeedsHumanEvidence, controlId + " must need human evidence.");
             }
         }
 

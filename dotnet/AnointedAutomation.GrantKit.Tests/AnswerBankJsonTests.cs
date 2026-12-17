@@ -290,7 +290,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
             Answer? retired = store.Find("retired-mission-draft");
             Assert.NotNull(retired);
-            Assert.True(retired!.retired);
+            Assert.True(retired.retired);
         }
 
         /// <summary>Proves two exports of the same bank are byte-identical, so a stored bank can be compared.</summary>
