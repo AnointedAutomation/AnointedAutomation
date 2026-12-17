@@ -20,13 +20,13 @@ namespace AnointedAutomation.Analyzers
     /// </remarks>
     public sealed class AnalyzerOptionsReader
     {
-        // A semicolon starts a comment in an .editorconfig value, so a comma is the separator that survives there.
-        private static readonly char[] ListSeparators = { ';', ',' };
 
         private const string IsTestProjectKey = "build_property.IsTestProject";
+        // A semicolon starts a comment in an .editorconfig value, so a comma is the separator that survives there.
+        private static readonly char[] ListSeparators = { ';', ',' };
+        private readonly List<Diagnostic> diagnostics = new List<Diagnostic>();
 
         private readonly AnalyzerConfigOptionsProvider optionsProvider;
-        private readonly List<Diagnostic> diagnostics = new List<Diagnostic>();
         private readonly HashSet<string> reportedKeys = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>
@@ -73,31 +73,34 @@ namespace AnointedAutomation.Analyzers
         }
 
         /// <summary>
-        /// Reads a list option: a <c>;</c> or <c>,</c> separated value with each entry trimmed and empty entries
-        /// dropped. A semicolon starts a comment in an <c>.editorconfig</c> value, so a comma is the separator that
-        /// carries more than one entry there.
+        /// Reads an option whose value is the name of an enum member, matched case-insensitively.
         /// </summary>
+        /// <typeparam name="TEnum">The enum type the value names a member of.</typeparam>
         /// <param name="tree">The tree whose .editorconfig section applies.</param>
         /// <param name="key">The option key.</param>
-        /// <returns>The entries, or an empty list when the key is unset.</returns>
-        public ImmutableArray<string> GetStringList(SyntaxTree tree, string key)
+        /// <param name="defaultValue">The value the rule declares for an unset key.</param>
+        /// <returns>
+        /// The named member, or <paramref name="defaultValue"/> when the key is unset or names no member. A number is
+        /// not a member name: <c>1</c> is malformed, so a typo cannot silently select a member by position.
+        /// </returns>
+        public TEnum GetEnum<TEnum>(SyntaxTree tree, string key, TEnum defaultValue)
+            where TEnum : struct, Enum
         {
             if (!TryGetValue(tree, key, out string configured))
             {
-                return ImmutableArray<string>.Empty;
+                return defaultValue;
             }
 
-            ImmutableArray<string>.Builder values = ImmutableArray.CreateBuilder<string>();
-            foreach (string entry in configured.Split(ListSeparators, StringSplitOptions.None))
+            foreach (string name in Enum.GetNames(typeof(TEnum)))
             {
-                string trimmed = entry.Trim();
-                if (trimmed.Length > 0)
+                if (string.Equals(name, configured, StringComparison.OrdinalIgnoreCase))
                 {
-                    values.Add(trimmed);
+                    return (TEnum)Enum.Parse(typeof(TEnum), name);
                 }
             }
 
-            return values.ToImmutable();
+            ReportInvalidValue(key, configured);
+            return defaultValue;
         }
 
         /// <summary>
@@ -128,34 +131,31 @@ namespace AnointedAutomation.Analyzers
         }
 
         /// <summary>
-        /// Reads an option whose value is the name of an enum member, matched case-insensitively.
+        /// Reads a list option: a <c>;</c> or <c>,</c> separated value with each entry trimmed and empty entries
+        /// dropped. A semicolon starts a comment in an <c>.editorconfig</c> value, so a comma is the separator that
+        /// carries more than one entry there.
         /// </summary>
-        /// <typeparam name="TEnum">The enum type the value names a member of.</typeparam>
         /// <param name="tree">The tree whose .editorconfig section applies.</param>
         /// <param name="key">The option key.</param>
-        /// <param name="defaultValue">The value the rule declares for an unset key.</param>
-        /// <returns>
-        /// The named member, or <paramref name="defaultValue"/> when the key is unset or names no member. A number is
-        /// not a member name: <c>1</c> is malformed, so a typo cannot silently select a member by position.
-        /// </returns>
-        public TEnum GetEnum<TEnum>(SyntaxTree tree, string key, TEnum defaultValue)
-            where TEnum : struct, Enum
+        /// <returns>The entries, or an empty list when the key is unset.</returns>
+        public ImmutableArray<string> GetStringList(SyntaxTree tree, string key)
         {
             if (!TryGetValue(tree, key, out string configured))
             {
-                return defaultValue;
+                return ImmutableArray<string>.Empty;
             }
 
-            foreach (string name in Enum.GetNames(typeof(TEnum)))
+            ImmutableArray<string>.Builder values = ImmutableArray.CreateBuilder<string>();
+            foreach (string entry in configured.Split(ListSeparators, StringSplitOptions.None))
             {
-                if (string.Equals(name, configured, StringComparison.OrdinalIgnoreCase))
+                string trimmed = entry.Trim();
+                if (trimmed.Length > 0)
                 {
-                    return (TEnum)Enum.Parse(typeof(TEnum), name);
+                    values.Add(trimmed);
                 }
             }
 
-            ReportInvalidValue(key, configured);
-            return defaultValue;
+            return values.ToImmutable();
         }
 
         /// <summary>
@@ -201,6 +201,17 @@ namespace AnointedAutomation.Analyzers
                 || assemblyName.EndsWith(".Test", StringComparison.OrdinalIgnoreCase);
         }
 
+        private void ReportInvalidValue(string key, string configured)
+        {
+            if (!reportedKeys.Add(key))
+            {
+                return;
+            }
+
+            // The value lives in .editorconfig, not in source, so the error has no source location.
+            diagnostics.Add(Diagnostic.Create(AnalyzerDiagnostics.InvalidOption, Location.None, key, configured));
+        }
+
         private bool TryGetValue(SyntaxTree tree, string key, out string configured)
         {
             if (tree == null)
@@ -221,17 +232,6 @@ namespace AnointedAutomation.Analyzers
 
             configured = string.Empty;
             return false;
-        }
-
-        private void ReportInvalidValue(string key, string configured)
-        {
-            if (!reportedKeys.Add(key))
-            {
-                return;
-            }
-
-            // The value lives in .editorconfig, not in source, so the error has no source location.
-            diagnostics.Add(Diagnostic.Create(AnalyzerDiagnostics.InvalidOption, Location.None, key, configured));
         }
     }
 }

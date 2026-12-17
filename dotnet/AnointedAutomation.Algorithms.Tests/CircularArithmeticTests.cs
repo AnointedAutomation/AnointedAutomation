@@ -23,16 +23,6 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
-        /// Proves that a negative step moves backward and wraps below zero to the end of the circle, so three hours
-        /// before 1 on a 12 hour clock is 10.
-        /// </summary>
-        [Fact]
-        public void WrapAdd_NegativeStep_WrapsBackward()
-        {
-            Assert.Equal(10, CircularArithmetic.WrapAdd(1, -3, 12));
-        }
-
-        /// <summary>
         /// Proves that a step of exactly one full circle lands where it started, so adding 12 to 12 on a 12 hour clock
         /// is 0.
         /// </summary>
@@ -51,6 +41,16 @@ namespace AnointedAutomation.Algorithms.Tests
         {
             Assert.Equal(ReferenceWrapAdd(long.MaxValue, long.MaxValue, 7), CircularArithmetic.WrapAdd(long.MaxValue, long.MaxValue, 7));
             Assert.Equal(ReferenceWrapAdd(long.MinValue, -1, 7), CircularArithmetic.WrapAdd(long.MinValue, -1, 7));
+        }
+
+        /// <summary>
+        /// Proves that a negative step moves backward and wraps below zero to the end of the circle, so three hours
+        /// before 1 on a 12 hour clock is 10.
+        /// </summary>
+        [Fact]
+        public void WrapAdd_NegativeStep_WrapsBackward()
+        {
+            Assert.Equal(10, CircularArithmetic.WrapAdd(1, -3, 12));
         }
 
         /// <summary>
@@ -77,12 +77,14 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
-        /// Proves that the distance from a point to itself is zero, because a caller at the same place moves nowhere.
+        /// Proves that a start of <see cref="long.MinValue"/> does not overflow when it is negated, checked against
+        /// <see cref="BigInteger"/> as the reference.
         /// </summary>
         [Fact]
-        public void WrapDistance_SamePoint_ReturnsZero()
+        public void WrapDistance_LongMinValueFrom_DoesNotOverflow()
         {
-            Assert.Equal(0, CircularArithmetic.WrapDistance(5, 5, 12));
+            Assert.Equal(ReferenceWrapDistance(long.MinValue, 0, 7), CircularArithmetic.WrapDistance(long.MinValue, 0, 7));
+            Assert.Equal(ReferenceWrapDistance(long.MinValue, long.MaxValue, 7), CircularArithmetic.WrapDistance(long.MinValue, long.MaxValue, 7));
         }
 
         /// <summary>
@@ -95,14 +97,12 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
-        /// Proves that a start of <see cref="long.MinValue"/> does not overflow when it is negated, checked against
-        /// <see cref="BigInteger"/> as the reference.
+        /// Proves that the distance from a point to itself is zero, because a caller at the same place moves nowhere.
         /// </summary>
         [Fact]
-        public void WrapDistance_LongMinValueFrom_DoesNotOverflow()
+        public void WrapDistance_SamePoint_ReturnsZero()
         {
-            Assert.Equal(ReferenceWrapDistance(long.MinValue, 0, 7), CircularArithmetic.WrapDistance(long.MinValue, 0, 7));
-            Assert.Equal(ReferenceWrapDistance(long.MinValue, long.MaxValue, 7), CircularArithmetic.WrapDistance(long.MinValue, long.MaxValue, 7));
+            Assert.Equal(0, CircularArithmetic.WrapDistance(5, 5, 12));
         }
 
         /// <summary>

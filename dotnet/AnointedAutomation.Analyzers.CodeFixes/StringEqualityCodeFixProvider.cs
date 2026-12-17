@@ -73,6 +73,30 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 diagnostic);
         }
 
+        private static ExpressionSyntax CreateEquals(ExpressionSyntax left, ExpressionSyntax right, StringComparison comparison)
+        {
+            ExpressionSyntax comparisonValue = SyntaxFactory.ParseExpression(
+                    "System.StringComparison." + comparison.ToString())
+                .WithAdditionalAnnotations(Simplifier.Annotation);
+
+            SeparatedSyntaxList<ArgumentSyntax> arguments = SyntaxFactory.SeparatedList(
+                new[]
+                {
+                    SyntaxFactory.Argument(left.WithoutTrivia()),
+                    SyntaxFactory.Argument(right.WithoutTrivia()),
+                    SyntaxFactory.Argument(comparisonValue)
+                });
+
+            InvocationExpressionSyntax invocation = SyntaxFactory.InvocationExpression(
+                SyntaxFactory.MemberAccessExpression(
+                    SyntaxKind.SimpleMemberAccessExpression,
+                    SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.StringKeyword)),
+                    SyntaxFactory.IdentifierName("Equals")),
+                SyntaxFactory.ArgumentList(arguments));
+
+            return invocation;
+        }
+
         private static async Task<Document> RewriteAsync(Document document, BinaryExpressionSyntax binary, StringComparison comparison, CancellationToken cancellationToken)
         {
             SyntaxNode? root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
@@ -100,30 +124,6 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 .WithTriviaFrom(binary);
 
             return document.WithSyntaxRoot(root.ReplaceNode(binary, replacement));
-        }
-
-        private static ExpressionSyntax CreateEquals(ExpressionSyntax left, ExpressionSyntax right, StringComparison comparison)
-        {
-            ExpressionSyntax comparisonValue = SyntaxFactory.ParseExpression(
-                    "System.StringComparison." + comparison.ToString())
-                .WithAdditionalAnnotations(Simplifier.Annotation);
-
-            SeparatedSyntaxList<ArgumentSyntax> arguments = SyntaxFactory.SeparatedList(
-                new[]
-                {
-                    SyntaxFactory.Argument(left.WithoutTrivia()),
-                    SyntaxFactory.Argument(right.WithoutTrivia()),
-                    SyntaxFactory.Argument(comparisonValue)
-                });
-
-            InvocationExpressionSyntax invocation = SyntaxFactory.InvocationExpression(
-                SyntaxFactory.MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.StringKeyword)),
-                    SyntaxFactory.IdentifierName("Equals")),
-                SyntaxFactory.ArgumentList(arguments));
-
-            return invocation;
         }
 
         private static bool TryReadComparison(Document document, SyntaxTree tree, out StringComparison comparison)

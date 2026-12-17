@@ -324,6 +324,12 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <summary>One unit of text the pack can match: its first offset and its length in characters.</summary>
         private sealed class UnitSpan
         {
+
+            /// <summary>The length of the unit in characters.</summary>
+            internal int length;
+
+            /// <summary>The first offset of the unit.</summary>
+            internal int start;
             /// <summary>Creates a span.</summary>
             /// <param name="start">The first offset of the unit.</param>
             /// <param name="length">The length of the unit in characters.</param>
@@ -332,12 +338,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 this.start = start;
                 this.length = length;
             }
-
-            /// <summary>The first offset of the unit.</summary>
-            internal int start;
-
-            /// <summary>The length of the unit in characters.</summary>
-            internal int length;
         }
     }
 }

@@ -33,125 +33,6 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// Removes the throwaway checkout.
-        /// </summary>
-        public void Dispose()
-        {
-            if (Directory.Exists(Root))
-            {
-                Directory.Delete(Root, true);
-            }
-        }
-
-        /// <summary>
-        /// A checkout holds a license file three folders deep, spelled with a capital letter, and the search asks for it
-        /// in lower case. The file is found exactly once and reported as a path relative to the checkout using forward
-        /// slashes only. Stored evidence has to read the same on every machine, otherwise a reviewer following a
-        /// backslash path from a Windows scan finds nothing when the report is opened elsewhere.
-        /// </summary>
-        [Fact]
-        public void FindFiles_NestedFileDifferentCase_ReturnsForwardSlashRelativePath()
-        {
-            string nested = Path.Combine(Root, "docs", "licenses");
-            Directory.CreateDirectory(nested);
-            File.WriteAllText(Path.Combine(nested, "License.MD"), "MIT");
-
-            CollectorContext context = new CollectorContext(Root);
-            IReadOnlyList<string> matches = context.FindFiles("license.md");
-
-            Assert.Single(matches);
-            Assert.Equal("docs/licenses/License.MD", matches[0]);
-            Assert.DoesNotContain("\\", matches[0]);
-        }
-
-        /// <summary>
-        /// A checkout that contains only a readme is searched for the usual license file names. The search returns an
-        /// empty list instead of raising an error. A missing licence is a legitimate answer that becomes a finding, so a
-        /// scan of an unlicensed repository must still finish and say so rather than collapse with an exception.
-        /// </summary>
-        [Fact]
-        public void FindFiles_UnknownName_ReturnsEmpty()
-        {
-            File.WriteAllText(Path.Combine(Root, "README.md"), "readme");
-
-            CollectorContext context = new CollectorContext(Root);
-            IReadOnlyList<string> matches = context.FindFiles("LICENSE", "LICENSE.md", "LICENSE.txt");
-
-            Assert.Empty(matches);
-        }
-
-        /// <summary>
-        /// License files are planted inside .git, node_modules, bin and obj, including one folder spelled with unusual
-        /// capitalisation, and one more inside an ordinary docs folder. Only the docs copy is returned, so the excluded
-        /// folders really are skipped. Searching generated and downloaded folders would make a large repository crawl and
-        /// would credit the project with licences that belong to packages it merely installed.
-        /// </summary>
-        [Fact]
-        public void FindFiles_SkippedDirectories_AreNotWalked()
-        {
-            string[] skipped = { ".git", "node_modules", "Node_Modules", "bin", "obj" };
-            foreach (string name in skipped)
-            {
-                string directory = Path.Combine(Root, name, "nested");
-                Directory.CreateDirectory(directory);
-                File.WriteAllText(Path.Combine(directory, "LICENSE"), "MIT");
-            }
-
-            string kept = Path.Combine(Root, "docs");
-            Directory.CreateDirectory(kept);
-            File.WriteAllText(Path.Combine(kept, "LICENSE"), "MIT");
-
-            CollectorContext context = new CollectorContext(Root);
-            IReadOnlyList<string> matches = context.FindFiles("LICENSE");
-
-            Assert.Single(matches);
-            Assert.Equal("docs/LICENSE", matches[0]);
-        }
-
-        /// <summary>
-        /// The search is called without being told any file names, although the checkout does contain a license. It
-        /// answers with an empty list. A caller that forgets to supply the names it is looking for gets a harmless
-        /// "nothing found" instead of a crash partway through an audit.
-        /// </summary>
-        [Fact]
-        public void FindFiles_NoNames_ReturnsEmpty()
-        {
-            File.WriteAllText(Path.Combine(Root, "LICENSE"), "MIT");
-
-            CollectorContext context = new CollectorContext(Root);
-
-            Assert.Empty(context.FindFiles());
-        }
-
-        /// <summary>
-        /// The search is given an empty name and a name made only of spaces while a real license file sits at the root.
-        /// Both are ignored and nothing is returned. A blank entry in a configured list of names must not quietly latch
-        /// onto the first file it meets, which would report the wrong document as the project's licence.
-        /// </summary>
-        [Fact]
-        public void FindFiles_BlankName_ReturnsEmpty()
-        {
-            File.WriteAllText(Path.Combine(Root, "LICENSE"), "MIT");
-
-            CollectorContext context = new CollectorContext(Root);
-
-            Assert.Empty(context.FindFiles("", "   "));
-        }
-
-        /// <summary>
-        /// The checkout path points at a folder that does not exist. Searching it returns an empty list instead of
-        /// throwing. A mistyped path or a working copy that has been moved then produces a normal "nothing found"
-        /// report, so the operator can see what happened rather than chasing a stack trace.
-        /// </summary>
-        [Fact]
-        public void FindFiles_MissingRoot_ReturnsEmpty()
-        {
-            CollectorContext context = new CollectorContext(Path.Combine(Root, "no-such-checkout"));
-
-            Assert.Empty(context.FindFiles("LICENSE"));
-        }
-
-        /// <summary>
         /// A context is created first with a root made only of spaces and then with no root supplied at all. Both
         /// attempts are refused and both name the offending input. Rejecting the bad value at construction means a later
         /// scan can never be launched from an accidental empty path and wander the whole file system while claiming to
@@ -165,6 +46,17 @@ namespace AnointedAutomation.Compliance.Tests
 
             Assert.Equal("rootPath", blank.ParamName);
             Assert.Equal("rootPath", missing.ParamName);
+        }
+
+        /// <summary>
+        /// Removes the throwaway checkout.
+        /// </summary>
+        public void Dispose()
+        {
+            if (Directory.Exists(Root))
+            {
+                Directory.Delete(Root, true);
+            }
         }
 
         /// <summary>
@@ -214,13 +106,55 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// A real file is written to the system temp folder, outside the checkout, and requested by its full absolute
-        /// path. The lookup refuses it. Otherwise a scan could be talked into presenting a file from outside the
-        /// repository it is auditing as proof of compliance, and that proof would be worthless because nobody reviewing
-        /// the report would see the file.
+        /// A file is requested inside a folder that has never existed. That is an ordinary "not there", not a failure to
+        /// read anything: the lookup returns false, leaves the reported path empty and raises no directory-read warning,
+        /// and the folder is confirmed absent. Warning only when a folder genuinely cannot be read keeps those warnings
+        /// worth reading, instead of training operators to ignore one that fires on every missing path.
         /// </summary>
         [Fact]
-        public void FileExists_RootedAbsolutePath_ReturnsFalse()
+        public void FileExists_ParentDirectoryMissing_ReturnsFalseWithoutWarning()
+        {
+            CollectorContext context = new CollectorContext(Root);
+            List<LogMessage> warnings = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.messageType == MessageType.Warning && e.Log.Message != null
+                    && e.Log.Message.StartsWith(DirectoryReadWarning, StringComparison.Ordinal))
+                {
+                    lock (warnings)
+                    {
+                        warnings.Add(e.Log);
+                    }
+                }
+            };
+            LogMessage.LogAdded += handler;
+            string actual;
+            bool found;
+            bool exists;
+            try
+            {
+                exists = context.FileExists("docs/LICENSE");
+                found = context.TryFindFile("docs/LICENSE", out actual);
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            Assert.False(exists);
+            Assert.False(found);
+            Assert.Equal(string.Empty, actual);
+            Assert.False(Directory.Exists(Path.Combine(Root, "docs")));
+            Assert.Empty(warnings);
+        }
+
+        /// <summary>
+        /// A ".." path aimed at a real file just outside the checkout is requested. The lookup refuses it. Directory
+        /// traversal must never reach outside the audited repository, or a crafted evidence name could make a scan report
+        /// on files the reviewer will never see and cannot verify.
+        /// </summary>
+        [Fact]
+        public void FileExists_ParentEscape_ReturnsFalse()
         {
             string outside = Path.Combine(Path.GetTempPath(), "aa-compliance-outside-" + Guid.NewGuid().ToString("N") + ".txt");
             File.WriteAllText(outside, "outside");
@@ -228,7 +162,7 @@ namespace AnointedAutomation.Compliance.Tests
             {
                 CollectorContext context = new CollectorContext(Root);
 
-                Assert.False(context.FileExists(outside));
+                Assert.False(context.FileExists("../" + Path.GetFileName(outside)));
             }
             finally
             {
@@ -270,46 +204,220 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// A file is requested inside a folder that has never existed. That is an ordinary "not there", not a failure to
-        /// read anything: the lookup returns false, leaves the reported path empty and raises no directory-read warning,
-        /// and the folder is confirmed absent. Warning only when a folder genuinely cannot be read keeps those warnings
-        /// worth reading, instead of training operators to ignore one that fires on every missing path.
+        /// A real file is written to the system temp folder, outside the checkout, and requested by its full absolute
+        /// path. The lookup refuses it. Otherwise a scan could be talked into presenting a file from outside the
+        /// repository it is auditing as proof of compliance, and that proof would be worthless because nobody reviewing
+        /// the report would see the file.
         /// </summary>
         [Fact]
-        public void FileExists_ParentDirectoryMissing_ReturnsFalseWithoutWarning()
+        public void FileExists_RootedAbsolutePath_ReturnsFalse()
         {
-            CollectorContext context = new CollectorContext(Root);
-            List<LogMessage> warnings = new List<LogMessage>();
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (e.Log.messageType == MessageType.Warning && e.Log.Message != null
-                    && e.Log.Message.StartsWith(DirectoryReadWarning, StringComparison.Ordinal))
-                {
-                    lock (warnings)
-                    {
-                        warnings.Add(e.Log);
-                    }
-                }
-            };
-            LogMessage.LogAdded += handler;
-            string actual;
-            bool found;
-            bool exists;
+            string outside = Path.Combine(Path.GetTempPath(), "aa-compliance-outside-" + Guid.NewGuid().ToString("N") + ".txt");
+            File.WriteAllText(outside, "outside");
             try
             {
-                exists = context.FileExists("docs/LICENSE");
-                found = context.TryFindFile("docs/LICENSE", out actual);
+                CollectorContext context = new CollectorContext(Root);
+
+                Assert.False(context.FileExists(outside));
             }
             finally
             {
-                LogMessage.LogAdded -= handler;
+                File.Delete(outside);
+            }
+        }
+
+        /// <summary>
+        /// The search is given an empty name and a name made only of spaces while a real license file sits at the root.
+        /// Both are ignored and nothing is returned. A blank entry in a configured list of names must not quietly latch
+        /// onto the first file it meets, which would report the wrong document as the project's licence.
+        /// </summary>
+        [Fact]
+        public void FindFiles_BlankName_ReturnsEmpty()
+        {
+            File.WriteAllText(Path.Combine(Root, "LICENSE"), "MIT");
+
+            CollectorContext context = new CollectorContext(Root);
+
+            Assert.Empty(context.FindFiles("", "   "));
+        }
+
+        /// <summary>
+        /// The checkout path points at a folder that does not exist. Searching it returns an empty list instead of
+        /// throwing. A mistyped path or a working copy that has been moved then produces a normal "nothing found"
+        /// report, so the operator can see what happened rather than chasing a stack trace.
+        /// </summary>
+        [Fact]
+        public void FindFiles_MissingRoot_ReturnsEmpty()
+        {
+            CollectorContext context = new CollectorContext(Path.Combine(Root, "no-such-checkout"));
+
+            Assert.Empty(context.FindFiles("LICENSE"));
+        }
+
+        /// <summary>
+        /// A checkout holds a license file three folders deep, spelled with a capital letter, and the search asks for it
+        /// in lower case. The file is found exactly once and reported as a path relative to the checkout using forward
+        /// slashes only. Stored evidence has to read the same on every machine, otherwise a reviewer following a
+        /// backslash path from a Windows scan finds nothing when the report is opened elsewhere.
+        /// </summary>
+        [Fact]
+        public void FindFiles_NestedFileDifferentCase_ReturnsForwardSlashRelativePath()
+        {
+            string nested = Path.Combine(Root, "docs", "licenses");
+            Directory.CreateDirectory(nested);
+            File.WriteAllText(Path.Combine(nested, "License.MD"), "MIT");
+
+            CollectorContext context = new CollectorContext(Root);
+            IReadOnlyList<string> matches = context.FindFiles("license.md");
+
+            Assert.Single(matches);
+            Assert.Equal("docs/licenses/License.MD", matches[0]);
+            Assert.DoesNotContain("\\", matches[0]);
+        }
+
+        /// <summary>
+        /// The search is called without being told any file names, although the checkout does contain a license. It
+        /// answers with an empty list. A caller that forgets to supply the names it is looking for gets a harmless
+        /// "nothing found" instead of a crash partway through an audit.
+        /// </summary>
+        [Fact]
+        public void FindFiles_NoNames_ReturnsEmpty()
+        {
+            File.WriteAllText(Path.Combine(Root, "LICENSE"), "MIT");
+
+            CollectorContext context = new CollectorContext(Root);
+
+            Assert.Empty(context.FindFiles());
+        }
+
+        /// <summary>
+        /// License files are planted inside .git, node_modules, bin and obj, including one folder spelled with unusual
+        /// capitalisation, and one more inside an ordinary docs folder. Only the docs copy is returned, so the excluded
+        /// folders really are skipped. Searching generated and downloaded folders would make a large repository crawl and
+        /// would credit the project with licences that belong to packages it merely installed.
+        /// </summary>
+        [Fact]
+        public void FindFiles_SkippedDirectories_AreNotWalked()
+        {
+            string[] skipped = { ".git", "node_modules", "Node_Modules", "bin", "obj" };
+            foreach (string name in skipped)
+            {
+                string directory = Path.Combine(Root, name, "nested");
+                Directory.CreateDirectory(directory);
+                File.WriteAllText(Path.Combine(directory, "LICENSE"), "MIT");
             }
 
-            Assert.False(exists);
-            Assert.False(found);
-            Assert.Equal(string.Empty, actual);
-            Assert.False(Directory.Exists(Path.Combine(Root, "docs")));
-            Assert.Empty(warnings);
+            string kept = Path.Combine(Root, "docs");
+            Directory.CreateDirectory(kept);
+            File.WriteAllText(Path.Combine(kept, "LICENSE"), "MIT");
+
+            CollectorContext context = new CollectorContext(Root);
+            IReadOnlyList<string> matches = context.FindFiles("LICENSE");
+
+            Assert.Single(matches);
+            Assert.Equal("docs/LICENSE", matches[0]);
+        }
+
+        /// <summary>
+        /// A checkout that contains only a readme is searched for the usual license file names. The search returns an
+        /// empty list instead of raising an error. A missing licence is a legitimate answer that becomes a finding, so a
+        /// scan of an unlicensed repository must still finish and say so rather than collapse with an exception.
+        /// </summary>
+        [Fact]
+        public void FindFiles_UnknownName_ReturnsEmpty()
+        {
+            File.WriteAllText(Path.Combine(Root, "README.md"), "readme");
+
+            CollectorContext context = new CollectorContext(Root);
+            IReadOnlyList<string> matches = context.FindFiles("LICENSE", "LICENSE.md", "LICENSE.txt");
+
+            Assert.Empty(matches);
+        }
+
+        /// <summary>
+        /// A checkout root is supplied first with a trailing slash and then written with backslashes and a trailing
+        /// slash. Both report one canonical root path with forward slashes and no backslashes left in it. Every stored
+        /// file path is built from this root, so a stray slash or backslash would break comparisons and produce evidence
+        /// paths that point nowhere.
+        /// </summary>
+        [Fact]
+        public void RootPath_TrailingSlashAndBackslashes_AreNormalised()
+        {
+            string normalizedRoot = Root.Replace('\\', '/');
+
+            CollectorContext trailing = new CollectorContext(Root + "/");
+            CollectorContext mixed = new CollectorContext(Root + "\\docs\\");
+
+            Assert.Equal(normalizedRoot, trailing.RootPath);
+            Assert.Equal(normalizedRoot + "/docs", mixed.RootPath);
+            Assert.DoesNotContain("\\", mixed.RootPath);
+        }
+
+        /// <summary>
+        /// Four unusable paths are tried in turn: none at all, spaces only, a ".." climb to a real file in the temp
+        /// folder, and that file's absolute path. Each is refused and each leaves the reported path empty. Emptying the
+        /// output on refusal stops an earlier successful lookup from being reused, so a control cannot end up attaching
+        /// the wrong document as its evidence.
+        /// </summary>
+        [Fact]
+        public void TryFindFile_BlankOrOutsideRoot_ReturnsFalseWithEmptyPath()
+        {
+            string outside = Path.Combine(Path.GetTempPath(), "aa-compliance-outside-" + Guid.NewGuid().ToString("N") + ".txt");
+            File.WriteAllText(outside, "outside");
+            try
+            {
+                CollectorContext context = new CollectorContext(Root);
+                string actual;
+
+                Assert.False(context.TryFindFile(null, out actual));
+                Assert.Equal(string.Empty, actual);
+                Assert.False(context.TryFindFile("   ", out actual));
+                Assert.Equal(string.Empty, actual);
+                Assert.False(context.TryFindFile("../" + Path.GetFileName(outside), out actual));
+                Assert.Equal(string.Empty, actual);
+                Assert.False(context.TryFindFile(outside, out actual));
+                Assert.Equal(string.Empty, actual);
+            }
+            finally
+            {
+                File.Delete(outside);
+            }
+        }
+
+        /// <summary>
+        /// The file on disk is called "license" while the lookup asks for "LICENSE". The lookup succeeds and returns the
+        /// spelling that is actually on disk. Evidence should therefore name a file that a reader opening the repository
+        /// will find, and two machines that differ only in how they capitalise a file produce the same trustworthy report.
+        /// </summary>
+        [Fact]
+        public void TryFindFile_DifferentCase_ReturnsOnDiskName()
+        {
+            File.WriteAllText(Path.Combine(Root, "license"), "MIT");
+
+            CollectorContext context = new CollectorContext(Root);
+            string actual;
+
+            Assert.True(context.TryFindFile("LICENSE", out actual));
+            Assert.Equal("license", actual);
+        }
+
+        /// <summary>
+        /// A license file is requested by its path relative to the checkout and does exist there. The lookup succeeds and
+        /// hands back that same relative path. Evidence has to be stored in this relative form so a report can be shared
+        /// with a customer or auditor without exposing the folder layout of the machine that ran the scan.
+        /// </summary>
+        [Fact]
+        public void TryFindFile_ExistingFile_ReturnsRelativePath()
+        {
+            string nested = Path.Combine(Root, "docs");
+            Directory.CreateDirectory(nested);
+            File.WriteAllText(Path.Combine(nested, "LICENSE.md"), "MIT");
+
+            CollectorContext context = new CollectorContext(Root);
+            string actual;
+
+            Assert.True(context.TryFindFile("docs/LICENSE.md", out actual));
+            Assert.Equal("docs/LICENSE.md", actual);
         }
 
         /// <summary>
@@ -421,114 +529,6 @@ namespace AnointedAutomation.Compliance.Tests
 
             Assert.True(matched);
             Assert.Equal(exactCandidate, actual);
-        }
-
-        /// <summary>
-        /// A license file is requested by its path relative to the checkout and does exist there. The lookup succeeds and
-        /// hands back that same relative path. Evidence has to be stored in this relative form so a report can be shared
-        /// with a customer or auditor without exposing the folder layout of the machine that ran the scan.
-        /// </summary>
-        [Fact]
-        public void TryFindFile_ExistingFile_ReturnsRelativePath()
-        {
-            string nested = Path.Combine(Root, "docs");
-            Directory.CreateDirectory(nested);
-            File.WriteAllText(Path.Combine(nested, "LICENSE.md"), "MIT");
-
-            CollectorContext context = new CollectorContext(Root);
-            string actual;
-
-            Assert.True(context.TryFindFile("docs/LICENSE.md", out actual));
-            Assert.Equal("docs/LICENSE.md", actual);
-        }
-
-        /// <summary>
-        /// The file on disk is called "license" while the lookup asks for "LICENSE". The lookup succeeds and returns the
-        /// spelling that is actually on disk. Evidence should therefore name a file that a reader opening the repository
-        /// will find, and two machines that differ only in how they capitalise a file produce the same trustworthy report.
-        /// </summary>
-        [Fact]
-        public void TryFindFile_DifferentCase_ReturnsOnDiskName()
-        {
-            File.WriteAllText(Path.Combine(Root, "license"), "MIT");
-
-            CollectorContext context = new CollectorContext(Root);
-            string actual;
-
-            Assert.True(context.TryFindFile("LICENSE", out actual));
-            Assert.Equal("license", actual);
-        }
-
-        /// <summary>
-        /// Four unusable paths are tried in turn: none at all, spaces only, a ".." climb to a real file in the temp
-        /// folder, and that file's absolute path. Each is refused and each leaves the reported path empty. Emptying the
-        /// output on refusal stops an earlier successful lookup from being reused, so a control cannot end up attaching
-        /// the wrong document as its evidence.
-        /// </summary>
-        [Fact]
-        public void TryFindFile_BlankOrOutsideRoot_ReturnsFalseWithEmptyPath()
-        {
-            string outside = Path.Combine(Path.GetTempPath(), "aa-compliance-outside-" + Guid.NewGuid().ToString("N") + ".txt");
-            File.WriteAllText(outside, "outside");
-            try
-            {
-                CollectorContext context = new CollectorContext(Root);
-                string actual;
-
-                Assert.False(context.TryFindFile(null, out actual));
-                Assert.Equal(string.Empty, actual);
-                Assert.False(context.TryFindFile("   ", out actual));
-                Assert.Equal(string.Empty, actual);
-                Assert.False(context.TryFindFile("../" + Path.GetFileName(outside), out actual));
-                Assert.Equal(string.Empty, actual);
-                Assert.False(context.TryFindFile(outside, out actual));
-                Assert.Equal(string.Empty, actual);
-            }
-            finally
-            {
-                File.Delete(outside);
-            }
-        }
-
-        /// <summary>
-        /// A ".." path aimed at a real file just outside the checkout is requested. The lookup refuses it. Directory
-        /// traversal must never reach outside the audited repository, or a crafted evidence name could make a scan report
-        /// on files the reviewer will never see and cannot verify.
-        /// </summary>
-        [Fact]
-        public void FileExists_ParentEscape_ReturnsFalse()
-        {
-            string outside = Path.Combine(Path.GetTempPath(), "aa-compliance-outside-" + Guid.NewGuid().ToString("N") + ".txt");
-            File.WriteAllText(outside, "outside");
-            try
-            {
-                CollectorContext context = new CollectorContext(Root);
-
-                Assert.False(context.FileExists("../" + Path.GetFileName(outside)));
-            }
-            finally
-            {
-                File.Delete(outside);
-            }
-        }
-
-        /// <summary>
-        /// A checkout root is supplied first with a trailing slash and then written with backslashes and a trailing
-        /// slash. Both report one canonical root path with forward slashes and no backslashes left in it. Every stored
-        /// file path is built from this root, so a stray slash or backslash would break comparisons and produce evidence
-        /// paths that point nowhere.
-        /// </summary>
-        [Fact]
-        public void RootPath_TrailingSlashAndBackslashes_AreNormalised()
-        {
-            string normalizedRoot = Root.Replace('\\', '/');
-
-            CollectorContext trailing = new CollectorContext(Root + "/");
-            CollectorContext mixed = new CollectorContext(Root + "\\docs\\");
-
-            Assert.Equal(normalizedRoot, trailing.RootPath);
-            Assert.Equal(normalizedRoot + "/docs", mixed.RootPath);
-            Assert.DoesNotContain("\\", mixed.RootPath);
         }
     }
 }

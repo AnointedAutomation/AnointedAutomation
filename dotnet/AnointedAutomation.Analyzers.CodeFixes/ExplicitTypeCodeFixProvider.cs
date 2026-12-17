@@ -114,16 +114,6 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             }
         }
 
-        private static ITypeSymbol? TypeOfDesignation(SemanticModel model, VariableDesignationSyntax? designation)
-        {
-            if (designation is SingleVariableDesignationSyntax single)
-            {
-                return TypeOf(model.GetDeclaredSymbol(single));
-            }
-
-            return null;
-        }
-
         private static ITypeSymbol? TypeOf(ISymbol? symbol)
         {
             switch (symbol)
@@ -141,6 +131,16 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 default:
                     return null;
             }
+        }
+
+        private static ITypeSymbol? TypeOfDesignation(SemanticModel model, VariableDesignationSyntax? designation)
+        {
+            if (designation is SingleVariableDesignationSyntax single)
+            {
+                return TypeOf(model.GetDeclaredSymbol(single));
+            }
+
+            return null;
         }
     }
 }

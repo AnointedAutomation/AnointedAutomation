@@ -78,53 +78,14 @@ namespace AnointedAutomation.Analyzers
             });
         }
 
-        private static void AnalyzeVariableDeclaration(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
+        private static bool AllowedHere(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
-            if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
+            if (!testProject)
             {
-                return;
+                return false;
             }
 
-            VariableDeclarationSyntax declaration = (VariableDeclarationSyntax)context.Node;
-            if (!IsVar(declaration.Type, context))
-            {
-                return;
-            }
-
-            if (AllowedHere(context, reader, testProject))
-            {
-                return;
-            }
-
-            ITypeSymbol? type = null;
-            if (declaration.Variables.Count > 0)
-            {
-                type = TypeOf(context.SemanticModel.GetDeclaredSymbol(declaration.Variables[0]));
-            }
-
-            Report(context, declaration.Type, type);
-        }
-
-        private static void AnalyzeForEachStatement(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
-        {
-            if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
-            {
-                return;
-            }
-
-            ForEachStatementSyntax statement = (ForEachStatementSyntax)context.Node;
-            if (!IsVar(statement.Type, context))
-            {
-                return;
-            }
-
-            if (AllowedHere(context, reader, testProject))
-            {
-                return;
-            }
-
-            ITypeSymbol? type = context.SemanticModel.GetForEachStatementInfo(statement).ElementType;
-            Report(context, statement.Type, type);
+            return reader.GetBool(context.Node.SyntaxTree, AllowInTestsKey, defaultValue: true);
         }
 
         private static void AnalyzeDeclarationExpression(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
@@ -182,6 +143,55 @@ namespace AnointedAutomation.Analyzers
             Report(context, pattern.Type, type);
         }
 
+        private static void AnalyzeForEachStatement(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
+        {
+            if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
+            {
+                return;
+            }
+
+            ForEachStatementSyntax statement = (ForEachStatementSyntax)context.Node;
+            if (!IsVar(statement.Type, context))
+            {
+                return;
+            }
+
+            if (AllowedHere(context, reader, testProject))
+            {
+                return;
+            }
+
+            ITypeSymbol? type = context.SemanticModel.GetForEachStatementInfo(statement).ElementType;
+            Report(context, statement.Type, type);
+        }
+
+        private static void AnalyzeVariableDeclaration(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
+        {
+            if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
+            {
+                return;
+            }
+
+            VariableDeclarationSyntax declaration = (VariableDeclarationSyntax)context.Node;
+            if (!IsVar(declaration.Type, context))
+            {
+                return;
+            }
+
+            if (AllowedHere(context, reader, testProject))
+            {
+                return;
+            }
+
+            ITypeSymbol? type = null;
+            if (declaration.Variables.Count > 0)
+            {
+                type = TypeOf(context.SemanticModel.GetDeclaredSymbol(declaration.Variables[0]));
+            }
+
+            Report(context, declaration.Type, type);
+        }
+
         private static void AnalyzeVarPattern(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
             if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
@@ -221,16 +231,6 @@ namespace AnointedAutomation.Analyzers
             return type is IdentifierNameSyntax identifier && identifier.IsVar;
         }
 
-        private static bool AllowedHere(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
-        {
-            if (!testProject)
-            {
-                return false;
-            }
-
-            return reader.GetBool(context.Node.SyntaxTree, AllowInTestsKey, defaultValue: true);
-        }
-
         private static void Report(SyntaxNodeAnalysisContext context, TypeSyntax varType, ITypeSymbol? type)
         {
             if (type != null && !TypeNames.CanBeWritten(type))
@@ -245,16 +245,6 @@ namespace AnointedAutomation.Analyzers
             }
 
             context.ReportDiagnostic(Diagnostic.Create(Rule, location, TypeNames.Display(type)));
-        }
-
-        private static ITypeSymbol? TypeOfDesignation(SemanticModel model, VariableDesignationSyntax? designation)
-        {
-            if (designation is SingleVariableDesignationSyntax single)
-            {
-                return TypeOf(model.GetDeclaredSymbol(single));
-            }
-
-            return null;
         }
 
         private static ITypeSymbol? TypeOf(ISymbol? symbol)
@@ -274,6 +264,16 @@ namespace AnointedAutomation.Analyzers
                 default:
                     return null;
             }
+        }
+
+        private static ITypeSymbol? TypeOfDesignation(SemanticModel model, VariableDesignationSyntax? designation)
+        {
+            if (designation is SingleVariableDesignationSyntax single)
+            {
+                return TypeOf(model.GetDeclaredSymbol(single));
+            }
+
+            return null;
         }
     }
 }

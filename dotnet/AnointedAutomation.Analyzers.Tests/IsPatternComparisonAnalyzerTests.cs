@@ -14,17 +14,28 @@ namespace AnointedAutomation.Analyzers.Tests
     /// </summary>
     public class IsPatternComparisonAnalyzerTests
     {
+
         /// <summary>
-        /// Proves <c>is null</c> reports on the <c>is</c> keyword and that the message names the replacement.
+        /// Proves a declaration pattern is not reported, in both the positive and the negated form.
         /// </summary>
         [Fact]
-        public async Task IsNull_Reports()
+        public async Task DeclarationPattern_NoDiagnostic()
         {
             string source = @"class C
 {
-    bool M(string text)
+    int M(object value)
     {
-        return text {|AA0003:is|} null;
+        if (value is string text)
+        {
+            return text.Length;
+        }
+
+        if (value is not int number)
+        {
+            return 0;
+        }
+
+        return number;
     }
 }";
 
@@ -32,16 +43,50 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves <c>is not null</c> reports, because it is a null comparison written as a pattern.
+        /// Proves generated code is never reported, even when only the file name says so (no auto-generated
+        /// comment).
         /// </summary>
         [Fact]
-        public async Task IsNotNull_Reports()
+        public async Task GeneratedFile_NoDiagnostic()
         {
             string source = @"class C
 {
     bool M(string text)
     {
-        return text {|AA0003:is|} not null;
+        return text is null;
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerInFileAsync<IsPatternComparisonAnalyzer>("X.g.cs", source);
+        }
+
+        /// <summary>
+        /// Proves the rule is not tied to one syntax position: a constant comparison reports inside <c>if</c>,
+        /// <c>while</c>, an <c>&amp;&amp;</c> chain, a <c>return</c> and a LINQ lambda.
+        /// </summary>
+        [Fact]
+        public async Task InsideIfWhileAndReturnLambda_Reports()
+        {
+            string source = @"using System.Collections.Generic;
+using System.Linq;
+
+class C
+{
+    bool M(string text, List<string> items)
+    {
+        if (text {|AA0003:is|} null)
+        {
+            return true;
+        }
+
+        while (text {|AA0003:is|} null)
+        {
+            break;
+        }
+
+        bool pair = text {|AA0003:is|} not null && text {|AA0003:is|} """";
+        bool any = items.Any(item => item {|AA0003:is|} null);
+        return pair || any;
     }
 }";
 
@@ -49,50 +94,35 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves a numeric constant reports.
+        /// Proves a <c>const</c> field reports, because it is a constant the pattern compares against.
         /// </summary>
         [Fact]
-        public async Task IsInt_Reports()
+        public async Task IsConstField_Reports()
+        {
+            string source = @"class C
+{
+    private const int Limit = 5;
+
+    bool M(int value)
+    {
+        return value {|AA0003:is|} Limit;
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a typed <c>default</c> reports, because it is a constant expression.
+        /// </summary>
+        [Fact]
+        public async Task IsDefault_Reports()
         {
             string source = @"class C
 {
     bool M(int value)
     {
-        return value {|AA0003:is|} 5;
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(source);
-        }
-
-        /// <summary>
-        /// Proves a string constant reports, even though it has no fix (the string operator would run).
-        /// </summary>
-        [Fact]
-        public async Task IsString_Reports()
-        {
-            string source = @"class C
-{
-    bool M(string text)
-    {
-        return text {|AA0003:is|} ""abc"";
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(source);
-        }
-
-        /// <summary>
-        /// Proves a bool constant reports.
-        /// </summary>
-        [Fact]
-        public async Task IsTrue_Reports()
-        {
-            string source = @"class C
-{
-    bool M(bool flag)
-    {
-        return flag {|AA0003:is|} true;
+        return value {|AA0003:is|} default(int);
     }
 }";
 
@@ -122,16 +152,16 @@ class C
         }
 
         /// <summary>
-        /// Proves a typed <c>default</c> reports, because it is a constant expression.
+        /// Proves a numeric constant reports.
         /// </summary>
         [Fact]
-        public async Task IsDefault_Reports()
+        public async Task IsInt_Reports()
         {
             string source = @"class C
 {
     bool M(int value)
     {
-        return value {|AA0003:is|} default(int);
+        return value {|AA0003:is|} 5;
     }
 }";
 
@@ -139,18 +169,32 @@ class C
         }
 
         /// <summary>
-        /// Proves a <c>const</c> field reports, because it is a constant the pattern compares against.
+        /// Proves <c>is not null</c> reports, because it is a null comparison written as a pattern.
         /// </summary>
         [Fact]
-        public async Task IsConstField_Reports()
+        public async Task IsNotNull_Reports()
         {
             string source = @"class C
 {
-    private const int Limit = 5;
-
-    bool M(int value)
+    bool M(string text)
     {
-        return value {|AA0003:is|} Limit;
+        return text {|AA0003:is|} not null;
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(source);
+        }
+        /// <summary>
+        /// Proves <c>is null</c> reports on the <c>is</c> keyword and that the message names the replacement.
+        /// </summary>
+        [Fact]
+        public async Task IsNull_Reports()
+        {
+            string source = @"class C
+{
+    bool M(string text)
+    {
+        return text {|AA0003:is|} null;
     }
 }";
 
@@ -192,32 +236,16 @@ class C
         }
 
         /// <summary>
-        /// Proves the rule is not tied to one syntax position: a constant comparison reports inside <c>if</c>,
-        /// <c>while</c>, an <c>&amp;&amp;</c> chain, a <c>return</c> and a LINQ lambda.
+        /// Proves a string constant reports, even though it has no fix (the string operator would run).
         /// </summary>
         [Fact]
-        public async Task InsideIfWhileAndReturnLambda_Reports()
+        public async Task IsString_Reports()
         {
-            string source = @"using System.Collections.Generic;
-using System.Linq;
-
-class C
+            string source = @"class C
 {
-    bool M(string text, List<string> items)
+    bool M(string text)
     {
-        if (text {|AA0003:is|} null)
-        {
-            return true;
-        }
-
-        while (text {|AA0003:is|} null)
-        {
-            break;
-        }
-
-        bool pair = text {|AA0003:is|} not null && text {|AA0003:is|} """";
-        bool any = items.Any(item => item {|AA0003:is|} null);
-        return pair || any;
+        return text {|AA0003:is|} ""abc"";
     }
 }";
 
@@ -225,20 +253,51 @@ class C
         }
 
         /// <summary>
-        /// Proves a type test is not reported: it has no <c>==</c> form.
+        /// Proves a bool constant reports.
         /// </summary>
         [Fact]
-        public async Task TypePattern_NoDiagnostic()
+        public async Task IsTrue_Reports()
         {
             string source = @"class C
 {
-    bool M(object value)
+    bool M(bool flag)
     {
-        return value is string;
+        return flag {|AA0003:is|} true;
     }
 }";
 
             await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a malformed <c>aa0003.report_null_checks</c> is not ignored: AA9000 names the key and the value,
+        /// and reporting it does not crash the analyzer (the descriptor is in <c>SupportedDiagnostics</c>).
+        /// </summary>
+        [Fact]
+        public async Task MalformedReportNullChecksOption_ReportsAA9000()
+        {
+            string source = @"class C
+{
+    bool M(string text)
+    {
+        return text is null;
+    }
+}";
+
+            CSharpAnalyzerTest<IsPatternComparisonAnalyzer, DefaultVerifier> test =
+                new CSharpAnalyzerTest<IsPatternComparisonAnalyzer, DefaultVerifier>
+                {
+                    TestCode = source
+                };
+
+            test.TestState.AnalyzerConfigFiles.Add((
+                "/.editorconfig",
+                AnalyzerTest.EditorConfigHeader
+                    + "aa0003.report_null_checks = maybe\ndotnet_diagnostic.AA0003.severity = none"));
+            test.TestState.ExpectedDiagnostics.Add(
+                new DiagnosticResult(DiagnosticIds.InvalidOption, DiagnosticSeverity.Error)
+                    .WithArguments(IsPatternComparisonAnalyzer.ReportNullChecksKey, "maybe"));
+            await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
         }
 
         /// <summary>
@@ -253,50 +312,6 @@ class C
     bool M(object value)
     {
         return value is not int;
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(source);
-        }
-
-        /// <summary>
-        /// Proves a declaration pattern is not reported, in both the positive and the negated form.
-        /// </summary>
-        [Fact]
-        public async Task DeclarationPattern_NoDiagnostic()
-        {
-            string source = @"class C
-{
-    int M(object value)
-    {
-        if (value is string text)
-        {
-            return text.Length;
-        }
-
-        if (value is not int number)
-        {
-            return 0;
-        }
-
-        return number;
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(source);
-        }
-
-        /// <summary>
-        /// Proves a property pattern is not reported.
-        /// </summary>
-        [Fact]
-        public async Task PropertyPattern_NoDiagnostic()
-        {
-            string source = @"class C
-{
-    bool M(string text)
-    {
-        return text is { Length: 0 };
     }
 }";
 
@@ -323,22 +338,78 @@ class C
         }
 
         /// <summary>
-        /// Proves a <c>var</c> pattern is not reported here: it is a declaration, and AA0001 reports the <c>var</c>
-        /// itself.
+        /// Proves a property pattern is not reported.
         /// </summary>
         [Fact]
-        public async Task VarPattern_NoDiagnostic()
+        public async Task PropertyPattern_NoDiagnostic()
         {
             string source = @"class C
 {
-    bool M(object value)
+    bool M(string text)
     {
-        bool any = value is var other;
-        return any;
+        return text is { Length: 0 };
     }
 }";
 
             await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves the option only exempts null checks: a non-null constant is still reported when it is false.
+        /// </summary>
+        [Fact]
+        public async Task ReportNullChecksFalse_IsFive_Reports()
+        {
+            string source = @"class C
+{
+    bool M(int value)
+    {
+        return value {|AA0003:is|} 5;
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(
+                source,
+                settings: "aa0003.report_null_checks = false");
+        }
+
+        /// <summary>
+        /// Proves <c>aa0003.report_null_checks = false</c> also exempts the negated null check, which is the same
+        /// null comparison.
+        /// </summary>
+        [Fact]
+        public async Task ReportNullChecksFalse_IsNotNull_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    bool M(string text)
+    {
+        return text is not null;
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(
+                source,
+                settings: "aa0003.report_null_checks = false");
+        }
+
+        /// <summary>
+        /// Proves <c>aa0003.report_null_checks = false</c> leaves a null check alone.
+        /// </summary>
+        [Fact]
+        public async Task ReportNullChecksFalse_IsNull_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    bool M(string text)
+    {
+        return text is null;
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(
+                source,
+                settings: "aa0003.report_null_checks = false");
         }
 
         /// <summary>
@@ -372,110 +443,39 @@ class C
         }
 
         /// <summary>
-        /// Proves generated code is never reported, even when only the file name says so (no auto-generated
-        /// comment).
+        /// Proves a type test is not reported: it has no <c>==</c> form.
         /// </summary>
         [Fact]
-        public async Task GeneratedFile_NoDiagnostic()
+        public async Task TypePattern_NoDiagnostic()
         {
             string source = @"class C
 {
-    bool M(string text)
+    bool M(object value)
     {
-        return text is null;
+        return value is string;
     }
 }";
 
-            await AnalyzerTest.VerifyAnalyzerInFileAsync<IsPatternComparisonAnalyzer>("X.g.cs", source);
+            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(source);
         }
 
         /// <summary>
-        /// Proves <c>aa0003.report_null_checks = false</c> leaves a null check alone.
+        /// Proves a <c>var</c> pattern is not reported here: it is a declaration, and AA0001 reports the <c>var</c>
+        /// itself.
         /// </summary>
         [Fact]
-        public async Task ReportNullChecksFalse_IsNull_NoDiagnostic()
+        public async Task VarPattern_NoDiagnostic()
         {
             string source = @"class C
 {
-    bool M(string text)
+    bool M(object value)
     {
-        return text is null;
+        bool any = value is var other;
+        return any;
     }
 }";
 
-            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(
-                source,
-                settings: "aa0003.report_null_checks = false");
-        }
-
-        /// <summary>
-        /// Proves <c>aa0003.report_null_checks = false</c> also exempts the negated null check, which is the same
-        /// null comparison.
-        /// </summary>
-        [Fact]
-        public async Task ReportNullChecksFalse_IsNotNull_NoDiagnostic()
-        {
-            string source = @"class C
-{
-    bool M(string text)
-    {
-        return text is not null;
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(
-                source,
-                settings: "aa0003.report_null_checks = false");
-        }
-
-        /// <summary>
-        /// Proves the option only exempts null checks: a non-null constant is still reported when it is false.
-        /// </summary>
-        [Fact]
-        public async Task ReportNullChecksFalse_IsFive_Reports()
-        {
-            string source = @"class C
-{
-    bool M(int value)
-    {
-        return value {|AA0003:is|} 5;
-    }
-}";
-
-            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(
-                source,
-                settings: "aa0003.report_null_checks = false");
-        }
-
-        /// <summary>
-        /// Proves a malformed <c>aa0003.report_null_checks</c> is not ignored: AA9000 names the key and the value,
-        /// and reporting it does not crash the analyzer (the descriptor is in <c>SupportedDiagnostics</c>).
-        /// </summary>
-        [Fact]
-        public async Task MalformedReportNullChecksOption_ReportsAA9000()
-        {
-            string source = @"class C
-{
-    bool M(string text)
-    {
-        return text is null;
-    }
-}";
-
-            CSharpAnalyzerTest<IsPatternComparisonAnalyzer, DefaultVerifier> test =
-                new CSharpAnalyzerTest<IsPatternComparisonAnalyzer, DefaultVerifier>
-                {
-                    TestCode = source
-                };
-
-            test.TestState.AnalyzerConfigFiles.Add((
-                "/.editorconfig",
-                AnalyzerTest.EditorConfigHeader
-                    + "aa0003.report_null_checks = maybe\ndotnet_diagnostic.AA0003.severity = none"));
-            test.TestState.ExpectedDiagnostics.Add(
-                new DiagnosticResult(DiagnosticIds.InvalidOption, DiagnosticSeverity.Error)
-                    .WithArguments(IsPatternComparisonAnalyzer.ReportNullChecksKey, "maybe"));
-            await AnalyzerTest.VerifyAsync(test, AnalyzerTest.UseLatestLanguageVersion);
+            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(source);
         }
     }
 }

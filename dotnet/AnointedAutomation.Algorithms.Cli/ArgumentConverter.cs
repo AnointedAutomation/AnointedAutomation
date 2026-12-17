@@ -103,39 +103,6 @@ namespace AnointedAutomation.Algorithms.Cli
         }
 
         /// <summary>
-        /// Reads an int array written as <c>[a,b]</c>, where the commas separate whole numbers and no spaces are allowed.
-        /// </summary>
-        /// <param name="raw">The text the user typed, for example <c>[0,0]</c> or <c>[]</c>.</param>
-        /// <returns>The numbers, or null when the text is not a bracketed list of whole numbers.</returns>
-        private static int[]? ParseIntArray(string raw)
-        {
-            if (raw.Length < 2 || raw[0] != '[' || raw[raw.Length - 1] != ']')
-            {
-                return null;
-            }
-
-            if (raw.Length == 2)
-            {
-                return Array.Empty<int>();
-            }
-
-            string[] parts = raw.Substring(1, raw.Length - 2).Split(',');
-            int[] numbers = new int[parts.Length];
-            for (int i = 0; i < parts.Length; i++)
-            {
-                int number;
-                if (!int.TryParse(parts[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
-                {
-                    return null;
-                }
-
-                numbers[i] = number;
-            }
-
-            return numbers;
-        }
-
-        /// <summary>
         /// Names a type with its C# keyword, so the messages read like the code.
         /// </summary>
         /// <param name="type">The type to name.</param>
@@ -191,6 +158,39 @@ namespace AnointedAutomation.Algorithms.Cli
 
             throw new InvalidOperationException(
                 "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
+        }
+
+        /// <summary>
+        /// Reads an int array written as <c>[a,b]</c>, where the commas separate whole numbers and no spaces are allowed.
+        /// </summary>
+        /// <param name="raw">The text the user typed, for example <c>[0,0]</c> or <c>[]</c>.</param>
+        /// <returns>The numbers, or null when the text is not a bracketed list of whole numbers.</returns>
+        private static int[]? ParseIntArray(string raw)
+        {
+            if (raw.Length < 2 || raw[0] != '[' || raw[raw.Length - 1] != ']')
+            {
+                return null;
+            }
+
+            if (raw.Length == 2)
+            {
+                return Array.Empty<int>();
+            }
+
+            string[] parts = raw.Substring(1, raw.Length - 2).Split(',');
+            int[] numbers = new int[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                int number;
+                if (!int.TryParse(parts[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
+                {
+                    return null;
+                }
+
+                numbers[i] = number;
+            }
+
+            return numbers;
         }
     }
 }

@@ -943,29 +943,29 @@ namespace AnointedAutomation.Analyzers
                 MaxDelegationDepth = reader.GetInt(tree, MaxDelegationDepthKey, defaultValue: 2, minimum: 0, maximum: 5);
             }
 
-            internal AnalyzerOptionsReader Reader { get; }
-
-            internal SyntaxTree Tree { get; }
-
-            internal Compilation Compilation { get; }
+            internal bool AllowExceptionFlowToResult { get; }
 
             internal string? AssemblyName { get; }
 
-            internal string? NamespaceName { get; }
+            internal Compilation Compilation { get; }
+
+            internal ImmutableArray<string> IgnoredExceptionTypes { get; }
 
             internal ImmutableArray<LoggerEntry> LoggerMethods { get; }
 
             internal ImmutableArray<string> LoggingHelpers { get; }
 
-            internal ImmutableArray<string> StderrAssemblies { get; }
+            internal int MaxDelegationDepth { get; }
+
+            internal string? NamespaceName { get; }
 
             internal ImmutableArray<string> NoOracleNamespaces { get; }
 
-            internal ImmutableArray<string> IgnoredExceptionTypes { get; }
+            internal AnalyzerOptionsReader Reader { get; }
 
-            internal bool AllowExceptionFlowToResult { get; }
+            internal ImmutableArray<string> StderrAssemblies { get; }
 
-            internal int MaxDelegationDepth { get; }
+            internal SyntaxTree Tree { get; }
 
             internal static Settings Read(AnalyzerOptionsReader reader, SyntaxTree tree, ISymbol containingSymbol, Compilation compilation)
             {
