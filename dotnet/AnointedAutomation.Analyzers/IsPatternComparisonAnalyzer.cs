@@ -16,15 +16,15 @@ namespace AnointedAutomation.Analyzers
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class IsPatternComparisonAnalyzer : DiagnosticAnalyzer
     {
+
+        private const string CombinedReplacement = "==/!= comparisons";
+
+        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0003.md";
         /// <summary>
         /// Whether null checks are reported too. Default <c>true</c>; set it to false in a repository that keeps
         /// <c>is null</c>.
         /// </summary>
         public const string ReportNullChecksKey = "aa0003.report_null_checks";
-
-        private const string CombinedReplacement = "==/!= comparisons";
-
-        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0003.md";
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticIds.Rule3,
@@ -116,6 +116,21 @@ namespace AnointedAutomation.Analyzers
                 Diagnostic.Create(Rule, IsKeywordLocation(isPattern), DescribeReplacement(isPattern)));
         }
 
+        private static string DescribeReplacement(IIsPatternOperation isPattern)
+        {
+            // The suggestion is the whole comparison when there is one to write; a combined or relational pattern
+            // has no single == or != form, so the message names both operators instead.
+            switch (isPattern.Pattern)
+            {
+                case IConstantPatternOperation constant:
+                    return Text(isPattern.Value) + " == " + Text(constant.Value);
+                case INegatedPatternOperation negated when negated.Pattern is IConstantPatternOperation negatedConstant:
+                    return Text(isPattern.Value) + " != " + Text(negatedConstant.Value);
+                default:
+                    return CombinedReplacement;
+            }
+        }
+
         private static Location IsKeywordLocation(IIsPatternOperation isPattern)
         {
             // 'x is null' is an is-pattern expression, while 'x is SomeConst' is parsed as the older is-expression
@@ -133,26 +148,6 @@ namespace AnointedAutomation.Analyzers
             return isPattern.Syntax.GetLocation();
         }
 
-        private static string DescribeReplacement(IIsPatternOperation isPattern)
-        {
-            // The suggestion is the whole comparison when there is one to write; a combined or relational pattern
-            // has no single == or != form, so the message names both operators instead.
-            switch (isPattern.Pattern)
-            {
-                case IConstantPatternOperation constant:
-                    return Text(isPattern.Value) + " == " + Text(constant.Value);
-                case INegatedPatternOperation negated when negated.Pattern is IConstantPatternOperation negatedConstant:
-                    return Text(isPattern.Value) + " != " + Text(negatedConstant.Value);
-                default:
-                    return CombinedReplacement;
-            }
-        }
-
-        private static string Text(IOperation operation)
-        {
-            return operation.Syntax.WithoutTrivia().ToString();
-        }
-
         private static bool IsNullComparison(IPatternOperation pattern)
         {
             switch (pattern)
@@ -166,6 +161,11 @@ namespace AnointedAutomation.Analyzers
                 default:
                     return false;
             }
+        }
+
+        private static string Text(IOperation operation)
+        {
+            return operation.Syntax.WithoutTrivia().ToString();
         }
     }
 }

@@ -365,7 +365,7 @@ class C
         {
             EmptyCatchAnalyzer analyzer = new EmptyCatchAnalyzer();
 
-            Assert.Contains(analyzer.SupportedDiagnostics, descriptor => descriptor.Id == DiagnosticIds.InvalidOption);
+            Assert.Contains(analyzer.SupportedDiagnostics, descriptor => string.Equals(descriptor.Id, DiagnosticIds.InvalidOption, System.StringComparison.Ordinal));
         }
 
         /// <summary>

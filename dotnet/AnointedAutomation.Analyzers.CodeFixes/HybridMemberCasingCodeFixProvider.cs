@@ -203,7 +203,8 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 newName,
                 cancellationToken).ConfigureAwait(false);
 
-            return renamed.GetDocument(document.Id) ?? document;
+            return renamed.GetDocument(document.Id)
+                ?? throw new InvalidOperationException("The renamed solution lost the document containing the member.");
         }
     }
 }
