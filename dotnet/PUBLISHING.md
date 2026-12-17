@@ -93,8 +93,8 @@ package list comes from the files that changed since the last release, so a pack
 3. Check the package is in every list. `.github/scripts/check-package-lists.sh` does this for every packable .NET project
    and every public npm package, and the `package-lists` job in `build-and-test.yml` runs it on every pull request, so a
    gap fails the pull request. Run it by hand before you push. The lists:
-   - .NET: `dotnet/packages.txt` (one `Folder/Folder.csproj` line, in publish order; `nuget-publish.yml`,
-     `version-increment.yml` and `publish-packages.sh` all read it), plus the package list in this file.
+   - .NET: the package list in this file. The publish workflows and `publish-packages.sh` need no entry: they find every
+     packable csproj under `dotnet/` themselves (`.github/scripts/dotnet-packages.sh`, dependencies first).
    - npm: `.github/workflows/npm-publish.yml` finds `js/*/package.json` by itself, so a new folder needs no entry there.
    - PyPI and Maven: the matching workflow (`pypi-publish.yml`, `maven-publish.yml`); read it for how it finds packages.
    - Docs, for every package: the root `README.md` package table, `llms.txt`, `llms.md` and `llms.json`; for every .NET
@@ -127,8 +127,8 @@ automation leaves a version alone once it differs from `master`.
    `Directory.Build.props` adds the shared settings (XML documentation file, repository metadata) to every
    project except the tests automatically.
    New projects live under `dotnet/` and are added to `dotnet/AnointedAutomation.sln`.
-2. Add the project's csproj path to `dotnet/packages.txt`, after the packages it depends on. Paths are relative to
-   `dotnet/`. Never list a package inside a workflow: agent tokens cannot push workflow files.
+2. Give the csproj a `<Version>`. The workflows find it by themselves and publish it after the packages it references;
+   never list a package inside a workflow (agent tokens cannot push workflow files).
 3. Add a row to the package table in the root `README.md` and to the list above, then finish the
    [Release checklist](#release-checklist): `llms.txt`, `llms.md`, `llms.json` and `PROJECT_STRUCTURE_LIBRARIES.md` too.
    `.github/scripts/check-package-lists.sh` fails the pull request until every list names the package.

@@ -61,12 +61,9 @@ jobs:
           # Fetch master branch for comparison
           git fetch origin master:master
 
-          # The package list lives in dotnet/packages.txt (one csproj path per line, publish order); never list packages here.
-          PACKAGE_ORDER=()
-          while IFS= read -r line; do
-            line="${line%%#*}"; line="$(echo "$line" | xargs)"
-            [ -n "$line" ] && PACKAGE_ORDER+=("$line")
-          done < packages.txt
+          # Every packable csproj under dotnet/, dependencies first (.github/scripts/dotnet-packages.sh); never list packages here.
+          mapfile -t PACKAGE_ORDER < <(../.github/scripts/dotnet-packages.sh)
+          if [ "${#PACKAGE_ORDER[@]}" -eq 0 ]; then echo "::error::dotnet-packages.sh listed no packages"; exit 1; fi
           declare -A PROJECTS=()
           for PROJECT_PATH in "${PACKAGE_ORDER[@]}"; do
             PROJECTS["$PROJECT_PATH"]=$(dirname "$PROJECT_PATH")
