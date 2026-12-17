@@ -13,32 +13,6 @@ namespace AnointedAutomation.Deliverability.Tests
     /// </summary>
     public class FakeDnsResolverTests
     {
-        /// <summary>Proves a name with no answer set reads as NxDomain, not as an empty successful answer.</summary>
-        [Fact]
-        public async Task UnsetName_ReturnsNxDomain()
-        {
-            FakeDnsResolver resolver = new FakeDnsResolver();
-
-            DnsResult result = await resolver.QueryTxtAsync("missing.example.com");
-
-            Assert.Equal(DnsStatus.NxDomain, result.Status);
-            Assert.Empty(result.Records);
-        }
-
-        /// <summary>Proves a name written with or without its trailing dot is the same name.</summary>
-        [Fact]
-        public async Task TrailingDot_MatchesSameName()
-        {
-            FakeDnsResolver resolver = new FakeDnsResolver();
-            List<string> records = new List<string>();
-            records.Add("v=spf1 -all");
-            resolver.Set("TXT", "example.com", new DnsResult(DnsStatus.Ok, records));
-
-            DnsResult result = await resolver.QueryTxtAsync("Example.COM.");
-
-            Assert.Equal(DnsStatus.Ok, result.Status);
-            Assert.Equal("v=spf1 -all", Assert.Single(result.Records));
-        }
 
         /// <summary>Proves every query method answers from the table set for its own record type.</summary>
         [Fact]
@@ -74,6 +48,32 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.Equal(2, resolver.QueryCount("TXT", "example.com"));
             Assert.Equal(1, resolver.QueryCount("MX", "example.com"));
             Assert.Equal(0, resolver.QueryCount("CNAME", "example.com"));
+        }
+
+        /// <summary>Proves a name written with or without its trailing dot is the same name.</summary>
+        [Fact]
+        public async Task TrailingDot_MatchesSameName()
+        {
+            FakeDnsResolver resolver = new FakeDnsResolver();
+            List<string> records = new List<string>();
+            records.Add("v=spf1 -all");
+            resolver.Set("TXT", "example.com", new DnsResult(DnsStatus.Ok, records));
+
+            DnsResult result = await resolver.QueryTxtAsync("Example.COM.");
+
+            Assert.Equal(DnsStatus.Ok, result.Status);
+            Assert.Equal("v=spf1 -all", Assert.Single(result.Records));
+        }
+        /// <summary>Proves a name with no answer set reads as NxDomain, not as an empty successful answer.</summary>
+        [Fact]
+        public async Task UnsetName_ReturnsNxDomain()
+        {
+            FakeDnsResolver resolver = new FakeDnsResolver();
+
+            DnsResult result = await resolver.QueryTxtAsync("missing.example.com");
+
+            Assert.Equal(DnsStatus.NxDomain, result.Status);
+            Assert.Empty(result.Records);
         }
 
         private static DnsResult Ok(string record)

@@ -14,13 +14,13 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
     /// </summary>
     public static class UnsubscribeHeaderChecker
     {
-        private const string UnsubscribeName = "List-Unsubscribe";
-        private const string PostName = "List-Unsubscribe-Post";
         private const string DkimName = "DKIM-Signature";
+        private const string PostName = "List-Unsubscribe-Post";
         private const string PostToken = "List-Unsubscribe=One-Click";
         private const string Rfc2369 = "https://www.rfc-editor.org/rfc/rfc2369#section-3.2";
         private const string Rfc8058Post = "https://www.rfc-editor.org/rfc/rfc8058#section-3.1";
         private const string Rfc8058Signature = "https://www.rfc-editor.org/rfc/rfc8058#section-4";
+        private const string UnsubscribeName = "List-Unsubscribe";
 
         /// <summary>Checks a raw header block, unfolded per RFC 5322 and read up to the first empty line.</summary>
         /// <param name="rawHeaders">The header block text.</param>
@@ -264,81 +264,6 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
             return new UnsubscribeResult(uris, ready, report.Findings);
         }
 
-        /// <summary>Parses the <c>&lt;URI&gt;</c> entries of one <c>List-Unsubscribe</c> value.</summary>
-        /// <param name="value">The header value.</param>
-        /// <param name="uris">The list the URIs are added to.</param>
-        /// <param name="report">The report a syntax error is added to.</param>
-        private static void ParseUris(string value, List<string> uris, DeliverabilityReport report)
-        {
-            int i = 0;
-            while (i < value.Length)
-            {
-                char c = value[i];
-                if (c == ' ' || c == '\t' || c == ',')
-                {
-                    i++;
-                    continue;
-                }
-                if (c != '<')
-                {
-                    report.Add(Syntax(value));
-                    return;
-                }
-
-                int close = value.IndexOf('>', i + 1);
-                if (close < 0)
-                {
-                    report.Add(Syntax(value));
-                    return;
-                }
-                string uri = value.Substring(i + 1, close - i - 1).Trim();
-                if (uri.Length == 0)
-                {
-                    report.Add(Syntax(value));
-                    return;
-                }
-                uris.Add(uri);
-                i = close + 1;
-            }
-        }
-
-        /// <summary>Builds the syntax finding for text that is not an angle-bracketed URI.</summary>
-        /// <param name="value">The header value.</param>
-        /// <returns>The error finding.</returns>
-        private static DeliverabilityFinding Syntax(string value)
-        {
-            return Finding(
-                "unsub.syntax",
-                DeliverabilitySeverity.Error,
-                "The List-Unsubscribe header has text outside its angle brackets; RFC 2369 lists <URI> entries separated by commas.",
-                value.Trim(),
-                Rfc2369);
-        }
-
-        /// <summary>Builds the finding for a signature that does not cover both unsubscribe headers.</summary>
-        /// <param name="dkimHeaders">The DKIM-Signature headers present.</param>
-        /// <param name="kind">Marketing (error) or transactional (warning).</param>
-        /// <returns>The finding.</returns>
-        private static DeliverabilityFinding NotSigned(List<string> dkimHeaders, MessageKind kind)
-        {
-            DeliverabilitySeverity severity = DeliverabilitySeverity.Warning;
-            if (kind == MessageKind.Marketing)
-            {
-                severity = DeliverabilitySeverity.Error;
-            }
-            string evidence = "no DKIM-Signature header";
-            if (dkimHeaders.Count > 0)
-            {
-                evidence = dkimHeaders[0];
-            }
-            return Finding(
-                "unsub.not-signed",
-                severity,
-                "No DKIM-Signature header lists both List-Unsubscribe headers in its h= tag, so a mail client cannot trust that the unsubscribe link came from the sender.",
-                evidence,
-                Rfc8058Signature);
-        }
-
         /// <summary>Tells whether one signature lists both unsubscribe headers in its <c>h=</c> tag.</summary>
         /// <param name="signature">The DKIM-Signature value.</param>
         /// <returns>True when the <c>h=</c> tag names both headers.</returns>
@@ -407,6 +332,81 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
         private static DeliverabilityFinding Finding(string code, DeliverabilitySeverity severity, string message, string evidence, string docUrl)
         {
             return new DeliverabilityFinding(code, severity, message, evidence, docUrl);
+        }
+
+        /// <summary>Builds the finding for a signature that does not cover both unsubscribe headers.</summary>
+        /// <param name="dkimHeaders">The DKIM-Signature headers present.</param>
+        /// <param name="kind">Marketing (error) or transactional (warning).</param>
+        /// <returns>The finding.</returns>
+        private static DeliverabilityFinding NotSigned(List<string> dkimHeaders, MessageKind kind)
+        {
+            DeliverabilitySeverity severity = DeliverabilitySeverity.Warning;
+            if (kind == MessageKind.Marketing)
+            {
+                severity = DeliverabilitySeverity.Error;
+            }
+            string evidence = "no DKIM-Signature header";
+            if (dkimHeaders.Count > 0)
+            {
+                evidence = dkimHeaders[0];
+            }
+            return Finding(
+                "unsub.not-signed",
+                severity,
+                "No DKIM-Signature header lists both List-Unsubscribe headers in its h= tag, so a mail client cannot trust that the unsubscribe link came from the sender.",
+                evidence,
+                Rfc8058Signature);
+        }
+
+        /// <summary>Parses the <c>&lt;URI&gt;</c> entries of one <c>List-Unsubscribe</c> value.</summary>
+        /// <param name="value">The header value.</param>
+        /// <param name="uris">The list the URIs are added to.</param>
+        /// <param name="report">The report a syntax error is added to.</param>
+        private static void ParseUris(string value, List<string> uris, DeliverabilityReport report)
+        {
+            int i = 0;
+            while (i < value.Length)
+            {
+                char c = value[i];
+                if (c == ' ' || c == '\t' || c == ',')
+                {
+                    i++;
+                    continue;
+                }
+                if (c != '<')
+                {
+                    report.Add(Syntax(value));
+                    return;
+                }
+
+                int close = value.IndexOf('>', i + 1);
+                if (close < 0)
+                {
+                    report.Add(Syntax(value));
+                    return;
+                }
+                string uri = value.Substring(i + 1, close - i - 1).Trim();
+                if (uri.Length == 0)
+                {
+                    report.Add(Syntax(value));
+                    return;
+                }
+                uris.Add(uri);
+                i = close + 1;
+            }
+        }
+
+        /// <summary>Builds the syntax finding for text that is not an angle-bracketed URI.</summary>
+        /// <param name="value">The header value.</param>
+        /// <returns>The error finding.</returns>
+        private static DeliverabilityFinding Syntax(string value)
+        {
+            return Finding(
+                "unsub.syntax",
+                DeliverabilitySeverity.Error,
+                "The List-Unsubscribe header has text outside its angle brackets; RFC 2369 lists <URI> entries separated by commas.",
+                value.Trim(),
+                Rfc2369);
         }
     }
 }

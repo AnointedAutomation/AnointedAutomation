@@ -36,11 +36,11 @@ namespace AnointedAutomation.Deliverability.Tests
         /// <summary>True when the domain sends marketing mail.</summary>
         internal bool Marketing { get; }
 
-        /// <summary>The declared spam rate as a decimal percentage, or null when the fixture states none.</summary>
-        internal decimal? SpamRatePercent { get; }
-
         /// <summary>The sender addresses the domain uses.</summary>
         internal IReadOnlyList<string> SenderIps { get; }
+
+        /// <summary>The declared spam rate as a decimal percentage, or null when the fixture states none.</summary>
+        internal decimal? SpamRatePercent { get; }
 
         /// <summary>Reads a fixture <c>profile</c> object.</summary>
         /// <param name="profile">The JSON object.</param>
@@ -175,23 +175,14 @@ namespace AnointedAutomation.Deliverability.Tests
             Expected = expected;
         }
 
-        /// <summary>The fixture path, for a failure message.</summary>
-        internal string Path { get; }
-
         /// <summary>Which check the fixture runs: <c>spf</c>, <c>dkim</c>, <c>dmarc</c>, <c>headers</c> or <c>sms</c>.</summary>
         internal string Check { get; }
 
         /// <summary>The domain, for a DNS fixture.</summary>
         internal string Domain { get; }
 
-        /// <summary>The organizational domain, for a DMARC fixture.</summary>
-        internal string OrganizationalDomain { get; }
-
-        /// <summary>The selectors, for a DKIM fixture.</summary>
-        internal IReadOnlyList<string> Selectors { get; }
-
-        /// <summary>The DNS answers, for a DNS fixture.</summary>
-        internal JsonElement Records { get; }
+        /// <summary>The exact report JSON the fixture expects, as written in the file.</summary>
+        internal JsonElement Expected { get; }
 
         /// <summary>The raw header block, for a header fixture.</summary>
         internal string Headers { get; }
@@ -199,14 +190,23 @@ namespace AnointedAutomation.Deliverability.Tests
         /// <summary>Marketing or transactional, for a header fixture.</summary>
         internal MessageKind Kind { get; }
 
-        /// <summary>The registration, for an SMS fixture.</summary>
-        internal JsonElement Registration { get; }
+        /// <summary>The organizational domain, for a DMARC fixture.</summary>
+        internal string OrganizationalDomain { get; }
+
+        /// <summary>The fixture path, for a failure message.</summary>
+        internal string Path { get; }
 
         /// <summary>The declared sending profile, for a DNS fixture.</summary>
         internal ParityProfile? Profile { get; }
 
-        /// <summary>The exact report JSON the fixture expects, as written in the file.</summary>
-        internal JsonElement Expected { get; }
+        /// <summary>The DNS answers, for a DNS fixture.</summary>
+        internal JsonElement Records { get; }
+
+        /// <summary>The registration, for an SMS fixture.</summary>
+        internal JsonElement Registration { get; }
+
+        /// <summary>The selectors, for a DKIM fixture.</summary>
+        internal IReadOnlyList<string> Selectors { get; }
 
         /// <summary>True when the fixture needs a DNS resolver.</summary>
         internal bool UsesDns
@@ -216,6 +216,28 @@ namespace AnointedAutomation.Deliverability.Tests
                 return string.Equals(Check, "spf", StringComparison.Ordinal)
                     || string.Equals(Check, "dkim", StringComparison.Ordinal)
                     || string.Equals(Check, "dmarc", StringComparison.Ordinal);
+            }
+        }
+
+        /// <summary>Builds the fake resolver a DNS fixture needs.</summary>
+        /// <returns>The resolver, or an empty one for a fixture that does not read DNS.</returns>
+        internal FakeDnsResolver CreateResolver()
+        {
+            if (!UsesDns)
+            {
+                return new FakeDnsResolver();
+            }
+            return FakeDnsResolver.FromFixture(Records);
+        }
+
+        /// <summary>Reads the finding codes the fixture expects.</summary>
+        /// <returns>The codes, in report order.</returns>
+        internal IEnumerable<string> ExpectedCodes()
+        {
+            JsonElement findings = Required(Expected, "findings", Path);
+            foreach (JsonElement finding in findings.EnumerateArray())
+            {
+                yield return Text(Required(finding, "code", Path), "code", Path);
             }
         }
 
@@ -277,17 +299,6 @@ namespace AnointedAutomation.Deliverability.Tests
             }
         }
 
-        /// <summary>Builds the fake resolver a DNS fixture needs.</summary>
-        /// <returns>The resolver, or an empty one for a fixture that does not read DNS.</returns>
-        internal FakeDnsResolver CreateResolver()
-        {
-            if (!UsesDns)
-            {
-                return new FakeDnsResolver();
-            }
-            return FakeDnsResolver.FromFixture(Records);
-        }
-
         /// <summary>Runs the fixture's check and returns the report JSON.</summary>
         /// <param name="resolver">The resolver the check reads.</param>
         /// <returns>The report JSON the checker prints.</returns>
@@ -331,14 +342,24 @@ namespace AnointedAutomation.Deliverability.Tests
             return report.ToJson();
         }
 
-        /// <summary>Reads the finding codes the fixture expects.</summary>
-        /// <returns>The codes, in report order.</returns>
-        internal IEnumerable<string> ExpectedCodes()
+        private static void Allowed(JsonElement root, string path, string[] allowed)
         {
-            JsonElement findings = Required(Expected, "findings", Path);
-            foreach (JsonElement finding in findings.EnumerateArray())
+            foreach (JsonProperty property in root.EnumerateObject())
             {
-                yield return Text(Required(finding, "code", Path), "code", Path);
+                bool known = false;
+                for (int i = 0; i < allowed.Length; i++)
+                {
+                    if (string.Equals(property.Name, allowed[i], StringComparison.Ordinal))
+                    {
+                        known = true;
+                        break;
+                    }
+                }
+                if (!known)
+                {
+                    throw new InvalidDataException(
+                        "The fixture " + path + " has an unknown key: " + property.Name + ".");
+                }
             }
         }
 
@@ -407,27 +428,6 @@ namespace AnointedAutomation.Deliverability.Tests
                 throw new InvalidDataException("The fixture " + path + " key " + name + " must not be null.");
             }
             return value;
-        }
-
-        private static void Allowed(JsonElement root, string path, string[] allowed)
-        {
-            foreach (JsonProperty property in root.EnumerateObject())
-            {
-                bool known = false;
-                for (int i = 0; i < allowed.Length; i++)
-                {
-                    if (string.Equals(property.Name, allowed[i], StringComparison.Ordinal))
-                    {
-                        known = true;
-                        break;
-                    }
-                }
-                if (!known)
-                {
-                    throw new InvalidDataException(
-                        "The fixture " + path + " has an unknown key: " + property.Name + ".");
-                }
-            }
         }
     }
 }

@@ -37,18 +37,64 @@ namespace AnointedAutomation.Deliverability.Tests
             return Names("dns");
         }
 
-        /// <summary>Lists the header fixture file names as theory data.</summary>
-        /// <returns>One row per file.</returns>
-        public static IEnumerable<object[]> HeaderFixtureNames()
+        /// <summary>Proves the code table is sorted ordinal and holds no duplicate.</summary>
+        [Fact]
+        public void FindingCodesTable_IsSortedAndUnique()
         {
-            return Names("headers");
+            for (int i = 1; i < FindingCodes.All.Count; i++)
+            {
+                Assert.True(
+                    string.CompareOrdinal(FindingCodes.All[i - 1], FindingCodes.All[i]) < 0,
+                    "The code table is not sorted and unique at: " + FindingCodes.All[i]);
+            }
         }
 
-        /// <summary>Lists the SMS fixture file names as theory data.</summary>
-        /// <returns>One row per file.</returns>
-        public static IEnumerable<object[]> SmsFixtureNames()
+        /// <summary>Proves the shared set holds at least the twenty scenarios the issue asks for.</summary>
+        [Fact]
+        public void Fixtures_AtLeastTwenty()
         {
-            return Names("sms");
+            List<ParityFixture> fixtures = AllFixtures();
+
+            Assert.True(fixtures.Count >= 20, "The parity set holds " + fixtures.Count + " fixtures.");
+        }
+
+        /// <summary>
+        /// Proves every finding code a checker defines is the expectation of at least one fixture, and that no fixture
+        /// expects a code the table does not know.
+        /// </summary>
+        [Fact]
+        public void Fixtures_CoverEveryFindingCode()
+        {
+            SortedSet<string> covered = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (ParityFixture fixture in AllFixtures())
+            {
+                foreach (string code in fixture.ExpectedCodes())
+                {
+                    covered.Add(code);
+                }
+            }
+
+            List<string> uncovered = new List<string>();
+            foreach (string code in FindingCodes.All)
+            {
+                if (!covered.Contains(code))
+                {
+                    uncovered.Add(code);
+                }
+            }
+
+            SortedSet<string> known = new SortedSet<string>(FindingCodes.All, StringComparer.Ordinal);
+            List<string> unknown = new List<string>();
+            foreach (string code in covered)
+            {
+                if (!known.Contains(code))
+                {
+                    unknown.Add(code);
+                }
+            }
+
+            Assert.True(uncovered.Count == 0, "Fixtures do not cover: " + string.Join(", ", uncovered));
+            Assert.True(unknown.Count == 0, "Fixtures expect unknown codes: " + string.Join(", ", unknown));
         }
 
         /// <summary>Proves each domain fixture prints its expected report JSON byte for byte, offline.</summary>
@@ -92,54 +138,21 @@ namespace AnointedAutomation.Deliverability.Tests
         }
 
         /// <summary>
-        /// Proves every finding code a checker defines is the expectation of at least one fixture, and that no fixture
-        /// expects a code the table does not know.
+        /// Proves no fixture builds the production resolver: every DNS read goes through the fake, so the suite runs
+        /// offline and a real socket can never open.
         /// </summary>
         [Fact]
-        public void Fixtures_CoverEveryFindingCode()
+        public async Task Fixtures_NeverCreateRealResolver()
         {
-            SortedSet<string> covered = new SortedSet<string>(StringComparer.Ordinal);
+            int before = UdpTcpDnsResolver.InstanceCount;
+
             foreach (ParityFixture fixture in AllFixtures())
             {
-                foreach (string code in fixture.ExpectedCodes())
-                {
-                    covered.Add(code);
-                }
+                string json = await fixture.ReportJsonAsync(fixture.CreateResolver());
+                Assert.False(string.IsNullOrEmpty(json), fixture.Path);
             }
 
-            List<string> uncovered = new List<string>();
-            foreach (string code in FindingCodes.All)
-            {
-                if (!covered.Contains(code))
-                {
-                    uncovered.Add(code);
-                }
-            }
-
-            SortedSet<string> known = new SortedSet<string>(FindingCodes.All, StringComparer.Ordinal);
-            List<string> unknown = new List<string>();
-            foreach (string code in covered)
-            {
-                if (!known.Contains(code))
-                {
-                    unknown.Add(code);
-                }
-            }
-
-            Assert.True(uncovered.Count == 0, "Fixtures do not cover: " + string.Join(", ", uncovered));
-            Assert.True(unknown.Count == 0, "Fixtures expect unknown codes: " + string.Join(", ", unknown));
-        }
-
-        /// <summary>Proves the code table is sorted ordinal and holds no duplicate.</summary>
-        [Fact]
-        public void FindingCodesTable_IsSortedAndUnique()
-        {
-            for (int i = 1; i < FindingCodes.All.Count; i++)
-            {
-                Assert.True(
-                    string.CompareOrdinal(FindingCodes.All[i - 1], FindingCodes.All[i]) < 0,
-                    "The code table is not sorted and unique at: " + FindingCodes.All[i]);
-            }
+            Assert.Equal(before, UdpTcpDnsResolver.InstanceCount);
         }
 
         /// <summary>
@@ -158,33 +171,6 @@ namespace AnointedAutomation.Deliverability.Tests
             string backward = await fixture.ReportJsonAsync(reversed);
 
             Assert.Equal(forward, backward);
-        }
-
-        /// <summary>
-        /// Proves no fixture builds the production resolver: every DNS read goes through the fake, so the suite runs
-        /// offline and a real socket can never open.
-        /// </summary>
-        [Fact]
-        public async Task Fixtures_NeverCreateRealResolver()
-        {
-            int before = UdpTcpDnsResolver.InstanceCount;
-
-            foreach (ParityFixture fixture in AllFixtures())
-            {
-                string json = await fixture.ReportJsonAsync(fixture.CreateResolver());
-                Assert.False(string.IsNullOrEmpty(json), fixture.Path);
-            }
-
-            Assert.Equal(before, UdpTcpDnsResolver.InstanceCount);
-        }
-
-        /// <summary>Proves the shared set holds at least the twenty scenarios the issue asks for.</summary>
-        [Fact]
-        public void Fixtures_AtLeastTwenty()
-        {
-            List<ParityFixture> fixtures = AllFixtures();
-
-            Assert.True(fixtures.Count >= 20, "The parity set holds " + fixtures.Count + " fixtures.");
         }
 
         /// <summary>Proves a fixture with an unknown key is refused, so a typo cannot pass as a default.</summary>
@@ -206,13 +192,18 @@ namespace AnointedAutomation.Deliverability.Tests
             }
         }
 
-        private static List<ParityFixture> AllFixtures()
+        /// <summary>Lists the header fixture file names as theory data.</summary>
+        /// <returns>One row per file.</returns>
+        public static IEnumerable<object[]> HeaderFixtureNames()
         {
-            List<ParityFixture> fixtures = new List<ParityFixture>();
-            AddFixtures(fixtures, "dns");
-            AddFixtures(fixtures, "headers");
-            AddFixtures(fixtures, "sms");
-            return fixtures;
+            return Names("headers");
+        }
+
+        /// <summary>Lists the SMS fixture file names as theory data.</summary>
+        /// <returns>One row per file.</returns>
+        public static IEnumerable<object[]> SmsFixtureNames()
+        {
+            return Names("sms");
         }
 
         private static void AddFixtures(List<ParityFixture> fixtures, string folder)
@@ -223,6 +214,15 @@ namespace AnointedAutomation.Deliverability.Tests
             {
                 fixtures.Add(ParityFixture.Load(files[i]));
             }
+        }
+
+        private static List<ParityFixture> AllFixtures()
+        {
+            List<ParityFixture> fixtures = new List<ParityFixture>();
+            AddFixtures(fixtures, "dns");
+            AddFixtures(fixtures, "headers");
+            AddFixtures(fixtures, "sms");
+            return fixtures;
         }
 
         private static IEnumerable<object[]> Names(string folder)

@@ -12,49 +12,6 @@ namespace AnointedAutomation.DataQuality
     /// </summary>
     public static class DataQualityEngine
     {
-        /// <summary>
-        /// Normalizes every row with the per-field plan and returns new dictionaries. The input rows are never
-        /// mutated.
-        /// </summary>
-        /// <param name="rows">The rows to normalize, each keyed by field name.</param>
-        /// <param name="plan">The per-field normalization plan. Not null.</param>
-        /// <returns>A new list of normalized rows, in input order.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="rows"/> or <paramref name="plan"/> is null.</exception>
-        /// <exception cref="ArgumentException">A row at an index is null; the message names the 0-based index.</exception>
-        public static IReadOnlyList<IReadOnlyDictionary<string, string?>> Normalize(
-            IReadOnlyList<IReadOnlyDictionary<string, string?>> rows,
-            NormalizationPlan plan)
-        {
-            if (rows == null)
-            {
-                throw new ArgumentNullException(nameof(rows));
-            }
-
-            if (plan == null)
-            {
-                throw new ArgumentNullException(nameof(plan));
-            }
-
-            List<IReadOnlyDictionary<string, string?>> normalizedRows = new List<IReadOnlyDictionary<string, string?>>(rows.Count);
-            for (int rowIndex = 0; rowIndex < rows.Count; rowIndex++)
-            {
-                IReadOnlyDictionary<string, string?> row = rows[rowIndex];
-                if (row == null)
-                {
-                    throw new ArgumentException("Row " + rowIndex + " is null.", nameof(rows));
-                }
-
-                Dictionary<string, string?> normalized = new Dictionary<string, string?>(StringComparer.Ordinal);
-                foreach (KeyValuePair<string, string?> entry in row)
-                {
-                    normalized[entry.Key] = plan.Normalize(entry.Key, entry.Value);
-                }
-
-                normalizedRows.Add(new ReadOnlyDictionary<string, string?>(normalized));
-            }
-
-            return normalizedRows.AsReadOnly();
-        }
 
         /// <summary>
         /// Runs every field check on every row and returns the findings ordered by row, then check order. A field
@@ -209,6 +166,49 @@ namespace AnointedAutomation.DataQuality
                 blankKeyRows.AsReadOnly(),
                 rows.Count,
                 rowsByKey.Count);
+        }
+        /// <summary>
+        /// Normalizes every row with the per-field plan and returns new dictionaries. The input rows are never
+        /// mutated.
+        /// </summary>
+        /// <param name="rows">The rows to normalize, each keyed by field name.</param>
+        /// <param name="plan">The per-field normalization plan. Not null.</param>
+        /// <returns>A new list of normalized rows, in input order.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="rows"/> or <paramref name="plan"/> is null.</exception>
+        /// <exception cref="ArgumentException">A row at an index is null; the message names the 0-based index.</exception>
+        public static IReadOnlyList<IReadOnlyDictionary<string, string?>> Normalize(
+            IReadOnlyList<IReadOnlyDictionary<string, string?>> rows,
+            NormalizationPlan plan)
+        {
+            if (rows == null)
+            {
+                throw new ArgumentNullException(nameof(rows));
+            }
+
+            if (plan == null)
+            {
+                throw new ArgumentNullException(nameof(plan));
+            }
+
+            List<IReadOnlyDictionary<string, string?>> normalizedRows = new List<IReadOnlyDictionary<string, string?>>(rows.Count);
+            for (int rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+            {
+                IReadOnlyDictionary<string, string?> row = rows[rowIndex];
+                if (row == null)
+                {
+                    throw new ArgumentException("Row " + rowIndex + " is null.", nameof(rows));
+                }
+
+                Dictionary<string, string?> normalized = new Dictionary<string, string?>(StringComparer.Ordinal);
+                foreach (KeyValuePair<string, string?> entry in row)
+                {
+                    normalized[entry.Key] = plan.Normalize(entry.Key, entry.Value);
+                }
+
+                normalizedRows.Add(new ReadOnlyDictionary<string, string?>(normalized));
+            }
+
+            return normalizedRows.AsReadOnly();
         }
     }
 }
