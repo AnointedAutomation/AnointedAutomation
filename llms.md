@@ -83,6 +83,40 @@ TopologicalSortResult<string> sorted = TopologicalSort.Sort(graph);
 ```
 
 
+### AnointedAutomation.Pipelines 1.0.0
+
+Compose ordered processing stages with cancellation: typed sync and async stages, per-run context and one result (succeeded, stopped, failed, canceled) naming the responsible stage.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.Pipelines`
+- Key types: `Pipeline` (static `Start<T>()`), `PipelineBuilder<TIn, TCurrent>`, `Pipeline<TIn, TOut>`, `StageResult<T>`, `StageContext`, `PipelineResult<TOut>`, `PipelineOutcome`
+- Notes: `Pipeline.Start<T>().Then(id, stage).ThenAsync(id, stage).Build()` builds an immutable pipeline; `Then` takes `Func<TCurrent, StageContext, StageResult<TNext>>` and `ThenAsync` takes `Func<TCurrent, StageContext, CancellationToken, ValueTask<StageResult<TNext>>>`. `RunAsync(input, cancellationToken)` creates a new `StageContext` per run, checks the token before every stage (a canceled token returns `Canceled` naming the stage that did not start), maps `Continue` to the next value, `Stop` to `Stopped` and `Fail` to `Failed`, and returns `Succeeded` with the value when every stage completes; an empty pipeline returns the input. A stage that throws returns `Failed` with the original exception and is logged at Error with `stageId` and `runId`; `OperationCanceledException` while the token is canceled returns `Canceled` and is logged at Warning. `RunAsync` never throws for stage failure or cancellation. A null stage id or delegate throws `ArgumentNullException`; a blank or duplicate stage id and a blank stop or fail reason throw `ArgumentException`.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Pipelines (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Pipelines/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Pipelines
+```
+
+```csharp
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using AnointedAutomation.Pipelines;
+
+Pipeline<int, string> pipeline = Pipeline.Start<int>()
+    .Then("double", (value, context) => StageResult<int>.Continue(value * 2))
+    .ThenAsync("format", async (value, context, cancellationToken) =>
+    {
+        await Task.Yield();
+        context.Items["formatted"] = value.ToString();
+        return StageResult<string>.Continue(value.ToString());
+    })
+    .Build();
+
+PipelineResult<string> result = await pipeline.RunAsync(21, CancellationToken.None);
+```
+
+
 ### AnointedAutomation.AiUseGuard 1.0.0
 
 Prompt-side PII and sensitive-content redaction for .NET, plus a Markdown organization AI-use policy template. The guard masks values before a prompt reaches an LLM and records each one in an audit log that holds an HMAC of the value, never the value, so raw values never reach the log, the audit record or an exception.
