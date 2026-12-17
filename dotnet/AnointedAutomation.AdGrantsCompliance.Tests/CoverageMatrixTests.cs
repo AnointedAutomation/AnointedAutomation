@@ -282,28 +282,33 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                         continue;
                     }
 
-                    HashSet<string> values = new HashSet<string>(StringComparer.Ordinal);
-                    for (int k = 0; k < attributes.Length; k++)
-                    {
-                        InlineDataAttribute inline = (InlineDataAttribute)attributes[k];
-                        foreach (object[] row in inline.GetData(methods[j]))
-                        {
-                            for (int m = 0; m < row.Length; m++)
-                            {
-                                string? text = row[m] as string;
-                                if (text != null)
-                                {
-                                    values.Add(text);
-                                }
-                            }
-                        }
-                    }
-
-                    scenarios[methods[j].Name] = values;
+                    scenarios[methods[j].Name] = ScenarioValues(methods[j], attributes);
                 }
             }
 
             return scenarios;
+        }
+
+        private static HashSet<string> ScenarioValues(MethodInfo method, object[] attributes)
+        {
+            HashSet<string> values = new HashSet<string>(StringComparer.Ordinal);
+            for (int k = 0; k < attributes.Length; k++)
+            {
+                InlineDataAttribute inline = (InlineDataAttribute)attributes[k];
+                foreach (object[] row in inline.GetData(method))
+                {
+                    for (int m = 0; m < row.Length; m++)
+                    {
+                        string? text = row[m] as string;
+                        if (text != null)
+                        {
+                            values.Add(text);
+                        }
+                    }
+                }
+            }
+
+            return values;
         }
 
         /// <summary>The folder of one fixture account in the test output.</summary>
