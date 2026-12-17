@@ -180,10 +180,8 @@ namespace AnointedAutomation.Algorithms.QrCode
                     {
                         continue;
                     }
-                    bool dark =
-                        (dx >= 0 && dx <= 6 && (dy == 0 || dy == 6)) ||
-                        (dy >= 0 && dy <= 6 && (dx == 0 || dx == 6)) ||
-                        (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4);
+                    int ring = Math.Max(Math.Abs(dx - 3), Math.Abs(dy - 3));
+                    bool dark = ring <= 1 || ring == 3; // Centre and outer border, excluding the separator.
                     m.SetFunction(x, y, dark);
                 }
             }
@@ -259,12 +257,9 @@ namespace AnointedAutomation.Algorithms.QrCode
             int bitIndex = 0;
             int totalBits = codewords.Length * 8;
             bool upward = true;
-            for (int right = size - 1; right >= 1; right -= 2)
+            for (int column = size - 1; column >= 1; column -= 2)
             {
-                if (right == 6)
-                {
-                    right = 5; // skip the vertical timing column
-                }
+                int right = DataPairRightColumn(column);
                 for (int vert = 0; vert < size; vert++)
                 {
                     int y = upward ? size - 1 - vert : vert;
@@ -275,19 +270,26 @@ namespace AnointedAutomation.Algorithms.QrCode
                         {
                             continue;
                         }
-                        bool dark = false;
-                        if (bitIndex < totalBits)
-                        {
-                            int b = codewords[bitIndex >> 3];
-                            int bit = 7 - (bitIndex & 7);
-                            dark = ((b >> bit) & 1) == 1;
-                            bitIndex++;
-                        }
+                        bool dark = bitIndex < totalBits && ReadBit(codewords, bitIndex);
+                        bitIndex++;
                         m.Set(x, y, dark);
                     }
                 }
                 upward = !upward;
             }
+        }
+
+        private static int DataPairRightColumn(int column)
+        {
+            // Shift the remaining pairs left to skip the vertical timing column.
+            return column <= 6 ? column - 1 : column;
+        }
+
+        private static bool ReadBit(byte[] codewords, int bitIndex)
+        {
+            int value = codewords[bitIndex >> 3];
+            int bit = 7 - (bitIndex & 7);
+            return ((value >> bit) & 1) == 1;
         }
 
         // ---- Stage 5: masking ----
