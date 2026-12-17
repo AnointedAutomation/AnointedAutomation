@@ -2,7 +2,7 @@
 # Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-12-14 Jesus is King ✝️
 # Release-list guard. Fails, with one line per gap, when a publishable package is missing from a list that must name it:
 #   .NET (every packable csproj under dotnet/; IsPackable=false projects, tests, template content and examples are skipped):
-#     nuget-publish.yml, version-increment.yml, dotnet/publish-packages.sh (by csproj path),
+#     dotnet/packages.txt (by csproj path; nuget-publish.yml, version-increment.yml and publish-packages.sh read it),
 #     dotnet/PUBLISHING.md, README.md, llms.txt, llms.md, llms.json, PROJECT_STRUCTURE_LIBRARIES.md (by package id)
 #   npm (every non-private js/*/package.json): README.md, llms.txt, llms.md, llms.json (by package name); and
 #     npm-publish.yml must still discover packages through the js/*/package.json glob
@@ -13,9 +13,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 
 dotnet_path_lists=(
-  .github/workflows/nuget-publish.yml
-  .github/workflows/version-increment.yml
-  dotnet/publish-packages.sh
+  dotnet/packages.txt
 )
 # A name list entry is "file|regex that must precede the package name on the same line" so a passing mention
 # in prose never counts as being listed.
@@ -71,7 +69,7 @@ while IFS= read -r csproj; do
   rel="${csproj#dotnet/}"
   checked=$((checked + 1))
   for list in "${dotnet_path_lists[@]}"; do
-    if ! grep -qP "^\\s*\\Q[\"$rel\"]\\E=" "$list"; then
+    if ! grep -qxF "$rel" "$list"; then
       gaps+=("$id is missing from $list (expected an entry for $rel)")
     fi
   done

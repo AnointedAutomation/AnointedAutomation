@@ -61,54 +61,21 @@ jobs:
           # Fetch master branch for comparison
           git fetch origin master:master
 
-          # Define all project files and their directories to check
-          declare -A PROJECTS=(
-            ["AnointedAutomation.Algorithms/AnointedAutomation.Algorithms.csproj"]="AnointedAutomation.Algorithms"
-            ["AnointedAutomation.Algorithms.Cli/AnointedAutomation.Algorithms.Cli.csproj"]="AnointedAutomation.Algorithms.Cli"
-            ["AnointedAutomation.Search/AnointedAutomation.Search.csproj"]="AnointedAutomation.Search"
-            ["AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"]="AnointedAutomation.SEO"
-            ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="AnointedAutomation.SEO.AspNetCore"
-            ["AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"]="AnointedAutomation.SEO.Cli"
-            ["AnointedAutomation.GrantKit/AnointedAutomation.GrantKit.csproj"]="AnointedAutomation.GrantKit"
-            ["AnointedAutomation.AdGrantsCompliance/AnointedAutomation.AdGrantsCompliance.csproj"]="AnointedAutomation.AdGrantsCompliance"
-            ["AnointedAutomation.AdGrantsCompliance.Cli/AnointedAutomation.AdGrantsCompliance.Cli.csproj"]="AnointedAutomation.AdGrantsCompliance.Cli"
-            ["AnointedAutomation.A11yAudit/AnointedAutomation.A11yAudit.csproj"]="AnointedAutomation.A11yAudit"
-            ["AnointedAutomation.A11yAudit.Cli/AnointedAutomation.A11yAudit.Cli.csproj"]="AnointedAutomation.A11yAudit.Cli"
-            ["AnointedAutomation.DonationReceipts/AnointedAutomation.DonationReceipts.csproj"]="AnointedAutomation.DonationReceipts"
-            ["AnointedAutomation.Deliverability/AnointedAutomation.Deliverability.csproj"]="AnointedAutomation.Deliverability"
-            ["AnointedAutomation.Deliverability.Cli/AnointedAutomation.Deliverability.Cli.csproj"]="AnointedAutomation.Deliverability.Cli"
-            ["AnointedAutomation.Imaging/AnointedAutomation.Imaging.csproj"]="AnointedAutomation.Imaging"
-            ["AnointedAutomation.Enums/AnointedAutomation.Enums.csproj"]="AnointedAutomation.Enums"
-            ["AnointedAutomation.Logging/AnointedAutomation.Logging.csproj"]="AnointedAutomation.Logging"
-            ["AnointedAutomation.Memory/AnointedAutomation.Memory.csproj"]="AnointedAutomation.Memory"
-            ["AnointedAutomation.Compliance/AnointedAutomation.Compliance.csproj"]="AnointedAutomation.Compliance"
-            ["AnointedAutomation.Voice/AnointedAutomation.Voice.csproj"]="AnointedAutomation.Voice"
-            ["AnointedAutomation.APIMiddlewares/AnointedAutomation.APIMiddlewares.csproj"]="AnointedAutomation.APIMiddlewares"
-            ["AnointedAutomation.Repository.Mongo/AnointedAutomation.Repository.Mongo.csproj"]="AnointedAutomation.Repository.Mongo"
-            ["AnointedAutomation.Repository.MySql/AnointedAutomation.Repository.MySql.csproj"]="AnointedAutomation.Repository.MySql"
-            ["AnointedAutomation.Objects/AnointedAutomation.Objects.csproj"]="AnointedAutomation.Objects"
-            ["AnointedAutomation.Objects.API/AnointedAutomation.Objects.API.csproj"]="AnointedAutomation.Objects.API"
-            ["AnointedAutomation.Concepts/AnointedAutomation.Concepts.csproj"]="AnointedAutomation.Concepts"
-            ["AnointedAutomation.AiUseGuard/AnointedAutomation.AiUseGuard.csproj"]="AnointedAutomation.AiUseGuard"
-            ["AnointedAutomation.Concepts.Anthropic/AnointedAutomation.Concepts.Anthropic.csproj"]="AnointedAutomation.Concepts.Anthropic"
-            ["AnointedAutomation.Concepts.Gemini/AnointedAutomation.Concepts.Gemini.csproj"]="AnointedAutomation.Concepts.Gemini"
-            ["AnointedAutomation.Concepts.OpenAI/AnointedAutomation.Concepts.OpenAI.csproj"]="AnointedAutomation.Concepts.OpenAI"
-            ["AnointedAutomation.Mathematics/AnointedAutomation.Mathematics.csproj"]="AnointedAutomation.Mathematics"
-            ["AnointedAutomation.GraphTheory/AnointedAutomation.GraphTheory.csproj"]="AnointedAutomation.GraphTheory"
-            ["AnointedAutomation.Optimization/AnointedAutomation.Optimization.csproj"]="AnointedAutomation.Optimization"
-            ["AnointedAutomation.Shopify/AnointedAutomation.Shopify.csproj"]="AnointedAutomation.Shopify"
-            ["AnointedAutomation.Serialization/AnointedAutomation.Serialization.csproj"]="AnointedAutomation.Serialization"
-            ["AnointedAutomation.SSO/AnointedAutomation.SSO.csproj"]="AnointedAutomation.SSO"
-            ["AnointedAutomation.SSO.Owin/AnointedAutomation.SSO.Owin.csproj"]="AnointedAutomation.SSO.Owin"
-            ["AnointedAutomation.SSO.UI/AnointedAutomation.SSO.UI.csproj"]="AnointedAutomation.SSO.UI"
-            ["AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj"]="AnointedAutomation.Analyzers"
-            ["templates/AnointedAutomation.Templates/AnointedAutomation.Templates.csproj"]="templates/AnointedAutomation.Templates"
-          )
+          # The package list lives in dotnet/packages.txt (one csproj path per line, publish order); never list packages here.
+          PACKAGE_ORDER=()
+          while IFS= read -r line; do
+            line="${line%%#*}"; line="$(echo "$line" | xargs)"
+            [ -n "$line" ] && PACKAGE_ORDER+=("$line")
+          done < packages.txt
+          declare -A PROJECTS=()
+          for PROJECT_PATH in "${PACKAGE_ORDER[@]}"; do
+            PROJECTS["$PROJECT_PATH"]=$(dirname "$PROJECT_PATH")
+          done
 
           VERSIONS_UPDATED=0
           UPDATED_PROJECTS=""
 
-          for PROJECT_PATH in "${!PROJECTS[@]}"; do
+          for PROJECT_PATH in "${PACKAGE_ORDER[@]}"; do
             PROJECT_DIR="${PROJECTS[$PROJECT_PATH]}"
 
             if [ ! -f "$PROJECT_PATH" ]; then
