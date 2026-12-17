@@ -27,6 +27,15 @@ namespace AnointedAutomation.Pipelines
         }
 
         /// <summary>
+        /// Builds an immutable pipeline from the stages added so far.
+        /// </summary>
+        /// <returns>The built pipeline, which can run any number of times and from several threads at once.</returns>
+        public Pipeline<TIn, TCurrent> Build()
+        {
+            return new Pipeline<TIn, TCurrent>(stages);
+        }
+
+        /// <summary>
         /// Adds a synchronous stage that takes the current value and returns a result with the next value type.
         /// </summary>
         /// <typeparam name="TNext">The type passed to the next stage.</typeparam>
@@ -89,15 +98,6 @@ namespace AnointedAutomation.Pipelines
                 };
 
             return new PipelineBuilder<TIn, TNext>(Append(stages, new StageEntry(id, run)));
-        }
-
-        /// <summary>
-        /// Builds an immutable pipeline from the stages added so far.
-        /// </summary>
-        /// <returns>The built pipeline, which can run any number of times and from several threads at once.</returns>
-        public Pipeline<TIn, TCurrent> Build()
-        {
-            return new Pipeline<TIn, TCurrent>(stages);
         }
 
         /// <summary>

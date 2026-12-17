@@ -78,6 +78,22 @@ namespace AnointedAutomation.Objects.LinkedIn
             return objectType == typeof(LinkedInLocale);
         }
 
+        /// <summary>Splits <c>"en-US"</c> / <c>"en_US"</c> into language and country; empty gives null.</summary>
+        public static LinkedInLocale? Parse(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+
+            string[] parts = value.Split('-', '_');
+            return new LinkedInLocale
+            {
+                Language = parts[0],
+                Country = parts.Length > 1 ? parts[1] : null
+            };
+        }
+
         /// <inheritdoc />
         public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
         {
@@ -115,22 +131,6 @@ namespace AnointedAutomation.Objects.LinkedIn
             writer.WritePropertyName("language");
             writer.WriteValue(locale.Language);
             writer.WriteEndObject();
-        }
-
-        /// <summary>Splits <c>"en-US"</c> / <c>"en_US"</c> into language and country; empty gives null.</summary>
-        public static LinkedInLocale? Parse(string? value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return null;
-            }
-
-            string[] parts = value.Split('-', '_');
-            return new LinkedInLocale
-            {
-                Language = parts[0],
-                Country = parts.Length > 1 ? parts[1] : null
-            };
         }
     }
 }

@@ -11,10 +11,6 @@ namespace AnointedAutomation.Notifications
     /// </summary>
     public sealed class PlaceholderFormatter : INotificationFormatter
     {
-        /// <summary>
-        /// The channel this formatter produces text for.
-        /// </summary>
-        public string Channel { get; }
 
         private readonly string template;
 
@@ -41,6 +37,10 @@ namespace AnointedAutomation.Notifications
 
             this.template = template;
         }
+        /// <summary>
+        /// The channel this formatter produces text for.
+        /// </summary>
+        public string Channel { get; }
 
         /// <summary>
         /// Formats <paramref name="message"/> for <see cref="Channel"/>.

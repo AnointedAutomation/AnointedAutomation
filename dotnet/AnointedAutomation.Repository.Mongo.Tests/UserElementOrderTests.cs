@@ -34,23 +34,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal(email + 1, emails);
         }
 
-        private static string HybridName(string member)
-        {
-            BsonClassMap cm = new BsonClassMap(typeof(UserEmail));
-            cm.AutoMap();
-            BsonMemberMap mm = cm.GetMemberMap(member);
-            new HybridElementNameConvention().Apply(mm);
-            return mm.ElementName;
-        }
-
-        [Fact]
-        public void UserEmail_ShopifyLink_WireCasing_IsCamelCase()
-        {
-            Assert.Equal("shopifyCustomerId", HybridName(nameof(UserEmail.ShopifyCustomerId)));
-            Assert.Equal("shopifyLinkedAt", HybridName(nameof(UserEmail.ShopifyLinkedAt)));
-            Assert.Equal("Address", HybridName(nameof(UserEmail.Address)));
-        }
-
         [Fact]
         public void UserEmail_ShopifyLink_BsonRoundTrip()
         {
@@ -64,6 +47,23 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             UserEmail none = BsonSerializer.Deserialize<UserEmail>(new UserEmail { Address = "b@x.com" }.ToBsonDocument());
             Assert.Null(none.ShopifyCustomerId);
             Assert.Null(none.ShopifyLinkedAt);
+        }
+
+        [Fact]
+        public void UserEmail_ShopifyLink_WireCasing_IsCamelCase()
+        {
+            Assert.Equal("shopifyCustomerId", HybridName(nameof(UserEmail.ShopifyCustomerId)));
+            Assert.Equal("shopifyLinkedAt", HybridName(nameof(UserEmail.ShopifyLinkedAt)));
+            Assert.Equal("Address", HybridName(nameof(UserEmail.Address)));
+        }
+
+        private static string HybridName(string member)
+        {
+            BsonClassMap cm = new BsonClassMap(typeof(UserEmail));
+            cm.AutoMap();
+            BsonMemberMap mm = cm.GetMemberMap(member);
+            new HybridElementNameConvention().Apply(mm);
+            return mm.ElementName;
         }
     }
 }

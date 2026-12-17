@@ -13,11 +13,6 @@ namespace AnointedAutomation.Optimization.Tests
     /// <summary>2026-10-28 logging audit: a value Utility drops is logged with the property it was meant for.</summary>
     public class DroppedValueLoggingTests
     {
-        public class Holder
-        {
-            public int Count { get; set; }
-            public string? Label { get; set; }
-        }
 
         [Fact]
         public void GetObjectFromDataRow_UnconvertibleValue_LogsWarningNamingTheProperty()
@@ -55,6 +50,11 @@ namespace AnointedAutomation.Optimization.Tests
             {
                 LogMessage.LogAdded -= handler;
             }
+        }
+        public class Holder
+        {
+            public int Count { get; set; }
+            public string? Label { get; set; }
         }
     }
 }

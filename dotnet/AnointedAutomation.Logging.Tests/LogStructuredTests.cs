@@ -16,41 +16,6 @@ namespace AnointedAutomation.Logging.Tests
     /// </summary>
     public class LogStructuredTests
     {
-        private static IReadOnlyDictionary<string, object?> Props(LogMessage log)
-        {
-            Assert.NotNull(log.StructuredProperties);
-            return log.StructuredProperties;
-        }
-
-        private sealed class OrderService
-        {
-        }
-
-        private sealed class ThrowingToString
-        {
-            public override string ToString() => throw new InvalidOperationException("bad ToString");
-        }
-
-        [Fact]
-        public void Property_WhoseToStringThrows_DoesNotBreakLogging()
-        {
-            LogMessage log = LogMessage.Warning("still logged", ("bad", new ThrowingToString()));
-
-            Assert.Contains("ToString threw InvalidOperationException", log.Properties);
-        }
-
-        [Fact]
-        public void Property_WhoseToStringThrows_IsLoggedAtWarningWithTheException()
-        {
-            using LogStoreCapture capture = LogStoreCapture.Start();
-
-            LogMessage.Warning("still logged", ("bad", new ThrowingToString()));
-
-            Assert.True(capture.Contains(MessageType.Warning, "ToString of a"));
-            LogMessage failure = capture.OfLevel(MessageType.Warning)[0];
-            Assert.Equal("System.InvalidOperationException", failure.ExceptionType);
-            Assert.Contains("bad ToString", failure.Message);
-        }
 
         [Fact]
         public void DebugAndTrace_FactoriesSetLevelAndFileCategory()
@@ -78,18 +43,135 @@ namespace AnointedAutomation.Logging.Tests
         }
 
         [Fact]
-        public void Warning_WithExceptionAndProperties_StoresAll()
+        public void For_StampsTypeCategory_AndRejectsEmptyName()
         {
-            InvalidOperationException ex = new InvalidOperationException("boom");
+            LogSource log = LogMessage.For<OrderService>();
 
-            LogMessage log = LogMessage.Warning("Refund failed", ex, ("orderId", 42L), ("store", "aaa"));
+            LogMessage message = log.Warning("late", new TimeoutException("t"), ("orderId", 5));
 
+            Assert.Equal(typeof(OrderService).FullName, message.Category);
+            Assert.Equal(MessageType.Warning, message.messageType);
+            Assert.Equal(typeof(TimeoutException).FullName, message.ExceptionType);
+            Assert.Equal(5, Props(message)["orderId"]);
+            Assert.StartsWith("LogStructuredTests.", message.LocalOperationName);
+            Assert.Equal("Custom", LogMessage.For("Custom").Debug("x").Category);
+            Assert.Throws<ArgumentException>(() => LogMessage.For(""));
+        }
+
+        [Fact]
+        public void LogAdded_HandlersRunSynchronouslyOnTheLoggingThread()
+        {
+            string marker = "sync-" + Guid.NewGuid().ToString("N");
+            int handlerThread = -1;
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (string.Equals(e.Log.Message, marker, StringComparison.Ordinal))
+                {
+                    handlerThread = Environment.CurrentManagedThreadId;
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                LogMessage.Info(marker);
+
+                Assert.Equal(Environment.CurrentManagedThreadId, handlerThread);
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+        }
+
+        [Fact]
+        public void LogMessageLoggerProvider_CreatesCategoryLoggers()
+        {
+            using LogMessageLoggerProvider provider = new LogMessageLoggerProvider(LogLevel.Debug);
+            using LogStoreCapture capture = LogStoreCapture.Start();
+
+            provider.CreateLogger("Third.Party").LogDebug("hello");
+
+            Assert.Equal("Third.Party", Assert.Single(capture.Entries).Category);
+        }
+
+        [Fact]
+        public void LogMessageLogger_IsEnabledRespectsFloorAndNone_AndScopesAddProperties()
+        {
+            LogMessageLogger logger = new LogMessageLogger("c", LogLevel.Warning);
+            Assert.False(logger.IsEnabled(LogLevel.Information));
+            Assert.True(logger.IsEnabled(LogLevel.Critical));
+            Assert.False(logger.IsEnabled(LogLevel.None));
+            Assert.False(new LogMessageLogger("c", LogLevel.None).IsEnabled(LogLevel.Critical));
+            Assert.Throws<ArgumentException>(() => new LogMessageLogger("", LogLevel.Warning));
+            Assert.Equal(MessageType.Trace, LogMessageLogger.ToMessageType(LogLevel.Trace));
+            Assert.Equal(MessageType.Informational, LogMessageLogger.ToMessageType(LogLevel.Information));
+            Assert.Throws<ArgumentOutOfRangeException>(() => LogMessageLogger.ToMessageType(LogLevel.None));
+
+            using LogStoreCapture capture = LogStoreCapture.Start();
+            using (logger.BeginScope(new Dictionary<string, object> { ["jobId"] = "j1" }))
+            using (logger.BeginScope("plain text"))
+            {
+                logger.LogError("failed");
+            }
+
+            LogMessage log = Assert.Single(capture.Entries);
+            Assert.Equal("j1", Props(log)["jobId"]);
+            Assert.Equal("plain text", Props(log)["scope"]);
+        }
+
+        [Fact]
+        public void LogMessageLogger_MapsLevelsStateEventIdAndException()
+        {
+            using LogStoreCapture capture = LogStoreCapture.Start();
+            LogMessageLogger logger = new LogMessageLogger("Sdk.Client", LogLevel.Information);
+
+            logger.LogWarning(new EventId(12), new InvalidOperationException("x"), "Retry {Attempt} for {Url}", 3, "https://a");
+            logger.LogDebug("dropped");
+
+            LogMessage log = Assert.Single(capture.Entries);
             Assert.Equal(MessageType.Warning, log.messageType);
+            Assert.Equal("Sdk.Client", log.Category);
+            Assert.Equal("Sdk.Client", log.LocalOperationName);
+            Assert.StartsWith("Retry 3 for https://a", log.Message);
             Assert.Equal(typeof(InvalidOperationException).FullName, log.ExceptionType);
-            Assert.Contains("boom", log.Message);
-            Assert.Equal(42L, Props(log)["orderId"]);
-            Assert.Equal("aaa", Props(log)["store"]);
-            Assert.Equal("{\"orderId\":42,\"store\":\"aaa\"}", log.Properties);
+            Assert.Equal(3, Props(log)["Attempt"]);
+            Assert.Equal("Retry {Attempt} for {Url}", Props(log)["template"]);
+            Assert.Equal(12, Props(log)["eventId"]);
+        }
+
+        [Fact]
+        public async Task LogStoreCapture_IsIsolatedPerAsyncFlow()
+        {
+            string markerA = "cap-a-" + Guid.NewGuid().ToString("N");
+            string markerB = "cap-b-" + Guid.NewGuid().ToString("N");
+            using Barrier barrier = new Barrier(2);
+
+            Task<IReadOnlyList<LogMessage>> a = Task.Run(() => CaptureWhileOtherLogs(markerA, barrier));
+            Task<IReadOnlyList<LogMessage>> b = Task.Run(() => CaptureWhileOtherLogs(markerB, barrier));
+
+            IReadOnlyList<LogMessage> entriesA = await a;
+            IReadOnlyList<LogMessage> entriesB = await b;
+            Assert.Single(entriesA);
+            Assert.Equal(markerA, entriesA[0].Message);
+            Assert.Single(entriesB);
+            Assert.Equal(markerB, entriesB[0].Message);
+        }
+
+        [Fact]
+        public void LogStoreCapture_NestsAndStopsOnDispose()
+        {
+            using LogStoreCapture outer = LogStoreCapture.Start();
+            LogStoreCapture inner = LogStoreCapture.Start();
+            LogMessage.Error("both");
+            inner.Dispose();
+            LogMessage.Error("outer only");
+
+            Assert.Single(inner.Entries);
+            Assert.Equal(2, outer.Entries.Count);
+            Assert.True(outer.Contains(MessageType.Error, "outer only"));
+            Assert.False(inner.Contains(MessageType.Error, "outer only"));
+            Assert.Equal(2, outer.OfLevel(MessageType.Error).Count);
+            Assert.Empty(outer.OfLevel(MessageType.Warning));
         }
 
         [Fact]
@@ -103,18 +185,24 @@ namespace AnointedAutomation.Logging.Tests
         }
 
         [Fact]
-        public void Scope_MergesOuterFirstAndCallSiteWins()
+        public void Property_WhoseToStringThrows_DoesNotBreakLogging()
         {
-            using (LogMessage.Scope(("orderId", 1), ("store", "outer")))
-            using (LogMessage.Scope(("store", "inner")))
-            {
-                LogMessage log = LogMessage.Info("scoped", ("orderId", 2));
+            LogMessage log = LogMessage.Warning("still logged", ("bad", new ThrowingToString()));
 
-                Assert.Equal(2, Props(log)["orderId"]);
-                Assert.Equal("inner", Props(log)["store"]);
-            }
+            Assert.Contains("ToString threw InvalidOperationException", log.Properties);
+        }
 
-            Assert.Null(LogMessage.Info("after").StructuredProperties);
+        [Fact]
+        public void Property_WhoseToStringThrows_IsLoggedAtWarningWithTheException()
+        {
+            using LogStoreCapture capture = LogStoreCapture.Start();
+
+            LogMessage.Warning("still logged", ("bad", new ThrowingToString()));
+
+            Assert.True(capture.Contains(MessageType.Warning, "ToString of a"));
+            LogMessage failure = capture.OfLevel(MessageType.Warning)[0];
+            Assert.Equal("System.InvalidOperationException", failure.ExceptionType);
+            Assert.Contains("bad ToString", failure.Message);
         }
 
         [Fact]
@@ -148,37 +236,33 @@ namespace AnointedAutomation.Logging.Tests
         }
 
         [Fact]
-        public void For_StampsTypeCategory_AndRejectsEmptyName()
+        public void Scope_MergesOuterFirstAndCallSiteWins()
         {
-            LogSource log = LogMessage.For<OrderService>();
+            using (LogMessage.Scope(("orderId", 1), ("store", "outer")))
+            using (LogMessage.Scope(("store", "inner")))
+            {
+                LogMessage log = LogMessage.Info("scoped", ("orderId", 2));
 
-            LogMessage message = log.Warning("late", new TimeoutException("t"), ("orderId", 5));
+                Assert.Equal(2, Props(log)["orderId"]);
+                Assert.Equal("inner", Props(log)["store"]);
+            }
 
-            Assert.Equal(typeof(OrderService).FullName, message.Category);
-            Assert.Equal(MessageType.Warning, message.messageType);
-            Assert.Equal(typeof(TimeoutException).FullName, message.ExceptionType);
-            Assert.Equal(5, Props(message)["orderId"]);
-            Assert.StartsWith("LogStructuredTests.", message.LocalOperationName);
-            Assert.Equal("Custom", LogMessage.For("Custom").Debug("x").Category);
-            Assert.Throws<ArgumentException>(() => LogMessage.For(""));
+            Assert.Null(LogMessage.Info("after").StructuredProperties);
         }
 
         [Fact]
-        public async Task LogStoreCapture_IsIsolatedPerAsyncFlow()
+        public void Warning_WithExceptionAndProperties_StoresAll()
         {
-            string markerA = "cap-a-" + Guid.NewGuid().ToString("N");
-            string markerB = "cap-b-" + Guid.NewGuid().ToString("N");
-            using Barrier barrier = new Barrier(2);
+            InvalidOperationException ex = new InvalidOperationException("boom");
 
-            Task<IReadOnlyList<LogMessage>> a = Task.Run(() => CaptureWhileOtherLogs(markerA, barrier));
-            Task<IReadOnlyList<LogMessage>> b = Task.Run(() => CaptureWhileOtherLogs(markerB, barrier));
+            LogMessage log = LogMessage.Warning("Refund failed", ex, ("orderId", 42L), ("store", "aaa"));
 
-            IReadOnlyList<LogMessage> entriesA = await a;
-            IReadOnlyList<LogMessage> entriesB = await b;
-            Assert.Single(entriesA);
-            Assert.Equal(markerA, entriesA[0].Message);
-            Assert.Single(entriesB);
-            Assert.Equal(markerB, entriesB[0].Message);
+            Assert.Equal(MessageType.Warning, log.messageType);
+            Assert.Equal(typeof(InvalidOperationException).FullName, log.ExceptionType);
+            Assert.Contains("boom", log.Message);
+            Assert.Equal(42L, Props(log)["orderId"]);
+            Assert.Equal("aaa", Props(log)["store"]);
+            Assert.Equal("{\"orderId\":42,\"store\":\"aaa\"}", log.Properties);
         }
 
         private static IReadOnlyList<LogMessage> CaptureWhileOtherLogs(string marker, Barrier barrier)
@@ -189,103 +273,19 @@ namespace AnointedAutomation.Logging.Tests
             barrier.SignalAndWait();
             return capture.Entries;
         }
-
-        [Fact]
-        public void LogStoreCapture_NestsAndStopsOnDispose()
+        private static IReadOnlyDictionary<string, object?> Props(LogMessage log)
         {
-            using LogStoreCapture outer = LogStoreCapture.Start();
-            LogStoreCapture inner = LogStoreCapture.Start();
-            LogMessage.Error("both");
-            inner.Dispose();
-            LogMessage.Error("outer only");
-
-            Assert.Single(inner.Entries);
-            Assert.Equal(2, outer.Entries.Count);
-            Assert.True(outer.Contains(MessageType.Error, "outer only"));
-            Assert.False(inner.Contains(MessageType.Error, "outer only"));
-            Assert.Equal(2, outer.OfLevel(MessageType.Error).Count);
-            Assert.Empty(outer.OfLevel(MessageType.Warning));
+            Assert.NotNull(log.StructuredProperties);
+            return log.StructuredProperties;
         }
 
-        [Fact]
-        public void LogAdded_HandlersRunSynchronouslyOnTheLoggingThread()
+        private sealed class OrderService
         {
-            string marker = "sync-" + Guid.NewGuid().ToString("N");
-            int handlerThread = -1;
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (string.Equals(e.Log.Message, marker, StringComparison.Ordinal))
-                {
-                    handlerThread = Environment.CurrentManagedThreadId;
-                }
-            };
-            LogMessage.LogAdded += handler;
-            try
-            {
-                LogMessage.Info(marker);
-
-                Assert.Equal(Environment.CurrentManagedThreadId, handlerThread);
-            }
-            finally
-            {
-                LogMessage.LogAdded -= handler;
-            }
         }
 
-        [Fact]
-        public void LogMessageLogger_MapsLevelsStateEventIdAndException()
+        private sealed class ThrowingToString
         {
-            using LogStoreCapture capture = LogStoreCapture.Start();
-            LogMessageLogger logger = new LogMessageLogger("Sdk.Client", LogLevel.Information);
-
-            logger.LogWarning(new EventId(12), new InvalidOperationException("x"), "Retry {Attempt} for {Url}", 3, "https://a");
-            logger.LogDebug("dropped");
-
-            LogMessage log = Assert.Single(capture.Entries);
-            Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Equal("Sdk.Client", log.Category);
-            Assert.Equal("Sdk.Client", log.LocalOperationName);
-            Assert.StartsWith("Retry 3 for https://a", log.Message);
-            Assert.Equal(typeof(InvalidOperationException).FullName, log.ExceptionType);
-            Assert.Equal(3, Props(log)["Attempt"]);
-            Assert.Equal("Retry {Attempt} for {Url}", Props(log)["template"]);
-            Assert.Equal(12, Props(log)["eventId"]);
-        }
-
-        [Fact]
-        public void LogMessageLogger_IsEnabledRespectsFloorAndNone_AndScopesAddProperties()
-        {
-            LogMessageLogger logger = new LogMessageLogger("c", LogLevel.Warning);
-            Assert.False(logger.IsEnabled(LogLevel.Information));
-            Assert.True(logger.IsEnabled(LogLevel.Critical));
-            Assert.False(logger.IsEnabled(LogLevel.None));
-            Assert.False(new LogMessageLogger("c", LogLevel.None).IsEnabled(LogLevel.Critical));
-            Assert.Throws<ArgumentException>(() => new LogMessageLogger("", LogLevel.Warning));
-            Assert.Equal(MessageType.Trace, LogMessageLogger.ToMessageType(LogLevel.Trace));
-            Assert.Equal(MessageType.Informational, LogMessageLogger.ToMessageType(LogLevel.Information));
-            Assert.Throws<ArgumentOutOfRangeException>(() => LogMessageLogger.ToMessageType(LogLevel.None));
-
-            using LogStoreCapture capture = LogStoreCapture.Start();
-            using (logger.BeginScope(new Dictionary<string, object> { ["jobId"] = "j1" }))
-            using (logger.BeginScope("plain text"))
-            {
-                logger.LogError("failed");
-            }
-
-            LogMessage log = Assert.Single(capture.Entries);
-            Assert.Equal("j1", Props(log)["jobId"]);
-            Assert.Equal("plain text", Props(log)["scope"]);
-        }
-
-        [Fact]
-        public void LogMessageLoggerProvider_CreatesCategoryLoggers()
-        {
-            using LogMessageLoggerProvider provider = new LogMessageLoggerProvider(LogLevel.Debug);
-            using LogStoreCapture capture = LogStoreCapture.Start();
-
-            provider.CreateLogger("Third.Party").LogDebug("hello");
-
-            Assert.Equal("Third.Party", Assert.Single(capture.Entries).Category);
+            public override string ToString() => throw new InvalidOperationException("bad ToString");
         }
     }
 }

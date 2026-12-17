@@ -13,41 +13,19 @@ namespace AnointedAutomation.Objects.Tests
 {
     public class UserConstructorTests
     {
-        private static ConstructorInfo FullConstructor()
-        {
-            ConstructorInfo[] ctors = typeof(User).GetConstructors();
-            return ctors.OrderByDescending(c => c.GetParameters().Length).First();
-        }
-
-        private static List<PropertyInfo> SettableProperties()
-        {
-            return typeof(User).GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                .Where(p => p.CanWrite && p.SetMethod != null && p.SetMethod.IsPublic)
-                .ToList();
-        }
 
         [Fact]
-        public void FullConstructor_CoversEverySettableProperty_InDeclarationOrder()
+        public void FullConstructor_AppliesNoDefaults()
         {
-            ParameterInfo[] parameters = FullConstructor().GetParameters();
-            List<PropertyInfo> props = SettableProperties();
+            User user = new User(default, null, null, default, null, null, false, null, null, null, false, default,
+                null, null, null, null, null, default, null, default, null, null, default, null, default);
 
-            Assert.Equal(props.Count, parameters.Length);
-            for (int i = 0; i < props.Count; i++)
-            {
-                Assert.True(props[i].Name.Equals(parameters[i].Name, StringComparison.OrdinalIgnoreCase),
-                    "Position " + i + ": property " + props[i].Name + " vs parameter " + parameters[i].Name);
-                Assert.Equal(props[i].PropertyType, parameters[i].ParameterType);
-            }
-        }
-
-        private static object? SampleValue(Type type, int seed)
-        {
-            if (type == typeof(string)) return "v" + seed;
-            if (type == typeof(bool)) return true;
-            if (type == typeof(DateTime)) return new DateTime(2000 + seed, 1, 2, 3, 4, 5, DateTimeKind.Utc);
-            if (type == typeof(TimeSpan)) return TimeSpan.FromMinutes(seed + 1);
-            return Activator.CreateInstance(type);
+            Assert.Equal(default(DateTime), user.banned);
+            Assert.Equal(default(DateTime), user.createdDate);
+            Assert.Equal(default(DateTime), user.lastActiveDate);
+            Assert.Null(user.IPAddresses);
+            Assert.Null(user.Profile);
+            Assert.Null(user.Password);
         }
 
         [Fact]
@@ -76,17 +54,29 @@ namespace AnointedAutomation.Objects.Tests
         }
 
         [Fact]
-        public void FullConstructor_AppliesNoDefaults()
+        public void FullConstructor_AssignsPendingFriendRequests_AfterFriends()
         {
-            User user = new User(default, null, null, default, null, null, false, null, null, null, false, default,
-                null, null, null, null, null, default, null, default, null, null, default, null, default);
+            List<string> pending = new List<string> { "ABC123", "DEF456" };
+            User user = new User(default, null, null, default, null, null, false, null, null, pending, null, false,
+                default, null, null, null, null, null, default, null, default, null, null, default, null, default);
 
-            Assert.Equal(default(DateTime), user.banned);
-            Assert.Equal(default(DateTime), user.createdDate);
-            Assert.Equal(default(DateTime), user.lastActiveDate);
-            Assert.Null(user.IPAddresses);
-            Assert.Null(user.Profile);
-            Assert.Null(user.Password);
+            Assert.Same(pending, user.PendingFriendRequests);
+            Assert.Null(user.Friends);
+        }
+
+        [Fact]
+        public void FullConstructor_CoversEverySettableProperty_InDeclarationOrder()
+        {
+            ParameterInfo[] parameters = FullConstructor().GetParameters();
+            List<PropertyInfo> props = SettableProperties();
+
+            Assert.Equal(props.Count, parameters.Length);
+            for (int i = 0; i < props.Count; i++)
+            {
+                Assert.True(props[i].Name.Equals(parameters[i].Name, StringComparison.OrdinalIgnoreCase),
+                    "Position " + i + ": property " + props[i].Name + " vs parameter " + parameters[i].Name);
+                Assert.Equal(props[i].PropertyType, parameters[i].ParameterType);
+            }
         }
 
         [Fact]
@@ -120,14 +110,16 @@ namespace AnointedAutomation.Objects.Tests
         }
 
         [Fact]
-        public void FullConstructor_AssignsPendingFriendRequests_AfterFriends()
+        public void PendingFriendRequests_IsStoredAfterFriends_InBsonDocument()
         {
-            List<string> pending = new List<string> { "ABC123", "DEF456" };
-            User user = new User(default, null, null, default, null, null, false, null, null, pending, null, false,
-                default, null, null, null, null, null, default, null, default, null, null, default, null, default);
+            User user = new User { Friends = new List<string>(), PendingFriendRequests = new List<string> { "X" } };
 
-            Assert.Same(pending, user.PendingFriendRequests);
-            Assert.Null(user.Friends);
+            List<string> names = user.ToBsonDocument().Names.ToList();
+            int friends = names.FindIndex(n => n.Equals("Friends", StringComparison.Ordinal));
+            int pending = names.FindIndex(n => n.Equals("PendingFriendRequests", StringComparison.Ordinal));
+
+            Assert.True(friends >= 0, string.Join(",", names));
+            Assert.Equal(friends + 1, pending);
         }
 
         [Fact]
@@ -140,19 +132,6 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Same(friends, user.Friends);
             Assert.NotNull(user.PendingFriendRequests);
             Assert.Empty(user.PendingFriendRequests);
-        }
-
-        [Fact]
-        public void PendingFriendRequests_IsStoredAfterFriends_InBsonDocument()
-        {
-            User user = new User { Friends = new List<string>(), PendingFriendRequests = new List<string> { "X" } };
-
-            List<string> names = user.ToBsonDocument().Names.ToList();
-            int friends = names.FindIndex(n => n.Equals("Friends", StringComparison.Ordinal));
-            int pending = names.FindIndex(n => n.Equals("PendingFriendRequests", StringComparison.Ordinal));
-
-            Assert.True(friends >= 0, string.Join(",", names));
-            Assert.Equal(friends + 1, pending);
         }
 
         [Fact]
@@ -169,6 +148,27 @@ namespace AnointedAutomation.Objects.Tests
 
             Assert.True(email >= 0, string.Join(",", names));
             Assert.Equal(email + 1, emails);
+        }
+        private static ConstructorInfo FullConstructor()
+        {
+            ConstructorInfo[] ctors = typeof(User).GetConstructors();
+            return ctors.OrderByDescending(c => c.GetParameters().Length).First();
+        }
+
+        private static object? SampleValue(Type type, int seed)
+        {
+            if (type == typeof(string)) return "v" + seed;
+            if (type == typeof(bool)) return true;
+            if (type == typeof(DateTime)) return new DateTime(2000 + seed, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+            if (type == typeof(TimeSpan)) return TimeSpan.FromMinutes(seed + 1);
+            return Activator.CreateInstance(type);
+        }
+
+        private static List<PropertyInfo> SettableProperties()
+        {
+            return typeof(User).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Where(p => p.CanWrite && p.SetMethod != null && p.SetMethod.IsPublic)
+                .ToList();
         }
     }
 }

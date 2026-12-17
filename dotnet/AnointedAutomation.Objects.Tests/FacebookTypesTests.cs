@@ -12,9 +12,29 @@ namespace AnointedAutomation.Objects.Tests
 {
     public class FacebookTypesTests
     {
-        private const string MeJson = @"{""id"":""10221234567890"",""name"":""Jane Q Doe"",""first_name"":""Jane"",""last_name"":""Doe"",""email"":""jane@example.com"",""token_for_business"":""AbXyBizToken123"",""timezone"":-4.5,""verified"":true,""age_range"":{""min"":21},""picture"":{""data"":{""height"":200,""width"":200,""is_silhouette"":false,""url"":""https://platform-lookaside.fbsbx.com/x.jpg""}}}";
 
         private const string DebugJson = @"{""app_id"":""138483919580948"",""type"":""USER"",""application"":""Anointed"",""data_access_expires_at"":1700000000,""expires_at"":1690000000,""is_valid"":true,""issued_at"":1680000000,""scopes"":[""email"",""public_profile""],""granular_scopes"":[{""scope"":""pages_show_list"",""target_ids"":[""123"",""456""]}],""user_id"":""10221234567890""}";
+        private const string MeJson = @"{""id"":""10221234567890"",""name"":""Jane Q Doe"",""first_name"":""Jane"",""last_name"":""Doe"",""email"":""jane@example.com"",""token_for_business"":""AbXyBizToken123"",""timezone"":-4.5,""verified"":true,""age_range"":{""min"":21},""picture"":{""data"":{""height"":200,""width"":200,""is_silhouette"":false,""url"":""https://platform-lookaside.fbsbx.com/x.jpg""}}}";
+
+        [Fact]
+        public void FacebookDebugTokenData_DeserializesAllFields()
+        {
+            FacebookDebugTokenData? d = JsonConvert.DeserializeObject<FacebookDebugTokenData>(DebugJson);
+            Assert.NotNull(d);
+            Assert.Equal("138483919580948", d.AppId);
+            Assert.Equal("USER", d.Type);
+            Assert.Equal("Anointed", d.Application);
+            Assert.Equal(1690000000L, d.ExpiresAt);
+            Assert.Equal(1700000000L, d.DataAccessExpiresAt);
+            Assert.Equal(1680000000L, d.IssuedAt);
+            Assert.True(d.IsValid);
+            Assert.Equal(new[] { "email", "public_profile" }, d.Scopes);
+            Assert.Equal("10221234567890", d.UserId);
+            Assert.NotNull(d.GranularScopes);
+            Assert.Single(d.GranularScopes);
+            Assert.Equal("pages_show_list", d.GranularScopes[0].Scope);
+            Assert.Equal(new[] { "123", "456" }, d.GranularScopes[0].TargetIds);
+        }
 
         [Fact]
         public void FacebookUser_DeserializesGraphMe()
@@ -49,26 +69,6 @@ namespace AnointedAutomation.Objects.Tests
             JToken? silhouette = o.SelectToken("picture.data.is_silhouette");
             Assert.NotNull(silhouette);
             Assert.False((bool)silhouette);
-        }
-
-        [Fact]
-        public void FacebookDebugTokenData_DeserializesAllFields()
-        {
-            FacebookDebugTokenData? d = JsonConvert.DeserializeObject<FacebookDebugTokenData>(DebugJson);
-            Assert.NotNull(d);
-            Assert.Equal("138483919580948", d.AppId);
-            Assert.Equal("USER", d.Type);
-            Assert.Equal("Anointed", d.Application);
-            Assert.Equal(1690000000L, d.ExpiresAt);
-            Assert.Equal(1700000000L, d.DataAccessExpiresAt);
-            Assert.Equal(1680000000L, d.IssuedAt);
-            Assert.True(d.IsValid);
-            Assert.Equal(new[] { "email", "public_profile" }, d.Scopes);
-            Assert.Equal("10221234567890", d.UserId);
-            Assert.NotNull(d.GranularScopes);
-            Assert.Single(d.GranularScopes);
-            Assert.Equal("pages_show_list", d.GranularScopes[0].Scope);
-            Assert.Equal(new[] { "123", "456" }, d.GranularScopes[0].TargetIds);
         }
     }
 }

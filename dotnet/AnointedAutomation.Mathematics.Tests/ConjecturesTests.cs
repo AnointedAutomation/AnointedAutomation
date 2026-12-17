@@ -14,23 +14,6 @@ namespace AnointedAutomation.Mathematics.Tests
     /// </summary>
     public class ConjecturesTests
     {
-        [Fact]
-        public void EveryConjecture_IsNotNull()
-        {
-            Assert.NotNull(Conjectures.Collatz);
-            Assert.NotNull(Conjectures.Goldbach);
-            Assert.NotNull(Conjectures.RiemannHypothesis);
-        }
-
-        [Fact]
-        public void EveryConjecture_HasStatusConjectureAndZeroWeight()
-        {
-            foreach (FoundationalClaim conjecture in Conjectures.All)
-            {
-                Assert.Equal(EpistemicStatus.Conjecture, conjecture.Status);
-                Assert.Equal(0.0, conjecture.SurvivedFalsificationWeight);
-            }
-        }
 
         [Fact]
         public void All_ContainsExactlyThreeConjectures()
@@ -60,6 +43,23 @@ namespace AnointedAutomation.Mathematics.Tests
 
             Assert.Equal(Verdict.Undetermined, examination.Verdict);
             Assert.Equal(TruthValue.Unknown, examination.Standing);
+        }
+
+        [Fact]
+        public void EveryConjecture_HasStatusConjectureAndZeroWeight()
+        {
+            foreach (FoundationalClaim conjecture in Conjectures.All)
+            {
+                Assert.Equal(EpistemicStatus.Conjecture, conjecture.Status);
+                Assert.Equal(0.0, conjecture.SurvivedFalsificationWeight);
+            }
+        }
+        [Fact]
+        public void EveryConjecture_IsNotNull()
+        {
+            Assert.NotNull(Conjectures.Collatz);
+            Assert.NotNull(Conjectures.Goldbach);
+            Assert.NotNull(Conjectures.RiemannHypothesis);
         }
     }
 }

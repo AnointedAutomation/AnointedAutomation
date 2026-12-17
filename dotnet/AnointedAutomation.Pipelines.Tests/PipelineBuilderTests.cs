@@ -13,46 +13,6 @@ namespace AnointedAutomation.Pipelines.Tests
     /// </summary>
     public class PipelineBuilderTests
     {
-        /// <summary>
-        /// Proves adding a stage whose id is already used throws ArgumentException and leaves the original builder
-        /// unchanged.
-        /// </summary>
-        [Fact]
-        public void Then_DuplicateStageId_Throws()
-        {
-            PipelineBuilder<string, string> builder = Pipeline.Start<string>()
-                .Then("s1", (value, context) => StageResult<string>.Continue(value));
-
-            ArgumentException exception = Assert.Throws<ArgumentException>(
-                () => builder.Then("s1", (value, context) => StageResult<string>.Continue(value)));
-
-            Assert.Contains("s1", exception.Message, StringComparison.Ordinal);
-            Assert.Single(builder.Build().StageIds);
-        }
-
-        /// <summary>
-        /// Proves a white-space stage id throws ArgumentException naming the stage id parameter.
-        /// </summary>
-        [Fact]
-        public void Then_BlankStageId_Throws()
-        {
-            ArgumentException exception = Assert.Throws<ArgumentException>(
-                () => Pipeline.Start<string>().Then(" ", (value, context) => StageResult<string>.Continue(value)));
-
-            Assert.Equal("stageId", exception.ParamName);
-        }
-
-        /// <summary>
-        /// Proves a null stage delegate throws ArgumentNullException naming the stage parameter.
-        /// </summary>
-        [Fact]
-        public void Then_NullDelegate_Throws()
-        {
-            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
-                () => Pipeline.Start<string>().Then("s1", (Func<string, StageContext, StageResult<string>>)null!));
-
-            Assert.Equal("stage", exception.ParamName);
-        }
 
         /// <summary>
         /// Proves an asynchronous stage with an already used stage id throws ArgumentException naming the stage id
@@ -88,6 +48,46 @@ namespace AnointedAutomation.Pipelines.Tests
 
             Assert.Equal("stage", delegateException.ParamName);
             Assert.Equal("stageId", idException.ParamName);
+        }
+
+        /// <summary>
+        /// Proves a white-space stage id throws ArgumentException naming the stage id parameter.
+        /// </summary>
+        [Fact]
+        public void Then_BlankStageId_Throws()
+        {
+            ArgumentException exception = Assert.Throws<ArgumentException>(
+                () => Pipeline.Start<string>().Then(" ", (value, context) => StageResult<string>.Continue(value)));
+
+            Assert.Equal("stageId", exception.ParamName);
+        }
+        /// <summary>
+        /// Proves adding a stage whose id is already used throws ArgumentException and leaves the original builder
+        /// unchanged.
+        /// </summary>
+        [Fact]
+        public void Then_DuplicateStageId_Throws()
+        {
+            PipelineBuilder<string, string> builder = Pipeline.Start<string>()
+                .Then("s1", (value, context) => StageResult<string>.Continue(value));
+
+            ArgumentException exception = Assert.Throws<ArgumentException>(
+                () => builder.Then("s1", (value, context) => StageResult<string>.Continue(value)));
+
+            Assert.Contains("s1", exception.Message, StringComparison.Ordinal);
+            Assert.Single(builder.Build().StageIds);
+        }
+
+        /// <summary>
+        /// Proves a null stage delegate throws ArgumentNullException naming the stage parameter.
+        /// </summary>
+        [Fact]
+        public void Then_NullDelegate_Throws()
+        {
+            ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
+                () => Pipeline.Start<string>().Then("s1", (Func<string, StageContext, StageResult<string>>)null!));
+
+            Assert.Equal("stage", exception.ParamName);
         }
     }
 }
