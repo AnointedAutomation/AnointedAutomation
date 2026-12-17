@@ -212,7 +212,9 @@ namespace AnointedAutomation.Deliverability.Dns
             string key = qtype.ToString(CultureInfo.InvariantCulture) + "|" + normalized.ToLowerInvariant();
             Lazy<Task<DnsResult>> entry = _cache.GetOrAdd(
                 key,
-                delegate { return new Lazy<Task<DnsResult>>(delegate { return ExecuteAsync(normalized, qtype); }, LazyThreadSafetyMode.ExecutionAndPublication); });
+                _ => new Lazy<Task<DnsResult>>(
+                    () => ExecuteAsync(normalized, qtype),
+                    LazyThreadSafetyMode.ExecutionAndPublication));
 
             // The shared query ignores the caller's token on purpose; the wait below is what the token cancels.
             return entry.Value.WaitAsync(ct);
@@ -236,69 +238,14 @@ namespace AnointedAutomation.Deliverability.Dns
                     for (int s = 0; s < _options.Nameservers.Count; s++)
                     {
                         IPAddress server = _options.Nameservers[s];
-                        DnsSendOutcome sent = await SendAsync(false, server, query, CancellationToken.None).ConfigureAwait(false);
-                        if (sent.Error != null)
+                        (DnsResult? answer, bool transportError) = await QueryServerAsync(
+                            server, query, (id, name, qtype)).ConfigureAwait(false);
+                        if (answer != null)
                         {
-                            RecordError(server, name, sent.Error);
-                            anyTransportError = true;
-                            continue;
+                            return answer;
                         }
 
-                        byte[]? response = sent.Response;
-                        if (response == null)
-                        {
-                            continue;
-                        }
-                        if (response.Length > MaxUdpResponseSize)
-                        {
-                            return new DnsResult(DnsStatus.ServerFail, Array.Empty<string>());
-                        }
-
-                        if (DnsMessage.IsTruncated(response))
-                        {
-                            // RFC 1035 section 4.2.1: a truncated answer is repeated over TCP.
-                            sent = await SendAsync(true, server, query, CancellationToken.None).ConfigureAwait(false);
-                            if (sent.Error != null)
-                            {
-                                RecordError(server, name, sent.Error);
-                                anyTransportError = true;
-                                continue;
-                            }
-
-                            response = sent.Response;
-                            if (response == null)
-                            {
-                                continue;
-                            }
-                            if (response.Length > MaxTcpResponseSize)
-                            {
-                                return new DnsResult(DnsStatus.ServerFail, Array.Empty<string>());
-                            }
-                        }
-
-                        DnsParsed parsed;
-                        try
-                        {
-                            if (!DnsMessage.Matches(response, id, name, qtype))
-                            {
-                                // A late or foreign packet is discarded and the wait continues (RFC 5452 9.1).
-                                continue;
-                            }
-
-                            parsed = DnsMessage.Parse(response, id, name, qtype);
-                        }
-                        catch (DnsParseException error)
-                        {
-                            LogMessage.Warning("The DNS answer from " + server + " for " + name + " could not be parsed; the server is reported as failed.", error);
-                            return ParseFailure(server, name, error);
-                        }
-
-                        if (parsed.Status == DnsStatus.Ok && qtype == DnsMessage.TypeMx)
-                        {
-                            return new DnsResult(DnsStatus.Ok, SortByPreference(parsed.Records));
-                        }
-
-                        return new DnsResult(parsed.Status, parsed.Records);
+                        anyTransportError |= transportError;
                     }
                 }
 
@@ -310,6 +257,78 @@ namespace AnointedAutomation.Deliverability.Dns
             {
                 _gate.Release();
             }
+        }
+
+        private async Task<(DnsResult? Answer, bool TransportError)> QueryServerAsync(
+            IPAddress server, byte[] query, (ushort Id, string Name, ushort Type) question)
+        {
+            DnsSendOutcome sent = await SendAsync(false, server, query, CancellationToken.None).ConfigureAwait(false);
+            if (sent.Error != null)
+            {
+                RecordError(server, question.Name, sent.Error);
+                return (null, true);
+            }
+
+            byte[]? response = sent.Response;
+            if (response == null)
+            {
+                return (null, false);
+            }
+            if (response.Length > MaxUdpResponseSize)
+            {
+                return (new DnsResult(DnsStatus.ServerFail, Array.Empty<string>()), false);
+            }
+
+            if (DnsMessage.IsTruncated(response))
+            {
+                // RFC 1035 section 4.2.1: a truncated answer is repeated over TCP.
+                sent = await SendAsync(true, server, query, CancellationToken.None).ConfigureAwait(false);
+                if (sent.Error != null)
+                {
+                    RecordError(server, question.Name, sent.Error);
+                    return (null, true);
+                }
+
+                response = sent.Response;
+                if (response == null)
+                {
+                    return (null, false);
+                }
+                if (response.Length > MaxTcpResponseSize)
+                {
+                    return (new DnsResult(DnsStatus.ServerFail, Array.Empty<string>()), false);
+                }
+            }
+
+            return (ReadAnswer(server, response, question), false);
+        }
+
+        private DnsResult? ReadAnswer(IPAddress server, byte[] response, (ushort Id, string Name, ushort Type) question)
+        {
+            (ushort id, string name, ushort qtype) = question;
+            DnsParsed parsed;
+            try
+            {
+                if (!DnsMessage.Matches(response, id, name, qtype))
+                {
+                    // A late or foreign packet is discarded and the wait continues (RFC 5452 9.1).
+                    return null;
+                }
+
+                parsed = DnsMessage.Parse(response, id, name, qtype);
+            }
+            catch (DnsParseException error)
+            {
+                LogMessage.Warning("The DNS answer from " + server + " for " + name + " could not be parsed; the server is reported as failed.", error);
+                return ParseFailure(server, name, error);
+            }
+
+            if (parsed.Status == DnsStatus.Ok && qtype == DnsMessage.TypeMx)
+            {
+                return new DnsResult(DnsStatus.Ok, SortByPreference(parsed.Records));
+            }
+
+            return new DnsResult(parsed.Status, parsed.Records);
         }
 
         /// <summary>
