@@ -729,6 +729,34 @@
       "notes": "Install with dotnet tool install -g AnointedAutomation.Algorithms.Cli. anointed-algo list prints name<TAB>pattern per algorithm; describe <name> prints the JSON card; <name> <args...> prints {\"algorithm\",\"inputs\",\"result\"} on one line, for example anointed-algo wrap-add 11 3 12 prints result 2. Arguments are read with the invariant culture. Exit 0 success, 1 the algorithm threw, 2 a usage error, an unknown algorithm or an argument that does not fit its type."
     },
     {
+      "id": "AnointedAutomation.Pipelines",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Compose ordered processing stages with cancellation: typed sync and async stages, per-run context and one result (succeeded, stopped, failed, canceled) naming the responsible stage.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Pipelines",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Pipelines",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Pipelines/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Pipelines"
+      ],
+      "keyTypes": [
+        "Pipeline",
+        "PipelineBuilder",
+        "Pipeline",
+        "StageResult",
+        "StageContext",
+        "PipelineResult",
+        "PipelineOutcome"
+      ],
+      "notes": "Pipeline.Start<T>().Then(id, stage).ThenAsync(id, stage).Build() builds an immutable pipeline; Then takes Func<TCurrent, StageContext, StageResult<TNext>> and ThenAsync takes Func<TCurrent, StageContext, CancellationToken, ValueTask<StageResult<TNext>>>. RunAsync(input, cancellationToken) creates a new StageContext per run, checks the token before every stage (a canceled token returns Canceled naming the stage that did not start), maps Continue to the next value, Stop to Stopped and Fail to Failed, and returns Succeeded with the value when every stage completes; an empty pipeline returns the input. A stage that throws returns Failed with the original exception and is logged at Error with stageId and runId; OperationCanceledException while the token is canceled returns Canceled and is logged at Warning. RunAsync never throws for stage failure or cancellation. A null stage id or delegate throws ArgumentNullException; a blank or duplicate stage id and a blank stop or fail reason throw ArgumentException."
+    },
+    {
       "id": "AnointedAutomation.GraphTheory",
       "version": "1.0.0",
       "targetFramework": "net10.0",
