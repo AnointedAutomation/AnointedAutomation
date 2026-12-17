@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   node:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
       run:
@@ -47,7 +47,7 @@ jobs:
         run: npm test
 
   types:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
       run:
