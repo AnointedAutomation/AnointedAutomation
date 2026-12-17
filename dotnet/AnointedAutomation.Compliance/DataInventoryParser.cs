@@ -22,6 +22,25 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
+        /// Tells whether a path names a data inventory file.
+        /// </summary>
+        /// <param name="path">The repository relative path.</param>
+        /// <returns>True when the file name is one of the inventory names.</returns>
+        public static bool IsInventoryFile(string path)
+        {
+            string name = Path.GetFileName(path);
+            foreach (string candidate in InventoryFileNames)
+            {
+                if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Reads every inventory entry from the scanned files.
         /// </summary>
         /// <param name="files">The scanned files.</param>
@@ -71,25 +90,6 @@ namespace AnointedAutomation.Compliance
             }
 
             return entries;
-        }
-
-        /// <summary>
-        /// Tells whether a path names a data inventory file.
-        /// </summary>
-        /// <param name="path">The repository relative path.</param>
-        /// <returns>True when the file name is one of the inventory names.</returns>
-        public static bool IsInventoryFile(string path)
-        {
-            string name = Path.GetFileName(path);
-            foreach (string candidate in InventoryFileNames)
-            {
-                if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         /// <summary>

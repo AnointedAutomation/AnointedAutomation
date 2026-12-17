@@ -167,15 +167,6 @@ namespace AnointedAutomation.Algorithms
         }
 
         /// <summary>
-        /// Reads the catalog of this assembly.
-        /// </summary>
-        /// <returns>Every algorithm, sorted by name (ordinal).</returns>
-        private static IReadOnlyList<AlgorithmInfo> LoadAll()
-        {
-            return Build(typeof(AlgorithmCatalog).Assembly.GetTypes());
-        }
-
-        /// <summary>
         /// Orders two algorithms by name, so the catalog reads the same on every run and every machine.
         /// </summary>
         /// <param name="left">One algorithm.</param>
@@ -184,6 +175,15 @@ namespace AnointedAutomation.Algorithms
         private static int CompareByName(AlgorithmInfo left, AlgorithmInfo right)
         {
             return string.CompareOrdinal(left.Name, right.Name);
+        }
+
+        /// <summary>
+        /// Reads the catalog of this assembly.
+        /// </summary>
+        /// <returns>Every algorithm, sorted by name (ordinal).</returns>
+        private static IReadOnlyList<AlgorithmInfo> LoadAll()
+        {
+            return Build(typeof(AlgorithmCatalog).Assembly.GetTypes());
         }
     }
 }

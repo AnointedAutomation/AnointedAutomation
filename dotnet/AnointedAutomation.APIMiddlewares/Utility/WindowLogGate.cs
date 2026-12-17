@@ -13,10 +13,10 @@ namespace AnointedAutomation.APIMiddleware.Utility
     /// </summary>
     internal sealed class WindowLogGate
     {
-        private readonly object _gate = new object();
         private readonly TimeSpan _window;
-        private DateTime _windowStart = DateTime.MinValue;
+        private readonly object _gate = new object();
         private int _suppressed;
+        private DateTime _windowStart = DateTime.MinValue;
 
         /// <summary>Creates a throttle.</summary>
         /// <param name="window">How long one logged line covers.</param>
@@ -27,6 +27,16 @@ namespace AnointedAutomation.APIMiddleware.Utility
 
         /// <summary>The window one logged line covers.</summary>
         internal TimeSpan Window => _window;
+
+        /// <summary>Starts over (tests).</summary>
+        internal void Reset()
+        {
+            lock (_gate)
+            {
+                _windowStart = DateTime.MinValue;
+                _suppressed = 0;
+            }
+        }
 
         /// <summary>
         /// True when this occurrence should be logged (the first in a new window); false when it is suppressed.
@@ -48,16 +58,6 @@ namespace AnointedAutomation.APIMiddleware.Utility
                 _suppressed++;
                 suppressedBefore = 0;
                 return false;
-            }
-        }
-
-        /// <summary>Starts over (tests).</summary>
-        internal void Reset()
-        {
-            lock (_gate)
-            {
-                _windowStart = DateTime.MinValue;
-                _suppressed = 0;
             }
         }
     }

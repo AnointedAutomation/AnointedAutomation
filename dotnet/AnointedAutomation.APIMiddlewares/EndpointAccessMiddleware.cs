@@ -21,9 +21,9 @@ namespace AnointedAutomation.APIMiddleware
     {
         private static readonly ConcurrentDictionary<string, DateTime> _lastAccessed = new ConcurrentDictionary<string, DateTime>();
         private readonly bool _cleanMem;
+        private readonly TimeSpan? _timeout;
         private readonly GarbageCollection _garbageCollection;
         private readonly RequestDelegate _next;
-        private readonly TimeSpan? _timeout;
         private readonly Timer? _timer;
 
         /// <summary>

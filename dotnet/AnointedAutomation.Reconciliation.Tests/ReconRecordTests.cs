@@ -30,6 +30,64 @@ namespace AnointedAutomation.Reconciliation.Tests
         }
 
         /// <summary>
+        /// The key dictionary is copied at construction, so a later change by the caller leaves the record's keys
+        /// exactly as they were.
+        /// </summary>
+        [Fact]
+        public void Ctor_CopiesKeys()
+        {
+            Dictionary<string, string> keys = new Dictionary<string, string>(StringComparer.Ordinal);
+            keys.Add("invoice", "INV-1");
+            ReconRecord record = new ReconRecord("L1", keys, "USD", 10.00m);
+
+            keys.Add("line", "1");
+            keys["invoice"] = "INV-2";
+
+            Assert.Single(record.Keys);
+            Assert.Equal("INV-1", record.Keys["invoice"]);
+        }
+
+        /// <summary>
+        /// An empty id is refused, because the id is how a record is reported back in every outcome.
+        /// </summary>
+        [Fact]
+        public void Ctor_EmptyId_Throws()
+        {
+            Dictionary<string, string> keys = new Dictionary<string, string>(StringComparer.Ordinal);
+            keys.Add("invoice", "INV-1");
+
+            Assert.Throws<ArgumentException>(() => new ReconRecord(string.Empty, keys, "USD", 10.00m));
+        }
+
+        /// <summary>
+        /// An empty key field name is refused, because a field with no name can never be configured as a key.
+        /// </summary>
+        [Fact]
+        public void Ctor_EmptyKeyFieldName_Throws()
+        {
+            Dictionary<string, string> keys = new Dictionary<string, string>(StringComparer.Ordinal);
+            keys.Add(string.Empty, "INV-1");
+
+            Assert.Throws<ArgumentException>(() => new ReconRecord("L1", keys, "USD", 10.00m));
+        }
+
+        /// <summary>
+        /// The members a caller handed in come back unchanged, so a record is a plain value.
+        /// </summary>
+        [Fact]
+        public void Ctor_KeepsGivenValues()
+        {
+            Dictionary<string, string> keys = new Dictionary<string, string>(StringComparer.Ordinal);
+            keys.Add("invoice", "INV-1");
+            ReconRecord record = new ReconRecord("L1", keys, "USD", 12.34m);
+
+            Assert.Equal("L1", record.Id);
+            Assert.Equal("USD", record.Currency);
+            Assert.Equal(12.34m, record.Amount);
+            Assert.Equal("INV-1", record.Keys["invoice"]);
+        }
+
+        /// <summary>
         /// A null currency is a programming error distinct from a malformed one, so it throws
         /// <see cref="ArgumentNullException"/> with the parameter name.
         /// </summary>
@@ -43,18 +101,6 @@ namespace AnointedAutomation.Reconciliation.Tests
                 () => new ReconRecord("L1", keys, null!, 10.00m));
 
             Assert.Equal("currency", exception.ParamName);
-        }
-
-        /// <summary>
-        /// An empty id is refused, because the id is how a record is reported back in every outcome.
-        /// </summary>
-        [Fact]
-        public void Ctor_EmptyId_Throws()
-        {
-            Dictionary<string, string> keys = new Dictionary<string, string>(StringComparer.Ordinal);
-            keys.Add("invoice", "INV-1");
-
-            Assert.Throws<ArgumentException>(() => new ReconRecord(string.Empty, keys, "USD", 10.00m));
         }
 
         /// <summary>
@@ -94,52 +140,6 @@ namespace AnointedAutomation.Reconciliation.Tests
             keys.Add("invoice", null!);
 
             Assert.Throws<ArgumentException>(() => new ReconRecord("L1", keys, "USD", 10.00m));
-        }
-
-        /// <summary>
-        /// An empty key field name is refused, because a field with no name can never be configured as a key.
-        /// </summary>
-        [Fact]
-        public void Ctor_EmptyKeyFieldName_Throws()
-        {
-            Dictionary<string, string> keys = new Dictionary<string, string>(StringComparer.Ordinal);
-            keys.Add(string.Empty, "INV-1");
-
-            Assert.Throws<ArgumentException>(() => new ReconRecord("L1", keys, "USD", 10.00m));
-        }
-
-        /// <summary>
-        /// The key dictionary is copied at construction, so a later change by the caller leaves the record's keys
-        /// exactly as they were.
-        /// </summary>
-        [Fact]
-        public void Ctor_CopiesKeys()
-        {
-            Dictionary<string, string> keys = new Dictionary<string, string>(StringComparer.Ordinal);
-            keys.Add("invoice", "INV-1");
-            ReconRecord record = new ReconRecord("L1", keys, "USD", 10.00m);
-
-            keys.Add("line", "1");
-            keys["invoice"] = "INV-2";
-
-            Assert.Single(record.Keys);
-            Assert.Equal("INV-1", record.Keys["invoice"]);
-        }
-
-        /// <summary>
-        /// The members a caller handed in come back unchanged, so a record is a plain value.
-        /// </summary>
-        [Fact]
-        public void Ctor_KeepsGivenValues()
-        {
-            Dictionary<string, string> keys = new Dictionary<string, string>(StringComparer.Ordinal);
-            keys.Add("invoice", "INV-1");
-            ReconRecord record = new ReconRecord("L1", keys, "USD", 12.34m);
-
-            Assert.Equal("L1", record.Id);
-            Assert.Equal("USD", record.Currency);
-            Assert.Equal(12.34m, record.Amount);
-            Assert.Equal("INV-1", record.Keys["invoice"]);
         }
     }
 }

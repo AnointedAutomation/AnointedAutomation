@@ -19,91 +19,32 @@ namespace AnointedAutomation.Compliance.Tests
         private readonly List<string> TempRoots = new List<string>();
 
         /// <summary>
-        /// Removes every throwaway root this class created.
-        /// </summary>
-        public void Dispose()
-        {
-            foreach (string root in TempRoots)
-            {
-                if (Directory.Exists(root))
-                {
-                    Directory.Delete(root, true);
-                }
-            }
-        }
-
-        /// <summary>
-        /// The iOS gap fixture is audited as Apple. Each deliberately planted gap must come back as a failing control,
-        /// so a real gap cannot be hidden behind a passing report: an app that ships an undeclared privacy manifest,
-        /// silent tracking, missing purpose strings, private APIs, arbitrary HTTP, outside payments, no deletion path,
-        /// no Sign in with Apple, no privacy policy and a secret in the bundle must not look ready.
-        /// </summary>
-        /// <param name="controlId">The control that must fail.</param>
-        [Theory]
-        [InlineData("APPLE-PRIVACY-MANIFEST")]
-        [InlineData("APPLE-ATT")]
-        [InlineData("APPLE-ACCOUNT-DELETION")]
-        [InlineData("APPLE-SIGN-IN-WITH-APPLE")]
-        [InlineData("APPLE-IN-APP-PURCHASE")]
-        [InlineData("APPLE-INFO-PLIST-USAGE")]
-        [InlineData("APPLE-PRIVATE-APIS")]
-        [InlineData("APPLE-ATS")]
-        [InlineData("APPSTORE-PRIVACY-POLICY")]
-        [InlineData("APPSTORE-SECRETS")]
-        public void Audit_AppleGaps_FlagsEachKnownGap(string controlId)
-        {
-            AppStoreReadiness readiness = AuditFixture("apple-gaps");
-
-            ControlResult control = FindControl(readiness.Apple, controlId);
-
-            Assert.Equal(ControlStatus.Fail, control.status);
-            Assert.NotEmpty(control.Findings);
-            Assert.True(readiness.HasFailures);
-        }
-
-        /// <summary>
-        /// The iOS gap fixture is checked for the two outputs that can only be finished in a store console. The privacy
-        /// label and the SDK disclosure must be human evidence with a checklist, never a pass, because code cannot
-        /// submit them and a pass would tell the owner work is done that nobody has done.
+        /// The clean Android fixture must contain no failing control and must pass the checks it can prove: the
+        /// current target API, ordinary permissions only, Play Billing for its subscription and both deletion paths.
+        /// The Data safety form and the privacy policy stay human evidence, because nobody has opened the URL or
+        /// submitted the form in this run.
         /// </summary>
         [Fact]
-        public void Audit_AppleGaps_MarksConsoleOnlyControlsAsHumanEvidence()
+        public void Audit_AndroidClean_HasNoFailures()
         {
-            AppStoreReadiness readiness = AuditFixture("apple-gaps");
+            AppStoreReadiness readiness = AuditFixture("android-clean");
 
-            ControlResult label = FindControl(readiness.Apple, "APPLE-PRIVACY-LABEL");
-            ControlResult sdk = FindControl(readiness.Apple, "APPSTORE-SDK-INVENTORY");
-            ControlResult metadata = FindControl(readiness.Apple, "APPLE-REVIEW-METADATA");
-
-            Assert.Equal(ControlStatus.NeedsHumanEvidence, label.status);
-            Assert.NotEmpty(label.HumanEvidenceChecklist);
-            Assert.Equal(ControlStatus.NeedsHumanEvidence, sdk.status);
-            Assert.NotEmpty(sdk.HumanEvidenceChecklist);
-            Assert.Contains(sdk.Evidence, item => string.Equals(item.Kind, "sdk", StringComparison.Ordinal));
-            Assert.Equal(ControlStatus.NeedsHumanEvidence, metadata.status);
-            Assert.Contains(metadata.HumanEvidenceChecklist, item => item.Contains("age rating", StringComparison.OrdinalIgnoreCase));
-            Assert.Contains(metadata.HumanEvidenceChecklist, item => item.Contains("screenshots", StringComparison.OrdinalIgnoreCase));
-        }
-
-        /// <summary>
-        /// The iOS-only fixture is audited with both profiles. The Google run must report every control as not
-        /// applicable, with the reason in evidence, so an Android policy can never be failed or passed against a
-        /// checkout that holds no Android app.
-        /// </summary>
-        [Fact]
-        public void Audit_AppleGaps_GoogleProfileIsNotApplicable()
-        {
-            AppStoreReadiness readiness = AuditFixture("apple-gaps");
-
-            Assert.NotEmpty(readiness.Google.Controls);
+            Assert.False(readiness.HasFailures);
             foreach (ControlResult control in readiness.Google.Controls)
             {
-                Assert.Equal(ControlStatus.NotApplicable, control.status);
-                Assert.Empty(control.Findings);
-                Assert.NotEmpty(control.Evidence);
+                Assert.NotEqual(ControlStatus.Fail, control.status);
+                if (control.status == ControlStatus.Pass)
+                {
+                    Assert.Empty(control.Findings);
+                }
             }
 
-            Assert.False(readiness.Google.CountWithStatus(ControlStatus.Fail) > 0);
+            Assert.Equal(ControlStatus.Pass, FindControl(readiness.Google, "GOOGLE-TARGET-API").status);
+            Assert.Equal(ControlStatus.Pass, FindControl(readiness.Google, "GOOGLE-PERMISSIONS").status);
+            Assert.Equal(ControlStatus.Pass, FindControl(readiness.Google, "GOOGLE-PLAY-BILLING").status);
+            Assert.Equal(ControlStatus.Pass, FindControl(readiness.Google, "GOOGLE-ACCOUNT-DELETION").status);
+            Assert.Equal(ControlStatus.NeedsHumanEvidence, FindControl(readiness.Google, "GOOGLE-DATA-SAFETY").status);
+            Assert.Equal(ControlStatus.NeedsHumanEvidence, FindControl(readiness.Google, "APPSTORE-PRIVACY-POLICY").status);
         }
 
         /// <summary>
@@ -188,32 +129,17 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// The clean Android fixture must contain no failing control and must pass the checks it can prove: the
-        /// current target API, ordinary permissions only, Play Billing for its subscription and both deletion paths.
-        /// The Data safety form and the privacy policy stay human evidence, because nobody has opened the URL or
-        /// submitted the form in this run.
+        /// The clean iOS fixture uses Sign in with Apple and no advertising SDK. Its label must not claim tracking,
+        /// yet it must still declare the account data the login collects, so the draft is neither alarming nor empty.
         /// </summary>
         [Fact]
-        public void Audit_AndroidClean_HasNoFailures()
+        public void Audit_AppleClean_LabelHasAccountDataWithoutTracking()
         {
-            AppStoreReadiness readiness = AuditFixture("android-clean");
+            AppStoreReadiness readiness = AuditFixture("apple-clean");
 
-            Assert.False(readiness.HasFailures);
-            foreach (ControlResult control in readiness.Google.Controls)
-            {
-                Assert.NotEqual(ControlStatus.Fail, control.status);
-                if (control.status == ControlStatus.Pass)
-                {
-                    Assert.Empty(control.Findings);
-                }
-            }
-
-            Assert.Equal(ControlStatus.Pass, FindControl(readiness.Google, "GOOGLE-TARGET-API").status);
-            Assert.Equal(ControlStatus.Pass, FindControl(readiness.Google, "GOOGLE-PERMISSIONS").status);
-            Assert.Equal(ControlStatus.Pass, FindControl(readiness.Google, "GOOGLE-PLAY-BILLING").status);
-            Assert.Equal(ControlStatus.Pass, FindControl(readiness.Google, "GOOGLE-ACCOUNT-DELETION").status);
-            Assert.Equal(ControlStatus.NeedsHumanEvidence, FindControl(readiness.Google, "GOOGLE-DATA-SAFETY").status);
-            Assert.Equal(ControlStatus.NeedsHumanEvidence, FindControl(readiness.Google, "APPSTORE-PRIVACY-POLICY").status);
+            Assert.False(readiness.ApplePrivacyLabel.tracking);
+            Assert.NotEmpty(readiness.ApplePrivacyLabel.DataCollected);
+            Assert.Contains(readiness.ApplePrivacyLabel.DataCollected, item => string.Equals(item.Detail, "Email Address", StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -233,43 +159,77 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// The clean iOS fixture uses Sign in with Apple and no advertising SDK. Its label must not claim tracking,
-        /// yet it must still declare the account data the login collects, so the draft is neither alarming nor empty.
+        /// The iOS gap fixture is audited as Apple. Each deliberately planted gap must come back as a failing control,
+        /// so a real gap cannot be hidden behind a passing report: an app that ships an undeclared privacy manifest,
+        /// silent tracking, missing purpose strings, private APIs, arbitrary HTTP, outside payments, no deletion path,
+        /// no Sign in with Apple, no privacy policy and a secret in the bundle must not look ready.
         /// </summary>
-        [Fact]
-        public void Audit_AppleClean_LabelHasAccountDataWithoutTracking()
-        {
-            AppStoreReadiness readiness = AuditFixture("apple-clean");
-
-            Assert.False(readiness.ApplePrivacyLabel.tracking);
-            Assert.NotEmpty(readiness.ApplePrivacyLabel.DataCollected);
-            Assert.Contains(readiness.ApplePrivacyLabel.DataCollected, item => string.Equals(item.Detail, "Email Address", StringComparison.Ordinal));
-        }
-
-        /// <summary>
-        /// Both runs must carry the app-store framework, the tool version they were given and a stable id, and the
-        /// result must survive JSON round-tripping. A run that loses its framework or id cannot be filed as an audit
-        /// record or combined with another scan.
-        /// </summary>
-        [Fact]
-        public void Audit_RunsCarryFrameworkVersionAndIdAndRoundTrip()
+        /// <param name="controlId">The control that must fail.</param>
+        [Theory]
+        [InlineData("APPLE-PRIVACY-MANIFEST")]
+        [InlineData("APPLE-ATT")]
+        [InlineData("APPLE-ACCOUNT-DELETION")]
+        [InlineData("APPLE-SIGN-IN-WITH-APPLE")]
+        [InlineData("APPLE-IN-APP-PURCHASE")]
+        [InlineData("APPLE-INFO-PLIST-USAGE")]
+        [InlineData("APPLE-PRIVATE-APIS")]
+        [InlineData("APPLE-ATS")]
+        [InlineData("APPSTORE-PRIVACY-POLICY")]
+        [InlineData("APPSTORE-SECRETS")]
+        public void Audit_AppleGaps_FlagsEachKnownGap(string controlId)
         {
             AppStoreReadiness readiness = AuditFixture("apple-gaps");
 
-            Assert.Equal(ComplianceFramework.AppStores, readiness.Apple.framework);
-            Assert.Equal(ComplianceFramework.AppStores, readiness.Google.framework);
-            Assert.Equal("1.0.0", readiness.Apple.ToolVersion);
-            Assert.Equal("appstore-apple", readiness.Apple.Id);
-            Assert.Equal("appstore-google", readiness.Google.Id);
+            ControlResult control = FindControl(readiness.Apple, controlId);
 
-            ComplianceRun apple = ComplianceJson.Deserialize(ComplianceJson.Serialize(readiness.Apple));
-            ComplianceRun google = ComplianceJson.Deserialize(ComplianceJson.Serialize(readiness.Google));
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Assert.NotEmpty(control.Findings);
+            Assert.True(readiness.HasFailures);
+        }
 
-            Assert.Equal("appstore-apple", apple.Id);
-            Assert.Equal("appstore-google", google.Id);
-            Assert.Equal(readiness.Apple.Controls.Count, apple.Controls.Count);
-            Assert.Equal(readiness.Google.Controls.Count, google.Controls.Count);
-            readiness.Validate();
+        /// <summary>
+        /// The iOS-only fixture is audited with both profiles. The Google run must report every control as not
+        /// applicable, with the reason in evidence, so an Android policy can never be failed or passed against a
+        /// checkout that holds no Android app.
+        /// </summary>
+        [Fact]
+        public void Audit_AppleGaps_GoogleProfileIsNotApplicable()
+        {
+            AppStoreReadiness readiness = AuditFixture("apple-gaps");
+
+            Assert.NotEmpty(readiness.Google.Controls);
+            foreach (ControlResult control in readiness.Google.Controls)
+            {
+                Assert.Equal(ControlStatus.NotApplicable, control.status);
+                Assert.Empty(control.Findings);
+                Assert.NotEmpty(control.Evidence);
+            }
+
+            Assert.False(readiness.Google.CountWithStatus(ControlStatus.Fail) > 0);
+        }
+
+        /// <summary>
+        /// The iOS gap fixture is checked for the two outputs that can only be finished in a store console. The privacy
+        /// label and the SDK disclosure must be human evidence with a checklist, never a pass, because code cannot
+        /// submit them and a pass would tell the owner work is done that nobody has done.
+        /// </summary>
+        [Fact]
+        public void Audit_AppleGaps_MarksConsoleOnlyControlsAsHumanEvidence()
+        {
+            AppStoreReadiness readiness = AuditFixture("apple-gaps");
+
+            ControlResult label = FindControl(readiness.Apple, "APPLE-PRIVACY-LABEL");
+            ControlResult sdk = FindControl(readiness.Apple, "APPSTORE-SDK-INVENTORY");
+            ControlResult metadata = FindControl(readiness.Apple, "APPLE-REVIEW-METADATA");
+
+            Assert.Equal(ControlStatus.NeedsHumanEvidence, label.status);
+            Assert.NotEmpty(label.HumanEvidenceChecklist);
+            Assert.Equal(ControlStatus.NeedsHumanEvidence, sdk.status);
+            Assert.NotEmpty(sdk.HumanEvidenceChecklist);
+            Assert.Contains(sdk.Evidence, item => string.Equals(item.Kind, "sdk", StringComparison.Ordinal));
+            Assert.Equal(ControlStatus.NeedsHumanEvidence, metadata.status);
+            Assert.Contains(metadata.HumanEvidenceChecklist, item => item.Contains("age rating", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(metadata.HumanEvidenceChecklist, item => item.Contains("screenshots", StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
@@ -312,6 +272,32 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Both runs must carry the app-store framework, the tool version they were given and a stable id, and the
+        /// result must survive JSON round-tripping. A run that loses its framework or id cannot be filed as an audit
+        /// record or combined with another scan.
+        /// </summary>
+        [Fact]
+        public void Audit_RunsCarryFrameworkVersionAndIdAndRoundTrip()
+        {
+            AppStoreReadiness readiness = AuditFixture("apple-gaps");
+
+            Assert.Equal(ComplianceFramework.AppStores, readiness.Apple.framework);
+            Assert.Equal(ComplianceFramework.AppStores, readiness.Google.framework);
+            Assert.Equal("1.0.0", readiness.Apple.ToolVersion);
+            Assert.Equal("appstore-apple", readiness.Apple.Id);
+            Assert.Equal("appstore-google", readiness.Google.Id);
+
+            ComplianceRun apple = ComplianceJson.Deserialize(ComplianceJson.Serialize(readiness.Apple));
+            ComplianceRun google = ComplianceJson.Deserialize(ComplianceJson.Serialize(readiness.Google));
+
+            Assert.Equal("appstore-apple", apple.Id);
+            Assert.Equal("appstore-google", google.Id);
+            Assert.Equal(readiness.Apple.Controls.Count, apple.Controls.Count);
+            Assert.Equal(readiness.Google.Controls.Count, google.Controls.Count);
+            readiness.Validate();
+        }
+
+        /// <summary>
         /// The catalog knows both profiles, every control has a unique id within its store, and each store's run has
         /// exactly the controls its profile lists. A duplicated or missing id would make two requirements share one
         /// verdict in the report.
@@ -340,6 +326,32 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Removes every throwaway root this class created.
+        /// </summary>
+        public void Dispose()
+        {
+            foreach (string root in TempRoots)
+            {
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, true);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Audits one fixture directory.
+        /// </summary>
+        /// <param name="name">The fixture directory name.</param>
+        /// <returns>The readiness result.</returns>
+        private static AppStoreReadiness AuditFixture(string name)
+        {
+            string root = Path.Combine(AppContext.BaseDirectory, "Fixtures", "appstore", name);
+            Assert.True(Directory.Exists(root), "The fixture is missing: " + root);
+            return AppStoreAuditor.Audit(new CollectorContext(root), "1.0.0");
+        }
+
+        /// <summary>
         /// Finds one control in a run by id.
         /// </summary>
         /// <param name="run">The run to search.</param>
@@ -359,30 +371,6 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// Audits one fixture directory.
-        /// </summary>
-        /// <param name="name">The fixture directory name.</param>
-        /// <returns>The readiness result.</returns>
-        private static AppStoreReadiness AuditFixture(string name)
-        {
-            string root = Path.Combine(AppContext.BaseDirectory, "Fixtures", "appstore", name);
-            Assert.True(Directory.Exists(root), "The fixture is missing: " + root);
-            return AppStoreAuditor.Audit(new CollectorContext(root), "1.0.0");
-        }
-
-        /// <summary>
-        /// Creates a unique throwaway root and remembers it for cleanup.
-        /// </summary>
-        /// <returns>The root path.</returns>
-        private string NewTempRoot()
-        {
-            string root = Path.Combine(Path.GetTempPath(), "aa-appstore-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(root);
-            TempRoots.Add(root);
-            return root;
-        }
-
-        /// <summary>
         /// Builds a minimal XML Info.plist with one string key.
         /// </summary>
         /// <param name="key">The key to add.</param>
@@ -395,6 +383,18 @@ namespace AnointedAutomation.Compliance.Tests
                 + "<plist version=\"1.0\">\n<dict>\n"
                 + "  <key>" + key + "</key>\n  <string>" + value + "</string>\n"
                 + "</dict>\n</plist>\n";
+        }
+
+        /// <summary>
+        /// Creates a unique throwaway root and remembers it for cleanup.
+        /// </summary>
+        /// <returns>The root path.</returns>
+        private string NewTempRoot()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "aa-appstore-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            TempRoots.Add(root);
+            return root;
         }
     }
 }

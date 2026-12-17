@@ -11,6 +11,13 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // Oracle 11 & 12: 1 and 2 Chronicles.
     public class ChroniclesOracleTests
     {
+
+        [Fact]
+        public void ApostasyUnderWickedKings_IsSin()
+        {
+            // Manasseh and others lead Judah into idolatry and bloodshed (2 Chronicles 33).
+            OracleHarness.Sin(OracleHarness.Witness("Judah's apostasy", new Idolatry(), new Rebellion()));
+        }
         [Fact]
         public void DavidOrdersWholeheartedWorship_IsRighteous()
         {
@@ -30,13 +37,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "If my people ... will humble themselves and pray ... I will forgive." (2 Chronicles 7:14)
             OracleHarness.Righteous(OracleHarness.Witness("the people humble themselves", VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility)));
-        }
-
-        [Fact]
-        public void ApostasyUnderWickedKings_IsSin()
-        {
-            // Manasseh and others lead Judah into idolatry and bloodshed (2 Chronicles 33).
-            OracleHarness.Sin(OracleHarness.Witness("Judah's apostasy", new Idolatry(), new Rebellion()));
         }
     }
 }

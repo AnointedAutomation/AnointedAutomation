@@ -11,6 +11,18 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
     /// <summary>Covers #698: the default good crawlers come from the one crawler catalog the SEO robots policy also uses.</summary>
     public class CrawlerCatalogTests
     {
+
+        [Fact]
+        public void DefaultGoodCrawlersAreFreshCopies()
+        {
+            List<GoodCrawler> first = BotDefenseOptions.DefaultGoodCrawlers();
+            first[0].HostSuffixes.Add(".evil.example");
+
+            List<GoodCrawler> second = BotDefenseOptions.DefaultGoodCrawlers();
+
+            Assert.DoesNotContain(".evil.example", second[0].HostSuffixes);
+            Assert.DoesNotContain(".evil.example", CrawlerCatalog.All[0].HostSuffixes);
+        }
         [Fact]
         public void DefaultGoodCrawlersAreTheCatalogSearchEngines()
         {
@@ -42,6 +54,17 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         }
 
         [Fact]
+        public void DefaultGoodCrawlersPassValidation()
+        {
+            BotDefenseOptions options = new BotDefenseOptions();
+            options.UserAgent.Enabled = true;
+
+            options.Validate();
+
+            Assert.Equal(5, options.UserAgent.ResolveGoodCrawlers().Count);
+        }
+
+        [Fact]
         public void NoAiCrawlerIsAGoodCrawler()
         {
             List<GoodCrawler> defaults = BotDefenseOptions.DefaultGoodCrawlers();
@@ -52,29 +75,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             {
                 Assert.DoesNotContain(defaults, crawler => string.Equals(crawler.Name, ai[i].Name, StringComparison.OrdinalIgnoreCase));
             }
-        }
-
-        [Fact]
-        public void DefaultGoodCrawlersAreFreshCopies()
-        {
-            List<GoodCrawler> first = BotDefenseOptions.DefaultGoodCrawlers();
-            first[0].HostSuffixes.Add(".evil.example");
-
-            List<GoodCrawler> second = BotDefenseOptions.DefaultGoodCrawlers();
-
-            Assert.DoesNotContain(".evil.example", second[0].HostSuffixes);
-            Assert.DoesNotContain(".evil.example", CrawlerCatalog.All[0].HostSuffixes);
-        }
-
-        [Fact]
-        public void DefaultGoodCrawlersPassValidation()
-        {
-            BotDefenseOptions options = new BotDefenseOptions();
-            options.UserAgent.Enabled = true;
-
-            options.Validate();
-
-            Assert.Equal(5, options.UserAgent.ResolveGoodCrawlers().Count);
         }
 
         private static string[] Names(List<GoodCrawler> crawlers)

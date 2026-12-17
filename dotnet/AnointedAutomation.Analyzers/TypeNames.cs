@@ -22,21 +22,6 @@ namespace AnointedAutomation.Analyzers
             .AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
 
         /// <summary>
-        /// Renders a type for a message. A type that could not be resolved is shown as <c>var</c>.
-        /// </summary>
-        /// <param name="type">The type to render, or null.</param>
-        /// <returns>The display string, or <c>var</c> when there is no type.</returns>
-        internal static string Display(ITypeSymbol? type)
-        {
-            if (type == null)
-            {
-                return "var";
-            }
-
-            return type.ToDisplayString(Format);
-        }
-
-        /// <summary>
         /// Decides whether a type can be written in source. An anonymous type, a type that contains one, an error
         /// type, a pointer or a function pointer cannot (or should not) be written, so the declaration keeps <c>var</c>.
         /// </summary>
@@ -55,6 +40,21 @@ namespace AnointedAutomation.Analyzers
             }
 
             return !ContainsAnonymousType(type);
+        }
+
+        /// <summary>
+        /// Renders a type for a message. A type that could not be resolved is shown as <c>var</c>.
+        /// </summary>
+        /// <param name="type">The type to render, or null.</param>
+        /// <returns>The display string, or <c>var</c> when there is no type.</returns>
+        internal static string Display(ITypeSymbol? type)
+        {
+            if (type == null)
+            {
+                return "var";
+            }
+
+            return type.ToDisplayString(Format);
         }
 
         private static bool ContainsAnonymousType(ITypeSymbol type)

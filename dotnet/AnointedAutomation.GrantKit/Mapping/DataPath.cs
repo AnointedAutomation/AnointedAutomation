@@ -68,6 +68,48 @@ namespace AnointedAutomation.GrantKit.Mapping
             throw new ArgumentException(message, nameof(text));
         }
 
+        /// <summary>Writes the canonical text of the path.</summary>
+        /// <returns>The canonical text.</returns>
+        public override string ToString()
+        {
+            string text = string.Empty;
+            for (int i = 0; i < segments.Count; i++)
+            {
+                if (i > 0)
+                {
+                    text = text + ".";
+                }
+
+                text = text + segments[i].ToString();
+            }
+
+            return text;
+        }
+
+        /// <summary>Tells whether a text is a name: a letter or an underscore, then letters, digits, underscores and hyphens.</summary>
+        /// <param name="text">The text, or null.</param>
+        /// <returns>True when the whole text is one name.</returns>
+        internal static bool IsName(string? text)
+        {
+            if (text == null || text.Length == 0)
+            {
+                return false;
+            }
+            if (!IsNameStart(text[0]))
+            {
+                return false;
+            }
+            for (int i = 1; i < text.Length; i++)
+            {
+                if (!IsNameChar(text[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         /// <summary>
         /// Tries to parse one path without throwing, so a loader can report the problem with its file position.
         /// </summary>
@@ -145,46 +187,52 @@ namespace AnointedAutomation.GrantKit.Mapping
             return true;
         }
 
-        /// <summary>Tells whether a text is a name: a letter or an underscore, then letters, digits, underscores and hyphens.</summary>
-        /// <param name="text">The text, or null.</param>
-        /// <returns>True when the whole text is one name.</returns>
-        internal static bool IsName(string? text)
+        private static char CharAt(string text, int position)
         {
-            if (text == null || text.Length == 0)
+            if (position >= text.Length)
             {
-                return false;
-            }
-            if (!IsNameStart(text[0]))
-            {
-                return false;
-            }
-            for (int i = 1; i < text.Length; i++)
-            {
-                if (!IsNameChar(text[i]))
-                {
-                    return false;
-                }
+                return ' ';
             }
 
-            return true;
+            return text[position];
         }
 
-        /// <summary>Writes the canonical text of the path.</summary>
-        /// <returns>The canonical text.</returns>
-        public override string ToString()
+        private static bool IsAsciiDigit(char value)
         {
-            string text = string.Empty;
-            for (int i = 0; i < segments.Count; i++)
-            {
-                if (i > 0)
-                {
-                    text = text + ".";
-                }
+            return value >= '0' && value <= '9';
+        }
 
-                text = text + segments[i].ToString();
+        private static bool IsNameChar(char value)
+        {
+            return IsNameStart(value) || IsAsciiDigit(value) || value == '-';
+        }
+
+        private static bool IsNameStart(char value)
+        {
+            return (value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z') || value == '_';
+        }
+
+        private static bool TryReadClose(string text, ref int position, out string? error)
+        {
+            error = null;
+            if (position >= text.Length)
+            {
+                error = "The selector is not closed; the text ends at index "
+                    + position.ToString(CultureInfo.InvariantCulture) + ".";
+                return false;
+            }
+            if (text[position] != ']')
+            {
+                error = "The selector has the character '"
+                    + text[position]
+                    + "' at index "
+                    + position.ToString(CultureInfo.InvariantCulture)
+                    + " where ']' belongs.";
+                return false;
             }
 
-            return text;
+            position++;
+            return true;
         }
 
         private static bool TryReadName(string text, ref int position, out string? name)
@@ -299,54 +347,6 @@ namespace AnointedAutomation.GrantKit.Mapping
             filterName = name;
             filterValue = value;
             return true;
-        }
-
-        private static bool TryReadClose(string text, ref int position, out string? error)
-        {
-            error = null;
-            if (position >= text.Length)
-            {
-                error = "The selector is not closed; the text ends at index "
-                    + position.ToString(CultureInfo.InvariantCulture) + ".";
-                return false;
-            }
-            if (text[position] != ']')
-            {
-                error = "The selector has the character '"
-                    + text[position]
-                    + "' at index "
-                    + position.ToString(CultureInfo.InvariantCulture)
-                    + " where ']' belongs.";
-                return false;
-            }
-
-            position++;
-            return true;
-        }
-
-        private static char CharAt(string text, int position)
-        {
-            if (position >= text.Length)
-            {
-                return ' ';
-            }
-
-            return text[position];
-        }
-
-        private static bool IsNameStart(char value)
-        {
-            return (value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z') || value == '_';
-        }
-
-        private static bool IsNameChar(char value)
-        {
-            return IsNameStart(value) || IsAsciiDigit(value) || value == '-';
-        }
-
-        private static bool IsAsciiDigit(char value)
-        {
-            return value >= '0' && value <= '9';
         }
     }
 }

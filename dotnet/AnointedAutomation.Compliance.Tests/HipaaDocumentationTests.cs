@@ -63,6 +63,22 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that the machine-readable catalog names the Security Rule and Privacy Rule sources the new controls
+        /// cite, so a reader of the YAML sees the same provisions the auditor implements.
+        /// </summary>
+        [Fact]
+        public void ControlsYaml_NamesTheSecurityAndPrivacyRuleSources()
+        {
+            string text = File.ReadAllText(Path.Combine(SkillDirectory(), "controls.yaml"));
+
+            Assert.Contains("164.312(a)(2)(i)", text);
+            Assert.Contains("164.312(c)(1)", text);
+            Assert.Contains("164.312(d)", text);
+            Assert.Contains("164.502(b)", text);
+            Assert.Contains("164.514(b)", text);
+        }
+
+        /// <summary>
         /// Proves that the skill documents the new checks, the restore test a person must supply, the readiness
         /// disclaimer and the fresh-chat test, so a new session can run it from the SKILL.md alone.
         /// </summary>
@@ -81,22 +97,6 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Contains("Fresh-chat test", text);
             Assert.Contains("Fixtures/frameworks/gaps", text);
             Assert.Contains("Fixtures/frameworks/clean", text);
-        }
-
-        /// <summary>
-        /// Proves that the machine-readable catalog names the Security Rule and Privacy Rule sources the new controls
-        /// cite, so a reader of the YAML sees the same provisions the auditor implements.
-        /// </summary>
-        [Fact]
-        public void ControlsYaml_NamesTheSecurityAndPrivacyRuleSources()
-        {
-            string text = File.ReadAllText(Path.Combine(SkillDirectory(), "controls.yaml"));
-
-            Assert.Contains("164.312(a)(2)(i)", text);
-            Assert.Contains("164.312(c)(1)", text);
-            Assert.Contains("164.312(d)", text);
-            Assert.Contains("164.502(b)", text);
-            Assert.Contains("164.514(b)", text);
         }
 
         /// <summary>

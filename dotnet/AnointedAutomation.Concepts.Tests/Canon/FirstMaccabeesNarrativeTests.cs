@@ -11,6 +11,16 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // 1 Maccabees narrative oracle: the engine must return the verdict Scripture gives at each step.
     public class FirstMaccabeesNarrativeTests
     {
+
+        [Fact]
+        public void AntiochusOutlawsTheLawAndCommandsIdolatry_IsSin()
+        {
+            // The king decrees that all should "follow customs strange to the land," forbidding burnt
+            // offerings, profaning Sabbaths, building altars to idols, and sacrificing swine. (1 Macc 1:41-50)
+            // Lawless decree forcing apostasy, idolatry, and the breaking of God's covenant.
+            OracleHarness.Sin(OracleHarness.Witness("Antiochus outlaws the Law and commands the nations to worship idols",
+                new Idolatry(), new Lawlessness(), new CovenantBreaking(), new Oppression(), new Blasphemy()));
+        }
         [Fact]
         public void AntiochusPlundersTheTempleAndShedsBlood_IsSin()
         {
@@ -24,28 +34,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void AntiochusOutlawsTheLawAndCommandsIdolatry_IsSin()
-        {
-            // The king decrees that all should "follow customs strange to the land," forbidding burnt
-            // offerings, profaning Sabbaths, building altars to idols, and sacrificing swine. (1 Macc 1:41-50)
-            // Lawless decree forcing apostasy, idolatry, and the breaking of God's covenant.
-            OracleHarness.Sin(OracleHarness.Witness("Antiochus outlaws the Law and commands the nations to worship idols",
-                new Idolatry(), new Lawlessness(), new CovenantBreaking(), new Oppression(), new Blasphemy()));
-        }
-
-        [Fact]
-        public void TheAbominationOfDesolationIsSetUpOnTheAltar_IsSin()
-        {
-            // "They erected a desolating sacrilege upon the altar of burnt offering," sacrificing on
-            // pagan altars and defiling the sanctuary. (1 Macc 1:54-59)
-            // The supreme defilement of God's holy place by idolatrous worship.
-            OracleHarness.Sin(OracleHarness.Witness("The abomination of desolation is set up on the altar of God",
-                new Defilement(), new Idolatry(), new Blasphemy(), new Lawlessness()));
-            Assert.Equal(1.0, OracleHarness.Witness("The abomination of desolation is set up on the altar of God",
-                new Defilement(), new Idolatry(), new Blasphemy(), new Lawlessness()).Disorder);
-        }
-
-        [Fact]
         public void FaithfulIsraelitesChooseDeathRatherThanDefileThemselves_IsRighteous()
         {
             // "Many in Israel stood firm and resolved in their hearts not to eat unclean food. They chose
@@ -53,48 +41,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Faithful endurance unto death rather than break the covenant.
             OracleHarness.Righteous(OracleHarness.Witness("Faithful Israelites choose to die rather than defile themselves",
                 VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Purity)));
-        }
-
-        [Fact]
-        public void MattathiasRefusesToSacrificeToIdols_IsRighteous()
-        {
-            // "I and my sons and my brothers will live by the covenant of our fathers ... we will not obey
-            // the king's words by turning aside from our religion." (1 Macc 2:19-22)
-            // Steadfast covenant faithfulness and courageous refusal of idolatry.
-            OracleHarness.Righteous(OracleHarness.Witness("Mattathias refuses to forsake the covenant and sacrifice to idols",
-                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Fidelity)));
-        }
-
-        [Fact]
-        public void MattathiasBurnsWithZealAndTearsDownTheIdolAltar_IsRighteous()
-        {
-            // Mattathias "burned with zeal for the law," pulled down the pagan altar, and called out,
-            // "Let every one who is zealous for the law and supports the covenant come out with me!" (1 Macc 2:24-27)
-            // Holy zeal defending God's covenant and casting down idolatry.
-            OracleHarness.Righteous(OracleHarness.Grounded("Mattathias tears down the idol altar and rallies the zealous for the covenant",
-                Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Worship)));
-        }
-
-        [Fact]
-        public void TheFaithfulResolveToDefendLifeOnTheSabbath_IsRighteous()
-        {
-            // After a thousand are slaughtered for refusing to fight on the Sabbath, the people resolve,
-            // "Let us fight ... that we may not all die." (1 Macc 2:39-41)
-            // Wise, life-protecting defense of God's people without forsaking Him.
-            OracleHarness.Righteous(OracleHarness.Witness("The faithful resolve to defend their lives even on the Sabbath",
-                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Endurance)));
-        }
-
-        [Fact]
-        public void JudasMaccabeusPraysAndDeliversIsraelFromOppressors_IsRighteous()
-        {
-            // Judas Maccabeus, before battle, leads the people in prayer and fasting, then routs Apollonius
-            // and Seron, "and saved Israel." (1 Macc 3:10-26; 4:8-11)
-            // Courageous, trusting defense of God's people against the oppressor.
-            OracleHarness.Righteous(OracleHarness.Grounded("Judas Maccabeus prays and delivers Israel from her oppressors",
-                Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]
@@ -121,6 +67,38 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
+        public void JudasMaccabeusPraysAndDeliversIsraelFromOppressors_IsRighteous()
+        {
+            // Judas Maccabeus, before battle, leads the people in prayer and fasting, then routs Apollonius
+            // and Seron, "and saved Israel." (1 Macc 3:10-26; 4:8-11)
+            // Courageous, trusting defense of God's people against the oppressor.
+            OracleHarness.Righteous(OracleHarness.Grounded("Judas Maccabeus prays and delivers Israel from her oppressors",
+                Grounding.InGod(),
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection)));
+        }
+
+        [Fact]
+        public void MattathiasBurnsWithZealAndTearsDownTheIdolAltar_IsRighteous()
+        {
+            // Mattathias "burned with zeal for the law," pulled down the pagan altar, and called out,
+            // "Let every one who is zealous for the law and supports the covenant come out with me!" (1 Macc 2:24-27)
+            // Holy zeal defending God's covenant and casting down idolatry.
+            OracleHarness.Righteous(OracleHarness.Grounded("Mattathias tears down the idol altar and rallies the zealous for the covenant",
+                Grounding.InGod(),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Worship)));
+        }
+
+        [Fact]
+        public void MattathiasRefusesToSacrificeToIdols_IsRighteous()
+        {
+            // "I and my sons and my brothers will live by the covenant of our fathers ... we will not obey
+            // the king's words by turning aside from our religion." (1 Macc 2:19-22)
+            // Steadfast covenant faithfulness and courageous refusal of idolatry.
+            OracleHarness.Righteous(OracleHarness.Witness("Mattathias refuses to forsake the covenant and sacrifice to idols",
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Fidelity)));
+        }
+
+        [Fact]
         public void NicanorBlasphemesAndThreatensToBurnTheTemple_IsSin()
         {
             // Nicanor stretches out his hand against the sanctuary in arrogance, threatening to burn
@@ -139,6 +117,28 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.Righteous(OracleHarness.Witness("Simon governs Israel in peace, justice, and care for the lowly",
                 VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable),
                 VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Peacemaking)));
+        }
+
+        [Fact]
+        public void TheAbominationOfDesolationIsSetUpOnTheAltar_IsSin()
+        {
+            // "They erected a desolating sacrilege upon the altar of burnt offering," sacrificing on
+            // pagan altars and defiling the sanctuary. (1 Macc 1:54-59)
+            // The supreme defilement of God's holy place by idolatrous worship.
+            OracleHarness.Sin(OracleHarness.Witness("The abomination of desolation is set up on the altar of God",
+                new Defilement(), new Idolatry(), new Blasphemy(), new Lawlessness()));
+            Assert.Equal(1.0, OracleHarness.Witness("The abomination of desolation is set up on the altar of God",
+                new Defilement(), new Idolatry(), new Blasphemy(), new Lawlessness()).Disorder);
+        }
+
+        [Fact]
+        public void TheFaithfulResolveToDefendLifeOnTheSabbath_IsRighteous()
+        {
+            // After a thousand are slaughtered for refusing to fight on the Sabbath, the people resolve,
+            // "Let us fight ... that we may not all die." (1 Macc 2:39-41)
+            // Wise, life-protecting defense of God's people without forsaking Him.
+            OracleHarness.Righteous(OracleHarness.Witness("The faithful resolve to defend their lives even on the Sabbath",
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Endurance)));
         }
     }
 }

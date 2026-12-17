@@ -18,9 +18,9 @@ namespace AnointedAutomation.AiUseGuard.Audit
     public sealed class JsonLinesAuditSink : IRedactionAuditSink
     {
         private static readonly LogSource Log = LogMessage.For<JsonLinesAuditSink>();
+        private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
 
         private readonly Stream _stream;
-        private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
 
         /// <summary>Creates a sink over a stream the caller owns.</summary>
         /// <param name="stream">The writable stream to append to. Not null; not closed or disposed by this sink.</param>

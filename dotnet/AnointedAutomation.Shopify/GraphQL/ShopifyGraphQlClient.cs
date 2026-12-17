@@ -29,8 +29,8 @@ namespace AnointedAutomation.Shopify.GraphQL
         public const int LogSnippetLength = 200;
 
         private readonly HttpClient _http;
-        private readonly IShopifyStoreContext _store;
         private readonly ShopifyGraphQlClientOptions _options;
+        private readonly IShopifyStoreContext _store;
 
         /// <summary>Create a client with <see cref="ShopifyGraphQlClientOptions.Standard"/> and a private cost bucket.</summary>
         public ShopifyGraphQlClient(HttpClient http, IShopifyStoreContext store)
@@ -53,6 +53,55 @@ namespace AnointedAutomation.Shopify.GraphQL
             {
                 throw new ArgumentOutOfRangeException(nameof(options), "MaxPreThrottleWait must not be negative.");
             }
+        }
+
+        /// <summary>
+        /// Run a mutation and return data.&lt;<paramref name="mutationField"/>&gt;. Throws
+        /// <see cref="ShopifyGraphQlException"/> (Failed) on top-level errors, userErrors, or a missing payload.
+        /// </summary>
+        public async Task<JsonElement> MutateAsync(ShopifyGraphQlRequest request, string mutationField, CancellationToken cancellationToken)
+        {
+            if (request == null)
+            {
+                throw new ArgumentNullException(nameof(request));
+            }
+            if (string.IsNullOrWhiteSpace(mutationField))
+            {
+                throw new ArgumentException("A mutation field is required.", nameof(mutationField));
+            }
+            ShopifyGraphQlResponse response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+            string? error = ShopifyGraphQlErrors.FirstMutationError(response.Root, mutationField);
+            if (error != null)
+            {
+                LogEvent(ShopifyGraphQlLogKind.MutationNotApplied, MessageType.Error, request.OperationName, response.StatusCode,
+                    $"Shopify GraphQL mutation {request.OperationName} ({mutationField}) did not apply (HTTP {response.StatusCode}): {error}", null, null);
+                throw new ShopifyGraphQlException(request.OperationName, response.StatusCode, ShopifyCallOutcome.Failed, error, null);
+            }
+            ShopifyGraphQlErrors.TryGetPayload(response.Root, mutationField, out JsonElement payload);
+            return payload;
+        }
+
+        /// <summary>
+        /// <see cref="SendAsync"/>, then throw <see cref="ShopifyGraphQlException"/> when the answer carries top-level
+        /// errors and no data. A partial answer (errors plus data) is logged at Warning and returned.
+        /// </summary>
+        public async Task<ShopifyGraphQlResponse> QueryAsync(ShopifyGraphQlRequest request, CancellationToken cancellationToken)
+        {
+            ShopifyGraphQlResponse response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+            string? errors = response.ErrorSummary;
+            if (errors == null)
+            {
+                return response;
+            }
+            if (response.HasData)
+            {
+                LogEvent(ShopifyGraphQlLogKind.PartialData, MessageType.Warning, request.OperationName, response.StatusCode,
+                    $"Shopify GraphQL {request.OperationName} returned partial data with errors: {errors}", null, null);
+                return response;
+            }
+            LogEvent(ShopifyGraphQlLogKind.QueryFailed, MessageType.Error, request.OperationName, response.StatusCode,
+                $"Shopify GraphQL {request.OperationName} failed (HTTP {response.StatusCode}): {errors}", null, null);
+            throw new ShopifyGraphQlException(request.OperationName, response.StatusCode, ShopifyCallOutcome.Failed, errors, null);
         }
 
         /// <summary>
@@ -270,53 +319,13 @@ namespace AnointedAutomation.Shopify.GraphQL
             }
         }
 
-        /// <summary>
-        /// <see cref="SendAsync"/>, then throw <see cref="ShopifyGraphQlException"/> when the answer carries top-level
-        /// errors and no data. A partial answer (errors plus data) is logged at Warning and returned.
-        /// </summary>
-        public async Task<ShopifyGraphQlResponse> QueryAsync(ShopifyGraphQlRequest request, CancellationToken cancellationToken)
+        internal static string Snippet(string? body)
         {
-            ShopifyGraphQlResponse response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
-            string? errors = response.ErrorSummary;
-            if (errors == null)
+            if (string.IsNullOrEmpty(body))
             {
-                return response;
+                return string.Empty;
             }
-            if (response.HasData)
-            {
-                LogEvent(ShopifyGraphQlLogKind.PartialData, MessageType.Warning, request.OperationName, response.StatusCode,
-                    $"Shopify GraphQL {request.OperationName} returned partial data with errors: {errors}", null, null);
-                return response;
-            }
-            LogEvent(ShopifyGraphQlLogKind.QueryFailed, MessageType.Error, request.OperationName, response.StatusCode,
-                $"Shopify GraphQL {request.OperationName} failed (HTTP {response.StatusCode}): {errors}", null, null);
-            throw new ShopifyGraphQlException(request.OperationName, response.StatusCode, ShopifyCallOutcome.Failed, errors, null);
-        }
-
-        /// <summary>
-        /// Run a mutation and return data.&lt;<paramref name="mutationField"/>&gt;. Throws
-        /// <see cref="ShopifyGraphQlException"/> (Failed) on top-level errors, userErrors, or a missing payload.
-        /// </summary>
-        public async Task<JsonElement> MutateAsync(ShopifyGraphQlRequest request, string mutationField, CancellationToken cancellationToken)
-        {
-            if (request == null)
-            {
-                throw new ArgumentNullException(nameof(request));
-            }
-            if (string.IsNullOrWhiteSpace(mutationField))
-            {
-                throw new ArgumentException("A mutation field is required.", nameof(mutationField));
-            }
-            ShopifyGraphQlResponse response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
-            string? error = ShopifyGraphQlErrors.FirstMutationError(response.Root, mutationField);
-            if (error != null)
-            {
-                LogEvent(ShopifyGraphQlLogKind.MutationNotApplied, MessageType.Error, request.OperationName, response.StatusCode,
-                    $"Shopify GraphQL mutation {request.OperationName} ({mutationField}) did not apply (HTTP {response.StatusCode}): {error}", null, null);
-                throw new ShopifyGraphQlException(request.OperationName, response.StatusCode, ShopifyCallOutcome.Failed, error, null);
-            }
-            ShopifyGraphQlErrors.TryGetPayload(response.Root, mutationField, out JsonElement payload);
-            return payload;
+            return body.Length <= LogSnippetLength ? body : body.Substring(0, LogSnippetLength) + "...";
         }
 
         /// <summary>Hand one row to the consumer's sink, or log it through AnointedAutomation.Logging when none is set.</summary>
@@ -342,6 +351,17 @@ namespace AnointedAutomation.Shopify.GraphQL
                 default:
                     throw new ArgumentOutOfRangeException(nameof(level), level, "The client logs at Warning, Error or Critical.");
             }
+        }
+
+        private void LogNonJsonBody(string operation, int status, string snippet, JsonException ex)
+        {
+            string message = $"Shopify GraphQL {operation} HTTP {status} body is not JSON: {snippet}";
+            if (_options.LogSink != null)
+            {
+                _options.LogSink.Write(new ShopifyGraphQlLogEvent(ShopifyGraphQlLogKind.NonJsonBody, MessageType.Warning, operation, status, message, snippet, ex));
+                return;
+            }
+            LogMessage.Warning(message, ex, ("operation", operation), ("httpStatus", status));
         }
 
         private async Task<Attempt> SendOnceAsync(string url, ShopifyGraphQlRequest request, CancellationToken cancellationToken)
@@ -399,26 +419,6 @@ namespace AnointedAutomation.Shopify.GraphQL
                     return new Attempt(status, body, parsed, response.Headers.RetryAfter, null, parseError);
                 }
             }
-        }
-
-        private void LogNonJsonBody(string operation, int status, string snippet, JsonException ex)
-        {
-            string message = $"Shopify GraphQL {operation} HTTP {status} body is not JSON: {snippet}";
-            if (_options.LogSink != null)
-            {
-                _options.LogSink.Write(new ShopifyGraphQlLogEvent(ShopifyGraphQlLogKind.NonJsonBody, MessageType.Warning, operation, status, message, snippet, ex));
-                return;
-            }
-            LogMessage.Warning(message, ex, ("operation", operation), ("httpStatus", status));
-        }
-
-        internal static string Snippet(string? body)
-        {
-            if (string.IsNullOrEmpty(body))
-            {
-                return string.Empty;
-            }
-            return body.Length <= LogSnippetLength ? body : body.Substring(0, LogSnippetLength) + "...";
         }
 
         private sealed class Attempt

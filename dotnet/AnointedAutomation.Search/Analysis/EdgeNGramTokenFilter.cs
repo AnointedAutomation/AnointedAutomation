@@ -13,8 +13,8 @@ namespace AnointedAutomation.Search.Analysis
     /// as-you-type matching. Grams count UTF-16 code units, never splitting a surrogate pair.</summary>
     public sealed class EdgeNGramTokenFilter : ITokenFilter
     {
-        private readonly int _minGram;
         private readonly int _maxGram;
+        private readonly int _minGram;
         private readonly bool _preserveOriginal;
 
         /// <summary>

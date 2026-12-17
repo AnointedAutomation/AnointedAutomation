@@ -265,13 +265,13 @@ namespace AnointedAutomation.Cryptography
 
             internal string ChannelId { get; }
 
-            internal string SenderUserId { get; }
-
-            internal string SenderDeviceId { get; }
+            internal long ClaimedUnixSeconds { get; set; }
 
             internal byte[] MessageId { get; }
 
-            internal long ClaimedUnixSeconds { get; set; }
+            internal string SenderDeviceId { get; }
+
+            internal string SenderUserId { get; }
         }
     }
 }

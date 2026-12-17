@@ -13,9 +13,9 @@ namespace AnointedAutomation.AiUseGuard.Redaction
     /// </summary>
     internal sealed class PlaceholderMaskStrategy : IMaskingStrategy
     {
+        private readonly Dictionary<string, int> _lastNumberByCategory;
         private readonly Dictionary<string, string> _placeholders;
         private readonly Dictionary<string, string> _tokensByKey;
-        private readonly Dictionary<string, int> _lastNumberByCategory;
 
         /// <summary>Creates the strategy for one call.</summary>
         /// <param name="placeholders">The token-to-value map the call fills. Not null; the engine owns it.</param>

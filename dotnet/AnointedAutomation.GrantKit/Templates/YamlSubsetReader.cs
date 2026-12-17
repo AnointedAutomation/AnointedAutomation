@@ -73,6 +73,102 @@ namespace AnointedAutomation.GrantKit.Templates
             return root;
         }
 
+        private static void CheckUnsupported(string value, YamlLine line, int column)
+        {
+            if (value.Length == 0)
+            {
+                return;
+            }
+            char first = value[0];
+            if (first == '&')
+            {
+                throw new GrantKitFormatException(
+                    "An anchor ('&') is not supported in the YAML subset.",
+                    line.number,
+                    column);
+            }
+            if (first == '*')
+            {
+                throw new GrantKitFormatException(
+                    "An alias ('*') is not supported in the YAML subset.",
+                    line.number,
+                    column);
+            }
+            if (first == '!')
+            {
+                throw new GrantKitFormatException(
+                    "A tag ('!') is not supported in the YAML subset.",
+                    line.number,
+                    column);
+            }
+            if (first == '{' || first == '[')
+            {
+                throw new GrantKitFormatException(
+                    "Flow style ('{' or '[') is not supported in the YAML subset.",
+                    line.number,
+                    column);
+            }
+        }
+
+        private static GrantKitFormatException Fail(YamlLine line, string message)
+        {
+            return new GrantKitFormatException(message, line.number, line.indent + 1);
+        }
+
+        private static int FindSeparator(string content)
+        {
+            for (int i = 0; i < content.Length; i++)
+            {
+                if (content[i] != ':')
+                {
+                    continue;
+                }
+                if (i + 1 == content.Length || content[i + 1] == ' ')
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private static bool IsBlockString(string value, YamlLine line, int column)
+        {
+            if (string.Equals(value, "|", StringComparison.Ordinal))
+            {
+                return true;
+            }
+            if (string.Equals(value, ">", StringComparison.Ordinal))
+            {
+                return true;
+            }
+            if (value.StartsWith("|", StringComparison.Ordinal) || value.StartsWith(">", StringComparison.Ordinal))
+            {
+                throw new GrantKitFormatException(
+                    "A block string takes '|' or '>' with no modifier.",
+                    line.number,
+                    column);
+            }
+            return false;
+        }
+
+        private static bool IsItem(string content)
+        {
+            return string.Equals(content, "-", StringComparison.Ordinal)
+                || content.StartsWith("- ", StringComparison.Ordinal);
+        }
+
+        private static int NextContent(List<YamlLine> lines, int from)
+        {
+            for (int i = from; i < lines.Count; i++)
+            {
+                if (lines[i].hasContent)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
         private static TemplateNode ParseBlock(List<YamlLine> lines, ref int index, int indent)
         {
             if (lines[index].indent != indent)
@@ -84,61 +180,6 @@ namespace AnointedAutomation.GrantKit.Templates
                 return ParseSequence(lines, ref index, indent);
             }
             return ParseMapping(lines, ref index, indent);
-        }
-
-        private static TemplateNode ParseSequence(List<YamlLine> lines, ref int index, int indent)
-        {
-            int startLine = lines[index].number;
-            int startColumn = indent + 1;
-            List<TemplateNode> items = new List<TemplateNode>();
-            while (index < lines.Count)
-            {
-                YamlLine line = lines[index];
-                if (!line.hasContent)
-                {
-                    index++;
-                    continue;
-                }
-                if (line.indent < indent)
-                {
-                    break;
-                }
-                if (line.indent > indent)
-                {
-                    throw Fail(line, "This line is indented more than the sequence it belongs to.");
-                }
-                if (!IsItem(line.Content))
-                {
-                    break;
-                }
-                string rest = line.Content.Substring(1).Trim();
-                if (rest.Length == 0)
-                {
-                    int next = NextContent(lines, index + 1);
-                    if (next < 0 || lines[next].indent <= indent)
-                    {
-                        throw Fail(line, "A sequence item needs a value.");
-                    }
-                    index = next;
-                    items.Add(ParseBlock(lines, ref index, lines[next].indent));
-                    continue;
-                }
-                CheckUnsupported(rest, line, indent + 2);
-                if (IsBlockString(rest, line, indent + 2))
-                {
-                    items.Add(ReadBlockString(lines, ref index, rest, indent, line));
-                    continue;
-                }
-                if (FindSeparator(rest) < 0)
-                {
-                    items.Add(ScalarNode(rest, line, indent + 2));
-                    index++;
-                    continue;
-                }
-                line.SetContent(rest, indent + 2);
-                items.Add(ParseMapping(lines, ref index, indent + 2));
-            }
-            return TemplateNode.CreateSequence(items, startLine, startColumn);
         }
 
         private static TemplateNode ParseMapping(List<YamlLine> lines, ref int index, int indent)
@@ -219,6 +260,89 @@ namespace AnointedAutomation.GrantKit.Templates
                 entries.Add(new KeyValuePair<string, TemplateNode>(key, value));
             }
             return TemplateNode.CreateMapping(entries, startLine, startColumn);
+        }
+
+        private static TemplateNode ParseSequence(List<YamlLine> lines, ref int index, int indent)
+        {
+            int startLine = lines[index].number;
+            int startColumn = indent + 1;
+            List<TemplateNode> items = new List<TemplateNode>();
+            while (index < lines.Count)
+            {
+                YamlLine line = lines[index];
+                if (!line.hasContent)
+                {
+                    index++;
+                    continue;
+                }
+                if (line.indent < indent)
+                {
+                    break;
+                }
+                if (line.indent > indent)
+                {
+                    throw Fail(line, "This line is indented more than the sequence it belongs to.");
+                }
+                if (!IsItem(line.Content))
+                {
+                    break;
+                }
+                string rest = line.Content.Substring(1).Trim();
+                if (rest.Length == 0)
+                {
+                    int next = NextContent(lines, index + 1);
+                    if (next < 0 || lines[next].indent <= indent)
+                    {
+                        throw Fail(line, "A sequence item needs a value.");
+                    }
+                    index = next;
+                    items.Add(ParseBlock(lines, ref index, lines[next].indent));
+                    continue;
+                }
+                CheckUnsupported(rest, line, indent + 2);
+                if (IsBlockString(rest, line, indent + 2))
+                {
+                    items.Add(ReadBlockString(lines, ref index, rest, indent, line));
+                    continue;
+                }
+                if (FindSeparator(rest) < 0)
+                {
+                    items.Add(ScalarNode(rest, line, indent + 2));
+                    index++;
+                    continue;
+                }
+                line.SetContent(rest, indent + 2);
+                items.Add(ParseMapping(lines, ref index, indent + 2));
+            }
+            return TemplateNode.CreateSequence(items, startLine, startColumn);
+        }
+
+        private static YamlLine Prepare(string raw, int number)
+        {
+            string text = raw.TrimEnd(' ', '\t');
+            int indent = 0;
+            while (indent < text.Length && text[indent] == ' ')
+            {
+                indent++;
+            }
+            if (indent < text.Length && text[indent] == '\t')
+            {
+                throw new GrantKitFormatException(
+                    "A tab cannot indent a YAML line; use spaces.",
+                    number,
+                    indent + 1);
+            }
+            if (indent % 2 != 0)
+            {
+                throw new GrantKitFormatException(
+                    "A YAML line must be indented by a multiple of 2 spaces, not "
+                    + indent.ToString(CultureInfo.InvariantCulture) + ".",
+                    number,
+                    indent + 1);
+            }
+            string content = StripComment(text, indent);
+            bool hasContent = content.Length > 0;
+            return new YamlLine(text, indent, number, content, hasContent);
         }
 
         private static TemplateNode ReadBlockString(
@@ -310,29 +434,6 @@ namespace AnointedAutomation.GrantKit.Templates
             return TemplateNode.CreateScalar(text, header.number, header.indent + 1);
         }
 
-        private static TemplateNode ScalarNode(string value, YamlLine line, int column)
-        {
-            if (value.Length == 0)
-            {
-                return TemplateNode.CreateScalar(null, line.number, column);
-            }
-            char first = value[0];
-            if (first == '"')
-            {
-                return TemplateNode.CreateScalar(ReadDoubleQuoted(value, line, column), line.number, column);
-            }
-            if (first == '\'')
-            {
-                if (value.Length < 2 || value[value.Length - 1] != '\'')
-                {
-                    throw new GrantKitFormatException("A single-quoted value is not closed.", line.number, column);
-                }
-                string inner = value.Substring(1, value.Length - 2).Replace("''", "'");
-                return TemplateNode.CreateScalar(inner, line.number, column);
-            }
-            return TemplateNode.CreateScalar(value, line.number, column);
-        }
-
         private static string ReadDoubleQuoted(string value, YamlLine line, int column)
         {
             StringBuilder builder = new StringBuilder();
@@ -386,123 +487,27 @@ namespace AnointedAutomation.GrantKit.Templates
             throw new GrantKitFormatException("A double-quoted value is not closed.", line.number, column);
         }
 
-        private static void CheckUnsupported(string value, YamlLine line, int column)
+        private static TemplateNode ScalarNode(string value, YamlLine line, int column)
         {
             if (value.Length == 0)
             {
-                return;
+                return TemplateNode.CreateScalar(null, line.number, column);
             }
             char first = value[0];
-            if (first == '&')
+            if (first == '"')
             {
-                throw new GrantKitFormatException(
-                    "An anchor ('&') is not supported in the YAML subset.",
-                    line.number,
-                    column);
+                return TemplateNode.CreateScalar(ReadDoubleQuoted(value, line, column), line.number, column);
             }
-            if (first == '*')
+            if (first == '\'')
             {
-                throw new GrantKitFormatException(
-                    "An alias ('*') is not supported in the YAML subset.",
-                    line.number,
-                    column);
-            }
-            if (first == '!')
-            {
-                throw new GrantKitFormatException(
-                    "A tag ('!') is not supported in the YAML subset.",
-                    line.number,
-                    column);
-            }
-            if (first == '{' || first == '[')
-            {
-                throw new GrantKitFormatException(
-                    "Flow style ('{' or '[') is not supported in the YAML subset.",
-                    line.number,
-                    column);
-            }
-        }
-
-        private static bool IsBlockString(string value, YamlLine line, int column)
-        {
-            if (string.Equals(value, "|", StringComparison.Ordinal))
-            {
-                return true;
-            }
-            if (string.Equals(value, ">", StringComparison.Ordinal))
-            {
-                return true;
-            }
-            if (value.StartsWith("|", StringComparison.Ordinal) || value.StartsWith(">", StringComparison.Ordinal))
-            {
-                throw new GrantKitFormatException(
-                    "A block string takes '|' or '>' with no modifier.",
-                    line.number,
-                    column);
-            }
-            return false;
-        }
-
-        private static bool IsItem(string content)
-        {
-            return string.Equals(content, "-", StringComparison.Ordinal)
-                || content.StartsWith("- ", StringComparison.Ordinal);
-        }
-
-        private static int FindSeparator(string content)
-        {
-            for (int i = 0; i < content.Length; i++)
-            {
-                if (content[i] != ':')
+                if (value.Length < 2 || value[value.Length - 1] != '\'')
                 {
-                    continue;
+                    throw new GrantKitFormatException("A single-quoted value is not closed.", line.number, column);
                 }
-                if (i + 1 == content.Length || content[i + 1] == ' ')
-                {
-                    return i;
-                }
+                string inner = value.Substring(1, value.Length - 2).Replace("''", "'");
+                return TemplateNode.CreateScalar(inner, line.number, column);
             }
-            return -1;
-        }
-
-        private static int NextContent(List<YamlLine> lines, int from)
-        {
-            for (int i = from; i < lines.Count; i++)
-            {
-                if (lines[i].hasContent)
-                {
-                    return i;
-                }
-            }
-            return -1;
-        }
-
-        private static YamlLine Prepare(string raw, int number)
-        {
-            string text = raw.TrimEnd(' ', '\t');
-            int indent = 0;
-            while (indent < text.Length && text[indent] == ' ')
-            {
-                indent++;
-            }
-            if (indent < text.Length && text[indent] == '\t')
-            {
-                throw new GrantKitFormatException(
-                    "A tab cannot indent a YAML line; use spaces.",
-                    number,
-                    indent + 1);
-            }
-            if (indent % 2 != 0)
-            {
-                throw new GrantKitFormatException(
-                    "A YAML line must be indented by a multiple of 2 spaces, not "
-                    + indent.ToString(CultureInfo.InvariantCulture) + ".",
-                    number,
-                    indent + 1);
-            }
-            string content = StripComment(text, indent);
-            bool hasContent = content.Length > 0;
-            return new YamlLine(text, indent, number, content, hasContent);
+            return TemplateNode.CreateScalar(value, line.number, column);
         }
 
         private static string StripComment(string text, int start)
@@ -537,11 +542,6 @@ namespace AnointedAutomation.GrantKit.Templates
             return text.Substring(start).TrimEnd();
         }
 
-        private static GrantKitFormatException Fail(YamlLine line, string message)
-        {
-            return new GrantKitFormatException(message, line.number, line.indent + 1);
-        }
-
         /// <summary>One line of the document, with its indentation and its comment-free content.</summary>
         private sealed class YamlLine
         {
@@ -554,8 +554,11 @@ namespace AnointedAutomation.GrantKit.Templates
                 this.hasContent = hasContent;
             }
 
-            /// <summary>The raw line, with trailing whitespace removed.</summary>
-            internal string Text { get; }
+            /// <summary>The line after the indentation, with the comment removed.</summary>
+            internal string Content { get; private set; }
+
+            /// <summary>True when <see cref="Content"/> is not empty.</summary>
+            internal bool hasContent { get; }
 
             /// <summary>The number of leading spaces.</summary>
             internal int indent { get; private set; }
@@ -563,11 +566,8 @@ namespace AnointedAutomation.GrantKit.Templates
             /// <summary>The 1-based line number.</summary>
             internal int number { get; }
 
-            /// <summary>The line after the indentation, with the comment removed.</summary>
-            internal string Content { get; private set; }
-
-            /// <summary>True when <see cref="Content"/> is not empty.</summary>
-            internal bool hasContent { get; }
+            /// <summary>The raw line, with trailing whitespace removed.</summary>
+            internal string Text { get; }
 
             /// <summary>Replaces the line with the rest of a sequence item that starts a block.</summary>
             /// <param name="content">The new content.</param>

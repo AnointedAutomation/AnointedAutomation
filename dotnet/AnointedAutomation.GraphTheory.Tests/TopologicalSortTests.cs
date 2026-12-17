@@ -12,6 +12,43 @@ namespace AnointedAutomation.GraphTheory.Tests
     /// </summary>
     public class TopologicalSortTests
     {
+
+        /// <summary>
+        /// Proves that A->B->C->A plus D reports a cycle and keeps D out of it.
+        /// </summary>
+        [Fact]
+        public void Cycle_ReturnsCycleVertices()
+        {
+            DirectedGraph<string> graph = new DirectedGraph<string>(StringComparer.Ordinal);
+            graph.AddVertex("A");
+            graph.AddVertex("B");
+            graph.AddVertex("C");
+            graph.AddVertex("D");
+            graph.AddEdge("A", "B", 1);
+            graph.AddEdge("B", "C", 1);
+            graph.AddEdge("C", "A", 1);
+
+            TopologicalSortResult<string> result = TopologicalSort.Sort(graph);
+
+            Assert.False(result.IsAcyclic);
+            Assert.Empty(result.Order);
+            Assert.Equal(3, result.Cycle.Count);
+            Assert.Contains("A", result.Cycle);
+            Assert.Contains("B", result.Cycle);
+            Assert.Contains("C", result.Cycle);
+            for (int i = 0; i < result.Cycle.Count; i++)
+            {
+                string current = result.Cycle[i];
+                string next = result.Cycle[(i + 1) % result.Cycle.Count];
+                bool follows = (string.Equals(current, "A", StringComparison.Ordinal)
+                    && string.Equals(next, "B", StringComparison.Ordinal))
+                    || (string.Equals(current, "B", StringComparison.Ordinal)
+                    && string.Equals(next, "C", StringComparison.Ordinal))
+                    || (string.Equals(current, "C", StringComparison.Ordinal)
+                    && string.Equals(next, "A", StringComparison.Ordinal));
+                Assert.True(follows);
+            }
+        }
         /// <summary>
         /// Proves that every edge u->v has u before v and that A->B, A->C orders as A, B, C.
         /// </summary>
@@ -56,43 +93,6 @@ namespace AnointedAutomation.GraphTheory.Tests
 
             Assert.True(result.IsAcyclic);
             Assert.Equal(new string[] { "B", "A", "C" }, result.Order);
-        }
-
-        /// <summary>
-        /// Proves that A->B->C->A plus D reports a cycle and keeps D out of it.
-        /// </summary>
-        [Fact]
-        public void Cycle_ReturnsCycleVertices()
-        {
-            DirectedGraph<string> graph = new DirectedGraph<string>(StringComparer.Ordinal);
-            graph.AddVertex("A");
-            graph.AddVertex("B");
-            graph.AddVertex("C");
-            graph.AddVertex("D");
-            graph.AddEdge("A", "B", 1);
-            graph.AddEdge("B", "C", 1);
-            graph.AddEdge("C", "A", 1);
-
-            TopologicalSortResult<string> result = TopologicalSort.Sort(graph);
-
-            Assert.False(result.IsAcyclic);
-            Assert.Empty(result.Order);
-            Assert.Equal(3, result.Cycle.Count);
-            Assert.Contains("A", result.Cycle);
-            Assert.Contains("B", result.Cycle);
-            Assert.Contains("C", result.Cycle);
-            for (int i = 0; i < result.Cycle.Count; i++)
-            {
-                string current = result.Cycle[i];
-                string next = result.Cycle[(i + 1) % result.Cycle.Count];
-                bool follows = (string.Equals(current, "A", StringComparison.Ordinal)
-                    && string.Equals(next, "B", StringComparison.Ordinal))
-                    || (string.Equals(current, "B", StringComparison.Ordinal)
-                    && string.Equals(next, "C", StringComparison.Ordinal))
-                    || (string.Equals(current, "C", StringComparison.Ordinal)
-                    && string.Equals(next, "A", StringComparison.Ordinal));
-                Assert.True(follows);
-            }
         }
 
         /// <summary>

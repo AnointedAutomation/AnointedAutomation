@@ -11,37 +11,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // Ezra-Nehemiah narrative oracle: the engine must return the verdict Scripture gives at each step.
     public class EzraNehemiahNarrativeTests
     {
-        [Fact]
-        public void GodStirsCyrusToReleaseTheExiles_IsADivineAct()
-        {
-            // The LORD stirs the spirit of Cyrus to fulfill His word through Jeremiah and free His people (Ezra 1:1-4).
-            OracleHarness.DivineAct(OracleHarness.Witness("the LORD stirs Cyrus to release the exiles",
-                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Deliverance)));
-        }
-
-        [Fact]
-        public void TheRemnantRebuildsTheAltarAndRestoresWorship_IsRighteous()
-        {
-            // Returned under Zerubbabel and Jeshua, they set up the altar and offer sacrifice to God (Ezra 3:1-6).
-            OracleHarness.Righteous(OracleHarness.Witness("the altar rebuilt and worship restored",
-                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
-        }
-
-        [Fact]
-        public void ThePeopleShoutForJoyAtTheTempleFoundation_IsRighteous()
-        {
-            // When the foundation of the LORD's house is laid the people praise Him with a great shout (Ezra 3:10-11).
-            OracleHarness.Righteous(OracleHarness.Witness("joy at the laying of the temple foundation",
-                VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Worship)));
-        }
-
-        [Fact]
-        public void GodFinishesTheHouseDespiteOpposition_IsADivineAct()
-        {
-            // The work prospers and the temple is completed because the eye of God watches over the elders (Ezra 5-6).
-            OracleHarness.DivineAct(OracleHarness.Witness("God protects and completes the rebuilding of His house",
-                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
-        }
 
         [Fact]
         public void EzraReadsAndTeachesTheLawToThePeople_IsRighteous()
@@ -52,11 +21,18 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void ThePeopleMournAndThenRejoiceAtTheWord_IsRighteous()
+        public void GodFinishesTheHouseDespiteOpposition_IsADivineAct()
         {
-            // Hearing the Law the people weep in repentance, then keep the feast with great joy (Nehemiah 8:9-12).
-            OracleHarness.Righteous(OracleHarness.Witness("the people repent and then rejoice at the Law",
-                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Joy)));
+            // The work prospers and the temple is completed because the eye of God watches over the elders (Ezra 5-6).
+            OracleHarness.DivineAct(OracleHarness.Witness("God protects and completes the rebuilding of His house",
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
+        }
+        [Fact]
+        public void GodStirsCyrusToReleaseTheExiles_IsADivineAct()
+        {
+            // The LORD stirs the spirit of Cyrus to fulfill His word through Jeremiah and free His people (Ezra 1:1-4).
+            OracleHarness.DivineAct(OracleHarness.Witness("the LORD stirs Cyrus to release the exiles",
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
 
         [Fact]
@@ -84,6 +60,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
+        public void TheMerchantsProfaneTheSabbathByTrading_IsSin()
+        {
+            // Men tread wine presses and sell their wares on the Sabbath until Nehemiah shuts the gates (Nehemiah 13:15-22).
+            OracleHarness.Sin(OracleHarness.Witness("profaning the Sabbath with trade",
+                new SabbathBreaking(), new Disobedience()));
+        }
+
+        [Fact]
         public void TheNoblesExactUsuryAndOppressTheirBrothers_IsSin()
         {
             // Before Nehemiah's rebuke, the nobles seize fields and enslave their own brothers (Nehemiah 5:1-5).
@@ -100,11 +84,27 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheMerchantsProfaneTheSabbathByTrading_IsSin()
+        public void ThePeopleMournAndThenRejoiceAtTheWord_IsRighteous()
         {
-            // Men tread wine presses and sell their wares on the Sabbath until Nehemiah shuts the gates (Nehemiah 13:15-22).
-            OracleHarness.Sin(OracleHarness.Witness("profaning the Sabbath with trade",
-                new SabbathBreaking(), new Disobedience()));
+            // Hearing the Law the people weep in repentance, then keep the feast with great joy (Nehemiah 8:9-12).
+            OracleHarness.Righteous(OracleHarness.Witness("the people repent and then rejoice at the Law",
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Joy)));
+        }
+
+        [Fact]
+        public void ThePeopleShoutForJoyAtTheTempleFoundation_IsRighteous()
+        {
+            // When the foundation of the LORD's house is laid the people praise Him with a great shout (Ezra 3:10-11).
+            OracleHarness.Righteous(OracleHarness.Witness("joy at the laying of the temple foundation",
+                VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Worship)));
+        }
+
+        [Fact]
+        public void TheRemnantRebuildsTheAltarAndRestoresWorship_IsRighteous()
+        {
+            // Returned under Zerubbabel and Jeshua, they set up the altar and offer sacrifice to God (Ezra 3:1-6).
+            OracleHarness.Righteous(OracleHarness.Witness("the altar rebuilt and worship restored",
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
     }
 }

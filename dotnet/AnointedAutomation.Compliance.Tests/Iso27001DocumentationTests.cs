@@ -68,6 +68,24 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that the machine-readable catalog names the ISMS clauses and the Annex A groups the skill checks, so the
+        /// YAML a fresh chat reads matches what the auditor implements.
+        /// </summary>
+        [Fact]
+        public void ControlsYaml_NamesTheClausesAndAnnexAGroups()
+        {
+            string text = File.ReadAllText(Path.Combine(SkillDirectory(), "controls.yaml"));
+
+            Assert.Contains("Clause 4.3", text);
+            Assert.Contains("Clause 6.1.2", text);
+            Assert.Contains("Clause 9.3", text);
+            Assert.Contains("Annex A 5.9", text);
+            Assert.Contains("Annex A 5.12", text);
+            Assert.Contains("Annex A 8.2", text);
+            Assert.Contains("Annex A 8.32", text);
+        }
+
+        /// <summary>
         /// Proves that the skill documents the Statement of Applicability draft, how to generate it, the review a person
         /// must perform and the fresh-chat test, so a new session can run the skill from the SKILL.md alone.
         /// </summary>
@@ -87,24 +105,6 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Contains("A.6 people", text);
             Assert.Contains("A.7 physical", text);
             Assert.Contains("A.8 technological", text);
-        }
-
-        /// <summary>
-        /// Proves that the machine-readable catalog names the ISMS clauses and the Annex A groups the skill checks, so the
-        /// YAML a fresh chat reads matches what the auditor implements.
-        /// </summary>
-        [Fact]
-        public void ControlsYaml_NamesTheClausesAndAnnexAGroups()
-        {
-            string text = File.ReadAllText(Path.Combine(SkillDirectory(), "controls.yaml"));
-
-            Assert.Contains("Clause 4.3", text);
-            Assert.Contains("Clause 6.1.2", text);
-            Assert.Contains("Clause 9.3", text);
-            Assert.Contains("Annex A 5.9", text);
-            Assert.Contains("Annex A 5.12", text);
-            Assert.Contains("Annex A 8.2", text);
-            Assert.Contains("Annex A 8.32", text);
         }
 
         /// <summary>

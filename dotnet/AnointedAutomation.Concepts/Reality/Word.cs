@@ -15,6 +15,8 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class Word
     {
+
+        private readonly Reality reality;
         /// <summary>
         /// Initializes a new instance of the <see cref="Word"/> class as the medium of a given
         /// reality.
@@ -29,8 +31,6 @@ namespace AnointedAutomation.Concepts
 
             this.reality = reality;
         }
-
-        private readonly Reality reality;
 
         /// <summary>
         /// Carries an agent's deed, done on a given foundation, into reality, and returns reality's

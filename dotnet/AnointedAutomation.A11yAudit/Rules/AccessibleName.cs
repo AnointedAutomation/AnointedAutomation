@@ -19,11 +19,11 @@ namespace AnointedAutomation.A11yAudit.Rules
             this.dynamic = dynamic;
         }
 
-        /// <summary>The name, or an empty string when the element has none.</summary>
-        internal string Name { get; }
-
         /// <summary>True when the element or a label it names looks like a template, so a person must check it.</summary>
         internal bool dynamic { get; }
+
+        /// <summary>The name, or an empty string when the element has none.</summary>
+        internal string Name { get; }
     }
 
     /// <summary>
@@ -151,6 +151,105 @@ namespace AnointedAutomation.A11yAudit.Rules
             return trimmed.ToLowerInvariant();
         }
 
+        /// <summary>Reads an attribute trimmed, or an empty string when it is absent, blank or whitespace only.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <param name="name">The attribute name.</param>
+        /// <returns>The trimmed value, or an empty string.</returns>
+        private static string AttributeText(HtmlElement element, string name)
+        {
+            string? value = element.GetAttribute(name);
+            if (value == null)
+            {
+                return string.Empty;
+            }
+
+            return value.Trim();
+        }
+
+        /// <summary>Builds the id, label and script lookup of a document in one pass.</summary>
+        /// <param name="document">The page to index.</param>
+        /// <returns>The document index.</returns>
+        private static DocumentIndex BuildIndex(HtmlDocument document)
+        {
+            DocumentIndex index = new DocumentIndex();
+            IReadOnlyList<HtmlElement> elements = document.AllElements;
+            for (int i = 0; i < elements.Count; i++)
+            {
+                HtmlElement element = elements[i];
+                if (string.Equals(element.TagName, "script", StringComparison.Ordinal))
+                {
+                    index.hasScript = true;
+                }
+
+                string? id = element.GetAttribute("id");
+                if (id != null && id.Length > 0 && !index.ById.ContainsKey(id))
+                {
+                    index.ById.Add(id, element);
+                }
+
+                if (string.Equals(element.TagName, "label", StringComparison.Ordinal))
+                {
+                    string? target = element.GetAttribute("for");
+                    if (target != null)
+                    {
+                        string trimmed = target.Trim();
+                        if (trimmed.Length > 0 && !index.LabelsByFor.ContainsKey(trimmed))
+                        {
+                            index.LabelsByFor.Add(trimmed, element);
+                        }
+                    }
+                }
+            }
+
+            return index;
+        }
+
+        /// <summary>Reads the alt text of a nested image, so an image link is named by its alt.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>The alt text of the first nested image, or an empty string.</returns>
+        private static string ChildImageAlt(HtmlElement element)
+        {
+            for (int i = 0; i < element.Children.Count; i++)
+            {
+                HtmlElement child = element.Children[i];
+                if (string.Equals(child.TagName, "img", StringComparison.Ordinal))
+                {
+                    string alt = AttributeText(child, "alt");
+                    if (alt.Length > 0)
+                    {
+                        return alt;
+                    }
+                }
+            }
+
+            return string.Empty;
+        }
+
+        /// <summary>Reads the text of the first child with the given tag name.</summary>
+        /// <param name="element">The parent.</param>
+        /// <param name="tagName">The lower-case child tag name.</param>
+        /// <returns>The child's text, or an empty string.</returns>
+        private static string ChildText(HtmlElement element, string tagName)
+        {
+            for (int i = 0; i < element.Children.Count; i++)
+            {
+                if (string.Equals(element.Children[i].TagName, tagName, StringComparison.Ordinal))
+                {
+                    return element.Children[i].TextContent();
+                }
+            }
+
+            return string.Empty;
+        }
+
+        /// <summary>Returns the lookup table of a document, building it on first use.</summary>
+        /// <param name="document">The page to index.</param>
+        /// <returns>The document index.</returns>
+        private static DocumentIndex IndexOf(HtmlDocument document)
+        {
+            return Indexes.GetValue(document, BuildIndex);
+        }
+
         /// <summary>Tells whether an element is a form control, whose own content is not its name.</summary>
         /// <param name="element">The element to read.</param>
         /// <returns>True for an input, a select, a textarea, a meter, a progress and an output.</returns>
@@ -163,6 +262,69 @@ namespace AnointedAutomation.A11yAudit.Rules
                 || string.Equals(tag, "meter", StringComparison.Ordinal)
                 || string.Equals(tag, "progress", StringComparison.Ordinal)
                 || string.Equals(tag, "output", StringComparison.Ordinal);
+        }
+
+        /// <summary>Tells whether an element looks like a page template that a browser would fill in later.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>True when an attribute holds a template marker or a binding prefix.</returns>
+        private static bool IsTemplate(HtmlElement element)
+        {
+            IReadOnlyList<KeyValuePair<string, string>> attributes = element.Attributes;
+            for (int i = 0; i < attributes.Count; i++)
+            {
+                string name = attributes[i].Key;
+                string value = attributes[i].Value;
+                if (value.Contains("{{", StringComparison.Ordinal)
+                    || value.Contains("${", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+                if (name.StartsWith("v-", StringComparison.Ordinal)
+                    || name.StartsWith("x-", StringComparison.Ordinal)
+                    || name.StartsWith(":", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Reads the text a <c>label</c> gives a form control: one whose <c>for</c> names its id, else the wrapping one.</summary>
+        /// <param name="index">The document index.</param>
+        /// <param name="control">The control.</param>
+        /// <returns>The label text, or an empty string.</returns>
+        private static string LabelName(DocumentIndex index, HtmlElement control)
+        {
+            string? id = control.GetAttribute("id");
+            if (id != null && id.Length > 0)
+            {
+                HtmlElement? label = index.FindLabelFor(id);
+                if (label != null)
+                {
+                    string labelText = label.TextContent();
+                    if (labelText.Length > 0)
+                    {
+                        return labelText;
+                    }
+                }
+            }
+
+            HtmlElement? parent = control.Parent;
+            while (parent != null)
+            {
+                if (string.Equals(parent.TagName, "label", StringComparison.Ordinal))
+                {
+                    string text = parent.TextContent();
+                    if (text.Length > 0)
+                    {
+                        return text;
+                    }
+                }
+                parent = parent.Parent;
+            }
+
+            return string.Empty;
         }
 
         /// <summary>Reads the name a native HTML attribute gives an element.</summary>
@@ -215,168 +377,6 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
 
             return string.Empty;
-        }
-
-        /// <summary>Reads the text a <c>label</c> gives a form control: one whose <c>for</c> names its id, else the wrapping one.</summary>
-        /// <param name="index">The document index.</param>
-        /// <param name="control">The control.</param>
-        /// <returns>The label text, or an empty string.</returns>
-        private static string LabelName(DocumentIndex index, HtmlElement control)
-        {
-            string? id = control.GetAttribute("id");
-            if (id != null && id.Length > 0)
-            {
-                HtmlElement? label = index.FindLabelFor(id);
-                if (label != null)
-                {
-                    string labelText = label.TextContent();
-                    if (labelText.Length > 0)
-                    {
-                        return labelText;
-                    }
-                }
-            }
-
-            HtmlElement? parent = control.Parent;
-            while (parent != null)
-            {
-                if (string.Equals(parent.TagName, "label", StringComparison.Ordinal))
-                {
-                    string text = parent.TextContent();
-                    if (text.Length > 0)
-                    {
-                        return text;
-                    }
-                }
-                parent = parent.Parent;
-            }
-
-            return string.Empty;
-        }
-
-        /// <summary>Reads the alt text of a nested image, so an image link is named by its alt.</summary>
-        /// <param name="element">The element to read.</param>
-        /// <returns>The alt text of the first nested image, or an empty string.</returns>
-        private static string ChildImageAlt(HtmlElement element)
-        {
-            for (int i = 0; i < element.Children.Count; i++)
-            {
-                HtmlElement child = element.Children[i];
-                if (string.Equals(child.TagName, "img", StringComparison.Ordinal))
-                {
-                    string alt = AttributeText(child, "alt");
-                    if (alt.Length > 0)
-                    {
-                        return alt;
-                    }
-                }
-            }
-
-            return string.Empty;
-        }
-
-        /// <summary>Reads the text of the first child with the given tag name.</summary>
-        /// <param name="element">The parent.</param>
-        /// <param name="tagName">The lower-case child tag name.</param>
-        /// <returns>The child's text, or an empty string.</returns>
-        private static string ChildText(HtmlElement element, string tagName)
-        {
-            for (int i = 0; i < element.Children.Count; i++)
-            {
-                if (string.Equals(element.Children[i].TagName, tagName, StringComparison.Ordinal))
-                {
-                    return element.Children[i].TextContent();
-                }
-            }
-
-            return string.Empty;
-        }
-
-        /// <summary>Reads an attribute trimmed, or an empty string when it is absent, blank or whitespace only.</summary>
-        /// <param name="element">The element to read.</param>
-        /// <param name="name">The attribute name.</param>
-        /// <returns>The trimmed value, or an empty string.</returns>
-        private static string AttributeText(HtmlElement element, string name)
-        {
-            string? value = element.GetAttribute(name);
-            if (value == null)
-            {
-                return string.Empty;
-            }
-
-            return value.Trim();
-        }
-
-        /// <summary>Tells whether an element looks like a page template that a browser would fill in later.</summary>
-        /// <param name="element">The element to read.</param>
-        /// <returns>True when an attribute holds a template marker or a binding prefix.</returns>
-        private static bool IsTemplate(HtmlElement element)
-        {
-            IReadOnlyList<KeyValuePair<string, string>> attributes = element.Attributes;
-            for (int i = 0; i < attributes.Count; i++)
-            {
-                string name = attributes[i].Key;
-                string value = attributes[i].Value;
-                if (value.Contains("{{", StringComparison.Ordinal)
-                    || value.Contains("${", StringComparison.Ordinal))
-                {
-                    return true;
-                }
-                if (name.StartsWith("v-", StringComparison.Ordinal)
-                    || name.StartsWith("x-", StringComparison.Ordinal)
-                    || name.StartsWith(":", StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>Returns the lookup table of a document, building it on first use.</summary>
-        /// <param name="document">The page to index.</param>
-        /// <returns>The document index.</returns>
-        private static DocumentIndex IndexOf(HtmlDocument document)
-        {
-            return Indexes.GetValue(document, BuildIndex);
-        }
-
-        /// <summary>Builds the id, label and script lookup of a document in one pass.</summary>
-        /// <param name="document">The page to index.</param>
-        /// <returns>The document index.</returns>
-        private static DocumentIndex BuildIndex(HtmlDocument document)
-        {
-            DocumentIndex index = new DocumentIndex();
-            IReadOnlyList<HtmlElement> elements = document.AllElements;
-            for (int i = 0; i < elements.Count; i++)
-            {
-                HtmlElement element = elements[i];
-                if (string.Equals(element.TagName, "script", StringComparison.Ordinal))
-                {
-                    index.hasScript = true;
-                }
-
-                string? id = element.GetAttribute("id");
-                if (id != null && id.Length > 0 && !index.ById.ContainsKey(id))
-                {
-                    index.ById.Add(id, element);
-                }
-
-                if (string.Equals(element.TagName, "label", StringComparison.Ordinal))
-                {
-                    string? target = element.GetAttribute("for");
-                    if (target != null)
-                    {
-                        string trimmed = target.Trim();
-                        if (trimmed.Length > 0 && !index.LabelsByFor.ContainsKey(trimmed))
-                        {
-                            index.LabelsByFor.Add(trimmed, element);
-                        }
-                    }
-                }
-            }
-
-            return index;
         }
 
         /// <summary>The ids, the for-labels and the script flag of one document, read once.</summary>

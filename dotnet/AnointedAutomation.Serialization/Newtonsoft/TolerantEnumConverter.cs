@@ -40,40 +40,6 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             return underlying.IsEnum;
         }
 
-        /// <inheritdoc />
-        public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
-        {
-            // A non-nullable enum is its own underlying type; only Nullable<T> unwraps, and that is also what decides
-            // the "unknown" answer below (null for T?, default(T) for T).
-            Type? nullableUnderlying = Nullable.GetUnderlyingType(objectType);
-            bool isNullable = nullableUnderlying != null;
-            Type enumType = objectType;
-            if (nullableUnderlying != null)
-            {
-                enumType = nullableUnderlying;
-            }
-
-            object? parsed = TryRead(reader, enumType);
-            if (parsed != null)
-            {
-                return parsed;
-            }
-
-            return isNullable ? null : Activator.CreateInstance(enumType);
-        }
-
-        /// <inheritdoc />
-        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
-        {
-            if (value == null)
-            {
-                writer.WriteNull();
-                return;
-            }
-
-            writer.WriteValue(ToWire((Enum)value));
-        }
-
         /// <summary>The value parsed from <paramref name="text"/> per the read rules, or null when unknown.</summary>
         public static object? Parse(Type enumType, string? text)
         {
@@ -108,6 +74,28 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             return parsed == null ? (T?)null : (T)parsed;
         }
 
+        /// <inheritdoc />
+        public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
+        {
+            // A non-nullable enum is its own underlying type; only Nullable<T> unwraps, and that is also what decides
+            // the "unknown" answer below (null for T?, default(T) for T).
+            Type? nullableUnderlying = Nullable.GetUnderlyingType(objectType);
+            bool isNullable = nullableUnderlying != null;
+            Type enumType = objectType;
+            if (nullableUnderlying != null)
+            {
+                enumType = nullableUnderlying;
+            }
+
+            object? parsed = TryRead(reader, enumType);
+            if (parsed != null)
+            {
+                return parsed;
+            }
+
+            return isNullable ? null : Activator.CreateInstance(enumType);
+        }
+
         /// <summary>The wire string for <paramref name="value"/>: its [EnumMember] value when present, otherwise its name.</summary>
         public static string ToWire(Enum value)
         {
@@ -125,18 +113,16 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             return value.ToString();
         }
 
-        private static object? TryRead(JsonReader reader, Type enumType)
+        /// <inheritdoc />
+        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
         {
-            switch (reader.TokenType)
+            if (value == null)
             {
-                case JsonToken.String:
-                    return Parse(enumType, (string?)reader.Value);
-                case JsonToken.Integer:
-                    object number = Enum.ToObject(enumType, Convert.ToInt64(reader.Value, System.Globalization.CultureInfo.InvariantCulture));
-                    return Enum.IsDefined(enumType, number) ? number : null;
-                default:
-                    return null;
+                writer.WriteNull();
+                return;
             }
+
+            writer.WriteValue(ToWire((Enum)value));
         }
 
         private static EnumMap BuildMap(Type enumType)
@@ -156,6 +142,20 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             }
 
             return map;
+        }
+
+        private static object? TryRead(JsonReader reader, Type enumType)
+        {
+            switch (reader.TokenType)
+            {
+                case JsonToken.String:
+                    return Parse(enumType, (string?)reader.Value);
+                case JsonToken.Integer:
+                    object number = Enum.ToObject(enumType, Convert.ToInt64(reader.Value, System.Globalization.CultureInfo.InvariantCulture));
+                    return Enum.IsDefined(enumType, number) ? number : null;
+                default:
+                    return null;
+            }
         }
 
         private sealed class EnumMap

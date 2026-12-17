@@ -15,8 +15,8 @@ namespace AnointedAutomation.Optimization.Logging
     /// </summary>
     public sealed class LogMessageLogger : ILogger
     {
-        private readonly string _category;
         private readonly LogLevel _minimumLevel;
+        private readonly string _category;
 
         /// <summary>
         /// Creates the adapter.

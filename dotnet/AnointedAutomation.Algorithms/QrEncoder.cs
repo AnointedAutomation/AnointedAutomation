@@ -47,6 +47,47 @@ namespace AnointedAutomation.Algorithms.QrCode
             return matrix;
         }
 
+        // ---- Stage 5: masking ----
+
+        private static int ApplyBestMask(QrMatrix m, QrErrorCorrectionLevel ecc)
+        {
+            int bestMask = 0;
+            int bestPenalty = int.MaxValue;
+            for (int mask = 0; mask < 8; mask++)
+            {
+                ApplyMask(m, mask);
+                PlaceFormatInformation(m, ecc, mask); // format bits affect penalty scoring
+                int penalty = QrMaskScorer.Score(m);
+                if (penalty < bestPenalty)
+                {
+                    bestPenalty = penalty;
+                    bestMask = mask;
+                }
+                ApplyMask(m, mask); // toggle back off (mask is its own inverse)
+            }
+            ApplyMask(m, bestMask);
+            return bestMask;
+        }
+
+        private static void ApplyMask(QrMatrix m, int mask)
+        {
+            int size = m.Size;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    if (m.IsFunction(x, y))
+                    {
+                        continue;
+                    }
+                    if (MaskCondition(mask, x, y))
+                    {
+                        m.Toggle(x, y);
+                    }
+                }
+            }
+        }
+
         // ---- Stage 1: data codewords (mode + count + bytes + terminator + padding) ----
 
         private static byte[] BuildDataCodewords(byte[] payload, int version, QrErrorCorrectionLevel ecc)
@@ -76,50 +117,6 @@ namespace AnointedAutomation.Algorithms.QrCode
             {
                 result.Add(PadBytes[pad % 2]);
                 pad++;
-            }
-            return result.ToArray();
-        }
-
-        // ---- Stage 2: split into blocks, add EC, interleave ----
-
-        private static byte[] StructureFinalMessage(byte[] dataCodewords, int version, QrErrorCorrectionLevel ecc)
-        {
-            QrEcBlocks layout = QrVersion.GetEcBlocks(version, ecc);
-            int totalBlocks = layout.TotalBlocks;
-            byte[][] dataBlocks = new byte[totalBlocks][];
-            byte[][] ecBlocks = new byte[totalBlocks][];
-
-            int offset = 0;
-            for (int b = 0; b < totalBlocks; b++)
-            {
-                int dataLen = b < layout.Group1Blocks ? layout.Group1DataCodewords : layout.Group2DataCodewords;
-                byte[] block = new byte[dataLen];
-                Array.Copy(dataCodewords, offset, block, 0, dataLen);
-                offset += dataLen;
-                dataBlocks[b] = block;
-                ecBlocks[b] = ReedSolomonEncoder.Encode(block, layout.EcCodewordsPerBlock);
-            }
-
-            List<byte> result = new List<byte>();
-            // Interleave data codewords column-by-column across blocks.
-            int maxData = Math.Max(layout.Group1DataCodewords, layout.Group2DataCodewords);
-            for (int i = 0; i < maxData; i++)
-            {
-                for (int b = 0; b < totalBlocks; b++)
-                {
-                    if (i < dataBlocks[b].Length)
-                    {
-                        result.Add(dataBlocks[b][i]);
-                    }
-                }
-            }
-            // Interleave EC codewords (every block has the same EC count).
-            for (int i = 0; i < layout.EcCodewordsPerBlock; i++)
-            {
-                for (int b = 0; b < totalBlocks; b++)
-                {
-                    result.Add(ecBlocks[b][i]);
-                }
             }
             return result.ToArray();
         }
@@ -168,22 +165,34 @@ namespace AnointedAutomation.Algorithms.QrCode
             }
         }
 
-        private static void PlaceFinder(QrMatrix m, int x0, int y0)
+        private static int DataPairRightColumn(int column)
         {
-            for (int dy = -1; dy <= 7; dy++)
+            // Shift the remaining pairs left to skip the vertical timing column.
+            return column <= 6 ? column - 1 : column;
+        }
+
+        private static bool IsInFinder(int cx, int cy, int size)
+        {
+            // Alignment centres land inside a finder region when near a corner.
+            bool nearTopLeft = cx <= 8 && cy <= 8;
+            bool nearTopRight = cx >= size - 9 && cy <= 8;
+            bool nearBottomLeft = cx <= 8 && cy >= size - 9;
+            return nearTopLeft || nearTopRight || nearBottomLeft;
+        }
+
+        private static bool MaskCondition(int mask, int x, int y)
+        {
+            switch (mask)
             {
-                for (int dx = -1; dx <= 7; dx++)
-                {
-                    int x = x0 + dx;
-                    int y = y0 + dy;
-                    if (x < 0 || y < 0 || x >= m.Size || y >= m.Size)
-                    {
-                        continue;
-                    }
-                    int ring = Math.Max(Math.Abs(dx - 3), Math.Abs(dy - 3));
-                    bool dark = ring <= 1 || ring == 3; // Centre and outer border, excluding the separator.
-                    m.SetFunction(x, y, dark);
-                }
+                case 0: return (x + y) % 2 == 0;
+                case 1: return y % 2 == 0;
+                case 2: return x % 3 == 0;
+                case 3: return (x + y) % 3 == 0;
+                case 4: return ((y / 2) + (x / 3)) % 2 == 0;
+                case 5: return ((x * y) % 2) + ((x * y) % 3) == 0;
+                case 6: return (((x * y) % 2) + ((x * y) % 3)) % 2 == 0;
+                case 7: return (((x + y) % 2) + ((x * y) % 3)) % 2 == 0;
+                default: return false;
             }
         }
 
@@ -196,55 +205,6 @@ namespace AnointedAutomation.Algorithms.QrCode
                     int ring = Math.Max(Math.Abs(dx), Math.Abs(dy));
                     bool dark = ring != 1; // dark centre + dark outer ring, light middle ring
                     m.SetFunction(cx + dx, cy + dy, dark);
-                }
-            }
-        }
-
-        private static bool IsInFinder(int cx, int cy, int size)
-        {
-            // Alignment centres land inside a finder region when near a corner.
-            bool nearTopLeft = cx <= 8 && cy <= 8;
-            bool nearTopRight = cx >= size - 9 && cy <= 8;
-            bool nearBottomLeft = cx <= 8 && cy >= size - 9;
-            return nearTopLeft || nearTopRight || nearBottomLeft;
-        }
-
-        private static void ReserveFormatArea(QrMatrix m)
-        {
-            int size = m.Size;
-            for (int i = 0; i <= 8; i++)
-            {
-                if (!m.IsFunction(i, 8))
-                {
-                    m.SetFunction(i, 8, false);
-                }
-                if (!m.IsFunction(8, i))
-                {
-                    m.SetFunction(8, i, false);
-                }
-            }
-            for (int i = 0; i < 8; i++)
-            {
-                if (!m.IsFunction(size - 1 - i, 8))
-                {
-                    m.SetFunction(size - 1 - i, 8, false);
-                }
-                if (!m.IsFunction(8, size - 1 - i))
-                {
-                    m.SetFunction(8, size - 1 - i, false);
-                }
-            }
-        }
-
-        private static void ReserveVersionArea(QrMatrix m)
-        {
-            int size = m.Size;
-            for (int i = 0; i < 6; i++)
-            {
-                for (int j = 0; j < 3; j++)
-                {
-                    m.SetFunction(size - 11 + j, i, false);
-                    m.SetFunction(i, size - 11 + j, false);
                 }
             }
         }
@@ -279,73 +239,22 @@ namespace AnointedAutomation.Algorithms.QrCode
             }
         }
 
-        private static int DataPairRightColumn(int column)
+        private static void PlaceFinder(QrMatrix m, int x0, int y0)
         {
-            // Shift the remaining pairs left to skip the vertical timing column.
-            return column <= 6 ? column - 1 : column;
-        }
-
-        private static bool ReadBit(byte[] codewords, int bitIndex)
-        {
-            int value = codewords[bitIndex >> 3];
-            int bit = 7 - (bitIndex & 7);
-            return ((value >> bit) & 1) == 1;
-        }
-
-        // ---- Stage 5: masking ----
-
-        private static int ApplyBestMask(QrMatrix m, QrErrorCorrectionLevel ecc)
-        {
-            int bestMask = 0;
-            int bestPenalty = int.MaxValue;
-            for (int mask = 0; mask < 8; mask++)
+            for (int dy = -1; dy <= 7; dy++)
             {
-                ApplyMask(m, mask);
-                PlaceFormatInformation(m, ecc, mask); // format bits affect penalty scoring
-                int penalty = QrMaskScorer.Score(m);
-                if (penalty < bestPenalty)
+                for (int dx = -1; dx <= 7; dx++)
                 {
-                    bestPenalty = penalty;
-                    bestMask = mask;
-                }
-                ApplyMask(m, mask); // toggle back off (mask is its own inverse)
-            }
-            ApplyMask(m, bestMask);
-            return bestMask;
-        }
-
-        private static void ApplyMask(QrMatrix m, int mask)
-        {
-            int size = m.Size;
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    if (m.IsFunction(x, y))
+                    int x = x0 + dx;
+                    int y = y0 + dy;
+                    if (x < 0 || y < 0 || x >= m.Size || y >= m.Size)
                     {
                         continue;
                     }
-                    if (MaskCondition(mask, x, y))
-                    {
-                        m.Toggle(x, y);
-                    }
+                    int ring = Math.Max(Math.Abs(dx - 3), Math.Abs(dy - 3));
+                    bool dark = ring <= 1 || ring == 3; // Centre and outer border, excluding the separator.
+                    m.SetFunction(x, y, dark);
                 }
-            }
-        }
-
-        private static bool MaskCondition(int mask, int x, int y)
-        {
-            switch (mask)
-            {
-                case 0: return (x + y) % 2 == 0;
-                case 1: return y % 2 == 0;
-                case 2: return x % 3 == 0;
-                case 3: return (x + y) % 3 == 0;
-                case 4: return ((y / 2) + (x / 3)) % 2 == 0;
-                case 5: return ((x * y) % 2) + ((x * y) % 3) == 0;
-                case 6: return (((x * y) % 2) + ((x * y) % 3)) % 2 == 0;
-                case 7: return (((x + y) % 2) + ((x * y) % 3)) % 2 == 0;
-                default: return false;
             }
         }
 
@@ -396,10 +305,101 @@ namespace AnointedAutomation.Algorithms.QrCode
             }
         }
 
+        private static bool ReadBit(byte[] codewords, int bitIndex)
+        {
+            int value = codewords[bitIndex >> 3];
+            int bit = 7 - (bitIndex & 7);
+            return ((value >> bit) & 1) == 1;
+        }
+
+        private static void ReserveFormatArea(QrMatrix m)
+        {
+            int size = m.Size;
+            for (int i = 0; i <= 8; i++)
+            {
+                if (!m.IsFunction(i, 8))
+                {
+                    m.SetFunction(i, 8, false);
+                }
+                if (!m.IsFunction(8, i))
+                {
+                    m.SetFunction(8, i, false);
+                }
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                if (!m.IsFunction(size - 1 - i, 8))
+                {
+                    m.SetFunction(size - 1 - i, 8, false);
+                }
+                if (!m.IsFunction(8, size - 1 - i))
+                {
+                    m.SetFunction(8, size - 1 - i, false);
+                }
+            }
+        }
+
+        private static void ReserveVersionArea(QrMatrix m)
+        {
+            int size = m.Size;
+            for (int i = 0; i < 6; i++)
+            {
+                for (int j = 0; j < 3; j++)
+                {
+                    m.SetFunction(size - 11 + j, i, false);
+                    m.SetFunction(i, size - 11 + j, false);
+                }
+            }
+        }
+
         private static void SetFunctionBit(QrMatrix m, int x, int y, int value, int bitIndex)
         {
             bool bit = ((value >> bitIndex) & 1) == 1;
             m.SetFunction(x, y, bit);
+        }
+
+        // ---- Stage 2: split into blocks, add EC, interleave ----
+
+        private static byte[] StructureFinalMessage(byte[] dataCodewords, int version, QrErrorCorrectionLevel ecc)
+        {
+            QrEcBlocks layout = QrVersion.GetEcBlocks(version, ecc);
+            int totalBlocks = layout.TotalBlocks;
+            byte[][] dataBlocks = new byte[totalBlocks][];
+            byte[][] ecBlocks = new byte[totalBlocks][];
+
+            int offset = 0;
+            for (int b = 0; b < totalBlocks; b++)
+            {
+                int dataLen = b < layout.Group1Blocks ? layout.Group1DataCodewords : layout.Group2DataCodewords;
+                byte[] block = new byte[dataLen];
+                Array.Copy(dataCodewords, offset, block, 0, dataLen);
+                offset += dataLen;
+                dataBlocks[b] = block;
+                ecBlocks[b] = ReedSolomonEncoder.Encode(block, layout.EcCodewordsPerBlock);
+            }
+
+            List<byte> result = new List<byte>();
+            // Interleave data codewords column-by-column across blocks.
+            int maxData = Math.Max(layout.Group1DataCodewords, layout.Group2DataCodewords);
+            for (int i = 0; i < maxData; i++)
+            {
+                for (int b = 0; b < totalBlocks; b++)
+                {
+                    if (i < dataBlocks[b].Length)
+                    {
+                        result.Add(dataBlocks[b][i]);
+                    }
+                }
+            }
+            // Interleave EC codewords (every block has the same EC count).
+            for (int i = 0; i < layout.EcCodewordsPerBlock; i++)
+            {
+                for (int b = 0; b < totalBlocks; b++)
+                {
+                    result.Add(ecBlocks[b][i]);
+                }
+            }
+            return result.ToArray();
         }
 
         /// <summary>Minimal MSB-first bit accumulator.</summary>

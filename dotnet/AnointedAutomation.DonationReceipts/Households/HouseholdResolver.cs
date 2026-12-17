@@ -287,14 +287,28 @@ namespace AnointedAutomation.DonationReceipts
             return new HouseholdResult(households, findings);
         }
 
+        private static List<(int Left, int Right)> BuildBlockedPairs(IReadOnlyList<(string, string)> pairs, Dictionary<string, int> indexById)
+        {
+            List<(int Left, int Right)> blocked = new List<(int Left, int Right)>();
+            for (int i = 0; i < pairs.Count; i++)
+            {
+                (string leftId, string rightId) = pairs[i];
+                int left;
+                int right;
+                if (!indexById.TryGetValue(leftId, out left) || !indexById.TryGetValue(rightId, out right))
+                {
+                    continue;
+                }
+
+                blocked.Add(left < right ? (left, right) : (right, left));
+            }
+
+            return blocked;
+        }
+
         private static int CompareDonors(Donor left, Donor right)
         {
             return string.CompareOrdinal(left.Id, right.Id);
-        }
-
-        private static int CompareHouseholds(Household left, Household right)
-        {
-            return string.CompareOrdinal(left.Primary.Id, right.Primary.Id);
         }
 
         private static int CompareFindings(ReceiptFinding left, ReceiptFinding right)
@@ -316,46 +330,9 @@ namespace AnointedAutomation.DonationReceipts
             return string.CompareOrdinal(left.Message, right.Message);
         }
 
-        private static List<(int Left, int Right)> BuildBlockedPairs(IReadOnlyList<(string, string)> pairs, Dictionary<string, int> indexById)
+        private static int CompareHouseholds(Household left, Household right)
         {
-            List<(int Left, int Right)> blocked = new List<(int Left, int Right)>();
-            for (int i = 0; i < pairs.Count; i++)
-            {
-                (string leftId, string rightId) = pairs[i];
-                int left;
-                int right;
-                if (!indexById.TryGetValue(leftId, out left) || !indexById.TryGetValue(rightId, out right))
-                {
-                    continue;
-                }
-
-                blocked.Add(left < right ? (left, right) : (right, left));
-            }
-
-            return blocked;
-        }
-
-        private static string NormalizeEmail(string email, bool stripPlusTag)
-        {
-            string normalized = email.Trim().ToLowerInvariant();
-            if (!stripPlusTag)
-            {
-                return normalized;
-            }
-
-            int at = normalized.IndexOf('@');
-            if (at < 0)
-            {
-                return normalized;
-            }
-
-            int plus = normalized.IndexOf('+', 0, at);
-            if (plus < 0)
-            {
-                return normalized;
-            }
-
-            return normalized.Substring(0, plus) + normalized.Substring(at);
+            return string.CompareOrdinal(left.Primary.Id, right.Primary.Id);
         }
 
         private static string? NormalizeAddress(PostalAddress address)
@@ -383,6 +360,29 @@ namespace AnointedAutomation.DonationReceipts
             }
 
             return Whitespace.Replace(value.Trim(), " ").ToUpperInvariant();
+        }
+
+        private static string NormalizeEmail(string email, bool stripPlusTag)
+        {
+            string normalized = email.Trim().ToLowerInvariant();
+            if (!stripPlusTag)
+            {
+                return normalized;
+            }
+
+            int at = normalized.IndexOf('@');
+            if (at < 0)
+            {
+                return normalized;
+            }
+
+            int plus = normalized.IndexOf('+', 0, at);
+            if (plus < 0)
+            {
+                return normalized;
+            }
+
+            return normalized.Substring(0, plus) + normalized.Substring(at);
         }
 
         private static string NormalizeFamilyName(string familyName)

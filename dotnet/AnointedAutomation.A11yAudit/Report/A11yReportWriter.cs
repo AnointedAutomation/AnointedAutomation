@@ -18,149 +18,6 @@ namespace AnointedAutomation.A11yAudit.Report
         /// <summary>How many rule groups "what to fix first" lists.</summary>
         private const int TopRuleCount = 5;
 
-        /// <summary>Writes the report as plain text for a terminal or a plain file.</summary>
-        /// <param name="site">The run to report. Not null.</param>
-        /// <returns>The report.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="site"/> is null.</exception>
-        public static string ToText(A11ySiteResult site)
-        {
-            if (site == null)
-            {
-                throw new ArgumentNullException(nameof(site));
-            }
-
-            StringBuilder text = new StringBuilder();
-            text.Append("Accessibility report for ").Append(site.SiteUrl).Append('\n');
-            text.Append('\n');
-            text.Append(Summary(site)).Append('\n');
-            text.Append('\n');
-
-            IReadOnlyList<RuleGroup> groups = GroupRules(site);
-            if (groups.Count > 0)
-            {
-                text.Append("What to fix first:").Append('\n');
-                int shown = 0;
-                for (int i = 0; i < groups.Count && shown < TopRuleCount; i++)
-                {
-                    shown++;
-                    text.Append("  ").Append(shown.ToString(CultureInfo.InvariantCulture)).Append(". ")
-                        .Append(groups[i].ruleId).Append(" (").Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
-                        .Append(groups[i].count == 1 ? " place): " : " places): ")
-                        .Append(groups[i].help).Append('\n');
-                    text.Append("     ").Append(groups[i].helpUrl).Append('\n');
-                }
-                text.Append('\n');
-            }
-
-            for (int i = 0; i < site.Pages.Count; i++)
-            {
-                A11yPageResult page = site.Pages[i];
-                text.Append("Page ").Append(page.Url).Append('\n');
-                if (page.Failure != null)
-                {
-                    text.Append("  Could not be read: ").Append(page.Failure).Append('\n');
-                    text.Append('\n');
-                    continue;
-                }
-
-                if (page.Findings.Count == 0)
-                {
-                    text.Append("  No problem found by the checks that can run without a browser.").Append('\n');
-                    text.Append('\n');
-                    continue;
-                }
-
-                WriteTextFindings(text, page.Findings);
-                text.Append('\n');
-            }
-
-            if (site.SiteFindings.Count > 0)
-            {
-                text.Append("Problems on the site as a whole:").Append('\n');
-                WriteTextFindings(text, site.SiteFindings);
-                text.Append('\n');
-            }
-
-            text.Append(Limitation());
-            return text.ToString();
-        }
-
-        /// <summary>Writes the report as Markdown for a pull request or a wiki page.</summary>
-        /// <param name="site">The run to report. Not null.</param>
-        /// <returns>The report.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="site"/> is null.</exception>
-        public static string ToMarkdown(A11ySiteResult site)
-        {
-            if (site == null)
-            {
-                throw new ArgumentNullException(nameof(site));
-            }
-
-            StringBuilder text = new StringBuilder();
-            text.Append("# Accessibility report for ").Append(site.SiteUrl).Append('\n');
-            text.Append('\n');
-            text.Append(Summary(site)).Append('\n');
-            text.Append('\n');
-            text.Append("| How much it blocks | Problems |\n|---|---:|\n");
-            text.Append("| Critical | ").Append(Count(site, A11yImpact.Critical)).Append(" |\n");
-            text.Append("| Serious | ").Append(Count(site, A11yImpact.Serious)).Append(" |\n");
-            text.Append("| Moderate | ").Append(Count(site, A11yImpact.Moderate)).Append(" |\n");
-            text.Append("| Minor | ").Append(Count(site, A11yImpact.Minor)).Append(" |\n");
-            text.Append('\n');
-
-            IReadOnlyList<RuleGroup> groups = GroupRules(site);
-            if (groups.Count > 0)
-            {
-                text.Append("## What to fix first\n\n");
-                int shown = 0;
-                for (int i = 0; i < groups.Count && shown < TopRuleCount; i++)
-                {
-                    shown++;
-                    text.Append(shown.ToString(CultureInfo.InvariantCulture)).Append(". **")
-                        .Append(groups[i].ruleId).Append("** (").Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
-                        .Append(groups[i].count == 1 ? " place): " : " places): ")
-                        .Append(EscapeMarkdown(groups[i].help)).Append(" [How to fix](").Append(groups[i].helpUrl).Append(")\n");
-                }
-                text.Append('\n');
-            }
-
-            for (int i = 0; i < site.Pages.Count; i++)
-            {
-                A11yPageResult page = site.Pages[i];
-                text.Append("## ").Append(page.Url).Append("\n\n");
-                if (page.Failure != null)
-                {
-                    text.Append("Could not be read: ").Append(EscapeMarkdown(page.Failure)).Append("\n\n");
-                    continue;
-                }
-
-                if (page.Findings.Count == 0)
-                {
-                    text.Append("No problem found by the checks that can run without a browser.\n\n");
-                    continue;
-                }
-
-                for (int f = 0; f < page.Findings.Count; f++)
-                {
-                    text.Append("- ").Append(Describe(page.Findings[f])).Append('\n');
-                }
-                text.Append('\n');
-            }
-
-            if (site.SiteFindings.Count > 0)
-            {
-                text.Append("## The site as a whole\n\n");
-                for (int f = 0; f < site.SiteFindings.Count; f++)
-                {
-                    text.Append("- ").Append(Describe(site.SiteFindings[f])).Append('\n');
-                }
-                text.Append('\n');
-            }
-
-            text.Append("---\n\n").Append(Limitation());
-            return text.ToString();
-        }
-
         /// <summary>Writes the report as one HTML page, with no script and no external file.</summary>
         /// <param name="site">The run to report. Not null.</param>
         /// <returns>The page.</returns>
@@ -257,38 +114,168 @@ namespace AnointedAutomation.A11yAudit.Report
             return html.ToString();
         }
 
-        /// <summary>The one-sentence summary the three formats share.</summary>
-        /// <param name="site">The run to summarize.</param>
-        /// <returns>The summary sentence.</returns>
-        private static string Summary(A11ySiteResult site)
+        /// <summary>Writes the report as Markdown for a pull request or a wiki page.</summary>
+        /// <param name="site">The run to report. Not null.</param>
+        /// <returns>The report.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="site"/> is null.</exception>
+        public static string ToMarkdown(A11ySiteResult site)
         {
-            int pages = site.pagesAudited;
-            int failed = TotalFailed(site);
-            StringBuilder summary = new StringBuilder();
-            summary.Append(pages.ToString(CultureInfo.InvariantCulture))
-                .Append(pages == 1 ? " page checked" : " pages checked");
-            if (site.pagesFailed > 0)
+            if (site == null)
             {
-                summary.Append(", ").Append(site.pagesFailed.ToString(CultureInfo.InvariantCulture))
-                    .Append(" could not be read");
+                throw new ArgumentNullException(nameof(site));
             }
-            summary.Append(". ");
-            summary.Append(failed.ToString(CultureInfo.InvariantCulture))
-                .Append(failed == 1 ? " problem stops someone from using the site" : " problems stop people from using the site");
-            summary.Append(". ");
-            summary.Append(site.needsReviewCount.ToString(CultureInfo.InvariantCulture))
-                .Append(site.needsReviewCount == 1 ? " more thing needs a person to look" : " more things need a person to look");
-            summary.Append('.');
-            return summary.ToString();
+
+            StringBuilder text = new StringBuilder();
+            text.Append("# Accessibility report for ").Append(site.SiteUrl).Append('\n');
+            text.Append('\n');
+            text.Append(Summary(site)).Append('\n');
+            text.Append('\n');
+            text.Append("| How much it blocks | Problems |\n|---|---:|\n");
+            text.Append("| Critical | ").Append(Count(site, A11yImpact.Critical)).Append(" |\n");
+            text.Append("| Serious | ").Append(Count(site, A11yImpact.Serious)).Append(" |\n");
+            text.Append("| Moderate | ").Append(Count(site, A11yImpact.Moderate)).Append(" |\n");
+            text.Append("| Minor | ").Append(Count(site, A11yImpact.Minor)).Append(" |\n");
+            text.Append('\n');
+
+            IReadOnlyList<RuleGroup> groups = GroupRules(site);
+            if (groups.Count > 0)
+            {
+                text.Append("## What to fix first\n\n");
+                int shown = 0;
+                for (int i = 0; i < groups.Count && shown < TopRuleCount; i++)
+                {
+                    shown++;
+                    text.Append(shown.ToString(CultureInfo.InvariantCulture)).Append(". **")
+                        .Append(groups[i].ruleId).Append("** (").Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
+                        .Append(groups[i].count == 1 ? " place): " : " places): ")
+                        .Append(EscapeMarkdown(groups[i].help)).Append(" [How to fix](").Append(groups[i].helpUrl).Append(")\n");
+                }
+                text.Append('\n');
+            }
+
+            for (int i = 0; i < site.Pages.Count; i++)
+            {
+                A11yPageResult page = site.Pages[i];
+                text.Append("## ").Append(page.Url).Append("\n\n");
+                if (page.Failure != null)
+                {
+                    text.Append("Could not be read: ").Append(EscapeMarkdown(page.Failure)).Append("\n\n");
+                    continue;
+                }
+
+                if (page.Findings.Count == 0)
+                {
+                    text.Append("No problem found by the checks that can run without a browser.\n\n");
+                    continue;
+                }
+
+                for (int f = 0; f < page.Findings.Count; f++)
+                {
+                    text.Append("- ").Append(Describe(page.Findings[f])).Append('\n');
+                }
+                text.Append('\n');
+            }
+
+            if (site.SiteFindings.Count > 0)
+            {
+                text.Append("## The site as a whole\n\n");
+                for (int f = 0; f < site.SiteFindings.Count; f++)
+                {
+                    text.Append("- ").Append(Describe(site.SiteFindings[f])).Append('\n');
+                }
+                text.Append('\n');
+            }
+
+            text.Append("---\n\n").Append(Limitation());
+            return text.ToString();
         }
 
-        /// <summary>The note every report ends with, so no one reads the tool as a certificate.</summary>
-        /// <returns>The limitation note.</returns>
-        private static string Limitation()
+        /// <summary>Writes the report as plain text for a terminal or a plain file.</summary>
+        /// <param name="site">The run to report. Not null.</param>
+        /// <returns>The report.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="site"/> is null.</exception>
+        public static string ToText(A11ySiteResult site)
         {
-            return "This tool reads the HTML of each page. It finds many WCAG 2.2 AA problems but not all of them: color "
-                + "contrast, focus order, keyboard traps, target size and content on hover need a browser and a person. "
-                + "Check the site by hand before you call it accessible.";
+            if (site == null)
+            {
+                throw new ArgumentNullException(nameof(site));
+            }
+
+            StringBuilder text = new StringBuilder();
+            text.Append("Accessibility report for ").Append(site.SiteUrl).Append('\n');
+            text.Append('\n');
+            text.Append(Summary(site)).Append('\n');
+            text.Append('\n');
+
+            IReadOnlyList<RuleGroup> groups = GroupRules(site);
+            if (groups.Count > 0)
+            {
+                text.Append("What to fix first:").Append('\n');
+                int shown = 0;
+                for (int i = 0; i < groups.Count && shown < TopRuleCount; i++)
+                {
+                    shown++;
+                    text.Append("  ").Append(shown.ToString(CultureInfo.InvariantCulture)).Append(". ")
+                        .Append(groups[i].ruleId).Append(" (").Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
+                        .Append(groups[i].count == 1 ? " place): " : " places): ")
+                        .Append(groups[i].help).Append('\n');
+                    text.Append("     ").Append(groups[i].helpUrl).Append('\n');
+                }
+                text.Append('\n');
+            }
+
+            for (int i = 0; i < site.Pages.Count; i++)
+            {
+                A11yPageResult page = site.Pages[i];
+                text.Append("Page ").Append(page.Url).Append('\n');
+                if (page.Failure != null)
+                {
+                    text.Append("  Could not be read: ").Append(page.Failure).Append('\n');
+                    text.Append('\n');
+                    continue;
+                }
+
+                if (page.Findings.Count == 0)
+                {
+                    text.Append("  No problem found by the checks that can run without a browser.").Append('\n');
+                    text.Append('\n');
+                    continue;
+                }
+
+                WriteTextFindings(text, page.Findings);
+                text.Append('\n');
+            }
+
+            if (site.SiteFindings.Count > 0)
+            {
+                text.Append("Problems on the site as a whole:").Append('\n');
+                WriteTextFindings(text, site.SiteFindings);
+                text.Append('\n');
+            }
+
+            text.Append(Limitation());
+            return text.ToString();
+        }
+
+        /// <summary>Writes one row of the impact table.</summary>
+        /// <param name="html">The page so far.</param>
+        /// <param name="label">The plain-language label.</param>
+        /// <param name="site">The run to read.</param>
+        /// <param name="impact">The impact of the row.</param>
+        private static void AppendHtmlCountRow(StringBuilder html, string label, A11ySiteResult site, A11yImpact impact)
+        {
+            html.Append("<tr><td>").Append(label).Append("</td><td>")
+                .Append(Count(site, impact).ToString(CultureInfo.InvariantCulture)).Append("</td></tr>\n");
+        }
+
+        /// <summary>Orders rule groups by count, most first, then by id, so the report is stable.</summary>
+        /// <param name="left">The first group.</param>
+        /// <param name="right">The second group.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareGroups(RuleGroup left, RuleGroup right)
+        {
+            int byCount = right.count.CompareTo(left.count);
+            return byCount != 0 ? byCount : string.CompareOrdinal(left.ruleId, right.ruleId);
         }
 
         /// <summary>Counts the failed findings with one impact.</summary>
@@ -301,18 +288,30 @@ namespace AnointedAutomation.A11yAudit.Report
             return site.FailedByImpact.TryGetValue(impact, out count) ? count : 0;
         }
 
-        /// <summary>Counts every failed finding of the run.</summary>
-        /// <param name="site">The run to read.</param>
-        /// <returns>The count.</returns>
-        private static int TotalFailed(A11ySiteResult site)
+        /// <summary>Writes one line of finding prose for Markdown.</summary>
+        /// <param name="finding">The finding to describe.</param>
+        /// <returns>The line.</returns>
+        private static string Describe(A11yFinding finding)
         {
-            int total = 0;
-            foreach (KeyValuePair<A11yImpact, int> entry in site.FailedByImpact)
-            {
-                total += entry.Value;
-            }
+            return "**" + finding.impact.ToString() + "** `" + finding.RuleId + "` line "
+                + finding.line.ToString(CultureInfo.InvariantCulture) + ": " + EscapeMarkdown(finding.Message)
+                + " (`" + finding.Path + "`)";
+        }
 
-            return total;
+        /// <summary>Escapes text for HTML.</summary>
+        /// <param name="value">The text to escape.</param>
+        /// <returns>The escaped text.</returns>
+        private static string Encode(string value)
+        {
+            return WebUtility.HtmlEncode(value);
+        }
+
+        /// <summary>Escapes the Markdown characters that would change the meaning of a line.</summary>
+        /// <param name="value">The text to escape.</param>
+        /// <returns>The escaped text.</returns>
+        private static string EscapeMarkdown(string value)
+        {
+            return value.Replace("|", "\\|", StringComparison.Ordinal);
         }
 
         /// <summary>Groups the failed findings by rule, most places first, then by rule id.</summary>
@@ -350,14 +349,52 @@ namespace AnointedAutomation.A11yAudit.Report
             return groups.AsReadOnly();
         }
 
-        /// <summary>Orders rule groups by count, most first, then by id, so the report is stable.</summary>
-        /// <param name="left">The first group.</param>
-        /// <param name="right">The second group.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareGroups(RuleGroup left, RuleGroup right)
+        /// <summary>The note every report ends with, so no one reads the tool as a certificate.</summary>
+        /// <returns>The limitation note.</returns>
+        private static string Limitation()
         {
-            int byCount = right.count.CompareTo(left.count);
-            return byCount != 0 ? byCount : string.CompareOrdinal(left.ruleId, right.ruleId);
+            return "This tool reads the HTML of each page. It finds many WCAG 2.2 AA problems but not all of them: color "
+                + "contrast, focus order, keyboard traps, target size and content on hover need a browser and a person. "
+                + "Check the site by hand before you call it accessible.";
+        }
+
+        /// <summary>The one-sentence summary the three formats share.</summary>
+        /// <param name="site">The run to summarize.</param>
+        /// <returns>The summary sentence.</returns>
+        private static string Summary(A11ySiteResult site)
+        {
+            int pages = site.pagesAudited;
+            int failed = TotalFailed(site);
+            StringBuilder summary = new StringBuilder();
+            summary.Append(pages.ToString(CultureInfo.InvariantCulture))
+                .Append(pages == 1 ? " page checked" : " pages checked");
+            if (site.pagesFailed > 0)
+            {
+                summary.Append(", ").Append(site.pagesFailed.ToString(CultureInfo.InvariantCulture))
+                    .Append(" could not be read");
+            }
+            summary.Append(". ");
+            summary.Append(failed.ToString(CultureInfo.InvariantCulture))
+                .Append(failed == 1 ? " problem stops someone from using the site" : " problems stop people from using the site");
+            summary.Append(". ");
+            summary.Append(site.needsReviewCount.ToString(CultureInfo.InvariantCulture))
+                .Append(site.needsReviewCount == 1 ? " more thing needs a person to look" : " more things need a person to look");
+            summary.Append('.');
+            return summary.ToString();
+        }
+
+        /// <summary>Counts every failed finding of the run.</summary>
+        /// <param name="site">The run to read.</param>
+        /// <returns>The count.</returns>
+        private static int TotalFailed(A11ySiteResult site)
+        {
+            int total = 0;
+            foreach (KeyValuePair<A11yImpact, int> entry in site.FailedByImpact)
+            {
+                total += entry.Value;
+            }
+
+            return total;
         }
 
         /// <summary>Finds a rule of the kit by id, or null for an imported axe rule.</summary>
@@ -393,43 +430,6 @@ namespace AnointedAutomation.A11yAudit.Report
             }
         }
 
-        /// <summary>Writes one line of finding prose for Markdown.</summary>
-        /// <param name="finding">The finding to describe.</param>
-        /// <returns>The line.</returns>
-        private static string Describe(A11yFinding finding)
-        {
-            return "**" + finding.impact.ToString() + "** `" + finding.RuleId + "` line "
-                + finding.line.ToString(CultureInfo.InvariantCulture) + ": " + EscapeMarkdown(finding.Message)
-                + " (`" + finding.Path + "`)";
-        }
-
-        /// <summary>Writes one row of the impact table.</summary>
-        /// <param name="html">The page so far.</param>
-        /// <param name="label">The plain-language label.</param>
-        /// <param name="site">The run to read.</param>
-        /// <param name="impact">The impact of the row.</param>
-        private static void AppendHtmlCountRow(StringBuilder html, string label, A11ySiteResult site, A11yImpact impact)
-        {
-            html.Append("<tr><td>").Append(label).Append("</td><td>")
-                .Append(Count(site, impact).ToString(CultureInfo.InvariantCulture)).Append("</td></tr>\n");
-        }
-
-        /// <summary>Escapes text for HTML.</summary>
-        /// <param name="value">The text to escape.</param>
-        /// <returns>The escaped text.</returns>
-        private static string Encode(string value)
-        {
-            return WebUtility.HtmlEncode(value);
-        }
-
-        /// <summary>Escapes the Markdown characters that would change the meaning of a line.</summary>
-        /// <param name="value">The text to escape.</param>
-        /// <returns>The escaped text.</returns>
-        private static string EscapeMarkdown(string value)
-        {
-            return value.Replace("|", "\\|", StringComparison.Ordinal);
-        }
-
         /// <summary>One rule and how many places it failed in, with its help.</summary>
         private sealed class RuleGroup
         {
@@ -446,13 +446,13 @@ namespace AnointedAutomation.A11yAudit.Report
                 this.helpUrl = helpUrl;
             }
 
-            internal string ruleId { get; }
-
             internal int count { get; }
 
             internal string help { get; }
 
             internal string helpUrl { get; }
+
+            internal string ruleId { get; }
         }
     }
 }

@@ -16,18 +16,18 @@ namespace AnointedAutomation.SSO.Owin
     /// </summary>
     public interface IAnointedLogoutReplayStore
     {
-        /// <summary>Records a jti atomically.</summary>
-        /// <param name="jti">The token id.</param>
-        /// <param name="rememberUntil">When the entry may be forgotten.</param>
-        /// <param name="cancellationToken">Cancels the call.</param>
-        /// <returns>True when the jti was new; false when it was already recorded.</returns>
-        Task<bool> TryAddAsync(string jti, DateTimeOffset rememberUntil, CancellationToken cancellationToken);
 
         /// <summary>Forgets a jti, so a retry after a failed handler runs again.</summary>
         /// <param name="jti">The token id.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>A task that completes when the entry is gone.</returns>
         Task RemoveAsync(string jti, CancellationToken cancellationToken);
+        /// <summary>Records a jti atomically.</summary>
+        /// <param name="jti">The token id.</param>
+        /// <param name="rememberUntil">When the entry may be forgotten.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>True when the jti was new; false when it was already recorded.</returns>
+        Task<bool> TryAddAsync(string jti, DateTimeOffset rememberUntil, CancellationToken cancellationToken);
     }
 
     /// <summary>
@@ -47,6 +47,20 @@ namespace AnointedAutomation.SSO.Owin
                 throw new ArgumentNullException(nameof(timeProvider));
             }
             _timeProvider = timeProvider;
+        }
+
+        /// <summary>Forgets a jti.</summary>
+        /// <param name="jti">The token id.</param>
+        /// <param name="cancellationToken">Unused; the store is synchronous.</param>
+        /// <returns>A completed task.</returns>
+        public Task RemoveAsync(string jti, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrEmpty(jti))
+            {
+                throw new ArgumentException("A jti is required.", nameof(jti));
+            }
+            _seen.TryRemove(jti, out DateTimeOffset _);
+            return Task.CompletedTask;
         }
 
         /// <summary>Records a jti atomically, replacing an entry that has already expired.</summary>
@@ -71,20 +85,6 @@ namespace AnointedAutomation.SSO.Owin
                 return Task.FromResult(true);
             }
             return Task.FromResult(false);
-        }
-
-        /// <summary>Forgets a jti.</summary>
-        /// <param name="jti">The token id.</param>
-        /// <param name="cancellationToken">Unused; the store is synchronous.</param>
-        /// <returns>A completed task.</returns>
-        public Task RemoveAsync(string jti, CancellationToken cancellationToken)
-        {
-            if (string.IsNullOrEmpty(jti))
-            {
-                throw new ArgumentException("A jti is required.", nameof(jti));
-            }
-            _seen.TryRemove(jti, out DateTimeOffset _);
-            return Task.CompletedTask;
         }
 
         /// <summary>Drops every entry whose time has passed.</summary>

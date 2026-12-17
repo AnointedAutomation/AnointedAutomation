@@ -82,6 +82,27 @@ namespace AnointedAutomation.SSO
         }
 
         /// <summary>
+        /// Builds the discovery and JWKS cache the Logout Token validator reads signing keys from.
+        /// </summary>
+        /// <param name="httpClient">The client used for discovery and JWKS requests.</param>
+        /// <param name="issuer">The issuer whose discovery document is read.</param>
+        /// <returns>A configuration manager over https discovery.</returns>
+        public static IConfigurationManager<OpenIdConnectConfiguration> CreateConfigurationManager(HttpClient httpClient, string issuer)
+        {
+            if (httpClient == null)
+            {
+                throw new ArgumentNullException(nameof(httpClient));
+            }
+            if (string.IsNullOrWhiteSpace(issuer))
+            {
+                throw new ArgumentException("An issuer is required.", nameof(issuer));
+            }
+            string metadataAddress = issuer.TrimEnd('/') + "/.well-known/openid-configuration";
+            HttpDocumentRetriever retriever = new HttpDocumentRetriever(httpClient) { RequireHttps = true };
+            return new ConfigurationManager<OpenIdConnectConfiguration>(metadataAddress, new OpenIdConnectConfigurationRetriever(), retriever);
+        }
+
+        /// <summary>
         /// Copies validated Anointed Automation settings onto the OpenID Connect handler options.
         /// </summary>
         /// <param name="anointed">Validated settings.</param>
@@ -122,6 +143,21 @@ namespace AnointedAutomation.SSO
         }
 
         /// <summary>
+        /// Fails the sign-in when the principal's <c>email_verified</c> claim is not true.
+        /// </summary>
+        /// <param name="context">The token validated context.</param>
+        /// <returns>True when the sign-in may continue; false when it was failed.</returns>
+        internal static bool EnforceVerifiedEmail(TokenValidatedContext context)
+        {
+            if (context.Principal != null && context.Principal.IsAnointedEmailVerified())
+            {
+                return true;
+            }
+            context.Fail("email_not_verified: Anointed Automation did not vouch for a verified email for this user.");
+            return false;
+        }
+
+        /// <summary>
         /// Puts the verified-email check in front of whatever OnTokenValidated handler is already set.
         /// </summary>
         /// <param name="events">The events object to modify.</param>
@@ -141,21 +177,6 @@ namespace AnointedAutomation.SSO
                     await next(context).ConfigureAwait(false);
                 }
             };
-        }
-
-        /// <summary>
-        /// Fails the sign-in when the principal's <c>email_verified</c> claim is not true.
-        /// </summary>
-        /// <param name="context">The token validated context.</param>
-        /// <returns>True when the sign-in may continue; false when it was failed.</returns>
-        internal static bool EnforceVerifiedEmail(TokenValidatedContext context)
-        {
-            if (context.Principal != null && context.Principal.IsAnointedEmailVerified())
-            {
-                return true;
-            }
-            context.Fail("email_not_verified: Anointed Automation did not vouch for a verified email for this user.");
-            return false;
         }
 
         /// <summary>
@@ -182,27 +203,6 @@ namespace AnointedAutomation.SSO
                 CreateConfigurationManager(serviceProvider.GetRequiredService<IHttpClientFactory>().CreateClient(MetadataHttpClientName), anointed.Issuer),
                 serviceProvider.GetRequiredService<TimeProvider>()));
             services.TryAddSingleton<AnointedBackchannelLogoutHandler>();
-        }
-
-        /// <summary>
-        /// Builds the discovery and JWKS cache the Logout Token validator reads signing keys from.
-        /// </summary>
-        /// <param name="httpClient">The client used for discovery and JWKS requests.</param>
-        /// <param name="issuer">The issuer whose discovery document is read.</param>
-        /// <returns>A configuration manager over https discovery.</returns>
-        public static IConfigurationManager<OpenIdConnectConfiguration> CreateConfigurationManager(HttpClient httpClient, string issuer)
-        {
-            if (httpClient == null)
-            {
-                throw new ArgumentNullException(nameof(httpClient));
-            }
-            if (string.IsNullOrWhiteSpace(issuer))
-            {
-                throw new ArgumentException("An issuer is required.", nameof(issuer));
-            }
-            string metadataAddress = issuer.TrimEnd('/') + "/.well-known/openid-configuration";
-            HttpDocumentRetriever retriever = new HttpDocumentRetriever(httpClient) { RequireHttps = true };
-            return new ConfigurationManager<OpenIdConnectConfiguration>(metadataAddress, new OpenIdConnectConfigurationRetriever(), retriever);
         }
     }
 }

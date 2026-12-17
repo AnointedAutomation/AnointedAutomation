@@ -15,28 +15,20 @@ namespace AnointedAutomation.SEO.AspNetCore.Tests
     {
         private const string Key = "0123456789abcdef0123456789abcdef";
 
-        private static async Task<(DefaultHttpContext Context, string Body, bool NextCalled)> RunAsync(string path, string method = "GET")
+        [Fact]
+        public void AnInvalidKeyIsRejectedAtStartup()
         {
-            DefaultHttpContext context = new DefaultHttpContext();
-            context.Request.Method = method;
-            context.Request.Path = path;
-            MemoryStream responseBody = new MemoryStream();
-            context.Response.Body = responseBody;
-            bool nextCalled = false;
+            Assert.Throws<ArgumentException>(() => new IndexNowKeyMiddleware(_ => Task.CompletedTask, "short"));
+        }
 
-            IndexNowKeyMiddleware middleware = new IndexNowKeyMiddleware(
-                current =>
-                {
-                    nextCalled = true;
-                    current.Response.StatusCode = StatusCodes.Status200OK;
-                    return Task.CompletedTask;
-                },
-                Key);
+        [Fact]
+        public async Task AnotherPathRunsThePipeline()
+        {
+            (DefaultHttpContext context, string body, bool nextCalled) = await RunAsync("/pricing");
 
-            await middleware.InvokeAsync(context);
-            responseBody.Position = 0;
-            using StreamReader reader = new StreamReader(responseBody, Encoding.UTF8);
-            return (context, await reader.ReadToEndAsync(), nextCalled);
+            Assert.True(nextCalled);
+            Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+            Assert.Equal(string.Empty, body);
         }
 
         [Fact]
@@ -62,22 +54,6 @@ namespace AnointedAutomation.SEO.AspNetCore.Tests
         }
 
         [Fact]
-        public async Task AnotherPathRunsThePipeline()
-        {
-            (DefaultHttpContext context, string body, bool nextCalled) = await RunAsync("/pricing");
-
-            Assert.True(nextCalled);
-            Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
-            Assert.Equal(string.Empty, body);
-        }
-
-        [Fact]
-        public void AnInvalidKeyIsRejectedAtStartup()
-        {
-            Assert.Throws<ArgumentException>(() => new IndexNowKeyMiddleware(_ => Task.CompletedTask, "short"));
-        }
-
-        [Fact]
         public async Task UseIndexNowKeyRegistersTheMiddleware()
         {
             ApplicationBuilder builder = new ApplicationBuilder(new ServiceCollection().BuildServiceProvider());
@@ -100,6 +76,30 @@ namespace AnointedAutomation.SEO.AspNetCore.Tests
             context.Response.Body.Position = 0;
             using StreamReader reader = new StreamReader(context.Response.Body, Encoding.UTF8);
             Assert.Equal(Key + "\n", await reader.ReadToEndAsync());
+        }
+
+        private static async Task<(DefaultHttpContext Context, string Body, bool NextCalled)> RunAsync(string path, string method = "GET")
+        {
+            DefaultHttpContext context = new DefaultHttpContext();
+            context.Request.Method = method;
+            context.Request.Path = path;
+            MemoryStream responseBody = new MemoryStream();
+            context.Response.Body = responseBody;
+            bool nextCalled = false;
+
+            IndexNowKeyMiddleware middleware = new IndexNowKeyMiddleware(
+                current =>
+                {
+                    nextCalled = true;
+                    current.Response.StatusCode = StatusCodes.Status200OK;
+                    return Task.CompletedTask;
+                },
+                Key);
+
+            await middleware.InvokeAsync(context);
+            responseBody.Position = 0;
+            using StreamReader reader = new StreamReader(responseBody, Encoding.UTF8);
+            return (context, await reader.ReadToEndAsync(), nextCalled);
         }
     }
 }

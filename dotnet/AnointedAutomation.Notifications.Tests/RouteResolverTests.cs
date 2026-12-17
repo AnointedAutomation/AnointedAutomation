@@ -10,29 +10,6 @@ namespace AnointedAutomation.Notifications.Tests
 {
     public class RouteResolverTests
     {
-        /// <summary>
-        /// Proves an available preferred channel is chosen with outcome Preferred.
-        /// </summary>
-        [Fact]
-        public void Resolve_PreferredAvailable_ReturnsPreferred()
-        {
-            RecipientPreferences preferences = new RecipientPreferences("recipient-1", new List<string> { "sms" }, new HashSet<string>());
-            RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { "email", "sms" });
-            Assert.Equal("sms", route.Channel);
-            Assert.Equal(RouteOutcome.Preferred, route.Outcome);
-        }
-
-        /// <summary>
-        /// Proves an excluded preferred channel falls back to an available fallback channel.
-        /// </summary>
-        [Fact]
-        public void Resolve_PreferredExcluded_ReturnsFallback()
-        {
-            RecipientPreferences preferences = new RecipientPreferences("recipient-1", new List<string> { "sms" }, new HashSet<string> { "sms" });
-            RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { "email", "sms" });
-            Assert.Equal("email", route.Channel);
-            Assert.Equal(RouteOutcome.Fallback, route.Outcome);
-        }
 
         /// <summary>
         /// Proves duplicate routes are considered once.
@@ -57,6 +34,29 @@ namespace AnointedAutomation.Notifications.Tests
             Assert.Null(route.Channel);
             Assert.Equal(RouteOutcome.NoEligibleChannel, route.Outcome);
             Assert.Empty(route.Considered);
+        }
+        /// <summary>
+        /// Proves an available preferred channel is chosen with outcome Preferred.
+        /// </summary>
+        [Fact]
+        public void Resolve_PreferredAvailable_ReturnsPreferred()
+        {
+            RecipientPreferences preferences = new RecipientPreferences("recipient-1", new List<string> { "sms" }, new HashSet<string>());
+            RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { "email", "sms" });
+            Assert.Equal("sms", route.Channel);
+            Assert.Equal(RouteOutcome.Preferred, route.Outcome);
+        }
+
+        /// <summary>
+        /// Proves an excluded preferred channel falls back to an available fallback channel.
+        /// </summary>
+        [Fact]
+        public void Resolve_PreferredExcluded_ReturnsFallback()
+        {
+            RecipientPreferences preferences = new RecipientPreferences("recipient-1", new List<string> { "sms" }, new HashSet<string> { "sms" });
+            RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { "email", "sms" });
+            Assert.Equal("email", route.Channel);
+            Assert.Equal(RouteOutcome.Fallback, route.Outcome);
         }
 
         /// <summary>

@@ -19,9 +19,9 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
     /// </summary>
     public sealed class LanguageReasoner : IReasoner
     {
+        private readonly TimeProvider clock;
         private readonly ILanguageModel model;
         private readonly InterpretationParser parser;
-        private readonly TimeProvider clock;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="LanguageReasoner"/> class.
@@ -64,6 +64,14 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             return new LanguageResult(Build(query, prompt, interpretation), interpretation);
         }
 
+        private static void AddOnce(List<ConceptRef> list, ConceptRef concept)
+        {
+            if (!list.Contains(concept))
+            {
+                list.Add(concept);
+            }
+        }
+
         private Answer Build(Query query, ComposedPrompt prompt, Interpretation interpretation)
         {
             Assertion asked = query.Assertion;
@@ -103,14 +111,6 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
                 classification,
                 new Justification(steps, interpretation.Scripture, new List<Assertion>(), interpretation.Explanation),
                 new Provenance(AnswerSource.Language, model.Name, clock.GetUtcNow(), VerificationStatus.Unverified, prompt.Id));
-        }
-
-        private static void AddOnce(List<ConceptRef> list, ConceptRef concept)
-        {
-            if (!list.Contains(concept))
-            {
-                list.Add(concept);
-            }
         }
     }
 }

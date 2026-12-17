@@ -27,6 +27,26 @@ namespace AnointedAutomation.Templates.Tests
             _packed = packed;
         }
 
+        [Fact]
+        public void EveryContentFolder_HasTemplateJsonMatchingItsFolderNameAndProjectName()
+        {
+            string[] folders = Directory.GetDirectories(Path.Combine(TemplateRepoPaths.TemplatesProjectDirectory(), "content"));
+            Assert.Equal(2, folders.Length);
+            foreach (string folder in folders)
+            {
+                string shortName = Path.GetFileName(folder);
+                string[] projects = Directory.GetFiles(folder, "*.csproj");
+                Assert.Single(projects);
+                string jsonPath = Path.Combine(folder, ".template.config", "template.json");
+                Assert.True(File.Exists(jsonPath), jsonPath + " is missing.");
+                using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(jsonPath)))
+                {
+                    Assert.Equal(shortName, doc.RootElement.GetProperty("shortName").GetString());
+                    Assert.Equal(Path.GetFileNameWithoutExtension(projects[0]), doc.RootElement.GetProperty("sourceName").GetString());
+                }
+            }
+        }
+
         [Theory]
         [InlineData("anointed-razor", "AnointedRazorApp")]
         [InlineData("anointed-blazor", "AnointedBlazorApp")]
@@ -45,26 +65,6 @@ namespace AnointedAutomation.Templates.Tests
                 {
                     Assert.Equal(shortName, doc.RootElement.GetProperty("shortName").GetString());
                     Assert.Equal(sourceName, doc.RootElement.GetProperty("sourceName").GetString());
-                }
-            }
-        }
-
-        [Fact]
-        public void EveryContentFolder_HasTemplateJsonMatchingItsFolderNameAndProjectName()
-        {
-            string[] folders = Directory.GetDirectories(Path.Combine(TemplateRepoPaths.TemplatesProjectDirectory(), "content"));
-            Assert.Equal(2, folders.Length);
-            foreach (string folder in folders)
-            {
-                string shortName = Path.GetFileName(folder);
-                string[] projects = Directory.GetFiles(folder, "*.csproj");
-                Assert.Single(projects);
-                string jsonPath = Path.Combine(folder, ".template.config", "template.json");
-                Assert.True(File.Exists(jsonPath), jsonPath + " is missing.");
-                using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(jsonPath)))
-                {
-                    Assert.Equal(shortName, doc.RootElement.GetProperty("shortName").GetString());
-                    Assert.Equal(Path.GetFileNameWithoutExtension(projects[0]), doc.RootElement.GetProperty("sourceName").GetString());
                 }
             }
         }
@@ -90,6 +90,15 @@ namespace AnointedAutomation.Templates.Tests
 
         public string NupkgPath { get; private set; } = string.Empty;
 
+        public Task DisposeAsync()
+        {
+            if (Directory.Exists(_outputDirectory))
+            {
+                Directory.Delete(_outputDirectory, true);
+            }
+            return Task.CompletedTask;
+        }
+
         public async Task InitializeAsync()
         {
             _outputDirectory = Path.Combine(Path.GetTempPath(), "anointed-templates-pack-" + Guid.NewGuid().ToString("N"));
@@ -104,15 +113,6 @@ namespace AnointedAutomation.Templates.Tests
             string[] packages = Directory.GetFiles(_outputDirectory, "AnointedAutomation.Templates.*.nupkg");
             Assert.Single(packages);
             NupkgPath = packages[0];
-        }
-
-        public Task DisposeAsync()
-        {
-            if (Directory.Exists(_outputDirectory))
-            {
-                Directory.Delete(_outputDirectory, true);
-            }
-            return Task.CompletedTask;
         }
     }
 

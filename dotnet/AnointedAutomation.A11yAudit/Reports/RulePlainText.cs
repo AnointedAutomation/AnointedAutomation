@@ -16,14 +16,14 @@ namespace AnointedAutomation.A11yAudit
     /// </remarks>
     internal static class RulePlainText
     {
+
+        /// <summary>The fix the report gives when a rule has no row.</summary>
+        internal const string UnknownHowToFix = "Ask your developer about this one.";
         /// <summary>
         /// What the report says when a rule has no row: the finding's own message, this line for the person, and a
         /// request for the developer.
         /// </summary>
         internal const string UnknownWhyItMatters = "Some visitors may not be able to use this part of the page.";
-
-        /// <summary>The fix the report gives when a rule has no row.</summary>
-        internal const string UnknownHowToFix = "Ask your developer about this one.";
 
         /// <summary>The crawler finding ids of #851, in the order the report lists them.</summary>
         internal static readonly IReadOnlyList<string> CrawlerIds = Array.AsReadOnly(new string[]
@@ -39,18 +39,20 @@ namespace AnointedAutomation.A11yAudit
         /// <summary>The rows, keyed by rule id.</summary>
         private static readonly Dictionary<string, PlainText> Rows = CreateRows();
 
-        /// <summary>Tells whether a rule id has a row.</summary>
-        /// <param name="ruleId">The rule id to look up. Not null or blank.</param>
-        /// <returns>True when the table has a row for it.</returns>
-        /// <exception cref="ArgumentException">The id is null or blank.</exception>
-        internal static bool Has(string ruleId)
+        /// <summary>Lists every row in rule id order, so the reading-level test reads the same text the report does.</summary>
+        /// <returns>The rows, sorted by rule id ordinal.</returns>
+        internal static IReadOnlyList<PlainText> All()
         {
-            if (string.IsNullOrWhiteSpace(ruleId))
+            List<string> ids = new List<string>(Rows.Keys);
+            ids.Sort(string.CompareOrdinal);
+
+            List<PlainText> rows = new List<PlainText>(ids.Count);
+            for (int i = 0; i < ids.Count; i++)
             {
-                throw new ArgumentException("A plain-language lookup needs a rule id.", nameof(ruleId));
+                rows.Add(Rows[ids[i]]);
             }
 
-            return Rows.ContainsKey(ruleId);
+            return rows.AsReadOnly();
         }
 
         /// <summary>
@@ -82,20 +84,18 @@ namespace AnointedAutomation.A11yAudit
             return new PlainText(ruleId, fallbackWhatIsWrong, UnknownWhyItMatters, UnknownHowToFix, FixEase.Medium);
         }
 
-        /// <summary>Lists every row in rule id order, so the reading-level test reads the same text the report does.</summary>
-        /// <returns>The rows, sorted by rule id ordinal.</returns>
-        internal static IReadOnlyList<PlainText> All()
+        /// <summary>Tells whether a rule id has a row.</summary>
+        /// <param name="ruleId">The rule id to look up. Not null or blank.</param>
+        /// <returns>True when the table has a row for it.</returns>
+        /// <exception cref="ArgumentException">The id is null or blank.</exception>
+        internal static bool Has(string ruleId)
         {
-            List<string> ids = new List<string>(Rows.Keys);
-            ids.Sort(string.CompareOrdinal);
-
-            List<PlainText> rows = new List<PlainText>(ids.Count);
-            for (int i = 0; i < ids.Count; i++)
+            if (string.IsNullOrWhiteSpace(ruleId))
             {
-                rows.Add(Rows[ids[i]]);
+                throw new ArgumentException("A plain-language lookup needs a rule id.", nameof(ruleId));
             }
 
-            return rows.AsReadOnly();
+            return Rows.ContainsKey(ruleId);
         }
 
         /// <summary>Builds the table once.</summary>
@@ -448,6 +448,12 @@ namespace AnointedAutomation.A11yAudit
                 this.ease = ease;
             }
 
+            /// <summary>How hard the fix is.</summary>
+            internal FixEase ease { get; }
+
+            /// <summary>The fix steps for a common CMS.</summary>
+            internal string HowToFix { get; }
+
             /// <summary>The rule id the row belongs to.</summary>
             internal string RuleId { get; }
 
@@ -456,12 +462,6 @@ namespace AnointedAutomation.A11yAudit
 
             /// <summary>The one person the problem hurts.</summary>
             internal string WhyItMatters { get; }
-
-            /// <summary>The fix steps for a common CMS.</summary>
-            internal string HowToFix { get; }
-
-            /// <summary>How hard the fix is.</summary>
-            internal FixEase ease { get; }
         }
     }
 }

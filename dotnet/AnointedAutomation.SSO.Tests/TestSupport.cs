@@ -30,18 +30,18 @@ namespace AnointedAutomation.SSO.Tests
         /// <summary>The current time.</summary>
         public DateTimeOffset Now { get; set; }
 
-        /// <summary>Returns <see cref="Now"/>.</summary>
-        /// <returns>The current time.</returns>
-        public override DateTimeOffset GetUtcNow()
-        {
-            return Now;
-        }
-
         /// <summary>Moves the clock forward.</summary>
         /// <param name="by">How far.</param>
         public void Advance(TimeSpan by)
         {
             Now = Now + by;
+        }
+
+        /// <summary>Returns <see cref="Now"/>.</summary>
+        /// <returns>The current time.</returns>
+        public override DateTimeOffset GetUtcNow()
+        {
+            return Now;
         }
     }
 

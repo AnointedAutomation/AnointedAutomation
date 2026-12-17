@@ -24,24 +24,6 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// Validates a run and writes it as JSON.
-        /// </summary>
-        /// <param name="run">The run to write.</param>
-        /// <returns>The run as JSON.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="run"/> is null.</exception>
-        /// <exception cref="InvalidOperationException">The run is not consistent.</exception>
-        public static string Serialize(ComplianceRun run)
-        {
-            if (run == null)
-            {
-                throw new ArgumentNullException(nameof(run));
-            }
-
-            run.Validate();
-            return JsonConvert.SerializeObject(run, Settings);
-        }
-
-        /// <summary>
         /// Reads a run from JSON and validates it before returning it.
         /// </summary>
         /// <param name="json">The JSON text of a run.</param>
@@ -63,6 +45,24 @@ namespace AnointedAutomation.Compliance
 
             run.Validate();
             return run;
+        }
+
+        /// <summary>
+        /// Validates a run and writes it as JSON.
+        /// </summary>
+        /// <param name="run">The run to write.</param>
+        /// <returns>The run as JSON.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="run"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">The run is not consistent.</exception>
+        public static string Serialize(ComplianceRun run)
+        {
+            if (run == null)
+            {
+                throw new ArgumentNullException(nameof(run));
+            }
+
+            run.Validate();
+            return JsonConvert.SerializeObject(run, Settings);
         }
     }
 }

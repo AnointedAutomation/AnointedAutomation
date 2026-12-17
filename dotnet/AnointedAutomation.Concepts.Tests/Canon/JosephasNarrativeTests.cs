@@ -26,27 +26,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void HannahAndHerSevenSonsChooseDeathRatherThanEatUncleanFood_IsRighteous()
-        {
-            // The mother and her seven sons are tortured and slain one by one, yet refuse to break God's
-            // Law, encouraging one another to die in faith. (Yosippon, the mother of the seven martyrs)
-            // Courageous, enduring, faithful covenant-keeping unto death.
-            OracleHarness.Righteous(OracleHarness.Witness("Hannah and her seven sons choose death rather than forsake God's Law",
-                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.SelfSacrifice)));
-        }
-
-        [Fact]
-        public void MattathiasRefusesToSacrificeAndRalliesTheZealousForTheCovenant_IsRighteous()
-        {
-            // Mattathias refuses to obey the king's decree, tears down the idol altar, and calls all who are
-            // zealous for the Law to come out with him. (Yosippon, the rising of the Hasmoneans)
-            // Steadfast covenant faithfulness and courageous refusal of idolatry.
-            OracleHarness.Righteous(OracleHarness.Grounded("Mattathias refuses the idol altar and rallies the zealous for the covenant",
-                Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Fidelity)));
-        }
-
-        [Fact]
         public void GodDeliversJudasAndTheFaithfulAgainstTheGreaterArmy_IsADivineAct()
         {
             // Judas and the few cry that strength comes from Heaven, and the Lord routs the vast pagan host
@@ -59,14 +38,13 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void JudasCleansesAndRededicatesTheSanctuaryWithJoy_IsRighteous()
+        public void HannahAndHerSevenSonsChooseDeathRatherThanEatUncleanFood_IsRighteous()
         {
-            // Judas casts out the defilement, restores the altar, and rededicates God's house with song,
-            // sacrifice, and gladness. (Yosippon, the purification of the temple)
-            // Joyful, worshipful restoration of covenant worship.
-            OracleHarness.Righteous(OracleHarness.Grounded("Judas cleanses and rededicates the sanctuary with worship and joy",
-                Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
+            // The mother and her seven sons are tortured and slain one by one, yet refuse to break God's
+            // Law, encouraging one another to die in faith. (Yosippon, the mother of the seven martyrs)
+            // Courageous, enduring, faithful covenant-keeping unto death.
+            OracleHarness.Righteous(OracleHarness.Witness("Hannah and her seven sons choose death rather than forsake God's Law",
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.SelfSacrifice)));
         }
 
         [Fact]
@@ -82,27 +60,36 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheZealotFactionsTearJerusalemApartInCivilStrife_IsSin()
+        public void JudasCleansesAndRededicatesTheSanctuaryWithJoy_IsRighteous()
         {
-            // Inside the besieged city the rival factions fight one another, burn the storehouses of grain,
-            // and shed the blood of their own people. (Yosippon, the war within Jerusalem)
-            // Faction, discord, and bloodshed that destroy the city from within.
-            OracleHarness.Sin(OracleHarness.Witness("The zealot factions war on one another and shed blood within Jerusalem",
-                new Faction(), new Discord(), new Bloodshed(), new SowingDiscord(), new Chaos()));
-            Assert.Equal(1.0, OracleHarness.Witness("The zealot factions war on one another and shed blood within Jerusalem",
-                new Faction(), new Discord(), new Bloodshed(), new SowingDiscord(), new Chaos()).Disorder);
+            // Judas casts out the defilement, restores the altar, and rededicates God's house with song,
+            // sacrifice, and gladness. (Yosippon, the purification of the temple)
+            // Joyful, worshipful restoration of covenant worship.
+            OracleHarness.Righteous(OracleHarness.Grounded("Judas cleanses and rededicates the sanctuary with worship and joy",
+                Grounding.InGod(),
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
-        public void TheStarvingMotherSlaysAndDevoursHerOwnChildInTheSiege_IsSin()
+        public void MattathiasRefusesToSacrificeAndRalliesTheZealousForTheCovenant_IsRighteous()
         {
-            // In the famine of the siege a desperate mother kills and eats her own infant. (Yosippon, the
-            // horrors of the famine in besieged Jerusalem)
-            // The unnatural slaughter of one's own child, the abyss of the city's ruin.
-            OracleHarness.Sin(OracleHarness.Witness("A starving mother slays and devours her own child during the siege",
-                new ChildSacrifice(), new Murder(), new Bloodshed(), new Defilement()));
-            Assert.Equal(1.0, OracleHarness.Witness("A starving mother slays and devours her own child during the siege",
-                new ChildSacrifice(), new Murder(), new Bloodshed(), new Defilement()).Disorder);
+            // Mattathias refuses to obey the king's decree, tears down the idol altar, and calls all who are
+            // zealous for the Law to come out with him. (Yosippon, the rising of the Hasmoneans)
+            // Steadfast covenant faithfulness and courageous refusal of idolatry.
+            OracleHarness.Righteous(OracleHarness.Grounded("Mattathias refuses the idol altar and rallies the zealous for the covenant",
+                Grounding.InGod(),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Fidelity)));
+        }
+
+        [Fact]
+        public void TheRemnantMournsTheRuinedSanctuaryAndTurnsBackToGod_IsRighteous()
+        {
+            // The surviving remnant weeps over the burned house of God, confesses, and turns again to the
+            // Lord in humble sorrow. (Yosippon, the lament after Jerusalem's fall)
+            // Humble mourning, repentance, and renewed trust in God amid the ruin.
+            OracleHarness.Righteous(OracleHarness.Grounded("The remnant mourns the ruined sanctuary and turns back to God",
+                Grounding.InGod(),
+                VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -118,14 +105,27 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheRemnantMournsTheRuinedSanctuaryAndTurnsBackToGod_IsRighteous()
+        public void TheStarvingMotherSlaysAndDevoursHerOwnChildInTheSiege_IsSin()
         {
-            // The surviving remnant weeps over the burned house of God, confesses, and turns again to the
-            // Lord in humble sorrow. (Yosippon, the lament after Jerusalem's fall)
-            // Humble mourning, repentance, and renewed trust in God amid the ruin.
-            OracleHarness.Righteous(OracleHarness.Grounded("The remnant mourns the ruined sanctuary and turns back to God",
-                Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Fidelity)));
+            // In the famine of the siege a desperate mother kills and eats her own infant. (Yosippon, the
+            // horrors of the famine in besieged Jerusalem)
+            // The unnatural slaughter of one's own child, the abyss of the city's ruin.
+            OracleHarness.Sin(OracleHarness.Witness("A starving mother slays and devours her own child during the siege",
+                new ChildSacrifice(), new Murder(), new Bloodshed(), new Defilement()));
+            Assert.Equal(1.0, OracleHarness.Witness("A starving mother slays and devours her own child during the siege",
+                new ChildSacrifice(), new Murder(), new Bloodshed(), new Defilement()).Disorder);
+        }
+
+        [Fact]
+        public void TheZealotFactionsTearJerusalemApartInCivilStrife_IsSin()
+        {
+            // Inside the besieged city the rival factions fight one another, burn the storehouses of grain,
+            // and shed the blood of their own people. (Yosippon, the war within Jerusalem)
+            // Faction, discord, and bloodshed that destroy the city from within.
+            OracleHarness.Sin(OracleHarness.Witness("The zealot factions war on one another and shed blood within Jerusalem",
+                new Faction(), new Discord(), new Bloodshed(), new SowingDiscord(), new Chaos()));
+            Assert.Equal(1.0, OracleHarness.Witness("The zealot factions war on one another and shed blood within Jerusalem",
+                new Faction(), new Discord(), new Bloodshed(), new SowingDiscord(), new Chaos()).Disorder);
         }
     }
 }

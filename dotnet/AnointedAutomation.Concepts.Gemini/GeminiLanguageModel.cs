@@ -30,12 +30,12 @@ namespace AnointedAutomation.Concepts.Gemini
             + "the JSON schema in the user's message, answering every field in this single reply. No prose, no code fences.";
 
         private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
+        private readonly int maxAttempts;
+        private readonly int maxTokens;
+        private readonly int retryBaseDelayMilliseconds;
 
         private readonly Client client;
         private readonly string model;
-        private readonly int maxTokens;
-        private readonly int maxAttempts;
-        private readonly int retryBaseDelayMilliseconds;
         private readonly string replySchema;
         private readonly ConcurrentDictionary<string, string> schemas =
             new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
@@ -160,26 +160,6 @@ namespace AnointedAutomation.Concepts.Gemini
             }
         }
 
-        private string ReadText(GenerateContentResponse response)
-        {
-            string? text = response.Text;
-            if (string.IsNullOrEmpty(text))
-            {
-                LogMessage.Warning($"Gemini model {model} returned no text; the parser will reject the reply.");
-                return string.Empty;
-            }
-
-            return text;
-        }
-
-        private GeminiConfigurationException LogAuthFailure(Exception ex, int status)
-        {
-            GeminiConfigurationException failed = new GeminiConfigurationException(
-                "The Gemini API rejected the configured API key or its permissions (HTTP " + status + ") for model " + model + ".", ex);
-            LogMessage.Critical($"Gemini rejected the configured credentials with HTTP {status} for model {model}; fix the ApiKey setting.", failed);
-            return failed;
-        }
-
         private async Task LogAndBackoff(Exception ex, string kind, int attempt, TimeSpan? retryAfter, CancellationToken ct)
         {
             // A caller's cancellation is shutdown, not a failure: rethrow it quietly instead of retrying.
@@ -198,6 +178,26 @@ namespace AnointedAutomation.Concepts.Gemini
             TimeSpan delay = TimeSpan.FromMilliseconds(milliseconds);
             LogMessage.Warning($"Gemini transient failure ({kind}) on attempt {attempt} of {maxAttempts} for model {model}; retrying in {(long)milliseconds} ms.", ex);
             await Task.Delay(delay, ct).ConfigureAwait(false);
+        }
+
+        private GeminiConfigurationException LogAuthFailure(Exception ex, int status)
+        {
+            GeminiConfigurationException failed = new GeminiConfigurationException(
+                "The Gemini API rejected the configured API key or its permissions (HTTP " + status + ") for model " + model + ".", ex);
+            LogMessage.Critical($"Gemini rejected the configured credentials with HTTP {status} for model {model}; fix the ApiKey setting.", failed);
+            return failed;
+        }
+
+        private string ReadText(GenerateContentResponse response)
+        {
+            string? text = response.Text;
+            if (string.IsNullOrEmpty(text))
+            {
+                LogMessage.Warning($"Gemini model {model} returned no text; the parser will reject the reply.");
+                return string.Empty;
+            }
+
+            return text;
         }
     }
 }

@@ -52,10 +52,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     /// </summary>
     public sealed class ReverseDnsCrawlerVerifier : ICrawlerVerifier
     {
-        private readonly ConcurrentDictionary<string, KeyValuePair<DateTimeOffset, bool>> _cache = new ConcurrentDictionary<string, KeyValuePair<DateTimeOffset, bool>>(StringComparer.Ordinal);
+
+        /// <summary>The most results cached; beyond it new results are simply not cached.</summary>
+        public const int MaxCacheEntries = 10000;
         private readonly TimeSpan _cacheFor;
+        private readonly ConcurrentDictionary<string, KeyValuePair<DateTimeOffset, bool>> _cache = new ConcurrentDictionary<string, KeyValuePair<DateTimeOffset, bool>>(StringComparer.Ordinal);
         private readonly Func<DateTimeOffset> _clock;
         private readonly Func<string, CancellationToken, Task<IPHostEntry>> _resolve;
+
+        private DateTimeOffset _nextSweep = DateTimeOffset.MinValue;
 
         /// <summary>Initializes a verifier that caches results for 12 hours.</summary>
         public ReverseDnsCrawlerVerifier() : this(TimeSpan.FromHours(12), () => DateTimeOffset.UtcNow, (name, token) => Dns.GetHostEntryAsync(name, token))
@@ -73,6 +78,31 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             _cacheFor = cacheFor;
             _clock = clock;
             _resolve = resolve;
+        }
+
+        /// <summary>Gets the number of cached results.</summary>
+        public int CacheCount
+        {
+            get { return _cache.Count; }
+        }
+
+        /// <summary>
+        /// Whether a host name ends with one of the suffixes on a label boundary.
+        /// </summary>
+        /// <param name="host">The PTR name.</param>
+        /// <param name="suffixes">Suffixes such as ".googlebot.com".</param>
+        /// <returns>True on a match.</returns>
+        public static bool HostMatches(string host, IReadOnlyList<string> suffixes)
+        {
+            foreach (string suffix in suffixes)
+            {
+                string normalized = suffix.StartsWith(".", StringComparison.Ordinal) ? suffix : "." + suffix;
+                if (host.EndsWith(normalized, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <inheritdoc />
@@ -106,17 +136,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             }
             Remember(key, verified);
             return verified;
-        }
-
-        /// <summary>The most results cached; beyond it new results are simply not cached.</summary>
-        public const int MaxCacheEntries = 10000;
-
-        private DateTimeOffset _nextSweep = DateTimeOffset.MinValue;
-
-        /// <summary>Gets the number of cached results.</summary>
-        public int CacheCount
-        {
-            get { return _cache.Count; }
         }
 
         private void Remember(string key, bool verified)
@@ -158,25 +177,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             }
             IPHostEntry forward = await _resolve(host, cancellationToken).ConfigureAwait(false);
             return forward.AddressList.Any(candidate => (candidate.IsIPv4MappedToIPv6 ? candidate.MapToIPv4() : candidate).Equals(address));
-        }
-
-        /// <summary>
-        /// Whether a host name ends with one of the suffixes on a label boundary.
-        /// </summary>
-        /// <param name="host">The PTR name.</param>
-        /// <param name="suffixes">Suffixes such as ".googlebot.com".</param>
-        /// <returns>True on a match.</returns>
-        public static bool HostMatches(string host, IReadOnlyList<string> suffixes)
-        {
-            foreach (string suffix in suffixes)
-            {
-                string normalized = suffix.StartsWith(".", StringComparison.Ordinal) ? suffix : "." + suffix;
-                if (host.EndsWith(normalized, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
         }
     }
 }

@@ -11,15 +11,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 {
     public class ApiKeyAuthMiddlewareTests
     {
-        private static byte[] Key(string s) => Encoding.UTF8.GetBytes(s);
-
-        [Fact]
-        public void Constructor_NullExpectedKey_Throws()
-        {
-            System.ArgumentException ex = Assert.Throws<System.ArgumentException>(() =>
-                new ApiKeyAuthMiddleware(_ => Task.CompletedTask, "X-Api-Key", NullArgument.Of<string>(), "/api"));
-            Assert.Equal("expectedKey", ex.ParamName);
-        }
 
         [Fact]
         public void Constructor_EmptyExpectedKey_Throws()
@@ -30,22 +21,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         }
 
         [Fact]
-        public void IsAuthorized_CorrectKey_True()
+        public void Constructor_NullExpectedKey_Throws()
         {
-            Assert.True(ApiKeyAuthMiddleware.IsAuthorized("secret-123", Key("secret-123")));
-        }
-
-        [Fact]
-        public void IsAuthorized_WrongKey_False()
-        {
-            Assert.False(ApiKeyAuthMiddleware.IsAuthorized("nope", Key("secret-123")));
-        }
-
-        [Fact]
-        public void IsAuthorized_EmptyOrNull_False()
-        {
-            Assert.False(ApiKeyAuthMiddleware.IsAuthorized("", Key("secret-123")));
-            Assert.False(ApiKeyAuthMiddleware.IsAuthorized(null, Key("secret-123")));
+            System.ArgumentException ex = Assert.Throws<System.ArgumentException>(() =>
+                new ApiKeyAuthMiddleware(_ => Task.CompletedTask, "X-Api-Key", NullArgument.Of<string>(), "/api"));
+            Assert.Equal("expectedKey", ex.ParamName);
         }
 
         [Fact]
@@ -92,5 +72,25 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             Assert.True(nextCalled);
         }
+
+        [Fact]
+        public void IsAuthorized_CorrectKey_True()
+        {
+            Assert.True(ApiKeyAuthMiddleware.IsAuthorized("secret-123", Key("secret-123")));
+        }
+
+        [Fact]
+        public void IsAuthorized_EmptyOrNull_False()
+        {
+            Assert.False(ApiKeyAuthMiddleware.IsAuthorized("", Key("secret-123")));
+            Assert.False(ApiKeyAuthMiddleware.IsAuthorized(null, Key("secret-123")));
+        }
+
+        [Fact]
+        public void IsAuthorized_WrongKey_False()
+        {
+            Assert.False(ApiKeyAuthMiddleware.IsAuthorized("nope", Key("secret-123")));
+        }
+        private static byte[] Key(string s) => Encoding.UTF8.GetBytes(s);
     }
 }

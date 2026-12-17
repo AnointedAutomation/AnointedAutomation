@@ -16,8 +16,8 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     public sealed class IdentityKeys : IDisposable
     {
-        private readonly byte[] seed;
         private readonly byte[] publicKey;
+        private readonly byte[] seed;
         private bool disposed;
 
         private IdentityKeys(byte[] seed, byte[] publicKey)
@@ -38,14 +38,17 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Creates an identity from a fresh random seed.
+        /// Zeroes the seed. The public key stays readable.
         /// </summary>
-        /// <returns>The new identity.</returns>
-        public static IdentityKeys Generate()
+        public void Dispose()
         {
-            byte[] seed = GC.AllocateUninitializedArray<byte>(Ed25519.SeedLength, pinned: true);
-            RandomNumberGenerator.Fill(seed);
-            return FromSeed(seed);
+            if (disposed)
+            {
+                return;
+            }
+
+            CryptographicOperations.ZeroMemory(seed);
+            disposed = true;
         }
 
         /// <summary>
@@ -69,6 +72,17 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
+        /// Creates an identity from a fresh random seed.
+        /// </summary>
+        /// <returns>The new identity.</returns>
+        public static IdentityKeys Generate()
+        {
+            byte[] seed = GC.AllocateUninitializedArray<byte>(Ed25519.SeedLength, pinned: true);
+            RandomNumberGenerator.Fill(seed);
+            return FromSeed(seed);
+        }
+
+        /// <summary>
         /// Signs a message with this identity.
         /// </summary>
         /// <param name="message">The message to sign.</param>
@@ -79,20 +93,6 @@ namespace AnointedAutomation.Cryptography
         {
             ThrowIfDisposed();
             Ed25519.Sign(seed, message, signature);
-        }
-
-        /// <summary>
-        /// Zeroes the seed. The public key stays readable.
-        /// </summary>
-        public void Dispose()
-        {
-            if (disposed)
-            {
-                return;
-            }
-
-            CryptographicOperations.ZeroMemory(seed);
-            disposed = true;
         }
 
         private void ThrowIfDisposed()
@@ -185,6 +185,20 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
+        /// Zeroes the private key.
+        /// </summary>
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            CryptographicOperations.ZeroMemory(privateKey);
+            disposed = true;
+        }
+
+        /// <summary>
         /// Builds the byte string that a signed prekey signature covers: the label, a zero byte, the big-endian
         /// identifier and the prekey public key.
         /// </summary>
@@ -198,20 +212,6 @@ namespace AnointedAutomation.Cryptography
             message[label.Length] = 0;
             BinaryPrimitives.WriteUInt32BigEndian(message.Slice(label.Length + 1), id);
             prekeyPublicKey.CopyTo(message.Slice(label.Length + 5));
-        }
-
-        /// <summary>
-        /// Zeroes the private key.
-        /// </summary>
-        public void Dispose()
-        {
-            if (disposed)
-            {
-                return;
-            }
-
-            CryptographicOperations.ZeroMemory(privateKey);
-            disposed = true;
         }
     }
 
@@ -392,12 +392,12 @@ namespace AnointedAutomation.Cryptography
         /// </summary>
         public const int DefaultOneTimePrekeyCount = 100;
 
+        private const int MaximumOneTimePrekeyCount = 4096;
+
         /// <summary>
         /// The number of seconds on either side of now that a device registration proof is accepted.
         /// </summary>
         public const int RegisterProofWindowSeconds = 300;
-
-        private const int MaximumOneTimePrekeyCount = 4096;
 
         /// <summary>
         /// Generates a signed prekey and the requested one-time prekeys, and returns their public halves as a bundle.
@@ -480,23 +480,6 @@ namespace AnointedAutomation.Cryptography
             return true;
         }
 
-        internal static bool TryEncodeDeviceId(string deviceId, Span<byte> destination, out int written)
-        {
-            written = 0;
-            if (IsValidDeviceId(deviceId) == false || deviceId.Length > destination.Length)
-            {
-                return false;
-            }
-
-            for (int index = 0; index < deviceId.Length; index++)
-            {
-                destination[index] = (byte)deviceId[index];
-            }
-
-            written = deviceId.Length;
-            return true;
-        }
-
         internal static bool TryEncode(string value, int minimumLength, int maximumLength, Span<byte> destination, out int written)
         {
             written = 0;
@@ -516,6 +499,23 @@ namespace AnointedAutomation.Cryptography
             }
 
             written = bytesWritten;
+            return true;
+        }
+
+        internal static bool TryEncodeDeviceId(string deviceId, Span<byte> destination, out int written)
+        {
+            written = 0;
+            if (IsValidDeviceId(deviceId) == false || deviceId.Length > destination.Length)
+            {
+                return false;
+            }
+
+            for (int index = 0; index < deviceId.Length; index++)
+            {
+                destination[index] = (byte)deviceId[index];
+            }
+
+            written = deviceId.Length;
             return true;
         }
     }

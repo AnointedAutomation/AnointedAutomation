@@ -13,42 +13,12 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
     /// </summary>
     internal static class AccountCtr
     {
-        /// <summary>How many keywords the fix text names at most, so a report stays readable.</summary>
-        internal const int MaximumKeywordsInFix = 10;
 
         /// <summary>The fix the policy guide suggests when the export carries no keyword figures.</summary>
         internal const string GenericFix =
             "Pause or rewrite high-impression keywords with a low click-through rate, using the last 7 days of data, and tighten ad relevance.";
-
-        /// <summary>
-        /// The months that hold data, oldest first. A month with no impressions, or none reported, has no rate, so it is left
-        /// out and it breaks a run of consecutive months.
-        /// </summary>
-        /// <param name="snapshot">The exported account. Not null.</param>
-        /// <returns>The months with at least one impression.</returns>
-        /// <exception cref="ArgumentNullException">The snapshot is null.</exception>
-        internal static IReadOnlyList<MonthlyPerformance> MonthsWithData(AccountSnapshot snapshot)
-        {
-            if (snapshot == null)
-            {
-                throw new ArgumentNullException(nameof(snapshot));
-            }
-
-            List<MonthlyPerformance> months = new List<MonthlyPerformance>();
-            for (int i = 0; i < snapshot.Months.Count; i++)
-            {
-                MonthlyPerformance candidate = snapshot.Months[i];
-                if (!candidate.impressions.HasValue || !candidate.clicks.HasValue || candidate.impressions.Value == 0)
-                {
-                    continue;
-                }
-
-                months.Add(snapshot.Months[i]);
-            }
-
-            months.Sort(CompareMonths);
-            return months.AsReadOnly();
-        }
+        /// <summary>How many keywords the fix text names at most, so a report stays readable.</summary>
+        internal const int MaximumKeywordsInFix = 10;
 
         /// <summary>The account click-through rate of a month as a ratio, from the month's clicks and impressions.</summary>
         /// <param name="month">The month. Not null.</param>
@@ -69,20 +39,25 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             return (decimal)month.clicks.Value / (decimal)month.impressions.Value;
         }
 
-        /// <summary>Writes a rate as the percent a person reads, with two decimals.</summary>
-        /// <param name="ctr">The rate as a ratio.</param>
-        /// <returns>The percent text, for example <c>4.90</c>.</returns>
-        internal static string Percent(decimal ctr)
+        /// <summary>
+        /// Puts the fix under the finding with its own lead. A keyword list starts on the line after <c>Fix:</c>, so every
+        /// keyword line begins with a dash, and a single sentence follows the lead on the same line.
+        /// </summary>
+        /// <param name="fix">The fix text. Not null or blank.</param>
+        /// <returns>The lead and the fix.</returns>
+        /// <exception cref="ArgumentException">The fix is blank.</exception>
+        internal static string FixBlock(string fix)
         {
-            return (ctr * 100m).ToString("0.00", CultureInfo.InvariantCulture);
-        }
+            if (string.IsNullOrWhiteSpace(fix))
+            {
+                throw new ArgumentException("A fix needs text.", nameof(fix));
+            }
+            if (fix.StartsWith("- ", StringComparison.Ordinal))
+            {
+                return "Fix:\n" + fix;
+            }
 
-        /// <summary>Writes the month a person reads, for example <c>November 2026</c>.</summary>
-        /// <param name="month">The month.</param>
-        /// <returns>The month name and year.</returns>
-        internal static string MonthName(DateOnly month)
-        {
-            return month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+            return "Fix: " + fix;
         }
 
         /// <summary>
@@ -117,27 +92,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             }
 
             return anyEnabled;
-        }
-
-        /// <summary>
-        /// Puts the fix under the finding with its own lead. A keyword list starts on the line after <c>Fix:</c>, so every
-        /// keyword line begins with a dash, and a single sentence follows the lead on the same line.
-        /// </summary>
-        /// <param name="fix">The fix text. Not null or blank.</param>
-        /// <returns>The lead and the fix.</returns>
-        /// <exception cref="ArgumentException">The fix is blank.</exception>
-        internal static string FixBlock(string fix)
-        {
-            if (string.IsNullOrWhiteSpace(fix))
-            {
-                throw new ArgumentException("A fix needs text.", nameof(fix));
-            }
-            if (fix.StartsWith("- ", StringComparison.Ordinal))
-            {
-                return "Fix:\n" + fix;
-            }
-
-            return "Fix: " + fix;
         }
 
         /// <summary>
@@ -205,9 +159,50 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             return string.Join("\n", lines);
         }
 
-        private static int CompareMonths(MonthlyPerformance left, MonthlyPerformance right)
+        /// <summary>Writes the month a person reads, for example <c>November 2026</c>.</summary>
+        /// <param name="month">The month.</param>
+        /// <returns>The month name and year.</returns>
+        internal static string MonthName(DateOnly month)
         {
-            return left.Month.CompareTo(right.Month);
+            return month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// The months that hold data, oldest first. A month with no impressions, or none reported, has no rate, so it is left
+        /// out and it breaks a run of consecutive months.
+        /// </summary>
+        /// <param name="snapshot">The exported account. Not null.</param>
+        /// <returns>The months with at least one impression.</returns>
+        /// <exception cref="ArgumentNullException">The snapshot is null.</exception>
+        internal static IReadOnlyList<MonthlyPerformance> MonthsWithData(AccountSnapshot snapshot)
+        {
+            if (snapshot == null)
+            {
+                throw new ArgumentNullException(nameof(snapshot));
+            }
+
+            List<MonthlyPerformance> months = new List<MonthlyPerformance>();
+            for (int i = 0; i < snapshot.Months.Count; i++)
+            {
+                MonthlyPerformance candidate = snapshot.Months[i];
+                if (!candidate.impressions.HasValue || !candidate.clicks.HasValue || candidate.impressions.Value == 0)
+                {
+                    continue;
+                }
+
+                months.Add(snapshot.Months[i]);
+            }
+
+            months.Sort(CompareMonths);
+            return months.AsReadOnly();
+        }
+
+        /// <summary>Writes a rate as the percent a person reads, with two decimals.</summary>
+        /// <param name="ctr">The rate as a ratio.</param>
+        /// <returns>The percent text, for example <c>4.90</c>.</returns>
+        internal static string Percent(decimal ctr)
+        {
+            return (ctr * 100m).ToString("0.00", CultureInfo.InvariantCulture);
         }
 
         private static int CompareLowCtrKeywords(LowCtrKeyword left, LowCtrKeyword right)
@@ -227,6 +222,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             return string.CompareOrdinal(left.Text, right.Text);
         }
 
+        private static int CompareMonths(MonthlyPerformance left, MonthlyPerformance right)
+        {
+            return left.Month.CompareTo(right.Month);
+        }
+
         /// <summary>One keyword the fix names, with the figures it was ranked by.</summary>
         private sealed class LowCtrKeyword
         {
@@ -239,15 +239,15 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 this.ctr = ctr;
             }
 
-            internal string Text { get; }
+            internal string AdGroup { get; }
 
             internal string Campaign { get; }
 
-            internal string AdGroup { get; }
+            internal decimal ctr { get; }
 
             internal long impressions { get; }
 
-            internal decimal ctr { get; }
+            internal string Text { get; }
         }
     }
 }

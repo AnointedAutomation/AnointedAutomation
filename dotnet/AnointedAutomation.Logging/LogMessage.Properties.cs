@@ -19,24 +19,6 @@ namespace AnointedAutomation.Optimization.Logging
         private static readonly AsyncLocal<ScopeFrame?> CurrentScope = new AsyncLocal<ScopeFrame?>();
 
         /// <summary>
-        /// Opens a property scope for the current async flow: every message created inside it (including in awaited
-        /// calls and tasks started inside it) carries these properties. Dispose it to close the scope; nest freely.
-        /// <code>using IDisposable scope = LogMessage.Scope(("orderId", orderId), ("store", storeSlug));</code>
-        /// </summary>
-        /// <param name="properties">Key/value pairs; a null or empty key is ignored.</param>
-        /// <returns>The scope; dispose it to restore the enclosing one.</returns>
-        public static IDisposable Scope(params (string Key, object? Value)[] properties)
-        {
-            if (properties == null)
-            {
-                throw new ArgumentNullException(nameof(properties));
-            }
-            ScopeFrame frame = new ScopeFrame(CurrentScope.Value, (ValueTuple<string, object?>[])properties.Clone());
-            CurrentScope.Value = frame;
-            return frame;
-        }
-
-        /// <summary>
         /// Returns a logger whose messages carry <c>typeof(T).FullName</c> as their <see cref="Category"/> instead of
         /// the caller file name (useful for partial classes, nested types and shared helpers).
         /// <code>private static readonly LogSource Log = LogMessage.For&lt;OrderService&gt;();</code>
@@ -65,6 +47,58 @@ namespace AnointedAutomation.Optimization.Logging
                 throw new ArgumentException("A log category must not be null or empty.", nameof(category));
             }
             return new LogSource(category);
+        }
+
+        /// <summary>
+        /// Opens a property scope for the current async flow: every message created inside it (including in awaited
+        /// calls and tasks started inside it) carries these properties. Dispose it to close the scope; nest freely.
+        /// <code>using IDisposable scope = LogMessage.Scope(("orderId", orderId), ("store", storeSlug));</code>
+        /// </summary>
+        /// <param name="properties">Key/value pairs; a null or empty key is ignored.</param>
+        /// <returns>The scope; dispose it to restore the enclosing one.</returns>
+        public static IDisposable Scope(params (string Key, object? Value)[] properties)
+        {
+            if (properties == null)
+            {
+                throw new ArgumentNullException(nameof(properties));
+            }
+            ScopeFrame frame = new ScopeFrame(CurrentScope.Value, (ValueTuple<string, object?>[])properties.Clone());
+            CurrentScope.Value = frame;
+            return frame;
+        }
+
+        /// <summary>
+        /// Merges the active scopes (outermost first) and the call-site properties (last, so they win) into
+        /// <see cref="StructuredProperties"/> and <see cref="Properties"/>. Leaves both null when there are none.
+        /// </summary>
+        internal static void ApplyProperties(LogMessage log, (string Key, object? Value)[]? callProperties)
+        {
+            ScopeFrame? scope = CurrentScope.Value;
+            bool hasCall = callProperties != null && callProperties.Length > 0;
+            if (scope == null && !hasCall)
+            {
+                return;
+            }
+            Stack<ScopeFrame> frames = new Stack<ScopeFrame>();
+            for (ScopeFrame? frame = scope; frame != null; frame = frame.Parent)
+            {
+                frames.Push(frame);
+            }
+            Dictionary<string, object?> merged = new Dictionary<string, object?>(StringComparer.Ordinal);
+            foreach (ScopeFrame frame in frames)
+            {
+                Add(merged, frame.Properties);
+            }
+            if (callProperties != null)
+            {
+                Add(merged, callProperties);
+            }
+            if (merged.Count == 0)
+            {
+                return;
+            }
+            log.StructuredProperties = merged;
+            log.Properties = ToJson(merged);
         }
 
         /// <summary>
@@ -117,47 +151,22 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Merges the active scopes (outermost first) and the call-site properties (last, so they win) into
-        /// <see cref="StructuredProperties"/> and <see cref="Properties"/>. Leaves both null when there are none.
+        /// Invariant text of a property value. Its ToString is caller code: if it throws, the failure is
+        /// logged at Warning with the full exception and the value's type name is used, so logging never throws. Returns null when the value's ToString returns null.
         /// </summary>
-        internal static void ApplyProperties(LogMessage log, (string Key, object? Value)[]? callProperties)
+        internal static string? SafeText(object value)
         {
-            ScopeFrame? scope = CurrentScope.Value;
-            bool hasCall = callProperties != null && callProperties.Length > 0;
-            if (scope == null && !hasCall)
+            try
             {
-                return;
+                return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
             }
-            Stack<ScopeFrame> frames = new Stack<ScopeFrame>();
-            for (ScopeFrame? frame = scope; frame != null; frame = frame.Parent)
+            catch (Exception ex)
             {
-                frames.Push(frame);
-            }
-            Dictionary<string, object?> merged = new Dictionary<string, object?>(StringComparer.Ordinal);
-            foreach (ScopeFrame frame in frames)
-            {
-                Add(merged, frame.Properties);
-            }
-            if (callProperties != null)
-            {
-                Add(merged, callProperties);
-            }
-            if (merged.Count == 0)
-            {
-                return;
-            }
-            log.StructuredProperties = merged;
-            log.Properties = ToJson(merged);
-        }
-
-        private static void Add(Dictionary<string, object?> merged, (string Key, object? Value)[] items)
-        {
-            foreach ((string key, object? value) in items)
-            {
-                if (!string.IsNullOrEmpty(key))
-                {
-                    merged[key] = value;
-                }
+                string? typeName = value.GetType().FullName;
+                // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while
+                // another pipeline failure is being logged, so it cannot recurse without end.
+                LoggingFaults.LogFailure($"ToString of a {typeName} log property threw; the type name was logged instead", ex);
+                return "<" + typeName + " ToString threw " + ex.GetType().Name + ">";
             }
         }
 
@@ -184,34 +193,14 @@ namespace AnointedAutomation.Optimization.Logging
             }
         }
 
-        private static void WriteValue(Utf8JsonWriter writer, object? value)
+        private static void Add(Dictionary<string, object?> merged, (string Key, object? Value)[] items)
         {
-            switch (value)
+            foreach ((string key, object? value) in items)
             {
-                case null:
-                    writer.WriteNullValue();
-                    break;
-                case string text:
-                    writer.WriteStringValue(text);
-                    break;
-                case bool flag:
-                    writer.WriteBooleanValue(flag);
-                    break;
-                case Enum enumValue:
-                    writer.WriteStringValue(enumValue.ToString());
-                    break;
-                case DateTime date:
-                    writer.WriteStringValue(date.ToString("O", CultureInfo.InvariantCulture));
-                    break;
-                case DateTimeOffset date:
-                    writer.WriteStringValue(date.ToString("O", CultureInfo.InvariantCulture));
-                    break;
-                default:
-                    if (!TryWriteInteger(writer, value))
-                    {
-                        WriteFractionalOrText(writer, value);
-                    }
-                    break;
+                if (!string.IsNullOrEmpty(key))
+                {
+                    merged[key] = value;
+                }
             }
         }
 
@@ -261,23 +250,34 @@ namespace AnointedAutomation.Optimization.Logging
             }
         }
 
-        /// <summary>
-        /// Invariant text of a property value. Its ToString is caller code: if it throws, the failure is
-        /// logged at Warning with the full exception and the value's type name is used, so logging never throws. Returns null when the value's ToString returns null.
-        /// </summary>
-        internal static string? SafeText(object value)
+        private static void WriteValue(Utf8JsonWriter writer, object? value)
         {
-            try
+            switch (value)
             {
-                return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
-            }
-            catch (Exception ex)
-            {
-                string? typeName = value.GetType().FullName;
-                // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while
-                // another pipeline failure is being logged, so it cannot recurse without end.
-                LoggingFaults.LogFailure($"ToString of a {typeName} log property threw; the type name was logged instead", ex);
-                return "<" + typeName + " ToString threw " + ex.GetType().Name + ">";
+                case null:
+                    writer.WriteNullValue();
+                    break;
+                case string text:
+                    writer.WriteStringValue(text);
+                    break;
+                case bool flag:
+                    writer.WriteBooleanValue(flag);
+                    break;
+                case Enum enumValue:
+                    writer.WriteStringValue(enumValue.ToString());
+                    break;
+                case DateTime date:
+                    writer.WriteStringValue(date.ToString("O", CultureInfo.InvariantCulture));
+                    break;
+                case DateTimeOffset date:
+                    writer.WriteStringValue(date.ToString("O", CultureInfo.InvariantCulture));
+                    break;
+                default:
+                    if (!TryWriteInteger(writer, value))
+                    {
+                        WriteFractionalOrText(writer, value);
+                    }
+                    break;
             }
         }
 

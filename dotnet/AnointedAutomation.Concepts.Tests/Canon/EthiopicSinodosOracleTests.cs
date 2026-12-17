@@ -15,40 +15,11 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     [Trait("Canon", "EthiopicNonLoadBearing")]
     public class EthiopicSinodosOracleTests
     {
-        [Fact]
-        public void SirateTsion_RightOrderAndHolyWorship_IsRighteous()
-        {
-            OracleHarness.Righteous(OracleHarness.Witness("the order of Zion", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
-        }
-
-        [Fact]
-        public void Tizaz_TheCommandToLoveGodAndNeighbor_IsRighteous()
-        {
-            OracleHarness.Righteous(OracleHarness.Witness("love God and neighbor", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
-        }
-
-        [Fact]
-        public void Gitsew_RestoringTheErringInMercy_IsRighteous()
-        {
-            OracleHarness.Righteous(OracleHarness.Witness("restoring the erring", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Repentance)));
-        }
 
         [Fact]
         public void Abtilis_CharityToTheNeedy_IsRighteous()
         {
             OracleHarness.Righteous(OracleHarness.Witness("charity to the needy", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Compassion)));
-        }
-
-        [Fact]
-        public void FirstDominos_TheLordsTeachingAndMercy_IsRighteous()
-        {
-            OracleHarness.Righteous(OracleHarness.Witness("the Book of the Covenant", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Compassion)));
-        }
-
-        [Fact]
-        public void SecondDominos_FaithfulnessAndHopeOfHisComing_IsRighteous()
-        {
-            OracleHarness.Righteous(OracleHarness.Witness("faithfulness and hope", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
@@ -70,6 +41,35 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // To crush the contrite rather than restore them offends the mercy of God.
             OracleHarness.Sin(OracleHarness.Witness("refusing mercy to the penitent", new Condemnation()));
+        }
+
+        [Fact]
+        public void FirstDominos_TheLordsTeachingAndMercy_IsRighteous()
+        {
+            OracleHarness.Righteous(OracleHarness.Witness("the Book of the Covenant", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Compassion)));
+        }
+
+        [Fact]
+        public void Gitsew_RestoringTheErringInMercy_IsRighteous()
+        {
+            OracleHarness.Righteous(OracleHarness.Witness("restoring the erring", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Repentance)));
+        }
+
+        [Fact]
+        public void SecondDominos_FaithfulnessAndHopeOfHisComing_IsRighteous()
+        {
+            OracleHarness.Righteous(OracleHarness.Witness("faithfulness and hope", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Trust)));
+        }
+        [Fact]
+        public void SirateTsion_RightOrderAndHolyWorship_IsRighteous()
+        {
+            OracleHarness.Righteous(OracleHarness.Witness("the order of Zion", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
+        }
+
+        [Fact]
+        public void Tizaz_TheCommandToLoveGodAndNeighbor_IsRighteous()
+        {
+            OracleHarness.Righteous(OracleHarness.Witness("love God and neighbor", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
     }
 }

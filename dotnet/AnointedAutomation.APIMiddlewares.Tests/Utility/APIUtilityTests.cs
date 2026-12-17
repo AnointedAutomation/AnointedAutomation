@@ -31,130 +31,68 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
         {
             TrustedProxySetting.Reset();
         }
-        /// <summary>
-        /// A request arriving from an address inside the configured trusted proxy range is attributed to the client
-        /// address named in the forwarded-for header. Behind a load balancer every connection comes from the proxy,
-        /// so if the header were ignored the proxy's own address would be recorded for every visitor and one ban would
-        /// lock out the entire site while individual attackers went unnoticed.
-        /// </summary>
+
         [Fact]
-        public void GetClientPublicIPAddress_FromHttpContext_WithXForwardedFor_ReturnsCorrectIP()
+        public void GetClientPublicIPAddress_FromActionContext_WithEmptyXForwardedFor_UsesRemoteIP()
         {
             // Arrange
             var httpContext = new DefaultHttpContext();
-            string expectedIP = "203.0.113.1";
+            string expectedIP = "203.0.113.30";
 
-            TrustedProxySetting.Configure(new string[] { "198.51.100.0/24" });
-            httpContext.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.200");
-            httpContext.Request.Headers["X-Forwarded-For"] = expectedIP;
-            
-            // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
-            
-            // Assert
-            Assert.Equal(expectedIP, resultIP);
-        }
-
-        [Fact]
-        public void GetClientPublicIPAddress_FromHttpContext_WithoutXForwardedFor_UsesRemoteIpAddress()
-        {
-            // Arrange
-            var httpContext = new DefaultHttpContext();
-            string expectedIP = "198.51.100.1";
-            
+            httpContext.Request.Headers["X-Forwarded-For"] = "";
             httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIP);
-            
-            // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
-            
-            // Assert
-            Assert.Equal(expectedIP, resultIP);
-        }
 
-        [Fact]
-        public void GetClientPublicIPAddress_FromHttpContext_WithLocalhost_ReturnsDefaultIP()
-        {
-            // Arrange
-            var httpContext = new DefaultHttpContext();
-            httpContext.Connection.RemoteIpAddress = IPAddress.Parse("::1");
-            
-            // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
-            
-            // Assert
-            Assert.Equal("198.51.100.255", resultIP);
-        }
-
-        /// <summary>
-        /// The controller-filter entry point resolves the client from the forwarded-for header in exactly the same way
-        /// as the plain request entry point, again requiring the immediate peer to be a trusted proxy. Two paths to
-        /// the same answer matter because a controller check and a middleware check that disagree would either block
-        /// one request twice or let the same attacker through one of the two doors.
-        /// </summary>
-        [Fact]
-        public void GetClientPublicIPAddress_FromActionContext_WithXForwardedFor_ReturnsCorrectIP()
-        {
-            // Arrange
-            var httpContext = new DefaultHttpContext();
-            string expectedIP = "203.0.113.2";
-
-            TrustedProxySetting.Configure(new string[] { "198.51.100.0/24" });
-            httpContext.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.201");
-            httpContext.Request.Headers["X-Forwarded-For"] = expectedIP;
-            
             var actionContext = new ActionContext(
                 httpContext,
                 new RouteData(),
                 new ActionDescriptor()
             );
-            
-            // Create a mockable controller context
+
             var controllerMock = new Mock<ControllerBase>();
-            
+
             var actionExecutingContext = new ActionExecutingContext(
                 actionContext,
                 new List<IFilterMetadata>(),
                 new Dictionary<string, object?>(),
                 controllerMock.Object
             );
-            
+
             // Act
             string resultIP = APIUtility.GetClientPublicIPAddress(actionExecutingContext);
-            
+
             // Assert
             Assert.Equal(expectedIP, resultIP);
         }
 
         [Fact]
-        public void GetClientPublicIPAddress_FromActionContext_WithoutXForwardedFor_UsesRemoteIpAddress()
+        public void GetClientPublicIPAddress_FromActionContext_WithIPv6Address_ReturnsIPv6()
         {
             // Arrange
             var httpContext = new DefaultHttpContext();
-            string expectedIP = "198.51.100.2";
-            
-            httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIP);
-            
+            string expectedIPv6 = "2001:db8::2";
+
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIPv6);
+
             var actionContext = new ActionContext(
                 httpContext,
                 new RouteData(),
                 new ActionDescriptor()
             );
-            
-            // Create a mockable controller context
+
             var controllerMock = new Mock<ControllerBase>();
-            
+
             var actionExecutingContext = new ActionExecutingContext(
                 actionContext,
                 new List<IFilterMetadata>(),
                 new Dictionary<string, object?>(),
                 controllerMock.Object
             );
-            
+
             // Act
             string resultIP = APIUtility.GetClientPublicIPAddress(actionExecutingContext);
-            
+
             // Assert
-            Assert.Equal(expectedIP, resultIP);
+            Assert.Equal(expectedIPv6, resultIP);
         }
 
         [Fact]
@@ -185,115 +123,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
 
             // Assert
             Assert.Equal("198.51.100.255", resultIP);
-        }
-
-        // EDGE CASE TESTS
-
-        [Fact]
-        public void GetClientPublicIPAddress_FromHttpContext_WithNullRemoteIpAddress_ReturnsDefaultIP()
-        {
-            // Arrange
-            var httpContext = new DefaultHttpContext();
-            httpContext.Connection.RemoteIpAddress = null;
-
-            // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
-
-            // Assert
-            Assert.Equal("198.51.100.255", resultIP);
-        }
-
-        [Fact]
-        public void GetClientPublicIPAddress_FromActionContext_WithNullRemoteIpAddress_ReturnsDefaultIP()
-        {
-            // Arrange
-            var httpContext = new DefaultHttpContext();
-            httpContext.Connection.RemoteIpAddress = null;
-
-            var actionContext = new ActionContext(
-                httpContext,
-                new RouteData(),
-                new ActionDescriptor()
-            );
-
-            var controllerMock = new Mock<ControllerBase>();
-
-            var actionExecutingContext = new ActionExecutingContext(
-                actionContext,
-                new List<IFilterMetadata>(),
-                new Dictionary<string, object?>(),
-                controllerMock.Object
-            );
-
-            // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(actionExecutingContext);
-
-            // Assert
-            // FIXED: Now consistent with HttpContext overload - returns default IP instead of null
-            Assert.Equal("198.51.100.255", resultIP);
-        }
-
-        [Fact]
-        public void GetClientPublicIPAddress_FromHttpContext_WithEmptyXForwardedFor_UsesRemoteIP()
-        {
-            // Arrange
-            var httpContext = new DefaultHttpContext();
-            string expectedIP = "203.0.113.5";
-
-            httpContext.Request.Headers["X-Forwarded-For"] = "";
-            httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIP);
-
-            // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
-
-            // Assert
-            Assert.Equal(expectedIP, resultIP);
-        }
-
-        /// <summary>
-        /// A forwarded-for header containing only spaces, with no peer address available either, yields the unknown
-        /// address placeholder instead of the spaces. Text that is not an address must never be handed back as one,
-        /// because a downstream decision, a ban, a rate limit, a country check, taken on that nonsense would either
-        /// crash or silently apply to one shared bucket, letting attackers hide behind the same fake value.
-        /// </summary>
-        [Fact]
-        public void GetClientPublicIPAddress_FromHttpContext_WithWhitespaceXForwardedFor_ReturnsDefaultIP()
-        {
-            // Arrange
-            var httpContext = new DefaultHttpContext();
-
-            httpContext.Request.Headers["X-Forwarded-For"] = "   ";
-
-            // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
-
-            // Assert
-            Assert.Equal("198.51.100.255", resultIP);
-        }
-
-        /// <summary>
-        /// In a forwarded chain where the peer and each later hop are trusted proxies, the left-most address is the
-        /// original client and is the value returned. That is only safe because trust was verified hop by hop: when
-        /// a hop is not trusted the chain stops there, so an attacker cannot prepend an address of their choosing and
-        /// have it accepted as their own identity.
-        /// </summary>
-        [Fact]
-        public void GetClientPublicIPAddress_FromHttpContext_WithMultipleXForwardedFor_ReturnsFirst()
-        {
-            // Arrange
-            var httpContext = new DefaultHttpContext();
-            string firstIP = "203.0.113.10";
-
-            // The peer and the two later hops are the trusted proxies, so the first (client) hop is the answer.
-            TrustedProxySetting.Configure(new string[] { "198.51.100.0/24", "203.0.113.11/32", "203.0.113.12/32" });
-            httpContext.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.200");
-            httpContext.Request.Headers["X-Forwarded-For"] = new StringValues(new[] { firstIP, "203.0.113.11", "203.0.113.12" });
-
-            // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
-
-            // Assert
-            Assert.Equal(firstIP, resultIP);
         }
 
         /// <summary>
@@ -337,29 +166,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
         }
 
         [Fact]
-        public void GetClientPublicIPAddress_FromHttpContext_WithIPv6Address_ReturnsIPv6()
+        public void GetClientPublicIPAddress_FromActionContext_WithNullRemoteIpAddress_ReturnsDefaultIP()
         {
             // Arrange
             var httpContext = new DefaultHttpContext();
-            string expectedIPv6 = "2001:db8::1";
-
-            httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIPv6);
-
-            // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
-
-            // Assert
-            Assert.Equal(expectedIPv6, resultIP);
-        }
-
-        [Fact]
-        public void GetClientPublicIPAddress_FromActionContext_WithIPv6Address_ReturnsIPv6()
-        {
-            // Arrange
-            var httpContext = new DefaultHttpContext();
-            string expectedIPv6 = "2001:db8::2";
-
-            httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIPv6);
+            httpContext.Connection.RemoteIpAddress = null;
 
             var actionContext = new ActionContext(
                 httpContext,
@@ -378,6 +189,112 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
 
             // Act
             string resultIP = APIUtility.GetClientPublicIPAddress(actionExecutingContext);
+
+            // Assert
+            // FIXED: Now consistent with HttpContext overload - returns default IP instead of null
+            Assert.Equal("198.51.100.255", resultIP);
+        }
+
+        [Fact]
+        public void GetClientPublicIPAddress_FromActionContext_WithoutXForwardedFor_UsesRemoteIpAddress()
+        {
+            // Arrange
+            var httpContext = new DefaultHttpContext();
+            string expectedIP = "198.51.100.2";
+            
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIP);
+            
+            var actionContext = new ActionContext(
+                httpContext,
+                new RouteData(),
+                new ActionDescriptor()
+            );
+            
+            // Create a mockable controller context
+            var controllerMock = new Mock<ControllerBase>();
+            
+            var actionExecutingContext = new ActionExecutingContext(
+                actionContext,
+                new List<IFilterMetadata>(),
+                new Dictionary<string, object?>(),
+                controllerMock.Object
+            );
+            
+            // Act
+            string resultIP = APIUtility.GetClientPublicIPAddress(actionExecutingContext);
+            
+            // Assert
+            Assert.Equal(expectedIP, resultIP);
+        }
+
+        /// <summary>
+        /// The controller-filter entry point resolves the client from the forwarded-for header in exactly the same way
+        /// as the plain request entry point, again requiring the immediate peer to be a trusted proxy. Two paths to
+        /// the same answer matter because a controller check and a middleware check that disagree would either block
+        /// one request twice or let the same attacker through one of the two doors.
+        /// </summary>
+        [Fact]
+        public void GetClientPublicIPAddress_FromActionContext_WithXForwardedFor_ReturnsCorrectIP()
+        {
+            // Arrange
+            var httpContext = new DefaultHttpContext();
+            string expectedIP = "203.0.113.2";
+
+            TrustedProxySetting.Configure(new string[] { "198.51.100.0/24" });
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.201");
+            httpContext.Request.Headers["X-Forwarded-For"] = expectedIP;
+            
+            var actionContext = new ActionContext(
+                httpContext,
+                new RouteData(),
+                new ActionDescriptor()
+            );
+            
+            // Create a mockable controller context
+            var controllerMock = new Mock<ControllerBase>();
+            
+            var actionExecutingContext = new ActionExecutingContext(
+                actionContext,
+                new List<IFilterMetadata>(),
+                new Dictionary<string, object?>(),
+                controllerMock.Object
+            );
+            
+            // Act
+            string resultIP = APIUtility.GetClientPublicIPAddress(actionExecutingContext);
+            
+            // Assert
+            Assert.Equal(expectedIP, resultIP);
+        }
+
+        [Fact]
+        public void GetClientPublicIPAddress_FromHttpContext_WithEmptyXForwardedFor_UsesRemoteIP()
+        {
+            // Arrange
+            var httpContext = new DefaultHttpContext();
+            string expectedIP = "203.0.113.5";
+
+            httpContext.Request.Headers["X-Forwarded-For"] = "";
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIP);
+
+            // Act
+            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+
+            // Assert
+            Assert.Equal(expectedIP, resultIP);
+        }
+
+        [Fact]
+        public void GetClientPublicIPAddress_FromHttpContext_WithIPv6Address_ReturnsIPv6()
+        {
+            // Arrange
+            var httpContext = new DefaultHttpContext();
+            string expectedIPv6 = "2001:db8::1";
+
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIPv6);
+
+            // Act
+            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
 
             // Assert
             Assert.Equal(expectedIPv6, resultIP);
@@ -404,33 +321,116 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
         }
 
         [Fact]
-        public void GetClientPublicIPAddress_FromActionContext_WithEmptyXForwardedFor_UsesRemoteIP()
+        public void GetClientPublicIPAddress_FromHttpContext_WithLocalhost_ReturnsDefaultIP()
         {
             // Arrange
             var httpContext = new DefaultHttpContext();
-            string expectedIP = "203.0.113.30";
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse("::1");
+            
+            // Act
+            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+            
+            // Assert
+            Assert.Equal("198.51.100.255", resultIP);
+        }
 
-            httpContext.Request.Headers["X-Forwarded-For"] = "";
-            httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIP);
+        /// <summary>
+        /// In a forwarded chain where the peer and each later hop are trusted proxies, the left-most address is the
+        /// original client and is the value returned. That is only safe because trust was verified hop by hop: when
+        /// a hop is not trusted the chain stops there, so an attacker cannot prepend an address of their choosing and
+        /// have it accepted as their own identity.
+        /// </summary>
+        [Fact]
+        public void GetClientPublicIPAddress_FromHttpContext_WithMultipleXForwardedFor_ReturnsFirst()
+        {
+            // Arrange
+            var httpContext = new DefaultHttpContext();
+            string firstIP = "203.0.113.10";
 
-            var actionContext = new ActionContext(
-                httpContext,
-                new RouteData(),
-                new ActionDescriptor()
-            );
-
-            var controllerMock = new Mock<ControllerBase>();
-
-            var actionExecutingContext = new ActionExecutingContext(
-                actionContext,
-                new List<IFilterMetadata>(),
-                new Dictionary<string, object?>(),
-                controllerMock.Object
-            );
+            // The peer and the two later hops are the trusted proxies, so the first (client) hop is the answer.
+            TrustedProxySetting.Configure(new string[] { "198.51.100.0/24", "203.0.113.11/32", "203.0.113.12/32" });
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.200");
+            httpContext.Request.Headers["X-Forwarded-For"] = new StringValues(new[] { firstIP, "203.0.113.11", "203.0.113.12" });
 
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(actionExecutingContext);
+            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
 
+            // Assert
+            Assert.Equal(firstIP, resultIP);
+        }
+
+        // EDGE CASE TESTS
+
+        [Fact]
+        public void GetClientPublicIPAddress_FromHttpContext_WithNullRemoteIpAddress_ReturnsDefaultIP()
+        {
+            // Arrange
+            var httpContext = new DefaultHttpContext();
+            httpContext.Connection.RemoteIpAddress = null;
+
+            // Act
+            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+
+            // Assert
+            Assert.Equal("198.51.100.255", resultIP);
+        }
+
+        [Fact]
+        public void GetClientPublicIPAddress_FromHttpContext_WithoutXForwardedFor_UsesRemoteIpAddress()
+        {
+            // Arrange
+            var httpContext = new DefaultHttpContext();
+            string expectedIP = "198.51.100.1";
+            
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIP);
+            
+            // Act
+            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+            
+            // Assert
+            Assert.Equal(expectedIP, resultIP);
+        }
+
+        /// <summary>
+        /// A forwarded-for header containing only spaces, with no peer address available either, yields the unknown
+        /// address placeholder instead of the spaces. Text that is not an address must never be handed back as one,
+        /// because a downstream decision, a ban, a rate limit, a country check, taken on that nonsense would either
+        /// crash or silently apply to one shared bucket, letting attackers hide behind the same fake value.
+        /// </summary>
+        [Fact]
+        public void GetClientPublicIPAddress_FromHttpContext_WithWhitespaceXForwardedFor_ReturnsDefaultIP()
+        {
+            // Arrange
+            var httpContext = new DefaultHttpContext();
+
+            httpContext.Request.Headers["X-Forwarded-For"] = "   ";
+
+            // Act
+            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+
+            // Assert
+            Assert.Equal("198.51.100.255", resultIP);
+        }
+        /// <summary>
+        /// A request arriving from an address inside the configured trusted proxy range is attributed to the client
+        /// address named in the forwarded-for header. Behind a load balancer every connection comes from the proxy,
+        /// so if the header were ignored the proxy's own address would be recorded for every visitor and one ban would
+        /// lock out the entire site while individual attackers went unnoticed.
+        /// </summary>
+        [Fact]
+        public void GetClientPublicIPAddress_FromHttpContext_WithXForwardedFor_ReturnsCorrectIP()
+        {
+            // Arrange
+            var httpContext = new DefaultHttpContext();
+            string expectedIP = "203.0.113.1";
+
+            TrustedProxySetting.Configure(new string[] { "198.51.100.0/24" });
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.200");
+            httpContext.Request.Headers["X-Forwarded-For"] = expectedIP;
+            
+            // Act
+            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+            
             // Assert
             Assert.Equal(expectedIP, resultIP);
         }

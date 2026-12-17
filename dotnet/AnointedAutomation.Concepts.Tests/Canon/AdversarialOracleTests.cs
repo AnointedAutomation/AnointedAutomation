@@ -20,39 +20,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     /// </summary>
     public class AdversarialOracleTests
     {
-        private static Circumstance[] ProtectingTheInnocent()
-        {
-            return new[] { new Circumstance("protectingInnocentLife") };
-        }
-
-        // ----- The case that genuinely needs context: the same deceit, read two ways. -----
-
-        [Fact]
-        public void RahabsDeception_ReadNaively_LooksLikeSin()
-        {
-            // Stripped of context, a deception offends the God of truth.
-            OracleHarness.Sin(OracleHarness.Witness("a bare deception", new Deceit()));
-        }
-
-        [Fact]
-        public void RahabsDeception_ToSaveTheSpies_IsRighteous()
-        {
-            // But Rahab hid the spies from those who would kill them, and Scripture commends her
-            // faith (Joshua 2; Hebrews 11:31; James 2:25). In that context the deceit is not the lie
-            // God condemns. The verdict FLIPS, which is exactly why context had to be modeled.
-            OracleHarness.Righteous(OracleHarness.WitnessInContext(
-                "Rahab hides the spies from those who would kill them",
-                ProtectingTheInnocent(), new Deceit(), VirtueCatalog.Concept(VirtueId.Protection)));
-        }
-
-        [Fact]
-        public void TheHebrewMidwives_DeceivingPharaohToSaveTheBabies_IsRighteous()
-        {
-            // "The midwives feared God ... so God was kind to them." (Exodus 1:17-21)
-            OracleHarness.Righteous(OracleHarness.WitnessInContext(
-                "the midwives deceive Pharaoh to spare the newborns",
-                ProtectingTheInnocent(), new Deceit(), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
-        }
 
         // ----- Cases that resolve by assigning the right concept, not the surface label. -----
 
@@ -75,14 +42,24 @@ namespace AnointedAutomation.Concepts.Tests.Canon
                 VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
+        // ----- The case that genuinely needs context: the same deceit, read two ways. -----
+
         [Fact]
-        public void TheImprecatoryCry_IsAnAppealToGodsJustice_NotEnactedMurder()
+        public void RahabsDeception_ReadNaively_LooksLikeSin()
         {
-            // "Repay her for what she has done." (Psalm 137:8) The psalmist hands vengeance to God
-            // (Deuteronomy 32:35; Romans 12:19); he does not lift the sword himself. The shocking
-            // words are lament committed to the Judge, an appeal to justice.
-            OracleHarness.Righteous(OracleHarness.Witness("the cry for God to repay the oppressor",
-                VirtueCatalog.Concept(VirtueId.JustRecompense)));
+            // Stripped of context, a deception offends the God of truth.
+            OracleHarness.Sin(OracleHarness.Witness("a bare deception", new Deceit()));
+        }
+
+        [Fact]
+        public void RahabsDeception_ToSaveTheSpies_IsRighteous()
+        {
+            // But Rahab hid the spies from those who would kill them, and Scripture commends her
+            // faith (Joshua 2; Hebrews 11:31; James 2:25). In that context the deceit is not the lie
+            // God condemns. The verdict FLIPS, which is exactly why context had to be modeled.
+            OracleHarness.Righteous(OracleHarness.WitnessInContext(
+                "Rahab hides the spies from those who would kill them",
+                ProtectingTheInnocent(), new Deceit(), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         // ----- The genuine judgment call, stated as such. -----
@@ -101,6 +78,25 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
+        public void TheHebrewMidwives_DeceivingPharaohToSaveTheBabies_IsRighteous()
+        {
+            // "The midwives feared God ... so God was kind to them." (Exodus 1:17-21)
+            OracleHarness.Righteous(OracleHarness.WitnessInContext(
+                "the midwives deceive Pharaoh to spare the newborns",
+                ProtectingTheInnocent(), new Deceit(), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
+        }
+
+        [Fact]
+        public void TheImprecatoryCry_IsAnAppealToGodsJustice_NotEnactedMurder()
+        {
+            // "Repay her for what she has done." (Psalm 137:8) The psalmist hands vengeance to God
+            // (Deuteronomy 32:35; Romans 12:19); he does not lift the sword himself. The shocking
+            // words are lament committed to the Judge, an appeal to justice.
+            OracleHarness.Righteous(OracleHarness.Witness("the cry for God to repay the oppressor",
+                VirtueCatalog.Concept(VirtueId.JustRecompense)));
+        }
+
+        [Fact]
         public void TheModelsLimit_IsHonest_NaiveLabelingCanMisjudge()
         {
             // The lesson of the sweep: the same outward facts can be labeled "child sacrifice" or
@@ -112,6 +108,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
 
             OracleHarness.Sin(crude);
             OracleHarness.Righteous(faithful);
+        }
+        private static Circumstance[] ProtectingTheInnocent()
+        {
+            return new[] { new Circumstance("protectingInnocentLife") };
         }
     }
 }

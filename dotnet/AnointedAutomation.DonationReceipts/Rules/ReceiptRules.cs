@@ -32,6 +32,20 @@ namespace AnointedAutomation.DonationReceipts.Rules
             return new ReceiptRuleResult(path, AcknowledgmentPolicy.For(gift), statement, nonCashDescription);
         }
 
+        /// <summary>Chooses the rule path: property, quid pro quo, or the standard no-benefits receipt.</summary>
+        private static ReceiptPath PathFor(Gift gift, List<GiftBenefit> reportableBenefits)
+        {
+            if (gift.Kind == GiftKind.NonCash)
+            {
+                return ReceiptPath.NonCash;
+            }
+            if (reportableBenefits.Count > 0)
+            {
+                return ReceiptPath.QuidProQuo;
+            }
+            return ReceiptPath.Standard;
+        }
+
         /// <summary>
         /// The benefits that count as goods or services: substantial, and at a religious organization not an
         /// intangible religious benefit, which IRS Publication 1771 does not treat as goods or services.
@@ -55,20 +69,6 @@ namespace AnointedAutomation.DonationReceipts.Rules
                 benefits.Add(benefit);
             }
             return benefits;
-        }
-
-        /// <summary>Chooses the rule path: property, quid pro quo, or the standard no-benefits receipt.</summary>
-        private static ReceiptPath PathFor(Gift gift, List<GiftBenefit> reportableBenefits)
-        {
-            if (gift.Kind == GiftKind.NonCash)
-            {
-                return ReceiptPath.NonCash;
-            }
-            if (reportableBenefits.Count > 0)
-            {
-                return ReceiptPath.QuidProQuo;
-            }
-            return ReceiptPath.Standard;
         }
 
         /// <summary>Chooses and fills the one statement the acknowledgment carries.</summary>
@@ -139,16 +139,16 @@ namespace AnointedAutomation.DonationReceipts.Rules
             NonCashDescription = nonCashDescription;
         }
 
-        /// <summary>Which rule path applies.</summary>
-        internal ReceiptPath Path { get; }
-
         /// <summary>Whether the IRS requires this acknowledgment.</summary>
         internal AcknowledgmentLevel Acknowledgment { get; }
 
-        /// <summary>The exact goods-or-services statement.</summary>
-        internal string Statement { get; }
-
         /// <summary>The non-cash description, or null for a cash-type gift.</summary>
         internal string? NonCashDescription { get; }
+
+        /// <summary>Which rule path applies.</summary>
+        internal ReceiptPath Path { get; }
+
+        /// <summary>The exact goods-or-services statement.</summary>
+        internal string Statement { get; }
     }
 }

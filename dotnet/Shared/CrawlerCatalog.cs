@@ -42,26 +42,26 @@ namespace AnointedAutomation.Shared
             SignatureAgentOrigins = signatureAgentOrigins;
         }
 
-        /// <summary>The robots.txt token, for example <c>GPTBot</c>.</summary>
-        internal string Name { get; }
-
-        /// <summary>The User-Agent fragment that identifies the crawler (matched case-insensitively).</summary>
-        internal string UserAgentToken { get; }
-
-        /// <summary>What the crawler does.</summary>
-        internal CrawlerKind Kind { get; }
-
         /// <summary>The reverse DNS host suffixes that prove the crawler's address.</summary>
         internal IReadOnlyList<string> HostSuffixes { get; }
-
-        /// <summary>The Web Bot Auth Signature-Agent origins that prove the crawler.</summary>
-        internal IReadOnlyList<string> SignatureAgentOrigins { get; }
 
         /// <summary>True for every AI crawler or fetcher (training, search and citation, user triggered).</summary>
         internal bool IsAi
         {
             get { return Kind == CrawlerKind.AiTraining || Kind == CrawlerKind.AiSearch || Kind == CrawlerKind.AiUserFetcher; }
         }
+
+        /// <summary>What the crawler does.</summary>
+        internal CrawlerKind Kind { get; }
+
+        /// <summary>The robots.txt token, for example <c>GPTBot</c>.</summary>
+        internal string Name { get; }
+
+        /// <summary>The Web Bot Auth Signature-Agent origins that prove the crawler.</summary>
+        internal IReadOnlyList<string> SignatureAgentOrigins { get; }
+
+        /// <summary>The User-Agent fragment that identifies the crawler (matched case-insensitively).</summary>
+        internal string UserAgentToken { get; }
     }
 
     /// <summary>

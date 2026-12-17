@@ -12,6 +12,33 @@ namespace AnointedAutomation.GrantKit.Bank
     /// </summary>
     internal static class BankRules
     {
+
+        /// <summary>Counts the words of a text: a run of non-whitespace is one word.</summary>
+        /// <param name="text">The text to count.</param>
+        /// <returns>The number of words.</returns>
+        /// <exception cref="ArgumentNullException">The text is null.</exception>
+        internal static int CountWords(string text)
+        {
+            if (text == null)
+            {
+                throw new ArgumentNullException(nameof(text));
+            }
+            int words = 0;
+            bool inWord = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (char.IsWhiteSpace(text[i]))
+                {
+                    inWord = false;
+                }
+                else if (!inWord)
+                {
+                    words++;
+                    inWord = true;
+                }
+            }
+            return words;
+        }
         /// <summary>Trims a tag and lower-cases it with the invariant culture.</summary>
         /// <param name="tag">The tag a caller wrote.</param>
         /// <returns>The tag as the bank stores it.</returns>
@@ -46,33 +73,6 @@ namespace AnointedAutomation.GrantKit.Bank
                 }
             }
             return normalized.AsReadOnly();
-        }
-
-        /// <summary>Counts the words of a text: a run of non-whitespace is one word.</summary>
-        /// <param name="text">The text to count.</param>
-        /// <returns>The number of words.</returns>
-        /// <exception cref="ArgumentNullException">The text is null.</exception>
-        internal static int CountWords(string text)
-        {
-            if (text == null)
-            {
-                throw new ArgumentNullException(nameof(text));
-            }
-            int words = 0;
-            bool inWord = false;
-            for (int i = 0; i < text.Length; i++)
-            {
-                if (char.IsWhiteSpace(text[i]))
-                {
-                    inWord = false;
-                }
-                else if (!inWord)
-                {
-                    words++;
-                    inWord = true;
-                }
-            }
-            return words;
         }
     }
 }

@@ -18,79 +18,13 @@ namespace AnointedAutomation.GrantKit.Tests
     /// </summary>
     public sealed class ReadmeExampleTests
     {
-        private const string PackageId = "AnointedAutomation.GrantKit";
-
-        private const string PackageFolder = "dotnet/AnointedAutomation.GrantKit";
 
         private const string FaithLine = "Jesus is King ✝️";
 
         private const string MarkdownFence = "```markdown\n";
 
-        /// <summary>
-        /// Proves the README quick start compiles and writes a report: Markdown with a heading, the program-data value,
-        /// the bank answer text, and no finding, so a reader who pastes the block gets output.
-        /// </summary>
-        [Fact]
-        public void QuickStart_RunsAndProducesReport()
-        {
-            (string markdown, MappedReport report) = RunQuickStart();
-
-            Assert.StartsWith("# ", markdown);
-            Assert.Contains("We feed hungry neighbors.", markdown);
-            Assert.Contains("Grace Table", markdown);
-            Assert.Empty(report.Findings);
-        }
-
-        /// <summary>
-        /// Proves the Markdown block the README prints under the quick start is the exact text the renderer writes, byte
-        /// for byte, so the worked example cannot drift from the code it claims to show.
-        /// </summary>
-        [Fact]
-        public void Readme_QuickStartOutputMatchesTheRenderedReport()
-        {
-            string readme = File.ReadAllText(Path.Combine(RepositoryRoot(), PackageFolder, "README.md"));
-
-            int start = readme.IndexOf(MarkdownFence, StringComparison.Ordinal);
-            Assert.True(start >= 0, "README.md has no markdown code block under the quick start.");
-            start = start + MarkdownFence.Length;
-
-            int end = readme.IndexOf("\n```", start, StringComparison.Ordinal);
-            Assert.True(end > start, "the markdown code block in README.md is not closed.");
-            string shown = readme.Substring(start, end - start + 1);
-
-            (string rendered, _) = RunQuickStart();
-
-            Assert.Equal(shown, rendered);
-        }
-
-        /// <summary>
-        /// Proves the README states that Candid has no national common grant application and cites both Candid pages,
-        /// so a reader can check the claim the kit is built on.
-        /// </summary>
-        [Fact]
-        public void Readme_HasCandidStatementAndBothLinks()
-        {
-            string readme = File.ReadAllText(Path.Combine(RepositoryRoot(), PackageFolder, "README.md"));
-
-            Assert.Contains("no national common grant application", readme);
-            Assert.Contains("https://learning.candid.org/?p=145718", readme);
-            Assert.Contains("https://developer.candid.org/docs/prepopulate-the-grant-application", readme);
-            Assert.Contains("GrantKit never calls Candid and is not a Candid standard.", readme);
-        }
-
-        /// <summary>
-        /// Proves the README carries the faith line as its second line, as every README in the repository does.
-        /// </summary>
-        [Fact]
-        public void Readme_SecondLineIsJesusIsKing()
-        {
-            string readme = File.ReadAllText(Path.Combine(RepositoryRoot(), PackageFolder, "README.md"));
-            string[] lines = readme.Split('\n');
-
-            Assert.StartsWith("# ", lines[0]);
-            Assert.True(lines.Length > 1);
-            Assert.Equal(FaithLine, lines[1].TrimEnd('\r'));
-        }
+        private const string PackageFolder = "dotnet/AnointedAutomation.GrantKit";
+        private const string PackageId = "AnointedAutomation.GrantKit";
 
         /// <summary>
         /// Proves the package is listed in llms.txt, llms.md and llms.json at the version its project file declares,
@@ -154,6 +88,90 @@ namespace AnointedAutomation.GrantKit.Tests
         }
 
         /// <summary>
+        /// Proves the README quick start compiles and writes a report: Markdown with a heading, the program-data value,
+        /// the bank answer text, and no finding, so a reader who pastes the block gets output.
+        /// </summary>
+        [Fact]
+        public void QuickStart_RunsAndProducesReport()
+        {
+            (string markdown, MappedReport report) = RunQuickStart();
+
+            Assert.StartsWith("# ", markdown);
+            Assert.Contains("We feed hungry neighbors.", markdown);
+            Assert.Contains("Grace Table", markdown);
+            Assert.Empty(report.Findings);
+        }
+
+        /// <summary>
+        /// Proves the README states that Candid has no national common grant application and cites both Candid pages,
+        /// so a reader can check the claim the kit is built on.
+        /// </summary>
+        [Fact]
+        public void Readme_HasCandidStatementAndBothLinks()
+        {
+            string readme = File.ReadAllText(Path.Combine(RepositoryRoot(), PackageFolder, "README.md"));
+
+            Assert.Contains("no national common grant application", readme);
+            Assert.Contains("https://learning.candid.org/?p=145718", readme);
+            Assert.Contains("https://developer.candid.org/docs/prepopulate-the-grant-application", readme);
+            Assert.Contains("GrantKit never calls Candid and is not a Candid standard.", readme);
+        }
+
+        /// <summary>
+        /// Proves the Markdown block the README prints under the quick start is the exact text the renderer writes, byte
+        /// for byte, so the worked example cannot drift from the code it claims to show.
+        /// </summary>
+        [Fact]
+        public void Readme_QuickStartOutputMatchesTheRenderedReport()
+        {
+            string readme = File.ReadAllText(Path.Combine(RepositoryRoot(), PackageFolder, "README.md"));
+
+            int start = readme.IndexOf(MarkdownFence, StringComparison.Ordinal);
+            Assert.True(start >= 0, "README.md has no markdown code block under the quick start.");
+            start = start + MarkdownFence.Length;
+
+            int end = readme.IndexOf("\n```", start, StringComparison.Ordinal);
+            Assert.True(end > start, "the markdown code block in README.md is not closed.");
+            string shown = readme.Substring(start, end - start + 1);
+
+            (string rendered, _) = RunQuickStart();
+
+            Assert.Equal(shown, rendered);
+        }
+
+        /// <summary>
+        /// Proves the README carries the faith line as its second line, as every README in the repository does.
+        /// </summary>
+        [Fact]
+        public void Readme_SecondLineIsJesusIsKing()
+        {
+            string readme = File.ReadAllText(Path.Combine(RepositoryRoot(), PackageFolder, "README.md"));
+            string[] lines = readme.Split('\n');
+
+            Assert.StartsWith("# ", lines[0]);
+            Assert.True(lines.Length > 1);
+            Assert.Equal(FaithLine, lines[1].TrimEnd('\r'));
+        }
+
+        private static string RepositoryRoot()
+        {
+            string path = AppContext.BaseDirectory;
+            while (!File.Exists(Path.Combine(path, "llms.json")))
+            {
+                DirectoryInfo? parent = Directory.GetParent(path);
+                if (parent == null)
+                {
+                    throw new InvalidOperationException(
+                        "No llms.json above " + AppContext.BaseDirectory + ", so the repository root was not found.");
+                }
+
+                path = parent.FullName;
+            }
+
+            return path;
+        }
+
+        /// <summary>
         /// Runs the quick start in the README as written and returns the Markdown it writes with the report it mapped.
         /// </summary>
         /// <returns>The rendered Markdown and the mapped report.</returns>
@@ -210,24 +228,6 @@ sections:
             string markdown = new MarkdownRenderer().Render(template, report);
 
             return (markdown, report);
-        }
-
-        private static string RepositoryRoot()
-        {
-            string path = AppContext.BaseDirectory;
-            while (!File.Exists(Path.Combine(path, "llms.json")))
-            {
-                DirectoryInfo? parent = Directory.GetParent(path);
-                if (parent == null)
-                {
-                    throw new InvalidOperationException(
-                        "No llms.json above " + AppContext.BaseDirectory + ", so the repository root was not found.");
-                }
-
-                path = parent.FullName;
-            }
-
-            return path;
         }
     }
 }

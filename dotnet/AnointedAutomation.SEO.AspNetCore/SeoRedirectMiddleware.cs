@@ -39,9 +39,9 @@ namespace AnointedAutomation.SEO.AspNetCore
     /// </summary>
     public sealed class SeoRedirectMiddleware
     {
+        private readonly RedirectEngine _engine;
         private readonly RequestDelegate _next;
         private readonly SeoRedirectOptions _options;
-        private readonly RedirectEngine _engine;
 
         /// <summary>Creates the middleware.</summary>
         /// <param name="next">The next middleware in the pipeline.</param>

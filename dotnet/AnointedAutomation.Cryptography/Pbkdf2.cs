@@ -16,13 +16,13 @@ namespace AnointedAutomation.Cryptography
     /// </remarks>
     public static class Pbkdf2
     {
+
+        private const int MinimumSaltLength = 8;
         /// <summary>
         /// The iteration count used to derive a key from a recovery password with HMAC-SHA-512. It is above the OWASP
         /// 2023 minimum of 210000 iterations for that PRF.
         /// </summary>
         public const int RecoveryIterations = 600000;
-
-        private const int MinimumSaltLength = 8;
 
         /// <summary>
         /// Derives key material with PBKDF2-HMAC-SHA-256.
@@ -45,6 +45,22 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
+        /// Derives key material with PBKDF2-HMAC-SHA-256 from a password the caller holds as bytes, so the library
+        /// never allocates a copy of it.
+        /// </summary>
+        /// <param name="password">The password bytes, normally its UTF-8 encoding. The library only reads them.</param>
+        /// <param name="salt">The salt, at least 8 bytes long.</param>
+        /// <param name="iterations">The iteration count, at least one.</param>
+        /// <param name="output">The destination for the derived key material.</param>
+        /// <exception cref="ArgumentOutOfRangeException">The iteration count is below one.</exception>
+        /// <exception cref="ArgumentException">The salt is shorter than 8 bytes.</exception>
+        public static void DeriveSha256(ReadOnlySpan<byte> password, ReadOnlySpan<byte> salt, int iterations, Span<byte> output)
+        {
+            ValidateSaltAndIterations(salt, iterations);
+            DeriveSha256Raw(password, salt, iterations, output);
+        }
+
+        /// <summary>
         /// Derives key material with PBKDF2-HMAC-SHA-512.
         /// </summary>
         /// <param name="password">The password, encoded as UTF-8.</param>
@@ -62,22 +78,6 @@ namespace AnointedAutomation.Cryptography
         public static void DeriveSha512(string password, ReadOnlySpan<byte> salt, int iterations, Span<byte> output)
         {
             Derive(password, HashAlgorithmName.SHA512, salt, iterations, output);
-        }
-
-        /// <summary>
-        /// Derives key material with PBKDF2-HMAC-SHA-256 from a password the caller holds as bytes, so the library
-        /// never allocates a copy of it.
-        /// </summary>
-        /// <param name="password">The password bytes, normally its UTF-8 encoding. The library only reads them.</param>
-        /// <param name="salt">The salt, at least 8 bytes long.</param>
-        /// <param name="iterations">The iteration count, at least one.</param>
-        /// <param name="output">The destination for the derived key material.</param>
-        /// <exception cref="ArgumentOutOfRangeException">The iteration count is below one.</exception>
-        /// <exception cref="ArgumentException">The salt is shorter than 8 bytes.</exception>
-        public static void DeriveSha256(ReadOnlySpan<byte> password, ReadOnlySpan<byte> salt, int iterations, Span<byte> output)
-        {
-            ValidateSaltAndIterations(salt, iterations);
-            DeriveSha256Raw(password, salt, iterations, output);
         }
 
         /// <summary>

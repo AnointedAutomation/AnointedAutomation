@@ -33,40 +33,6 @@ namespace AnointedAutomation.GraphTheory.Tests
         }
 
         /// <summary>
-        /// Proves that zero-weight edges are allowed and found at distance zero.
-        /// </summary>
-        [Fact]
-        public void ZeroWeights_Allowed()
-        {
-            DirectedGraph<string> graph = new DirectedGraph<string>(StringComparer.Ordinal);
-            graph.AddVertex("A");
-            graph.AddVertex("B");
-            graph.AddEdge("A", "B", 0);
-
-            ShortestPathResult<string>? result = ShortestPaths.Dijkstra(graph, "A", "B");
-
-            Assert.NotNull(result);
-            Assert.Equal(0.0, result.Distance);
-            Assert.Equal(new string[] { "A", "B" }, result.Path);
-        }
-
-        /// <summary>
-        /// Proves that an unreachable target returns null.
-        /// </summary>
-        [Fact]
-        public void Unreachable_ReturnsNull()
-        {
-            DirectedGraph<string> graph = new DirectedGraph<string>(StringComparer.Ordinal);
-            graph.AddVertex("A");
-            graph.AddVertex("B");
-            graph.AddEdge("A", "B", 1);
-
-            ShortestPathResult<string>? result = ShortestPaths.Dijkstra(graph, "B", "A");
-
-            Assert.Null(result);
-        }
-
-        /// <summary>
         /// Proves that any negative edge weight is refused with ArgumentException before the search.
         /// </summary>
         [Fact]
@@ -107,6 +73,40 @@ namespace AnointedAutomation.GraphTheory.Tests
 
             Assert.Throws<ArgumentException>(() => ShortestPaths.Dijkstra(graph, "Z", "A"));
             Assert.Throws<ArgumentException>(() => ShortestPaths.Dijkstra(graph, "A", "Z"));
+        }
+
+        /// <summary>
+        /// Proves that an unreachable target returns null.
+        /// </summary>
+        [Fact]
+        public void Unreachable_ReturnsNull()
+        {
+            DirectedGraph<string> graph = new DirectedGraph<string>(StringComparer.Ordinal);
+            graph.AddVertex("A");
+            graph.AddVertex("B");
+            graph.AddEdge("A", "B", 1);
+
+            ShortestPathResult<string>? result = ShortestPaths.Dijkstra(graph, "B", "A");
+
+            Assert.Null(result);
+        }
+
+        /// <summary>
+        /// Proves that zero-weight edges are allowed and found at distance zero.
+        /// </summary>
+        [Fact]
+        public void ZeroWeights_Allowed()
+        {
+            DirectedGraph<string> graph = new DirectedGraph<string>(StringComparer.Ordinal);
+            graph.AddVertex("A");
+            graph.AddVertex("B");
+            graph.AddEdge("A", "B", 0);
+
+            ShortestPathResult<string>? result = ShortestPaths.Dijkstra(graph, "A", "B");
+
+            Assert.NotNull(result);
+            Assert.Equal(0.0, result.Distance);
+            Assert.Equal(new string[] { "A", "B" }, result.Path);
         }
     }
 }

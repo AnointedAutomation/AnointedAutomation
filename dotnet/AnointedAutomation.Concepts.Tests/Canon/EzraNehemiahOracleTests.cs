@@ -20,10 +20,12 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheCovenantRenewalAndConfession_IsRighteous()
+        public void GodsJudgmentIsBothJustAndMerciful_IsADivineAct()
         {
-            // The people confess and rededicate themselves to the LORD (Nehemiah 9).
-            OracleHarness.Righteous(OracleHarness.Witness("the covenant renewed", VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Worship)));
+            // The apocalyptic Ezra wrestles with, and rests in, God's justice joined to His mercy
+            // (2 Ezra / 4 Ezra).
+            OracleHarness.DivineAct(OracleHarness.Witness("God's righteous, merciful judgment",
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Pardon)));
         }
 
         [Fact]
@@ -35,12 +37,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void GodsJudgmentIsBothJustAndMerciful_IsADivineAct()
+        public void TheCovenantRenewalAndConfession_IsRighteous()
         {
-            // The apocalyptic Ezra wrestles with, and rests in, God's justice joined to His mercy
-            // (2 Ezra / 4 Ezra).
-            OracleHarness.DivineAct(OracleHarness.Witness("God's righteous, merciful judgment",
-                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Pardon)));
+            // The people confess and rededicate themselves to the LORD (Nehemiah 9).
+            OracleHarness.Righteous(OracleHarness.Witness("the covenant renewed", VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Worship)));
         }
     }
 }

@@ -14,6 +14,15 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public static class A11yReportBuilder
     {
+
+        /// <summary>The prefix of the one line that lists the pages with no findings.</summary>
+        internal const string CleanPagesPrefix = "No problems found on: ";
+
+        /// <summary>The sentence a page with only needs-review items shows.</summary>
+        internal const string NeedsReviewOnlyPage = "No problem we can test for on this page. A person should also look at the items under What this tool cannot check.";
+
+        /// <summary>The label before the place of a finding.</summary>
+        internal const string WhereLabel = "Where: ";
         /// <summary>The plain word for each impact, most severe first.</summary>
         private static readonly A11yImpact[] ImpactOrder = new A11yImpact[]
         {
@@ -31,15 +40,6 @@ namespace AnointedAutomation.A11yAudit
             "Should fix",
             "Nice to fix"
         };
-
-        /// <summary>The sentence a page with only needs-review items shows.</summary>
-        internal const string NeedsReviewOnlyPage = "No problem we can test for on this page. A person should also look at the items under What this tool cannot check.";
-
-        /// <summary>The prefix of the one line that lists the pages with no findings.</summary>
-        internal const string CleanPagesPrefix = "No problems found on: ";
-
-        /// <summary>The label before the place of a finding.</summary>
-        internal const string WhereLabel = "Where: ";
 
         /// <summary>Builds the report for one site.</summary>
         /// <param name="site">The audited site. Not null.</param>
@@ -101,201 +101,36 @@ namespace AnointedAutomation.A11yAudit
             });
         }
 
-        /// <summary>Counts the failed findings by impact, most severe first, with the plain word of each impact.</summary>
-        /// <param name="site">The audited site.</param>
-        /// <returns>Four counts, one per impact, zeros included, so the table never changes shape.</returns>
-        private static List<A11yReport.ImpactCount> CountByImpact(A11ySiteResult site)
+        /// <summary>Adds the findings of one status to the groups.</summary>
+        /// <param name="findings">The findings to read.</param>
+        /// <param name="status">The status to keep.</param>
+        /// <param name="groups">The groups in first-seen order.</param>
+        /// <param name="byId">The groups by rule id.</param>
+        private static void Add(
+            IReadOnlyList<A11yFinding> findings,
+            A11yStatus status,
+            List<FixGroup> groups,
+            Dictionary<string, FixGroup> byId)
         {
-            List<A11yReport.ImpactCount> counts = new List<A11yReport.ImpactCount>(ImpactOrder.Length);
-            for (int i = 0; i < ImpactOrder.Length; i++)
+            for (int i = 0; i < findings.Count; i++)
             {
-                int count;
-                if (!site.FailedByImpact.TryGetValue(ImpactOrder[i], out count))
-                {
-                    count = 0;
-                }
-
-                counts.Add(new A11yReport.ImpactCount(ImpactWords[i], count));
-            }
-
-            return counts;
-        }
-
-        /// <summary>
-        /// Writes the one-paragraph verdict: how many problems make the site hard to use, how many are urgent, and how
-        /// many items a person still has to look at.
-        /// </summary>
-        /// <param name="site">The audited site.</param>
-        /// <returns>The verdict, one or two sentences.</returns>
-        private static string Verdict(A11ySiteResult site)
-        {
-            int failed = FailedCount(site);
-            int urgent = FailedWithImpact(site, A11yImpact.Critical) + FailedWithImpact(site, A11yImpact.Serious);
-
-            string verdict;
-            if (failed == 0)
-            {
-                verdict = "We checked " + PageWord(site.pagesAudited)
-                    + " and found no problems we can test for. A person should still check the items listed under What this tool cannot check.";
-            }
-            else if (failed == 1)
-            {
-                verdict = urgent == 1
-                    ? "Your site has 1 problem that makes it hard for some visitors to use; 1 is urgent."
-                    : "Your site has 1 problem that makes it hard for some visitors to use; it is not urgent.";
-            }
-            else if (urgent == 0)
-            {
-                verdict = "Your site has " + failed
-                    + " problems that make it hard for some visitors to use; none of them are urgent.";
-            }
-            else
-            {
-                verdict = "Your site has " + failed + " problems that make it hard for some visitors to use; "
-                    + urgent + (urgent == 1 ? " is urgent." : " are urgent.");
-            }
-
-            int needsReview = site.needsReviewCount;
-            if (needsReview == 1)
-            {
-                verdict = verdict + " 1 more needs a person to look at it.";
-            }
-            else if (needsReview > 1)
-            {
-                verdict = verdict + " " + needsReview + " more need a person to look at them.";
-            }
-
-            return verdict;
-        }
-
-        /// <summary>Writes the top five fixes, best first.</summary>
-        /// <param name="site">The audited site.</param>
-        /// <returns>Up to five fixes; empty when nothing failed.</returns>
-        private static List<A11yReport.TopFix> TopFixes(A11ySiteResult site)
-        {
-            List<FixGroup> groups = GroupFailed(site);
-            groups.Sort(CompareGroups);
-
-            List<A11yReport.TopFix> fixes = new List<A11yReport.TopFix>();
-            int take = groups.Count < 5 ? groups.Count : 5;
-            for (int i = 0; i < take; i++)
-            {
-                RulePlainText.PlainText text = RulePlainText.Get(groups[i].RuleId, groups[i].Message);
-                fixes.Add(new A11yReport.TopFix(groups[i].RuleId, text.WhatIsWrong, groups[i].occurrences, text.HowToFix));
-            }
-
-            return fixes;
-        }
-
-        /// <summary>Builds the page sections, in crawl order, and collects the pages with no findings at all.</summary>
-        /// <param name="site">The audited site.</param>
-        /// <param name="cleanPages">Receives the URLs of the pages with no findings and no failure.</param>
-        /// <returns>The pages that have a finding, in crawl order.</returns>
-        private static List<A11yReport.PageSection> PageSections(A11ySiteResult site, List<string> cleanPages)
-        {
-            List<A11yReport.PageSection> sections = new List<A11yReport.PageSection>();
-            for (int i = 0; i < site.Pages.Count; i++)
-            {
-                A11yPageResult page = site.Pages[i];
-                if (!string.IsNullOrWhiteSpace(page.Failure))
+                A11yFinding finding = findings[i];
+                if (finding.status != status)
                 {
                     continue;
                 }
 
-                List<A11yReport.ReportItem> items = new List<A11yReport.ReportItem>();
-                bool needsReview = false;
-                for (int f = 0; f < page.Findings.Count; f++)
+                FixGroup? group;
+                if (byId.TryGetValue(finding.RuleId, out group))
                 {
-                    A11yFinding finding = page.Findings[f];
-                    if (finding.status == A11yStatus.Failed)
-                    {
-                        items.Add(ReportItem(finding));
-                    }
-                    else if (finding.status == A11yStatus.NeedsReview)
-                    {
-                        needsReview = true;
-                    }
-                }
-
-                if (items.Count == 0 && !needsReview)
-                {
-                    cleanPages.Add(page.Url);
+                    group.Add(finding);
                     continue;
                 }
 
-                sections.Add(new A11yReport.PageSection(page.Url, items.AsReadOnly()));
+                FixGroup created = new FixGroup(finding);
+                byId.Add(finding.RuleId, created);
+                groups.Add(created);
             }
-
-            return sections;
-        }
-
-        /// <summary>Turns one failed finding into the words a content owner reads, then the developer line.</summary>
-        /// <param name="finding">The failed finding.</param>
-        /// <returns>The report item.</returns>
-        private static A11yReport.ReportItem ReportItem(A11yFinding finding)
-        {
-            RulePlainText.PlainText text = RulePlainText.Get(finding.RuleId, finding.Message);
-            return new A11yReport.ReportItem(
-                text.WhatIsWrong,
-                Where(finding),
-                text.WhyItMatters,
-                text.HowToFix,
-                DeveloperLine(finding));
-        }
-
-        /// <summary>
-        /// Writes the place of a finding the way a content owner finds it: the element's own words first, then the words of
-        /// the heading above it, and only the element's HTML when the page gives no words.
-        /// </summary>
-        /// <param name="finding">The failed finding.</param>
-        /// <returns>The place, with its label.</returns>
-        private static string Where(A11yFinding finding)
-        {
-            if (!string.IsNullOrWhiteSpace(finding.ElementText))
-            {
-                return WhereLabel + Condense(finding.ElementText);
-            }
-
-            if (!string.IsNullOrWhiteSpace(finding.HeadingText))
-            {
-                return WhereLabel + Condense(finding.HeadingText);
-            }
-
-            return WhereLabel + Condense(WebUtility.HtmlDecode(finding.Snippet));
-        }
-
-        /// <summary>
-        /// Writes the technical line of a finding: the rule id, its WCAG criteria and level, and the selector path. A
-        /// rule the registry does not hold (an imported result) gets the id and the selector alone.
-        /// </summary>
-        /// <param name="finding">The finding.</param>
-        /// <returns>The developer line, without its label.</returns>
-        private static string DeveloperLine(A11yFinding finding)
-        {
-            A11yRule? rule = FindRule(finding.RuleId);
-            if (rule == null)
-            {
-                return finding.RuleId + ", " + finding.Path;
-            }
-
-            return finding.RuleId + ", WCAG " + string.Join(", ", rule.Criteria) + " (" + rule.level + "), " + finding.Path;
-        }
-
-        /// <summary>Finds a registered rule, or null when the id is not a native rule.</summary>
-        /// <param name="ruleId">The rule id.</param>
-        /// <returns>The rule, or null.</returns>
-        private static A11yRule? FindRule(string ruleId)
-        {
-            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
-            for (int i = 0; i < rules.Count; i++)
-            {
-                if (string.Equals(rules[i].Id, ruleId, StringComparison.Ordinal))
-                {
-                    return rules[i];
-                }
-            }
-
-            return null;
         }
 
         /// <summary>
@@ -366,72 +201,6 @@ namespace AnointedAutomation.A11yAudit
             return items;
         }
 
-        /// <summary>Groups the failed findings by rule id, over the pages and the site findings.</summary>
-        /// <param name="site">The audited site.</param>
-        /// <returns>One group per rule id, in first-seen order.</returns>
-        private static List<FixGroup> GroupFailed(A11ySiteResult site)
-        {
-            List<FixGroup> groups = new List<FixGroup>();
-            Dictionary<string, FixGroup> byId = new Dictionary<string, FixGroup>(StringComparer.Ordinal);
-
-            for (int i = 0; i < site.Pages.Count; i++)
-            {
-                Add(site.Pages[i].Findings, A11yStatus.Failed, groups, byId);
-            }
-            Add(site.SiteFindings, A11yStatus.Failed, groups, byId);
-
-            return groups;
-        }
-
-        /// <summary>Groups the needs-review findings by rule id, over the pages and the site findings.</summary>
-        /// <param name="site">The audited site.</param>
-        /// <returns>One group per rule id, in first-seen order.</returns>
-        private static List<FixGroup> GroupNeedsReview(A11ySiteResult site)
-        {
-            List<FixGroup> groups = new List<FixGroup>();
-            Dictionary<string, FixGroup> byId = new Dictionary<string, FixGroup>(StringComparer.Ordinal);
-
-            for (int i = 0; i < site.Pages.Count; i++)
-            {
-                Add(site.Pages[i].Findings, A11yStatus.NeedsReview, groups, byId);
-            }
-            Add(site.SiteFindings, A11yStatus.NeedsReview, groups, byId);
-
-            return groups;
-        }
-
-        /// <summary>Adds the findings of one status to the groups.</summary>
-        /// <param name="findings">The findings to read.</param>
-        /// <param name="status">The status to keep.</param>
-        /// <param name="groups">The groups in first-seen order.</param>
-        /// <param name="byId">The groups by rule id.</param>
-        private static void Add(
-            IReadOnlyList<A11yFinding> findings,
-            A11yStatus status,
-            List<FixGroup> groups,
-            Dictionary<string, FixGroup> byId)
-        {
-            for (int i = 0; i < findings.Count; i++)
-            {
-                A11yFinding finding = findings[i];
-                if (finding.status != status)
-                {
-                    continue;
-                }
-
-                FixGroup? group;
-                if (byId.TryGetValue(finding.RuleId, out group))
-                {
-                    group.Add(finding);
-                    continue;
-                }
-
-                FixGroup created = new FixGroup(finding);
-                byId.Add(finding.RuleId, created);
-                groups.Add(created);
-            }
-        }
-
         /// <summary>Orders the groups by score, highest first, then by rule id ordinal.</summary>
         /// <param name="left">The first group.</param>
         /// <param name="right">The second group.</param>
@@ -445,43 +214,6 @@ namespace AnointedAutomation.A11yAudit
             }
 
             return string.CompareOrdinal(left.RuleId, right.RuleId);
-        }
-
-        /// <summary>Counts every failed finding on the site.</summary>
-        /// <param name="site">The audited site.</param>
-        /// <returns>The count.</returns>
-        private static int FailedCount(A11ySiteResult site)
-        {
-            int total = 0;
-            for (int i = 0; i < ImpactOrder.Length; i++)
-            {
-                total += FailedWithImpact(site, ImpactOrder[i]);
-            }
-
-            return total;
-        }
-
-        /// <summary>Counts the failed findings of one impact.</summary>
-        /// <param name="site">The audited site.</param>
-        /// <param name="impact">The impact to count.</param>
-        /// <returns>The count, or 0 when the impact has none.</returns>
-        private static int FailedWithImpact(A11ySiteResult site, A11yImpact impact)
-        {
-            int count;
-            if (!site.FailedByImpact.TryGetValue(impact, out count))
-            {
-                return 0;
-            }
-
-            return count;
-        }
-
-        /// <summary>Writes the page count of the verdict in words a person reads.</summary>
-        /// <param name="pages">The page count.</param>
-        /// <returns><c>1 page</c> or <c>3 pages</c>.</returns>
-        private static string PageWord(int pages)
-        {
-            return pages == 1 ? "1 page" : pages + " pages";
         }
 
         /// <summary>Collapses every whitespace run of a text to one space and trims the ends.</summary>
@@ -519,6 +251,274 @@ namespace AnointedAutomation.A11yAudit
             return builder.ToString();
         }
 
+        /// <summary>Counts the failed findings by impact, most severe first, with the plain word of each impact.</summary>
+        /// <param name="site">The audited site.</param>
+        /// <returns>Four counts, one per impact, zeros included, so the table never changes shape.</returns>
+        private static List<A11yReport.ImpactCount> CountByImpact(A11ySiteResult site)
+        {
+            List<A11yReport.ImpactCount> counts = new List<A11yReport.ImpactCount>(ImpactOrder.Length);
+            for (int i = 0; i < ImpactOrder.Length; i++)
+            {
+                int count;
+                if (!site.FailedByImpact.TryGetValue(ImpactOrder[i], out count))
+                {
+                    count = 0;
+                }
+
+                counts.Add(new A11yReport.ImpactCount(ImpactWords[i], count));
+            }
+
+            return counts;
+        }
+
+        /// <summary>
+        /// Writes the technical line of a finding: the rule id, its WCAG criteria and level, and the selector path. A
+        /// rule the registry does not hold (an imported result) gets the id and the selector alone.
+        /// </summary>
+        /// <param name="finding">The finding.</param>
+        /// <returns>The developer line, without its label.</returns>
+        private static string DeveloperLine(A11yFinding finding)
+        {
+            A11yRule? rule = FindRule(finding.RuleId);
+            if (rule == null)
+            {
+                return finding.RuleId + ", " + finding.Path;
+            }
+
+            return finding.RuleId + ", WCAG " + string.Join(", ", rule.Criteria) + " (" + rule.level + "), " + finding.Path;
+        }
+
+        /// <summary>Counts every failed finding on the site.</summary>
+        /// <param name="site">The audited site.</param>
+        /// <returns>The count.</returns>
+        private static int FailedCount(A11ySiteResult site)
+        {
+            int total = 0;
+            for (int i = 0; i < ImpactOrder.Length; i++)
+            {
+                total += FailedWithImpact(site, ImpactOrder[i]);
+            }
+
+            return total;
+        }
+
+        /// <summary>Counts the failed findings of one impact.</summary>
+        /// <param name="site">The audited site.</param>
+        /// <param name="impact">The impact to count.</param>
+        /// <returns>The count, or 0 when the impact has none.</returns>
+        private static int FailedWithImpact(A11ySiteResult site, A11yImpact impact)
+        {
+            int count;
+            if (!site.FailedByImpact.TryGetValue(impact, out count))
+            {
+                return 0;
+            }
+
+            return count;
+        }
+
+        /// <summary>Finds a registered rule, or null when the id is not a native rule.</summary>
+        /// <param name="ruleId">The rule id.</param>
+        /// <returns>The rule, or null.</returns>
+        private static A11yRule? FindRule(string ruleId)
+        {
+            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
+            for (int i = 0; i < rules.Count; i++)
+            {
+                if (string.Equals(rules[i].Id, ruleId, StringComparison.Ordinal))
+                {
+                    return rules[i];
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Groups the failed findings by rule id, over the pages and the site findings.</summary>
+        /// <param name="site">The audited site.</param>
+        /// <returns>One group per rule id, in first-seen order.</returns>
+        private static List<FixGroup> GroupFailed(A11ySiteResult site)
+        {
+            List<FixGroup> groups = new List<FixGroup>();
+            Dictionary<string, FixGroup> byId = new Dictionary<string, FixGroup>(StringComparer.Ordinal);
+
+            for (int i = 0; i < site.Pages.Count; i++)
+            {
+                Add(site.Pages[i].Findings, A11yStatus.Failed, groups, byId);
+            }
+            Add(site.SiteFindings, A11yStatus.Failed, groups, byId);
+
+            return groups;
+        }
+
+        /// <summary>Groups the needs-review findings by rule id, over the pages and the site findings.</summary>
+        /// <param name="site">The audited site.</param>
+        /// <returns>One group per rule id, in first-seen order.</returns>
+        private static List<FixGroup> GroupNeedsReview(A11ySiteResult site)
+        {
+            List<FixGroup> groups = new List<FixGroup>();
+            Dictionary<string, FixGroup> byId = new Dictionary<string, FixGroup>(StringComparer.Ordinal);
+
+            for (int i = 0; i < site.Pages.Count; i++)
+            {
+                Add(site.Pages[i].Findings, A11yStatus.NeedsReview, groups, byId);
+            }
+            Add(site.SiteFindings, A11yStatus.NeedsReview, groups, byId);
+
+            return groups;
+        }
+
+        /// <summary>Builds the page sections, in crawl order, and collects the pages with no findings at all.</summary>
+        /// <param name="site">The audited site.</param>
+        /// <param name="cleanPages">Receives the URLs of the pages with no findings and no failure.</param>
+        /// <returns>The pages that have a finding, in crawl order.</returns>
+        private static List<A11yReport.PageSection> PageSections(A11ySiteResult site, List<string> cleanPages)
+        {
+            List<A11yReport.PageSection> sections = new List<A11yReport.PageSection>();
+            for (int i = 0; i < site.Pages.Count; i++)
+            {
+                A11yPageResult page = site.Pages[i];
+                if (!string.IsNullOrWhiteSpace(page.Failure))
+                {
+                    continue;
+                }
+
+                List<A11yReport.ReportItem> items = new List<A11yReport.ReportItem>();
+                bool needsReview = false;
+                for (int f = 0; f < page.Findings.Count; f++)
+                {
+                    A11yFinding finding = page.Findings[f];
+                    if (finding.status == A11yStatus.Failed)
+                    {
+                        items.Add(ReportItem(finding));
+                    }
+                    else if (finding.status == A11yStatus.NeedsReview)
+                    {
+                        needsReview = true;
+                    }
+                }
+
+                if (items.Count == 0 && !needsReview)
+                {
+                    cleanPages.Add(page.Url);
+                    continue;
+                }
+
+                sections.Add(new A11yReport.PageSection(page.Url, items.AsReadOnly()));
+            }
+
+            return sections;
+        }
+
+        /// <summary>Writes the page count of the verdict in words a person reads.</summary>
+        /// <param name="pages">The page count.</param>
+        /// <returns><c>1 page</c> or <c>3 pages</c>.</returns>
+        private static string PageWord(int pages)
+        {
+            return pages == 1 ? "1 page" : pages + " pages";
+        }
+
+        /// <summary>Turns one failed finding into the words a content owner reads, then the developer line.</summary>
+        /// <param name="finding">The failed finding.</param>
+        /// <returns>The report item.</returns>
+        private static A11yReport.ReportItem ReportItem(A11yFinding finding)
+        {
+            RulePlainText.PlainText text = RulePlainText.Get(finding.RuleId, finding.Message);
+            return new A11yReport.ReportItem(
+                text.WhatIsWrong,
+                Where(finding),
+                text.WhyItMatters,
+                text.HowToFix,
+                DeveloperLine(finding));
+        }
+
+        /// <summary>Writes the top five fixes, best first.</summary>
+        /// <param name="site">The audited site.</param>
+        /// <returns>Up to five fixes; empty when nothing failed.</returns>
+        private static List<A11yReport.TopFix> TopFixes(A11ySiteResult site)
+        {
+            List<FixGroup> groups = GroupFailed(site);
+            groups.Sort(CompareGroups);
+
+            List<A11yReport.TopFix> fixes = new List<A11yReport.TopFix>();
+            int take = groups.Count < 5 ? groups.Count : 5;
+            for (int i = 0; i < take; i++)
+            {
+                RulePlainText.PlainText text = RulePlainText.Get(groups[i].RuleId, groups[i].Message);
+                fixes.Add(new A11yReport.TopFix(groups[i].RuleId, text.WhatIsWrong, groups[i].occurrences, text.HowToFix));
+            }
+
+            return fixes;
+        }
+
+        /// <summary>
+        /// Writes the one-paragraph verdict: how many problems make the site hard to use, how many are urgent, and how
+        /// many items a person still has to look at.
+        /// </summary>
+        /// <param name="site">The audited site.</param>
+        /// <returns>The verdict, one or two sentences.</returns>
+        private static string Verdict(A11ySiteResult site)
+        {
+            int failed = FailedCount(site);
+            int urgent = FailedWithImpact(site, A11yImpact.Critical) + FailedWithImpact(site, A11yImpact.Serious);
+
+            string verdict;
+            if (failed == 0)
+            {
+                verdict = "We checked " + PageWord(site.pagesAudited)
+                    + " and found no problems we can test for. A person should still check the items listed under What this tool cannot check.";
+            }
+            else if (failed == 1)
+            {
+                verdict = urgent == 1
+                    ? "Your site has 1 problem that makes it hard for some visitors to use; 1 is urgent."
+                    : "Your site has 1 problem that makes it hard for some visitors to use; it is not urgent.";
+            }
+            else if (urgent == 0)
+            {
+                verdict = "Your site has " + failed
+                    + " problems that make it hard for some visitors to use; none of them are urgent.";
+            }
+            else
+            {
+                verdict = "Your site has " + failed + " problems that make it hard for some visitors to use; "
+                    + urgent + (urgent == 1 ? " is urgent." : " are urgent.");
+            }
+
+            int needsReview = site.needsReviewCount;
+            if (needsReview == 1)
+            {
+                verdict = verdict + " 1 more needs a person to look at it.";
+            }
+            else if (needsReview > 1)
+            {
+                verdict = verdict + " " + needsReview + " more need a person to look at them.";
+            }
+
+            return verdict;
+        }
+
+        /// <summary>
+        /// Writes the place of a finding the way a content owner finds it: the element's own words first, then the words of
+        /// the heading above it, and only the element's HTML when the page gives no words.
+        /// </summary>
+        /// <param name="finding">The failed finding.</param>
+        /// <returns>The place, with its label.</returns>
+        private static string Where(A11yFinding finding)
+        {
+            if (!string.IsNullOrWhiteSpace(finding.ElementText))
+            {
+                return WhereLabel + Condense(finding.ElementText);
+            }
+
+            if (!string.IsNullOrWhiteSpace(finding.HeadingText))
+            {
+                return WhereLabel + Condense(finding.HeadingText);
+            }
+
+            return WhereLabel + Condense(WebUtility.HtmlDecode(finding.Snippet));
+        }
+
         /// <summary>Groups the findings of one rule and scores the group for the top fixes.</summary>
         private sealed class FixGroup
         {
@@ -534,14 +534,14 @@ namespace AnointedAutomation.A11yAudit
                 occurrences = 1;
             }
 
-            /// <summary>The rule id the group shares.</summary>
-            internal string RuleId { get; }
-
             /// <summary>The message of the first finding, the fallback text when the rule has no plain-language row.</summary>
             internal string Message { get; }
 
             /// <summary>How many findings the group holds.</summary>
             internal int occurrences { get; private set; }
+
+            /// <summary>The rule id the group shares.</summary>
+            internal string RuleId { get; }
 
             /// <summary>
             /// The rank of the group: the impact weight (Critical 4, Serious 3, Moderate 2, Minor 1) times the number of

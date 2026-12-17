@@ -24,11 +24,57 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             IPBlacklistMiddleware.ClearLogs();
         }
 
-        public void Dispose()
+        [Fact]
+        public void AddLog_AddsLogToQueue_AndTriggersEvent()
         {
-            // Clear state after each test
-            IPBlacklist.ClearBlacklist();
+            // Arrange
             IPBlacklistMiddleware.ClearLogs();
+            var logMessage = LogMessage.Warning("Test log message");
+            bool eventRaised = false;
+            
+            EventHandler<LogMessageEventArgs> handler = (sender, e) => 
+            {
+                eventRaised = true;
+                Assert.Equal(logMessage, e.Log);
+            };
+            
+            IPBlacklistMiddleware.LogAdded += handler;
+            
+            // Act
+            IPBlacklistMiddleware.AddLog(logMessage);
+            
+            // Assert
+            var logs = IPBlacklistMiddleware.GetLogs();
+            Assert.Single(logs);
+            Assert.Equal(logMessage, logs[0]);
+            Assert.True(eventRaised, "LogAdded event should be triggered");
+            
+            // Cleanup
+            IPBlacklistMiddleware.LogAdded -= handler;
+        }
+
+        [Fact]
+        public void ClearLogs_EmptiesLogQueue_AndTriggersEvent()
+        {
+            // Arrange
+            IPBlacklistMiddleware.AddLog(LogMessage.Warning("Test log message 1"));
+            IPBlacklistMiddleware.AddLog(LogMessage.Warning("Test log message 2"));
+            
+            bool eventRaised = false;
+            EventHandler handler = (sender, e) => eventRaised = true;
+            
+            IPBlacklistMiddleware.LogCleared += handler;
+            
+            // Act
+            IPBlacklistMiddleware.ClearLogs();
+            
+            // Assert
+            var logs = IPBlacklistMiddleware.GetLogs();
+            Assert.Empty(logs);
+            Assert.True(eventRaised, "LogCleared event should be triggered");
+            
+            // Cleanup
+            IPBlacklistMiddleware.LogCleared -= handler;
         }
         [Fact]
         public void Constructor_CreatesInstance()
@@ -41,6 +87,36 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             // Assert
             Assert.NotNull(middleware);
+        }
+
+        public void Dispose()
+        {
+            // Clear state after each test
+            IPBlacklist.ClearBlacklist();
+            IPBlacklistMiddleware.ClearLogs();
+        }
+
+        [Fact]
+        public void GetLogs_ReturnsAllLogs()
+        {
+            // Arrange
+            IPBlacklistMiddleware.ClearLogs();
+            var log1 = LogMessage.Warning("Test log message 1");
+            var log2 = LogMessage.Warning("Test log message 2");
+            var log3 = LogMessage.Warning("Test log message 3");
+            
+            IPBlacklistMiddleware.AddLog(log1);
+            IPBlacklistMiddleware.AddLog(log2);
+            IPBlacklistMiddleware.AddLog(log3);
+            
+            // Act
+            var logs = IPBlacklistMiddleware.GetLogs();
+            
+            // Assert
+            Assert.Equal(3, logs.Count);
+            Assert.Contains(log1, logs);
+            Assert.Contains(log2, logs);
+            Assert.Contains(log3, logs);
         }
 
         /// <summary>
@@ -112,82 +188,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             // Assert
             Assert.True(nextCalled, "Next middleware should be called for non-blocked IP");
             Assert.NotEqual(StatusCodes.Status403Forbidden, context.Response.StatusCode);
-        }
-
-        [Fact]
-        public void AddLog_AddsLogToQueue_AndTriggersEvent()
-        {
-            // Arrange
-            IPBlacklistMiddleware.ClearLogs();
-            var logMessage = LogMessage.Warning("Test log message");
-            bool eventRaised = false;
-            
-            EventHandler<LogMessageEventArgs> handler = (sender, e) => 
-            {
-                eventRaised = true;
-                Assert.Equal(logMessage, e.Log);
-            };
-            
-            IPBlacklistMiddleware.LogAdded += handler;
-            
-            // Act
-            IPBlacklistMiddleware.AddLog(logMessage);
-            
-            // Assert
-            var logs = IPBlacklistMiddleware.GetLogs();
-            Assert.Single(logs);
-            Assert.Equal(logMessage, logs[0]);
-            Assert.True(eventRaised, "LogAdded event should be triggered");
-            
-            // Cleanup
-            IPBlacklistMiddleware.LogAdded -= handler;
-        }
-
-        [Fact]
-        public void ClearLogs_EmptiesLogQueue_AndTriggersEvent()
-        {
-            // Arrange
-            IPBlacklistMiddleware.AddLog(LogMessage.Warning("Test log message 1"));
-            IPBlacklistMiddleware.AddLog(LogMessage.Warning("Test log message 2"));
-            
-            bool eventRaised = false;
-            EventHandler handler = (sender, e) => eventRaised = true;
-            
-            IPBlacklistMiddleware.LogCleared += handler;
-            
-            // Act
-            IPBlacklistMiddleware.ClearLogs();
-            
-            // Assert
-            var logs = IPBlacklistMiddleware.GetLogs();
-            Assert.Empty(logs);
-            Assert.True(eventRaised, "LogCleared event should be triggered");
-            
-            // Cleanup
-            IPBlacklistMiddleware.LogCleared -= handler;
-        }
-
-        [Fact]
-        public void GetLogs_ReturnsAllLogs()
-        {
-            // Arrange
-            IPBlacklistMiddleware.ClearLogs();
-            var log1 = LogMessage.Warning("Test log message 1");
-            var log2 = LogMessage.Warning("Test log message 2");
-            var log3 = LogMessage.Warning("Test log message 3");
-            
-            IPBlacklistMiddleware.AddLog(log1);
-            IPBlacklistMiddleware.AddLog(log2);
-            IPBlacklistMiddleware.AddLog(log3);
-            
-            // Act
-            var logs = IPBlacklistMiddleware.GetLogs();
-            
-            // Assert
-            Assert.Equal(3, logs.Count);
-            Assert.Contains(log1, logs);
-            Assert.Contains(log2, logs);
-            Assert.Contains(log3, logs);
         }
     }
 }

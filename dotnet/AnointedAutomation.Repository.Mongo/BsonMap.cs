@@ -15,6 +15,28 @@ namespace AnointedAutomation.Repository.Mongo
     /// </summary>
     public static class BsonMap
     {
+
+        /// <summary>
+        /// Converts a <see cref="BsonDocument"/> to a <c>Dictionary&lt;string, object?&gt;</c>,
+        /// recursively converting every element via <see cref="ToPlain(BsonValue?)"/>.
+        /// </summary>
+        /// <param name="document">The BSON document to convert.</param>
+        /// <returns>A dictionary of element names to plain .NET values.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
+        public static Dictionary<string, object?> ToDictionary(BsonDocument document)
+        {
+            if (document == null)
+            {
+                throw new ArgumentNullException(nameof(document));
+            }
+
+            Dictionary<string, object?> result = new Dictionary<string, object?>(document.ElementCount);
+            foreach (BsonElement element in document.Elements)
+            {
+                result[element.Name] = ToPlain(element.Value);
+            }
+            return result;
+        }
         /// <summary>
         /// Recursively converts a <see cref="BsonValue"/> to a plain .NET object:
         /// <see cref="BsonDocument"/> becomes <c>Dictionary&lt;string, object?&gt;</c>,
@@ -75,28 +97,6 @@ namespace AnointedAutomation.Repository.Mongo
                 default:
                     return value.ToString();
             }
-        }
-
-        /// <summary>
-        /// Converts a <see cref="BsonDocument"/> to a <c>Dictionary&lt;string, object?&gt;</c>,
-        /// recursively converting every element via <see cref="ToPlain(BsonValue?)"/>.
-        /// </summary>
-        /// <param name="document">The BSON document to convert.</param>
-        /// <returns>A dictionary of element names to plain .NET values.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
-        public static Dictionary<string, object?> ToDictionary(BsonDocument document)
-        {
-            if (document == null)
-            {
-                throw new ArgumentNullException(nameof(document));
-            }
-
-            Dictionary<string, object?> result = new Dictionary<string, object?>(document.ElementCount);
-            foreach (BsonElement element in document.Elements)
-            {
-                result[element.Name] = ToPlain(element.Value);
-            }
-            return result;
         }
     }
 }

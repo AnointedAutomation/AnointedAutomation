@@ -48,35 +48,6 @@ namespace AnointedAutomation.Serialization.Tests
 
     public class SystemTextJsonTests
     {
-        private static Widget Sample() => new Widget
-        {
-            Name = "n",
-            Count = 2,
-            OrderId = 5,
-            Shade = Color.DarkRed,
-            CreatedAt = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Unspecified),
-            Tags = new List<string> { "t" },
-            Origin = new Point { X = 1, Label = "l" },
-            Custom = "c",
-            URLValue = "u",
-            IDNumber = 7,
-        };
-
-        [Fact]
-        public void Convention_AppliesHybridRule()
-        {
-            string json = JsonSerializer.Serialize(Sample(), JsonCasingConvention.Options);
-            Assert.Equal(
-                "{\"Name\":\"n\",\"count\":2,\"orderId\":5,\"shade\":\"darkRed\",\"createdAt\":\"2026-01-02T03:04:05Z\",\"Tags\":[\"t\"],\"origin\":{\"x\":1,\"label\":\"l\"},\"custom_name\":\"c\",\"URLValue\":\"u\",\"idNumber\":7}",
-                json);
-        }
-
-        [Fact]
-        public void Convention_SkipsAnonymousTypes()
-        {
-            string json = JsonSerializer.Serialize(new { snake_key = 1, Pascal = "p" }, JsonCasingConvention.Options);
-            Assert.Equal("{\"snake_key\":1,\"Pascal\":\"p\"}", json);
-        }
 
         [Fact]
         public void ConfigureApi_MatchesConventionAndReadsNumbersFromStrings()
@@ -110,22 +81,29 @@ namespace AnointedAutomation.Serialization.Tests
             Assert.Throws<ArgumentNullException>(() => { AnointedJson.ConfigureApi(nullOptions); });
         }
 
-        [Theory]
-        [InlineData(DateTimeKind.Utc)]
-        [InlineData(DateTimeKind.Unspecified)]
-        public void UtcConverter_WritesZ(DateTimeKind kind)
+        [Fact]
+        public void Convention_AppliesHybridRule()
         {
-            DateTime value = new DateTime(2026, 3, 4, 5, 6, 7, 120, kind);
-            string json = JsonSerializer.Serialize(value, JsonCasingConvention.Options);
-            Assert.Equal("\"2026-03-04T05:06:07.12Z\"", json);
-            Assert.Equal(DateTimeKind.Utc, UtcDateTimeJsonConverter.ToUtc(value).Kind);
+            string json = JsonSerializer.Serialize(Sample(), JsonCasingConvention.Options);
+            Assert.Equal(
+                "{\"Name\":\"n\",\"count\":2,\"orderId\":5,\"shade\":\"darkRed\",\"createdAt\":\"2026-01-02T03:04:05Z\",\"Tags\":[\"t\"],\"origin\":{\"x\":1,\"label\":\"l\"},\"custom_name\":\"c\",\"URLValue\":\"u\",\"idNumber\":7}",
+                json);
         }
 
         [Fact]
-        public void UtcConverter_ConvertsLocal()
+        public void Convention_SkipsAnonymousTypes()
         {
-            DateTime local = new DateTime(2026, 3, 4, 5, 6, 7, DateTimeKind.Local);
-            Assert.Equal(local.ToUniversalTime(), UtcDateTimeJsonConverter.ToUtc(local));
+            string json = JsonSerializer.Serialize(new { snake_key = 1, Pascal = "p" }, JsonCasingConvention.Options);
+            Assert.Equal("{\"snake_key\":1,\"Pascal\":\"p\"}", json);
+        }
+
+        [Fact]
+        public void Presets_AreReadOnly_ButCopyable()
+        {
+            Assert.True(JsonPresets.CamelCase.IsReadOnly);
+            Assert.Throws<InvalidOperationException>(() => JsonPresets.CamelCase.WriteIndented = true);
+            JsonSerializerOptions copy = new JsonSerializerOptions(JsonPresets.CamelCase) { WriteIndented = true };
+            Assert.True(copy.WriteIndented);
         }
 
         [Fact]
@@ -165,15 +143,6 @@ namespace AnointedAutomation.Serialization.Tests
         }
 
         [Fact]
-        public void Presets_AreReadOnly_ButCopyable()
-        {
-            Assert.True(JsonPresets.CamelCase.IsReadOnly);
-            Assert.Throws<InvalidOperationException>(() => JsonPresets.CamelCase.WriteIndented = true);
-            JsonSerializerOptions copy = new JsonSerializerOptions(JsonPresets.CamelCase) { WriteIndented = true };
-            Assert.True(copy.WriteIndented);
-        }
-
-        [Fact]
         public void Presets_SnakeCase_RoundTrips()
         {
             SnakeDto? dto = JsonSerializer.Deserialize<SnakeDto>("{\"FIRST_NAME\":\"a\",\"order_id\":5}", JsonPresets.SnakeCase);
@@ -188,5 +157,36 @@ namespace AnointedAutomation.Serialization.Tests
                 JsonSerializer.Serialize(new SnakeDto { FirstName = "a" }, JsonPresets.SnakeCaseWriteNulls));
             Assert.Equal("{\"FirstName\":\"a\"}", JsonSerializer.Serialize(new SnakeDto { FirstName = "a" }, JsonPresets.IgnoreNulls));
         }
+
+        [Fact]
+        public void UtcConverter_ConvertsLocal()
+        {
+            DateTime local = new DateTime(2026, 3, 4, 5, 6, 7, DateTimeKind.Local);
+            Assert.Equal(local.ToUniversalTime(), UtcDateTimeJsonConverter.ToUtc(local));
+        }
+
+        [Theory]
+        [InlineData(DateTimeKind.Utc)]
+        [InlineData(DateTimeKind.Unspecified)]
+        public void UtcConverter_WritesZ(DateTimeKind kind)
+        {
+            DateTime value = new DateTime(2026, 3, 4, 5, 6, 7, 120, kind);
+            string json = JsonSerializer.Serialize(value, JsonCasingConvention.Options);
+            Assert.Equal("\"2026-03-04T05:06:07.12Z\"", json);
+            Assert.Equal(DateTimeKind.Utc, UtcDateTimeJsonConverter.ToUtc(value).Kind);
+        }
+        private static Widget Sample() => new Widget
+        {
+            Name = "n",
+            Count = 2,
+            OrderId = 5,
+            Shade = Color.DarkRed,
+            CreatedAt = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Unspecified),
+            Tags = new List<string> { "t" },
+            Origin = new Point { X = 1, Label = "l" },
+            Custom = "c",
+            URLValue = "u",
+            IDNumber = 7,
+        };
     }
 }

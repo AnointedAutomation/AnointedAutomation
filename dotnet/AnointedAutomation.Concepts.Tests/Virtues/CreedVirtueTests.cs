@@ -9,6 +9,13 @@ namespace AnointedAutomation.Concepts.Tests.Virtues
 {
     public class CreedVirtueTests
     {
+
+        [Fact]
+        public void JsonAndPrompt_AreDeterministic()
+        {
+            Assert.Equal(Creed.ToJson(), Creed.ToJson());
+            Assert.Equal(Creed.ToPrompt(), Creed.ToPrompt());
+        }
         [Fact]
         public void Json_ContainsTheWholeVirtueCatalog()
         {
@@ -43,13 +50,6 @@ namespace AnointedAutomation.Concepts.Tests.Virtues
             {
                 Assert.Contains("| " + entry.Name + " | ", prompt);
             }
-        }
-
-        [Fact]
-        public void JsonAndPrompt_AreDeterministic()
-        {
-            Assert.Equal(Creed.ToJson(), Creed.ToJson());
-            Assert.Equal(Creed.ToPrompt(), Creed.ToPrompt());
         }
 
         [Fact]

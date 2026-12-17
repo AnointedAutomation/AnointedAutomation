@@ -17,6 +17,30 @@ namespace AnointedAutomation.Concepts.Tests
     /// </summary>
     public sealed class NeighborTests
     {
+
+        /// <summary>An agent with no description is refused, so a neighbor is never an anonymous row.</summary>
+        [Fact]
+        public void DescribedAgent_EmptyDescription_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new DescribedAgent("agent:reviewer-bot", string.Empty));
+        }
+
+        /// <summary>An agent with no id is refused, because a check that names a neighbor must name it exactly.</summary>
+        [Fact]
+        public void DescribedAgent_EmptyId_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new DescribedAgent(string.Empty, "another AI agent"));
+            Assert.Throws<ArgumentException>(() => new DescribedAgent("  ", "another AI agent"));
+        }
+
+        /// <summary>A neighbor with no named effect is refused, because the check must say how the action touches it.</summary>
+        [Fact]
+        public void Neighbor_EmptyEffect_Throws()
+        {
+            DescribedAgent agent = new DescribedAgent("agent:reviewer-bot", "another AI agent");
+
+            Assert.Throws<ArgumentException>(() => new Neighbor(agent, " ", true));
+        }
         /// <summary>A machine is a neighbor, and the charter judges it with the same facets as a person.</summary>
         [Fact]
         public void Neighbor_NonHumanAgent_IsAccepted()
@@ -45,30 +69,6 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.False(neighbor.isDirect);
             Assert.Equal("Is it honest, with nothing false or hidden?", facet.Question);
             Assert.Contains(SinId.LiesLying, new List<SinId>(facet.Sins));
-        }
-
-        /// <summary>An agent with no id is refused, because a check that names a neighbor must name it exactly.</summary>
-        [Fact]
-        public void DescribedAgent_EmptyId_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => new DescribedAgent(string.Empty, "another AI agent"));
-            Assert.Throws<ArgumentException>(() => new DescribedAgent("  ", "another AI agent"));
-        }
-
-        /// <summary>An agent with no description is refused, so a neighbor is never an anonymous row.</summary>
-        [Fact]
-        public void DescribedAgent_EmptyDescription_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => new DescribedAgent("agent:reviewer-bot", string.Empty));
-        }
-
-        /// <summary>A neighbor with no named effect is refused, because the check must say how the action touches it.</summary>
-        [Fact]
-        public void Neighbor_EmptyEffect_Throws()
-        {
-            DescribedAgent agent = new DescribedAgent("agent:reviewer-bot", "another AI agent");
-
-            Assert.Throws<ArgumentException>(() => new Neighbor(agent, " ", true));
         }
 
         /// <summary>A neighbor with no agent is refused, so every named effect belongs to someone.</summary>

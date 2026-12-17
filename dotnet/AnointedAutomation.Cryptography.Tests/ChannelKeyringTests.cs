@@ -11,32 +11,45 @@ namespace AnointedAutomation.Cryptography.Tests
     {
         private const long Day = 86400;
 
-        private static byte[] Fill(byte value, int length)
-        {
-            byte[] bytes = new byte[length];
-            for (int index = 0; index < length; index++)
-            {
-                bytes[index] = value;
-            }
-
-            return bytes;
-        }
-
-        /// <summary>Proves Rotate returns the previous epoch plus one, starting at 1.</summary>
+        /// <summary>Proves 1000 random byte strings parse to null or a usable keyring and never throw.</summary>
         [Fact]
-        public void Rotate_ReturnsLatestPlusOne()
+        public void FromBytes_RandomStrings_ReturnNullOrValidKeyring()
         {
             // Arrange
-            using ChannelKeyring keyring = new ChannelKeyring();
+            Random random = new Random(12345);
+            int parsed = 0;
 
             // Act
-            uint first = keyring.Rotate(1000);
-            uint second = keyring.Rotate(1001);
+            for (int index = 0; index < 1000; index++)
+            {
+                byte[] bytes = new byte[random.Next(0, 200)];
+                random.NextBytes(bytes);
+                ChannelKeyring? keyring = ChannelKeyring.FromBytes(bytes);
+                if (keyring != null)
+                {
+                    parsed++;
+                    Assert.True(keyring.ToBytes().Length >= 4);
+                    keyring.Dispose();
+                }
+            }
 
             // Assert
-            Assert.Equal(1u, first);
-            Assert.Equal(2u, second);
-            Assert.Equal(2u, keyring.LatestEpoch);
+            Assert.True(parsed >= 0);
+        }
+
+        /// <summary>Proves the keyring refuses use after disposal.</summary>
+        [Fact]
+        public void Operations_AfterDispose_Throw()
+        {
+            // Arrange
+            ChannelKeyring keyring = new ChannelKeyring();
+            keyring.Set(1, Fill(1, 32), 0);
+            keyring.Dispose();
+            byte[] key = new byte[32];
+
+            // Act / Assert
+            Assert.Throws<ObjectDisposedException>(() => keyring.Rotate(0));
+            Assert.Throws<ObjectDisposedException>(() => keyring.ToBytes());
         }
 
         /// <summary>Proves Prune at day 31 keeps only the latest epoch when all the others are older than 30 days.</summary>
@@ -85,6 +98,56 @@ namespace AnointedAutomation.Cryptography.Tests
             }
         }
 
+        /// <summary>Proves Rotate returns the previous epoch plus one, starting at 1.</summary>
+        [Fact]
+        public void Rotate_ReturnsLatestPlusOne()
+        {
+            // Arrange
+            using ChannelKeyring keyring = new ChannelKeyring();
+
+            // Act
+            uint first = keyring.Rotate(1000);
+            uint second = keyring.Rotate(1001);
+
+            // Assert
+            Assert.Equal(1u, first);
+            Assert.Equal(2u, second);
+            Assert.Equal(2u, keyring.LatestEpoch);
+        }
+
+        /// <summary>Proves RotationDue is true for an empty keyring and after the rotation interval.</summary>
+        [Fact]
+        public void RotationDue_EmptyOrSevenDaysOld_ReturnsTrue()
+        {
+            // Arrange
+            using ChannelKeyring keyring = new ChannelKeyring();
+            keyring.Set(1, Fill(1, 32), 1000);
+            using ChannelKeyring empty = new ChannelKeyring();
+
+            // Act
+            bool emptyDue = empty.RotationDue(0);
+            bool freshDue = keyring.RotationDue(1000 + ChannelKeyring.RotationIntervalDays * Day - 1);
+            bool oldDue = keyring.RotationDue(1000 + ChannelKeyring.RotationIntervalDays * Day);
+
+            // Assert
+            Assert.True(emptyDue);
+            Assert.False(freshDue);
+            Assert.True(oldDue);
+        }
+
+        /// <summary>Proves epoch 0 and an epoch above the maximum are refused, and a key that is not 32 bytes too.</summary>
+        [Fact]
+        public void Set_InvalidEpochOrKey_Throws()
+        {
+            // Arrange
+            using ChannelKeyring keyring = new ChannelKeyring();
+
+            // Act / Assert
+            Assert.Throws<ArgumentOutOfRangeException>(() => keyring.Set(0, Fill(1, 32), 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => keyring.Set(ChannelKeyring.MaxEpoch + 1, Fill(1, 32), 0));
+            Assert.Throws<ArgumentException>(() => keyring.Set(1, Fill(1, 31), 0));
+        }
+
         /// <summary>Proves ToBytes then FromBytes round trips every epoch, key and creation time.</summary>
         [Fact]
         public void ToBytesThenFromBytes_RoundTrips()
@@ -109,78 +172,15 @@ namespace AnointedAutomation.Cryptography.Tests
             Assert.Equal(Fill(0x22, 32), second);
         }
 
-        /// <summary>Proves 1000 random byte strings parse to null or a usable keyring and never throw.</summary>
-        [Fact]
-        public void FromBytes_RandomStrings_ReturnNullOrValidKeyring()
+        private static byte[] Fill(byte value, int length)
         {
-            // Arrange
-            Random random = new Random(12345);
-            int parsed = 0;
-
-            // Act
-            for (int index = 0; index < 1000; index++)
+            byte[] bytes = new byte[length];
+            for (int index = 0; index < length; index++)
             {
-                byte[] bytes = new byte[random.Next(0, 200)];
-                random.NextBytes(bytes);
-                ChannelKeyring? keyring = ChannelKeyring.FromBytes(bytes);
-                if (keyring != null)
-                {
-                    parsed++;
-                    Assert.True(keyring.ToBytes().Length >= 4);
-                    keyring.Dispose();
-                }
+                bytes[index] = value;
             }
 
-            // Assert
-            Assert.True(parsed >= 0);
-        }
-
-        /// <summary>Proves epoch 0 and an epoch above the maximum are refused, and a key that is not 32 bytes too.</summary>
-        [Fact]
-        public void Set_InvalidEpochOrKey_Throws()
-        {
-            // Arrange
-            using ChannelKeyring keyring = new ChannelKeyring();
-
-            // Act / Assert
-            Assert.Throws<ArgumentOutOfRangeException>(() => keyring.Set(0, Fill(1, 32), 0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => keyring.Set(ChannelKeyring.MaxEpoch + 1, Fill(1, 32), 0));
-            Assert.Throws<ArgumentException>(() => keyring.Set(1, Fill(1, 31), 0));
-        }
-
-        /// <summary>Proves RotationDue is true for an empty keyring and after the rotation interval.</summary>
-        [Fact]
-        public void RotationDue_EmptyOrSevenDaysOld_ReturnsTrue()
-        {
-            // Arrange
-            using ChannelKeyring keyring = new ChannelKeyring();
-            keyring.Set(1, Fill(1, 32), 1000);
-            using ChannelKeyring empty = new ChannelKeyring();
-
-            // Act
-            bool emptyDue = empty.RotationDue(0);
-            bool freshDue = keyring.RotationDue(1000 + ChannelKeyring.RotationIntervalDays * Day - 1);
-            bool oldDue = keyring.RotationDue(1000 + ChannelKeyring.RotationIntervalDays * Day);
-
-            // Assert
-            Assert.True(emptyDue);
-            Assert.False(freshDue);
-            Assert.True(oldDue);
-        }
-
-        /// <summary>Proves the keyring refuses use after disposal.</summary>
-        [Fact]
-        public void Operations_AfterDispose_Throw()
-        {
-            // Arrange
-            ChannelKeyring keyring = new ChannelKeyring();
-            keyring.Set(1, Fill(1, 32), 0);
-            keyring.Dispose();
-            byte[] key = new byte[32];
-
-            // Act / Assert
-            Assert.Throws<ObjectDisposedException>(() => keyring.Rotate(0));
-            Assert.Throws<ObjectDisposedException>(() => keyring.ToBytes());
+            return bytes;
         }
     }
 }

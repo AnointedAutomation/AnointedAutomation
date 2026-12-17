@@ -20,6 +20,12 @@ namespace AnointedAutomation.GrantKit.Mapping
             this.jsonRoot = jsonRoot;
         }
 
+        /// <summary>The program data as one JSON element, for the path resolver and the transform runner.</summary>
+        internal JsonElement JsonRoot
+        {
+            get { return jsonRoot; }
+        }
+
         /// <summary>Reads program data from a JSON object.</summary>
         /// <param name="json">The whole JSON text. Not blank.</param>
         /// <returns>The program data.</returns>
@@ -43,12 +49,6 @@ namespace AnointedAutomation.GrantKit.Mapping
             {
                 return new ProgramData(document.RootElement.Clone());
             }
-        }
-
-        /// <summary>The program data as one JSON element, for the path resolver and the transform runner.</summary>
-        internal JsonElement JsonRoot
-        {
-            get { return jsonRoot; }
         }
     }
 }

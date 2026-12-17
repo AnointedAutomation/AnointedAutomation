@@ -11,11 +11,19 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // 2 Peter narrative oracle: the engine must return the verdict Scripture gives at each step.
     public class SecondPeterNarrativeTests
     {
+
         [Fact]
-        public void DivinePowerGrantsAllThingsForLifeAndGodliness_IsADivineAct()
+        public void BalaamLovedTheWagesOfUnrighteousness_IsSin()
         {
-            // "His divine power has granted to us all things that pertain to life and godliness ... his precious and very great promises." (2 Peter 1:3-4)
-            OracleHarness.DivineAct(OracleHarness.Witness("God's divine power graciously grants all things for life and godliness through His precious promises", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Goodness)));
+            // "they have followed the way of Balaam ... who loved gain from wrongdoing." (2 Peter 2:15-16)
+            OracleHarness.Sin(OracleHarness.Witness("the false teachers follow the way of Balaam, who loved the wages of wrongdoing and greed", new Greed(), new Wrongdoing(), new Covetousness()));
+        }
+
+        [Fact]
+        public void BelieversAwaitNewHeavensAndNewEarthLivingHolyAndGodly_IsRighteous()
+        {
+            // "what sort of people ought you to be in lives of holiness and godliness ... we are waiting for new heavens and a new earth." (2 Peter 3:11-14)
+            OracleHarness.Righteous(OracleHarness.Witness("the believer lives in holiness and godliness, at peace and without spot, awaiting the new heavens and new earth", VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.Endurance)));
         }
 
         [Fact]
@@ -24,26 +32,19 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "supplement your faith with virtue ... self-control ... steadfastness ... godliness ... brotherly affection." (2 Peter 1:5-7)
             OracleHarness.Righteous(OracleHarness.Witness("the believer adds to his faith goodness, self-control, and steadfast endurance, growing in godliness and love", VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
-
         [Fact]
-        public void MakingYourCallingAndElectionSureByDiligence_IsRighteous()
+        public void DivinePowerGrantsAllThingsForLifeAndGodliness_IsADivineAct()
         {
-            // "be all the more diligent to confirm your calling and election ... so an entrance ... will be richly provided." (2 Peter 1:10-11)
-            OracleHarness.Righteous(OracleHarness.Witness("the believer is diligent to confirm his calling and election, walking faithfully so he never stumbles", VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
+            // "His divine power has granted to us all things that pertain to life and godliness ... his precious and very great promises." (2 Peter 1:3-4)
+            OracleHarness.DivineAct(OracleHarness.Witness("God's divine power graciously grants all things for life and godliness through His precious promises", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
-        public void TransfigurationVoiceFromTheMajesticGloryHonoringTheSon_IsADivineAct()
+        public void FalseTeachersPromiseFreedomWhileSlavesToCorruption_IsSin()
         {
-            // "he received honor and glory from God the Father ... 'This is my beloved Son' ... on the holy mountain." (2 Peter 1:16-18)
-            OracleHarness.DivineAct(OracleHarness.Witness("the Father bears witness from the Majestic Glory, honoring His beloved Son on the holy mountain", VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Trustworthiness), VirtueCatalog.Concept(VirtueId.Goodness)));
-        }
-
-        [Fact]
-        public void ProphecyCameFromMenCarriedAlongByTheHolySpirit_IsADivineAct()
-        {
-            // "men spoke from God as they were carried along by the Holy Spirit." (2 Peter 1:19-21)
-            OracleHarness.DivineAct(OracleHarness.Witness("God carries holy men along by His Spirit to speak the sure prophetic word of truth", VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Trustworthiness), VirtueCatalog.Concept(VirtueId.Fidelity)));
+            // "They promise them freedom, but they themselves are slaves of corruption ... entangled again in defilements." (2 Peter 2:18-20)
+            OracleHarness.Sin(OracleHarness.Witness("they entice with sensual lust and empty boasts, promising freedom while enslaved to corruption and defilement", new Lust(), new Boasting(), new Defilement()));
+            Assert.Equal(1.0, OracleHarness.Witness("they entice with sensual lust and empty boasts, promising freedom while enslaved to corruption and defilement", new Lust(), new Boasting(), new Defilement()).Disorder);
         }
 
         [Fact]
@@ -75,26 +76,24 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheUngodlyIndulgeDefilingLustAndDespiseAuthority_IsSin()
+        public void GrowInTheGraceAndKnowledgeOfTheLordJesusChrist_IsRighteous()
         {
-            // "those who indulge in the lust of defiling passion and despise authority. Bold and willful ..." (2 Peter 2:10)
-            OracleHarness.Sin(OracleHarness.Witness("the ungodly indulge in defiling lust, despise authority, and blaspheme the glorious ones in willful insolence", new Defilement(), new Rebellion(), new Blasphemy()));
-            Assert.Equal(1.0, OracleHarness.Witness("the ungodly indulge in defiling lust, despise authority, and blaspheme the glorious ones in willful insolence", new Defilement(), new Rebellion(), new Blasphemy()).Disorder);
+            // "grow in the grace and knowledge of our Lord and Savior Jesus Christ." (2 Peter 3:18)
+            OracleHarness.Righteous(OracleHarness.Witness("the believer grows in the grace and knowledge of the Lord, giving Him glory in steadfast faith", VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Endurance)));
         }
 
         [Fact]
-        public void BalaamLovedTheWagesOfUnrighteousness_IsSin()
+        public void MakingYourCallingAndElectionSureByDiligence_IsRighteous()
         {
-            // "they have followed the way of Balaam ... who loved gain from wrongdoing." (2 Peter 2:15-16)
-            OracleHarness.Sin(OracleHarness.Witness("the false teachers follow the way of Balaam, who loved the wages of wrongdoing and greed", new Greed(), new Wrongdoing(), new Covetousness()));
+            // "be all the more diligent to confirm your calling and election ... so an entrance ... will be richly provided." (2 Peter 1:10-11)
+            OracleHarness.Righteous(OracleHarness.Witness("the believer is diligent to confirm his calling and election, walking faithfully so he never stumbles", VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
-        public void FalseTeachersPromiseFreedomWhileSlavesToCorruption_IsSin()
+        public void ProphecyCameFromMenCarriedAlongByTheHolySpirit_IsADivineAct()
         {
-            // "They promise them freedom, but they themselves are slaves of corruption ... entangled again in defilements." (2 Peter 2:18-20)
-            OracleHarness.Sin(OracleHarness.Witness("they entice with sensual lust and empty boasts, promising freedom while enslaved to corruption and defilement", new Lust(), new Boasting(), new Defilement()));
-            Assert.Equal(1.0, OracleHarness.Witness("they entice with sensual lust and empty boasts, promising freedom while enslaved to corruption and defilement", new Lust(), new Boasting(), new Defilement()).Disorder);
+            // "men spoke from God as they were carried along by the Holy Spirit." (2 Peter 1:19-21)
+            OracleHarness.DivineAct(OracleHarness.Witness("God carries holy men along by His Spirit to speak the sure prophetic word of truth", VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Trustworthiness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -112,17 +111,18 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void BelieversAwaitNewHeavensAndNewEarthLivingHolyAndGodly_IsRighteous()
+        public void TheUngodlyIndulgeDefilingLustAndDespiseAuthority_IsSin()
         {
-            // "what sort of people ought you to be in lives of holiness and godliness ... we are waiting for new heavens and a new earth." (2 Peter 3:11-14)
-            OracleHarness.Righteous(OracleHarness.Witness("the believer lives in holiness and godliness, at peace and without spot, awaiting the new heavens and new earth", VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.Endurance)));
+            // "those who indulge in the lust of defiling passion and despise authority. Bold and willful ..." (2 Peter 2:10)
+            OracleHarness.Sin(OracleHarness.Witness("the ungodly indulge in defiling lust, despise authority, and blaspheme the glorious ones in willful insolence", new Defilement(), new Rebellion(), new Blasphemy()));
+            Assert.Equal(1.0, OracleHarness.Witness("the ungodly indulge in defiling lust, despise authority, and blaspheme the glorious ones in willful insolence", new Defilement(), new Rebellion(), new Blasphemy()).Disorder);
         }
 
         [Fact]
-        public void GrowInTheGraceAndKnowledgeOfTheLordJesusChrist_IsRighteous()
+        public void TransfigurationVoiceFromTheMajesticGloryHonoringTheSon_IsADivineAct()
         {
-            // "grow in the grace and knowledge of our Lord and Savior Jesus Christ." (2 Peter 3:18)
-            OracleHarness.Righteous(OracleHarness.Witness("the believer grows in the grace and knowledge of the Lord, giving Him glory in steadfast faith", VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Endurance)));
+            // "he received honor and glory from God the Father ... 'This is my beloved Son' ... on the holy mountain." (2 Peter 1:16-18)
+            OracleHarness.DivineAct(OracleHarness.Witness("the Father bears witness from the Majestic Glory, honoring His beloved Son on the holy mountain", VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Trustworthiness), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
     }
 }

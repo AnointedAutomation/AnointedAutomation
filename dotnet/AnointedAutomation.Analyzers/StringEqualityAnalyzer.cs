@@ -22,13 +22,13 @@ namespace AnointedAutomation.Analyzers
         /// </summary>
         public const string DefaultComparisonKey = "aa0002.default_comparison";
 
+        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0002.md";
+
         /// <summary>
         /// Whether a comparison inside a lambda converted to an expression tree is skipped. Default <c>true</c>,
         /// because <c>string.Equals(a, b, StringComparison)</c> does not translate to a LINQ provider query.
         /// </summary>
         public const string SkipExpressionTreesKey = "aa0002.skip_expression_trees";
-
-        internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0002.md";
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticIds.Rule2,
@@ -129,41 +129,6 @@ namespace AnointedAutomation.Analyzers
             context.ReportDiagnostic(Diagnostic.Create(Rule, location, text));
         }
 
-        private static bool IsString(IOperation operation)
-        {
-            ITypeSymbol? type = operation.Type;
-            return type != null && type.SpecialType == SpecialType.System_String;
-        }
-
-        private static bool IsNullLiteral(IOperation operation)
-        {
-            if (operation is IConversionOperation conversion)
-            {
-                return IsNullLiteral(conversion.Operand);
-            }
-
-            return operation.ConstantValue.HasValue && operation.ConstantValue.Value == null;
-        }
-
-        private static bool IsInsideExpressionTree(IOperation operation)
-        {
-            IOperation? current = operation.Parent;
-            while (current != null)
-            {
-                if (current is IAnonymousFunctionOperation anonymousFunction)
-                {
-                    if (IsExpressionTree(anonymousFunction))
-                    {
-                        return true;
-                    }
-                }
-
-                current = current.Parent;
-            }
-
-            return false;
-        }
-
         private static bool IsExpressionTree(IAnonymousFunctionOperation anonymousFunction)
         {
             // The operation carries the semantic model of its own tree; no Compilation.GetSemanticModel call is
@@ -185,6 +150,41 @@ namespace AnointedAutomation.Analyzers
                 && string.Equals(definition.Name, "Expression", StringComparison.Ordinal)
                 && definition.ContainingNamespace != null
                 && string.Equals(definition.ContainingNamespace.ToDisplayString(), "System.Linq.Expressions", StringComparison.Ordinal);
+        }
+
+        private static bool IsInsideExpressionTree(IOperation operation)
+        {
+            IOperation? current = operation.Parent;
+            while (current != null)
+            {
+                if (current is IAnonymousFunctionOperation anonymousFunction)
+                {
+                    if (IsExpressionTree(anonymousFunction))
+                    {
+                        return true;
+                    }
+                }
+
+                current = current.Parent;
+            }
+
+            return false;
+        }
+
+        private static bool IsNullLiteral(IOperation operation)
+        {
+            if (operation is IConversionOperation conversion)
+            {
+                return IsNullLiteral(conversion.Operand);
+            }
+
+            return operation.ConstantValue.HasValue && operation.ConstantValue.Value == null;
+        }
+
+        private static bool IsString(IOperation operation)
+        {
+            ITypeSymbol? type = operation.Type;
+            return type != null && type.SpecialType == SpecialType.System_String;
         }
     }
 }

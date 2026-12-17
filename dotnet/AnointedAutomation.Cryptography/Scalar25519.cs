@@ -54,32 +54,6 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Reduces a 512-bit little-endian value modulo the group order.
-        /// </summary>
-        /// <param name="wide">The 64 byte value.</param>
-        /// <param name="reduced">The destination for the 4 limb result.</param>
-        [SecretDependent]
-        internal static void Reduce(ReadOnlySpan<byte> wide, Span<ulong> reduced)
-        {
-            Span<ulong> remainder = stackalloc ulong[4];
-            remainder.Clear();
-            for (int bit = 511; bit >= 0; bit--)
-            {
-                ulong carry = (ulong)((wide[bit >> 3] >> (bit & 7)) & 1);
-                for (int limb = 0; limb < 4; limb++)
-                {
-                    ulong next = remainder[limb] >> 63;
-                    remainder[limb] = (remainder[limb] << 1) | carry;
-                    carry = next;
-                }
-
-                ConditionalSubtract(remainder);
-            }
-
-            remainder.CopyTo(reduced);
-        }
-
-        /// <summary>
         /// Computes left times right plus addend, all reduced modulo the group order, and writes the 32 byte result.
         /// </summary>
         /// <param name="left">The 4 limb first factor.</param>
@@ -159,6 +133,32 @@ namespace AnointedAutomation.Cryptography
             {
                 limbs[limb] = BinaryPrimitives.ReadUInt64LittleEndian(bytes.Slice(limb * 8));
             }
+        }
+
+        /// <summary>
+        /// Reduces a 512-bit little-endian value modulo the group order.
+        /// </summary>
+        /// <param name="wide">The 64 byte value.</param>
+        /// <param name="reduced">The destination for the 4 limb result.</param>
+        [SecretDependent]
+        internal static void Reduce(ReadOnlySpan<byte> wide, Span<ulong> reduced)
+        {
+            Span<ulong> remainder = stackalloc ulong[4];
+            remainder.Clear();
+            for (int bit = 511; bit >= 0; bit--)
+            {
+                ulong carry = (ulong)((wide[bit >> 3] >> (bit & 7)) & 1);
+                for (int limb = 0; limb < 4; limb++)
+                {
+                    ulong next = remainder[limb] >> 63;
+                    remainder[limb] = (remainder[limb] << 1) | carry;
+                    carry = next;
+                }
+
+                ConditionalSubtract(remainder);
+            }
+
+            remainder.CopyTo(reduced);
         }
 
         /// <summary>

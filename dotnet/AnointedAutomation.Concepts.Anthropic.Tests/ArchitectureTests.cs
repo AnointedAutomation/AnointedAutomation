@@ -14,6 +14,14 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
     /// </summary>
     public class ArchitectureTests
     {
+
+        [Fact]
+        public void Adapter_References_TheCore()
+        {
+            string[] references = typeof(AnthropicLanguageModel).Assembly.GetReferencedAssemblies().Select(a => a.Name).OfType<string>().ToArray();
+
+            Assert.Contains(typeof(ILanguageModel).Assembly.GetName().Name, references);
+        }
         [Fact]
         public void Core_DoesNotReference_TheAdapterOrTheAnthropicSdk()
         {
@@ -23,14 +31,6 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             Assert.DoesNotContain(typeof(AnthropicLanguageModel).Assembly.GetName().Name, references);
             Assert.DoesNotContain(typeof(global::Anthropic.AnthropicClient).Assembly.GetName().Name, references);
             Assert.DoesNotContain(references, name => name.StartsWith("Anthropic", StringComparison.Ordinal));
-        }
-
-        [Fact]
-        public void Adapter_References_TheCore()
-        {
-            string[] references = typeof(AnthropicLanguageModel).Assembly.GetReferencedAssemblies().Select(a => a.Name).OfType<string>().ToArray();
-
-            Assert.Contains(typeof(ILanguageModel).Assembly.GetName().Name, references);
         }
     }
 }

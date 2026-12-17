@@ -383,140 +383,29 @@ namespace AnointedAutomation.SEO.Audit
             }
         }
 
-        private static void ValidateOptions(SeoAuditOptions options)
+        /// <summary>The host guard's answer for a target, or null when it may be requested.</summary>
+        /// <param name="fetcher">The run's fetcher, which holds the guard.</param>
+        /// <param name="url">The target to judge.</param>
+        /// <param name="cancellationToken">Cancellation.</param>
+        /// <returns>Null when the target may be requested; the guard's refusal otherwise.</returns>
+        private static async Task<SingleHopAnswer?> BlockedAsync(GuardedFetcher fetcher, string url, CancellationToken cancellationToken)
         {
-            if (options.MaxPageBytes <= 0 || options.MaxFileBytes <= 0 || options.MaxSitemapBytes <= 0)
+            string? reason = await fetcher.BlockedReasonAsync(url, cancellationToken).ConfigureAwait(false);
+            if (reason == null)
             {
-                throw new ArgumentOutOfRangeException(nameof(options), "MaxPageBytes, MaxFileBytes and MaxSitemapBytes must be positive.");
+                return null;
             }
-            if (options.MaxUrls < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(options), "MaxUrls must be zero or more.");
-            }
-            if (options.Concurrency < 1 || options.Concurrency > 16)
-            {
-                throw new ArgumentOutOfRangeException(nameof(options), "Concurrency must be from 1 to 16.");
-            }
+            return SingleHopAnswer.Blocked(reason);
         }
 
-        private static void ValidatePages(PageAuditOptions pages)
+        private static SeoFinding BlockedFinding(FetchAnswer answer)
         {
-            if (pages.Source != PageSource.Sitemap && pages.Source != PageSource.List)
-            {
-                throw new ArgumentException("PageAuditOptions.Source must be Sitemap or List.", nameof(pages));
-            }
-            if (pages.MaxPages < 1 || pages.MaxPages > 500)
-            {
-                throw new ArgumentOutOfRangeException(nameof(pages), "MaxPages must be from 1 to 500.");
-            }
-            if (pages.Concurrency < 1 || pages.Concurrency > 16)
-            {
-                throw new ArgumentOutOfRangeException(nameof(pages), "Concurrency must be from 1 to 16.");
-            }
-            if (pages.Source == PageSource.List)
-            {
-                if (pages.Urls == null || pages.Urls.Count == 0)
-                {
-                    throw new ArgumentException("List mode needs at least one absolute http or https URL.", nameof(pages));
-                }
-                for (int i = 0; i < pages.Urls.Count; i++)
-                {
-                    if (!IsAbsoluteHttpUrl(pages.Urls[i]))
-                    {
-                        throw new ArgumentException("Every page URL must be an absolute http or https URL: " + pages.Urls[i], nameof(pages));
-                    }
-                }
-            }
-        }
-
-        private static async Task<List<string>> PageUrlsAsync(PageAuditOptions pages, string? sitemapXml, Func<string, Task<ChildSitemapAnswer>> getSitemap, SeoReport report)
-        {
-            if (pages.Source == PageSource.List)
-            {
-                List<string> listed = new List<string>();
-                HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-                if (pages.Urls != null)
-                {
-                    for (int i = 0; i < pages.Urls.Count; i++)
-                    {
-                        string url = pages.Urls[i];
-                        if (seen.Add(url))
-                        {
-                            listed.Add(url);
-                        }
-                    }
-                }
-                return listed;
-            }
-            if (sitemapXml == null)
-            {
-                return new List<string>();
-            }
-            return await LinkIntegrityCheck.ReadPageUrlsAsync(getSitemap, sitemapXml, report).ConfigureAwait(false);
-        }
-
-        private static async Task FetchPageAsync(
-            int index,
-            string url,
-            Func<string, string?, int, Task<FetchAnswer>> fetch,
-            SeoAuditOptions options,
-            SemaphoreSlim gate,
-            PageAuditEntry?[] entries,
-            string?[] bodies,
-            CancellationToken cancellationToken)
-        {
-            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                FetchAnswer answer = await fetch(url, null, options.MaxPageBytes).ConfigureAwait(false);
-                SeoReport pageReport = new SeoReport();
-                string finalUrl = answer.FinalUrl.Length == 0 ? url : answer.FinalUrl;
-                int? statusCode = answer.statusCode;
-                if (answer.BlockedUrl != null)
-                {
-                    statusCode = null;
-                    pageReport.Add(BlockedFinding(answer));
-                }
-                else if (answer.Failure != null)
-                {
-                    statusCode = null;
-                    pageReport.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page could not be fetched: " + answer.Failure, url));
-                }
-                else if (answer.statusCode != 200)
-                {
-                    pageReport.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page answered " + answer.statusCode + ".", url));
-                }
-
-                if (answer.redirectCount > 0 && !string.Equals(finalUrl, url, StringComparison.Ordinal))
-                {
-                    pageReport.Add(new SeoFinding("audit.page.redirected", SeoSeverity.Info, "The page redirected to " + finalUrl + ".", url));
-                }
-
-                if (statusCode == 200)
-                {
-                    string? body = answer.Body;
-                    if (body == null)
-                    {
-                        pageReport.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page answered 200 with no body.", url));
-                    }
-                    else
-                    {
-                        pageReport.AddRange(new MetaChecker().Check(body, url));
-                        if (answer.XRobotsTag != null)
-                        {
-                            MetaChecker.CheckXRibots(pageReport, new[] { answer.XRobotsTag }, url);
-                        }
-                        AgentFileChecks.CheckJsonLd(body, url, pageReport);
-                        bodies[index] = body;
-                    }
-                }
-
-                entries[index] = new PageAuditEntry(url, finalUrl, statusCode, answer.redirectCount, pageReport.Score, pageReport.Findings);
-            }
-            finally
-            {
-                gate.Release();
-            }
+            string url = answer.BlockedUrl == null ? string.Empty : answer.BlockedUrl;
+            return new SeoFinding(
+                "audit.fetch.blocked",
+                SeoSeverity.Error,
+                "The audit refused to fetch " + url + " because it is not a public http or https address: " + answer.Failure,
+                url);
         }
 
         private static PageAuditSummary BuildSummary(List<PageAuditEntry> pages, string?[] bodies, int skipped)
@@ -630,6 +519,49 @@ namespace AnointedAutomation.SEO.Audit
         }
 
         /// <summary>
+        /// Fetches one agent file, runs its check and returns the body when the file could be read and validated, so a
+        /// later step (link integrity) reuses the same body instead of fetching the file twice. Every other outcome
+        /// returns null.
+        /// </summary>
+        private static async Task<string?> CheckAgentFileAsync(Func<string, string?, int, Task<FetchAnswer>> fetch, SeoAuditOptions options, SeoReport report, List<AuditResource> resources, string origin, string path, AgentFileKind kind, int maxBytes, string missingCode, string missingMessage, SeoSeverity missingSeverity, Action<string> check, CancellationToken cancellationToken)
+        {
+            FetchAnswer answer = await fetch(Combine(origin, path), null, maxBytes).ConfigureAwait(false);
+            resources.Add(new AuditResource(path, answer.statusCode == null ? 0 : answer.statusCode.Value, answer.ContentType, answer.Failure));
+            if (answer.BlockedUrl != null)
+            {
+                report.Add(BlockedFinding(answer));
+                return null;
+            }
+            if (answer.Failure != null)
+            {
+                report.Add(FetchFailedFinding(path, answer.Failure));
+                return null;
+            }
+            if (answer.statusCode != 200)
+            {
+                report.Add(new SeoFinding(missingCode, missingSeverity, missingMessage, path));
+                return null;
+            }
+            if (answer.Body == null)
+            {
+                report.Add(FetchFailedFinding(path, "it answered 200 with no body"));
+                return null;
+            }
+            if (AgentFileChecks.IsHtmlResponse(answer.ContentType, answer.Body))
+            {
+                AgentFileChecks.AddSoftNotFound(report, kind, path);
+                return null;
+            }
+            if (answer.truncated)
+            {
+                report.Add(AgentFileChecks.OverCap(path, maxBytes));
+                return null;
+            }
+            check(answer.Body);
+            return answer.Body;
+        }
+
+        /// <summary>
         /// Runs the site-wide checks once for a URL audit or a multi-page audit: robots, sitemap, link integrity, llms
         /// files, product feeds and Markdown negotiation. Returns the sitemap body when it was read, so the page crawl
         /// reads the sitemap once.
@@ -722,47 +654,101 @@ namespace AnointedAutomation.SEO.Audit
             return sitemapXml;
         }
 
-        /// <summary>
-        /// Fetches one agent file, runs its check and returns the body when the file could be read and validated, so a
-        /// later step (link integrity) reuses the same body instead of fetching the file twice. Every other outcome
-        /// returns null.
-        /// </summary>
-        private static async Task<string?> CheckAgentFileAsync(Func<string, string?, int, Task<FetchAnswer>> fetch, SeoAuditOptions options, SeoReport report, List<AuditResource> resources, string origin, string path, AgentFileKind kind, int maxBytes, string missingCode, string missingMessage, SeoSeverity missingSeverity, Action<string> check, CancellationToken cancellationToken)
+        private static string Combine(string origin, string path)
         {
-            FetchAnswer answer = await fetch(Combine(origin, path), null, maxBytes).ConfigureAwait(false);
-            resources.Add(new AuditResource(path, answer.statusCode == null ? 0 : answer.statusCode.Value, answer.ContentType, answer.Failure));
-            if (answer.BlockedUrl != null)
+            return path.StartsWith("/", StringComparison.Ordinal) ? origin + path : origin + "/" + path;
+        }
+
+        private static SeoFinding FetchFailedFinding(string path, string failure)
+        {
+            return new SeoFinding(
+                "audit.fetch.failed",
+                SeoSeverity.Warning,
+                "The audit could not fetch " + path + ", so it was not checked: " + failure,
+                path);
+        }
+
+        /// <summary>
+        /// Builds the fetcher options from the audit options. The caps and the resolver stay on the audit options, and
+        /// the timeout keeps the 100 seconds the audit's own client used.
+        /// </summary>
+        /// <param name="options">The audit options.</param>
+        /// <returns>The fetcher options for one run.</returns>
+        private static GuardedFetchOptions FetchOptions(SeoAuditOptions options)
+        {
+            GuardedFetchOptions fetch = new GuardedFetchOptions(
+                options.MaxPageBytes,
+                options.MaxRedirects,
+                TimeSpan.FromSeconds(100),
+                "anointed-seo (+https://github.com/AnointedAutomation/AnointedAutomation)");
+            fetch.allowPrivateHosts = options.AllowPrivateHosts;
+            fetch.ResolveHost = options.ResolveHost;
+            fetch.Handler = options.Handler;
+            return fetch;
+        }
+
+        private static async Task FetchPageAsync(
+            int index,
+            string url,
+            Func<string, string?, int, Task<FetchAnswer>> fetch,
+            SeoAuditOptions options,
+            SemaphoreSlim gate,
+            PageAuditEntry?[] entries,
+            string?[] bodies,
+            CancellationToken cancellationToken)
+        {
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                report.Add(BlockedFinding(answer));
-                return null;
+                FetchAnswer answer = await fetch(url, null, options.MaxPageBytes).ConfigureAwait(false);
+                SeoReport pageReport = new SeoReport();
+                string finalUrl = answer.FinalUrl.Length == 0 ? url : answer.FinalUrl;
+                int? statusCode = answer.statusCode;
+                if (answer.BlockedUrl != null)
+                {
+                    statusCode = null;
+                    pageReport.Add(BlockedFinding(answer));
+                }
+                else if (answer.Failure != null)
+                {
+                    statusCode = null;
+                    pageReport.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page could not be fetched: " + answer.Failure, url));
+                }
+                else if (answer.statusCode != 200)
+                {
+                    pageReport.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page answered " + answer.statusCode + ".", url));
+                }
+
+                if (answer.redirectCount > 0 && !string.Equals(finalUrl, url, StringComparison.Ordinal))
+                {
+                    pageReport.Add(new SeoFinding("audit.page.redirected", SeoSeverity.Info, "The page redirected to " + finalUrl + ".", url));
+                }
+
+                if (statusCode == 200)
+                {
+                    string? body = answer.Body;
+                    if (body == null)
+                    {
+                        pageReport.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page answered 200 with no body.", url));
+                    }
+                    else
+                    {
+                        pageReport.AddRange(new MetaChecker().Check(body, url));
+                        if (answer.XRobotsTag != null)
+                        {
+                            MetaChecker.CheckXRibots(pageReport, new[] { answer.XRobotsTag }, url);
+                        }
+                        AgentFileChecks.CheckJsonLd(body, url, pageReport);
+                        bodies[index] = body;
+                    }
+                }
+
+                entries[index] = new PageAuditEntry(url, finalUrl, statusCode, answer.redirectCount, pageReport.Score, pageReport.Findings);
             }
-            if (answer.Failure != null)
+            finally
             {
-                report.Add(FetchFailedFinding(path, answer.Failure));
-                return null;
+                gate.Release();
             }
-            if (answer.statusCode != 200)
-            {
-                report.Add(new SeoFinding(missingCode, missingSeverity, missingMessage, path));
-                return null;
-            }
-            if (answer.Body == null)
-            {
-                report.Add(FetchFailedFinding(path, "it answered 200 with no body"));
-                return null;
-            }
-            if (AgentFileChecks.IsHtmlResponse(answer.ContentType, answer.Body))
-            {
-                AgentFileChecks.AddSoftNotFound(report, kind, path);
-                return null;
-            }
-            if (answer.truncated)
-            {
-                report.Add(AgentFileChecks.OverCap(path, maxBytes));
-                return null;
-            }
-            check(answer.Body);
-            return answer.Body;
         }
 
         /// <summary>
@@ -795,23 +781,42 @@ namespace AnointedAutomation.SEO.Audit
             return ChildSitemapAnswer.Read(answer.Body);
         }
 
-        /// <summary>
-        /// Builds the fetcher options from the audit options. The caps and the resolver stay on the audit options, and
-        /// the timeout keeps the 100 seconds the audit's own client used.
-        /// </summary>
-        /// <param name="options">The audit options.</param>
-        /// <returns>The fetcher options for one run.</returns>
-        private static GuardedFetchOptions FetchOptions(SeoAuditOptions options)
+        private static bool IsAbsoluteHttpUrl(string? url)
         {
-            GuardedFetchOptions fetch = new GuardedFetchOptions(
-                options.MaxPageBytes,
-                options.MaxRedirects,
-                TimeSpan.FromSeconds(100),
-                "anointed-seo (+https://github.com/AnointedAutomation/AnointedAutomation)");
-            fetch.allowPrivateHosts = options.AllowPrivateHosts;
-            fetch.ResolveHost = options.ResolveHost;
-            fetch.Handler = options.Handler;
-            return fetch;
+            return Uri.TryCreate(url, UriKind.Absolute, out Uri? parsed)
+                && (string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
+        }
+
+        private static string Origin(string url)
+        {
+            Uri parsed = new Uri(url);
+            return parsed.GetLeftPart(UriPartial.Authority);
+        }
+
+        private static async Task<List<string>> PageUrlsAsync(PageAuditOptions pages, string? sitemapXml, Func<string, Task<ChildSitemapAnswer>> getSitemap, SeoReport report)
+        {
+            if (pages.Source == PageSource.List)
+            {
+                List<string> listed = new List<string>();
+                HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+                if (pages.Urls != null)
+                {
+                    for (int i = 0; i < pages.Urls.Count; i++)
+                    {
+                        string url = pages.Urls[i];
+                        if (seen.Add(url))
+                        {
+                            listed.Add(url);
+                        }
+                    }
+                }
+                return listed;
+            }
+            if (sitemapXml == null)
+            {
+                return new List<string>();
+            }
+            return await LinkIntegrityCheck.ReadPageUrlsAsync(getSitemap, sitemapXml, report).ConfigureAwait(false);
         }
 
         /// <summary>Turns a single-hop answer into the shape the link integrity step reads.</summary>
@@ -835,55 +840,50 @@ namespace AnointedAutomation.SEO.Audit
             return SingleHopAnswer.Answered(answer.statusCode.Value, answer.Location, answer.ContentType, answer.Body, answer.Vary, answer.XRobotsTag);
         }
 
-        /// <summary>The host guard's answer for a target, or null when it may be requested.</summary>
-        /// <param name="fetcher">The run's fetcher, which holds the guard.</param>
-        /// <param name="url">The target to judge.</param>
-        /// <param name="cancellationToken">Cancellation.</param>
-        /// <returns>Null when the target may be requested; the guard's refusal otherwise.</returns>
-        private static async Task<SingleHopAnswer?> BlockedAsync(GuardedFetcher fetcher, string url, CancellationToken cancellationToken)
+        private static void ValidateOptions(SeoAuditOptions options)
         {
-            string? reason = await fetcher.BlockedReasonAsync(url, cancellationToken).ConfigureAwait(false);
-            if (reason == null)
+            if (options.MaxPageBytes <= 0 || options.MaxFileBytes <= 0 || options.MaxSitemapBytes <= 0)
             {
-                return null;
+                throw new ArgumentOutOfRangeException(nameof(options), "MaxPageBytes, MaxFileBytes and MaxSitemapBytes must be positive.");
             }
-            return SingleHopAnswer.Blocked(reason);
+            if (options.MaxUrls < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), "MaxUrls must be zero or more.");
+            }
+            if (options.Concurrency < 1 || options.Concurrency > 16)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), "Concurrency must be from 1 to 16.");
+            }
         }
 
-        private static SeoFinding BlockedFinding(FetchAnswer answer)
+        private static void ValidatePages(PageAuditOptions pages)
         {
-            string url = answer.BlockedUrl == null ? string.Empty : answer.BlockedUrl;
-            return new SeoFinding(
-                "audit.fetch.blocked",
-                SeoSeverity.Error,
-                "The audit refused to fetch " + url + " because it is not a public http or https address: " + answer.Failure,
-                url);
-        }
-
-        private static SeoFinding FetchFailedFinding(string path, string failure)
-        {
-            return new SeoFinding(
-                "audit.fetch.failed",
-                SeoSeverity.Warning,
-                "The audit could not fetch " + path + ", so it was not checked: " + failure,
-                path);
-        }
-
-        private static bool IsAbsoluteHttpUrl(string? url)
-        {
-            return Uri.TryCreate(url, UriKind.Absolute, out Uri? parsed)
-                && (string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
-        }
-
-        private static string Origin(string url)
-        {
-            Uri parsed = new Uri(url);
-            return parsed.GetLeftPart(UriPartial.Authority);
-        }
-
-        private static string Combine(string origin, string path)
-        {
-            return path.StartsWith("/", StringComparison.Ordinal) ? origin + path : origin + "/" + path;
+            if (pages.Source != PageSource.Sitemap && pages.Source != PageSource.List)
+            {
+                throw new ArgumentException("PageAuditOptions.Source must be Sitemap or List.", nameof(pages));
+            }
+            if (pages.MaxPages < 1 || pages.MaxPages > 500)
+            {
+                throw new ArgumentOutOfRangeException(nameof(pages), "MaxPages must be from 1 to 500.");
+            }
+            if (pages.Concurrency < 1 || pages.Concurrency > 16)
+            {
+                throw new ArgumentOutOfRangeException(nameof(pages), "Concurrency must be from 1 to 16.");
+            }
+            if (pages.Source == PageSource.List)
+            {
+                if (pages.Urls == null || pages.Urls.Count == 0)
+                {
+                    throw new ArgumentException("List mode needs at least one absolute http or https URL.", nameof(pages));
+                }
+                for (int i = 0; i < pages.Urls.Count; i++)
+                {
+                    if (!IsAbsoluteHttpUrl(pages.Urls[i]))
+                    {
+                        throw new ArgumentException("Every page URL must be an absolute http or https URL: " + pages.Urls[i], nameof(pages));
+                    }
+                }
+            }
         }
 
     }

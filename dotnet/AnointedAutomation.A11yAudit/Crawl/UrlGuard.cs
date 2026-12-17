@@ -141,6 +141,20 @@ namespace AnointedAutomation.A11yAudit.Crawl
             return Normalize(target.AbsoluteUri);
         }
 
+        /// <summary>Escapes a URL for a plain-text report, so a query cannot break the line.</summary>
+        /// <param name="url">The URL to escape.</param>
+        /// <returns>The URL without control characters.</returns>
+        internal static string Readable(string url)
+        {
+            StringBuilder text = new StringBuilder(url.Length);
+            for (int i = 0; i < url.Length; i++)
+            {
+                text.Append(char.IsControl(url[i]) ? ' ' : url[i]);
+            }
+
+            return text.ToString();
+        }
+
         /// <summary>Tells whether a URL looks like an HTML page rather than a file the audit cannot read.</summary>
         /// <param name="uri">The URL to read.</param>
         /// <returns>True when the path has no file extension, or an html, htm or xhtml one.</returns>
@@ -161,20 +175,6 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 || string.Equals(extension, "xhtml", StringComparison.Ordinal)
                 || string.Equals(extension, "php", StringComparison.Ordinal)
                 || string.Equals(extension, "asp", StringComparison.Ordinal);
-        }
-
-        /// <summary>Escapes a URL for a plain-text report, so a query cannot break the line.</summary>
-        /// <param name="url">The URL to escape.</param>
-        /// <returns>The URL without control characters.</returns>
-        internal static string Readable(string url)
-        {
-            StringBuilder text = new StringBuilder(url.Length);
-            for (int i = 0; i < url.Length; i++)
-            {
-                text.Append(char.IsControl(url[i]) ? ' ' : url[i]);
-            }
-
-            return text.ToString();
         }
     }
 }

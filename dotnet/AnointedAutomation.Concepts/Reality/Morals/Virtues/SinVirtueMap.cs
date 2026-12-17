@@ -12,9 +12,9 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     internal static class SinVirtueMap
     {
-        private static readonly IReadOnlyList<VirtueEntry> Empty = System.Array.AsReadOnly(new VirtueEntry[0]);
         private static readonly Dictionary<SinCategory, IReadOnlyList<VirtueEntry>> ByCategory;
         private static readonly Dictionary<SinId, IReadOnlyList<VirtueEntry>> BySin;
+        private static readonly IReadOnlyList<VirtueEntry> Empty = System.Array.AsReadOnly(new VirtueEntry[0]);
 
         static SinVirtueMap()
         {

@@ -39,31 +39,6 @@ namespace AnointedAutomation.SEO.Audit
             "<script[^>]*type\\s*=\\s*[\"']application/ld\\+json[\"'][^>]*>(?<json>.*?)</script>",
             RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
-        /// <summary>
-        /// True when an answer is really the site's HTML page rather than the requested agent file: the content type
-        /// announces HTML, or the body opens with an HTML doctype or an <c>&lt;html&gt;</c> tag. A real robots.txt,
-        /// sitemap or llms file does neither, so a catch-all route cannot pass for one.
-        /// </summary>
-        /// <param name="contentType">The response content type, when there was one.</param>
-        /// <param name="body">The response body.</param>
-        /// <returns>True when the answer is an HTML document.</returns>
-        internal static bool IsHtmlResponse(string? contentType, string body)
-        {
-            if (contentType != null
-                && (contentType.IndexOf("text/html", StringComparison.OrdinalIgnoreCase) >= 0
-                    || contentType.IndexOf("application/xhtml+xml", StringComparison.OrdinalIgnoreCase) >= 0))
-            {
-                return true;
-            }
-            string start = body.TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
-            if (start.StartsWith("<!doctype html", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-            return start.StartsWith("<html", StringComparison.OrdinalIgnoreCase)
-                && (start.Length == 5 || char.IsWhiteSpace(start[5]) || start[5] == '>');
-        }
-
         /// <summary>Reports an agent file that answered with the site's HTML page instead of the file.</summary>
         /// <param name="report">The report to add the finding to.</param>
         /// <param name="kind">Which agent file was requested.</param>
@@ -101,20 +76,68 @@ namespace AnointedAutomation.SEO.Audit
             report.Add(new SeoFinding(code, severity, "The server answered with an HTML page instead of " + file + ", so the file is missing behind a catch-all route.", path));
         }
 
-        /// <summary>
-        /// The finding both audits report when a file is larger than its read cap. The file is not validated, because a
-        /// body cut at the cap would fail to parse and be misreported as invalid.
-        /// </summary>
-        /// <param name="path">The report path.</param>
-        /// <param name="maxBytes">The cap the file went over.</param>
-        /// <returns>A Warning finding.</returns>
-        internal static SeoFinding OverCap(string path, long maxBytes)
+        /// <summary>Parses every JSON-LD block in a document and checks its shape.</summary>
+        /// <param name="html">The page markup.</param>
+        /// <param name="page">The page URL or path.</param>
+        /// <param name="report">The report to add findings to.</param>
+        internal static void CheckJsonLd(string html, string page, SeoReport report)
         {
-            return new SeoFinding(
-                "audit.file.over_cap",
-                SeoSeverity.Warning,
-                path + " is larger than the " + maxBytes.ToString(System.Globalization.CultureInfo.InvariantCulture) + " byte read cap, so it was not validated.",
-                path);
+            MatchCollection matches = JsonLdPattern.Matches(html);
+            if (matches.Count == 0)
+            {
+                report.Add(new SeoFinding("jsonld.missing", SeoSeverity.Info, "The page carries no JSON-LD structured data.", page));
+                return;
+            }
+            for (int i = 0; i < matches.Count; i++)
+            {
+                string json = matches[i].Groups["json"].Value.Trim();
+                try
+                {
+                    using JsonDocument document = JsonDocument.Parse(json);
+                    if (!JsonLdBlock.IsValid(document.RootElement))
+                    {
+                        report.Add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Warning, "A JSON-LD block has no @context or @type.", page));
+                    }
+                }
+                catch (JsonException exception)
+                {
+                    LogMessage.Warning("A JSON-LD block on " + page + " is not valid JSON.", exception);
+                    report.Add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Error, "A JSON-LD block is not valid JSON: " + exception.Message, page));
+                }
+            }
+        }
+
+        /// <summary>Checks the llms.txt title rule.</summary>
+        /// <param name="text">The llms.txt body.</param>
+        /// <param name="path">The report path.</param>
+        /// <param name="report">The report to add findings to.</param>
+        internal static void CheckLlms(string text, string path, SeoReport report)
+        {
+            if (!text.TrimStart().StartsWith("# ", StringComparison.Ordinal))
+            {
+                report.Add(new SeoFinding("llms.title.missing", SeoSeverity.Warning, "llms.txt does not start with an H1 title.", path));
+            }
+        }
+
+        /// <summary>Checks that llms.json is a JSON object, not merely a document that starts with a brace.</summary>
+        /// <param name="text">The llms.json body.</param>
+        /// <param name="path">The report path.</param>
+        /// <param name="report">The report to add findings to.</param>
+        internal static void CheckLlmsJson(string text, string path, SeoReport report)
+        {
+            try
+            {
+                using JsonDocument document = JsonDocument.Parse(text);
+                if (document.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    report.Add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not a JSON object.", path));
+                }
+            }
+            catch (JsonException exception)
+            {
+                LogMessage.Warning("The llms.json at " + path + " is not valid JSON.", exception);
+                report.Add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not valid JSON: " + exception.Message, path));
+            }
         }
 
         /// <summary>Checks the robots.txt findings both audits report.</summary>
@@ -172,68 +195,45 @@ namespace AnointedAutomation.SEO.Audit
             }
         }
 
-        /// <summary>Checks the llms.txt title rule.</summary>
-        /// <param name="text">The llms.txt body.</param>
-        /// <param name="path">The report path.</param>
-        /// <param name="report">The report to add findings to.</param>
-        internal static void CheckLlms(string text, string path, SeoReport report)
+        /// <summary>
+        /// True when an answer is really the site's HTML page rather than the requested agent file: the content type
+        /// announces HTML, or the body opens with an HTML doctype or an <c>&lt;html&gt;</c> tag. A real robots.txt,
+        /// sitemap or llms file does neither, so a catch-all route cannot pass for one.
+        /// </summary>
+        /// <param name="contentType">The response content type, when there was one.</param>
+        /// <param name="body">The response body.</param>
+        /// <returns>True when the answer is an HTML document.</returns>
+        internal static bool IsHtmlResponse(string? contentType, string body)
         {
-            if (!text.TrimStart().StartsWith("# ", StringComparison.Ordinal))
+            if (contentType != null
+                && (contentType.IndexOf("text/html", StringComparison.OrdinalIgnoreCase) >= 0
+                    || contentType.IndexOf("application/xhtml+xml", StringComparison.OrdinalIgnoreCase) >= 0))
             {
-                report.Add(new SeoFinding("llms.title.missing", SeoSeverity.Warning, "llms.txt does not start with an H1 title.", path));
+                return true;
             }
+            string start = body.TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
+            if (start.StartsWith("<!doctype html", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            return start.StartsWith("<html", StringComparison.OrdinalIgnoreCase)
+                && (start.Length == 5 || char.IsWhiteSpace(start[5]) || start[5] == '>');
         }
 
-        /// <summary>Checks that llms.json is a JSON object, not merely a document that starts with a brace.</summary>
-        /// <param name="text">The llms.json body.</param>
+        /// <summary>
+        /// The finding both audits report when a file is larger than its read cap. The file is not validated, because a
+        /// body cut at the cap would fail to parse and be misreported as invalid.
+        /// </summary>
         /// <param name="path">The report path.</param>
-        /// <param name="report">The report to add findings to.</param>
-        internal static void CheckLlmsJson(string text, string path, SeoReport report)
+        /// <param name="maxBytes">The cap the file went over.</param>
+        /// <returns>A Warning finding.</returns>
+        internal static SeoFinding OverCap(string path, long maxBytes)
         {
-            try
-            {
-                using JsonDocument document = JsonDocument.Parse(text);
-                if (document.RootElement.ValueKind != JsonValueKind.Object)
-                {
-                    report.Add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not a JSON object.", path));
-                }
-            }
-            catch (JsonException exception)
-            {
-                LogMessage.Warning("The llms.json at " + path + " is not valid JSON.", exception);
-                report.Add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not valid JSON: " + exception.Message, path));
-            }
-        }
-
-        /// <summary>Parses every JSON-LD block in a document and checks its shape.</summary>
-        /// <param name="html">The page markup.</param>
-        /// <param name="page">The page URL or path.</param>
-        /// <param name="report">The report to add findings to.</param>
-        internal static void CheckJsonLd(string html, string page, SeoReport report)
-        {
-            MatchCollection matches = JsonLdPattern.Matches(html);
-            if (matches.Count == 0)
-            {
-                report.Add(new SeoFinding("jsonld.missing", SeoSeverity.Info, "The page carries no JSON-LD structured data.", page));
-                return;
-            }
-            for (int i = 0; i < matches.Count; i++)
-            {
-                string json = matches[i].Groups["json"].Value.Trim();
-                try
-                {
-                    using JsonDocument document = JsonDocument.Parse(json);
-                    if (!JsonLdBlock.IsValid(document.RootElement))
-                    {
-                        report.Add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Warning, "A JSON-LD block has no @context or @type.", page));
-                    }
-                }
-                catch (JsonException exception)
-                {
-                    LogMessage.Warning("A JSON-LD block on " + page + " is not valid JSON.", exception);
-                    report.Add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Error, "A JSON-LD block is not valid JSON: " + exception.Message, page));
-                }
-            }
+            return new SeoFinding(
+                "audit.file.over_cap",
+                SeoSeverity.Warning,
+                path + " is larger than the " + maxBytes.ToString(System.Globalization.CultureInfo.InvariantCulture) + " byte read cap, so it was not validated.",
+                path);
         }
     }
 }

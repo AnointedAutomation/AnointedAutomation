@@ -11,211 +11,6 @@ namespace AnointedAutomation.DonationReceipts.Tests
     /// <summary>Covers #829: donors are de-duplicated into households deterministically, and keep-apart pairs hold.</summary>
     public class HouseholdResolverTests
     {
-        private static PostalAddress Address(string line1, string postalCode)
-        {
-            return new PostalAddress(line1, null, "Exampleville", "EX", postalCode, "US");
-        }
-
-        private static Donor Donor(string id, string familyName, PostalAddress address, IReadOnlyList<string> emails, string? householdId)
-        {
-            return new Donor(id, "Donor " + id, familyName, address, emails, householdId);
-        }
-
-        private static IReadOnlyList<string> Emails(params string[] emails)
-        {
-            return new List<string>(emails);
-        }
-
-        private static IReadOnlyList<(string, string)> Pairs(params (string, string)[] pairs)
-        {
-            return new List<(string, string)>(pairs);
-        }
-
-        private static HouseholdOptions Options(bool groupByAddress, bool mergeBySharedEmail, bool stripPlusTag, IReadOnlyList<(string, string)> doNotMerge)
-        {
-            return new HouseholdOptions(groupByAddress, mergeBySharedEmail, stripPlusTag, doNotMerge);
-        }
-
-        private static string Describe(HouseholdResult result)
-        {
-            StringBuilder builder = new StringBuilder();
-            for (int i = 0; i < result.Households.Count; i++)
-            {
-                Household household = result.Households[i];
-                builder.Append(household.Id).Append(':').Append(household.Primary.Id);
-                for (int m = 0; m < household.Members.Count; m++)
-                {
-                    HouseholdMember member = household.Members[m];
-                    builder.Append('|').Append(member.Donor.Id).Append('=').Append(member.Reason);
-                }
-
-                builder.Append('\n');
-            }
-
-            for (int i = 0; i < result.Findings.Count; i++)
-            {
-                builder.Append(result.Findings[i].ToString()).Append('\n');
-            }
-
-            return builder.ToString();
-        }
-
-        /// <summary>
-        /// Proves two donors that share an email form one household, with the shared-email finding staff must review
-        /// and a subject that names the household.
-        /// </summary>
-        [Fact]
-        public void Resolve_SharedEmail_OneHouseholdWithFinding()
-        {
-            Donor first = Donor("donor-a", "Example", Address("1 Example Way", "00000"), Emails("a@example.com"), null);
-            Donor second = Donor("donor-b", "Example", Address("2 Other Way", "11111"), Emails("A@Example.com "), null);
-
-            HouseholdResult result = HouseholdResolver.Resolve(
-                new Donor[] { first, second },
-                Options(false, true, false, Pairs()));
-
-            Household household = Assert.Single(result.Households);
-            Assert.Equal("hh-donor-a", household.Id);
-            Assert.Equal("donor-a", household.Primary.Id);
-            Assert.Equal(HouseholdJoinReason.Primary, household.Members[0].Reason);
-            Assert.Equal(HouseholdJoinReason.SharedEmail, household.Members[1].Reason);
-
-            ReceiptFinding finding = Assert.Single(result.Findings);
-            Assert.Equal("household.shared-email", finding.Code);
-            Assert.Equal(ReceiptSeverity.Warning, finding.Severity);
-            Assert.Equal("hh-donor-a", finding.SubjectId);
-        }
-
-        /// <summary>
-        /// Proves the plus-tag option makes <c>a+x@example.com</c> match <c>A@example.com</c>, so one person's tagged
-        /// address is not a second donor.
-        /// </summary>
-        [Fact]
-        public void Resolve_PlusTagOn_Matches()
-        {
-            Donor plain = Donor("donor-a", "Example", Address("1 Example Way", "00000"), Emails("a@example.com"), null);
-            Donor tagged = Donor("donor-b", "Example", Address("2 Other Way", "11111"), Emails("a+x@example.com"), null);
-
-            HouseholdResult result = HouseholdResolver.Resolve(
-                new Donor[] { plain, tagged },
-                Options(false, true, true, Pairs()));
-
-            Assert.Single(result.Households);
-            Assert.Single(result.Findings);
-        }
-
-        /// <summary>
-        /// Proves that with the plus-tag option off the two addresses stay separate, because the default never guesses
-        /// that a tag is disposable.
-        /// </summary>
-        [Fact]
-        public void Resolve_PlusTagOff_DoesNotMatch()
-        {
-            Donor plain = Donor("donor-a", "Example", Address("1 Example Way", "00000"), Emails("a@example.com"), null);
-            Donor tagged = Donor("donor-b", "Example", Address("2 Other Way", "11111"), Emails("a+x@example.com"), null);
-
-            HouseholdResult result = HouseholdResolver.Resolve(
-                new Donor[] { plain, tagged },
-                Options(false, true, false, Pairs()));
-
-            Assert.Equal(2, result.Households.Count);
-            Assert.Empty(result.Findings);
-        }
-
-        /// <summary>
-        /// Proves the default address option keeps two donors at the same address apart, because a shared address can
-        /// belong to unrelated people.
-        /// </summary>
-        [Fact]
-        public void Resolve_GroupByAddressOff_NeverGroupsByAddress()
-        {
-            PostalAddress address = Address("1 Example Way", "00000");
-            Donor first = Donor("donor-a", "Example", address, Emails("a@example.com"), null);
-            Donor second = Donor("donor-b", "Example", address, Emails("b@example.com"), null);
-
-            HouseholdResult result = HouseholdResolver.Resolve(
-                new Donor[] { first, second },
-                Options(false, false, false, Pairs()));
-
-            Assert.Equal(2, result.Households.Count);
-            Assert.Empty(result.Findings);
-        }
-
-        /// <summary>
-        /// Proves that with the address option on, the same normalized address and the same family name form one
-        /// household and the join is reported as an address join.
-        /// </summary>
-        [Fact]
-        public void Resolve_GroupByAddressOn_SameAddressSameFamily_Groups()
-        {
-            PostalAddress address = Address("1 Example Way", "00000");
-            Donor first = Donor("donor-a", "Example", address, Emails("a@example.com"), null);
-            Donor second = Donor("donor-b", "Example", address, Emails("b@example.com"), null);
-
-            HouseholdResult result = HouseholdResolver.Resolve(
-                new Donor[] { first, second },
-                Options(true, false, false, Pairs()));
-
-            Household household = Assert.Single(result.Households);
-            Assert.Equal("hh-donor-a", household.Id);
-            Assert.Equal(HouseholdJoinReason.AddressAndFamilyName, household.Members[1].Reason);
-            Assert.Empty(result.Findings);
-        }
-
-        /// <summary>
-        /// Proves the address option compares normalized values, so case and runs of whitespace do not split a
-        /// household.
-        /// </summary>
-        [Fact]
-        public void Resolve_GroupByAddressOn_NormalizesAddress()
-        {
-            Donor first = Donor("donor-a", "Example", Address("1 Example Way", "00000"), Emails(), null);
-            Donor second = Donor("donor-b", "example", Address(" 1   EXAMPLE   way ", "00000"), Emails(), null);
-
-            HouseholdResult result = HouseholdResolver.Resolve(
-                new Donor[] { first, second },
-                Options(true, false, false, Pairs()));
-
-            Assert.Single(result.Households);
-        }
-
-        /// <summary>
-        /// Proves the address option still requires the same family name: a shared address never merges two different
-        /// families.
-        /// </summary>
-        [Fact]
-        public void Resolve_GroupByAddressOn_DifferentFamily_DoesNotGroup()
-        {
-            PostalAddress address = Address("1 Example Way", "00000");
-            Donor first = Donor("donor-a", "Example", address, Emails("a@example.com"), null);
-            Donor second = Donor("donor-b", "Sample", address, Emails("b@example.com"), null);
-
-            HouseholdResult result = HouseholdResolver.Resolve(
-                new Donor[] { first, second },
-                Options(true, false, false, Pairs()));
-
-            Assert.Equal(2, result.Households.Count);
-        }
-
-        /// <summary>
-        /// Proves a doNotMerge pair stays split even though the two donors share an email, and the resolver records an
-        /// Info finding so staff can see the override was applied.
-        /// </summary>
-        [Fact]
-        public void Resolve_DoNotMergePair_StaysSplit()
-        {
-            Donor first = Donor("donor-a", "Example", Address("1 Example Way", "00000"), Emails("shared@example.com"), null);
-            Donor second = Donor("donor-b", "Example", Address("2 Other Way", "11111"), Emails("shared@example.com"), null);
-
-            HouseholdResult result = HouseholdResolver.Resolve(
-                new Donor[] { first, second },
-                Options(false, true, false, Pairs(("donor-a", "donor-b"))));
-
-            Assert.Equal(2, result.Households.Count);
-            ReceiptFinding finding = Assert.Single(result.Findings);
-            Assert.Equal("household.do-not-merge-honored", finding.Code);
-            Assert.Equal(ReceiptSeverity.Info, finding.Severity);
-        }
 
         /// <summary>
         /// Proves a doNotMerge pair also stays apart when a third donor shares an email with each of them: the join
@@ -253,20 +48,115 @@ namespace AnointedAutomation.DonationReceipts.Tests
         }
 
         /// <summary>
-        /// Proves donors are never merged on a matching name alone: the same family name with different addresses and
-        /// emails stays two households even with every grouping option on.
+        /// Proves a doNotMerge pair stays split even though the two donors share an email, and the resolver records an
+        /// Info finding so staff can see the override was applied.
         /// </summary>
         [Fact]
-        public void Resolve_SameNameOnly_DoesNotMerge()
+        public void Resolve_DoNotMergePair_StaysSplit()
         {
-            Donor first = Donor("donor-a", "Example", Address("1 Example Way", "00000"), Emails("a@example.com"), null);
-            Donor second = Donor("donor-b", "Example", Address("2 Other Way", "11111"), Emails("b@example.com"), null);
+            Donor first = Donor("donor-a", "Example", Address("1 Example Way", "00000"), Emails("shared@example.com"), null);
+            Donor second = Donor("donor-b", "Example", Address("2 Other Way", "11111"), Emails("shared@example.com"), null);
 
             HouseholdResult result = HouseholdResolver.Resolve(
                 new Donor[] { first, second },
-                Options(true, true, false, Pairs()));
+                Options(false, true, false, Pairs(("donor-a", "donor-b"))));
 
             Assert.Equal(2, result.Households.Count);
+            ReceiptFinding finding = Assert.Single(result.Findings);
+            Assert.Equal("household.do-not-merge-honored", finding.Code);
+            Assert.Equal(ReceiptSeverity.Info, finding.Severity);
+        }
+
+        /// <summary>
+        /// Proves a repeated donor id is rejected by name, so the resolver never silently drops or double-counts a
+        /// donor.
+        /// </summary>
+        [Fact]
+        public void Resolve_DuplicateId_Throws()
+        {
+            Donor first = Donor("donor-a", "Example", Address("1 Example Way", "00000"), Emails("a@example.com"), null);
+            Donor second = Donor("donor-a", "Sample", Address("2 Other Way", "11111"), Emails("b@example.com"), null);
+
+            ArgumentException error = Assert.Throws<ArgumentException>(
+                () => HouseholdResolver.Resolve(
+                    new Donor[] { first, second },
+                    Options(false, true, false, Pairs())));
+
+            Assert.Equal("Donor id donor-a appears more than once.", error.Message);
+        }
+
+        /// <summary>
+        /// Proves the default address option keeps two donors at the same address apart, because a shared address can
+        /// belong to unrelated people.
+        /// </summary>
+        [Fact]
+        public void Resolve_GroupByAddressOff_NeverGroupsByAddress()
+        {
+            PostalAddress address = Address("1 Example Way", "00000");
+            Donor first = Donor("donor-a", "Example", address, Emails("a@example.com"), null);
+            Donor second = Donor("donor-b", "Example", address, Emails("b@example.com"), null);
+
+            HouseholdResult result = HouseholdResolver.Resolve(
+                new Donor[] { first, second },
+                Options(false, false, false, Pairs()));
+
+            Assert.Equal(2, result.Households.Count);
+            Assert.Empty(result.Findings);
+        }
+
+        /// <summary>
+        /// Proves the address option still requires the same family name: a shared address never merges two different
+        /// families.
+        /// </summary>
+        [Fact]
+        public void Resolve_GroupByAddressOn_DifferentFamily_DoesNotGroup()
+        {
+            PostalAddress address = Address("1 Example Way", "00000");
+            Donor first = Donor("donor-a", "Example", address, Emails("a@example.com"), null);
+            Donor second = Donor("donor-b", "Sample", address, Emails("b@example.com"), null);
+
+            HouseholdResult result = HouseholdResolver.Resolve(
+                new Donor[] { first, second },
+                Options(true, false, false, Pairs()));
+
+            Assert.Equal(2, result.Households.Count);
+        }
+
+        /// <summary>
+        /// Proves the address option compares normalized values, so case and runs of whitespace do not split a
+        /// household.
+        /// </summary>
+        [Fact]
+        public void Resolve_GroupByAddressOn_NormalizesAddress()
+        {
+            Donor first = Donor("donor-a", "Example", Address("1 Example Way", "00000"), Emails(), null);
+            Donor second = Donor("donor-b", "example", Address(" 1   EXAMPLE   way ", "00000"), Emails(), null);
+
+            HouseholdResult result = HouseholdResolver.Resolve(
+                new Donor[] { first, second },
+                Options(true, false, false, Pairs()));
+
+            Assert.Single(result.Households);
+        }
+
+        /// <summary>
+        /// Proves that with the address option on, the same normalized address and the same family name form one
+        /// household and the join is reported as an address join.
+        /// </summary>
+        [Fact]
+        public void Resolve_GroupByAddressOn_SameAddressSameFamily_Groups()
+        {
+            PostalAddress address = Address("1 Example Way", "00000");
+            Donor first = Donor("donor-a", "Example", address, Emails("a@example.com"), null);
+            Donor second = Donor("donor-b", "Example", address, Emails("b@example.com"), null);
+
+            HouseholdResult result = HouseholdResolver.Resolve(
+                new Donor[] { first, second },
+                Options(true, false, false, Pairs()));
+
+            Household household = Assert.Single(result.Households);
+            Assert.Equal("hh-donor-a", household.Id);
+            Assert.Equal(HouseholdJoinReason.AddressAndFamilyName, household.Members[1].Reason);
             Assert.Empty(result.Findings);
         }
 
@@ -308,21 +198,83 @@ namespace AnointedAutomation.DonationReceipts.Tests
         }
 
         /// <summary>
-        /// Proves a repeated donor id is rejected by name, so the resolver never silently drops or double-counts a
-        /// donor.
+        /// Proves that with the plus-tag option off the two addresses stay separate, because the default never guesses
+        /// that a tag is disposable.
         /// </summary>
         [Fact]
-        public void Resolve_DuplicateId_Throws()
+        public void Resolve_PlusTagOff_DoesNotMatch()
+        {
+            Donor plain = Donor("donor-a", "Example", Address("1 Example Way", "00000"), Emails("a@example.com"), null);
+            Donor tagged = Donor("donor-b", "Example", Address("2 Other Way", "11111"), Emails("a+x@example.com"), null);
+
+            HouseholdResult result = HouseholdResolver.Resolve(
+                new Donor[] { plain, tagged },
+                Options(false, true, false, Pairs()));
+
+            Assert.Equal(2, result.Households.Count);
+            Assert.Empty(result.Findings);
+        }
+
+        /// <summary>
+        /// Proves the plus-tag option makes <c>a+x@example.com</c> match <c>A@example.com</c>, so one person's tagged
+        /// address is not a second donor.
+        /// </summary>
+        [Fact]
+        public void Resolve_PlusTagOn_Matches()
+        {
+            Donor plain = Donor("donor-a", "Example", Address("1 Example Way", "00000"), Emails("a@example.com"), null);
+            Donor tagged = Donor("donor-b", "Example", Address("2 Other Way", "11111"), Emails("a+x@example.com"), null);
+
+            HouseholdResult result = HouseholdResolver.Resolve(
+                new Donor[] { plain, tagged },
+                Options(false, true, true, Pairs()));
+
+            Assert.Single(result.Households);
+            Assert.Single(result.Findings);
+        }
+
+        /// <summary>
+        /// Proves donors are never merged on a matching name alone: the same family name with different addresses and
+        /// emails stays two households even with every grouping option on.
+        /// </summary>
+        [Fact]
+        public void Resolve_SameNameOnly_DoesNotMerge()
         {
             Donor first = Donor("donor-a", "Example", Address("1 Example Way", "00000"), Emails("a@example.com"), null);
-            Donor second = Donor("donor-a", "Sample", Address("2 Other Way", "11111"), Emails("b@example.com"), null);
+            Donor second = Donor("donor-b", "Example", Address("2 Other Way", "11111"), Emails("b@example.com"), null);
 
-            ArgumentException error = Assert.Throws<ArgumentException>(
-                () => HouseholdResolver.Resolve(
-                    new Donor[] { first, second },
-                    Options(false, true, false, Pairs())));
+            HouseholdResult result = HouseholdResolver.Resolve(
+                new Donor[] { first, second },
+                Options(true, true, false, Pairs()));
 
-            Assert.Equal("Donor id donor-a appears more than once.", error.Message);
+            Assert.Equal(2, result.Households.Count);
+            Assert.Empty(result.Findings);
+        }
+
+        /// <summary>
+        /// Proves two donors that share an email form one household, with the shared-email finding staff must review
+        /// and a subject that names the household.
+        /// </summary>
+        [Fact]
+        public void Resolve_SharedEmail_OneHouseholdWithFinding()
+        {
+            Donor first = Donor("donor-a", "Example", Address("1 Example Way", "00000"), Emails("a@example.com"), null);
+            Donor second = Donor("donor-b", "Example", Address("2 Other Way", "11111"), Emails("A@Example.com "), null);
+
+            HouseholdResult result = HouseholdResolver.Resolve(
+                new Donor[] { first, second },
+                Options(false, true, false, Pairs()));
+
+            Household household = Assert.Single(result.Households);
+            Assert.Equal("hh-donor-a", household.Id);
+            Assert.Equal("donor-a", household.Primary.Id);
+            Assert.Equal(HouseholdJoinReason.Primary, household.Members[0].Reason);
+            Assert.Equal(HouseholdJoinReason.SharedEmail, household.Members[1].Reason);
+
+            ReceiptFinding finding = Assert.Single(result.Findings);
+            Assert.Equal("household.shared-email", finding.Code);
+            Assert.Equal(ReceiptSeverity.Warning, finding.Severity);
+            Assert.Equal("hh-donor-a", finding.SubjectId);
         }
 
         /// <summary>
@@ -362,6 +314,54 @@ namespace AnointedAutomation.DonationReceipts.Tests
 
                 Assert.Equal(expected, Describe(HouseholdResolver.Resolve(shuffled, options)));
             }
+        }
+        private static PostalAddress Address(string line1, string postalCode)
+        {
+            return new PostalAddress(line1, null, "Exampleville", "EX", postalCode, "US");
+        }
+
+        private static string Describe(HouseholdResult result)
+        {
+            StringBuilder builder = new StringBuilder();
+            for (int i = 0; i < result.Households.Count; i++)
+            {
+                Household household = result.Households[i];
+                builder.Append(household.Id).Append(':').Append(household.Primary.Id);
+                for (int m = 0; m < household.Members.Count; m++)
+                {
+                    HouseholdMember member = household.Members[m];
+                    builder.Append('|').Append(member.Donor.Id).Append('=').Append(member.Reason);
+                }
+
+                builder.Append('\n');
+            }
+
+            for (int i = 0; i < result.Findings.Count; i++)
+            {
+                builder.Append(result.Findings[i].ToString()).Append('\n');
+            }
+
+            return builder.ToString();
+        }
+
+        private static Donor Donor(string id, string familyName, PostalAddress address, IReadOnlyList<string> emails, string? householdId)
+        {
+            return new Donor(id, "Donor " + id, familyName, address, emails, householdId);
+        }
+
+        private static IReadOnlyList<string> Emails(params string[] emails)
+        {
+            return new List<string>(emails);
+        }
+
+        private static HouseholdOptions Options(bool groupByAddress, bool mergeBySharedEmail, bool stripPlusTag, IReadOnlyList<(string, string)> doNotMerge)
+        {
+            return new HouseholdOptions(groupByAddress, mergeBySharedEmail, stripPlusTag, doNotMerge);
+        }
+
+        private static IReadOnlyList<(string, string)> Pairs(params (string, string)[] pairs)
+        {
+            return new List<(string, string)>(pairs);
         }
     }
 }

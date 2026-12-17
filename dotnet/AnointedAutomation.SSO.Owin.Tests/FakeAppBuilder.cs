@@ -16,17 +16,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
         /// <summary>Each registered middleware (its type, or the delegate's type).</summary>
         public List<Type> Registered { get; } = new List<Type>();
 
-        /// <summary>Records the middleware.</summary>
-        /// <param name="middleware">The middleware.</param>
-        /// <param name="args">Its arguments.</param>
-        /// <returns>This builder.</returns>
-        public IAppBuilder Use(object middleware, params object[] args)
-        {
-            Type? type = middleware as Type;
-            Registered.Add(type == null ? middleware.GetType() : type);
-            return this;
-        }
-
         /// <summary>Not used.</summary>
         /// <returns>Nothing.</returns>
         public object Build(Type returnType)
@@ -39,6 +28,17 @@ namespace AnointedAutomation.SSO.Owin.Tests
         public IAppBuilder New()
         {
             throw new NotSupportedException();
+        }
+
+        /// <summary>Records the middleware.</summary>
+        /// <param name="middleware">The middleware.</param>
+        /// <param name="args">Its arguments.</param>
+        /// <returns>This builder.</returns>
+        public IAppBuilder Use(object middleware, params object[] args)
+        {
+            Type? type = middleware as Type;
+            Registered.Add(type == null ? middleware.GetType() : type);
+            return this;
         }
     }
 }

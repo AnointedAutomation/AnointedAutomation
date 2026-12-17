@@ -22,14 +22,14 @@ namespace AnointedAutomation.Analyzers
         public const string AllowDelegateInvokeKey = "aa0004.allow_delegate_invoke";
 
         /// <summary>
-        /// Whether <c>x ??= Create()</c> (lazy initialization) is allowed. Default <c>false</c>.
-        /// </summary>
-        public const string AllowNullCoalescingAssignmentKey = "aa0004.allow_null_coalescing_assignment";
-
-        /// <summary>
         /// Whether test projects are exempt. Default <c>false</c>; a project sets it per folder in .editorconfig.
         /// </summary>
         public const string AllowInTestsKey = "aa0004.allow_in_tests";
+
+        /// <summary>
+        /// Whether <c>x ??= Create()</c> (lazy initialization) is allowed. Default <c>false</c>.
+        /// </summary>
+        public const string AllowNullCoalescingAssignmentKey = "aa0004.allow_null_coalescing_assignment";
 
         internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0004.md";
 

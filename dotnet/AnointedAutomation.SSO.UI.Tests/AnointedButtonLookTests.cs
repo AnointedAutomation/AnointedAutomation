@@ -9,10 +9,11 @@ namespace AnointedAutomation.SSO.UI.Tests
 {
     public class AnointedButtonLookTests
     {
+
         [Fact]
-        public void BuildStartUrl_NoReturnTo_ReturnsStartUrl()
+        public void BuildStartUrl_EmptyParamWithReturnTo_Throws()
         {
-            Assert.Equal("/auth/anointed/start", AnointedButtonLook.BuildStartUrl("/auth/anointed/start", null, "returnTo"));
+            Assert.Throws<InvalidOperationException>(() => AnointedButtonLook.BuildStartUrl("/s", "/a", " "));
         }
 
         [Fact]
@@ -35,11 +36,24 @@ namespace AnointedAutomation.SSO.UI.Tests
         {
             Assert.Throws<InvalidOperationException>(() => AnointedButtonLook.BuildStartUrl(startUrl, null, "returnTo"));
         }
+        [Fact]
+        public void BuildStartUrl_NoReturnTo_ReturnsStartUrl()
+        {
+            Assert.Equal("/auth/anointed/start", AnointedButtonLook.BuildStartUrl("/auth/anointed/start", null, "returnTo"));
+        }
 
         [Fact]
-        public void BuildStartUrl_EmptyParamWithReturnTo_Throws()
+        public void EndpointOptions_EmptyCookieScheme_Throws()
         {
-            Assert.Throws<InvalidOperationException>(() => AnointedButtonLook.BuildStartUrl("/s", "/a", " "));
+            AnointedAuthEndpointOptions options = new AnointedAuthEndpointOptions { CookieScheme = "" };
+            Assert.Throws<InvalidOperationException>(() => options.Validate());
+        }
+
+        [Fact]
+        public void EndpointOptions_UnsafeDefaultReturn_Throws()
+        {
+            AnointedAuthEndpointOptions options = new AnointedAuthEndpointOptions { DefaultReturnPath = "https://evil.example" };
+            Assert.Throws<InvalidOperationException>(() => options.Validate());
         }
         [Theory]
 
@@ -61,20 +75,6 @@ namespace AnointedAutomation.SSO.UI.Tests
         public void SafeRelativePath_TooLong_ReturnsNull()
         {
             Assert.Null(AnointedReturnTo.SafeRelativePath("/" + new string('a', AnointedReturnTo.MaxLength)));
-        }
-
-        [Fact]
-        public void EndpointOptions_UnsafeDefaultReturn_Throws()
-        {
-            AnointedAuthEndpointOptions options = new AnointedAuthEndpointOptions { DefaultReturnPath = "https://evil.example" };
-            Assert.Throws<InvalidOperationException>(() => options.Validate());
-        }
-
-        [Fact]
-        public void EndpointOptions_EmptyCookieScheme_Throws()
-        {
-            AnointedAuthEndpointOptions options = new AnointedAuthEndpointOptions { CookieScheme = "" };
-            Assert.Throws<InvalidOperationException>(() => options.Validate());
         }
     }
 }

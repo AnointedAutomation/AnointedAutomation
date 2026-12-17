@@ -13,45 +13,11 @@ namespace AnointedAutomation.Mathematics.Tests
     /// </summary>
     public class UniversalLawsTests
     {
-        [Fact]
-        public void EveryLaw_IsNotNull()
-        {
-            Assert.NotNull(UniversalLaws.NonContradiction);
-            Assert.NotNull(UniversalLaws.Identity);
-            Assert.NotNull(UniversalLaws.ExcludedMiddle);
-            Assert.NotNull(UniversalLaws.Causality);
-            Assert.NotNull(UniversalLaws.ConservationOfEnergy);
-            Assert.NotNull(UniversalLaws.EntropyIncrease);
-        }
 
         [Fact]
-        public void EveryLaw_HasStatusLaw()
+        public void All_ContainsExactlySixtyFourLaws()
         {
-            foreach (FoundationalClaim law in UniversalLaws.All)
-            {
-                Assert.Equal(EpistemicStatus.Law, law.Status);
-            }
-        }
-
-        [Fact]
-        public void NonContradiction_IsUnrestrictedWithFullWeight()
-        {
-            Assert.Equal(LawDomain.Unrestricted, UniversalLaws.NonContradiction.Domain);
-            Assert.Equal(1.0, UniversalLaws.NonContradiction.SurvivedFalsificationWeight);
-        }
-
-        [Fact]
-        public void Identity_IsUnrestrictedWithFullWeight()
-        {
-            Assert.Equal(LawDomain.Unrestricted, UniversalLaws.Identity.Domain);
-            Assert.Equal(1.0, UniversalLaws.Identity.SurvivedFalsificationWeight);
-        }
-
-        [Fact]
-        public void ExcludedMiddle_IsUnrestrictedAtPointNineEight()
-        {
-            Assert.Equal(LawDomain.Unrestricted, UniversalLaws.ExcludedMiddle.Domain);
-            Assert.Equal(0.98, UniversalLaws.ExcludedMiddle.SurvivedFalsificationWeight);
+            Assert.Equal(64, UniversalLaws.All.Count);
         }
 
         [Fact]
@@ -76,12 +42,6 @@ namespace AnointedAutomation.Mathematics.Tests
         }
 
         [Fact]
-        public void All_ContainsExactlySixtyFourLaws()
-        {
-            Assert.Equal(64, UniversalLaws.All.Count);
-        }
-
-        [Fact]
         public void EveryLaw_HasIntraUniverseOrUnrestrictedDomainAndWeightWithinRange()
         {
             foreach (FoundationalClaim law in UniversalLaws.All)
@@ -91,6 +51,39 @@ namespace AnointedAutomation.Mathematics.Tests
                     law.Domain.Equals(LawDomain.IntraUniverse) || law.Domain.Equals(LawDomain.Unrestricted));
                 Assert.InRange(law.SurvivedFalsificationWeight, 0.9, 1.0);
             }
+        }
+
+        [Fact]
+        public void EveryLaw_HasStatusLaw()
+        {
+            foreach (FoundationalClaim law in UniversalLaws.All)
+            {
+                Assert.Equal(EpistemicStatus.Law, law.Status);
+            }
+        }
+        [Fact]
+        public void EveryLaw_IsNotNull()
+        {
+            Assert.NotNull(UniversalLaws.NonContradiction);
+            Assert.NotNull(UniversalLaws.Identity);
+            Assert.NotNull(UniversalLaws.ExcludedMiddle);
+            Assert.NotNull(UniversalLaws.Causality);
+            Assert.NotNull(UniversalLaws.ConservationOfEnergy);
+            Assert.NotNull(UniversalLaws.EntropyIncrease);
+        }
+
+        [Fact]
+        public void ExcludedMiddle_IsUnrestrictedAtPointNineEight()
+        {
+            Assert.Equal(LawDomain.Unrestricted, UniversalLaws.ExcludedMiddle.Domain);
+            Assert.Equal(0.98, UniversalLaws.ExcludedMiddle.SurvivedFalsificationWeight);
+        }
+
+        [Fact]
+        public void Identity_IsUnrestrictedWithFullWeight()
+        {
+            Assert.Equal(LawDomain.Unrestricted, UniversalLaws.Identity.Domain);
+            Assert.Equal(1.0, UniversalLaws.Identity.SurvivedFalsificationWeight);
         }
 
         [Fact]
@@ -107,6 +100,13 @@ namespace AnointedAutomation.Mathematics.Tests
             Examination examination = ledger.Examine(claim);
 
             Assert.Equal(Verdict.Consistent, examination.Verdict);
+        }
+
+        [Fact]
+        public void NonContradiction_IsUnrestrictedWithFullWeight()
+        {
+            Assert.Equal(LawDomain.Unrestricted, UniversalLaws.NonContradiction.Domain);
+            Assert.Equal(1.0, UniversalLaws.NonContradiction.SurvivedFalsificationWeight);
         }
     }
 }

@@ -18,11 +18,11 @@ namespace AnointedAutomation.Algorithms.Cli
     /// </summary>
     internal static class CliApp
     {
-        /// <summary>The exit code of a command that did its work.</summary>
-        internal const int ExitSuccess = 0;
 
         /// <summary>The exit code of a command whose algorithm threw.</summary>
         internal const int ExitAlgorithmFailed = 1;
+        /// <summary>The exit code of a command that did its work.</summary>
+        internal const int ExitSuccess = 0;
 
         /// <summary>The exit code of a bad command, an unknown algorithm or an argument that does not fit its type.</summary>
         internal const int ExitUsage = 2;
@@ -113,22 +113,6 @@ namespace AnointedAutomation.Algorithms.Cli
             }
 
             return Execute(args, stdout, stderr);
-        }
-
-        /// <summary>
-        /// Writes one line per algorithm: its name, a tab, then the pattern it solves.
-        /// </summary>
-        /// <param name="stdout">Where the list goes.</param>
-        /// <returns>0, because listing always succeeds.</returns>
-        private static int List(TextWriter stdout)
-        {
-            IReadOnlyList<AlgorithmInfo> all = AlgorithmCatalog.All;
-            for (int i = 0; i < all.Count; i++)
-            {
-                stdout.WriteLine(all[i].Name + "\t" + all[i].Pattern);
-            }
-
-            return ExitSuccess;
         }
 
         /// <summary>
@@ -313,16 +297,19 @@ namespace AnointedAutomation.Algorithms.Cli
         }
 
         /// <summary>
-        /// Writes the message of an argument that does not fit its type to the tool's log channel, stderr, so the caller
-        /// reads why the call was refused, and returns the usage exit code.
+        /// Writes one line per algorithm: its name, a tab, then the pattern it solves.
         /// </summary>
-        /// <param name="stderr">Where the message goes.</param>
-        /// <param name="exception">The refusal from the converter.</param>
-        /// <returns>2, the exit code of a usage error.</returns>
-        private static int LogArgumentFailure(TextWriter stderr, FormatException exception)
+        /// <param name="stdout">Where the list goes.</param>
+        /// <returns>0, because listing always succeeds.</returns>
+        private static int List(TextWriter stdout)
         {
-            stderr.WriteLine(exception.Message);
-            return ExitUsage;
+            IReadOnlyList<AlgorithmInfo> all = AlgorithmCatalog.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                stdout.WriteLine(all[i].Name + "\t" + all[i].Pattern);
+            }
+
+            return ExitSuccess;
         }
 
         /// <summary>
@@ -343,6 +330,19 @@ namespace AnointedAutomation.Algorithms.Cli
 
             stderr.WriteLine("error: " + inner.Message);
             return ExitAlgorithmFailed;
+        }
+
+        /// <summary>
+        /// Writes the message of an argument that does not fit its type to the tool's log channel, stderr, so the caller
+        /// reads why the call was refused, and returns the usage exit code.
+        /// </summary>
+        /// <param name="stderr">Where the message goes.</param>
+        /// <param name="exception">The refusal from the converter.</param>
+        /// <returns>2, the exit code of a usage error.</returns>
+        private static int LogArgumentFailure(TextWriter stderr, FormatException exception)
+        {
+            stderr.WriteLine(exception.Message);
+            return ExitUsage;
         }
 
         /// <summary>

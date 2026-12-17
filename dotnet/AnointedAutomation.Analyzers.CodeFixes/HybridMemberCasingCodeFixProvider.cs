@@ -83,32 +83,6 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 diagnostic);
         }
 
-        private static ISymbol? MemberSymbol(SemanticModel model, SyntaxNode node)
-        {
-            if (node is VariableDeclaratorSyntax declarator)
-            {
-                return model.GetDeclaredSymbol(declarator);
-            }
-
-            if (node is PropertyDeclarationSyntax property)
-            {
-                return model.GetDeclaredSymbol(property);
-            }
-
-            // A record positional parameter is checked through the property it declares, so the fix renames that
-            // property and the parameter follows.
-            if (node is ParameterSyntax parameter)
-            {
-                IParameterSymbol? parameterSymbol = model.GetDeclaredSymbol(parameter) as IParameterSymbol;
-                if (parameterSymbol != null && parameterSymbol.ContainingSymbol is INamedTypeSymbol owner)
-                {
-                    return owner.GetMembers(parameterSymbol.Name).OfType<IPropertySymbol>().FirstOrDefault();
-                }
-            }
-
-            return null;
-        }
-
         /// <summary>
         /// Finds out whether the new name is taken where the rename would land: a member of the type or of a base type,
         /// a parameter of one of its methods, or a local or range variable in scope at a reference.
@@ -157,6 +131,24 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             return false;
         }
 
+        private static bool HasLocalCollision(SemanticModel model, int position, ISymbol symbol, string newName)
+        {
+            foreach (ISymbol candidate in model.LookupSymbols(position, name: newName))
+            {
+                if (SymbolEqualityComparer.Default.Equals(candidate, symbol))
+                {
+                    continue;
+                }
+
+                if (candidate is ILocalSymbol || candidate is IParameterSymbol || candidate is IRangeVariableSymbol)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static bool HasTypeCollision(ISymbol symbol, string newName)
         {
             for (INamedTypeSymbol? current = symbol.ContainingType; current != null; current = current.BaseType)
@@ -176,22 +168,30 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             return false;
         }
 
-        private static bool HasLocalCollision(SemanticModel model, int position, ISymbol symbol, string newName)
+        private static ISymbol? MemberSymbol(SemanticModel model, SyntaxNode node)
         {
-            foreach (ISymbol candidate in model.LookupSymbols(position, name: newName))
+            if (node is VariableDeclaratorSyntax declarator)
             {
-                if (SymbolEqualityComparer.Default.Equals(candidate, symbol))
-                {
-                    continue;
-                }
+                return model.GetDeclaredSymbol(declarator);
+            }
 
-                if (candidate is ILocalSymbol || candidate is IParameterSymbol || candidate is IRangeVariableSymbol)
+            if (node is PropertyDeclarationSyntax property)
+            {
+                return model.GetDeclaredSymbol(property);
+            }
+
+            // A record positional parameter is checked through the property it declares, so the fix renames that
+            // property and the parameter follows.
+            if (node is ParameterSyntax parameter)
+            {
+                IParameterSymbol? parameterSymbol = model.GetDeclaredSymbol(parameter) as IParameterSymbol;
+                if (parameterSymbol != null && parameterSymbol.ContainingSymbol is INamedTypeSymbol owner)
                 {
-                    return true;
+                    return owner.GetMembers(parameterSymbol.Name).OfType<IPropertySymbol>().FirstOrDefault();
                 }
             }
 
-            return false;
+            return null;
         }
 
         private static async Task<Document> RenameAsync(Document document, ISymbol symbol, string newName, CancellationToken cancellationToken)
@@ -203,7 +203,8 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 newName,
                 cancellationToken).ConfigureAwait(false);
 
-            return renamed.GetDocument(document.Id) ?? document;
+            return renamed.GetDocument(document.Id)
+                ?? throw new InvalidOperationException("The renamed solution lost the document containing the member.");
         }
     }
 }

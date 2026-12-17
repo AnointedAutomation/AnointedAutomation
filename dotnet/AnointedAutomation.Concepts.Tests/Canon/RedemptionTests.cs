@@ -16,16 +16,18 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     /// </summary>
     public class RedemptionTests
     {
+
         [Fact]
-        public void RepentanceAfterSin_PartlyRestoresTheWorldsOrder()
+        public void ABareRighteousDeed_RestoresNothing()
         {
+            // Only repentance, atonement, forgiveness, and grace restore. A merely-just deed does not
+            // heal what sin has broken.
             Reality reality = Reality.Revealed();
             reality.Witness(new Act("a murder", new Murder()));
+
+            reality.Witness(new Act("a just recompense", VirtueCatalog.Concept(VirtueId.JustRecompense)));
+
             Assert.Equal(0.0, reality.Tablets.Coherence());
-
-            reality.Witness(new Act("the people repent", VirtueCatalog.Concept(VirtueId.Repentance)));
-
-            Assert.Equal(0.5, reality.Tablets.Coherence());   // healed halfway back
         }
 
         [Fact]
@@ -40,18 +42,16 @@ namespace AnointedAutomation.Concepts.Tests.Canon
 
             Assert.Equal(1.0, reality.Tablets.Coherence());
         }
-
         [Fact]
-        public void ABareRighteousDeed_RestoresNothing()
+        public void RepentanceAfterSin_PartlyRestoresTheWorldsOrder()
         {
-            // Only repentance, atonement, forgiveness, and grace restore. A merely-just deed does not
-            // heal what sin has broken.
             Reality reality = Reality.Revealed();
             reality.Witness(new Act("a murder", new Murder()));
-
-            reality.Witness(new Act("a just recompense", VirtueCatalog.Concept(VirtueId.JustRecompense)));
-
             Assert.Equal(0.0, reality.Tablets.Coherence());
+
+            reality.Witness(new Act("the people repent", VirtueCatalog.Concept(VirtueId.Repentance)));
+
+            Assert.Equal(0.5, reality.Tablets.Coherence());   // healed halfway back
         }
     }
 }

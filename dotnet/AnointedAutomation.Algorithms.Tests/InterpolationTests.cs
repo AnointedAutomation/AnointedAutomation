@@ -12,43 +12,35 @@ namespace AnointedAutomation.Algorithms.Tests
     /// </summary>
     public class InterpolationTests
     {
+
         /// <summary>
-        /// Proves that a quarter of the way from 0 to 10 is 2.5, the result the fork's Lerp(double) gives.
+        /// Proves that a NaN argument is refused, because decay with no number in it has no answer to give.
         /// </summary>
         [Fact]
-        public void Lerp_QuarterBetween_ReturnsTwoPointFive()
+        public void ExpDecay_NaN_Throws()
         {
-            Assert.Equal(2.5, InterpolationMath.Lerp(0, 10, 0.25));
+            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.ExpDecay(double.NaN, 10, 1, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.ExpDecay(0, 10, double.NaN, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.ExpDecay(0, 10, 1, double.NaN));
         }
 
         /// <summary>
-        /// Proves that a fraction of zero returns the start and one returns the end, so a blend holds its endpoints.
+        /// Proves that a step of no length leaves the value where it was, so decay does not move without time.
         /// </summary>
         [Fact]
-        public void Lerp_Endpoints_ReturnStartAndEnd()
+        public void ExpDecay_NoStep_StaysAtStart()
         {
-            Assert.Equal(3.0, InterpolationMath.Lerp(3, 7, 0));
-            Assert.Equal(7.0, InterpolationMath.Lerp(3, 7, 1));
+            Assert.Equal(0.0, InterpolationMath.ExpDecay(0, 10, 1, 0));
         }
 
         /// <summary>
-        /// Proves that a NaN argument is refused, because a blend with no number in it has no answer to give.
+        /// Proves that one unit of decay from 0 toward 10 at a rate of 1 gives 6.321205588285577, the value the fork's
+        /// ExpDecay(double) gives.
         /// </summary>
         [Fact]
-        public void Lerp_NaN_Throws()
+        public void ExpDecay_OneStep_MatchesTheFork()
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.Lerp(double.NaN, 10, 0.5));
-            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.Lerp(0, double.NaN, 0.5));
-            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.Lerp(0, 10, double.NaN));
-        }
-
-        /// <summary>
-        /// Proves that 2.5 is a quarter of the way from 0 to 10, the result the fork's InverseLerp(double) gives.
-        /// </summary>
-        [Fact]
-        public void InverseLerp_ValueBetween_ReturnsQuarter()
-        {
-            Assert.Equal(0.25, InterpolationMath.InverseLerp(0, 10, 2.5));
+            Assert.Equal(6.321205588285577, InterpolationMath.ExpDecay(0, 10, 1, 1), 12);
         }
 
         /// <summary>
@@ -91,33 +83,41 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
-        /// Proves that the cubic ease is exactly halfway at the halfway point, the result the fork's SmoothStep gives.
+        /// Proves that 2.5 is a quarter of the way from 0 to 10, the result the fork's InverseLerp(double) gives.
         /// </summary>
         [Fact]
-        public void SmoothStep_Half_ReturnsHalf()
+        public void InverseLerp_ValueBetween_ReturnsQuarter()
         {
-            Assert.Equal(0.5, InterpolationMath.SmoothStep(0.5));
+            Assert.Equal(0.25, InterpolationMath.InverseLerp(0, 10, 2.5));
         }
 
         /// <summary>
-        /// Proves that the ease holds 0 below the start and 1 above the end, so a transition never overshoots.
+        /// Proves that a fraction of zero returns the start and one returns the end, so a blend holds its endpoints.
         /// </summary>
         [Fact]
-        public void SmoothStep_OutsideZeroToOne_ClampsToEnds()
+        public void Lerp_Endpoints_ReturnStartAndEnd()
         {
-            Assert.Equal(0.0, InterpolationMath.SmoothStep(-1));
-            Assert.Equal(0.0, InterpolationMath.SmoothStep(0));
-            Assert.Equal(1.0, InterpolationMath.SmoothStep(1));
-            Assert.Equal(1.0, InterpolationMath.SmoothStep(2));
+            Assert.Equal(3.0, InterpolationMath.Lerp(3, 7, 0));
+            Assert.Equal(7.0, InterpolationMath.Lerp(3, 7, 1));
         }
 
         /// <summary>
-        /// Proves that a NaN amount is refused, because the ease has no value between its ends for it.
+        /// Proves that a NaN argument is refused, because a blend with no number in it has no answer to give.
         /// </summary>
         [Fact]
-        public void SmoothStep_NaN_Throws()
+        public void Lerp_NaN_Throws()
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.SmoothStep(double.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.Lerp(double.NaN, 10, 0.5));
+            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.Lerp(0, double.NaN, 0.5));
+            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.Lerp(0, 10, double.NaN));
+        }
+        /// <summary>
+        /// Proves that a quarter of the way from 0 to 10 is 2.5, the result the fork's Lerp(double) gives.
+        /// </summary>
+        [Fact]
+        public void Lerp_QuarterBetween_ReturnsTwoPointFive()
+        {
+            Assert.Equal(2.5, InterpolationMath.Lerp(0, 10, 0.25));
         }
 
         /// <summary>
@@ -128,6 +128,15 @@ namespace AnointedAutomation.Algorithms.Tests
         public void SmootherStep_Half_ReturnsHalf()
         {
             Assert.Equal(0.5, InterpolationMath.SmootherStep(0.5));
+        }
+
+        /// <summary>
+        /// Proves that a NaN amount is refused, because the smoother ease has no value between its ends for it.
+        /// </summary>
+        [Fact]
+        public void SmootherStep_NaN_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.SmootherStep(double.NaN));
         }
 
         /// <summary>
@@ -143,42 +152,33 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
-        /// Proves that a NaN amount is refused, because the smoother ease has no value between its ends for it.
+        /// Proves that the cubic ease is exactly halfway at the halfway point, the result the fork's SmoothStep gives.
         /// </summary>
         [Fact]
-        public void SmootherStep_NaN_Throws()
+        public void SmoothStep_Half_ReturnsHalf()
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.SmootherStep(double.NaN));
+            Assert.Equal(0.5, InterpolationMath.SmoothStep(0.5));
         }
 
         /// <summary>
-        /// Proves that one unit of decay from 0 toward 10 at a rate of 1 gives 6.321205588285577, the value the fork's
-        /// ExpDecay(double) gives.
+        /// Proves that a NaN amount is refused, because the ease has no value between its ends for it.
         /// </summary>
         [Fact]
-        public void ExpDecay_OneStep_MatchesTheFork()
+        public void SmoothStep_NaN_Throws()
         {
-            Assert.Equal(6.321205588285577, InterpolationMath.ExpDecay(0, 10, 1, 1), 12);
+            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.SmoothStep(double.NaN));
         }
 
         /// <summary>
-        /// Proves that a step of no length leaves the value where it was, so decay does not move without time.
+        /// Proves that the ease holds 0 below the start and 1 above the end, so a transition never overshoots.
         /// </summary>
         [Fact]
-        public void ExpDecay_NoStep_StaysAtStart()
+        public void SmoothStep_OutsideZeroToOne_ClampsToEnds()
         {
-            Assert.Equal(0.0, InterpolationMath.ExpDecay(0, 10, 1, 0));
-        }
-
-        /// <summary>
-        /// Proves that a NaN argument is refused, because decay with no number in it has no answer to give.
-        /// </summary>
-        [Fact]
-        public void ExpDecay_NaN_Throws()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.ExpDecay(double.NaN, 10, 1, 1));
-            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.ExpDecay(0, 10, double.NaN, 1));
-            Assert.Throws<ArgumentOutOfRangeException>(() => InterpolationMath.ExpDecay(0, 10, 1, double.NaN));
+            Assert.Equal(0.0, InterpolationMath.SmoothStep(-1));
+            Assert.Equal(0.0, InterpolationMath.SmoothStep(0));
+            Assert.Equal(1.0, InterpolationMath.SmoothStep(1));
+            Assert.Equal(1.0, InterpolationMath.SmoothStep(2));
         }
     }
 }

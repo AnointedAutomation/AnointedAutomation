@@ -114,6 +114,15 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             return model.ClassifyConversion(constant.Expression, operandType).Exists;
         }
 
+        private static BinaryExpressionSyntax CreateComparison(
+            IsPatternExpressionSyntax isPattern, ConstantPatternSyntax constant, SyntaxKind kind)
+        {
+            return SyntaxFactory.BinaryExpression(
+                kind,
+                isPattern.Expression.WithoutTrivia(),
+                constant.Expression.WithoutTrivia());
+        }
+
         private static bool DeclaresEqualityOperator(ITypeSymbol type)
         {
             if (type.GetMembers("op_Equality").Length > 0)
@@ -122,15 +131,6 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             }
 
             return type.OriginalDefinition.GetMembers("op_Equality").Length > 0;
-        }
-
-        private static BinaryExpressionSyntax CreateComparison(
-            IsPatternExpressionSyntax isPattern, ConstantPatternSyntax constant, SyntaxKind kind)
-        {
-            return SyntaxFactory.BinaryExpression(
-                kind,
-                isPattern.Expression.WithoutTrivia(),
-                constant.Expression.WithoutTrivia());
         }
 
         private static async Task<Document> FixAsync(

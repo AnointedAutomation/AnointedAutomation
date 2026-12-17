@@ -22,16 +22,6 @@ namespace AnointedAutomation.GraphTheory.Tests
         }
 
         /// <summary>
-        /// Proves that depth-first traversal follows insertion order: A->B, A->C, B->D gives A, B, D, C.
-        /// </summary>
-        [Fact]
-        public void DepthFirst_InsertionOrder()
-        {
-            DirectedGraph<string> graph = BuildSample();
-            Assert.Equal(new string[] { "A", "B", "D", "C" }, GraphTraversal.DepthFirst(graph, "A"));
-        }
-
-        /// <summary>
         /// Proves that both traversals visit every reachable vertex once even when the graph has a cycle.
         /// </summary>
         [Fact]
@@ -47,6 +37,16 @@ namespace AnointedAutomation.GraphTheory.Tests
 
             Assert.Equal(new string[] { "A", "B", "C" }, GraphTraversal.BreadthFirst(graph, "A"));
             Assert.Equal(new string[] { "A", "B", "C" }, GraphTraversal.DepthFirst(graph, "A"));
+        }
+
+        /// <summary>
+        /// Proves that depth-first traversal follows insertion order: A->B, A->C, B->D gives A, B, D, C.
+        /// </summary>
+        [Fact]
+        public void DepthFirst_InsertionOrder()
+        {
+            DirectedGraph<string> graph = BuildSample();
+            Assert.Equal(new string[] { "A", "B", "D", "C" }, GraphTraversal.DepthFirst(graph, "A"));
         }
 
         /// <summary>

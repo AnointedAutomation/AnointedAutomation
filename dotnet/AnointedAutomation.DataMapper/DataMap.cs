@@ -20,6 +20,14 @@ namespace AnointedAutomation.DataMapper
         }
 
         /// <summary>
+        /// Gets the parsed mappings.
+        /// </summary>
+        internal ImmutableArray<ParsedMapping> Mappings
+        {
+            get { return _mappings; }
+        }
+
+        /// <summary>
         /// Creates a new <see cref="DataMap"/> from the given field mappings, validating the definition.
         /// </summary>
         /// <param name="mappings">The field mappings to include in the data map. Must not be null.</param>
@@ -55,12 +63,20 @@ namespace AnointedAutomation.DataMapper
             return new DataMap(parsed.ToImmutableArray());
         }
 
-        /// <summary>
-        /// Gets the parsed mappings.
-        /// </summary>
-        internal ImmutableArray<ParsedMapping> Mappings
+        private static bool IsParentPath(string parent, string child)
         {
-            get { return _mappings; }
+            if (child.Length <= parent.Length)
+            {
+                return false;
+            }
+
+            if (!child.StartsWith(parent, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            char nextChar = child[parent.Length];
+            return nextChar == '.';
         }
 
         private static ParsedMapping? ParseMapping(FieldMapping mapping, List<string> problems)
@@ -82,50 +98,6 @@ namespace AnointedAutomation.DataMapper
                 DefaultValue = mapping.DefaultValue,
                 Converter = mapping.Converter
             };
-        }
-
-        private static void ValidateMappings(List<ParsedMapping> mappings, List<string> problems)
-        {
-            for (int i = 0; i < mappings.Count; i++)
-            {
-                for (int j = i + 1; j < mappings.Count; j++)
-                {
-                    ParsedMapping a = mappings[i];
-                    ParsedMapping b = mappings[j];
-
-                    string targetPathA = a.TargetSegments.OriginalPath;
-                    string targetPathB = b.TargetSegments.OriginalPath;
-
-                    if (string.Equals(targetPathA, targetPathB, StringComparison.Ordinal))
-                    {
-                        problems.Add("Duplicate target path: '" + targetPathA + "'.");
-                    }
-                    else if (IsParentPath(targetPathA, targetPathB))
-                    {
-                        problems.Add("Target path '" + targetPathA + "' is a parent of '" + targetPathB + "'.");
-                    }
-                    else if (IsParentPath(targetPathB, targetPathA))
-                    {
-                        problems.Add("Target path '" + targetPathB + "' is a parent of '" + targetPathA + "'.");
-                    }
-                }
-            }
-        }
-
-        private static bool IsParentPath(string parent, string child)
-        {
-            if (child.Length <= parent.Length)
-            {
-                return false;
-            }
-
-            if (!child.StartsWith(parent, StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            char nextChar = child[parent.Length];
-            return nextChar == '.';
         }
 
         private static PathSegments ParsePath(string path, string pathType, List<string> problems)
@@ -176,21 +148,44 @@ namespace AnointedAutomation.DataMapper
             return new PathSegments(path, segments.ToArray(), arraySegmentCount);
         }
 
-        /// <summary>
-        /// Represents a parsed path with its segments.
-        /// </summary>
-        internal readonly struct PathSegments
+        private static void ValidateMappings(List<ParsedMapping> mappings, List<string> problems)
         {
-            public readonly string OriginalPath;
-            public readonly PathSegment[] Segments;
-            public readonly int ArraySegmentCount;
-
-            public PathSegments(string originalPath, PathSegment[] segments, int arraySegmentCount)
+            for (int i = 0; i < mappings.Count; i++)
             {
-                OriginalPath = originalPath;
-                Segments = segments;
-                ArraySegmentCount = arraySegmentCount;
+                for (int j = i + 1; j < mappings.Count; j++)
+                {
+                    ParsedMapping a = mappings[i];
+                    ParsedMapping b = mappings[j];
+
+                    string targetPathA = a.TargetSegments.OriginalPath;
+                    string targetPathB = b.TargetSegments.OriginalPath;
+
+                    if (string.Equals(targetPathA, targetPathB, StringComparison.Ordinal))
+                    {
+                        problems.Add("Duplicate target path: '" + targetPathA + "'.");
+                    }
+                    else if (IsParentPath(targetPathA, targetPathB))
+                    {
+                        problems.Add("Target path '" + targetPathA + "' is a parent of '" + targetPathB + "'.");
+                    }
+                    else if (IsParentPath(targetPathB, targetPathA))
+                    {
+                        problems.Add("Target path '" + targetPathB + "' is a parent of '" + targetPathA + "'.");
+                    }
+                }
             }
+        }
+
+        /// <summary>
+        /// Represents a parsed field mapping ready for execution.
+        /// </summary>
+        internal sealed class ParsedMapping
+        {
+            public PathSegments SourceSegments;
+            public PathSegments TargetSegments;
+            public bool IsRequired;
+            public JsonNode? DefaultValue;
+            public IValueConverter? Converter;
         }
 
         /// <summary>
@@ -209,15 +204,20 @@ namespace AnointedAutomation.DataMapper
         }
 
         /// <summary>
-        /// Represents a parsed field mapping ready for execution.
+        /// Represents a parsed path with its segments.
         /// </summary>
-        internal sealed class ParsedMapping
+        internal readonly struct PathSegments
         {
-            public PathSegments SourceSegments;
-            public PathSegments TargetSegments;
-            public bool IsRequired;
-            public JsonNode? DefaultValue;
-            public IValueConverter? Converter;
+            public readonly string OriginalPath;
+            public readonly PathSegment[] Segments;
+            public readonly int ArraySegmentCount;
+
+            public PathSegments(string originalPath, PathSegment[] segments, int arraySegmentCount)
+            {
+                OriginalPath = originalPath;
+                Segments = segments;
+                ArraySegmentCount = arraySegmentCount;
+            }
         }
     }
 }
