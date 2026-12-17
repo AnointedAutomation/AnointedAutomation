@@ -1,0 +1,6 @@
+<Project>
+  <!-- Projects outside dotnet/ do not inherit that directory's project references. -->
+  <ItemGroup>
+    <PackageReference Include="AnointedAutomation.Analyzers" Version="1.1.0" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
