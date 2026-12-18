@@ -834,11 +834,10 @@ Channel-independent notification messages, validation findings, per-channel form
 - Tests: `AnointedAutomation.Notifications.Tests`.
 - README.md: usage and reference.
 
-### 46. AnointedAutomation.Notifications v1.0.0 (`dotnet/AnointedAutomation.Notifications/`)
-Channel-independent notification messages for .NET: build a message once, validate it, format it per channel with a caller-supplied formatter, and resolve one delivery channel per recipient from preferences, exclusions and an ordered fallback list. Pure, synchronous, in-memory and dependency-free.
+### 47. AnointedAutomation.Analyzers.Cli v1.0.0 (`dotnet/AnointedAutomation.Analyzers.Cli/`)
+anointed-analyze: runs the AnointedAutomation.Analyzers rules (AA0001 to AA0007) over any solution or project on this machine without adding the analyzer package to it, and writes a summary, JSON and SARIF 2.1.0. Exits non-zero on findings, or only on new findings with a baseline.
 
-- Key types: `NotificationMessage`, `NotificationValidator`, `INotificationFormatter`, `PlaceholderFormatter`, `FormatResult`, `RecipientPreferences`, `RouteResolver`, `RouteResolution`, `RouteOutcome`
-- Tests: `AnointedAutomation.Notifications.Tests`.
+- Tests: `AnointedAutomation.Analyzers.Cli.Tests`.
 - README.md: usage and reference.
 
 ## JavaScript Packages (`js/`)
