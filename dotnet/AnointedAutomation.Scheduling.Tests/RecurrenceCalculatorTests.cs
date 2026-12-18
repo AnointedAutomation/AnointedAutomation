@@ -4,6 +4,7 @@ using AnointedAutomation.Scheduling;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using Xunit;
 
 namespace AnointedAutomation.Scheduling.Tests
@@ -116,7 +117,7 @@ namespace AnointedAutomation.Scheduling.Tests
             Assert.Equal(RecurrenceCalculator.Take(monthly, after, 1)[0], RecurrenceCalculator.Next(monthly, after));
         }
 
-        /// <summary>Proves the README quick-start example compiles and runs.</summary>
+        /// <summary>Proves the README quick-start example compiles as written and returns the documented instants.</summary>
         [Fact]
         public void ReadmeExample_Compiles_AndRuns()
         {
@@ -127,13 +128,13 @@ namespace AnointedAutomation.Scheduling.Tests
                 frequency: RecurrenceFrequency.Monthly,
                 interval: 1);
 
-            List<DateTimeOffset> occurrences = new List<DateTimeOffset>(RecurrenceCalculator.Take(rule, DateTimeOffset.UtcNow, 3));
+            DateTimeOffset after = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            List<DateTimeOffset> occurrences = RecurrenceCalculator.Take(rule, after, 3).ToList();
 
             Assert.Equal(3, occurrences.Count);
-            foreach (DateTimeOffset occurrence in occurrences)
-            {
-                Assert.Equal(TimeSpan.Zero, occurrence.Offset);
-            }
+            Assert.Equal(new DateTimeOffset(2027, 1, 31, 15, 0, 0, TimeSpan.Zero), occurrences[0]);
+            Assert.Equal(new DateTimeOffset(2027, 2, 28, 15, 0, 0, TimeSpan.Zero), occurrences[1]);
+            Assert.Equal(new DateTimeOffset(2027, 3, 31, 14, 0, 0, TimeSpan.Zero), occurrences[2]);
         }
 
         /// <summary>Proves the arithmetic start index works: anchor 2000-01-01 daily, after 2027-06-01 finishes under 50ms.</summary>

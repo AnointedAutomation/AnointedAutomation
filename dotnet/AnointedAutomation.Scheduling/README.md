@@ -31,15 +31,18 @@ Namespace: `AnointedAutomation.Scheduling`.
 ```csharp
 using AnointedAutomation.Scheduling;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
-var rule = new RecurrenceRule(
+RecurrenceRule rule = new RecurrenceRule(
     anchorLocal: new DateTime(2027, 1, 31, 10, 0, 0, DateTimeKind.Unspecified),
     timeZone: ny,
     frequency: RecurrenceFrequency.Monthly,
     interval: 1);
 
-List<DateTimeOffset> occurrences = RecurrenceCalculator.Take(rule, DateTimeOffset.UtcNow, 3).ToList();
+DateTimeOffset after = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+List<DateTimeOffset> occurrences = RecurrenceCalculator.Take(rule, after, 3).ToList();
 // Returns the next 3 monthly occurrences clamped to month-end (Jan 31, Feb 28, Mar 31) as UTC DateTimeOffset.
 ```
 
