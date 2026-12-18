@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.SEO.WellKnown
 {
@@ -240,6 +241,7 @@ namespace AnointedAutomation.SEO.WellKnown
             }
             catch (JsonException exception)
             {
+                LogMessage.Warning("The api-catalog document is not valid JSON, so it is reported as a finding.", exception);
                 parse.message = exception.Message;
             }
 

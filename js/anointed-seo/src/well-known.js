@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
+import { logWarning } from "./log.js";
 
 /**
  * The fixed paths and content types of the discovery files this kit builds, matching
@@ -32,6 +33,7 @@ export const WellKnownPaths = Object.freeze({
 
 const LANGUAGE_TAG = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const RFC3339 = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,7}))?(Z|[+-]\d{2}:\d{2})$/;
 
 function isHttps(value) {
   return value.toLowerCase().startsWith("https://");
@@ -361,8 +363,69 @@ export class SecurityTxt {
   }
 }
 
+/**
+ * Days in one month of a year, so a strict RFC 3339 date such as 2027-02-30 is refused in both kits.
+ * @param {number} year The full year.
+ * @param {number} month The month, 1 to 12.
+ * @returns {number} The number of days in that month.
+ */
+function daysInMonth(year, month) {
+  if (month === 2) {
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    return leap ? 29 : 28;
+  }
+  return [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+}
+
+/**
+ * Reads an Expires value strictly as RFC 3339 with an offset or Z, so a value with no offset never parses against
+ * the host time zone. The accepted set matches the .NET kit's TryParseExact check.
+ * @param {string} value The Expires text.
+ * @returns {number} The epoch milliseconds, or NaN when the value is not strict RFC 3339 with an offset.
+ */
+function parseRfc3339(value) {
+  const match = RFC3339.exec(value);
+  if (match === null) {
+    return NaN;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const fraction = match[7] || "";
+  const zone = match[8];
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
+    return NaN;
+  }
+  if (hour > 23 || minute > 59 || second > 59) {
+    return NaN;
+  }
+  let offsetMinutes = 0;
+  if (zone !== "Z") {
+    const offsetHours = Number(zone.slice(1, 3));
+    const offsetMins = Number(zone.slice(4, 6));
+    if (offsetMins > 59) {
+      return NaN;
+    }
+    offsetMinutes = offsetHours * 60 + offsetMins;
+    if (offsetMinutes > 14 * 60) {
+      return NaN;
+    }
+    if (zone[0] === "-") {
+      offsetMinutes = -offsetMinutes;
+    }
+  }
+  const ms = Number((fraction + "000").slice(0, 3));
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(hour, minute, second, ms);
+  return date.getTime() - offsetMinutes * 60 * 1000;
+}
+
 function checkExpires(report, value, now, page) {
-  const time = Date.parse(value);
+  const time = parseRfc3339(value);
   if (Number.isNaN(time)) {
     report.add(new SeoFinding(
       "wellknown.security.expires-unparseable",
@@ -542,6 +605,7 @@ export class ApiCatalog {
     try {
       document = JSON.parse(json);
     } catch (error) {
+      logWarning("wellknown.ApiCatalog.validate", "The api-catalog document is not valid JSON, so it is reported as a finding.", error);
       report.add(new SeoFinding(
         "wellknown.api-catalog.invalid-json",
         SeoSeverity.Error,
@@ -605,13 +669,10 @@ function hrefArray(href) {
 function isSelfTarget(target) {
   let path;
   if (isHttps(target)) {
-    let parsed;
-    try {
-      parsed = new URL(target);
-    } catch {
+    if (!URL.canParse(target)) {
       throw new TypeError(`A target must be an absolute https URL or a site path starting with one slash: ${target}`);
     }
-    path = parsed.pathname;
+    path = new URL(target).pathname;
   } else {
     path = target;
   }

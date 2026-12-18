@@ -243,6 +243,21 @@ namespace AnointedAutomation.SEO.WellKnown
     /// </summary>
     public sealed class SecurityTxt
     {
+        /// <summary>
+        /// The strict RFC 3339 shape with an offset or <c>Z</c>: a date-time with no offset fails the match, so the
+        /// result never depends on the host time zone.
+        /// </summary>
+        private static readonly Regex Rfc3339 = new Regex(
+            "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,7})?(?:Z|[+-]\\d{2}:\\d{2})$",
+            RegexOptions.CultureInvariant);
+
+        /// <summary>The RFC 3339 forms <see cref="Rfc3339"/> allows, with whole seconds or up to seven fractional digits.</summary>
+        private static readonly string[] Rfc3339Formats = new string[]
+        {
+            "yyyy-MM-dd'T'HH:mm:ssK",
+            "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK"
+        };
+
         private readonly List<string> _contacts;
         private readonly List<string> _encryptions;
         private readonly List<string> _acknowledgments;
@@ -481,9 +496,10 @@ namespace AnointedAutomation.SEO.WellKnown
         /// <param name="now">The moment to judge it against.</param>
         private static void CheckExpires(SeoReport report, string value, DateTimeOffset now)
         {
-            DateTimeOffset expires;
-            bool parsed = DateTimeOffset.TryParse(
+            DateTimeOffset expires = default;
+            bool parsed = Rfc3339.IsMatch(value) && DateTimeOffset.TryParseExact(
                 value,
+                Rfc3339Formats,
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.RoundtripKind,
                 out expires);
