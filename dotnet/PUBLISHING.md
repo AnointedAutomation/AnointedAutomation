@@ -25,6 +25,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.AiUseGuard](https://www.nuget.org/packages/AnointedAutomation.AiUseGuard/) (prompt-side PII and sensitive-content redaction with an AI-use policy template; publish after Concepts)
 - [AnointedAutomation.Serialization](https://www.nuget.org/packages/AnointedAutomation.Serialization/)
 - [AnointedAutomation.Optimization](https://www.nuget.org/packages/AnointedAutomation.Optimization/) (publish after Serialization)
+- [AnointedAutomation.Scheduling](https://www.nuget.org/packages/AnointedAutomation.Scheduling/)
 - [AnointedAutomation.Shopify](https://www.nuget.org/packages/AnointedAutomation.Shopify/) (publish after Serialization)
 - [AnointedAutomation.Enums](https://www.nuget.org/packages/AnointedAutomation.Enums/)
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging/)
