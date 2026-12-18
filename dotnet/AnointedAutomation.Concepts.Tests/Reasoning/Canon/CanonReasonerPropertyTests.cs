@@ -18,37 +18,41 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
     /// </summary>
     public class CanonReasonerPropertyTests
     {
-        private static readonly IReadOnlyList<ConceptRef> Subjects = BuildSubjects();
+        private static readonly IReadOnlyList<Circumstance>[] Contexts =
+        {
+            new List<Circumstance>(),
+            new List<Circumstance> { new Circumstance("Duress") },
+        };
         private static readonly IReadOnlyList<ConceptRef> Objects = BuildObjects();
+        private static readonly CanonReasoner Reasoner = CanonKit.Reasoner();
+
         private static readonly RelationKind[] Relations =
         {
             RelationKind.Violates, RelationKind.Upholds, RelationKind.IsInstanceOf, RelationKind.InCategory,
             RelationKind.HasGravity, RelationKind.GroundedIn, RelationKind.Commands, RelationKind.Forbids,
         };
 
-        private static readonly IReadOnlyList<Circumstance>[] Contexts =
-        {
-            new List<Circumstance>(),
-            new List<Circumstance> { new Circumstance("Duress") },
-        };
+        private static readonly IReadOnlyList<ConceptRef> Subjects = BuildSubjects();
 
-        private static readonly CanonReasoner Reasoner = CanonKit.Reasoner();
-
-        private static int Pick(int seed, int count)
+        [Property(MaxTest = 300)]
+        public bool AddingAnUnrelatedFact_NeverFlipsAnEstablishedAnswer(int subject, int relation, int @object, int extraRelation, int extraObject, int tag)
         {
-            return (int)(((long)seed % count + count) % count);
+            var query = QueryFor(subject, relation, @object, false);
+            var before = Reasoner.Decide(query);
+            var unrelated = new ConceptRef("Unrelated", "u" + Pick(tag, 1000));
+            var extra = new CanonFact(
+                new Assertion(unrelated, Relations[Pick(extraRelation, Relations.Length)], Objects[Pick(extraObject, Objects.Count)]),
+                new[] { new ScriptureReference(BibleBook.Ecclesiastes, 1, 9, 0) });
+            var extended = new CanonReasoner(CanonFacts.Canon.With(new[] { extra }), CanonRules.Default, new CanonKit.FixedClock(CanonKit.Now));
+            var after = extended.Decide(query);
+            return !Established(before.Truth) || before.Truth == after.Truth;
         }
 
-        private static Query QueryFor(int subject, int relation, int @object, bool inContext)
+        [Property(MaxTest = 300)]
+        public bool EveryEstablishedAnswer_CitesScripture(int subject, int relation, int @object, bool inContext)
         {
-            return new Query(
-                new Assertion(Subjects[Pick(subject, Subjects.Count)], Relations[Pick(relation, Relations.Length)], Objects[Pick(@object, Objects.Count)]),
-                Contexts[inContext ? 1 : 0]);
-        }
-
-        private static bool Established(TruthValue truth)
-        {
-            return truth != TruthValue.Unknown;
+            var answer = Reasoner.Decide(QueryFor(subject, relation, @object, inContext));
+            return !Established(answer.Truth) || answer.Why.Scripture.Count > 0;
         }
 
         [Property(MaxTest = 300)]
@@ -98,25 +102,23 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
                 && !answer.Provenance.RuleOrPromptId.Equals(CanonReasoner.NoRuleId, StringComparison.Ordinal);
         }
 
-        [Property(MaxTest = 300)]
-        public bool AddingAnUnrelatedFact_NeverFlipsAnEstablishedAnswer(int subject, int relation, int @object, int extraRelation, int extraObject, int tag)
+        private static IReadOnlyList<ConceptRef> BuildObjects()
         {
-            var query = QueryFor(subject, relation, @object, false);
-            var before = Reasoner.Decide(query);
-            var unrelated = new ConceptRef("Unrelated", "u" + Pick(tag, 1000));
-            var extra = new CanonFact(
-                new Assertion(unrelated, Relations[Pick(extraRelation, Relations.Length)], Objects[Pick(extraObject, Objects.Count)]),
-                new[] { new ScriptureReference(BibleBook.Ecclesiastes, 1, 9, 0) });
-            var extended = new CanonReasoner(CanonFacts.Canon.With(new[] { extra }), CanonRules.Default, new CanonKit.FixedClock(CanonKit.Now));
-            var after = extended.Decide(query);
-            return !Established(before.Truth) || before.Truth == after.Truth;
-        }
+            var objects = new List<ConceptRef> { CanonKit.Love, CanonKit.Justice, CanonKit.Mercy, CanonKit.Faithfulness, CanonFacts.RevealedCharacter };
+            foreach (SinCategory category in Enum.GetValues(typeof(SinCategory)))
+            {
+                objects.Add(CanonFacts.Category(category));
+            }
 
-        [Property(MaxTest = 300)]
-        public bool EveryEstablishedAnswer_CitesScripture(int subject, int relation, int @object, bool inContext)
-        {
-            var answer = Reasoner.Decide(QueryFor(subject, relation, @object, inContext));
-            return !Established(answer.Truth) || answer.Why.Scripture.Count > 0;
+            foreach (AnointedAutomation.Enums.Sin sin in Enum.GetValues(typeof(AnointedAutomation.Enums.Sin)))
+            {
+                objects.Add(CanonFacts.CoarseSin(sin));
+            }
+
+            objects.Add(CanonKit.Murder);
+            objects.Add(CanonKit.Compassion);
+            objects.Add(new ConceptRef("Nowhere", "Nothing"));
+            return objects;
         }
 
         private static IReadOnlyList<ConceptRef> BuildSubjects()
@@ -136,23 +138,21 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
             return subjects;
         }
 
-        private static IReadOnlyList<ConceptRef> BuildObjects()
+        private static bool Established(TruthValue truth)
         {
-            var objects = new List<ConceptRef> { CanonKit.Love, CanonKit.Justice, CanonKit.Mercy, CanonKit.Faithfulness, CanonFacts.RevealedCharacter };
-            foreach (SinCategory category in Enum.GetValues(typeof(SinCategory)))
-            {
-                objects.Add(CanonFacts.Category(category));
-            }
+            return truth != TruthValue.Unknown;
+        }
 
-            foreach (AnointedAutomation.Enums.Sin sin in Enum.GetValues(typeof(AnointedAutomation.Enums.Sin)))
-            {
-                objects.Add(CanonFacts.CoarseSin(sin));
-            }
+        private static int Pick(int seed, int count)
+        {
+            return (int)(((long)seed % count + count) % count);
+        }
 
-            objects.Add(CanonKit.Murder);
-            objects.Add(CanonKit.Compassion);
-            objects.Add(new ConceptRef("Nowhere", "Nothing"));
-            return objects;
+        private static Query QueryFor(int subject, int relation, int @object, bool inContext)
+        {
+            return new Query(
+                new Assertion(Subjects[Pick(subject, Subjects.Count)], Relations[Pick(relation, Relations.Length)], Objects[Pick(@object, Objects.Count)]),
+                Contexts[inContext ? 1 : 0]);
         }
     }
 }
