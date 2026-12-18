@@ -76,15 +76,53 @@ namespace AnointedAutomation.SEO.WellKnown
                     nameof(target));
             }
 
-            if (string.Equals(target, WellKnownPaths.ChangePassword, StringComparison.Ordinal))
+            if (IsSelfTarget(target))
             {
                 throw new ArgumentException(
-                    "The well-known path cannot point at itself; point it at the real change-password page.",
+                    "The well-known path cannot point at itself, in any of its forms; point it at the real change-password page.",
                     nameof(target));
             }
 
             Location = target;
             this.statusCode = statusCode;
+        }
+
+        /// <summary>
+        /// Tells whether a target names this well-known URL itself. The W3C specification says the well-known URL must
+        /// not host the page, so the exact path, the same path with a trailing slash or a query, and an absolute https URL
+        /// whose path is that path are all refused.
+        /// </summary>
+        /// <param name="target">The target, already checked as an https URL or a site path.</param>
+        /// <returns>True when the target resolves to the well-known path.</returns>
+        /// <exception cref="ArgumentException">The target starts with https:// but is not an absolute URI.</exception>
+        private static bool IsSelfTarget(string target)
+        {
+            string path;
+            if (target.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                Uri? uri;
+                if (!Uri.TryCreate(target, UriKind.Absolute, out uri) || uri == null)
+                {
+                    throw new ArgumentException(
+                        "A target must be an absolute https URL or a site path starting with one slash: " + target,
+                        nameof(target));
+                }
+
+                path = uri.AbsolutePath;
+            }
+            else
+            {
+                path = target;
+            }
+
+            int cut = path.IndexOfAny(new char[] { '?', '#' });
+            if (cut >= 0)
+            {
+                path = path.Substring(0, cut);
+            }
+
+            path = path.TrimEnd('/');
+            return string.Equals(path, WellKnownPaths.ChangePassword, StringComparison.Ordinal);
         }
 
         /// <summary>The path this answer serves: always <see cref="WellKnownPaths.ChangePassword"/>.</summary>

@@ -10,8 +10,14 @@ namespace AnointedAutomation.SEO.WellKnown
     /// </summary>
     public static class WellKnownPaths
     {
+        /// <summary>
+        /// The directory every discovery file sits in, so each path is written in one place and a path cannot drift from
+        /// the others.
+        /// </summary>
+        private const string Prefix = "/.well-known/";
+
         /// <summary>The path of the security contact file (RFC 9116 section 3).</summary>
-        public const string SecurityTxt = "/.well-known/security.txt";
+        public const string SecurityTxt = Prefix + "security.txt";
 
         /// <summary>The media type to serve <see cref="SecurityTxt"/> with (RFC 9116 section 3).</summary>
         public const string SecurityTxtContentType = "text/plain; charset=utf-8";
@@ -19,10 +25,10 @@ namespace AnointedAutomation.SEO.WellKnown
         /// <summary>
         /// The path a client calls to change the password (W3C "A Well-Known URL for Changing Passwords", provisional).
         /// </summary>
-        public const string ChangePassword = "/.well-known/change-password";
+        public const string ChangePassword = Prefix + "change-password";
 
         /// <summary>The path of the API catalog (RFC 9727 section 3).</summary>
-        public const string ApiCatalog = "/.well-known/api-catalog";
+        public const string ApiCatalog = Prefix + "api-catalog";
 
         /// <summary>
         /// The media type to serve <see cref="ApiCatalog"/> with, including the profile parameter RFC 9727 section 3 asks

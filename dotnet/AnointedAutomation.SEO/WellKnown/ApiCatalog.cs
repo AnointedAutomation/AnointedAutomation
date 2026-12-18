@@ -176,22 +176,18 @@ namespace AnointedAutomation.SEO.WellKnown
             }
 
             SeoReport report = new SeoReport();
-            JsonDocument document;
-            try
-            {
-                document = JsonDocument.Parse(json);
-            }
-            catch (JsonException exception)
+            JsonParse parse = ParseJson(json);
+            if (parse.document == null)
             {
                 report.Add(new SeoFinding(
                     "wellknown.api-catalog.invalid-json",
                     SeoSeverity.Error,
-                    "The api-catalog is not valid JSON: " + exception.Message,
+                    "The api-catalog is not valid JSON: " + parse.message,
                     WellKnownPaths.ApiCatalog));
                 return report;
             }
 
-            using (document)
+            using (JsonDocument document = parse.document)
             {
                 JsonElement root = document.RootElement;
                 JsonElement linkset;
@@ -227,6 +223,27 @@ namespace AnointedAutomation.SEO.WellKnown
             }
 
             return report;
+        }
+
+        /// <summary>
+        /// Reads a document without throwing: a parser failure travels in the result, so the caller reports it as a
+        /// finding, as a reader of someone else's file must keep going.
+        /// </summary>
+        /// <param name="json">The document text.</param>
+        /// <returns>The outcome: the document, or the parser's message.</returns>
+        private static JsonParse ParseJson(string json)
+        {
+            JsonParse parse = new JsonParse();
+            try
+            {
+                parse.document = JsonDocument.Parse(json);
+            }
+            catch (JsonException exception)
+            {
+                parse.message = exception.Message;
+            }
+
+            return parse;
         }
 
         /// <summary>Makes one <c>{"href": value}</c> member for the JSON document.</summary>
@@ -310,6 +327,19 @@ namespace AnointedAutomation.SEO.WellKnown
                 "An api-catalog " + member + " href must be https, but it is '" + value + "'.",
                 WellKnownPaths.ApiCatalog);
         }
+    }
+
+    /// <summary>
+    /// The outcome of reading a document: the document, or the reason it could not be read, so the caller reports a
+    /// finding instead of throwing.
+    /// </summary>
+    internal sealed class JsonParse
+    {
+        /// <summary>The document, or null when the text is not JSON.</summary>
+        internal JsonDocument? document;
+
+        /// <summary>The parser's message when the text is not JSON, or null.</summary>
+        internal string? message;
     }
 
     /// <summary>
