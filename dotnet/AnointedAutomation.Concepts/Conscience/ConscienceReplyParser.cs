@@ -325,6 +325,7 @@ namespace AnointedAutomation.Concepts.Conscience
             }
             catch (KeyNotFoundException exception)
             {
+                LogMessage.Error($"Conscience reply rejected: '{name}' is not a charter facet. Reply: {reply}", exception);
                 throw new InterpretationRejected("'" + name + "' is not a charter facet.", reply, exception);
             }
 
