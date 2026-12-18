@@ -178,6 +178,9 @@ jobs:
       - name: Run Analyzers Tests
         run: dotnet test AnointedAutomation.Analyzers.Tests/AnointedAutomation.Analyzers.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run Analyzers Cli Tests
+        run: dotnet test AnointedAutomation.Analyzers.Cli.Tests/AnointedAutomation.Analyzers.Cli.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
       - name: Publish Test Results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
