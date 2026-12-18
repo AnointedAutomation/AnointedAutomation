@@ -20,6 +20,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <summary>The server error code of "namespace already exists".</summary>
         internal const int NamespaceExistsCode = 48;
 
+        /// <summary>The server error code of "namespace not found".</summary>
+        internal const int NamespaceNotFoundCode = 26;
+
         internal static async Task<bool> CollectionExistsAsync(IMongoDatabase database, string collectionName, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(database);
@@ -61,7 +64,17 @@ namespace AnointedAutomation.Repository.Mongo
         {
             ArgumentNullException.ThrowIfNull(collection);
             ArgumentException.ThrowIfNullOrWhiteSpace(indexName);
-            if (!await IndexExistsAsync(collection, indexName, cancellationToken).ConfigureAwait(false))
+            bool present;
+            try
+            {
+                present = await IndexExistsAsync(collection, indexName, cancellationToken).ConfigureAwait(false);
+            }
+            catch (MongoCommandException ex) when (ex.Code == NamespaceNotFoundCode)
+            {
+                LogMessage.Warning($"DropIndexIfExistsAsync: index {indexName} on {collection.CollectionNamespace} was not present because the collection does not exist ({ex.CodeName})", ex);
+                return false;
+            }
+            if (!present)
             {
                 LogMessage.Warning($"DropIndexIfExistsAsync: index {indexName} on {collection.CollectionNamespace} was not present");
                 return false;

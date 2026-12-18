@@ -206,6 +206,18 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
+        public async Task DropIndexIfExistsAsync_MissingCollection_ReturnsFalse(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+
+            bool dropped = await helper.DropIndexIfExistsAsync(NewCollection(), "never_created", CancellationToken.None);
+
+            Assert.False(dropped);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
         public async Task DropIndexIfExistsAsync_Present_DropsAndReturnsTrue(bool useDefaultBodies)
         {
             IMongoHelper helper = Pick(useDefaultBodies);
