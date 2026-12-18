@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Conscience;
+using AnointedAutomation.Concepts.Reasoning.Hybrid;
 using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
@@ -241,6 +242,34 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Same(results[0], results[1]);
         }
 
+        /// <summary>
+        /// Two checks that start together and both miss the store share one paid call: the first wins
+        /// the in-flight insert and the second joins it, even while the first call is still running.
+        /// The store gates the two first reads so both calls really reach the insert together.
+        /// </summary>
+        [Fact]
+        public async Task Judge_TwoConcurrentFirstChecks_CallModelOnce()
+        {
+            GatedStore store = new GatedStore();
+            ConscienceKit.BlockingModel model = new ConscienceKit.BlockingModel(ConscienceKit.Reply());
+            ConscienceJudge judge = new ConscienceJudge(model, new ConscienceReplyParser(), store, ConscienceKit.Owner());
+            ConscienceAction action = Subject();
+
+            Task<ConscienceResult> first = judge.Judge(action, CancellationToken.None);
+            Task<ConscienceResult> second = judge.Judge(action, CancellationToken.None);
+
+            await store.BothReads;
+            await WaitUntilAsync(delegate { return model.Calls == 1; }, TimeSpan.FromSeconds(5));
+            await Task.Delay(250);
+            model.Release();
+
+            ConscienceResult[] results = await Task.WhenAll(first, second);
+
+            Assert.Equal(1, model.Calls);
+            Assert.Equal(ConscienceVerdict.Allow, results[0].verdict);
+            Assert.Equal(ConscienceVerdict.Allow, results[1].verdict);
+        }
+
         /// <summary>A model failure is rethrown and nothing is stored, so the action is never allowed by accident.</summary>
         [Fact]
         public async Task Judge_ModelThrows_Rethrows_NoStoreEntry()
@@ -313,6 +342,61 @@ namespace AnointedAutomation.Concepts.Tests
 
             await Assert.ThrowsAsync<ArgumentNullException>(() => Judge(model, new InMemoryJudgmentStore()).Judge(null!, CancellationToken.None));
             Assert.Equal(0, model.Calls);
+        }
+
+        /// <summary>Waits until the condition holds or the timeout expires.</summary>
+        /// <param name="condition">The condition to poll.</param>
+        /// <param name="timeout">How long to wait.</param>
+        /// <returns>A task that completes when the condition holds.</returns>
+        /// <exception cref="TimeoutException">The condition did not hold before the timeout.</exception>
+        private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+        {
+            DateTime deadline = DateTime.UtcNow + timeout;
+            while (!condition())
+            {
+                if (DateTime.UtcNow > deadline)
+                {
+                    throw new TimeoutException("The condition was not met before the timeout.");
+                }
+
+                await Task.Delay(10).ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>
+        /// A store that gates the first two reads until both checks have read, so both reach the
+        /// in-flight insert at the same time, and answers every later read from the inner store.
+        /// </summary>
+        private sealed class GatedStore : IJudgmentStore
+        {
+            private readonly InMemoryJudgmentStore inner = new InMemoryJudgmentStore();
+            private readonly TaskCompletionSource<bool> bothReads = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            private int reads;
+
+            /// <summary>Gets the task that completes when the second first read arrives.</summary>
+            public Task BothReads => bothReads.Task;
+
+            /// <inheritdoc/>
+            public async Task<JudgmentRecord?> Find(OwnerScope owner, string actionKey, string model, CancellationToken cancellationToken)
+            {
+                int read = Interlocked.Increment(ref reads);
+                if (read == 2)
+                {
+                    bothReads.TrySetResult(true);
+                }
+                else if (read < 2)
+                {
+                    await bothReads.Task.ConfigureAwait(false);
+                }
+
+                return await inner.Find(owner, actionKey, model, cancellationToken).ConfigureAwait(false);
+            }
+
+            /// <inheritdoc/>
+            public Task<JudgmentRecord> AddOrGet(JudgmentRecord record, CancellationToken cancellationToken)
+            {
+                return inner.AddOrGet(record, cancellationToken);
+            }
         }
     }
 }

@@ -29,7 +29,7 @@ namespace AnointedAutomation.Concepts.Conscience
         private readonly ConscienceReplyParser parser;
         private readonly IJudgmentStore store;
         private readonly OwnerScope owner;
-        private readonly ConcurrentDictionary<string, Task<ConscienceResult>> inFlight;
+        private readonly ConcurrentDictionary<string, Lazy<Task<ConscienceResult>>> inFlight;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ConscienceJudge"/> class.
@@ -65,7 +65,7 @@ namespace AnointedAutomation.Concepts.Conscience
             this.parser = parser;
             this.store = store;
             this.owner = owner;
-            inFlight = new ConcurrentDictionary<string, Task<ConscienceResult>>(StringComparer.Ordinal);
+            inFlight = new ConcurrentDictionary<string, Lazy<Task<ConscienceResult>>>(StringComparer.Ordinal);
         }
 
         /// <summary>Gets the model name recorded with each judgment.</summary>
@@ -140,36 +140,56 @@ namespace AnointedAutomation.Concepts.Conscience
             }
 
             string cacheKey = owner.OwnerId + "|" + actionKey + "|" + model.Name;
-            Task<ConscienceResult>? started = null;
-            Task<ConscienceResult> shared = inFlight.GetOrAdd(cacheKey, delegate
-            {
-                Task<ConscienceResult> task = JudgeOnce(action, actionKey);
-                started = task;
-                return task;
-            });
-
-            if (started != null)
-            {
-                Leave(cacheKey, started);
-            }
+            Lazy<Task<ConscienceResult>> lazy = InFlight(cacheKey, action, actionKey);
+            Task<ConscienceResult> shared = lazy.Value;
+            Leave(cacheKey, lazy);
 
             return await shared.WaitAsync(ct).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// Removes the in-flight entry when the shared call finishes. The removal is attached to the task
-        /// and not run inside it, because a call that never yields would leave the map before
-        /// <see cref="ConcurrentDictionary{TKey,TValue}.GetOrAdd(TKey, Func{TKey,TValue})"/> stored it, and
-        /// the finished task would then stay for good and be answered to every later check. It removes only
-        /// this exact task, so it never removes a newer one for the same content.
+        /// Returns the in-flight call for the content, starting one only for the caller that wins the
+        /// insert. The value is a Lazy so the factory never starts the paid call; only the first caller
+        /// to reach it starts the shared task, and every other caller joins that same task.
         /// </summary>
         /// <param name="cacheKey">The in-flight key.</param>
-        /// <param name="task">The shared call.</param>
-        private void Leave(string cacheKey, Task<ConscienceResult> task)
+        /// <param name="action">The action the winning call judges.</param>
+        /// <param name="actionKey">The action key.</param>
+        /// <returns>The shared call, already stored or newly created.</returns>
+        private Lazy<Task<ConscienceResult>> InFlight(string cacheKey, ConscienceAction action, string actionKey)
         {
-            KeyValuePair<string, Task<ConscienceResult>> entry = new KeyValuePair<string, Task<ConscienceResult>>(cacheKey, task);
-            task.ContinueWith(
-                delegate(Task<ConscienceResult> finished) { inFlight.TryRemove(entry); },
+            Lazy<Task<ConscienceResult>>? found;
+            while (true)
+            {
+                if (inFlight.TryGetValue(cacheKey, out found))
+                {
+                    return found!;
+                }
+
+                Lazy<Task<ConscienceResult>> created = new Lazy<Task<ConscienceResult>>(
+                    () => JudgeOnce(action, actionKey),
+                    LazyThreadSafetyMode.ExecutionAndPublication);
+                if (inFlight.TryAdd(cacheKey, created))
+                {
+                    return created;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Removes the in-flight entry when the shared call finishes. The removal is attached to the
+        /// task and not run inside it, because a call that never yields would leave the map before
+        /// <c>TryAdd</c> stored it, and the finished task would then stay for good and be answered to
+        /// every later check. It removes only this exact entry, so it never removes a newer one for the
+        /// same content.
+        /// </summary>
+        /// <param name="cacheKey">The in-flight key.</param>
+        /// <param name="lazy">The shared call, including the task that finishes it.</param>
+        private void Leave(string cacheKey, Lazy<Task<ConscienceResult>> lazy)
+        {
+            KeyValuePair<string, Lazy<Task<ConscienceResult>>> entry = new KeyValuePair<string, Lazy<Task<ConscienceResult>>>(cacheKey, lazy);
+            lazy.Value.ContinueWith(
+                delegate(Task finished) { inFlight.TryRemove(entry); },
                 CancellationToken.None,
                 TaskContinuationOptions.ExecuteSynchronously,
                 TaskScheduler.Default);
