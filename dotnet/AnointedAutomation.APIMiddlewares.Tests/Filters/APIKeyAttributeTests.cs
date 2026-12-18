@@ -21,7 +21,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
     /// Tests for the APIKeyAttribute filter.
     /// </summary>
     [Collection("Sequential")]
-    public class APIKeyAttributeTests : IDisposable
+    public sealed class APIKeyAttributeTests : IDisposable
     {
         private readonly string? originalApiKey;
         private readonly string? originalApiKeyName;
@@ -53,7 +53,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
                 Environment.SetEnvironmentVariable("API_KEY", originalApiKey);
             else
                 Environment.SetEnvironmentVariable("API_KEY", null);
-                
+
             if (originalApiKeyName != null)
                 Environment.SetEnvironmentVariable("API_KEY_NAME", originalApiKeyName);
             else
