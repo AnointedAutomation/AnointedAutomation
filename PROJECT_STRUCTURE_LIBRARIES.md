@@ -820,14 +820,21 @@ Define states, triggers, guarded transitions and terminal states once, then ask 
 - Tests: `AnointedAutomation.StateMachines.Tests`.
 - README.md: usage and reference.
 
-### 45. AnointedAutomation.Pipelines v1.0.0 (`dotnet/AnointedAutomation.Pipelines/`)
+### 45. AnointedAutomation.Scheduling v1.0.0 (`dotnet/AnointedAutomation.Scheduling/`)
+Recurrence schedule calculations for .NET with no dependencies: daily, weekly and monthly occurrences in a caller-supplied IANA time zone, with documented rules for DST gaps, DST overlaps and month-end days.
+
+- Key types: `RecurrenceFrequency`, `RecurrenceRule`, `RecurrenceCalculator`, `LocalTimeResolver`
+- Tests: `AnointedAutomation.Scheduling.Tests`.
+- README.md: usage and reference.
+
+### 46. AnointedAutomation.Pipelines v1.0.0 (`dotnet/AnointedAutomation.Pipelines/`)
 Compose ordered processing stages with cancellation: typed sync and async stages, per-run context and one result (succeeded, stopped, failed, canceled) naming the responsible stage.
 
 - Key types: `Pipeline`, `PipelineBuilder<TIn, TCurrent>`, `Pipeline<TIn, TOut>`, `StageResult<T>`, `StageContext`, `PipelineResult<TOut>`, `PipelineOutcome`
 - Tests: `AnointedAutomation.Pipelines.Tests`.
 - README.md: usage and reference.
 
-### 46. AnointedAutomation.Notifications v1.0.0 (`dotnet/AnointedAutomation.Notifications/`)
+### 47. AnointedAutomation.Notifications v1.0.0 (`dotnet/AnointedAutomation.Notifications/`)
 Channel-independent notification messages, validation findings, per-channel formatting with caller-supplied formatters, and deterministic delivery-channel resolution from recipient preferences, exclusions and an ordered fallback list.
 
 - Key types: `NotificationMessage`, `NotificationValidator`, `NotificationFinding`, `INotificationFormatter`, `PlaceholderFormatter`, `FormatResult`, `RecipientPreferences`, `RouteResolver`, `RouteResolution`, `RouteOutcome`
