@@ -30,6 +30,10 @@ namespace AnointedAutomation.A11yAudit.Cli
         /// <summary>The exit code of a pass, and of help, version and the rule list.</summary>
         internal const int ExitPass = 0;
 
+        /// <summary>The prefix of every message the tool writes to the error writer.</summary>
+        private const string ToolPrefix = "anointed-a11y-audit: ";
+
+
         /// <summary>Runs the tool.</summary>
         /// <param name="args">The command-line arguments.</param>
         /// <returns>0 for a pass, 1 for a gate failure, 2 for bad arguments.</returns>
@@ -79,7 +83,7 @@ namespace AnointedAutomation.A11yAudit.Cli
             catch (CliArgumentException exception)
             {
                 LogMessage.Error("anointed-a11y-audit refused the arguments: " + exception.Message, exception);
-                error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                error.WriteLine(ToolPrefix + exception.Message);
                 error.WriteLine("Run 'anointed-a11y-audit --help' for the options.");
                 return ExitInvalidArguments;
             }
@@ -107,19 +111,19 @@ namespace AnointedAutomation.A11yAudit.Cli
             catch (FileNotFoundException exception)
             {
                 LogMessage.Error("anointed-a11y-audit could not read an input file.", exception);
-                error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                error.WriteLine(ToolPrefix + exception.Message);
                 return ExitInvalidArguments;
             }
             catch (DirectoryNotFoundException exception)
             {
                 LogMessage.Error("anointed-a11y-audit could not read an input file.", exception);
-                error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                error.WriteLine(ToolPrefix + exception.Message);
                 return ExitInvalidArguments;
             }
             catch (ArgumentException exception)
             {
                 LogMessage.Error("anointed-a11y-audit could not run the audit.", exception);
-                error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                error.WriteLine(ToolPrefix + exception.Message);
                 return ExitInvalidArguments;
             }
         }
@@ -134,91 +138,53 @@ namespace AnointedAutomation.A11yAudit.Cli
         {
             // The count sits on the transport, so it sees every request the fetcher sends, redirect hops included.
             HostRequestLog requests = new HostRequestLog();
-            CrawlHttpHandler transport = GuardedFetcher.DefaultHandler(options.userAgent);
-            if (handler != null)
-            {
-                transport = handler;
-            }
-
+            CrawlHttpHandler transport = handler != null ? handler : GuardedFetcher.DefaultHandler(options.userAgent);
             GuardedFetcher fetcher = new GuardedFetcher(
                 requests.Wrap(transport), GuardedFetcher.DefaultTimeout, GuardedFetcher.DefaultMaxBytes, options.userAgent);
 
             List<AxePageResults> imports = new List<AxePageResults>();
-            for (int i = 0; i < options.AxePaths.Count; i++)
+            int importExit = ReadAxeImports(options, error, imports);
+            if (importExit != ExitPass)
             {
-                string path = options.AxePaths[i];
-                try
-                {
-                    IReadOnlyList<AxePageResults> pages = AxeResultsImporter.Parse(File.ReadAllText(path), path);
-                    imports.AddRange(pages);
-                }
-                catch (AxeImportException exception)
-                {
-                    LogMessage.Warning("A11yCli: axe results file " + path + " rejected", exception);
-                    error.WriteLine("anointed-a11y-audit: " + exception.Message);
-                    return ExitInvalidArguments;
-                }
+                return importExit;
             }
 
-            A11yBaseline? baseline = null;
-            if (options.baselinePath != null)
-            {
-                baseline = A11yBaseline.Parse(File.ReadAllText(options.baselinePath));
-            }
-
-            CrawlOptions crawl = new CrawlOptions(
-                options.maxPages,
-                options.respectRobots,
-                options.useSitemap,
-                options.PageUrls,
-                options.delayMs);
-            A11ySiteResult site = A11ySiteAuditor
-                .RunAsync(options.siteUrl!, crawl, fetcher, null, CancellationToken.None)
-                .GetAwaiter()
-                .GetResult();
-            if (imports.Count > 0)
-            {
-                site = AxeResultsImporter.Merge(site, imports.AsReadOnly());
-            }
-
+            A11yBaseline? baseline = ReadBaseline(options);
+            A11ySiteResult site = RunAudit(options, fetcher, imports);
             WriteReports(site, options, output);
-
-            if (options.writeBaselinePath != null)
-            {
-                List<A11yFinding> failed = new List<A11yFinding>();
-                IReadOnlyList<A11yFinding> all = A11yFindings.All(site);
-                for (int i = 0; i < all.Count; i++)
-                {
-                    if (all[i].status == A11yStatus.Failed)
-                    {
-                        failed.Add(all[i]);
-                    }
-                }
-
-                File.WriteAllText(options.writeBaselinePath, A11yBaseline.FromFindings(failed).ToJson());
-            }
-
+            WriteBaselineIfRequested(options, site);
             requests.Write(error, site, options.delayMs);
 
             A11yGateResult gate = A11yGate.Evaluate(site, options.failUnder, baseline);
-            int counted = gate.newFailed;
-            string countedLabel = "new problem";
-            if (options.failOn == FailOn.Any)
-            {
-                counted = gate.failed;
-                countedLabel = "problem";
-            }
-            else if (options.failOn == FailOn.Never)
-            {
-                counted = 0;
-                countedLabel = "problem";
-            }
+            int counted = CountGate(options.failOn, gate, out string countedLabel);
 
             // A site the audit could not reach is not a clean site, whatever --fail-on and --fail-under say.
             bool passed = counted <= options.failUnder && !gate.readNothing;
             error.WriteLine(Summary(gate, site, options.failOn, counted, countedLabel, passed));
 
             return passed ? ExitPass : ExitGateFailed;
+        }
+
+        /// <summary>Counts the problems the gate mode asks for.</summary>
+        /// <param name="failOn">What the gate counts.</param>
+        /// <param name="gate">The gate decision.</param>
+        /// <param name="countedLabel">What one counted problem is called.</param>
+        /// <returns>The count.</returns>
+        private static int CountGate(FailOn failOn, A11yGateResult gate, out string countedLabel)
+        {
+            if (failOn == FailOn.Any)
+            {
+                countedLabel = "problem";
+                return gate.failed;
+            }
+            if (failOn == FailOn.Never)
+            {
+                countedLabel = "problem";
+                return 0;
+            }
+
+            countedLabel = "new problem";
+            return gate.newFailed;
         }
 
         /// <summary>Names the gate mode in the summary.</summary>
@@ -235,6 +201,45 @@ namespace AnointedAutomation.A11yAudit.Cli
                 default:
                     return "new";
             }
+        }
+
+        /// <summary>Reads the axe results files the call names.</summary>
+        /// <param name="options">The parsed arguments.</param>
+        /// <param name="error">Where a rejected file message goes.</param>
+        /// <param name="imports">Where the parsed results go.</param>
+        /// <returns>0 when every file was read, or 2 when one was rejected.</returns>
+        private static int ReadAxeImports(CliOptions options, TextWriter error, List<AxePageResults> imports)
+        {
+            for (int i = 0; i < options.AxePaths.Count; i++)
+            {
+                string path = options.AxePaths[i];
+                try
+                {
+                    IReadOnlyList<AxePageResults> pages = AxeResultsImporter.Parse(File.ReadAllText(path), path);
+                    imports.AddRange(pages);
+                }
+                catch (AxeImportException exception)
+                {
+                    LogMessage.Warning("A11yCli: axe results file " + path + " rejected", exception);
+                    error.WriteLine(ToolPrefix + exception.Message);
+                    return ExitInvalidArguments;
+                }
+            }
+
+            return ExitPass;
+        }
+
+        /// <summary>Reads the baseline file the call names, or null when it names none.</summary>
+        /// <param name="options">The parsed arguments.</param>
+        /// <returns>The baseline, or null.</returns>
+        private static A11yBaseline? ReadBaseline(CliOptions options)
+        {
+            if (options.baselinePath == null)
+            {
+                return null;
+            }
+
+            return A11yBaseline.Parse(File.ReadAllText(options.baselinePath));
         }
 
         /// <summary>Names the report file of one format, so an output directory holds one file per format.</summary>
@@ -255,6 +260,31 @@ namespace AnointedAutomation.A11yAudit.Cli
                 default:
                     return "a11y-report.txt";
             }
+        }
+
+        /// <summary>Runs the crawl and merges any imported axe results.</summary>
+        /// <param name="options">The parsed arguments.</param>
+        /// <param name="fetcher">The guarded fetcher.</param>
+        /// <param name="imports">The parsed axe results.</param>
+        /// <returns>The site result.</returns>
+        private static A11ySiteResult RunAudit(CliOptions options, GuardedFetcher fetcher, List<AxePageResults> imports)
+        {
+            CrawlOptions crawl = new CrawlOptions(
+                options.maxPages,
+                options.respectRobots,
+                options.useSitemap,
+                options.PageUrls,
+                options.delayMs);
+            A11ySiteResult site = A11ySiteAuditor
+                .RunAsync(options.siteUrl!, crawl, fetcher, null, CancellationToken.None)
+                .GetAwaiter()
+                .GetResult();
+            if (imports.Count > 0)
+            {
+                site = AxeResultsImporter.Merge(site, imports.AsReadOnly());
+            }
+
+            return site;
         }
 
         /// <summary>Writes the one line a pipeline reads: the pages read, the counts, the mode and the verdict.</summary>
@@ -302,6 +332,29 @@ namespace AnointedAutomation.A11yAudit.Cli
             }
 
             return version.Major + "." + version.Minor + "." + version.Build;
+        }
+
+        /// <summary>Writes a baseline file when the call asks for one.</summary>
+        /// <param name="options">The parsed arguments.</param>
+        /// <param name="site">The run to record.</param>
+        private static void WriteBaselineIfRequested(CliOptions options, A11ySiteResult site)
+        {
+            if (options.writeBaselinePath == null)
+            {
+                return;
+            }
+
+            List<A11yFinding> failed = new List<A11yFinding>();
+            IReadOnlyList<A11yFinding> all = A11yFindings.All(site);
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].status == A11yStatus.Failed)
+                {
+                    failed.Add(all[i]);
+                }
+            }
+
+            File.WriteAllText(options.writeBaselinePath, A11yBaseline.FromFindings(failed).ToJson());
         }
 
         /// <summary>Writes the report in the format the call asked for.</summary>
