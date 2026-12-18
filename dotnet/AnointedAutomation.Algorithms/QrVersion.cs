@@ -12,7 +12,6 @@ namespace AnointedAutomation.Algorithms.QrCode
     /// </summary>
     internal sealed class QrEcBlocks
     {
-
         public QrEcBlocks(int ecPerBlock, int g1Blocks, int g1Data, int g2Blocks, int g2Data)
         {
             EcCodewordsPerBlock = ecPerBlock;
@@ -21,6 +20,7 @@ namespace AnointedAutomation.Algorithms.QrCode
             Group2Blocks = g2Blocks;
             Group2DataCodewords = g2Data;
         }
+
         public int EcCodewordsPerBlock { get; }
         public int Group1Blocks { get; }
         public int Group1DataCodewords { get; }
