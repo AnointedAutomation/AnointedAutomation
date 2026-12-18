@@ -385,7 +385,7 @@ namespace AnointedAutomation.A11yAudit
             for (int i = 0; i < text.Length; i++)
             {
                 char c = text[i];
-                if (c == '\\' || c == '*' || c == '_' || c == '[' || c == ']' || c == '<' || c == '>' || c == '|')
+                if (IsMarkdownSpecial(c))
                 {
                     escaped.Append('\\');
                 }
@@ -393,6 +393,14 @@ namespace AnointedAutomation.A11yAudit
             }
 
             return escaped.ToString();
+        }
+
+        /// <summary>Tells whether a character is a Markdown special character that must be escaped.</summary>
+        /// <param name="c">The character to test.</param>
+        /// <returns>True when the character must be escaped in Markdown output.</returns>
+        private static bool IsMarkdownSpecial(char c)
+        {
+            return c == '\\' || c == '*' || c == '_' || c == '[' || c == ']' || c == '<' || c == '>' || c == '|';
         }
 
         /// <summary>Appends one line and its newline, so the output is the same on every operating system.</summary>
