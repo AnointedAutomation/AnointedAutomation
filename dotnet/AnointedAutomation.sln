@@ -207,15 +207,13 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Pipeline
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Pipelines.Tests", "AnointedAutomation.Pipelines.Tests\AnointedAutomation.Pipelines.Tests.csproj", "{76258548-42AD-4A84-A6B0-9077FF3ED2CC}"
 EndProject
-<<<<<<< HEAD
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Scheduling", "AnointedAutomation.Scheduling\AnointedAutomation.Scheduling.csproj", "{82D7B2A2-0E5F-4034-B2AA-142599944109}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Scheduling.Tests", "AnointedAutomation.Scheduling.Tests\AnointedAutomation.Scheduling.Tests.csproj", "{D5837769-ABDF-409B-9164-EB7E6E681681}"
-=======
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Conscience.Cli", "AnointedAutomation.Conscience.Cli\AnointedAutomation.Conscience.Cli.csproj", "{624A75E4-67C3-4087-A803-4A1D9FC6B060}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Conscience.Cli.Tests", "AnointedAutomation.Conscience.Cli.Tests\AnointedAutomation.Conscience.Cli.Tests.csproj", "{AA576238-200E-4868-92A3-81F862760E1F}"
->>>>>>> a204ede9 (Add Conscience library, CLI, MCP, HTTP and agent adapters)
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -1415,7 +1413,6 @@ Global
 		{76258548-42AD-4A84-A6B0-9077FF3ED2CC}.Release|x64.Build.0 = Release|Any CPU
 		{76258548-42AD-4A84-A6B0-9077FF3ED2CC}.Release|x86.ActiveCfg = Release|Any CPU
 		{76258548-42AD-4A84-A6B0-9077FF3ED2CC}.Release|x86.Build.0 = Release|Any CPU
-<<<<<<< HEAD
 		{82D7B2A2-0E5F-4034-B2AA-142599944109}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{82D7B2A2-0E5F-4034-B2AA-142599944109}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{82D7B2A2-0E5F-4034-B2AA-142599944109}.Debug|x64.ActiveCfg = Debug|Any CPU
@@ -1440,7 +1437,6 @@ Global
 		{D5837769-ABDF-409B-9164-EB7E6E681681}.Release|x64.Build.0 = Release|Any CPU
 		{D5837769-ABDF-409B-9164-EB7E6E681681}.Release|x86.ActiveCfg = Release|Any CPU
 		{D5837769-ABDF-409B-9164-EB7E6E681681}.Release|x86.Build.0 = Release|Any CPU
-=======
 		{624A75E4-67C3-4087-A803-4A1D9FC6B060}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{624A75E4-67C3-4087-A803-4A1D9FC6B060}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{624A75E4-67C3-4087-A803-4A1D9FC6B060}.Debug|x64.ActiveCfg = Debug|Any CPU
@@ -1465,7 +1461,6 @@ Global
 		{AA576238-200E-4868-92A3-81F862760E1F}.Release|x64.Build.0 = Release|Any CPU
 		{AA576238-200E-4868-92A3-81F862760E1F}.Release|x86.ActiveCfg = Release|Any CPU
 		{AA576238-200E-4868-92A3-81F862760E1F}.Release|x86.Build.0 = Release|Any CPU
->>>>>>> a204ede9 (Add Conscience library, CLI, MCP, HTTP and agent adapters)
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

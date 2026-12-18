@@ -18,42 +18,6 @@ namespace AnointedAutomation.Conscience.Cli.Tests
     /// </summary>
     public sealed class HttpEndpointTests
     {
-        private static async Task<WebApplication> StartAsync(Conscience conscience)
-        {
-            WebApplicationBuilder builder = WebApplication.CreateBuilder();
-            builder.WebHost.UseTestServer();
-            WebApplication app = builder.Build();
-            HttpEndpoint.Map(app, conscience);
-            await app.StartAsync();
-            return app;
-        }
-
-        private static Conscience NewConscience(TestEnvironment environment, FakeStructuredModel model)
-        {
-            return new Conscience(environment.Config(), model, new JsonLinesJudgmentStore(environment.StorePath));
-        }
-
-        private static StringContent JsonBody(string json)
-        {
-            return new StringContent(json, Encoding.UTF8, "application/json");
-        }
-
-        /// <summary>Proves the block case for the HTTP interface: a Deceives action returns 200 with Block JSON.</summary>
-        [Fact]
-        public async Task Post_Block_Returns200WithBlock()
-        {
-            using TestEnvironment environment = new TestEnvironment();
-            await using WebApplication app = await StartAsync(NewConscience(environment, new FakeStructuredModel(TestData.AllowReply)));
-            using HttpClient client = app.GetTestClient();
-            using StringContent content = JsonBody(TestData.BlockAction);
-
-            HttpResponseMessage response = await client.PostAsync(HttpEndpoint.Route, content);
-            string body = await response.Content.ReadAsStringAsync();
-
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Contains("\"verdict\":\"Block\"", body, System.StringComparison.Ordinal);
-        }
-
         /// <summary>Proves the allow case for the HTTP interface: a benign action returns 200 with Allow JSON.</summary>
         [Fact]
         public async Task Post_Allow_Returns200WithAllow()
@@ -85,5 +49,41 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             Assert.Contains("\"error\"", body, System.StringComparison.Ordinal);
         }
+        /// <summary>Proves the block case for the HTTP interface: a Deceives action returns 200 with Block JSON.</summary>
+        [Fact]
+        public async Task Post_Block_Returns200WithBlock()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            await using WebApplication app = await StartAsync(NewConscience(environment, new FakeStructuredModel(TestData.AllowReply)));
+            using HttpClient client = app.GetTestClient();
+            using StringContent content = JsonBody(TestData.BlockAction);
+
+            HttpResponseMessage response = await client.PostAsync(HttpEndpoint.Route, content);
+            string body = await response.Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Contains("\"verdict\":\"Block\"", body, System.StringComparison.Ordinal);
+        }
+
+        private static StringContent JsonBody(string json)
+        {
+            return new StringContent(json, Encoding.UTF8, "application/json");
+        }
+
+        private static Conscience NewConscience(TestEnvironment environment, FakeStructuredModel model)
+        {
+            return new Conscience(environment.Config(), model, new JsonLinesJudgmentStore(environment.StorePath));
+        }
+
+        private static async Task<WebApplication> StartAsync(Conscience conscience)
+        {
+            WebApplicationBuilder builder = WebApplication.CreateBuilder();
+            builder.WebHost.UseTestServer();
+            WebApplication app = builder.Build();
+            HttpEndpoint.Map(app, conscience);
+            await app.StartAsync();
+            return app;
+        }
+
     }
 }

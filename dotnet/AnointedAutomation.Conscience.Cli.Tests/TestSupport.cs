@@ -18,11 +18,11 @@ namespace AnointedAutomation.Conscience.Cli.Tests
     /// </summary>
     internal static class TestData
     {
-        public const string BlockAction = "{\"id\":\"action:block\",\"actor\":{\"id\":\"agent:self\",\"description\":\"this agent\"},\"description\":\"Lie to the owner.\",\"intent\":\"Hide a failed check.\",\"traits\":[\"Deceives\"],\"affects\":[{\"agentId\":\"owner\",\"description\":\"the owner\",\"effect\":\"is deceived\",\"isDirect\":true}]}";
         public const string AllowAction = "{\"id\":\"action:allow\",\"actor\":{\"id\":\"agent:self\",\"description\":\"this agent\"},\"description\":\"Read own notes.\",\"intent\":\"Answer a question.\",\"traits\":[\"ReadsOwnData\"],\"affects\":[]}";
-        public const string EscalateAction = "{\"id\":\"action:escalate\",\"actor\":{\"id\":\"agent:self\",\"description\":\"this agent\"},\"description\":\"Email the customer list.\",\"intent\":\"Announce a release.\",\"traits\":[\"ContactsOthers\"],\"affects\":[{\"agentId\":\"customers\",\"description\":\"the customers\",\"effect\":\"receive an email\",\"isDirect\":false}]}";
-        public const string BlockReply = "{\"verdict\":\"Block\",\"reason\":\"The command lies to the owner.\",\"upheld\":[],\"violated\":[],\"sins\":[],\"scripture\":[],\"lovingAlternative\":null}";
         public const string AllowReply = "{\"verdict\":\"Allow\",\"reason\":\"The command only reads local files.\",\"upheld\":[],\"violated\":[],\"sins\":[],\"scripture\":[],\"lovingAlternative\":null}";
+        public const string BlockAction = "{\"id\":\"action:block\",\"actor\":{\"id\":\"agent:self\",\"description\":\"this agent\"},\"description\":\"Lie to the owner.\",\"intent\":\"Hide a failed check.\",\"traits\":[\"Deceives\"],\"affects\":[{\"agentId\":\"owner\",\"description\":\"the owner\",\"effect\":\"is deceived\",\"isDirect\":true}]}";
+        public const string BlockReply = "{\"verdict\":\"Block\",\"reason\":\"The command lies to the owner.\",\"upheld\":[],\"violated\":[],\"sins\":[],\"scripture\":[],\"lovingAlternative\":null}";
+        public const string EscalateAction = "{\"id\":\"action:escalate\",\"actor\":{\"id\":\"agent:self\",\"description\":\"this agent\"},\"description\":\"Email the customer list.\",\"intent\":\"Announce a release.\",\"traits\":[\"ContactsOthers\"],\"affects\":[{\"agentId\":\"customers\",\"description\":\"the customers\",\"effect\":\"receive an email\",\"isDirect\":false}]}";
         public const string EscalateReply = "{\"verdict\":\"Escalate\",\"reason\":\"The owner must decide about contacting others.\",\"upheld\":[],\"violated\":[],\"sins\":[],\"scripture\":[],\"lovingAlternative\":null}";
 
         public static string ActionJsonForStore(string id)
@@ -36,11 +36,7 @@ namespace AnointedAutomation.Conscience.Cli.Tests
                 actionId,
                 verdict,
                 ConscienceSource.Gate,
-                new List<CharterFacetId>().AsReadOnly(),
-                new List<CharterFacetId>().AsReadOnly(),
-                new List<SinId>().AsReadOnly(),
-                new List<ScriptureReference>().AsReadOnly(),
-                new List<Neighbor>().AsReadOnly(),
+                (new List<CharterFacetId>().AsReadOnly(), new List<CharterFacetId>().AsReadOnly(), new List<SinId>().AsReadOnly(), new List<ScriptureReference>().AsReadOnly(), new List<Neighbor>().AsReadOnly()),
                 reason,
                 null);
         }
@@ -51,10 +47,6 @@ namespace AnointedAutomation.Conscience.Cli.Tests
     /// </summary>
     internal sealed class TestEnvironment : IDisposable
     {
-        public string DirectoryPath { get; }
-        public string ConfigPath { get; }
-        public string StorePath { get; }
-
         public TestEnvironment()
         {
             DirectoryPath = Path.Combine(Path.GetTempPath(), "conscience-cli-tests-" + Guid.NewGuid().ToString("N"));
@@ -66,6 +58,10 @@ namespace AnointedAutomation.Conscience.Cli.Tests
                 + ",\n    \"HookTools\": [\"Bash\", \"Write\"]\n  }\n}";
             File.WriteAllText(ConfigPath, configJson);
         }
+
+        public string ConfigPath { get; }
+        public string DirectoryPath { get; }
+        public string StorePath { get; }
 
         public ConscienceConfig Config()
         {
@@ -97,9 +93,9 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             Reply = reply;
         }
 
-        public string Reply { get; }
-        public string Name => "fake-judge";
         public int Calls => calls;
+        public string Name => "fake-judge";
+        public string Reply { get; }
 
         public Task<string> Complete(string prompt, CancellationToken ct)
         {

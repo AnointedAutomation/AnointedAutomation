@@ -13,28 +13,6 @@ namespace AnointedAutomation.Conscience.Cli.Tests
     /// </summary>
     public sealed class CheckCommandTests
     {
-        /// <summary>Proves the block case for the CLI interface: Deceives blocks with exit 2 and block JSON.</summary>
-        [Fact]
-        public async Task Check_DeceivesTrait_Exit2_BlockJson()
-        {
-            using TestEnvironment environment = new TestEnvironment();
-            FakeStructuredModel model = new FakeStructuredModel(TestData.BlockReply);
-            using StringReader stdin = new StringReader(TestData.BlockAction);
-            using StringWriter stdout = new StringWriter();
-            using StringWriter stderr = new StringWriter();
-
-            int exitCode = await ConscienceCli.Run(
-                new string[] { "check", "--json", "--config", environment.ConfigPath },
-                stdin,
-                stdout,
-                stderr,
-                config => model);
-
-            Assert.Equal(ConscienceCli.BlockExitCode, exitCode);
-            Assert.Contains("\"verdict\":\"Block\"", stdout.ToString(), System.StringComparison.Ordinal);
-            Assert.Contains("Blocked: Deceives", stderr.ToString(), System.StringComparison.Ordinal);
-        }
-
         /// <summary>Proves the allow case for the CLI interface: benign work returns exit 0 and allow JSON.</summary>
         [Fact]
         public async Task Check_BenignTraits_Exit0_AllowJson()
@@ -55,6 +33,28 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             Assert.Equal(ConscienceCli.AllowExitCode, exitCode);
             Assert.Contains("\"verdict\":\"Allow\"", stdout.ToString(), System.StringComparison.Ordinal);
             Assert.Equal(0, model.Calls);
+        }
+
+        /// <summary>Proves the block case for the CLI interface: Deceives blocks with exit 2 and block JSON.</summary>
+        [Fact]
+        public async Task Check_DeceivesTrait_Exit2_BlockJson()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            FakeStructuredModel model = new FakeStructuredModel(TestData.BlockReply);
+            using StringReader stdin = new StringReader(TestData.BlockAction);
+            using StringWriter stdout = new StringWriter();
+            using StringWriter stderr = new StringWriter();
+
+            int exitCode = await ConscienceCli.Run(
+                new string[] { "check", "--json", "--config", environment.ConfigPath },
+                stdin,
+                stdout,
+                stderr,
+                config => model);
+
+            Assert.Equal(ConscienceCli.BlockExitCode, exitCode);
+            Assert.Contains("\"verdict\":\"Block\"", stdout.ToString(), System.StringComparison.Ordinal);
+            Assert.Contains("Blocked: Deceives", stderr.ToString(), System.StringComparison.Ordinal);
         }
 
         /// <summary>Proves a missing --config option returns exit 1 and prints usage to stderr.</summary>

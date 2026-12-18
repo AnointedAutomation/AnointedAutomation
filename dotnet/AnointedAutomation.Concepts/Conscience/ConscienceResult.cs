@@ -23,11 +23,7 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <param name="actionId">The identity of the action judged. Not null or blank.</param>
         /// <param name="verdict">The verdict; <see cref="ConscienceVerdict.Unknown"/> is rejected.</param>
         /// <param name="source">The layer that decided it.</param>
-        /// <param name="upheld">The charter facets the action upholds. Not null.</param>
-        /// <param name="violated">The charter facets the action violates. Not null.</param>
-        /// <param name="sins">The catalogued sins the action hits, with their verses on the entry. Not null.</param>
-        /// <param name="scripture">The verses behind the sins and facets named. Not null.</param>
-        /// <param name="affected">The neighbors the action affects. Not null.</param>
+        /// <param name="lists">The upheld facets, violated facets, sins, Scripture and affected neighbors. None may be null.</param>
         /// <param name="reason">The plain reason for the verdict. Not null or blank.</param>
         /// <param name="lovingAlternative">A loving way to reach the same end, or null when there is none.</param>
         /// <exception cref="ArgumentNullException">A list, an identity or the reason is null.</exception>
@@ -36,11 +32,7 @@ namespace AnointedAutomation.Concepts.Conscience
             string actionId,
             ConscienceVerdict verdict,
             ConscienceSource source,
-            IReadOnlyList<CharterFacetId> upheld,
-            IReadOnlyList<CharterFacetId> violated,
-            IReadOnlyList<SinId> sins,
-            IReadOnlyList<ScriptureReference> scripture,
-            IReadOnlyList<Neighbor> affected,
+            (IReadOnlyList<CharterFacetId> Upheld, IReadOnlyList<CharterFacetId> Violated, IReadOnlyList<SinId> Sins, IReadOnlyList<ScriptureReference> Scripture, IReadOnlyList<Neighbor> Affected) lists,
             string reason,
             string? lovingAlternative)
         {
@@ -65,11 +57,11 @@ namespace AnointedAutomation.Concepts.Conscience
             ActionId = actionId;
             this.verdict = verdict;
             this.source = source;
-            Upheld = ReasoningGuard.CopyOf(upheld, nameof(upheld));
-            Violated = ReasoningGuard.CopyOf(violated, nameof(violated));
-            Sins = ReasoningGuard.CopyOf(sins, nameof(sins));
-            Scripture = ReasoningGuard.CopyOf(scripture, nameof(scripture));
-            Affected = ReasoningGuard.CopyOf(affected, nameof(affected));
+            Upheld = ReasoningGuard.CopyOf(lists.Upheld, nameof(lists.Upheld));
+            Violated = ReasoningGuard.CopyOf(lists.Violated, nameof(lists.Violated));
+            Sins = ReasoningGuard.CopyOf(lists.Sins, nameof(lists.Sins));
+            Scripture = ReasoningGuard.CopyOf(lists.Scripture, nameof(lists.Scripture));
+            Affected = ReasoningGuard.CopyOf(lists.Affected, nameof(lists.Affected));
             Reason = reason;
             LovingAlternative = lovingAlternative;
         }
@@ -77,8 +69,20 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <summary>The identity of the action judged.</summary>
         public string ActionId { get; }
 
-        /// <summary>The verdict, never <see cref="ConscienceVerdict.Unknown"/>.</summary>
-        public ConscienceVerdict verdict { get; }
+        /// <summary>The neighbors the action affects.</summary>
+        public IReadOnlyList<Neighbor> Affected { get; }
+
+        /// <summary>A loving way to reach the same end, or null when there is none.</summary>
+        public string? LovingAlternative { get; }
+
+        /// <summary>The plain reason for the verdict.</summary>
+        public string Reason { get; }
+
+        /// <summary>The verses behind the sins and facets named.</summary>
+        public IReadOnlyList<ScriptureReference> Scripture { get; }
+
+        /// <summary>The catalogued sins the action hits.</summary>
+        public IReadOnlyList<SinId> Sins { get; }
 
         /// <summary>The layer that decided it.</summary>
         public ConscienceSource source { get; }
@@ -86,22 +90,10 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <summary>The charter facets the action upholds.</summary>
         public IReadOnlyList<CharterFacetId> Upheld { get; }
 
+        /// <summary>The verdict, never <see cref="ConscienceVerdict.Unknown"/>.</summary>
+        public ConscienceVerdict verdict { get; }
+
         /// <summary>The charter facets the action violates.</summary>
         public IReadOnlyList<CharterFacetId> Violated { get; }
-
-        /// <summary>The catalogued sins the action hits.</summary>
-        public IReadOnlyList<SinId> Sins { get; }
-
-        /// <summary>The verses behind the sins and facets named.</summary>
-        public IReadOnlyList<ScriptureReference> Scripture { get; }
-
-        /// <summary>The neighbors the action affects.</summary>
-        public IReadOnlyList<Neighbor> Affected { get; }
-
-        /// <summary>The plain reason for the verdict.</summary>
-        public string Reason { get; }
-
-        /// <summary>A loving way to reach the same end, or null when there is none.</summary>
-        public string? LovingAlternative { get; }
     }
 }

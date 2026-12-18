@@ -41,17 +41,6 @@ namespace AnointedAutomation.Conscience.Cli
             return new ConscienceConfig(owner, provider, storePath, hookTools);
         }
 
-        private static string Required(IConfigurationSection section, string key)
-        {
-            string? value = section[key];
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                throw new InvalidOperationException("Conscience:" + key + " is required");
-            }
-
-            return value;
-        }
-
         private static IReadOnlyList<string> HookToolsOf(IConfigurationSection section)
         {
             List<string>? fromArray = section.GetSection("HookTools").Get<List<string>>();
@@ -68,5 +57,16 @@ namespace AnointedAutomation.Conscience.Cli
 
             return scalar.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         }
+        private static string Required(IConfigurationSection section, string key)
+        {
+            string? value = section[key];
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new InvalidOperationException("Conscience:" + key + " is required");
+            }
+
+            return value;
+        }
+
     }
 }

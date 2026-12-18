@@ -15,23 +15,6 @@ namespace AnointedAutomation.Conscience.Cli.Tests
     /// </summary>
     public sealed class FunctionCallingToolTests
     {
-        private static string RepoRoot()
-        {
-            DirectoryInfo? directory = new DirectoryInfo(AppContext.BaseDirectory);
-            while (directory != null
-                && !Directory.Exists(Path.Combine(directory.FullName, "dotnet", "AnointedAutomation.Conscience.Cli", "adapters")))
-            {
-                directory = directory.Parent;
-            }
-
-            if (directory == null)
-            {
-                throw new InvalidOperationException("The repository root was not found above " + AppContext.BaseDirectory + ".");
-            }
-
-            return directory.FullName;
-        }
-
         /// <summary>Proves the tool file declares conscience_check and its parameters equal ConscienceJson.ActionSchema.</summary>
         [Fact]
         public void ToolFile_ParametersEqualActionSchema()
@@ -57,5 +40,22 @@ namespace AnointedAutomation.Conscience.Cli.Tests
             JsonNode? schema = JsonNode.Parse(ConscienceJson.ActionSchema);
             Assert.True(JsonNode.DeepEquals(schema, parameters), "The function-calling tool parameters differ from ConscienceJson.ActionSchema.");
         }
+        private static string RepoRoot()
+        {
+            DirectoryInfo? directory = new DirectoryInfo(AppContext.BaseDirectory);
+            while (directory != null
+                && !Directory.Exists(Path.Combine(directory.FullName, "dotnet", "AnointedAutomation.Conscience.Cli", "adapters")))
+            {
+                directory = directory.Parent;
+            }
+
+            if (directory == null)
+            {
+                throw new InvalidOperationException("The repository root was not found above " + AppContext.BaseDirectory + ".");
+            }
+
+            return directory.FullName;
+        }
+
     }
 }

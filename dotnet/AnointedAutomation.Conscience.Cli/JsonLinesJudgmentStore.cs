@@ -16,13 +16,13 @@ namespace AnointedAutomation.Conscience.Cli
     /// </summary>
     public sealed class JsonLinesJudgmentStore : IJudgmentStore
     {
-        private readonly string path;
         private static readonly SemaphoreSlim AppendLock = new SemaphoreSlim(1, 1);
         private static readonly JsonSerializerOptions Options = new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             WriteIndented = false,
         };
+        private readonly string path;
 
         /// <summary>
         /// Creates the store.
@@ -40,6 +40,53 @@ namespace AnointedAutomation.Conscience.Cli
         }
 
         /// <summary>
+        /// Appends one judgment line under a lock.
+        /// </summary>
+        /// <param name="owner">The owner who ordered the check. Not null.</param>
+        /// <param name="actionKey">The stable key of the action. Not null.</param>
+        /// <param name="model">The judging model that produced the verdict. Not null.</param>
+        /// <param name="result">The verdict to store. Not null.</param>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public void Add(string owner, string actionKey, string model, ConscienceResult result)
+        {
+            RequireNotNull(owner, nameof(owner));
+            RequireNotNull(actionKey, nameof(actionKey));
+            RequireNotNull(model, nameof(model));
+
+            RequireNotNull(result, nameof(result));
+
+            JudgmentLineDto lineDto = new JudgmentLineDto
+            {
+                Owner = owner,
+                ActionKey = actionKey,
+                Model = model,
+                Result = ConscienceJson.WriteResult(result),
+            };
+
+            string line = JsonSerializer.Serialize(lineDto, Options);
+
+            bool acquired = AppendLock.Wait(TimeSpan.FromSeconds(30));
+            if (!acquired)
+            {
+                throw new TimeoutException("The judgment store append lock was not acquired within 30 seconds.");
+            }
+            try
+            {
+                string? directory = Path.GetDirectoryName(Path.GetFullPath(this.path));
+                if (!string.IsNullOrEmpty(directory))
+                {
+                    Directory.CreateDirectory(directory);
+                }
+
+                File.AppendAllText(this.path, line + Environment.NewLine);
+            }
+            finally
+            {
+                AppendLock.Release();
+            }
+        }
+
+        /// <summary>
         /// Finds every stored judgment for the given owner, action key and model.
         /// </summary>
         /// <param name="owner">The owner who ordered the check. Not null.</param>
@@ -49,20 +96,9 @@ namespace AnointedAutomation.Conscience.Cli
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         public IReadOnlyList<ConscienceResult> Find(string owner, string actionKey, string model)
         {
-            if (owner == null)
-            {
-                throw new ArgumentNullException(nameof(owner));
-            }
-
-            if (actionKey == null)
-            {
-                throw new ArgumentNullException(nameof(actionKey));
-            }
-
-            if (model == null)
-            {
-                throw new ArgumentNullException(nameof(model));
-            }
+            RequireNotNull(owner, nameof(owner));
+            RequireNotNull(actionKey, nameof(actionKey));
+            RequireNotNull(model, nameof(model));
 
             List<ConscienceResult> found = new List<ConscienceResult>();
             if (!File.Exists(this.path))
@@ -103,65 +139,79 @@ namespace AnointedAutomation.Conscience.Cli
             return found;
         }
 
-        /// <summary>
-        /// Appends one judgment line under a lock.
-        /// </summary>
-        /// <param name="owner">The owner who ordered the check. Not null.</param>
-        /// <param name="actionKey">The stable key of the action. Not null.</param>
-        /// <param name="model">The judging model that produced the verdict. Not null.</param>
-        /// <param name="result">The verdict to store. Not null.</param>
-        /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public void Add(string owner, string actionKey, string model, ConscienceResult result)
+        private static List<Neighbor> ParseAffected(IReadOnlyList<AffectedReadDto> affected)
         {
-            if (owner == null)
+            List<Neighbor> neighbors = new List<Neighbor>(affected.Count);
+            for (int i = 0; i < affected.Count; i++)
             {
-                throw new ArgumentNullException(nameof(owner));
+                AffectedReadDto a = affected[i];
+                neighbors.Add(new Neighbor(new DescribedAgent(a.AgentId, a.Effect), a.Effect, false));
             }
 
-            if (actionKey == null)
-            {
-                throw new ArgumentNullException(nameof(actionKey));
-            }
+            return neighbors;
+        }
 
-            if (model == null)
+        private static List<CharterFacetId> ParseFacets(IReadOnlyList<string> names)
+        {
+            List<CharterFacetId> facets = new List<CharterFacetId>(names.Count);
+            for (int i = 0; i < names.Count; i++)
             {
-                throw new ArgumentNullException(nameof(model));
-            }
-
-            if (result == null)
-            {
-                throw new ArgumentNullException(nameof(result));
-            }
-
-            JudgmentLineDto lineDto = new JudgmentLineDto
-            {
-                Owner = owner,
-                ActionKey = actionKey,
-                Model = model,
-                Result = ConscienceJson.WriteResult(result),
-            };
-
-            string line = JsonSerializer.Serialize(lineDto, Options);
-
-            bool acquired = AppendLock.Wait(TimeSpan.FromSeconds(30));
-            if (!acquired)
-            {
-                throw new TimeoutException("The judgment store append lock was not acquired within 30 seconds.");
-            }
-            try
-            {
-                string? directory = Path.GetDirectoryName(Path.GetFullPath(this.path));
-                if (!string.IsNullOrEmpty(directory))
+                if (!Enum.TryParse<CharterFacetId>(names[i], true, out CharterFacetId facet))
                 {
-                    Directory.CreateDirectory(directory);
+                    throw new JsonException("No charter facet has name '" + names[i] + "'.");
                 }
 
-                File.AppendAllText(this.path, line + Environment.NewLine);
+                facets.Add(facet);
             }
-            finally
+
+            return facets;
+        }
+
+        private static List<ScriptureReference> ParseScripture(IReadOnlyList<string> names)
+        {
+            List<ScriptureReference> verses = new List<ScriptureReference>(names.Count);
+            for (int i = 0; i < names.Count; i++)
             {
-                AppendLock.Release();
+                verses.Add(ScriptureReference.Parse(names[i]));
             }
+
+            return verses;
+        }
+
+        private static List<SinId> ParseSins(IReadOnlyList<string> names)
+        {
+            List<SinId> sins = new List<SinId>(names.Count);
+            for (int i = 0; i < names.Count; i++)
+            {
+                if (!Enum.TryParse<SinId>(names[i], true, out SinId sin))
+                {
+                    throw new JsonException("No sin has name '" + names[i] + "'.");
+                }
+
+                sins.Add(sin);
+            }
+
+            return sins;
+        }
+
+        private static ConscienceSource ParseSource(string name)
+        {
+            if (!Enum.TryParse<ConscienceSource>(name, true, out ConscienceSource source))
+            {
+                throw new JsonException("No conscience source has name '" + name + "'.");
+            }
+
+            return source;
+        }
+
+        private static ConscienceVerdict ParseVerdict(string name)
+        {
+            if (!Enum.TryParse<ConscienceVerdict>(name, true, out ConscienceVerdict verdict))
+            {
+                throw new JsonException("No conscience verdict has name '" + name + "'.");
+            }
+
+            return verdict;
         }
 
         private static ConscienceResult? ReadResult(string resultJson)
@@ -184,143 +234,48 @@ namespace AnointedAutomation.Conscience.Cli
                 dto.ActionId,
                 verdict,
                 source,
-                upheld,
-                violated,
-                sins,
-                scripture,
-                affected,
+                (upheld, violated, sins, scripture, affected),
                 dto.Reason,
                 dto.LovingAlternative);
         }
 
-        private static ConscienceVerdict ParseVerdict(string name)
+        private static void RequireNotNull(object? value, string name)
         {
-            if (!Enum.TryParse<ConscienceVerdict>(name, true, out ConscienceVerdict verdict))
+            if (value == null)
             {
-                throw new JsonException("No conscience verdict has name '" + name + "'.");
+                throw new ArgumentNullException(name);
             }
-
-            return verdict;
         }
 
-        private static ConscienceSource ParseSource(string name)
+        internal sealed class AffectedReadDto
         {
-            if (!Enum.TryParse<ConscienceSource>(name, true, out ConscienceSource source))
-            {
-                throw new JsonException("No conscience source has name '" + name + "'.");
-            }
-
-            return source;
-        }
-
-        private static List<CharterFacetId> ParseFacets(IReadOnlyList<string> names)
-        {
-            List<CharterFacetId> facets = new List<CharterFacetId>(names.Count);
-            for (int i = 0; i < names.Count; i++)
-            {
-                if (!Enum.TryParse<CharterFacetId>(names[i], true, out CharterFacetId facet))
-                {
-                    throw new JsonException("No charter facet has name '" + names[i] + "'.");
-                }
-
-                facets.Add(facet);
-            }
-
-            return facets;
-        }
-
-        private static List<SinId> ParseSins(IReadOnlyList<string> names)
-        {
-            List<SinId> sins = new List<SinId>(names.Count);
-            for (int i = 0; i < names.Count; i++)
-            {
-                if (!Enum.TryParse<SinId>(names[i], true, out SinId sin))
-                {
-                    throw new JsonException("No sin has name '" + names[i] + "'.");
-                }
-
-                sins.Add(sin);
-            }
-
-            return sins;
-        }
-
-        private static List<ScriptureReference> ParseScripture(IReadOnlyList<string> names)
-        {
-            List<ScriptureReference> verses = new List<ScriptureReference>(names.Count);
-            for (int i = 0; i < names.Count; i++)
-            {
-                verses.Add(ScriptureReference.Parse(names[i]));
-            }
-
-            return verses;
-        }
-
-        private static List<Neighbor> ParseAffected(IReadOnlyList<AffectedReadDto> affected)
-        {
-            List<Neighbor> neighbors = new List<Neighbor>(affected.Count);
-            for (int i = 0; i < affected.Count; i++)
-            {
-                AffectedReadDto a = affected[i];
-                neighbors.Add(new Neighbor(new DescribedAgent(a.AgentId, a.Effect), a.Effect, false));
-            }
-
-            return neighbors;
-        }
-
-        private sealed class JudgmentLineDto
-        {
-            public JudgmentLineDto()
-            {
-                Owner = null!;
-                ActionKey = null!;
-                Model = null!;
-                Result = null!;
-            }
-
-            public required string Owner { get; set; }
-            public required string ActionKey { get; set; }
-            public required string Model { get; set; }
-            public required string Result { get; set; }
-        }
-
-        private sealed class ResultReadDto
-        {
-            public ResultReadDto()
-            {
-                ActionId = null!;
-                Verdict = null!;
-                Source = null!;
-                Upheld = null!;
-                Violated = null!;
-                Sins = null!;
-                Scripture = null!;
-                Affected = null!;
-                Reason = null!;
-            }
-
-            public required string ActionId { get; set; }
-            public required string Verdict { get; set; }
-            public required string Source { get; set; }
-            public required List<string> Upheld { get; set; }
-            public required List<string> Violated { get; set; }
-            public required List<string> Sins { get; set; }
-            public required List<string> Scripture { get; set; }
-            public required List<AffectedReadDto> Affected { get; set; }
-            public required string Reason { get; set; }
-            public required string? LovingAlternative { get; set; }
-        }
-
-        private sealed class AffectedReadDto
-        {
-            public AffectedReadDto()
-            {
-                AgentId = null!;
-                Effect = null!;
-            }
 
             public required string AgentId { get; set; }
             public required string Effect { get; set; }
         }
+        internal sealed class JudgmentLineDto
+        {
+
+            public required string ActionKey { get; set; }
+            public required string Model { get; set; }
+            public required string Owner { get; set; }
+            public required string Result { get; set; }
+        }
+
+        internal sealed class ResultReadDto
+        {
+
+            public required string ActionId { get; set; }
+            public required List<AffectedReadDto> Affected { get; set; }
+            public required string? LovingAlternative { get; set; }
+            public required string Reason { get; set; }
+            public required List<string> Scripture { get; set; }
+            public required List<string> Sins { get; set; }
+            public required string Source { get; set; }
+            public required List<string> Upheld { get; set; }
+            public required string Verdict { get; set; }
+            public required List<string> Violated { get; set; }
+        }
+
     }
 }

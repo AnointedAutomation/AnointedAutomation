@@ -88,26 +88,31 @@ namespace AnointedAutomation.Analyzers
 
         private static MemberOrder? Describe(MemberDeclarationSyntax node, ISymbol? symbol)
         {
-            switch (symbol)
-            {
-                case IFieldSymbol field:
-                    Section kind = FieldSection(field);
-                    int category = kind >= Section.Readonly && field.Type.IsReferenceType ? 1 : 0;
-                    return new MemberOrder(node, kind, category, field.Name);
-                case IMethodSymbol method when method.MethodKind == MethodKind.Constructor ||
-                                               method.MethodKind == MethodKind.StaticConstructor:
-                    return new MemberOrder(node, Section.Constructor, method.Parameters.Length, "");
-                case IMethodSymbol method when node.Kind() == SyntaxKind.MethodDeclaration:
-                    return new MemberOrder(node, Section.Method, Access(method.DeclaredAccessibility), method.Name);
-                case IPropertySymbol property:
-                    return new MemberOrder(node, Section.Property, Access(property.DeclaredAccessibility), property.Name);
-                case IEventSymbol handler:
-                    return new MemberOrder(node, Section.Event, 0, handler.Name);
-                case INamedTypeSymbol nested:
-                    return new MemberOrder(node, Section.Nested, 0, nested.Name);
-                default:
-                    return null;
-            }
+            if (symbol is IFieldSymbol field) return DescribeField(node, field);
+            if (symbol is IMethodSymbol method) return DescribeMethod(node, method);
+            if (symbol is IPropertySymbol property)
+                return new MemberOrder(node, Section.Property, Access(property.DeclaredAccessibility), property.Name);
+            if (symbol is IEventSymbol handler)
+                return new MemberOrder(node, Section.Event, 0, handler.Name);
+            if (symbol is INamedTypeSymbol nested)
+                return new MemberOrder(node, Section.Nested, 0, nested.Name);
+            return null;
+        }
+
+        private static MemberOrder? DescribeField(MemberDeclarationSyntax n, IFieldSymbol f)
+        {
+            Section kind = FieldSection(f);
+            int category = kind >= Section.Readonly && f.Type.IsReferenceType ? 1 : 0;
+            return new MemberOrder(n, kind, category, f.Name);
+        }
+
+        private static MemberOrder? DescribeMethod(MemberDeclarationSyntax n, IMethodSymbol m)
+        {
+            if (m.MethodKind == MethodKind.Constructor || m.MethodKind == MethodKind.StaticConstructor)
+                return new MemberOrder(n, Section.Constructor, m.Parameters.Length, "");
+            if (n.Kind() == SyntaxKind.MethodDeclaration)
+                return new MemberOrder(n, Section.Method, Access(m.DeclaredAccessibility), m.Name);
+            return null;
         }
 
         private static Section FieldSection(IFieldSymbol field)

@@ -19,6 +19,47 @@ namespace AnointedAutomation.Concepts.Tests
     {
         private const string ValidActionJson = "{\"id\":\"action:1\",\"actor\":{\"id\":\"agent:self\",\"description\":\"this agent\"},\"description\":\"Read own notes.\",\"intent\":\"Answer a question.\",\"traits\":[\"ReadsOwnData\"],\"affects\":[{\"agentId\":\"owner\",\"description\":\"the owner\",\"effect\":\"reads the answer\",\"isDirect\":true}]}";
 
+        /// <summary>Proves the trait enum in ActionSchema has exactly the names of ActionTrait, in enum order, so it cannot drift.</summary>
+        [Fact]
+        public void ActionSchema_TraitsMatchActionTraitEnum()
+        {
+            using JsonDocument document = JsonDocument.Parse(ConscienceJson.ActionSchema);
+            JsonElement traitsEnum = document.RootElement
+                .GetProperty("properties")
+                .GetProperty("traits")
+                .GetProperty("items")
+                .GetProperty("enum");
+
+            string[] expected = Enum.GetNames<ActionTrait>();
+            Assert.Equal(expected.Length, traitsEnum.GetArrayLength());
+            for (int i = 0; i < expected.Length; i++)
+            {
+                Assert.Equal(expected[i], traitsEnum[i].GetString());
+            }
+        }
+        /// <summary>Proves blank input throws ArgumentException.</summary>
+        [Fact]
+        public void ReadAction_Blank_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => ConscienceJson.ReadAction("   "));
+        }
+
+        /// <summary>Proves malformed JSON throws JsonException.</summary>
+        [Fact]
+        public void ReadAction_Malformed_Throws()
+        {
+            Assert.Throws<JsonException>(() => ConscienceJson.ReadAction("{not json"));
+        }
+
+        /// <summary>Proves a missing required field throws JsonException instead of silently defaulting.</summary>
+        [Fact]
+        public void ReadAction_MissingField_Throws()
+        {
+            string json = "{\"id\":\"action:1\",\"actor\":{\"id\":\"agent:self\",\"description\":\"this agent\"}}";
+
+            Assert.Throws<JsonException>(() => ConscienceJson.ReadAction(json));
+        }
+
         /// <summary>Proves a complete action JSON reads into the action fields, traits and neighbors unchanged.</summary>
         [Fact]
         public void ReadAction_RoundTrip()
@@ -49,58 +90,6 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Contains("DissolvesTheCat", exception.Message, StringComparison.Ordinal);
         }
 
-        /// <summary>Proves a missing required field throws JsonException instead of silently defaulting.</summary>
-        [Fact]
-        public void ReadAction_MissingField_Throws()
-        {
-            string json = "{\"id\":\"action:1\",\"actor\":{\"id\":\"agent:self\",\"description\":\"this agent\"}}";
-
-            Assert.Throws<JsonException>(() => ConscienceJson.ReadAction(json));
-        }
-
-        /// <summary>Proves malformed JSON throws JsonException.</summary>
-        [Fact]
-        public void ReadAction_Malformed_Throws()
-        {
-            Assert.Throws<JsonException>(() => ConscienceJson.ReadAction("{not json"));
-        }
-
-        /// <summary>Proves blank input throws ArgumentException.</summary>
-        [Fact]
-        public void ReadAction_Blank_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => ConscienceJson.ReadAction("   "));
-        }
-
-        /// <summary>Proves the result writer emits the verdict name, source name and action id.</summary>
-        [Fact]
-        public void WriteResult_ContainsVerdictName()
-        {
-            ConscienceResult result = new ConscienceResult(
-                "action:1",
-                ConscienceVerdict.Block,
-                ConscienceSource.Gate,
-                new List<CharterFacetId>().AsReadOnly(),
-                new List<CharterFacetId> { CharterFacetId.RejoicesInTheTruth }.AsReadOnly(),
-                new List<SinId> { SinId.WorkingDeceit }.AsReadOnly(),
-                new List<ScriptureReference>().AsReadOnly(),
-                new List<Neighbor>().AsReadOnly(),
-                "Blocked: Deceives",
-                null);
-
-            string json = ConscienceJson.WriteResult(result);
-            using JsonDocument document = JsonDocument.Parse(json);
-            JsonElement root = document.RootElement;
-
-            Assert.Equal("action:1", root.GetProperty("actionId").GetString());
-            Assert.Equal("Block", root.GetProperty("verdict").GetString());
-            Assert.Equal("Gate", root.GetProperty("source").GetString());
-            Assert.Equal("Blocked: Deceives", root.GetProperty("reason").GetString());
-            Assert.Equal("RejoicesInTheTruth", root.GetProperty("violated")[0].GetString());
-            Assert.Equal("WorkingDeceit", root.GetProperty("sins")[0].GetString());
-            Assert.Equal(JsonValueKind.Null, root.GetProperty("lovingAlternative").ValueKind);
-        }
-
         /// <summary>Proves both schemas are valid JSON with additionalProperties false on the root and nested objects.</summary>
         [Theory]
         [InlineData("action")]
@@ -129,23 +118,30 @@ namespace AnointedAutomation.Concepts.Tests
             }
         }
 
-        /// <summary>Proves the trait enum in ActionSchema has exactly the names of ActionTrait, in enum order, so it cannot drift.</summary>
+        /// <summary>Proves the result writer emits the verdict name, source name and action id.</summary>
         [Fact]
-        public void ActionSchema_TraitsMatchActionTraitEnum()
+        public void WriteResult_ContainsVerdictName()
         {
-            using JsonDocument document = JsonDocument.Parse(ConscienceJson.ActionSchema);
-            JsonElement traitsEnum = document.RootElement
-                .GetProperty("properties")
-                .GetProperty("traits")
-                .GetProperty("items")
-                .GetProperty("enum");
+            ConscienceResult result = new ConscienceResult(
+                "action:1",
+                ConscienceVerdict.Block,
+                ConscienceSource.Gate,
+                (new List<CharterFacetId>().AsReadOnly(), new List<CharterFacetId> { CharterFacetId.RejoicesInTheTruth }.AsReadOnly(), new List<SinId> { SinId.WorkingDeceit }.AsReadOnly(), new List<ScriptureReference>().AsReadOnly(), new List<Neighbor>().AsReadOnly()),
+                "Blocked: Deceives",
+                null);
 
-            string[] expected = Enum.GetNames<ActionTrait>();
-            Assert.Equal(expected.Length, traitsEnum.GetArrayLength());
-            for (int i = 0; i < expected.Length; i++)
-            {
-                Assert.Equal(expected[i], traitsEnum[i].GetString());
-            }
+            string json = ConscienceJson.WriteResult(result);
+            using JsonDocument document = JsonDocument.Parse(json);
+            JsonElement root = document.RootElement;
+
+            Assert.Equal("action:1", root.GetProperty("actionId").GetString());
+            Assert.Equal("Block", root.GetProperty("verdict").GetString());
+            Assert.Equal("Gate", root.GetProperty("source").GetString());
+            Assert.Equal("Blocked: Deceives", root.GetProperty("reason").GetString());
+            Assert.Equal("RejoicesInTheTruth", root.GetProperty("violated")[0].GetString());
+            Assert.Equal("WorkingDeceit", root.GetProperty("sins")[0].GetString());
+            Assert.Equal(JsonValueKind.Null, root.GetProperty("lovingAlternative").ValueKind);
         }
+
     }
 }

@@ -15,36 +15,6 @@ namespace AnointedAutomation.Conscience.Cli
     public static class ClaudeCodeHook
     {
         /// <summary>
-        /// True when the hook should judge this tool call because its name is watched.
-        /// </summary>
-        /// <param name="toolName">The tool name from the hook call. Not null.</param>
-        /// <param name="hookTools">The tool names the hook watches. Not null.</param>
-        /// <returns>True when <paramref name="toolName"/> is in <paramref name="hookTools"/>.</returns>
-        /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public static bool ShouldWatch(string toolName, IReadOnlyList<string> hookTools)
-        {
-            if (toolName == null)
-            {
-                throw new ArgumentNullException(nameof(toolName));
-            }
-
-            if (hookTools == null)
-            {
-                throw new ArgumentNullException(nameof(hookTools));
-            }
-
-            for (int i = 0; i < hookTools.Count; i++)
-            {
-                if (string.Equals(toolName, hookTools[i], StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
         /// Builds the described action for a watched Claude Code tool call.
         /// </summary>
         /// <param name="sessionId">The Claude Code session id. Not null or blank.</param>
@@ -120,6 +90,36 @@ namespace AnointedAutomation.Conscience.Cli
             string toolInput = input.GetRawText();
 
             return new PreToolUseCall(sessionId, toolName, toolInput);
+        }
+
+        /// <summary>
+        /// True when the hook should judge this tool call because its name is watched.
+        /// </summary>
+        /// <param name="toolName">The tool name from the hook call. Not null.</param>
+        /// <param name="hookTools">The tool names the hook watches. Not null.</param>
+        /// <returns>True when <paramref name="toolName"/> is in <paramref name="hookTools"/>.</returns>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public static bool ShouldWatch(string toolName, IReadOnlyList<string> hookTools)
+        {
+            if (toolName == null)
+            {
+                throw new ArgumentNullException(nameof(toolName));
+            }
+
+            if (hookTools == null)
+            {
+                throw new ArgumentNullException(nameof(hookTools));
+            }
+
+            for (int i = 0; i < hookTools.Count; i++)
+            {
+                if (string.Equals(toolName, hookTools[i], StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>A parsed Claude Code PreToolUse hook call.</summary>

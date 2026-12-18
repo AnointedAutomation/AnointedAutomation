@@ -12,6 +12,14 @@ namespace AnointedAutomation.Conscience.Cli
     public interface IJudgmentStore
     {
         /// <summary>
+        /// Stores one judgment.
+        /// </summary>
+        /// <param name="owner">The owner who ordered the check. Not null.</param>
+        /// <param name="actionKey">The stable key of the action. Not null.</param>
+        /// <param name="model">The judging model that produced the verdict. Not null.</param>
+        /// <param name="result">The verdict to store. Not null.</param>
+        void Add(string owner, string actionKey, string model, ConscienceResult result);
+        /// <summary>
         /// Finds every stored judgment for the given owner, action key and model.
         /// </summary>
         /// <param name="owner">The owner who ordered the check. Not null.</param>
@@ -20,13 +28,5 @@ namespace AnointedAutomation.Conscience.Cli
         /// <returns>The stored judgments; empty when none match.</returns>
         IReadOnlyList<ConscienceResult> Find(string owner, string actionKey, string model);
 
-        /// <summary>
-        /// Stores one judgment.
-        /// </summary>
-        /// <param name="owner">The owner who ordered the check. Not null.</param>
-        /// <param name="actionKey">The stable key of the action. Not null.</param>
-        /// <param name="model">The judging model that produced the verdict. Not null.</param>
-        /// <param name="result">The verdict to store. Not null.</param>
-        void Add(string owner, string actionKey, string model, ConscienceResult result);
     }
 }

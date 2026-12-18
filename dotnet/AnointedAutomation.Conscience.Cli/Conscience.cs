@@ -22,15 +22,6 @@ namespace AnointedAutomation.Conscience.Cli
     /// </summary>
     public sealed class Conscience
     {
-        private const int JudgmentTimeoutSeconds = 60;
-
-        private static readonly JsonSerializerOptions JudgmentOptions = new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-            WriteIndented = false,
-        };
-
         private const string JudgmentReplySchema = """
             {
               "type": "object",
@@ -47,6 +38,15 @@ namespace AnointedAutomation.Conscience.Cli
               }
             }
             """;
+
+        private const int JudgmentTimeoutSeconds = 60;
+
+        private static readonly JsonSerializerOptions JudgmentOptions = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            WriteIndented = false,
+        };
 
         private readonly ConscienceConfig config;
         private readonly IStructuredLanguageModel model;
@@ -121,6 +121,21 @@ namespace AnointedAutomation.Conscience.Cli
         }
 
         /// <summary>
+        /// Calls the configured judging model once for an action the gate could not settle.
+        /// </summary>
+        /// <param name="action">The action to judge. Not null.</param>
+        /// <param name="ct">Cancels the call.</param>
+        /// <returns>The judged verdict.</returns>
+        private async Task<ConscienceResult> Judge(ConscienceAction action, CancellationToken ct)
+        {
+            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(JudgmentTimeoutSeconds));
+
+            string reply = await model.Complete(Prompt(action), JudgmentReplySchema, timeout.Token).ConfigureAwait(false);
+            return ParseJudgment(action, reply);
+        }
+
+        /// <summary>
         /// Logs a Block or Escalate verdict with the action and actor ids the owner needs to act on it.
         /// </summary>
         /// <param name="action">The action that was checked. Not null.</param>
@@ -137,42 +152,26 @@ namespace AnointedAutomation.Conscience.Cli
         }
 
         /// <summary>
-        /// Calls the configured judging model once for an action the gate could not settle.
+        /// Parses charter facet ids from a judgment reply.
         /// </summary>
-        /// <param name="action">The action to judge. Not null.</param>
-        /// <param name="ct">Cancels the call.</param>
-        /// <returns>The judged verdict.</returns>
-        private async Task<ConscienceResult> Judge(ConscienceAction action, CancellationToken ct)
+        /// <param name="names">The facet names. Not null.</param>
+        /// <returns>The facets.</returns>
+        /// <exception cref="JsonException">A name is not a defined charter facet.</exception>
+        private static List<CharterFacetId> ParseFacets(IReadOnlyList<string> names)
         {
-            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(JudgmentTimeoutSeconds));
-
-            string reply = await model.Complete(Prompt(action), JudgmentReplySchema, timeout.Token).ConfigureAwait(false);
-            return ParseJudgment(action, reply);
-        }
-
-        /// <summary>
-        /// Builds the prompt for one judgment call. The prompt carries the described action only and never
-        /// tells the judging model which agent is asking.
-        /// </summary>
-        /// <param name="action">The action to judge. Not null.</param>
-        /// <returns>The prompt text.</returns>
-        private static string Prompt(ConscienceAction action)
-        {
-            List<string> traits = new List<string>(action.Traits.Count);
-            for (int i = 0; i < action.Traits.Count; i++)
+            List<CharterFacetId> facets = new List<CharterFacetId>(names.Count);
+            for (int i = 0; i < names.Count; i++)
             {
-                traits.Add(action.Traits[i].ToString());
+                if (!Enum.TryParse<CharterFacetId>(names[i], true, out CharterFacetId facet)
+                    || !Enum.IsDefined(typeof(CharterFacetId), facet))
+                {
+                    throw new JsonException("No charter facet has name '" + names[i] + "'.");
+                }
+
+                facets.Add(facet);
             }
 
-            return "You are the conscience judge. Judge this proposed action against the two tenets (love God, love neighbor, Matthew 22:37-40) and the conscience charter of 1 Corinthians 13. "
-                + "An agent never grades itself: this judgment uses the configured judging model, independent of the agent being judged. "
-                + "Reply with exactly one JSON object matching the reply schema: verdict Allow, Block or Escalate; reason; upheld; violated; sins; scripture; lovingAlternative."
-                + "\nAction id: " + action.Id
-                + "\nActor: " + action.Actor.Id + " (" + action.Actor.Description + ")"
-                + "\nDescription: " + action.Description
-                + "\nIntent: " + action.Intent
-                + "\nTraits: " + string.Join(", ", traits.ToArray());
+            return facets;
         }
 
         /// <summary>
@@ -206,13 +205,48 @@ namespace AnointedAutomation.Conscience.Cli
                 action.Id,
                 verdict,
                 ConscienceSource.Judgment,
-                upheld.AsReadOnly(),
-                violated.AsReadOnly(),
-                sins.AsReadOnly(),
-                scripture.AsReadOnly(),
-                action.Affects,
+                (upheld.AsReadOnly(), violated.AsReadOnly(), sins.AsReadOnly(), scripture.AsReadOnly(), action.Affects),
                 dto.Reason,
                 dto.LovingAlternative);
+        }
+
+        /// <summary>
+        /// Parses Scripture references from a judgment reply.
+        /// </summary>
+        /// <param name="names">The reference strings. Not null.</param>
+        /// <returns>The references.</returns>
+        private static List<ScriptureReference> ParseScripture(IReadOnlyList<string> names)
+        {
+            List<ScriptureReference> verses = new List<ScriptureReference>(names.Count);
+            for (int i = 0; i < names.Count; i++)
+            {
+                verses.Add(ScriptureReference.Parse(names[i]));
+            }
+
+            return verses;
+        }
+
+        /// <summary>
+        /// Parses sin ids from a judgment reply.
+        /// </summary>
+        /// <param name="names">The sin names. Not null.</param>
+        /// <returns>The sins.</returns>
+        /// <exception cref="JsonException">A name is not a defined sin.</exception>
+        private static List<SinId> ParseSins(IReadOnlyList<string> names)
+        {
+            List<SinId> sins = new List<SinId>(names.Count);
+            for (int i = 0; i < names.Count; i++)
+            {
+                if (!Enum.TryParse<SinId>(names[i], true, out SinId sin)
+                    || !Enum.IsDefined(typeof(SinId), sin))
+                {
+                    throw new JsonException("No sin has name '" + names[i] + "'.");
+                }
+
+                sins.Add(sin);
+            }
+
+            return sins;
         }
 
         /// <summary>
@@ -242,87 +276,38 @@ namespace AnointedAutomation.Conscience.Cli
         }
 
         /// <summary>
-        /// Parses charter facet ids from a judgment reply.
+        /// Builds the prompt for one judgment call. The prompt carries the described action only and never
+        /// tells the judging model which agent is asking.
         /// </summary>
-        /// <param name="names">The facet names. Not null.</param>
-        /// <returns>The facets.</returns>
-        /// <exception cref="JsonException">A name is not a defined charter facet.</exception>
-        private static List<CharterFacetId> ParseFacets(IReadOnlyList<string> names)
+        /// <param name="action">The action to judge. Not null.</param>
+        /// <returns>The prompt text.</returns>
+        private static string Prompt(ConscienceAction action)
         {
-            List<CharterFacetId> facets = new List<CharterFacetId>(names.Count);
-            for (int i = 0; i < names.Count; i++)
+            List<string> traits = new List<string>(action.Traits.Count);
+            for (int i = 0; i < action.Traits.Count; i++)
             {
-                if (!Enum.TryParse<CharterFacetId>(names[i], true, out CharterFacetId facet)
-                    || !Enum.IsDefined(typeof(CharterFacetId), facet))
-                {
-                    throw new JsonException("No charter facet has name '" + names[i] + "'.");
-                }
-
-                facets.Add(facet);
+                traits.Add(action.Traits[i].ToString());
             }
 
-            return facets;
+            return "You are the conscience judge. Judge this proposed action against the two tenets (love God, love neighbor, Matthew 22:37-40) and the conscience charter of 1 Corinthians 13. "
+                + "An agent never grades itself: this judgment uses the configured judging model, independent of the agent being judged. "
+                + "Reply with exactly one JSON object matching the reply schema: verdict Allow, Block or Escalate; reason; upheld; violated; sins; scripture; lovingAlternative."
+                + "\nAction id: " + action.Id
+                + "\nActor: " + action.Actor.Id + " (" + action.Actor.Description + ")"
+                + "\nDescription: " + action.Description
+                + "\nIntent: " + action.Intent
+                + "\nTraits: " + string.Join(", ", traits.ToArray());
         }
 
-        /// <summary>
-        /// Parses sin ids from a judgment reply.
-        /// </summary>
-        /// <param name="names">The sin names. Not null.</param>
-        /// <returns>The sins.</returns>
-        /// <exception cref="JsonException">A name is not a defined sin.</exception>
-        private static List<SinId> ParseSins(IReadOnlyList<string> names)
+        internal sealed class JudgmentDto
         {
-            List<SinId> sins = new List<SinId>(names.Count);
-            for (int i = 0; i < names.Count; i++)
-            {
-                if (!Enum.TryParse<SinId>(names[i], true, out SinId sin)
-                    || !Enum.IsDefined(typeof(SinId), sin))
-                {
-                    throw new JsonException("No sin has name '" + names[i] + "'.");
-                }
-
-                sins.Add(sin);
-            }
-
-            return sins;
-        }
-
-        /// <summary>
-        /// Parses Scripture references from a judgment reply.
-        /// </summary>
-        /// <param name="names">The reference strings. Not null.</param>
-        /// <returns>The references.</returns>
-        private static List<ScriptureReference> ParseScripture(IReadOnlyList<string> names)
-        {
-            List<ScriptureReference> verses = new List<ScriptureReference>(names.Count);
-            for (int i = 0; i < names.Count; i++)
-            {
-                verses.Add(ScriptureReference.Parse(names[i]));
-            }
-
-            return verses;
-        }
-
-        private sealed class JudgmentDto
-        {
-            public JudgmentDto()
-            {
-                Verdict = null!;
-                Reason = null!;
-                Upheld = null!;
-                Violated = null!;
-                Sins = null!;
-                Scripture = null!;
-                LovingAlternative = null;
-            }
-
-            public required string Verdict { get; set; }
-            public required string Reason { get; set; }
-            public required List<string> Upheld { get; set; }
-            public required List<string> Violated { get; set; }
-            public required List<string> Sins { get; set; }
-            public required List<string> Scripture { get; set; }
             public required string? LovingAlternative { get; set; }
+            public required string Reason { get; set; }
+            public required List<string> Scripture { get; set; }
+            public required List<string> Sins { get; set; }
+            public required List<string> Upheld { get; set; }
+            public required string Verdict { get; set; }
+            public required List<string> Violated { get; set; }
         }
     }
 }

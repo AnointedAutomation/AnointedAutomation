@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,7 +11,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using AnointedAutomation.Concepts.Anthropic;
 using AnointedAutomation.Concepts.Conscience;
+using AnointedAutomation.Concepts.Gemini;
+using AnointedAutomation.Concepts.OpenAI;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using AnointedAutomation.Optimization.Logging;
 
@@ -29,11 +33,19 @@ namespace AnointedAutomation.Conscience.Cli
         /// <summary>Exit code when the verdict is Block.</summary>
         public const int BlockExitCode = 2;
 
-        /// <summary>Exit code when the verdict is Escalate.</summary>
-        public const int EscalateExitCode = 3;
+        private const string ConfigNeedsValue = "The --config option needs a value.";
+
+        private const string ConfigOption = "--config";
+
+        private const string ConfigRequired = "The --config option is required.";
 
         /// <summary>Exit code on an input or config error.</summary>
         public const int ErrorExitCode = 1;
+
+        /// <summary>Exit code when the verdict is Escalate.</summary>
+        public const int EscalateExitCode = 3;
+
+        private const string UnknownOptionPrefix = "Unknown option '";
 
         /// <summary>
         /// Runs one command and returns its exit code.
@@ -74,34 +86,47 @@ namespace AnointedAutomation.Conscience.Cli
 
             if (args.Length == 0)
             {
-                stderr.WriteLine(Usage());
+                await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
                 return ErrorExitCode;
             }
 
             string command = args[0];
             if (string.Equals(command, "check", StringComparison.Ordinal))
             {
-                return await CheckCommand(args, 1, stdin, stdout, stderr, modelOverride);
+                return await CheckCommand(args, 1, stdin, stdout, stderr, modelOverride).ConfigureAwait(false);
             }
 
             if (string.Equals(command, "claude-hook", StringComparison.Ordinal))
             {
-                return await ClaudeHookCommand(args, 1, stdin, stdout, stderr, modelOverride);
+                return await ClaudeHookCommand(args, 1, stdin, stderr, modelOverride).ConfigureAwait(false);
             }
 
             if (string.Equals(command, "mcp", StringComparison.Ordinal))
             {
-                return await McpCommand(args, 1, stdin, stdout, stderr, modelOverride);
+                return await McpCommand(args, 1, stdin, stdout, stderr, modelOverride).ConfigureAwait(false);
             }
 
             if (string.Equals(command, "serve", StringComparison.Ordinal))
             {
-                return await ServeCommand(args, 1, stderr, modelOverride);
+                return await ServeCommand(args, 1, stderr, modelOverride).ConfigureAwait(false);
             }
 
-            stderr.WriteLine("Unknown command '" + command + "'.");
-            stderr.WriteLine(Usage());
+            await stderr.WriteLineAsync("Unknown command '" + command + "'.").ConfigureAwait(false);
+            await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
             return ErrorExitCode;
+        }
+
+        private static Conscience BuildConscience(
+            string configPath,
+            Func<ConscienceConfig, IStructuredLanguageModel>? modelOverride)
+        {
+            IConfigurationRoot configuration = new ConfigurationBuilder()
+                .SetBasePath(Directory.GetCurrentDirectory())
+                .AddJsonFile(configPath, optional: false, reloadOnChange: false)
+                .AddEnvironmentVariables()
+                .Build();
+
+            return ConscienceHost.Build(configuration, modelOverride);
         }
 
         private static async Task<int> CheckCommand(
@@ -115,272 +140,199 @@ namespace AnointedAutomation.Conscience.Cli
             string? configPath = null;
             bool json = false;
 
-            for (int i = start; i < args.Length; i++)
+            int i = start;
+            while (i < args.Length)
             {
                 string argument = args[i];
                 if (string.Equals(argument, "--json", StringComparison.Ordinal))
                 {
                     json = true;
+                    i++;
                     continue;
                 }
 
-                if (string.Equals(argument, "--config", StringComparison.Ordinal))
+                if (string.Equals(argument, ConfigOption, StringComparison.Ordinal))
                 {
                     if (i + 1 >= args.Length)
                     {
-                        stderr.WriteLine("The --config option needs a value.");
-                        stderr.WriteLine(Usage());
+                        await stderr.WriteLineAsync(ConfigNeedsValue).ConfigureAwait(false);
+                        await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
                         return ErrorExitCode;
                     }
 
-                    configPath = args[++i];
+                    configPath = args[i + 1];
+                    i += 2;
                     continue;
                 }
 
-                stderr.WriteLine("Unknown option '" + argument + "' for check.");
-                stderr.WriteLine(Usage());
+                await stderr.WriteLineAsync(UnknownOptionPrefix + argument + "' for check.").ConfigureAwait(false);
+                await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
                 return ErrorExitCode;
             }
 
             if (configPath == null)
             {
-                stderr.WriteLine("The --config option is required.");
-                stderr.WriteLine(Usage());
+                await stderr.WriteLineAsync(ConfigRequired).ConfigureAwait(false);
+                await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
                 return ErrorExitCode;
             }
 
-            try
-            {
-                Conscience conscience = BuildConscience(configPath, stderr, modelOverride);
-                string actionJson = await stdin.ReadToEndAsync();
-                ConscienceAction action = ConscienceJson.ReadAction(actionJson);
-                ConscienceResult result = await conscience.Check(action, CancellationToken.None);
-
-                if (result.verdict == ConscienceVerdict.Block || result.verdict == ConscienceVerdict.Escalate)
+            return await ExecuteGuarded(
+                async () =>
                 {
-                    await stderr.WriteLineAsync(result.Reason);
-                }
+                    Conscience conscience = BuildConscience(configPath, modelOverride);
+                    string actionJson = await stdin.ReadToEndAsync().ConfigureAwait(false);
+                    ConscienceAction action = ConscienceJson.ReadAction(actionJson);
+                    ConscienceResult result = await conscience.Check(action, CancellationToken.None).ConfigureAwait(false);
 
-                if (json)
-                {
-                    await stdout.WriteAsync(ConscienceJson.WriteResult(result));
-                }
+                    if (result.verdict == ConscienceVerdict.Block || result.verdict == ConscienceVerdict.Escalate)
+                    {
+                        await stderr.WriteLineAsync(result.Reason).ConfigureAwait(false);
+                    }
 
-                return ExitCodeForCheck(result.verdict);
-            }
-            catch (Exception ex)
-            {
-                LogMessage.Error("ConscienceCli.check: the check did not complete.", ex);
-                stderr.WriteLine("The check did not complete: " + ex.Message);
-                return ErrorExitCode;
-            }
+                    if (json)
+                    {
+                        await stdout.WriteAsync(ConscienceJson.WriteResult(result)).ConfigureAwait(false);
+                    }
+
+                    return ExitCodeForCheck(result.verdict);
+                },
+                "ConscienceCli.check",
+                "The check did not complete: ",
+                stderr).ConfigureAwait(false);
         }
 
         private static async Task<int> ClaudeHookCommand(
             string[] args,
             int start,
             TextReader stdin,
-            TextWriter stdout,
             TextWriter stderr,
             Func<ConscienceConfig, IStructuredLanguageModel>? modelOverride)
         {
             string? configPath = null;
 
-            for (int i = start; i < args.Length; i++)
+            int i = start;
+            while (i < args.Length)
             {
                 string argument = args[i];
-                if (string.Equals(argument, "--config", StringComparison.Ordinal))
+                if (string.Equals(argument, ConfigOption, StringComparison.Ordinal))
                 {
                     if (i + 1 >= args.Length)
                     {
-                        stderr.WriteLine("The --config option needs a value.");
-                        stderr.WriteLine(Usage());
+                        await stderr.WriteLineAsync(ConfigNeedsValue).ConfigureAwait(false);
+                        await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
                         return ErrorExitCode;
                     }
 
-                    configPath = args[++i];
+                    configPath = args[i + 1];
+                    i += 2;
                     continue;
                 }
 
-                stderr.WriteLine("Unknown option '" + argument + "' for claude-hook.");
-                stderr.WriteLine(Usage());
+                await stderr.WriteLineAsync(UnknownOptionPrefix + argument + "' for claude-hook.").ConfigureAwait(false);
+                await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
                 return ErrorExitCode;
             }
 
             if (configPath == null)
             {
-                stderr.WriteLine("The --config option is required.");
-                stderr.WriteLine(Usage());
+                await stderr.WriteLineAsync(ConfigRequired).ConfigureAwait(false);
+                await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
                 return ErrorExitCode;
             }
 
-            try
-            {
-                Conscience conscience = BuildConscience(configPath, stderr, modelOverride);
-                string hookJson = await stdin.ReadToEndAsync();
-                ClaudeCodeHook.PreToolUseCall call = ClaudeCodeHook.Parse(hookJson);
-
-                if (!ClaudeCodeHook.ShouldWatch(call.ToolName, conscience.HookTools))
+            return await ExecuteGuarded(
+                async () =>
                 {
-                    return AllowExitCode;
-                }
+                    Conscience conscience = BuildConscience(configPath, modelOverride);
+                    string hookJson = await stdin.ReadToEndAsync().ConfigureAwait(false);
+                    ClaudeCodeHook.PreToolUseCall call = ClaudeCodeHook.Parse(hookJson);
 
-                ConscienceAction action = ClaudeCodeHook.BuildAction(call.SessionId, call.ToolName, call.ToolInput);
-                ConscienceResult result = await conscience.Check(action, CancellationToken.None);
-                if (result.verdict != ConscienceVerdict.Allow)
-                {
-                    await stderr.WriteAsync(ConscienceJson.WriteResult(result));
-                }
-
-                return ExitCodeForHook(result.verdict);
-            }
-            catch (Exception ex)
-            {
-                LogMessage.Error("ConscienceCli.claude-hook: the hook call did not complete.", ex);
-                stderr.WriteLine("The hook call did not complete: " + ex.Message);
-                return ErrorExitCode;
-            }
-        }
-
-        private static async Task<int> McpCommand(
-            string[] args,
-            int start,
-            TextReader stdin,
-            TextWriter stdout,
-            TextWriter stderr,
-            Func<ConscienceConfig, IStructuredLanguageModel>? modelOverride)
-        {
-            string? configPath = null;
-
-            for (int i = start; i < args.Length; i++)
-            {
-                string argument = args[i];
-                if (string.Equals(argument, "--config", StringComparison.Ordinal))
-                {
-                    if (i + 1 >= args.Length)
+                    if (!ClaudeCodeHook.ShouldWatch(call.ToolName, conscience.HookTools))
                     {
-                        stderr.WriteLine("The --config option needs a value.");
-                        stderr.WriteLine(Usage());
-                        return ErrorExitCode;
+                        return AllowExitCode;
                     }
 
-                    configPath = args[++i];
-                    continue;
-                }
-
-                stderr.WriteLine("Unknown option '" + argument + "' for mcp.");
-                stderr.WriteLine(Usage());
-                return ErrorExitCode;
-            }
-
-            if (configPath == null)
-            {
-                stderr.WriteLine("The --config option is required.");
-                stderr.WriteLine(Usage());
-                return ErrorExitCode;
-            }
-
-            try
-            {
-                Conscience conscience = BuildConscience(configPath, stderr, modelOverride);
-                return await McpServer.RunAsync(stdin, stdout, stderr, conscience);
-            }
-            catch (Exception ex)
-            {
-                LogMessage.Error("ConscienceCli.mcp: the MCP server did not complete.", ex);
-                stderr.WriteLine("The MCP server did not complete: " + ex.Message);
-                return ErrorExitCode;
-            }
-        }
-
-        private static async Task<int> ServeCommand(
-            string[] args,
-            int start,
-            TextWriter stderr,
-            Func<ConscienceConfig, IStructuredLanguageModel>? modelOverride)
-        {
-            string? configPath = null;
-            string? url = null;
-
-            for (int i = start; i < args.Length; i++)
-            {
-                string argument = args[i];
-                if (string.Equals(argument, "--config", StringComparison.Ordinal))
-                {
-                    if (i + 1 >= args.Length)
+                    ConscienceAction action = ClaudeCodeHook.BuildAction(call.SessionId, call.ToolName, call.ToolInput);
+                    ConscienceResult result = await conscience.Check(action, CancellationToken.None).ConfigureAwait(false);
+                    if (result.verdict != ConscienceVerdict.Allow)
                     {
-                        stderr.WriteLine("The --config option needs a value.");
-                        stderr.WriteLine(Usage());
-                        return ErrorExitCode;
+                        await stderr.WriteAsync(ConscienceJson.WriteResult(result)).ConfigureAwait(false);
                     }
 
-                    configPath = args[++i];
-                    continue;
-                }
-
-                if (string.Equals(argument, "--urls", StringComparison.Ordinal))
-                {
-                    if (i + 1 >= args.Length)
-                    {
-                        stderr.WriteLine("The --urls option needs a value.");
-                        stderr.WriteLine(Usage());
-                        return ErrorExitCode;
-                    }
-
-                    url = args[++i];
-                    continue;
-                }
-
-                stderr.WriteLine("Unknown option '" + argument + "' for serve.");
-                stderr.WriteLine(Usage());
-                return ErrorExitCode;
-            }
-
-            if (configPath == null)
-            {
-                stderr.WriteLine("The --config option is required.");
-                stderr.WriteLine(Usage());
-                return ErrorExitCode;
-            }
-
-            if (string.IsNullOrWhiteSpace(url))
-            {
-                stderr.WriteLine("The --urls option is required.");
-                stderr.WriteLine(Usage());
-                return ErrorExitCode;
-            }
-
-            try
-            {
-                Conscience conscience = BuildConscience(configPath, stderr, modelOverride);
-
-                WebApplicationBuilder builder = WebApplication.CreateBuilder();
-                builder.WebHost.UseUrls(url);
-                WebApplication app = builder.Build();
-                HttpEndpoint.Map(app, conscience);
-                await app.RunAsync();
-                return AllowExitCode;
-            }
-            catch (Exception ex)
-            {
-                LogMessage.Error("ConscienceCli.serve: the HTTP endpoint did not start.", ex);
-                stderr.WriteLine("The HTTP endpoint did not start: " + ex.Message);
-                return ErrorExitCode;
-            }
+                    return ExitCodeForHook(result.verdict);
+                },
+                "ConscienceCli.claude-hook",
+                "The hook call did not complete: ",
+                stderr).ConfigureAwait(false);
         }
 
-        private static Conscience BuildConscience(
-            string configPath,
-            TextWriter stderr,
-            Func<ConscienceConfig, IStructuredLanguageModel>? modelOverride)
+        private static async Task<int> ExecuteGuarded(
+            Func<Task<int>> action,
+            string logContext,
+            string userMessage,
+            TextWriter stderr)
         {
-            IConfigurationRoot configuration = new ConfigurationBuilder()
-                .SetBasePath(Directory.GetCurrentDirectory())
-                .AddJsonFile(configPath, optional: false, reloadOnChange: false)
-                .AddEnvironmentVariables()
-                .Build();
-
-            return ConscienceHost.Build(configuration, modelOverride);
+            try
+            {
+                return await action().ConfigureAwait(false);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+            }
+            catch (ArgumentException ex)
+            {
+                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+            }
+            catch (JsonException ex)
+            {
+                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+            }
+            catch (IOException ex)
+            {
+                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+            }
+            catch (TimeoutException ex)
+            {
+                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex)
+            {
+                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+            }
+            catch (TaskCanceledException ex)
+            {
+                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+            }
+            catch (InterpretationRejected ex)
+            {
+                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+            }
+            catch (AnthropicTransientException ex)
+            {
+                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+            }
+            catch (AnthropicConfigurationException ex)
+            {
+                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+            }
+            catch (OpenAITransientException ex)
+            {
+                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+            }
+            catch (OpenAIConfigurationException ex)
+            {
+                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+            }
+            catch (GeminiTransientException ex)
+            {
+                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+            }
+            catch (GeminiConfigurationException ex)
+            {
+                return await Fail(ex, logContext, userMessage, stderr).ConfigureAwait(false);
+            }
         }
 
         private static int ExitCodeForCheck(ConscienceVerdict verdict)
@@ -406,6 +358,141 @@ namespace AnointedAutomation.Conscience.Cli
             }
 
             return BlockExitCode;
+        }
+
+        private static async Task<int> Fail(Exception ex, string logContext, string userMessage, TextWriter stderr)
+        {
+            LogMessage.Error(logContext + ": " + userMessage, ex);
+            await stderr.WriteLineAsync(userMessage + ex.Message).ConfigureAwait(false);
+            return ErrorExitCode;
+        }
+
+        private static async Task<int> McpCommand(
+            string[] args,
+            int start,
+            TextReader stdin,
+            TextWriter stdout,
+            TextWriter stderr,
+            Func<ConscienceConfig, IStructuredLanguageModel>? modelOverride)
+        {
+            string? configPath = null;
+
+            int i = start;
+            while (i < args.Length)
+            {
+                string argument = args[i];
+                if (string.Equals(argument, ConfigOption, StringComparison.Ordinal))
+                {
+                    if (i + 1 >= args.Length)
+                    {
+                        await stderr.WriteLineAsync(ConfigNeedsValue).ConfigureAwait(false);
+                        await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
+                        return ErrorExitCode;
+                    }
+
+                    configPath = args[i + 1];
+                    i += 2;
+                    continue;
+                }
+
+                await stderr.WriteLineAsync(UnknownOptionPrefix + argument + "' for mcp.").ConfigureAwait(false);
+                await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
+                return ErrorExitCode;
+            }
+
+            if (configPath == null)
+            {
+                await stderr.WriteLineAsync(ConfigRequired).ConfigureAwait(false);
+                await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
+                return ErrorExitCode;
+            }
+
+            return await ExecuteGuarded(
+                async () =>
+                {
+                    Conscience conscience = BuildConscience(configPath, modelOverride);
+                    return await McpServer.RunAsync(stdin, stdout, stderr, conscience).ConfigureAwait(false);
+                },
+                "ConscienceCli.mcp",
+                "The MCP server did not complete: ",
+                stderr).ConfigureAwait(false);
+        }
+
+        private static async Task<int> ServeCommand(
+            string[] args,
+            int start,
+            TextWriter stderr,
+            Func<ConscienceConfig, IStructuredLanguageModel>? modelOverride)
+        {
+            string? configPath = null;
+            string? url = null;
+
+            int i = start;
+            while (i < args.Length)
+            {
+                string argument = args[i];
+                if (string.Equals(argument, ConfigOption, StringComparison.Ordinal))
+                {
+                    if (i + 1 >= args.Length)
+                    {
+                        await stderr.WriteLineAsync(ConfigNeedsValue).ConfigureAwait(false);
+                        await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
+                        return ErrorExitCode;
+                    }
+
+                    configPath = args[i + 1];
+                    i += 2;
+                    continue;
+                }
+
+                if (string.Equals(argument, "--urls", StringComparison.Ordinal))
+                {
+                    if (i + 1 >= args.Length)
+                    {
+                        await stderr.WriteLineAsync("The --urls option needs a value.").ConfigureAwait(false);
+                        await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
+                        return ErrorExitCode;
+                    }
+
+                    url = args[i + 1];
+                    i += 2;
+                    continue;
+                }
+
+                await stderr.WriteLineAsync(UnknownOptionPrefix + argument + "' for serve.").ConfigureAwait(false);
+                await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
+                return ErrorExitCode;
+            }
+
+            if (configPath == null)
+            {
+                await stderr.WriteLineAsync(ConfigRequired).ConfigureAwait(false);
+                await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
+                return ErrorExitCode;
+            }
+
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                await stderr.WriteLineAsync("The --urls option is required.").ConfigureAwait(false);
+                await stderr.WriteLineAsync(Usage()).ConfigureAwait(false);
+                return ErrorExitCode;
+            }
+
+            return await ExecuteGuarded(
+                async () =>
+                {
+                    Conscience conscience = BuildConscience(configPath, modelOverride);
+
+                    WebApplicationBuilder builder = WebApplication.CreateBuilder();
+                    builder.WebHost.UseUrls(url);
+                    WebApplication app = builder.Build();
+                    HttpEndpoint.Map(app, conscience);
+                    await app.RunAsync().ConfigureAwait(false);
+                    return AllowExitCode;
+                },
+                "ConscienceCli.serve",
+                "The HTTP endpoint did not start: ",
+                stderr).ConfigureAwait(false);
         }
 
         private static string Usage()
