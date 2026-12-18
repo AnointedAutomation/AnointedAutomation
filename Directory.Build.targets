@@ -5,7 +5,6 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <RunAnalyzersDuringBuild>true</RunAnalyzersDuringBuild>
-    <WarningsNotAsErrors>$(WarningsNotAsErrors);CA1502;S3776;S107;S108;S4144;CA2016;CA2200;CA1031;CA1506;CA1822;IDE0051;S125;S1192</WarningsNotAsErrors>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138"
