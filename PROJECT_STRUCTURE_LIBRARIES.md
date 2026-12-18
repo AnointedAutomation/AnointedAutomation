@@ -841,6 +841,12 @@ Channel-independent notification messages, validation findings, per-channel form
 - Tests: `AnointedAutomation.Notifications.Tests`.
 - README.md: usage and reference.
 
+### 47. AnointedAutomation.Conscience.Cli v1.0.0 (`dotnet/AnointedAutomation.Conscience.Cli/`)
+The `conscience` dotnet tool: checks a described action against the conscience (love God, love neighbor) over the shared JSON contract, through `check`, `claude-hook`, `mcp` (stdio JSON-RPC 2.0 `conscience_check`) and `serve` (`POST /conscience/check`), plus the OpenAI-style function-calling tool definition.
+
+- Tests: `AnointedAutomation.Conscience.Cli.Tests`, `AnointedAutomation.Concepts.Tests` (`ConscienceJsonTests`).
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

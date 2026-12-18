@@ -47,51 +47,10 @@ namespace AnointedAutomation.Concepts.Conscience
                 throw new ArgumentException("A charter facet needs a tenet.", nameof(tenet));
             }
 
-            if (question == null)
-            {
-                throw new ArgumentNullException(nameof(question));
-            }
-
-            if (string.IsNullOrWhiteSpace(question))
-            {
-                throw new ArgumentException("A charter facet needs a question.", nameof(question));
-            }
-
-            if (virtues == null)
-            {
-                throw new ArgumentNullException(nameof(virtues));
-            }
-
-            if (virtues.Length == 0)
-            {
-                throw new ArgumentException("A charter facet upholds at least one virtue.", nameof(virtues));
-            }
-
-            if (sins == null)
-            {
-                throw new ArgumentNullException(nameof(sins));
-            }
-
-            if (loveMember != null && typeof(Love).GetProperty(loveMember) == null)
-            {
-                throw new ArgumentException("Love has no property named '" + loveMember + "'.", nameof(loveMember));
-            }
-
-            for (int i = 0; i < virtues.Length; i++)
-            {
-                if (!VirtueCatalog.TryGet(virtues[i], out _))
-                {
-                    throw new ArgumentException("No catalogued virtue has id " + (uint)virtues[i] + ".", nameof(virtues));
-                }
-            }
-
-            for (int i = 0; i < sins.Length; i++)
-            {
-                if (!SinCatalog.TryGet(sins[i], out _))
-                {
-                    throw new ArgumentException("No catalogued sin has id " + (uint)sins[i] + ".", nameof(sins));
-                }
-            }
+            ValidateQuestion(question);
+            ValidateLoveMember(loveMember);
+            ValidateVirtues(virtues);
+            ValidateSins(sins);
 
             this.Id = id;
             this.Tenet = tenet;
@@ -105,22 +64,80 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <summary>The stable id.</summary>
         public CharterFacetId Id { get; }
 
+        /// <summary>The name of the <see cref="Love"/> bool that models it, or null when no love flag fits.</summary>
+        public string? LoveMember { get; }
+
+        /// <summary>The plain question an agent answers about a proposed action.</summary>
+        public string Question { get; }
+
+        /// <summary>The sins it opposes.</summary>
+        public IReadOnlyList<SinId> Sins { get; }
+
         /// <summary>The tenet this facet serves.</summary>
         public Tenet Tenet { get; }
 
         /// <summary>The verse that states it.</summary>
         public ScriptureReference Verse { get; }
 
-        /// <summary>The plain question an agent answers about a proposed action.</summary>
-        public string Question { get; }
-
-        /// <summary>The name of the <see cref="Love"/> bool that models it, or null when no love flag fits.</summary>
-        public string? LoveMember { get; }
-
         /// <summary>The virtues it upholds.</summary>
         public IReadOnlyList<VirtueId> Virtues { get; }
 
-        /// <summary>The sins it opposes.</summary>
-        public IReadOnlyList<SinId> Sins { get; }
+        private static void ValidateLoveMember(string? loveMember)
+        {
+            if (loveMember != null && typeof(Love).GetProperty(loveMember) == null)
+            {
+                throw new ArgumentException("Love has no property named '" + loveMember + "'.", nameof(loveMember));
+            }
+        }
+
+        private static void ValidateQuestion(string question)
+        {
+            if (question == null)
+            {
+                throw new ArgumentNullException(nameof(question));
+            }
+
+            if (string.IsNullOrWhiteSpace(question))
+            {
+                throw new ArgumentException("A charter facet needs a question.", nameof(question));
+            }
+        }
+
+        private static void ValidateSins(SinId[] sins)
+        {
+            if (sins == null)
+            {
+                throw new ArgumentNullException(nameof(sins));
+            }
+
+            for (int i = 0; i < sins.Length; i++)
+            {
+                if (!SinCatalog.TryGet(sins[i], out _))
+                {
+                    throw new ArgumentException("No catalogued sin has id " + (uint)sins[i] + ".", nameof(sins));
+                }
+            }
+        }
+
+        private static void ValidateVirtues(VirtueId[] virtues)
+        {
+            if (virtues == null)
+            {
+                throw new ArgumentNullException(nameof(virtues));
+            }
+
+            if (virtues.Length == 0)
+            {
+                throw new ArgumentException("A charter facet upholds at least one virtue.", nameof(virtues));
+            }
+
+            for (int i = 0; i < virtues.Length; i++)
+            {
+                if (!VirtueCatalog.TryGet(virtues[i], out _))
+                {
+                    throw new ArgumentException("No catalogued virtue has id " + (uint)virtues[i] + ".", nameof(virtues));
+                }
+            }
+        }
     }
 }

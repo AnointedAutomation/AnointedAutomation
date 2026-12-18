@@ -886,7 +886,7 @@
     },
     {
       "id": "AnointedAutomation.Concepts",
-      "version": "4.1.1",
+      "version": "4.2.0",
       "targetFramework": "net10.0",
       "description": "Models Biblical concepts as .NET types: love as a behavior tree, a moral reality that reads acts against God's character, and an epistemics engine that checks claims for consistency.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Concepts",
@@ -935,6 +935,7 @@
         "ConscienceResult",
         "ConscienceSource",
         "ConscienceVerdict",
+        "ConscienceJson",
         "ScriptureReference",
         "ISinConsequence",
         "SinConsequenceRegistry",
@@ -979,7 +980,7 @@
         "IPromotionPolicy",
         "FactPromotion"
       ],
-      "notes": "Mathematics supplies a catalog of FoundationalClaim values for the EpistemicLedger. 1.1.0 adds the Trinity, the triadic coherence rule, the love triad with a commitment gate, and Creed.ToJson()/Creed.ToPrompt() for AI system prompts. The Reasoning namespace adds the dual reasoning engine contracts (TruthValue with Kleene logic, Assertion, Query, Answer, Provenance, IReasoner) and, in 2.1.0, CanonReasoner (deterministic, offline, Scripture-grounded; Unknown is never False); Proposition.Standing and Examination.Standing are TruthValue (were bool?). Only the owner can approve promoting an AI interpretation into a permanent fact. 2.2.0 adds LanguageReasoner (Reasoning.Language): an ILanguageModel port with no AI SDK in core, a deterministic PromptComposer that asks once for every field as one JSON object, a strict InterpretationParser that rejects any invalid reply (InterpretationRejected, logged in full), Language answers that are always Unverified, and AnswerDescriber.Describe for any answer. 2.3.0 adds HybridReasoner (Reasoning.Hybrid): canon first, and only on Unknown one cached language call per owner, query and model, kept in an owner-private InterpretationLedger (no cross-owner listing, never inserted into CanonFacts); Promote and Reject need an injected IPromotionPolicy (no default), and Promote returns a FactPromotion for a reviewed catalog PR. 2.4.0: free-text asks (Reasoning.Language.FreeText): FreeTextQuestion (1-2000 chars, AskMode BibleAnswer/BibleStudy/DreamAnalysis), FreeTextPromptComposer with its own reply schema (answer, verdict, confidence, scripture, Hebrew/Aramaic/Greek words; NASB English; question JSON-encoded), strict FreeTextAnswerParser, one-call FreeTextReasoner over IStructuredLanguageModel. Breaking in 4.0.0: compiled with nullable reference types enabled; Love, Agape, SacrificialLove and SelfSeekingLove take and expose string? Lover and Beloved, Bond.Third and the LoveAction members are string?, BehaviorResult.Action is LoveAction? and Situation.Description is string?; IInterpretationStore.Find and FindByQuery return Task<InterpretationEntry?> (implementers must change their signatures) and HybridResult.Entry is nullable; CanonFacts.TryGetFact, TryGetConcept and TryGetAttribute and SinCatalog.TryGet use [NotNullWhen(true)] out T?; InterpretationRejected takes Exception? inner; new SinEntry.RequiredCategory. See the package CHANGELOG.md. 4.1.0 (additive) adds the virtue catalog: VirtueCatalog holds 59 Scripture-referenced virtues (the nine fruits of the Spirit first, with Greek and Hebrew terms), each with a stable VirtueId, a VirtueCategory and typed Scripture references; VirtueCatalog.Concept(VirtueId) returns the existing MoralConcept (VirtueId.Love is the Love triad and points to Love.Agape()), SinEntry.OpposingVirtues maps each sin to its opposing virtues, and Creed.ToJson()/Creed.ToPrompt() export the catalog. 4.1.0 (breaking) folds the hand-written virtue classes into the catalog: the 58 public classes (Compassion, SelfSacrifice, Atonement, Joy and the rest) are removed, VirtueCatalog.Concept(VirtueId) returns a CataloguedVirtue, VirtueEntry carries Restoration and UpholdsFacets, and Creed.MoralConcepts() and CanonFacts include every catalogued virtue."
+      "notes": "Mathematics supplies a catalog of FoundationalClaim values for the EpistemicLedger. 1.1.0 adds the Trinity, the triadic coherence rule, the love triad with a commitment gate, and Creed.ToJson()/Creed.ToPrompt() for AI system prompts. The Reasoning namespace adds the dual reasoning engine contracts (TruthValue with Kleene logic, Assertion, Query, Answer, Provenance, IReasoner) and, in 2.1.0, CanonReasoner (deterministic, offline, Scripture-grounded; Unknown is never False); Proposition.Standing and Examination.Standing are TruthValue (were bool?). Only the owner can approve promoting an AI interpretation into a permanent fact. 2.2.0 adds LanguageReasoner (Reasoning.Language): an ILanguageModel port with no AI SDK in core, a deterministic PromptComposer that asks once for every field as one JSON object, a strict InterpretationParser that rejects any invalid reply (InterpretationRejected, logged in full), Language answers that are always Unverified, and AnswerDescriber.Describe for any answer. 2.3.0 adds HybridReasoner (Reasoning.Hybrid): canon first, and only on Unknown one cached language call per owner, query and model, kept in an owner-private InterpretationLedger (no cross-owner listing, never inserted into CanonFacts); Promote and Reject need an injected IPromotionPolicy (no default), and Promote returns a FactPromotion for a reviewed catalog PR. 2.4.0: free-text asks (Reasoning.Language.FreeText): FreeTextQuestion (1-2000 chars, AskMode BibleAnswer/BibleStudy/DreamAnalysis), FreeTextPromptComposer with its own reply schema (answer, verdict, confidence, scripture, Hebrew/Aramaic/Greek words; NASB English; question JSON-encoded), strict FreeTextAnswerParser, one-call FreeTextReasoner over IStructuredLanguageModel. Breaking in 4.0.0: compiled with nullable reference types enabled; Love, Agape, SacrificialLove and SelfSeekingLove take and expose string? Lover and Beloved, Bond.Third and the LoveAction members are string?, BehaviorResult.Action is LoveAction? and Situation.Description is string?; IInterpretationStore.Find and FindByQuery return Task<InterpretationEntry?> (implementers must change their signatures) and HybridResult.Entry is nullable; CanonFacts.TryGetFact, TryGetConcept and TryGetAttribute and SinCatalog.TryGet use [NotNullWhen(true)] out T?; InterpretationRejected takes Exception? inner; new SinEntry.RequiredCategory. See the package CHANGELOG.md. 4.1.0 (additive) adds the virtue catalog: VirtueCatalog holds 59 Scripture-referenced virtues (the nine fruits of the Spirit first, with Greek and Hebrew terms), each with a stable VirtueId, a VirtueCategory and typed Scripture references; VirtueCatalog.Concept(VirtueId) returns the existing MoralConcept (VirtueId.Love is the Love triad and points to Love.Agape()), SinEntry.OpposingVirtues maps each sin to its opposing virtues, and Creed.ToJson()/Creed.ToPrompt() export the catalog. 4.1.0 (breaking) folds the hand-written virtue classes into the catalog: the 58 public classes (Compassion, SelfSacrifice, Atonement, Joy and the rest) are removed, VirtueCatalog.Concept(VirtueId) returns a CataloguedVirtue, VirtueEntry carries Restoration and UpholdsFacets, and Creed.MoralConcepts() and CanonFacts include every catalogued virtue. 4.2.0 adds ConscienceJson, the shared conscience JSON contract: ReadAction, WriteResult, ActionSchema and ResultSchema."
     },
     {
       "id": "AnointedAutomation.Enums",
@@ -1148,6 +1149,41 @@
         "OpenAIConfigurationException"
       ],
       "notes": "All options required (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds); no defaults or fallback model. One structured-output Chat Completions call per question; bounded backoff on 429/408/5xx/network/timeout then OpenAITransientException; 401/403 and missing config raise OpenAIConfigurationException. Register with services.AddOpenAILanguageModel(section). Core never references this package; only the owner may promote AI interpretations (IPromotionPolicy). Implements IStructuredLanguageModel: Complete(prompt, replySchema, ct) sends a caller reply schema (converted once and cached per schema)."
+    },
+    {
+      "id": "AnointedAutomation.Conscience.Cli",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "The conscience dotnet tool: checks a described action against the conscience (love God, love neighbor) through check (stdin action, stdout verdict), claude-hook (Claude Code PreToolUse), mcp (stdio JSON-RPC 2.0 conscience_check) and serve (POST /conscience/check), with one shared JSON contract in ConscienceJson.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Conscience.Cli",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Conscience.Cli",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Conscience.Cli/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Concepts",
+          "AnointedAutomation.Concepts.Anthropic",
+          "AnointedAutomation.Concepts.Gemini",
+          "AnointedAutomation.Concepts.OpenAI",
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Conscience.Cli"
+      ],
+      "keyTypes": [
+        "ConscienceCli",
+        "ConscienceConfig",
+        "ConscienceHost",
+        "Conscience",
+        "JsonLinesJudgmentStore",
+        "IJudgmentStore",
+        "ClaudeCodeHook",
+        "McpServer",
+        "HttpEndpoint",
+        "Program"
+      ],
+      "notes": "Install with dotnet tool install --global AnointedAutomation.Conscience.Cli; the command is conscience. Every command needs --config <path> with a required Conscience section (Owner, Provider Anthropic/OpenAI/Gemini, StorePath, HookTools); API keys come from environment variables, never the config file. Exit codes: 0 Allow, 2 Block, 3 Escalate (claude-hook uses 2 for Block and Escalate), 1 input or config error. Verdicts persist in the JSON Lines store so the same action is never paid for twice and a block cannot be retried around. The judging provider must differ from the agent being judged. The OpenAI-style function-calling tool definition is adapters/function-calling/conscience_check.tool.json."
     },
     {
       "id": "AnointedAutomation.DataQuality",

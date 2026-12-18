@@ -749,6 +749,20 @@ namespace AnointedAutomation.Analyzers
             }
         }
 
+        private static bool IsIgnored(ICatchClauseOperation clause, Settings settings)
+        {
+            string caughtType = clause.ExceptionType.ToDisplayString();
+            return settings.IgnoredExceptionTypes.Any(entry => string.Equals(entry, caughtType, StringComparison.Ordinal));
+        }
+
+        private static bool MatchesHelper(IMethodSymbol method, Settings settings)
+        {
+            string name = method.ContainingType == null
+                ? method.Name
+                : method.ContainingType.ToDisplayString() + "." + method.Name;
+            return settings.LoggingHelpers.Any(helper => string.Equals(helper, name, StringComparison.Ordinal));
+        }
+
         private sealed class Settings
         {
             private Settings(
