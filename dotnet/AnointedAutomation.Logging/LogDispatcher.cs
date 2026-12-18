@@ -15,13 +15,13 @@ namespace AnointedAutomation.Logging
     /// </summary>
     internal sealed class LogDispatcher
     {
-        private readonly object _sync = new object();
-        private readonly Queue<LogMessage> _pending = new Queue<LogMessage>();
         private readonly int _capacity;
-        private LogMessage.LogAddedEventHandler? _handlers;
-        private bool _everSubscribed;
+        private readonly Queue<LogMessage> _pending = new Queue<LogMessage>();
+        private readonly object _sync = new object();
         private bool _buffering;
         private long _dropped;
+        private bool _everSubscribed;
+        private LogMessage.LogAddedEventHandler? _handlers;
 
         /// <summary>
         /// Creates a dispatcher whose startup buffer holds at most <paramref name="capacity"/> messages.
@@ -64,6 +64,40 @@ namespace AnointedAutomation.Logging
                 }
                 _buffering = true;
                 return true;
+            }
+        }
+
+        /// <summary>
+        /// Delivers a message to every subscriber in isolation, or buffers it while no subscriber has ever attached.
+        /// </summary>
+        /// <param name="log">The new message.</param>
+        internal void Raise(LogMessage log)
+        {
+            LogMessage.LogAddedEventHandler? handlers = Volatile.Read(ref _handlers);
+            if (handlers == null)
+            {
+                lock (_sync)
+                {
+                    if (_buffering && !_everSubscribed)
+                    {
+                        if (_pending.Count >= _capacity)
+                        {
+                            _pending.Dequeue();
+                            _dropped++;
+                        }
+                        _pending.Enqueue(log);
+                        return;
+                    }
+                    handlers = _handlers;
+                }
+                if (handlers == null)
+                {
+                    return;
+                }
+            }
+            foreach (Delegate handler in handlers.GetInvocationList())
+            {
+                Invoke((LogMessage.LogAddedEventHandler)handler, log);
             }
         }
 
@@ -120,40 +154,6 @@ namespace AnointedAutomation.Logging
         }
 
         /// <summary>
-        /// Delivers a message to every subscriber in isolation, or buffers it while no subscriber has ever attached.
-        /// </summary>
-        /// <param name="log">The new message.</param>
-        internal void Raise(LogMessage log)
-        {
-            LogMessage.LogAddedEventHandler? handlers = Volatile.Read(ref _handlers);
-            if (handlers == null)
-            {
-                lock (_sync)
-                {
-                    if (_buffering && !_everSubscribed)
-                    {
-                        if (_pending.Count >= _capacity)
-                        {
-                            _pending.Dequeue();
-                            _dropped++;
-                        }
-                        _pending.Enqueue(log);
-                        return;
-                    }
-                    handlers = _handlers;
-                }
-                if (handlers == null)
-                {
-                    return;
-                }
-            }
-            foreach (Delegate handler in handlers.GetInvocationList())
-            {
-                Invoke((LogMessage.LogAddedEventHandler)handler, log);
-            }
-        }
-
-        /// <summary>
         /// Runs one subscriber; a subscriber that throws is logged at Warning with the full exception and never
         /// propagates into the code that merely logged.
         /// </summary>
@@ -163,7 +163,7 @@ namespace AnointedAutomation.Logging
             {
                 handler(log, new LogMessageEventArgs(log));
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 // Logged through LoggingFaults: it writes a Warning with the full exception, and falls back to the console
                 // only for a failure that happens while another one is being logged, so it cannot recurse without end.

@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -38,33 +39,55 @@ namespace AnointedAutomation.Logging
     /// </summary>
     public sealed class ApiLogShipper : IDisposable
     {
-        /// <summary>The ingest route under the base URL.</summary>
-        public const string Route = "api/client/logs";
-
         /// <summary>The header that carries the client API key.</summary>
         public const string ApiKeyHeader = "x-client-api-key";
 
+        private const int MaxRejectedBatchPreviewLength = 500;
+
         private const string ReportPrefix = "[AnointedAutomation.Logging.ApiLogShipper] ";
 
-        private const int MaxRejectedBatchPreviewLength = 500;
+        /// <summary>The ingest route under the base URL.</summary>
+        public const string Route = "api/client/logs";
 
         // True on the async flow that sends batches, so logs raised there (the shipper's HTTP calls) never loop back in.
         private static readonly AsyncLocal<bool> ShippingFlow = new AsyncLocal<bool>();
 
-        private readonly ApiLogShipperOptions _options;
-        private readonly HttpClient _httpClient;
         private readonly bool _ownsHttpClient;
-        private readonly Uri _endpoint;
-        private readonly LogStoreThrottle _throttle;
-        private readonly Action<string> _report;
-        private readonly object _gate = new object();
-        private readonly LinkedList<ShippedEntry> _queue = new LinkedList<ShippedEntry>();
+
         private readonly SemaphoreSlim _batchReady = new SemaphoreSlim(0, 1);
-        private long _dropped;
-        private int _consecutiveFailures;
+
+        private readonly Uri _endpoint;
+
+        private readonly object _gate = new object();
+
+        private readonly HttpClient _httpClient;
+
+        private readonly ApiLogShipperOptions _options;
+
+        private readonly LinkedList<ShippedEntry> _queue = new LinkedList<ShippedEntry>();
+
+        private readonly Action<string> _report;
+
+        private readonly LogStoreThrottle _throttle;
+
         private bool _authFailureReported;
-        private CancellationTokenSource? _loopCancel;
+
+        private int _consecutiveFailures;
+
+        private long _dropped;
+
         private Task? _loop;
+
+        private CancellationTokenSource? _loopCancel;
+
+        /// <summary>
+        /// Creates a shipper with its own HttpClient, disposed by <see cref="Dispose"/>.
+        /// </summary>
+        /// <param name="options">The settings; validated here.</param>
+        public ApiLogShipper(ApiLogShipperOptions options)
+            : this(options, new HttpClient(), true, new LogStoreThrottle(), line => Console.Error.WriteLine(line))
+        {
+        }
 
         /// <summary>
         /// Creates a shipper that sends through the given HttpClient (owned by the caller, created once).
@@ -73,15 +96,6 @@ namespace AnointedAutomation.Logging
         /// <param name="httpClient">The client to post with; it must not carry its own retry handler.</param>
         public ApiLogShipper(ApiLogShipperOptions options, HttpClient httpClient)
             : this(options, httpClient, false, new LogStoreThrottle(), line => Console.Error.WriteLine(line))
-        {
-        }
-
-        /// <summary>
-        /// Creates a shipper with its own HttpClient, disposed by <see cref="Dispose"/>.
-        /// </summary>
-        /// <param name="options">The settings; validated here.</param>
-        public ApiLogShipper(ApiLogShipperOptions options)
-            : this(options, new HttpClient(), true, new LogStoreThrottle(), line => Console.Error.WriteLine(line))
         {
         }
 
@@ -98,7 +112,10 @@ namespace AnointedAutomation.Logging
             _ownsHttpClient = ownsHttpClient;
             _throttle = throttle ?? throw new ArgumentNullException(nameof(throttle));
             _report = report ?? throw new ArgumentNullException(nameof(report));
-            _endpoint = new Uri(options.BaseUrl.TrimEnd('/') + "/" + Route, UriKind.Absolute);
+            UriBuilder endpointBuilder = new UriBuilder(new Uri(options.BaseUrl, UriKind.Absolute));
+            string basePath = endpointBuilder.Path.TrimEnd(Path.AltDirectorySeparatorChar);
+            endpointBuilder.Path = basePath + Path.AltDirectorySeparatorChar + Route;
+            _endpoint = endpointBuilder.Uri;
         }
 
         /// <summary>Entries waiting to be sent.</summary>
@@ -115,6 +132,21 @@ namespace AnointedAutomation.Logging
 
         /// <summary>Failed POSTs in a row (reset by a sent or dropped batch).</summary>
         internal int consecutiveFailures => Volatile.Read(ref _consecutiveFailures);
+
+        /// <summary>Unsubscribes, cancels the loop and disposes the HttpClient when this shipper created it.</summary>
+        public void Dispose()
+        {
+            LogMessage.LogAdded -= OnLogAdded;
+            if (_loopCancel != null)
+            {
+                _loopCancel.Cancel();
+                _loopCancel.Dispose();
+            }
+            if (_ownsHttpClient)
+            {
+                _httpClient.Dispose();
+            }
+        }
 
         /// <summary>
         /// Subscribes to <see cref="LogMessage.LogAdded"/> and starts the background send loop.
@@ -150,7 +182,11 @@ namespace AnointedAutomation.Logging
             {
                 if (_loopCancel != null && _loop != null)
                 {
+#if NET8_0_OR_GREATER
+                    await _loopCancel.CancelAsync().ConfigureAwait(false);
+#else
                     _loopCancel.Cancel();
+#endif
                     Task stopped = await Task.WhenAny(_loop, Task.Delay(Timeout.Infinite, budget.Token)).ConfigureAwait(false);
                     if (!ReferenceEquals(stopped, _loop))
                     {
@@ -164,32 +200,22 @@ namespace AnointedAutomation.Logging
             }
         }
 
-        /// <summary>Unsubscribes, cancels the loop and disposes the HttpClient when this shipper created it.</summary>
-        public void Dispose()
-        {
-            LogMessage.LogAdded -= OnLogAdded;
-            if (_loopCancel != null)
-            {
-                _loopCancel.Cancel();
-                _loopCancel.Dispose();
-            }
-            if (_ownsHttpClient)
-            {
-                _httpClient.Dispose();
-            }
-        }
-
         /// <summary>
         /// Queues one message: skips Debug, Trace, empty text and anything raised on the shipping flow, applies the
         /// throttle, appends and drops the oldest beyond capacity. Never blocks beyond a short lock and never throws.
         /// </summary>
         internal void Accept(LogMessage log)
         {
-            if (ShippingFlow.Value || log.messageType == MessageType.Debug || log.messageType == MessageType.Trace || string.IsNullOrEmpty(log.Message))
+            string? logged = log.Message;
+            if (ShippingFlow.Value || log.messageType == MessageType.Debug || log.messageType == MessageType.Trace)
             {
                 return;
             }
-            string message = log.Message!;
+            if (logged == null || logged.Length == 0)
+            {
+                return;
+            }
+            string message = logged;
             string category = log.Category == null ? string.Empty : log.Category;
             if (!_throttle.TryPass(category, log.messageType, null, message))
             {
@@ -208,80 +234,28 @@ namespace AnointedAutomation.Logging
         /// </summary>
         internal async Task<FlushOutcome> FlushOnceAsync(CancellationToken cancellationToken)
         {
-            foreach (LogStoreThrottleSummary summary in _throttle.TakeSummaries(force: false))
-            {
-                Append(new ShippedEntry(MessageType.Warning.ToString(), summary.Text, nameof(LogStoreThrottle), DateTime.UtcNow), front: false);
-            }
+            AppendSummaries(force: false);
             List<ShippedEntry> batch = TakeBatch();
             if (batch.Count == 0)
             {
                 return FlushOutcome.Empty;
             }
             string body = BuildBody(batch);
-            HttpStatusCode status;
-            try
+            (HttpStatusCode? status, FlushOutcome? outcome) = await PostBatchAsync(batch, body, cancellationToken).ConfigureAwait(false);
+            if (outcome.HasValue)
             {
-                using (CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-                using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, _endpoint))
-                {
-                    limit.CancelAfter(_options.postTimeout);
-                    request.Headers.Add(ApiKeyHeader, _options.ClientApiKey);
-                    request.Content = new StringContent(body, Encoding.UTF8, "application/json");
-                    using (HttpResponseMessage response = await _httpClient.SendAsync(request, limit.Token).ConfigureAwait(false))
-                    {
-                        status = response.StatusCode;
-                    }
-                }
+                return outcome.Value;
             }
-            catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
-            {
-                ReturnToFront(batch);
-                LogFault("Warning: stopping during a POST of " + batch.Count + " log entries; they stay queued", exception);
-                throw;
-            }
-            catch (Exception exception) when (exception is HttpRequestException || exception is OperationCanceledException)
-            {
-                string reason = exception is OperationCanceledException
-                    ? "timed out after " + _options.postTimeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s"
-                    : exception.GetType().Name;
-                FlushOutcome outcome = RequeueForRetry(batch);
-                LogFault("Warning: POST of " + batch.Count + " log entries to " + _endpoint + " failed (" + reason + "); the entries stay queued and the next try is in " + NextRetryDelay().TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s", exception);
-                return outcome;
-            }
+            return HandleAnswer(status!.Value, batch, body);
+        }
 
-            int code = (int)status;
-            if (code >= 200 && code <= 299)
-            {
-                Interlocked.Exchange(ref _consecutiveFailures, 0);
-                _authFailureReported = false;
-                long dropped = Interlocked.Exchange(ref _dropped, 0);
-                if (dropped > 0)
-                {
-                    Append(new ShippedEntry(MessageType.Warning.ToString(), "ApiLogShipper dropped " + dropped + " log entries because its queue (capacity " + _options.capacity + ") was full while the API could not be reached.", nameof(ApiLogShipper), DateTime.UtcNow), front: true);
-                }
-                return FlushOutcome.Sent;
-            }
-            if (code == 401 || code == 403)
-            {
-                ReturnToFront(batch);
-                Interlocked.Exchange(ref _consecutiveFailures, int.MaxValue / 2);
-                if (!_authFailureReported)
-                {
-                    _authFailureReported = true;
-                    _report(ReportPrefix + "Critical: " + _endpoint + " answered " + code + ": the client API key is missing the logs:write scope or is not valid. Logs stay queued and the shipper retries every " + _options.backoffMax.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s.");
-                }
-                return FlushOutcome.Retry;
-            }
-            if (code == 408 || code == 429 || code >= 500)
-            {
-                return Retry(batch, "Warning: " + _endpoint + " answered " + code + " for " + batch.Count + " log entries");
-            }
-            Interlocked.Exchange(ref _consecutiveFailures, 0);
-            string preview = body.Length <= MaxRejectedBatchPreviewLength
-                ? body
-                : body.Substring(0, MaxRejectedBatchPreviewLength) + "... (" + body.Length.ToString(CultureInfo.InvariantCulture) + " chars total)";
-            _report(ReportPrefix + "Error: " + _endpoint + " answered " + code + " and rejected a batch of " + batch.Count + " log entries; the batch is dropped. Batch preview: " + preview);
-            return FlushOutcome.Discarded;
+        /// <summary>
+        /// Writes a fault of the shipper itself to the local report (standard error), never into <see cref="LogMessage"/>,
+        /// which would feed the shipper its own failures. Listed in aa0005.logger_methods.
+        /// </summary>
+        internal void LogFault(string text, Exception exception)
+        {
+            _report(ReportPrefix + text + ": " + exception);
         }
 
         /// <summary>The wait before the next retry after the current run of failures.</summary>
@@ -296,46 +270,50 @@ namespace AnointedAutomation.Logging
             return ticks >= _options.backoffMax.Ticks ? _options.backoffMax : TimeSpan.FromTicks((long)ticks);
         }
 
-        private void OnLogAdded(object sender, LogMessageEventArgs e)
+        private void Append(ShippedEntry entry, bool front)
         {
-            Accept(e.Log);
+            lock (_gate)
+            {
+                if (front)
+                {
+                    _queue.AddFirst(entry);
+                }
+                else
+                {
+                    _queue.AddLast(entry);
+                }
+                TrimLocked();
+                SignalLocked();
+            }
         }
 
-        private async Task RunAsync(CancellationToken cancellationToken)
+        private void AppendSummaries(bool force)
         {
-            ShippingFlow.Value = true;
-            bool faulted = false;
-            while (!cancellationToken.IsCancellationRequested)
+            foreach (LogStoreThrottleSummary summary in _throttle.TakeSummaries(force))
             {
-                try
-                {
-                    if (faulted)
-                    {
-                        faulted = false;
-                        await Task.Delay(_options.backoffMax, cancellationToken).ConfigureAwait(false);
-                    }
-                    FlushOutcome outcome = await FlushOnceAsync(cancellationToken).ConfigureAwait(false);
-                    if (outcome == FlushOutcome.Retry)
-                    {
-                        await Task.Delay(NextRetryDelay(), cancellationToken).ConfigureAwait(false);
-                    }
-                    else if (queuedCount < _options.batchSize)
-                    {
-                        await _batchReady.WaitAsync(_options.flushInterval, cancellationToken).ConfigureAwait(false);
-                    }
-                }
-                catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
-                {
-                    LogFault("Warning: send loop stopped with " + queuedCount + " log entries queued", exception);
-                    return;
-                }
-                catch (Exception exception)
-                {
-                    // Unexpected fault (for example a redactor bug): report it and keep shipping after a backoff wait.
-                    LogFault("Error: the send loop failed and continues after " + _options.backoffMax.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s", exception);
-                    faulted = true;
-                }
+                Append(new ShippedEntry(MessageType.Warning.ToString(), summary.Text, nameof(LogStoreThrottle), DateTime.UtcNow), front: false);
             }
+        }
+
+        private string BuildBody(List<ShippedEntry> batch)
+        {
+            List<WireLine> lines = new List<WireLine>(batch.Count);
+            foreach (ShippedEntry entry in batch)
+            {
+                lines.Add(new WireLine
+                {
+                    Level = entry.Level,
+                    Message = Clip(RedactText(entry.Message)),
+                    Operation = entry.Operation,
+                    Timestamp = entry.at.ToString("O", CultureInfo.InvariantCulture),
+                });
+            }
+            return JsonSerializer.Serialize(new WireBody { Logs = lines });
+        }
+
+        private static string Clip(string text)
+        {
+            return text.Length <= ApiLogShipperOptions.MaxMessageLength ? text : text.Substring(0, ApiLogShipperOptions.MaxMessageLength);
         }
 
         private async Task FinalFlushAsync(CancellationToken budget)
@@ -367,13 +345,130 @@ namespace AnointedAutomation.Logging
             }
         }
 
-        /// <summary>
-        /// Writes a fault of the shipper itself to the local report (standard error), never into <see cref="LogMessage"/>,
-        /// which would feed the shipper its own failures. Listed in aa0005.logger_methods.
-        /// </summary>
-        internal void LogFault(string text, Exception exception)
+        private FlushOutcome HandleAnswer(HttpStatusCode status, List<ShippedEntry> batch, string body)
         {
-            _report(ReportPrefix + text + ": " + exception);
+            int code = (int)status;
+            if (code >= 200 && code <= 299)
+            {
+                return HandleSent();
+            }
+            if (code == 401 || code == 403)
+            {
+                return HandleUnauthorized(batch, code);
+            }
+            if (IsRetryStatus(code))
+            {
+                return Retry(batch, "Warning: " + _endpoint + " answered " + code + " for " + batch.Count + " log entries");
+            }
+            return HandleRejected(code, batch, body);
+        }
+
+        private FlushOutcome HandleRejected(int code, List<ShippedEntry> batch, string body)
+        {
+            Interlocked.Exchange(ref _consecutiveFailures, 0);
+            string preview = body.Length <= MaxRejectedBatchPreviewLength
+                ? body
+                : body.Substring(0, MaxRejectedBatchPreviewLength) + "... (" + body.Length.ToString(CultureInfo.InvariantCulture) + " chars total)";
+            _report(ReportPrefix + "Error: " + _endpoint + " answered " + code + " and rejected a batch of " + batch.Count + " log entries; the batch is dropped. Batch preview: " + preview);
+            return FlushOutcome.Discarded;
+        }
+
+        private FlushOutcome HandleSent()
+        {
+            Interlocked.Exchange(ref _consecutiveFailures, 0);
+            _authFailureReported = false;
+            long dropped = Interlocked.Exchange(ref _dropped, 0);
+            if (dropped > 0)
+            {
+                Append(new ShippedEntry(MessageType.Warning.ToString(), "ApiLogShipper dropped " + dropped + " log entries because its queue (capacity " + _options.capacity + ") was full while the API could not be reached.", nameof(ApiLogShipper), DateTime.UtcNow), front: true);
+            }
+            return FlushOutcome.Sent;
+        }
+
+        private FlushOutcome HandleUnauthorized(List<ShippedEntry> batch, int code)
+        {
+            ReturnToFront(batch);
+            Interlocked.Exchange(ref _consecutiveFailures, int.MaxValue / 2);
+            if (!_authFailureReported)
+            {
+                _authFailureReported = true;
+                _report(ReportPrefix + "Critical: " + _endpoint + " answered " + code + ": the client API key is missing the logs:write scope or is not valid. Logs stay queued and the shipper retries every " + _options.backoffMax.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s.");
+            }
+            return FlushOutcome.Retry;
+        }
+
+        private static bool IsRetryStatus(int code)
+        {
+            return code == 408 || code == 429 || code >= 500;
+        }
+
+        private void OnLogAdded(object sender, LogMessageEventArgs e)
+        {
+            Accept(e.Log);
+        }
+
+        private static string OperationOf(LogMessage log)
+        {
+            if (log.StructuredProperties != null
+                && log.StructuredProperties.TryGetValue(LogMessage.OperationPropertyKey, out object? scoped)
+                && scoped != null)
+            {
+                return Convert.ToString(scoped, CultureInfo.InvariantCulture)!;
+            }
+            // Factories always set LocalOperationName; a message built by hand may have none, sent as empty.
+            return log.LocalOperationName == null ? string.Empty : log.LocalOperationName;
+        }
+
+        private async Task<(HttpStatusCode? Status, FlushOutcome? Outcome)> PostBatchAsync(List<ShippedEntry> batch, string body, CancellationToken cancellationToken)
+        {
+            try
+            {
+                using (CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, _endpoint))
+                {
+                    limit.CancelAfter(_options.postTimeout);
+                    request.Headers.Add(ApiKeyHeader, _options.ClientApiKey);
+                    request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+                    using (HttpResponseMessage response = await _httpClient.SendAsync(request, limit.Token).ConfigureAwait(false))
+                    {
+                        return (response.StatusCode, null);
+                    }
+                }
+            }
+            catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
+            {
+                ReturnToFront(batch);
+                LogFault("Warning: stopping during a POST of " + batch.Count + " log entries; they stay queued", exception);
+                throw;
+            }
+            catch (Exception exception) when (exception is HttpRequestException || exception is OperationCanceledException)
+            {
+                string reason = exception is OperationCanceledException
+                    ? "timed out after " + _options.postTimeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s"
+                    : exception.GetType().Name;
+                FlushOutcome outcome = RequeueForRetry(batch);
+                LogFault("Warning: POST of " + batch.Count + " log entries to " + _endpoint + " failed (" + reason + "); the entries stay queued and the next try is in " + NextRetryDelay().TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s", exception);
+                return (null, outcome);
+            }
+        }
+
+        private string RedactText(string text)
+        {
+            Func<string, string>? redact = _options.Redact;
+            if (redact == null)
+            {
+                return text;
+            }
+            try
+            {
+                return redact(text);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // Never send text the redactor could not clean: replace it and report the fault locally.
+                LogFault("Error: the Redact function threw; the message was replaced", exception);
+                return "[message withheld: redaction failed with " + exception.GetType().Name + "]";
+            }
         }
 
         private FlushOutcome RequeueForRetry(List<ShippedEntry> batch)
@@ -390,72 +485,60 @@ namespace AnointedAutomation.Logging
             return FlushOutcome.Retry;
         }
 
-        private static string OperationOf(LogMessage log)
-        {
-            if (log.StructuredProperties != null
-                && log.StructuredProperties.TryGetValue(LogMessage.OperationPropertyKey, out object? scoped)
-                && scoped != null)
-            {
-                return Convert.ToString(scoped, CultureInfo.InvariantCulture)!;
-            }
-            // Factories always set LocalOperationName; a message built by hand may have none, sent as empty.
-            return log.LocalOperationName == null ? string.Empty : log.LocalOperationName;
-        }
-
-        private string BuildBody(List<ShippedEntry> batch)
-        {
-            List<WireLine> lines = new List<WireLine>(batch.Count);
-            foreach (ShippedEntry entry in batch)
-            {
-                lines.Add(new WireLine
-                {
-                    Level = entry.Level,
-                    Message = Clip(RedactText(entry.Message)),
-                    Operation = entry.Operation,
-                    Timestamp = entry.at.ToString("O", CultureInfo.InvariantCulture),
-                });
-            }
-            return JsonSerializer.Serialize(new WireBody { Logs = lines });
-        }
-
-        private string RedactText(string text)
-        {
-            Func<string, string>? redact = _options.Redact;
-            if (redact == null)
-            {
-                return text;
-            }
-            try
-            {
-                return redact(text);
-            }
-            catch (Exception exception)
-            {
-                // Never send text the redactor could not clean: replace it and report the fault locally.
-                LogFault("Error: the Redact function threw; the message was replaced", exception);
-                return "[message withheld: redaction failed with " + exception.GetType().Name + "]";
-            }
-        }
-
-        private static string Clip(string text)
-        {
-            return text.Length <= ApiLogShipperOptions.MaxMessageLength ? text : text.Substring(0, ApiLogShipperOptions.MaxMessageLength);
-        }
-
-        private void Append(ShippedEntry entry, bool front)
+        private void ReturnToFront(List<ShippedEntry> batch)
         {
             lock (_gate)
             {
-                if (front)
+                for (int index = batch.Count - 1; index >= 0; index--)
                 {
-                    _queue.AddFirst(entry);
-                }
-                else
-                {
-                    _queue.AddLast(entry);
+                    _queue.AddFirst(batch[index]);
                 }
                 TrimLocked();
-                SignalLocked();
+            }
+        }
+
+        private async Task RunAsync(CancellationToken cancellationToken)
+        {
+            ShippingFlow.Value = true;
+            bool faulted = false;
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                try
+                {
+                    if (faulted)
+                    {
+                        faulted = false;
+                        await Task.Delay(_options.backoffMax, cancellationToken).ConfigureAwait(false);
+                    }
+                    FlushOutcome outcome = await FlushOnceAsync(cancellationToken).ConfigureAwait(false);
+                    if (outcome == FlushOutcome.Retry)
+                    {
+                        await Task.Delay(NextRetryDelay(), cancellationToken).ConfigureAwait(false);
+                    }
+                    else if (queuedCount < _options.batchSize)
+                    {
+                        await _batchReady.WaitAsync(_options.flushInterval, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+                catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
+                {
+                    LogFault("Warning: send loop stopped with " + queuedCount + " log entries queued", exception);
+                    return;
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException)
+                {
+                    // Unexpected fault (for example a redactor bug): report it and keep shipping after a backoff wait.
+                    LogFault("Error: the send loop failed and continues after " + _options.backoffMax.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s", exception);
+                    faulted = true;
+                }
+            }
+        }
+
+        private void SignalLocked()
+        {
+            if (_queue.Count >= _options.batchSize && _batchReady.CurrentCount == 0)
+            {
+                _batchReady.Release();
             }
         }
 
@@ -473,32 +556,12 @@ namespace AnointedAutomation.Logging
             }
         }
 
-        private void ReturnToFront(List<ShippedEntry> batch)
-        {
-            lock (_gate)
-            {
-                for (int index = batch.Count - 1; index >= 0; index--)
-                {
-                    _queue.AddFirst(batch[index]);
-                }
-                TrimLocked();
-            }
-        }
-
         private void TrimLocked()
         {
             while (_queue.Count > _options.capacity)
             {
                 _queue.RemoveFirst();
                 Interlocked.Increment(ref _dropped);
-            }
-        }
-
-        private void SignalLocked()
-        {
-            if (_queue.Count >= _options.batchSize && _batchReady.CurrentCount == 0)
-            {
-                _batchReady.Release();
             }
         }
 
@@ -525,10 +588,13 @@ namespace AnointedAutomation.Logging
                 this.at = at;
             }
 
-            internal string Level { get; }
-            internal string Message { get; }
-            internal string Operation { get; }
             internal DateTime at { get; }
+
+            internal string Level { get; }
+
+            internal string Message { get; }
+
+            internal string Operation { get; }
         }
 
         private sealed class WireBody
