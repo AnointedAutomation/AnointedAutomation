@@ -12,20 +12,20 @@ namespace AnointedAutomation.Matching
     /// <typeparam name="T">The candidate record type.</typeparam>
     public sealed class MatchScorer<T>
     {
-        /// <summary>The fields in field order; never empty.</summary>
-        private readonly IReadOnlyList<MatchField<T>> fields;
-
-        /// <summary>Reads the unique id of a candidate.</summary>
-        private readonly Func<T, string> idSelector;
-
-        /// <summary>The minimum score in [0, 1] a candidate needs to be accepted.</summary>
-        private readonly double threshold;
-
         /// <summary>The non-negative margin in [0, 1] within which the top two accepted scores are ambiguous.</summary>
         private readonly double ambiguityMargin;
 
         /// <summary>True when field text is compared case-insensitively.</summary>
         private readonly bool ignoreCase;
+
+        /// <summary>The minimum score in [0, 1] a candidate needs to be accepted.</summary>
+        private readonly double threshold;
+
+        /// <summary>The fields in field order; never empty.</summary>
+        private readonly IReadOnlyList<MatchField<T>> fields;
+
+        /// <summary>Reads the unique id of a candidate.</summary>
+        private readonly Func<T, string> idSelector;
 
         /// <summary>
         /// Creates a scorer and checks the fields, id selector, threshold and ambiguity margin up front.
@@ -103,76 +103,6 @@ namespace AnointedAutomation.Matching
         }
 
         /// <summary>
-        /// Scores one candidate against a query. A field is missing when its selector returns null on either side;
-        /// it leaves both the numerator and the denominator. When every field is missing the score is null.
-        /// </summary>
-        /// <param name="query">The query record.</param>
-        /// <param name="candidate">The candidate record; its id must be non-empty and unique across a ranking.</param>
-        /// <returns>The candidate with its score and per-field contributions in field order.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="query"/> or <paramref name="candidate"/> is null.</exception>
-        /// <exception cref="ArgumentException">The id selector returned a null, empty or white-space id for the candidate.</exception>
-        public MatchCandidate<T> Score(T query, T candidate)
-        {
-            if (object.ReferenceEquals(query, null))
-            {
-                throw new ArgumentNullException(nameof(query));
-            }
-
-            if (object.ReferenceEquals(candidate, null))
-            {
-                throw new ArgumentNullException(nameof(candidate));
-            }
-
-            string id = IdOf(candidate);
-            List<double?> similarities = new List<double?>(fields.Count);
-            double totalWeight = 0.0;
-            foreach (MatchField<T> field in fields)
-            {
-                string? queryValue = field.Selector(query);
-                string? candidateValue = field.Selector(candidate);
-                if (object.ReferenceEquals(queryValue, null) || object.ReferenceEquals(candidateValue, null))
-                {
-                    similarities.Add(null);
-                }
-                else
-                {
-                    similarities.Add(StringSimilarity.NormalizedSimilarity(queryValue, candidateValue, ignoreCase));
-                    totalWeight += field.Weight;
-                }
-            }
-
-            List<FieldContribution> contributions = new List<FieldContribution>(fields.Count);
-            double weightedSum = 0.0;
-            for (int i = 0; i < fields.Count; i++)
-            {
-                MatchField<T> field = fields[i];
-                double? similarity = similarities[i];
-                if (!similarity.HasValue)
-                {
-                    contributions.Add(new FieldContribution(field.Name, field.Weight, true, null, null));
-                }
-                else
-                {
-                    double weightedContribution = similarity.Value * field.Weight / totalWeight;
-                    weightedSum += similarity.Value * field.Weight;
-                    contributions.Add(new FieldContribution(field.Name, field.Weight, false, similarity.Value, weightedContribution));
-                }
-            }
-
-            double? score;
-            if (totalWeight > 0.0)
-            {
-                score = weightedSum / totalWeight;
-            }
-            else
-            {
-                score = null;
-            }
-
-            return new MatchCandidate<T>(candidate, id, score, contributions.AsReadOnly());
-        }
-
-        /// <summary>
         /// Scores every candidate once, keeps those at or above the threshold, orders the accepted candidates by
         /// score descending and then id ascending ordinally, and flags the result ambiguous when at least two are
         /// accepted and the top two scores differ by no more than the ambiguity margin. Nothing is merged.
@@ -245,6 +175,93 @@ namespace AnointedAutomation.Matching
         }
 
         /// <summary>
+        /// Scores one candidate against a query. A field is missing when its selector returns null on either side;
+        /// it leaves both the numerator and the denominator. When every field is missing the score is null.
+        /// </summary>
+        /// <param name="query">The query record.</param>
+        /// <param name="candidate">The candidate record; its id must be non-empty and unique across a ranking.</param>
+        /// <returns>The candidate with its score and per-field contributions in field order.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="query"/> or <paramref name="candidate"/> is null.</exception>
+        /// <exception cref="ArgumentException">The id selector returned a null, empty or white-space id for the candidate.</exception>
+        public MatchCandidate<T> Score(T query, T candidate)
+        {
+            if (object.ReferenceEquals(query, null))
+            {
+                throw new ArgumentNullException(nameof(query));
+            }
+
+            if (object.ReferenceEquals(candidate, null))
+            {
+                throw new ArgumentNullException(nameof(candidate));
+            }
+
+            string id = IdOf(candidate);
+            List<double?> similarities = new List<double?>(fields.Count);
+            double totalWeight = 0.0;
+            foreach (MatchField<T> field in fields)
+            {
+                string? queryValue = field.Selector(query);
+                string? candidateValue = field.Selector(candidate);
+                if (object.ReferenceEquals(queryValue, null) || object.ReferenceEquals(candidateValue, null))
+                {
+                    similarities.Add(null);
+                }
+                else
+                {
+                    similarities.Add(StringSimilarity.NormalizedSimilarity(queryValue, candidateValue, ignoreCase));
+                    totalWeight += field.Weight;
+                }
+            }
+
+            List<FieldContribution> contributions = new List<FieldContribution>(fields.Count);
+            double weightedSum = 0.0;
+            for (int i = 0; i < fields.Count; i++)
+            {
+                MatchField<T> field = fields[i];
+                double? similarity = similarities[i];
+                if (!similarity.HasValue)
+                {
+                    contributions.Add(new FieldContribution(field.Name, field.Weight, true, null, null));
+                }
+                else
+                {
+                    double weightedContribution = similarity.Value * field.Weight / totalWeight;
+                    weightedSum += similarity.Value * field.Weight;
+                    contributions.Add(new FieldContribution(field.Name, field.Weight, false, similarity.Value, weightedContribution));
+                }
+            }
+
+            double? score;
+            if (totalWeight > 0.0)
+            {
+                score = weightedSum / totalWeight;
+            }
+            else
+            {
+                score = null;
+            }
+
+            return new MatchCandidate<T>(candidate, id, score, contributions.AsReadOnly());
+        }
+
+        /// <summary>
+        /// Orders accepted candidates by score descending, then by id ascending ordinally.
+        /// </summary>
+        /// <param name="first">The first candidate to compare.</param>
+        /// <param name="second">The second candidate to compare.</param>
+        /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
+        private static int CompareAccepted(MatchCandidate<T> first, MatchCandidate<T> second)
+        {
+            int byScore = Nullable.Compare(second.Score, first.Score);
+            if (byScore != 0)
+            {
+                return byScore;
+            }
+
+            return StringComparer.Ordinal.Compare(first.Id, second.Id);
+        }
+
+        /// <summary>
         /// Reads the candidate id and refuses a null, empty or white-space id.
         /// </summary>
         /// <param name="candidate">The candidate to read the id of.</param>
@@ -264,23 +281,6 @@ namespace AnointedAutomation.Matching
             }
 
             return id;
-        }
-
-        /// <summary>
-        /// Orders accepted candidates by score descending, then by id ascending ordinally.
-        /// </summary>
-        /// <param name="first">The first candidate to compare.</param>
-        /// <param name="second">The second candidate to compare.</param>
-        /// <returns>Less than zero, zero or greater than zero, like a comparer.</returns>
-        private static int CompareAccepted(MatchCandidate<T> first, MatchCandidate<T> second)
-        {
-            int byScore = Nullable.Compare(second.Score, first.Score);
-            if (byScore != 0)
-            {
-                return byScore;
-            }
-
-            return StringComparer.Ordinal.Compare(first.Id, second.Id);
         }
     }
 }

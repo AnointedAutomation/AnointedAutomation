@@ -58,38 +58,6 @@ namespace AnointedAutomation.Matching
         }
 
         /// <summary>
-        /// Normalizes a string to NFC and reads its runes, upper-casing each rune invariantly when requested.
-        /// </summary>
-        /// <param name="text">The string to read.</param>
-        /// <param name="parameterName">The public parameter name, used in the error message.</param>
-        /// <param name="ignoreCase">True to upper-case each rune invariantly.</param>
-        /// <returns>The rune values in order.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
-        private static int[] ReadRunes(string text, string parameterName, bool ignoreCase)
-        {
-            if (object.ReferenceEquals(text, null))
-            {
-                throw new ArgumentNullException(parameterName);
-            }
-
-            string normalized = text.Normalize(NormalizationForm.FormC);
-            List<int> values = new List<int>();
-            foreach (Rune rune in normalized.EnumerateRunes())
-            {
-                if (ignoreCase)
-                {
-                    values.Add(Rune.ToUpperInvariant(rune).Value);
-                }
-                else
-                {
-                    values.Add(rune.Value);
-                }
-            }
-
-            return values.ToArray();
-        }
-
-        /// <summary>
         /// Computes the Levenshtein distance of two rune arrays with two rows of dynamic programming, using O(min(n, m))
         /// memory.
         /// </summary>
@@ -143,6 +111,38 @@ namespace AnointedAutomation.Matching
             }
 
             return previous[shorter.Length];
+        }
+
+        /// <summary>
+        /// Normalizes a string to NFC and reads its runes, upper-casing each rune invariantly when requested.
+        /// </summary>
+        /// <param name="text">The string to read.</param>
+        /// <param name="parameterName">The public parameter name, used in the error message.</param>
+        /// <param name="ignoreCase">True to upper-case each rune invariantly.</param>
+        /// <returns>The rune values in order.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+        private static int[] ReadRunes(string text, string parameterName, bool ignoreCase)
+        {
+            if (object.ReferenceEquals(text, null))
+            {
+                throw new ArgumentNullException(parameterName);
+            }
+
+            string normalized = text.Normalize(NormalizationForm.FormC);
+            List<int> values = new List<int>();
+            foreach (Rune rune in normalized.EnumerateRunes())
+            {
+                if (ignoreCase)
+                {
+                    values.Add(Rune.ToUpperInvariant(rune).Value);
+                }
+                else
+                {
+                    values.Add(rune.Value);
+                }
+            }
+
+            return values.ToArray();
         }
     }
 }
