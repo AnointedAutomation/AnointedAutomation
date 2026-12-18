@@ -98,14 +98,14 @@ namespace AnointedAutomation.Matching
         /// <summary>Gets the field name.</summary>
         public string FieldName { get; }
 
-        /// <summary>Gets the weight of the field.</summary>
-        public double Weight { get; }
-
         /// <summary>Gets whether the field was missing because a selector returned null on either side.</summary>
         public bool Missing { get; }
 
         /// <summary>Gets the field similarity in [0, 1], or null when the field is missing.</summary>
         public double? Similarity { get; }
+
+        /// <summary>Gets the weight of the field.</summary>
+        public double Weight { get; }
 
         /// <summary>
         /// Gets the weighted part of the score: similarity times weight divided by the sum of the non-missing weights,
