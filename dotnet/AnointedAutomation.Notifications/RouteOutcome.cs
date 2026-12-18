@@ -8,6 +8,11 @@ namespace AnointedAutomation.Notifications
     public enum RouteOutcome
     {
         /// <summary>
+        /// The outcome is not determined.
+        /// </summary>
+        Unknown = 0,
+
+        /// <summary>
         /// The channel came from the recipient's preferred list.
         /// </summary>
         Preferred,
