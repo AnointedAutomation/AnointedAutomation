@@ -164,6 +164,20 @@ namespace AnointedAutomation.Logging.Tests
             Assert.DoesNotContain(Key, report, StringComparison.Ordinal);
         }
 
+        [Fact]
+        public async Task BadRequest_LargeBatch_WritesABoundedSummary()
+        {
+            FakeHandler handler = new FakeHandler(HttpStatusCode.BadRequest);
+            (ApiLogShipper shipper, List<string> reports) = Create(Options(), handler);
+            shipper.Accept(Log(MessageType.Error, new string('a', 12000)));
+
+            Assert.Equal(ApiLogShipper.FlushOutcome.Discarded, await shipper.FlushOnceAsync(CancellationToken.None));
+            string report = Assert.Single(reports);
+            Assert.Contains("1 log entries", report, StringComparison.Ordinal);
+            Assert.Contains("chars total", report, StringComparison.Ordinal);
+            Assert.True(report.Length < 2000, "The report must stay bounded.");
+        }
+
         [Theory]
         [InlineData(HttpStatusCode.Unauthorized)]
         [InlineData(HttpStatusCode.Forbidden)]
@@ -407,6 +421,30 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Same(stop, await Task.WhenAny(stop, Task.Delay(TimeSpan.FromSeconds(10))));
             await stop;
             Assert.Contains(reports, r => r.Contains("not sent", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public async Task Stop_WhenTheSendLoopDoesNotStop_EndsWithinTheBudget()
+        {
+            using ManualResetEventSlim entered = new ManualResetEventSlim(false);
+            using ManualResetEventSlim release = new ManualResetEventSlim(false);
+            ApiLogShipperOptions options = Options();
+            options.Redact = text =>
+            {
+                entered.Set();
+                release.Wait(TimeSpan.FromSeconds(10));
+                return text;
+            };
+            (ApiLogShipper shipper, List<string> reports) = Create(options, new FakeHandler(HttpStatusCode.OK));
+            shipper.Start(CancellationToken.None);
+            shipper.Accept(Log(MessageType.Error, "stuck in redact"));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(5)), "The send loop did not reach the redactor.");
+
+            Task stop = shipper.StopAsync(TimeSpan.FromMilliseconds(200));
+            Assert.Same(stop, await Task.WhenAny(stop, Task.Delay(TimeSpan.FromSeconds(10))));
+            await stop;
+            release.Set();
+            Assert.Contains(reports, r => r.Contains("did not stop", StringComparison.Ordinal));
         }
 
         [Fact]
