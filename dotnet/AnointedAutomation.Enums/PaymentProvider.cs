@@ -9,7 +9,7 @@ namespace AnointedAutomation.Enums
     /// <summary>
     /// Defines supported payment gateway providers.
     /// </summary>
-    public enum PaymentProvider : int
+    public enum PaymentProvider
     {
         /// <summary>
         /// No provider specified.
