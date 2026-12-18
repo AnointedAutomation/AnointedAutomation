@@ -52,29 +52,29 @@ namespace AnointedAutomation.A11yAudit
             passed = !readNothing && newFailed <= failUnder;
         }
 
-        /// <summary>How many findings failed a rule.</summary>
-        public int failed { get; }
-
-        /// <summary>How many failed findings the baseline does not accept, which the gate counts.</summary>
-        public int newFailed { get; }
-
         /// <summary>How many failed findings the baseline accepted.</summary>
         public int acceptedByBaseline { get; }
 
-        /// <summary>How many findings need a person to look.</summary>
-        public int needsReview { get; }
+        /// <summary>How many findings failed a rule.</summary>
+        public int failed { get; }
 
         /// <summary>The largest number of new failures that still passes.</summary>
         public int failUnder { get; }
 
+        /// <summary>How many findings need a person to look.</summary>
+        public int needsReview { get; }
+
+        /// <summary>How many failed findings the baseline does not accept, which the gate counts.</summary>
+        public int newFailed { get; }
+
         /// <summary>How many pages the run read, which is every page whose fetch did not fail.</summary>
         public int pagesRead { get; }
 
-        /// <summary>True when the run read no page at all, so the site was never audited.</summary>
-        public bool readNothing { get; }
-
         /// <summary>True when the run read at least one page and its new failures are at most <see cref="failUnder"/>.</summary>
         public bool passed { get; }
+
+        /// <summary>True when the run read no page at all, so the site was never audited.</summary>
+        public bool readNothing { get; }
     }
 
     /// <summary>
