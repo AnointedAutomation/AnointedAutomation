@@ -263,6 +263,12 @@ namespace AnointedAutomation.Analyzers
             return operation.ChildOperations.Any(child => HasLogInvocation(child, settings));
         }
 
+        private static bool IsIgnored(ICatchClauseOperation clause, Settings settings)
+        {
+            string caughtType = clause.ExceptionType.ToDisplayString();
+            return settings.IgnoredExceptionTypes.Any(entry => string.Equals(entry, caughtType, StringComparison.Ordinal));
+        }
+
         private static bool IsLoggerCall(IInvocationOperation invocation, Settings settings)
         {
             IMethodSymbol target = invocation.TargetMethod;
@@ -303,6 +309,15 @@ namespace AnointedAutomation.Analyzers
         {
             return method.Parameters.FirstOrDefault(parameter =>
                 string.Equals(parameter.Type.ToDisplayString(), "Microsoft.Extensions.Logging.LogLevel", StringComparison.Ordinal));
+        }
+
+        private static bool MatchesHelper(IMethodSymbol method, Settings settings)
+        {
+            string name = method.ContainingType == null
+                ? method.Name
+                : method.ContainingType.ToDisplayString() + "." + method.Name;
+
+            return settings.LoggingHelpers.Any(helper => string.Equals(helper, name, StringComparison.Ordinal));
         }
 
         private static bool MatchesType(INamedTypeSymbol? type, string expected)
@@ -629,7 +644,7 @@ namespace AnointedAutomation.Analyzers
         private static bool GlobMatches(string pattern, string value)
         {
             string expression = "^" + Regex.Escape(pattern).Replace("\\*", ".*") + "$";
-            return Regex.IsMatch(value, expression, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            return Regex.IsMatch(value, expression, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2));
         }
 
         private static bool IsReferenceTo(IOperation operation, ISymbol? symbol)
