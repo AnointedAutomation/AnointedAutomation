@@ -55,6 +55,28 @@ dotnet tool install -g AnointedAutomation.Algorithms.Cli
 anointed-algo wrap-add 11 3 12
 ```
 
+### AnointedAutomation.Units 1.0.0
+
+Typed quantities with explicit units for length, mass, duration and temperature: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division. No dependencies.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Units`
+- Key types: `Dimension`, `Unit`, `Units`, `Quantity`, `TemperatureKind`
+- Notes: `Dimension` has four `sbyte` exponents (`LengthExponent`, `MassExponent`, `TimeExponent`, `TemperatureExponent`); `*` and `/` add and subtract exponents with `checked` casts and throw `OverflowException` on overflow. `Unit` holds `Symbol`, `Dimension`, `ScaleToSi`, `OffsetToSi` and `TemperatureKind`; `Units` has the built-in length, mass, duration and temperature units plus the delta temperature units. `Quantity` rejects a null unit and a non-finite value. `ConvertTo` requires equal dimension and temperature kind; `+` and `-` require equal dimension and follow the temperature rules in the README; `*` and `/` reject nonzero-offset units and return a derived unit named from `m`, `kg`, `s`, `K` in that order (dimensionless is `1`). Dividing by a zero-valued quantity throws `DivideByZeroException`. Tests compare values with relative tolerance `1e-12`.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Units (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Units/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Units
+```
+
+```csharp
+using AnointedAutomation.Units;
+
+Quantity length = new Quantity(1.0, Units.Kilometer);
+Quantity meters = length.ConvertTo(Units.Meter);
+Quantity speed = new Quantity(100.0, Units.Meter) / new Quantity(10.0, Units.Second);
+```
+
 
 ### AnointedAutomation.GraphTheory 1.0.0
 
