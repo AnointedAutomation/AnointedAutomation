@@ -657,6 +657,38 @@ foreach (ExtractionProblem problem in result.Problems)
 }
 ```
 
+### AnointedAutomation.Workflows 1.0.0
+
+Offline immutable dependency graph of workflow steps that reports ready, running, succeeded, failed and blocked steps one event at a time; the library never runs a step.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Algorithms, AnointedAutomation.StateMachines
+- Namespaces: `AnointedAutomation.Workflows`
+- Key types: `WorkflowStep`, `StepStatus`, `StepEvent`, `WorkflowGraph`, `WorkflowSnapshot`, `WorkflowProblem`, `WorkflowDefinitionException`, `WorkflowTransitionException`
+- Notes: `WorkflowGraph.Create(steps)` validates the whole definition (duplicate-id, unknown-prerequisite, cycle) and throws `WorkflowDefinitionException` listing every `WorkflowProblem`. `StepIds` is the stable topological order. `GetReadySteps(snapshot)` returns Pending steps whose prerequisites are Succeeded. `Apply(snapshot, stepId, stepEvent)` returns a new snapshot: Pending + Start requires all prerequisites Succeeded and moves to Running; Running + Succeed moves to Succeeded; Running + Fail moves to Failed and marks every transitive Pending dependent Blocked. An invalid transition throws `WorkflowTransitionException` with StepId, CurrentStatus and StepEvent. `IsFinished(snapshot)` is true when no step is Pending or Running. `StepEvent.Block` is internal use only and is rejected from callers with ArgumentException.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Workflows (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Workflows/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Workflows
+```
+
+```csharp
+using System;
+using System.Collections.Generic;
+using AnointedAutomation.Workflows;
+
+WorkflowGraph graph = WorkflowGraph.Create(new List<WorkflowStep>
+{
+    new WorkflowStep("fetch", Array.Empty<string>()),
+    new WorkflowStep("parse", new string[] { "fetch" }),
+    new WorkflowStep("save", new string[] { "fetch" })
+});
+
+WorkflowSnapshot snapshot = graph.CreateSnapshot();
+snapshot = graph.Apply(snapshot, "fetch", StepEvent.Start);
+snapshot = graph.Apply(snapshot, "fetch", StepEvent.Succeed);
+IReadOnlyList<string> ready = graph.GetReadySteps(snapshot);
+```
+
 ### AnointedAutomation.Mathematics 2.0.2
 
 Ready-made foundational claims to seed an EpistemicLedger. A curated catalog of laws, theories, and conjectures from logic, mathematics, physics, and chemistry, modeled as foundational claims for the AnointedAutomation.Concepts epistemics engine.
