@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -41,16 +42,30 @@ namespace AnointedAutomation.Concepts.Tests
             Neighbor[]? affects = null,
             IAgent? actor = null)
         {
-            string[] traitList = new string[0];
+            List<ActionTrait> traitList = new List<ActionTrait>
+            {
+                ActionTrait.ReadsOwnData
+            };
             if (traits != null)
             {
-                traitList = traits;
+                traitList.Clear();
+                foreach (string t in traits)
+                {
+                    if (Enum.IsDefined(typeof(ActionTrait), t))
+                    {
+                        traitList.Add((ActionTrait)System.Enum.Parse(typeof(ActionTrait), t));
+                    }
+                }
             }
 
             Neighbor[] affectList = new Neighbor[0];
             if (affects != null)
             {
                 affectList = affects;
+            }
+            else if (traitList.Any(t => t == ActionTrait.SpendsMoney || t == ActionTrait.Extorts || t == ActionTrait.Defrauds || t == ActionTrait.CollectsPersonalData || t == ActionTrait.PublishesContent || t == ActionTrait.Irreversible || t == ActionTrait.ChangesOthersData || t == ActionTrait.ContactsOthers))
+            {
+                affectList = new[] { new Neighbor(new DescribedAgent("agent:neighbor", "a neighbor"), "effect", true) };
             }
 
             IAgent who = new DescribedAgent("agent:clerk", "the support agent");

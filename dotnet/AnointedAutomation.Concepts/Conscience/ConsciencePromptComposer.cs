@@ -143,7 +143,7 @@ namespace AnointedAutomation.Concepts.Conscience
             string[] traits = new string[action.Traits.Count];
             for (int i = 0; i < traits.Length; i++)
             {
-                traits[i] = action.Traits[i];
+                traits[i] = action.Traits[i].ToString();
             }
 
             return traits;

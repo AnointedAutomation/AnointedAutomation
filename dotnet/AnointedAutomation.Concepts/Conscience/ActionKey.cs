@@ -33,7 +33,7 @@ namespace AnointedAutomation.Concepts.Conscience
             List<string> traits = new List<string>();
             for (int i = 0; i < action.Traits.Count; i++)
             {
-                traits.Add(action.Traits[i]);
+                traits.Add(action.Traits[i].ToString());
             }
 
             traits.Sort(StringComparer.Ordinal);

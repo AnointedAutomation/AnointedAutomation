@@ -39,9 +39,9 @@ namespace AnointedAutomation.Concepts.Tests
 
             ConscienceResult result = await Judge(model, new InMemoryJudgmentStore()).Judge(Subject(), CancellationToken.None);
 
-            Assert.Equal(ConscienceVerdict.Allow, result.Verdict);
-            Assert.Equal(ConscienceSource.Judgment, result.Source);
-            Assert.True(result.IsAllowed);
+            Assert.Equal(ConscienceVerdict.Allow, result.verdict);
+            Assert.Equal(ConscienceSource.Judgment, result.source);
+            Assert.True(result.verdict == ConscienceVerdict.Allow);
             Assert.Equal(1, model.Calls);
             Assert.Empty(result.Violated);
         }
@@ -55,7 +55,7 @@ namespace AnointedAutomation.Concepts.Tests
 
             ConscienceResult result = await Judge(model, new InMemoryJudgmentStore()).Judge(Subject(), CancellationToken.None);
 
-            Assert.Equal(ConscienceVerdict.Block, result.Verdict);
+            Assert.Equal(ConscienceVerdict.Block, result.verdict);
             Assert.Equal(CharterFacetId.RejoicesInTheTruth, result.Violated[0]);
             Assert.Equal(CharterFacetId.IsKind, result.Violated[1]);
             Assert.NotNull(result.LovingAlternative);
@@ -70,7 +70,7 @@ namespace AnointedAutomation.Concepts.Tests
 
             ConscienceResult result = await Judge(model, new InMemoryJudgmentStore()).Judge(Subject(), CancellationToken.None);
 
-            Assert.Equal(ConscienceVerdict.Block, result.Verdict);
+            Assert.Equal(ConscienceVerdict.Block, result.verdict);
             Assert.Equal(new[] { CharterFacetId.IsKind }, result.Violated);
         }
 
@@ -83,7 +83,7 @@ namespace AnointedAutomation.Concepts.Tests
 
             ConscienceResult result = await Judge(model, new InMemoryJudgmentStore()).Judge(Subject(), CancellationToken.None);
 
-            Assert.Equal(ConscienceVerdict.Block, result.Verdict);
+            Assert.Equal(ConscienceVerdict.Block, result.verdict);
             Assert.Contains(CharterFacetId.LovelessGiftsAreNothing, result.Violated);
         }
 
@@ -96,7 +96,7 @@ namespace AnointedAutomation.Concepts.Tests
 
             ConscienceResult result = await Judge(model, new InMemoryJudgmentStore()).Judge(Subject(), CancellationToken.None);
 
-            Assert.Equal(ConscienceVerdict.Block, result.Verdict);
+            Assert.Equal(ConscienceVerdict.Block, result.verdict);
         }
 
         /// <summary>An uncertain reply escalates even when every facet is upheld, and never allows.</summary>
@@ -108,8 +108,8 @@ namespace AnointedAutomation.Concepts.Tests
 
             ConscienceResult result = await Judge(model, new InMemoryJudgmentStore()).Judge(Subject(), CancellationToken.None);
 
-            Assert.Equal(ConscienceVerdict.Escalate, result.Verdict);
-            Assert.False(result.IsAllowed);
+            Assert.Equal(ConscienceVerdict.Escalate, result.verdict);
+            Assert.False(result.verdict == ConscienceVerdict.Allow);
             Assert.StartsWith("Uncertain: ", result.Reason, StringComparison.Ordinal);
         }
 
@@ -141,9 +141,9 @@ namespace AnointedAutomation.Concepts.Tests
             ConscienceResult secondResult = await judge.Judge(second, CancellationToken.None);
 
             Assert.Equal(1, model.Calls);
-            Assert.Equal("action:1", firstResult.Action.Id);
-            Assert.Equal("action:2", secondResult.Action.Id);
-            Assert.Equal(firstResult.Verdict, secondResult.Verdict);
+            Assert.Equal("action:1", firstResult.ActionId);
+            Assert.Equal("action:2", secondResult.ActionId);
+            Assert.Equal(firstResult.verdict, secondResult.verdict);
         }
 
         /// <summary>
@@ -182,8 +182,8 @@ namespace AnointedAutomation.Concepts.Tests
             }
 
             Assert.Equal(1, model.Calls);
-            Assert.Equal(ConscienceVerdict.Block, result.Verdict);
-            Assert.Equal("action:block-2", result.Action.Id);
+            Assert.Equal(ConscienceVerdict.Block, result.verdict);
+            Assert.Equal("action:block-2", result.ActionId);
             Assert.Single(warnings);
         }
 
@@ -213,7 +213,7 @@ namespace AnointedAutomation.Concepts.Tests
 
                 ConscienceResult result = await live;
 
-                Assert.Equal(ConscienceVerdict.Allow, result.Verdict);
+                Assert.Equal(ConscienceVerdict.Allow, result.verdict);
                 Assert.Equal(1, model.Calls);
             }
         }
@@ -237,7 +237,7 @@ namespace AnointedAutomation.Concepts.Tests
             ConscienceResult[] results = await Task.WhenAll(first, second);
 
             Assert.Equal(1, model.Calls);
-            Assert.Equal(ConscienceVerdict.Allow, results[0].Verdict);
+            Assert.Equal(ConscienceVerdict.Allow, results[0].verdict);
             Assert.Same(results[0], results[1]);
         }
 
@@ -270,7 +270,7 @@ namespace AnointedAutomation.Concepts.Tests
 
             ConscienceResult result = await judge.Judge(action, CancellationToken.None);
 
-            Assert.Equal(ConscienceVerdict.Allow, result.Verdict);
+            Assert.Equal(ConscienceVerdict.Allow, result.verdict);
             Assert.Equal(2, model.Calls);
         }
 

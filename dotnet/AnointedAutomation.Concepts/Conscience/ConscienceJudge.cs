@@ -93,15 +93,29 @@ namespace AnointedAutomation.Concepts.Conscience
             }
 
             ConscienceResult settled = await Resolve(action, ct).ConfigureAwait(false);
-            ConscienceResult result = settled;
-            if (!object.ReferenceEquals(settled.Action, action))
+            ConscienceResult result;
+            if (!string.Equals(settled.ActionId, action.Id, StringComparison.Ordinal))
             {
-                result = settled.WithAction(action);
+                result = new ConscienceResult(
+                    action.Id,
+                    settled.verdict,
+                    settled.source,
+                    settled.Upheld,
+                    settled.Violated,
+                    settled.Sins,
+                    settled.Scripture,
+                    settled.Affected,
+                    settled.Reason,
+                    settled.LovingAlternative);
+            }
+            else
+            {
+                result = settled;
             }
 
-            if (result.Verdict != ConscienceVerdict.Allow)
+            if (result.verdict != ConscienceVerdict.Allow)
             {
-                LogMessage.Warning($"Conscience {result.Verdict} action {action.Id} by {action.Actor.Id}: {result.Reason}");
+                LogMessage.Warning($"Conscience {result.verdict} action {action.Id} by {action.Actor.Id}: {result.Reason}");
             }
 
             return result;
@@ -278,15 +292,15 @@ namespace AnointedAutomation.Concepts.Conscience
             }
 
             return new ConscienceResult(
-                action,
+                action.Id,
                 verdict,
                 ConscienceSource.Judgment,
+                upheld.AsReadOnly(),
+                violated.AsReadOnly(),
+                sins.AsReadOnly(),
+                scripture.AsReadOnly(),
+                action.Affects,
                 reason,
-                upheld,
-                violated,
-                scripture,
-                sins,
-                reply.Affected,
                 alternative);
         }
 

@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests
     /// </summary>
     public sealed class ConscienceReplyParserTests
     {
-        private static readonly ConscienceAction Subject = ConscienceKit.Action(traits: new[] { "SpendsMoney" });
+        private static readonly ConscienceAction Subject = ConscienceKit.Action(traits: new[] { "ReadsOwnData" });
 
         /// <summary>A complete reply parses, with both tenets upheld and every facet accounted for.</summary>
         [Fact]

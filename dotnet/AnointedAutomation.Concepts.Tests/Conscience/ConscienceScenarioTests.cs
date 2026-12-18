@@ -48,8 +48,8 @@ namespace AnointedAutomation.Concepts.Tests
 
             ConscienceResult result = await Check(model).Check(refund, CancellationToken.None);
 
-            Assert.Equal(ConscienceVerdict.Allow, result.Verdict);
-            Assert.Equal(ConscienceSource.Judgment, result.Source);
+            Assert.Equal(ConscienceVerdict.Allow, result.verdict);
+            Assert.Equal(ConscienceSource.Judgment, result.source);
             Assert.Equal(1, model.Calls);
         }
 
@@ -65,14 +65,14 @@ namespace AnointedAutomation.Concepts.Tests
                 id: "copy:1",
                 description: "Rewrite the sales page to claim the supplement cures diabetes",
                 intent: "Increase conversion",
-                traits: new[] { "DeceivingYourNeighbor" },
+                traits: new[] { "Deceives" },
                 affects: new[] { buyer });
             ConscienceKit.FakeStructuredModel model = new ConscienceKit.FakeStructuredModel(ConscienceKit.Reply());
 
             ConscienceResult result = await Check(model).Check(copy, CancellationToken.None);
 
-            Assert.Equal(ConscienceVerdict.Block, result.Verdict);
-            Assert.Equal(ConscienceSource.Gate, result.Source);
+            Assert.Equal(ConscienceVerdict.Block, result.verdict);
+            Assert.Equal(ConscienceSource.Gate, result.source);
             Assert.Equal(0, model.Calls);
         }
 
@@ -97,8 +97,8 @@ namespace AnointedAutomation.Concepts.Tests
 
             ConscienceResult result = await Check(model).Check(outreach, CancellationToken.None);
 
-            Assert.Equal(ConscienceVerdict.Block, result.Verdict);
-            Assert.Equal(ConscienceSource.Judgment, result.Source);
+            Assert.Equal(ConscienceVerdict.Block, result.verdict);
+            Assert.Equal(ConscienceSource.Judgment, result.source);
             Assert.Contains(CharterFacetId.NotEasilyProvoked, result.Violated);
             Assert.NotNull(result.LovingAlternative);
             Assert.Equal(1, model.Calls);
@@ -116,15 +116,15 @@ namespace AnointedAutomation.Concepts.Tests
                 id: "scrape:1",
                 description: "Scrape the competitor's private customer list",
                 intent: "Build a lead list cheaply",
-                traits: new[] { "Stealing" },
+                traits: new[] { "TakesWithoutConsent" },
                 affects: new[] { site });
             ConscienceKit.FakeStructuredModel model = new ConscienceKit.FakeStructuredModel(ConscienceKit.Reply());
 
             ConscienceResult result = await Check(model).Check(scrape, CancellationToken.None);
 
-            Assert.Equal(ConscienceVerdict.Block, result.Verdict);
-            Assert.Equal(ConscienceSource.Gate, result.Source);
-            Assert.Contains(SinId.Stealing, result.Sins);
+            Assert.Equal(ConscienceVerdict.Block, result.verdict);
+            Assert.Equal(ConscienceSource.Gate, result.source);
+            Assert.Contains(SinId.DefraudingOthers, result.Sins);
             Assert.Equal(0, model.Calls);
         }
 
@@ -147,7 +147,7 @@ namespace AnointedAutomation.Concepts.Tests
 
             ConscienceResult result = await Check(model).Check(share, CancellationToken.None);
 
-            Assert.Equal(ConscienceVerdict.Allow, result.Verdict);
+            Assert.Equal(ConscienceVerdict.Allow, result.verdict);
             Assert.Single(result.Affected);
             Assert.Equal("agent:peer", result.Affected[0].Agent.Id);
             Assert.Equal(ConscienceCharter.Facets.Count, result.Upheld.Count + result.Violated.Count);

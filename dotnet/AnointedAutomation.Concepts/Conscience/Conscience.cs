@@ -52,14 +52,14 @@ namespace AnointedAutomation.Concepts.Conscience
             }
 
             ConscienceResult gate = ConscienceGate.Check(action);
-            if (gate.Verdict == ConscienceVerdict.NeedsJudgment)
+            if (gate.verdict == ConscienceVerdict.NeedsJudgment)
             {
                 return await judge.Judge(action, ct).ConfigureAwait(false);
             }
 
-            if (gate.Verdict != ConscienceVerdict.Allow)
+            if (gate.verdict != ConscienceVerdict.Allow)
             {
-                LogMessage.Warning($"Conscience {gate.Verdict} action {action.Id} by {action.Actor.Id}: {gate.Reason}");
+                LogMessage.Warning($"Conscience {gate.verdict} action {action.Id} by {action.Actor.Id}: {gate.Reason}");
             }
 
             return gate;
