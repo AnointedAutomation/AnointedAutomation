@@ -64,7 +64,7 @@ namespace AnointedAutomation.Algorithms
         /// <exception cref="ArgumentNullException"><paramref name="types"/> is null.</exception>
         /// <exception cref="InvalidOperationException">
         /// Two algorithms share a name, an attributed method is not public static, or a parameter or the return type
-        /// is not one of long, int, double, decimal, bool or string.
+        /// is not one of long, int, double, decimal, bool, string, int[], IReadOnlyList&lt;&gt; or IEqualityComparer&lt;&gt;.
         /// </exception>
         internal static IReadOnlyList<AlgorithmInfo> Build(IEnumerable<Type> types)
         {
@@ -100,7 +100,7 @@ namespace AnointedAutomation.Algorithms
                     {
                         throw new InvalidOperationException(
                             "The algorithm '" + attribute.Name + "' returns " + method.ReturnType.Name
-                            + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
+                            + ", which cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<> or IEqualityComparer<>.");
                     }
 
                     ParameterInfo[] parameters = method.GetParameters();
@@ -111,7 +111,7 @@ namespace AnointedAutomation.Algorithms
                             throw new InvalidOperationException(
                                 "The algorithm '" + attribute.Name + "' takes a parameter of type "
                                 + parameters[p].ParameterType.Name
-                                + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
+                                + ", which cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<> or IEqualityComparer<>.");
                         }
                     }
 
@@ -132,11 +132,12 @@ namespace AnointedAutomation.Algorithms
         }
 
         /// <summary>
-        /// Tells whether a type can cross a command line: the six scalar types every algorithm may use, plus an
-        /// <c>int[]</c> or <c>out int[]</c> parameter such as the one topological-sort needs.
+        /// Tells whether a type is accepted by the catalog: the six scalar types every algorithm may use, an
+        /// <c>int[]</c> or <c>out int[]</c> parameter such as the one topological-sort needs, or a generic list or comparer
+        /// such as the ones the generic Myers diff needs.
         /// </summary>
         /// <param name="type">The type to check.</param>
-        /// <returns>True when the type is long, int, double, decimal, bool, string, int[] or a by-reference int[].</returns>
+        /// <returns>True when the type is long, int, double, decimal, bool, string, int[], a by-reference int[], IReadOnlyList&lt;&gt; or IEqualityComparer&lt;&gt;.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="type"/> is null.</exception>
         internal static bool IsSupported(Type type)
         {
@@ -157,13 +158,19 @@ namespace AnointedAutomation.Algorithms
                 checkType = elementType;
             }
 
-            return checkType == typeof(long)
-                || checkType == typeof(int)
-                || checkType == typeof(double)
-                || checkType == typeof(decimal)
-                || checkType == typeof(bool)
-                || checkType == typeof(string)
-                || checkType == typeof(int[]);
+            if (IsScalarOrIntArray(checkType))
+            {
+                return true;
+            }
+
+            if (!checkType.IsGenericType)
+            {
+                return false;
+            }
+
+            Type definition = checkType.GetGenericTypeDefinition();
+            return definition == typeof(IReadOnlyList<>)
+                || definition == typeof(IEqualityComparer<>);
         }
 
         /// <summary>
@@ -175,6 +182,17 @@ namespace AnointedAutomation.Algorithms
         private static int CompareByName(AlgorithmInfo left, AlgorithmInfo right)
         {
             return string.CompareOrdinal(left.Name, right.Name);
+        }
+
+        private static bool IsScalarOrIntArray(Type type)
+        {
+            return type == typeof(long)
+                || type == typeof(int)
+                || type == typeof(double)
+                || type == typeof(decimal)
+                || type == typeof(bool)
+                || type == typeof(string)
+                || type == typeof(int[]);
         }
 
         /// <summary>
