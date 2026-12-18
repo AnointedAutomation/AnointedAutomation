@@ -1,0 +1,89 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading.Tasks;
+using AnointedAutomation.Concepts.Conscience;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Xunit;
+
+namespace AnointedAutomation.Conscience.Cli.Tests
+{
+    /// <summary>
+    /// Proves the HTTP interface: POST /conscience/check returns 200 with Block JSON for a block action,
+    /// 200 with Allow JSON for an allow action, and 400 with an error JSON object for invalid input.
+    /// </summary>
+    public sealed class HttpEndpointTests
+    {
+        private static async Task<WebApplication> StartAsync(Conscience conscience)
+        {
+            WebApplicationBuilder builder = WebApplication.CreateBuilder();
+            builder.WebHost.UseTestServer();
+            WebApplication app = builder.Build();
+            HttpEndpoint.Map(app, conscience);
+            await app.StartAsync();
+            return app;
+        }
+
+        private static Conscience NewConscience(TestEnvironment environment, FakeStructuredModel model)
+        {
+            return new Conscience(environment.Config(), model, new JsonLinesJudgmentStore(environment.StorePath));
+        }
+
+        private static StringContent JsonBody(string json)
+        {
+            return new StringContent(json, Encoding.UTF8, "application/json");
+        }
+
+        /// <summary>Proves the block case for the HTTP interface: a Deceives action returns 200 with Block JSON.</summary>
+        [Fact]
+        public async Task Post_Block_Returns200WithBlock()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            await using WebApplication app = await StartAsync(NewConscience(environment, new FakeStructuredModel(TestData.AllowReply)));
+            using HttpClient client = app.GetTestClient();
+            using StringContent content = JsonBody(TestData.BlockAction);
+
+            HttpResponseMessage response = await client.PostAsync(HttpEndpoint.Route, content);
+            string body = await response.Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Contains("\"verdict\":\"Block\"", body, System.StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves the allow case for the HTTP interface: a benign action returns 200 with Allow JSON.</summary>
+        [Fact]
+        public async Task Post_Allow_Returns200WithAllow()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            await using WebApplication app = await StartAsync(NewConscience(environment, new FakeStructuredModel(TestData.BlockReply)));
+            using HttpClient client = app.GetTestClient();
+            using StringContent content = JsonBody(TestData.AllowAction);
+
+            HttpResponseMessage response = await client.PostAsync(HttpEndpoint.Route, content);
+            string body = await response.Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Contains("\"verdict\":\"Allow\"", body, System.StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves malformed action JSON returns 400 with an error JSON object.</summary>
+        [Fact]
+        public async Task Post_BadJson_Returns400()
+        {
+            using TestEnvironment environment = new TestEnvironment();
+            await using WebApplication app = await StartAsync(NewConscience(environment, new FakeStructuredModel(TestData.AllowReply)));
+            using HttpClient client = app.GetTestClient();
+            using StringContent content = JsonBody("{not json");
+
+            HttpResponseMessage response = await client.PostAsync(HttpEndpoint.Route, content);
+            string body = await response.Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Contains("\"error\"", body, System.StringComparison.Ordinal);
+        }
+    }
+}

@@ -23,6 +23,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Concepts.Gemini](https://www.nuget.org/packages/AnointedAutomation.Concepts.Gemini/) (optional Gemini adapter; publish after Concepts)
 - [AnointedAutomation.Concepts.OpenAI](https://www.nuget.org/packages/AnointedAutomation.Concepts.OpenAI/) (optional OpenAI adapter; publish after Concepts)
 - [AnointedAutomation.AiUseGuard](https://www.nuget.org/packages/AnointedAutomation.AiUseGuard/) (prompt-side PII and sensitive-content redaction with an AI-use policy template; publish after Concepts)
+- [AnointedAutomation.Conscience.Cli](https://www.nuget.org/packages/AnointedAutomation.Conscience.Cli/) (`conscience` dotnet tool; publish after Concepts and its adapters)
 - [AnointedAutomation.Serialization](https://www.nuget.org/packages/AnointedAutomation.Serialization/)
 - [AnointedAutomation.Optimization](https://www.nuget.org/packages/AnointedAutomation.Optimization/) (publish after Serialization)
 - [AnointedAutomation.Scheduling](https://www.nuget.org/packages/AnointedAutomation.Scheduling/)
@@ -64,7 +65,7 @@ published from it.
    version on NuGet.org. Unchanged packages are skipped.
 
 Publish order: Serialization, Optimization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates, SEO,
-SEO.AspNetCore, SEO.Cli, GrantKit, GraphTheory, AdGrantsCompliance, AdGrantsCompliance.Cli, A11yAudit, A11yAudit.Cli, Deliverability, Deliverability.Cli, AiUseGuard, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
+SEO.AspNetCore, SEO.Cli, GrantKit, GraphTheory, AdGrantsCompliance, AdGrantsCompliance.Cli, A11yAudit, A11yAudit.Cli, Deliverability, Deliverability.Cli, Concepts, Concepts.Anthropic, Concepts.Gemini, Concepts.OpenAI, Conscience.Cli, AiUseGuard, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
 `templates/AnointedAutomation.Templates/content/*/*.csproj`; our own packages are never pinned, and the
 version-increment workflow does not touch those references.
 

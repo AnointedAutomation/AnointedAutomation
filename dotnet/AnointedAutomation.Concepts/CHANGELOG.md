@@ -1,5 +1,13 @@
 # Changelog: AnointedAutomation.Concepts
 
+## 4.2.0 (2026-12-16)
+
+Adds `AnointedAutomation.Concepts.Conscience.ConscienceJson`, the one shared JSON contract for the conscience.
+
+- `ConscienceJson.ReadAction(json)` reads a described action: every field is required so a missing field throws `JsonException`, an unknown trait name throws `ArgumentException` naming the trait, and blank or malformed JSON throws.
+- `ConscienceJson.WriteResult(result)` writes a result with named verdicts, sources, facets, sins, Scripture, affected neighbors, the reason and the optional loving alternative.
+- `ConscienceJson.ActionSchema` and `ConscienceJson.ResultSchema` are JSON Schema strings with `additionalProperties: false` on the root and nested objects, used by the CLI, MCP, HTTP and function-calling interfaces.
+
 ## 4.1.0 (breaking, shipped as a minor by owner decision: no major bump)
 
 Adds the virtue catalog and the conscience charter, and folds the virtue classes into the catalog.
