@@ -115,35 +115,30 @@ namespace AnointedAutomation.Analyzers
                 return;
             }
 
+            Location? location = NonCompliantLocation(operation, reader, tree);
+            if (location != null)
+            {
+                context.ReportDiagnostic(Diagnostic.Create(Rule, location));
+            }
+        }
+
+        private static Location? NonCompliantLocation(IOperation operation, AnalyzerOptionsReader reader, SyntaxTree tree)
+        {
             switch (operation)
             {
                 case ICoalesceOperation coalesce:
-                    if (IsThrowExpression(coalesce.WhenNull))
-                    {
-                        return;
-                    }
-
-                    Report(context, OperatorLocation(coalesce.Syntax));
-                    return;
+                    return IsThrowExpression(coalesce.WhenNull) ? null : OperatorLocation(coalesce.Syntax);
                 case ICoalesceAssignmentOperation assignment:
-                    if (reader.GetBool(tree, AllowNullCoalescingAssignmentKey, defaultValue: false))
-                    {
-                        return;
-                    }
-
-                    Report(context, OperatorLocation(assignment.Syntax));
-                    return;
+                    return reader.GetBool(tree, AllowNullCoalescingAssignmentKey, defaultValue: false)
+                        ? null
+                        : OperatorLocation(assignment.Syntax);
                 case IConditionalAccessOperation access:
-                    if (reader.GetBool(tree, AllowDelegateInvokeKey, defaultValue: true)
-                        && IsStatementDelegateInvoke(access))
-                    {
-                        return;
-                    }
-
-                    Report(context, OperatorLocation(access.Syntax));
-                    return;
+                    return reader.GetBool(tree, AllowDelegateInvokeKey, defaultValue: true)
+                        && IsStatementDelegateInvoke(access)
+                        ? null
+                        : OperatorLocation(access.Syntax);
                 default:
-                    return;
+                    return null;
             }
         }
 
@@ -174,9 +169,5 @@ namespace AnointedAutomation.Analyzers
             }
         }
 
-        private static void Report(OperationAnalysisContext context, Location location)
-        {
-            context.ReportDiagnostic(Diagnostic.Create(Rule, location));
-        }
     }
 }

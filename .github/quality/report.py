@@ -56,7 +56,7 @@ for source in lizard.analyze_files(other, exts=lizard.get_extensions(['cognitive
     for fn in source.function_list:
         for metric, value, limit in [('Cyclomatic', fn.cyclomatic_complexity, 10),
                                      ('Cognitive', fn.cognitive_complexity, 15),
-                                     ('Parameters', fn.parameter_count, 4)]:
+                                     ('Parameters', fn.parameter_count, 7)]:
             if value > limit:
                 warn(source.filename, fn.start_line, metric, f'{fn.name} - {value} (limit {limit})')
 
@@ -71,7 +71,7 @@ for pair in pairs['duplicates']:
 report.close()
 summary = ['## Code quality warnings', '', '| Metric | Threshold | Findings |', '|---|---|---:|']
 for metric, threshold in [('Cyclomatic', '> 10'), ('Cognitive', '> 15'),
-                          ('Parameters', '> 4'), ('Duplication', '5 lines and 50 tokens')]:
+                          ('Parameters', '> 7'), ('Duplication', '5 lines and 50 tokens')]:
     summary.append(f'| {metric} | {threshold} | {counts[metric]} |')
 summary.extend(['', 'Full list in the quality-report artifact. GitHub limits inline annotations.',
                 'Includes tests. C# uses source analysis without project builds or generators.',

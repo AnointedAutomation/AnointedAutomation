@@ -88,15 +88,15 @@ namespace AnointedAutomation.Analyzers
             return reader.GetBool(context.Node.SyntaxTree, AllowInTestsKey, defaultValue: true);
         }
 
-        private static void AnalyzeDeclarationExpression(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
+        private static void AnalyzeVariableDeclaration(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
             if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
             {
                 return;
             }
 
-            DeclarationExpressionSyntax expression = (DeclarationExpressionSyntax)context.Node;
-            if (!IsVar(expression.Type, context))
+            VariableDeclarationSyntax declaration = (VariableDeclarationSyntax)context.Node;
+            if (!IsVar(declaration.Type))
             {
                 return;
             }
@@ -106,41 +106,13 @@ namespace AnointedAutomation.Analyzers
                 return;
             }
 
-            ITypeSymbol? type = TypeOfDesignation(context.SemanticModel, expression.Designation);
-            if (type == null)
+            ITypeSymbol? type = null;
+            if (declaration.Variables.Count > 0)
             {
-                // var (a, b) = pair; the designation is parenthesized, so the tuple comes from the expression.
-                type = context.SemanticModel.GetTypeInfo(expression).Type;
+                type = TypeOf(context.SemanticModel.GetDeclaredSymbol(declaration.Variables[0], context.CancellationToken));
             }
 
-            Report(context, expression.Type, type);
-        }
-
-        private static void AnalyzeDeclarationPattern(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
-        {
-            if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
-            {
-                return;
-            }
-
-            DeclarationPatternSyntax pattern = (DeclarationPatternSyntax)context.Node;
-            if (!IsVar(pattern.Type, context))
-            {
-                return;
-            }
-
-            if (AllowedHere(context, reader, testProject))
-            {
-                return;
-            }
-
-            ITypeSymbol? type = TypeOfDesignation(context.SemanticModel, pattern.Designation);
-            if (type == null)
-            {
-                type = context.SemanticModel.GetTypeInfo(pattern).Type;
-            }
-
-            Report(context, pattern.Type, type);
+            Report(context, declaration.Type, type);
         }
 
         private static void AnalyzeForEachStatement(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
@@ -151,7 +123,7 @@ namespace AnointedAutomation.Analyzers
             }
 
             ForEachStatementSyntax statement = (ForEachStatementSyntax)context.Node;
-            if (!IsVar(statement.Type, context))
+            if (!IsVar(statement.Type))
             {
                 return;
             }
@@ -165,15 +137,15 @@ namespace AnointedAutomation.Analyzers
             Report(context, statement.Type, type);
         }
 
-        private static void AnalyzeVariableDeclaration(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
+        private static void AnalyzeDeclarationExpression(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
             if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
             {
                 return;
             }
 
-            VariableDeclarationSyntax declaration = (VariableDeclarationSyntax)context.Node;
-            if (!IsVar(declaration.Type, context))
+            DeclarationExpressionSyntax expression = (DeclarationExpressionSyntax)context.Node;
+            if (!IsVar(expression.Type))
             {
                 return;
             }
@@ -183,13 +155,41 @@ namespace AnointedAutomation.Analyzers
                 return;
             }
 
-            ITypeSymbol? type = null;
-            if (declaration.Variables.Count > 0)
+            ITypeSymbol? type = TypeOfDesignation(context.SemanticModel, expression.Designation);
+            if (type == null)
             {
-                type = TypeOf(context.SemanticModel.GetDeclaredSymbol(declaration.Variables[0]));
+                // var (a, b) = pair; the designation is parenthesized, so the tuple comes from the expression.
+                type = context.SemanticModel.GetTypeInfo(expression, context.CancellationToken).Type;
             }
 
-            Report(context, declaration.Type, type);
+            Report(context, expression.Type, type);
+        }
+
+        private static void AnalyzeDeclarationPattern(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
+        {
+            if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
+            {
+                return;
+            }
+
+            DeclarationPatternSyntax pattern = (DeclarationPatternSyntax)context.Node;
+            if (!IsVar(pattern.Type))
+            {
+                return;
+            }
+
+            if (AllowedHere(context, reader, testProject))
+            {
+                return;
+            }
+
+            ITypeSymbol? type = TypeOfDesignation(context.SemanticModel, pattern.Designation);
+            if (type == null)
+            {
+                type = context.SemanticModel.GetTypeInfo(pattern, context.CancellationToken).Type;
+            }
+
+            Report(context, pattern.Type, type);
         }
 
         private static void AnalyzeVarPattern(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
@@ -208,7 +208,7 @@ namespace AnointedAutomation.Analyzers
             ITypeSymbol? type = TypeOfDesignation(context.SemanticModel, pattern.Designation);
             if (type == null)
             {
-                type = context.SemanticModel.GetTypeInfo(pattern).Type;
+                type = context.SemanticModel.GetTypeInfo(pattern, context.CancellationToken).Type;
             }
 
             if (!TypeNames.CanBeWritten(type))
@@ -219,7 +219,7 @@ namespace AnointedAutomation.Analyzers
             context.ReportDiagnostic(Diagnostic.Create(Rule, pattern.VarKeyword.GetLocation(), TypeNames.Display(type)));
         }
 
-        private static bool IsVar(TypeSyntax type, SyntaxNodeAnalysisContext context)
+        private static bool IsVar(TypeSyntax type)
         {
             if (type == null)
             {

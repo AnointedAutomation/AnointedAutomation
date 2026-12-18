@@ -1,10 +1,10 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
-using System.Linq;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Composition;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
@@ -104,31 +104,41 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 document.Project.Solution,
                 cancellationToken).ConfigureAwait(false);
 
-            foreach (ReferencedSymbol reference in references)
+            foreach (ReferenceLocation location in references.SelectMany(reference => reference.Locations))
             {
-                foreach (ReferenceLocation location in reference.Locations)
+                if (await HasLocationCollisionAsync(
+                        document,
+                        location,
+                        (symbol, newName),
+                        cancellationToken).ConfigureAwait(false))
                 {
-                    if (!location.Location.IsInSource)
-                    {
-                        continue;
-                    }
-
-                    Document? referenceDocument = document.Project.Solution.GetDocument(location.Document.Id);
-                    if (referenceDocument == null)
-                    {
-                        continue;
-                    }
-
-                    SemanticModel? referenceModel = await referenceDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-                    if (referenceModel != null
-                        && HasLocalCollision(referenceModel, location.Location.SourceSpan.Start, symbol, newName))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
             }
 
             return false;
+        }
+
+        private static async Task<bool> HasLocationCollisionAsync(
+            Document document,
+            ReferenceLocation location,
+            (ISymbol Symbol, string NewName) target,
+            CancellationToken cancellationToken)
+        {
+            if (!location.Location.IsInSource)
+            {
+                return false;
+            }
+
+            Document? referenceDocument = document.Project.Solution.GetDocument(location.Document.Id);
+            if (referenceDocument == null)
+            {
+                return false;
+            }
+
+            SemanticModel? referenceModel = await referenceDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+            return referenceModel != null
+                && HasLocalCollision(referenceModel, location.Location.SourceSpan.Start, target.Symbol, target.NewName);
         }
 
         private static bool HasLocalCollision(SemanticModel model, int position, ISymbol symbol, string newName)

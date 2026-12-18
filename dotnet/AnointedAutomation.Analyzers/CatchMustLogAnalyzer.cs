@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -157,28 +158,10 @@ namespace AnointedAutomation.Analyzers
         {
             if (handler is IBlockOperation block)
             {
-                foreach (IOperation statement in block.Operations)
-                {
-                    if (StatementQualifies(statement, settings))
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
+                return block.Operations.Any(statement => StatementQualifies(statement, settings));
             }
 
             return StatementQualifies(handler, settings);
-        }
-
-        private static ISymbol? CaughtLocal(ICatchClauseOperation clause)
-        {
-            if (clause.ExceptionDeclarationOrExpression is IVariableDeclaratorOperation declarator)
-            {
-                return declarator.Symbol;
-            }
-
-            return null;
         }
 
         private static bool Complies(ICatchClauseOperation clause, Settings settings, int depth)
@@ -223,182 +206,46 @@ namespace AnointedAutomation.Analyzers
             return false;
         }
 
-        private static bool ContainsRethrow(IOperation handler, ISymbol? local)
+        private static bool StatementQualifies(IOperation statement, Settings settings)
         {
-            foreach (IOperation operation in Descendants(handler))
+            switch (statement)
             {
-                if (!(operation is IThrowOperation thrown))
-                {
-                    continue;
-                }
-
-                if (thrown.Exception == null)
-                {
-                    return true;
-                }
-
-                if (local == null)
-                {
-                    continue;
-                }
-
-                // The compiler converts the thrown expression to System.Exception, so unwrap before inspecting it.
-                IOperation thrownValue = thrown.Exception;
-                while (thrownValue is IConversionOperation conversion)
-                {
-                    thrownValue = conversion.Operand;
-                }
-
-                if (IsCaughtException(thrownValue, local))
-                {
-                    return true;
-                }
-
-                // Wrapping preserves the cause only when the caught exception itself is a constructor argument. A new
-                // exception built from ex.Message or ex.ToString() carries no inner exception.
-                if (thrownValue is IObjectCreationOperation creation)
-                {
-                    foreach (IArgumentOperation argument in creation.Arguments)
-                    {
-                        if (IsCaughtException(argument.Value, local))
-                        {
-                            return true;
-                        }
-                    }
-                }
+                case IAnonymousFunctionOperation _:
+                case ILocalFunctionOperation _:
+                case ILoopOperation _:
+                    return false;
+                case IConditionalOperation ifStatement:
+                    return ifStatement.WhenFalse != null
+                        && BodyQualifies(ifStatement.WhenTrue, settings)
+                        && BodyQualifies(ifStatement.WhenFalse, settings);
+                case ISwitchOperation switchStatement:
+                    return SwitchQualifies(switchStatement, settings);
+                default:
+                    return HasLogInvocation(statement, settings);
             }
-
-            return false;
         }
 
-        private static bool DelegatesToLogger(IOperation handler, ISymbol? local, Settings settings, int depth)
+        private static bool SwitchQualifies(ISwitchOperation switchStatement, Settings settings)
         {
-            if (local == null)
+            if (!HasDefaultCase(switchStatement))
             {
+                // A value no case matches would leave the catch silent, so a switch without a default proves
+                // nothing about the paths it does not name.
                 return false;
             }
 
-            foreach (IOperation operation in Descendants(handler))
-            {
-                if (!(operation is IInvocationOperation invocation))
-                {
-                    continue;
-                }
-
-                bool passesException = false;
-                foreach (IArgumentOperation argument in invocation.Arguments)
-                {
-                    if (References(argument.Value, local))
-                    {
-                        passesException = true;
-                        break;
-                    }
-                }
-
-                if (!passesException)
-                {
-                    continue;
-                }
-
-                IMethodSymbol method = invocation.TargetMethod;
-                if (MatchesHelper(method, settings))
-                {
-                    return true;
-                }
-
-                if (depth <= 0)
-                {
-                    continue;
-                }
-
-                if (method.ContainingAssembly == null
-                    || !SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, settings.Compilation.Assembly))
-                {
-                    continue;
-                }
-
-                if (MethodBodyComplies(method, settings, depth - 1))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return switchStatement.Cases.All(section => SectionQualifies(section, settings));
         }
 
-        private static bool DerivesFromException(ITypeSymbol type)
+        private static bool SectionQualifies(ISwitchCaseOperation section, Settings settings)
         {
-            ITypeSymbol? current = type;
-            while (current != null)
-            {
-                if (string.Equals(current.ToDisplayString(), "System.Exception", StringComparison.Ordinal))
-                {
-                    return true;
-                }
-
-                current = current.BaseType;
-            }
-
-            return false;
-        }
-
-        private static IEnumerable<IOperation> Descendants(IOperation root)
-        {
-            foreach (IOperation child in root.ChildOperations)
-            {
-                yield return child;
-                foreach (IOperation descendant in Descendants(child))
-                {
-                    yield return descendant;
-                }
-            }
-        }
-
-        private static bool FlowsToResult(IOperation handler, ISymbol? local)
-        {
-            if (local == null)
-            {
-                return false;
-            }
-
-            foreach (IOperation operation in Descendants(handler))
-            {
-                if (IsReferenceTo(operation, local) && ReachesResult(operation))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// Matches an assembly name against a configured glob. <c>*</c> is the only wildcard: a <c>?</c> or any other
-        /// character stands for itself, so a glob cannot match by accident. The comparison ignores case.
-        /// </summary>
-        /// <param name="pattern">The configured glob, for example <c>*.Cli</c>.</param>
-        /// <param name="value">The assembly name to match.</param>
-        /// <returns>True when the whole assembly name matches the glob.</returns>
-        private static bool GlobMatches(string pattern, string value)
-        {
-            string expression = "^" + Regex.Escape(pattern).Replace("\\*", ".*") + "$";
-            return Regex.IsMatch(value, expression, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            // A case is a branch like an if branch, so one log inside a single if does not count.
+            return section.Body.Any(operation => BodyQualifies(operation, settings));
         }
 
         private static bool HasDefaultCase(ISwitchOperation switchStatement)
         {
-            foreach (ISwitchCaseOperation section in switchStatement.Cases)
-            {
-                foreach (ICaseClauseOperation clause in section.Clauses)
-                {
-                    if (clause is IDefaultCaseClauseOperation)
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
+            return switchStatement.Cases.Any(section => section.Clauses.Any(clause => clause is IDefaultCaseClauseOperation));
         }
 
         private static bool HasLogInvocation(IOperation operation, Settings settings)
@@ -413,67 +260,7 @@ namespace AnointedAutomation.Analyzers
                 return true;
             }
 
-            foreach (IOperation child in operation.ChildOperations)
-            {
-                if (HasLogInvocation(child, settings))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static bool IsCaughtException(IOperation operation, ISymbol local)
-        {
-            if (operation is IConversionOperation conversion)
-            {
-                return IsCaughtException(conversion.Operand, local);
-            }
-
-            return IsReferenceTo(operation, local);
-        }
-
-        private static bool IsConstantsOnly(IOperation statement)
-        {
-            if (statement is IReturnOperation returned)
-            {
-                if (returned.ReturnedValue == null)
-                {
-                    return true;
-                }
-
-                return returned.ReturnedValue is IDefaultValueOperation || returned.ReturnedValue.ConstantValue.HasValue;
-            }
-
-            if (statement is IThrowOperation thrown && thrown.Exception is IObjectCreationOperation creation)
-            {
-                foreach (IArgumentOperation argument in creation.Arguments)
-                {
-                    if (!argument.Value.ConstantValue.HasValue)
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
-            }
-
-            return false;
-        }
-
-        private static bool IsIgnored(ICatchClauseOperation clause, Settings settings)
-        {
-            string caughtType = clause.ExceptionType.ToDisplayString();
-            foreach (string entry in settings.IgnoredExceptionTypes)
-            {
-                if (string.Equals(entry, caughtType, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return operation.ChildOperations.Any(child => HasLogInvocation(child, settings));
         }
 
         private static bool IsLoggerCall(IInvocationOperation invocation, Settings settings)
@@ -512,103 +299,25 @@ namespace AnointedAutomation.Analyzers
             return false;
         }
 
-        private static bool IsNoOracleCatch(ICatchClauseOperation clause, Settings settings)
+        private static IParameterSymbol? LevelParameter(IMethodSymbol method)
         {
-            if (settings.NoOracleNamespaces.IsEmpty || settings.NamespaceName == null)
-            {
-                return false;
-            }
-
-            bool matches = false;
-            foreach (string prefix in settings.NoOracleNamespaces)
-            {
-                if (settings.NamespaceName.StartsWith(prefix, StringComparison.Ordinal))
-                {
-                    matches = true;
-                    break;
-                }
-            }
-
-            if (!matches)
-            {
-                return false;
-            }
-
-            ISymbol? caught = CaughtLocal(clause);
-            if (caught != null && References(clause.Handler, caught))
-            {
-                return false;
-            }
-
-            bool any = false;
-            if (clause.Handler is IBlockOperation block)
-            {
-                foreach (IOperation statement in block.Operations)
-                {
-                    any = true;
-                    if (!IsConstantsOnly(statement))
-                    {
-                        return false;
-                    }
-                }
-
-                return any;
-            }
-
-            return false;
+            return method.Parameters.FirstOrDefault(parameter =>
+                string.Equals(parameter.Type.ToDisplayString(), "Microsoft.Extensions.Logging.LogLevel", StringComparison.Ordinal));
         }
 
-        private static bool IsReferenceTo(IOperation operation, ISymbol? symbol)
+        private static bool MatchesType(INamedTypeSymbol? type, string expected)
         {
-            if (symbol == null)
+            if (type == null)
             {
                 return false;
             }
 
-            if (operation is ILocalReferenceOperation local && SymbolEqualityComparer.Default.Equals(local.Local, symbol))
+            if (string.Equals(type.ToDisplayString(), expected, StringComparison.Ordinal))
             {
                 return true;
             }
 
-            if (operation is IParameterReferenceOperation parameter && SymbolEqualityComparer.Default.Equals(parameter.Parameter, symbol))
-            {
-                return true;
-            }
-
-            return false;
-        }
-
-        private static bool IsStderrWrite(IOperation handler, Settings settings)
-        {
-            if (settings.StderrAssemblies.IsEmpty || settings.AssemblyName == null)
-            {
-                return false;
-            }
-
-            bool matches = false;
-            foreach (string glob in settings.StderrAssemblies)
-            {
-                if (GlobMatches(glob, settings.AssemblyName))
-                {
-                    matches = true;
-                    break;
-                }
-            }
-
-            if (!matches)
-            {
-                return false;
-            }
-
-            foreach (IOperation operation in Descendants(handler))
-            {
-                if (operation is IInvocationOperation invocation && ReferencesConsoleError(invocation.Instance))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return type.AllInterfaces.Any(implemented => string.Equals(implemented.ToDisplayString(), expected, StringComparison.Ordinal));
         }
 
         private static bool IsWarningOrHigher(IOperation value)
@@ -642,121 +351,75 @@ namespace AnointedAutomation.Analyzers
             return false;
         }
 
-        private static IParameterSymbol? LevelParameter(IMethodSymbol method)
+        private static ISymbol? CaughtLocal(ICatchClauseOperation clause)
         {
-            foreach (IParameterSymbol parameter in method.Parameters)
+            if (clause.ExceptionDeclarationOrExpression is IVariableDeclaratorOperation declarator)
             {
-                if (string.Equals(parameter.Type.ToDisplayString(), "Microsoft.Extensions.Logging.LogLevel", StringComparison.Ordinal))
-                {
-                    return parameter;
-                }
+                return declarator.Symbol;
             }
 
             return null;
         }
 
-        private static bool MatchesHelper(IMethodSymbol method, Settings settings)
+        private static bool ContainsRethrow(IOperation handler, ISymbol? local)
         {
-            string name = method.ContainingType == null
-                ? method.Name
-                : method.ContainingType.ToDisplayString() + "." + method.Name;
-
-            foreach (string helper in settings.LoggingHelpers)
-            {
-                if (string.Equals(helper, name, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return Descendants(handler).Any(operation => operation is IThrowOperation thrown && IsRethrow(thrown, local));
         }
 
-        private static bool MatchesType(INamedTypeSymbol? type, string expected)
+        private static bool IsRethrow(IThrowOperation thrown, ISymbol? local)
         {
-            if (type == null)
-            {
-                return false;
-            }
-
-            if (string.Equals(type.ToDisplayString(), expected, StringComparison.Ordinal))
+            if (thrown.Exception == null)
             {
                 return true;
             }
 
-            foreach (INamedTypeSymbol implemented in type.AllInterfaces)
-            {
-                if (string.Equals(implemented.ToDisplayString(), expected, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static bool MethodBodyComplies(IMethodSymbol method, Settings settings, int depth)
-        {
-            ISymbol? exceptionSymbol = null;
-            foreach (IParameterSymbol parameter in method.Parameters)
-            {
-                if (DerivesFromException(parameter.Type))
-                {
-                    exceptionSymbol = parameter;
-                    break;
-                }
-            }
-
-            if (exceptionSymbol == null)
+            if (local == null)
             {
                 return false;
             }
 
-            foreach (SyntaxReference reference in method.DeclaringSyntaxReferences)
+            // The compiler converts the thrown expression to System.Exception, so unwrap before inspecting it.
+            IOperation thrownValue = UnwrapConversions(thrown.Exception);
+            if (IsCaughtException(thrownValue, local))
             {
-                // Reading a helper's body needs that tree's semantic model. RS1030 discourages the call; it is made
-                // once per delegate candidate, which is rare, and only for a method in the same compilation.
-#pragma warning disable RS1030
-                SyntaxNode node = reference.GetSyntax();
-                SemanticModel model = settings.Compilation.GetSemanticModel(node.SyntaxTree);
-#pragma warning restore RS1030
-                SyntaxNode? bodyNode = null;
-                if (node is MethodDeclarationSyntax declaration && declaration.Body != null)
-                {
-                    bodyNode = declaration.Body;
-                }
-                else if (node is AccessorDeclarationSyntax accessor && accessor.Body != null)
-                {
-                    bodyNode = accessor.Body;
-                }
-                else if (node is LocalFunctionStatementSyntax localFunction && localFunction.Body != null)
-                {
-                    bodyNode = localFunction.Body;
-                }
-
-                if (bodyNode == null)
-                {
-                    continue;
-                }
-
-                IOperation? body = model.GetOperation(bodyNode);
-                if (body == null)
-                {
-                    continue;
-                }
-
-                if (BodyQualifies(body, settings) || ContainsRethrow(body, exceptionSymbol))
-                {
-                    return true;
-                }
-
-                if (depth > 0 && DelegatesToLogger(body, exceptionSymbol, settings, depth))
-                {
-                    return true;
-                }
+                return true;
             }
 
-            return false;
+            // Wrapping preserves the cause only when the caught exception itself is a constructor argument. A new
+            // exception built from ex.Message or ex.ToString() carries no inner exception.
+            return thrownValue is IObjectCreationOperation creation
+                && creation.Arguments.Any(argument => IsCaughtException(argument.Value, local));
+        }
+
+        private static IOperation UnwrapConversions(IOperation operation)
+        {
+            IOperation current = operation;
+            while (current is IConversionOperation conversion)
+            {
+                current = conversion.Operand;
+            }
+
+            return current;
+        }
+
+        private static bool IsCaughtException(IOperation operation, ISymbol local)
+        {
+            if (operation is IConversionOperation conversion)
+            {
+                return IsCaughtException(conversion.Operand, local);
+            }
+
+            return IsReferenceTo(operation, local);
+        }
+
+        private static bool FlowsToResult(IOperation handler, ISymbol? local)
+        {
+            if (local == null)
+            {
+                return false;
+            }
+
+            return Descendants(handler).Any(operation => IsReferenceTo(operation, local) && ReachesResult(operation));
         }
 
         private static bool ReachesResult(IOperation reference)
@@ -770,33 +433,12 @@ namespace AnointedAutomation.Analyzers
                     return false;
                 }
 
-                if (parent is IReturnOperation)
+                if (IsResultParent(parent, current))
                 {
                     return true;
                 }
 
-                if (parent is IAssignmentOperation assignment && assignment.Value == current)
-                {
-                    if (assignment.Target is IFieldReferenceOperation || assignment.Target is IPropertyReferenceOperation)
-                    {
-                        return true;
-                    }
-                }
-
-                if (parent is IArgumentOperation argument && argument.Parameter != null)
-                {
-                    if (argument.Parameter.RefKind == RefKind.Out || argument.Parameter.RefKind == RefKind.Ref)
-                    {
-                        return true;
-                    }
-                }
-
-                if (parent is IAnonymousFunctionOperation || parent is ILocalFunctionOperation)
-                {
-                    return false;
-                }
-
-                if (parent is IExpressionStatementOperation)
+                if (parent is IAnonymousFunctionOperation || parent is ILocalFunctionOperation || parent is IExpressionStatementOperation)
                 {
                     return false;
                 }
@@ -807,22 +449,41 @@ namespace AnointedAutomation.Analyzers
             return false;
         }
 
-        private static bool References(IOperation operation, ISymbol local)
+        private static bool IsResultParent(IOperation parent, IOperation current)
         {
-            if (IsReferenceTo(operation, local))
+            if (parent is IReturnOperation)
             {
                 return true;
             }
 
-            foreach (IOperation child in operation.ChildOperations)
+            if (parent is IAssignmentOperation assignment && assignment.Value == current)
             {
-                if (References(child, local))
-                {
-                    return true;
-                }
+                return assignment.Target is IFieldReferenceOperation || assignment.Target is IPropertyReferenceOperation;
+            }
+
+            if (parent is IArgumentOperation argument && argument.Parameter != null)
+            {
+                return argument.Parameter.RefKind == RefKind.Out || argument.Parameter.RefKind == RefKind.Ref;
             }
 
             return false;
+        }
+
+        private static bool IsStderrWrite(IOperation handler, Settings settings)
+        {
+            if (settings.StderrAssemblies.IsEmpty || settings.AssemblyName == null)
+            {
+                return false;
+            }
+
+            string assemblyName = settings.AssemblyName;
+            if (!settings.StderrAssemblies.Any(glob => GlobMatches(glob, assemblyName)))
+            {
+                return false;
+            }
+
+            return Descendants(handler).Any(operation =>
+                operation is IInvocationOperation invocation && ReferencesConsoleError(invocation.Instance));
         }
 
         private static bool ReferencesConsoleError(IOperation? operation)
@@ -840,9 +501,184 @@ namespace AnointedAutomation.Analyzers
                 return true;
             }
 
-            foreach (IOperation child in operation.ChildOperations)
+            return operation.ChildOperations.Any(ReferencesConsoleError);
+        }
+
+        private static bool IsNoOracleCatch(ICatchClauseOperation clause, Settings settings)
+        {
+            if (settings.NoOracleNamespaces.IsEmpty || settings.NamespaceName == null)
             {
-                if (ReferencesConsoleError(child))
+                return false;
+            }
+
+            string namespaceName = settings.NamespaceName;
+            if (!settings.NoOracleNamespaces.Any(prefix => namespaceName.StartsWith(prefix, StringComparison.Ordinal)))
+            {
+                return false;
+            }
+
+            ISymbol? caught = CaughtLocal(clause);
+            if (caught != null && References(clause.Handler, caught))
+            {
+                return false;
+            }
+
+            return clause.Handler is IBlockOperation block
+                && block.Operations.Length > 0
+                && block.Operations.All(IsConstantsOnly);
+        }
+
+        private static bool IsConstantsOnly(IOperation statement)
+        {
+            if (statement is IReturnOperation returned)
+            {
+                if (returned.ReturnedValue == null)
+                {
+                    return true;
+                }
+
+                return returned.ReturnedValue is IDefaultValueOperation || returned.ReturnedValue.ConstantValue.HasValue;
+            }
+
+            if (statement is IThrowOperation thrown && thrown.Exception is IObjectCreationOperation creation)
+            {
+                foreach (IArgumentOperation argument in creation.Arguments)
+                {
+                    if (!argument.Value.ConstantValue.HasValue)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool DelegatesToLogger(IOperation handler, ISymbol? local, Settings settings, int depth)
+        {
+            if (local == null)
+            {
+                return false;
+            }
+
+            return Descendants(handler).Any(operation =>
+                operation is IInvocationOperation invocation
+                && invocation.Arguments.Any(argument => References(argument.Value, local))
+                && InvocationLogs(invocation, settings, depth));
+        }
+
+        private static bool InvocationLogs(IInvocationOperation invocation, Settings settings, int depth)
+        {
+            IMethodSymbol method = invocation.TargetMethod;
+            if (MatchesHelper(method, settings))
+            {
+                return true;
+            }
+
+            if (depth <= 0)
+            {
+                return false;
+            }
+
+            if (method.ContainingAssembly == null
+                || !SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, settings.Compilation.Assembly))
+            {
+                return false;
+            }
+
+            return MethodBodyComplies(method, settings, depth - 1);
+        }
+
+        private static bool DerivesFromException(ITypeSymbol type)
+        {
+            ITypeSymbol? current = type;
+            while (current != null)
+            {
+                if (string.Equals(current.ToDisplayString(), "System.Exception", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+
+                current = current.BaseType;
+            }
+
+            return false;
+        }
+
+        private static IEnumerable<IOperation> Descendants(IOperation root)
+        {
+            foreach (IOperation child in root.ChildOperations)
+            {
+                yield return child;
+                foreach (IOperation descendant in Descendants(child))
+                {
+                    yield return descendant;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Matches an assembly name against a configured glob. <c>*</c> is the only wildcard: a <c>?</c> or any other
+        /// character stands for itself, so a glob cannot match by accident. The comparison ignores case.
+        /// </summary>
+        /// <param name="pattern">The configured glob, for example <c>*.Cli</c>.</param>
+        /// <param name="value">The assembly name to match.</param>
+        /// <returns>True when the whole assembly name matches the glob.</returns>
+        private static bool GlobMatches(string pattern, string value)
+        {
+            string expression = "^" + Regex.Escape(pattern).Replace("\\*", ".*") + "$";
+            return Regex.IsMatch(value, expression, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        }
+
+        private static bool IsReferenceTo(IOperation operation, ISymbol? symbol)
+        {
+            if (symbol == null)
+            {
+                return false;
+            }
+
+            if (operation is ILocalReferenceOperation local && SymbolEqualityComparer.Default.Equals(local.Local, symbol))
+            {
+                return true;
+            }
+
+            if (operation is IParameterReferenceOperation parameter && SymbolEqualityComparer.Default.Equals(parameter.Parameter, symbol))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool References(IOperation operation, ISymbol local)
+        {
+            if (IsReferenceTo(operation, local))
+            {
+                return true;
+            }
+
+            return operation.ChildOperations.Any(child => References(child, local));
+        }
+
+        private static bool MethodBodyComplies(IMethodSymbol method, Settings settings, int depth)
+        {
+            IParameterSymbol? exceptionSymbol = method.Parameters.FirstOrDefault(parameter => DerivesFromException(parameter.Type));
+            if (exceptionSymbol == null)
+            {
+                return false;
+            }
+
+            foreach (SyntaxReference reference in method.DeclaringSyntaxReferences)
+            {
+                IOperation? body = ReadBody(reference, settings.Compilation);
+                if (body == null)
+                {
+                    continue;
+                }
+
+                if (BodyComplies(body, exceptionSymbol, settings, depth))
                 {
                     return true;
                 }
@@ -851,60 +687,46 @@ namespace AnointedAutomation.Analyzers
             return false;
         }
 
-        private static bool StatementQualifies(IOperation statement, Settings settings)
+        private static IOperation? ReadBody(SyntaxReference reference, Compilation compilation)
         {
-            switch (statement)
+            // Reading a helper's body needs that tree's semantic model. RS1030 discourages the call; it is made
+            // once per delegate candidate, which is rare, and only for a method in the same compilation.
+            #pragma warning disable RS1030
+            SyntaxNode node = reference.GetSyntax();
+            SemanticModel model = compilation.GetSemanticModel(node.SyntaxTree);
+            #pragma warning restore RS1030
+            SyntaxNode? bodyNode = BodyNode(node);
+            return bodyNode == null ? null : model.GetOperation(bodyNode);
+        }
+
+        private static SyntaxNode? BodyNode(SyntaxNode node)
+        {
+            switch (node)
             {
-                case IAnonymousFunctionOperation _:
-                case ILocalFunctionOperation _:
-                case ILoopOperation _:
-                    return false;
-                case IConditionalOperation ifStatement:
-                    if (ifStatement.WhenFalse == null)
-                    {
-                        return false;
-                    }
-
-                    return BodyQualifies(ifStatement.WhenTrue, settings) && BodyQualifies(ifStatement.WhenFalse, settings);
-                case ISwitchOperation switchStatement:
-                {
-                    if (!HasDefaultCase(switchStatement))
-                    {
-                        // A value no case matches would leave the catch silent, so a switch without a default proves
-                        // nothing about the paths it does not name.
-                        return false;
-                    }
-
-                    foreach (ISwitchCaseOperation section in switchStatement.Cases)
-                    {
-                        bool sectionQualifies = false;
-                        foreach (IOperation operation in section.Body)
-                        {
-                            // A case is a branch like an if branch, so one log inside a single if does not count.
-                            if (BodyQualifies(operation, settings))
-                            {
-                                sectionQualifies = true;
-                                break;
-                            }
-                        }
-
-                        if (!sectionQualifies)
-                        {
-                            return false;
-                        }
-                    }
-
-                    return true;
-                }
-
+                case MethodDeclarationSyntax declaration:
+                    return declaration.Body;
+                case AccessorDeclarationSyntax accessor:
+                    return accessor.Body;
+                case LocalFunctionStatementSyntax localFunction:
+                    return localFunction.Body;
                 default:
-                    return HasLogInvocation(statement, settings);
+                    return null;
             }
+        }
+
+        private static bool BodyComplies(IOperation body, ISymbol exceptionSymbol, Settings settings, int depth)
+        {
+            if (BodyQualifies(body, settings) || ContainsRethrow(body, exceptionSymbol))
+            {
+                return true;
+            }
+
+            return depth > 0 && DelegatesToLogger(body, exceptionSymbol, settings, depth);
         }
 
         private readonly struct LoggerEntry
         {
-            private LoggerEntry(string typeName, string methodName)
+            internal LoggerEntry(string typeName, string methodName)
             {
                 TypeName = typeName;
                 MethodName = methodName;
@@ -933,13 +755,12 @@ namespace AnointedAutomation.Analyzers
                 AnalyzerOptionsReader reader,
                 SyntaxTree tree,
                 Compilation compilation,
-                string? assemblyName,
                 string? namespaceName)
             {
                 Reader = reader;
                 Tree = tree;
                 Compilation = compilation;
-                AssemblyName = assemblyName;
+                AssemblyName = compilation.AssemblyName;
                 NamespaceName = namespaceName;
 
                 ImmutableArray<string> configured = reader.GetStringList(tree, LoggerMethodsKey);
@@ -965,7 +786,7 @@ namespace AnointedAutomation.Analyzers
                 NoOracleNamespaces = reader.GetStringList(tree, NoOracleNamespacesKey);
                 IgnoredExceptionTypes = reader.GetStringList(tree, IgnoredExceptionTypesKey);
                 AllowExceptionFlowToResult = reader.GetBool(tree, AllowExceptionFlowToResultKey, defaultValue: true);
-                MaxDelegationDepth = reader.GetInt(tree, MaxDelegationDepthKey, defaultValue: 2, minimum: 0, maximum: 5);
+                MaxDelegationDepth = reader.GetInt(tree, MaxDelegationDepthKey, defaultValue: 2, range: (0, 5));
             }
 
             internal bool AllowExceptionFlowToResult { get; }
@@ -998,7 +819,7 @@ namespace AnointedAutomation.Analyzers
                     ? null
                     : containingSymbol.ContainingNamespace.ToDisplayString();
 
-                return new Settings(reader, tree, compilation, compilation.AssemblyName, namespaceName);
+                return new Settings(reader, tree, compilation, namespaceName);
             }
         }
     }

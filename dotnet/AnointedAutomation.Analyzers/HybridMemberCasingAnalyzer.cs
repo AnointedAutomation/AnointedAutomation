@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -98,66 +99,73 @@ namespace AnointedAutomation.Analyzers
         private static void Analyze(SymbolAnalysisContext context, AnalyzerOptionsReader reader)
         {
             ISymbol member = context.Symbol;
-            if (member.IsImplicitlyDeclared || member.IsStatic)
-            {
-                return;
-            }
-
-            if (member is IFieldSymbol field && field.IsConst)
+            if (!IsCandidate(member))
             {
                 return;
             }
 
             Location? location = DeclaringLocation(member);
-            if (location == null || location.SourceTree == null)
-            {
-                return;
-            }
-
-            if (GeneratedCode.IsGenerated(location.SourceTree))
+            if (location == null || location.SourceTree == null || GeneratedCode.IsGenerated(location.SourceTree))
             {
                 return;
             }
 
             INamedTypeSymbol? containing = member.ContainingType;
-            if (containing == null)
+            if (containing == null || !IsClassOrStruct(containing.TypeKind))
             {
                 return;
             }
 
-            if (containing.TypeKind != TypeKind.Class && containing.TypeKind != TypeKind.Struct)
+            if (IsExcluded(member, containing) || HasSkipAttribute(member, reader, location.SourceTree))
             {
                 return;
             }
 
+            ReportIfNeeded(context, member, containing, location);
+        }
+
+        private static bool IsCandidate(ISymbol member)
+        {
+            if (member.IsImplicitlyDeclared || member.IsStatic)
+            {
+                return false;
+            }
+
+            if (member is IFieldSymbol field)
+            {
+                return !field.IsConst;
+            }
+
+            return member is IPropertySymbol;
+        }
+
+        private static bool IsClassOrStruct(TypeKind kind)
+        {
+            return kind == TypeKind.Class || kind == TypeKind.Struct;
+        }
+
+        private static bool IsExcluded(ISymbol member, INamedTypeSymbol containing)
+        {
             if (member.IsOverride || ImplementsInterface(member))
             {
-                return;
+                return true;
             }
 
             // A private field whose name starts with '_' is the backing-field convention, not a member a caller sees.
             // A private field of a type that implements an interface is often the state behind that implementation,
             // so it keeps its own name as well.
-            if (member is IFieldSymbol privateField && privateField.DeclaredAccessibility == Accessibility.Private)
+            if (!(member is IFieldSymbol field) || field.DeclaredAccessibility != Accessibility.Private)
             {
-                if (member.Name.StartsWith("_", StringComparison.Ordinal))
-                {
-                    return;
-                }
-
-                if (containing.AllInterfaces.Length > 0)
-                {
-                    return;
-                }
+                return false;
             }
 
+            return member.Name.StartsWith("_", StringComparison.Ordinal) || containing.AllInterfaces.Length > 0;
+        }
+
+        private static void ReportIfNeeded(SymbolAnalysisContext context, ISymbol member, INamedTypeSymbol containing, Location location)
+        {
             string name = member.Name;
             if (name.Length == 0 || !char.IsLetter(name[0]))
-            {
-                return;
-            }
-
-            if (HasSkipAttribute(member, reader, location.SourceTree))
             {
                 return;
             }
@@ -312,23 +320,8 @@ namespace AnointedAutomation.Analyzers
                 return HasNamedArgument(attribute, DataMemberNameArgument);
             }
 
-            foreach (string entry in DefaultSkipAttributes)
-            {
-                if (string.Equals(attributeName, entry, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            foreach (string entry in configured)
-            {
-                if (string.Equals(attributeName, entry, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return DefaultSkipAttributes.Any(entry => string.Equals(attributeName, entry, StringComparison.Ordinal))
+                || configured.Any(entry => string.Equals(attributeName, entry, StringComparison.Ordinal));
         }
 
         private static ITypeSymbol? MemberType(ISymbol member)
