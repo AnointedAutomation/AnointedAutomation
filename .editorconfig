@@ -67,6 +67,9 @@ dotnet_diagnostic.AA0007.severity = none
 # compliant.
 aa0005.stderr_assemblies = *.Cli, AnointedAutomation.Logging
 aa0005.no_oracle_namespaces = AnointedAutomation.Cryptography
+# The default logger list plus ApiLogShipper.LogFault: the shipper reports its own faults to standard error, because
+# logging them through LogMessage would feed them back into the shipper.
+aa0005.logger_methods = AnointedAutomation.Logging.LogMessage.Warning,AnointedAutomation.Logging.LogMessage.Error,AnointedAutomation.Logging.LogMessage.Critical,AnointedAutomation.Logging.ApiLogShipper.LogFault,Microsoft.Extensions.Logging.LoggerExtensions.LogWarning,Microsoft.Extensions.Logging.LoggerExtensions.LogError,Microsoft.Extensions.Logging.LoggerExtensions.LogCritical,Microsoft.Extensions.Logging.ILogger.Log
 
 # File header standard (owner directive 2026-09-30). Every source file starts with this line.
 # Severity is warning (IDE0073): the header is the single template line followed by a blank line; any other leading comment goes below that blank line.

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using AnointedAutomation.Serialization.Json;
 using Xunit;
 

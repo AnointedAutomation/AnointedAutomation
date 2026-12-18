@@ -344,7 +344,7 @@ The blacklist is in memory and is lost on restart. Use the events to persist ban
 using System;
 using AnointedAutomation.APIMiddleware;
 using AnointedAutomation.APIMiddleware.Objects;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 IPBlacklist.IPBanned += (sender, banned) =>
     Console.WriteLine($"Banned {banned.Ipv4}: {banned.Reason}");

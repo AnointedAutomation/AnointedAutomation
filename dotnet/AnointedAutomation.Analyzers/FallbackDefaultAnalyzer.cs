@@ -121,7 +121,16 @@ namespace AnointedAutomation.Analyzers
                 context.ReportDiagnostic(Diagnostic.Create(Rule, location));
             }
         }
+        private static bool IsThrowExpression(IOperation operation)
+        {
+            IOperation current = operation;
+            while (current is IConversionOperation conversion)
+            {
+                current = conversion.Operand;
+            }
 
+            return current is IThrowOperation;
+        }
         private static Location? NonCompliantLocation(IOperation operation, AnalyzerOptionsReader reader, SyntaxTree tree)
         {
             switch (operation)
@@ -141,18 +150,6 @@ namespace AnointedAutomation.Analyzers
                     return null;
             }
         }
-
-        private static bool IsThrowExpression(IOperation operation)
-        {
-            IOperation current = operation;
-            while (current is IConversionOperation conversion)
-            {
-                current = conversion.Operand;
-            }
-
-            return current is IThrowOperation;
-        }
-
         private static Location OperatorLocation(SyntaxNode syntax)
         {
             switch (syntax)

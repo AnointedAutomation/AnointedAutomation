@@ -7,7 +7,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using AnointedAutomation.AdGrantsCompliance.Import;
 using AnointedAutomation.AdGrantsCompliance.Reporting;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.AdGrantsCompliance.Cli
 {

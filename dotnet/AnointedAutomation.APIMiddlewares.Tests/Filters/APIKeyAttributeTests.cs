@@ -259,8 +259,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
         public async Task OnActionExecutionAsync_WithInvalidKey_NeverLogsTheKeyValue()
         {
             string sentKey = "sent-key-" + Guid.NewGuid().ToString("N");
-            List<AnointedAutomation.Optimization.Logging.LogMessage> seen = new List<AnointedAutomation.Optimization.Logging.LogMessage>();
-            AnointedAutomation.Optimization.Logging.LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            List<AnointedAutomation.Logging.LogMessage> seen = new List<AnointedAutomation.Logging.LogMessage>();
+            AnointedAutomation.Logging.LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
                 if (e.Log.Message != null && e.Log.Message.Contains("incorrect key", StringComparison.Ordinal))
                 {
@@ -270,7 +270,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
                     }
                 }
             };
-            AnointedAutomation.Optimization.Logging.LogMessage.LogAdded += handler;
+            AnointedAutomation.Logging.LogMessage.LogAdded += handler;
             try
             {
                 APIKeyAttribute attribute = new APIKeyAttribute();
@@ -290,7 +290,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
             }
             finally
             {
-                AnointedAutomation.Optimization.Logging.LogMessage.LogAdded -= handler;
+                AnointedAutomation.Logging.LogMessage.LogAdded -= handler;
             }
         }
     }

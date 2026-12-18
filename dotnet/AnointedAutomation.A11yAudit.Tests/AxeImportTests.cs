@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using AnointedAutomation.A11yAudit;
 using AnointedAutomation.A11yAudit.Axe;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.A11yAudit.Tests

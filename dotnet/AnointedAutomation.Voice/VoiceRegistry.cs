@@ -6,7 +6,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Voice
 {
