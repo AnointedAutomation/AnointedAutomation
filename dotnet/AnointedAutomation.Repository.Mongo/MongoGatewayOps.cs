@@ -61,6 +61,11 @@ namespace AnointedAutomation.Repository.Mongo
         {
             ArgumentNullException.ThrowIfNull(collection);
             ArgumentException.ThrowIfNullOrWhiteSpace(indexName);
+            if (!await IndexExistsAsync(collection, indexName, cancellationToken).ConfigureAwait(false))
+            {
+                LogMessage.Warning($"DropIndexIfExistsAsync: index {indexName} on {collection.CollectionNamespace.FullName} was not present");
+                return false;
+            }
             try
             {
                 await collection.Indexes.DropOneAsync(indexName, cancellationToken).ConfigureAwait(false);
@@ -187,6 +192,22 @@ namespace AnointedAutomation.Repository.Mongo
                 {
                     LogMessage.Warning($"DropByNameAsync: index {name} on {collection.CollectionNamespace.FullName} was not present to drop ({ex.CodeName})", ex);
                 }
+            }
+        }
+
+        private static async Task<bool> IndexExistsAsync(IMongoCollection<BsonDocument> collection, string indexName, CancellationToken cancellationToken)
+        {
+            using (IAsyncCursor<BsonDocument> indexes = await collection.Indexes.ListAsync(new ListIndexesOptions(), cancellationToken).ConfigureAwait(false))
+            {
+                List<BsonDocument> documents = await indexes.ToListAsync(cancellationToken).ConfigureAwait(false);
+                foreach (BsonDocument index in documents)
+                {
+                    if (index.TryGetValue("name", out BsonValue name) && name.IsString && string.Equals(name.AsString, indexName, StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+                return false;
             }
         }
 
