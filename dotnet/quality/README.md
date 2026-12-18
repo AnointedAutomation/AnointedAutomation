@@ -25,7 +25,7 @@ Keep jscpd for duplicate blocks of at least 5 lines and 50 tokens. S4144 detects
 
 Enable the rules for normal builds. Keep TreatWarningsAsErrors enabled, including for existing code. A diagnostic configured at warning severity will appear as an error in the build log and fail compilation. No historical baseline or exemptions. Remediation priority has no effect on compiler severity.
 
-Use the .NET SDK analyzers with EnforceCodeStyleInBuild enabled and SonarAnalyzer.CSharp 10.35.0.4138 with PrivateAssets set to all. Register Compiler.globalconfig as an EditorConfigFiles item and both CodeMetricsConfig.txt and SonarLint.xml as AdditionalFiles. Use CA1502: 10 in CodeMetricsConfig.txt, S107 max and constructorMax of 4, and S3776 threshold and propertyThreshold of 15. Other thresholds use the analyzer defaults. Default analyzer rules can produce additional findings.
+Use the .NET SDK analyzers with EnforceCodeStyleInBuild enabled and SonarAnalyzer.CSharp 10.35.0.4138 with PrivateAssets set to all. Register Compiler.globalconfig as an EditorConfigFiles item and both CodeMetricsConfig.txt and SonarLint.xml as AdditionalFiles. Use CA1502: 10 in CodeMetricsConfig.txt, S107 max and constructorMax of 4, and S3776 threshold and propertyThreshold of 15. Other thresholds use the analyzer defaults. All enabled Sonar defaults also participate in warnings-as-errors. The 13 rules above are explicitly configured. They are not an exclusive allowlist.
 
 ## Severity configuration
 
