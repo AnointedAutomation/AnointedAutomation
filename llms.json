@@ -1659,7 +1659,7 @@
     },
     {
       "id": "AnointedAutomation.Serialization",
-      "version": "2.0.4",
+      "version": "2.1.0",
       "targetFramework": "net10.0",
       "description": "Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Serialization",
@@ -1677,7 +1677,8 @@
         "AnointedAutomation.Serialization.Naming",
         "AnointedAutomation.Serialization.SystemTextJson",
         "AnointedAutomation.Serialization.Newtonsoft",
-        "AnointedAutomation.Serialization.Json"
+        "AnointedAutomation.Serialization.Json",
+        "AnointedAutomation.Serialization.Wire"
       ],
       "keyTypes": [
         "AnointedJson",
@@ -1685,9 +1686,13 @@
         "JsonCasingConvention",
         "NamingRules",
         "TolerantEnumConverter",
-        "NullOnErrorConverter"
+        "NullOnErrorConverter",
+        "WireBoundary",
+        "WireKeyMapper",
+        "WireProfile",
+        "WireStamp"
       ],
-      "notes": "JsonPresets exposes frozen options (SnakeCase, CamelCase, CaseInsensitive, IgnoreNulls, Api and more). AnointedJson.ConfigureApi applies the full API wire config to a host."
+      "notes": "JsonPresets exposes frozen options (SnakeCase, CamelCase, CaseInsensitive, IgnoreNulls, Api and more). AnointedJson.ConfigureApi applies the full API wire config to a host. 2.1.0 (additive): the Wire boundary. WireBoundary.Inbound(profile, json) rewrites every vendor key to Anointed casing (reference values PascalCase, value types camelCase) and records irregular keys in a WireStamp; Outbound(profile, ours, stamp) restores the vendor's exact keys; Deserialize<T>, Serialize<T> and OptionsFor(profile) handle typed vendor DTOs."
     },
     {
       "id": "AnointedAutomation.Shopify",
