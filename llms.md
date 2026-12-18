@@ -1118,14 +1118,14 @@ GenericRepository<Customer> repo = new GenericRepository<Customer>(dbContext);
 Customer c = await repo.FindSingleAsync(x => x.Email == "a@b.com");
 ```
 
-### AnointedAutomation.Serialization 2.0.4
+### AnointedAutomation.Serialization 2.1.0
 
 One home for naming rules, JSON presets and tolerant converters, shared by the other packages. Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.
 
 - Depends on: NuGet Newtonsoft.Json 13.0.4; AnointedAutomation AnointedAutomation.Logging
-- Namespaces: `AnointedAutomation.Serialization.Naming`, `AnointedAutomation.Serialization.SystemTextJson`, `AnointedAutomation.Serialization.Newtonsoft`, `AnointedAutomation.Serialization.Json`
-- Key types: `AnointedJson`, `JsonPresets`, `JsonCasingConvention`, `NamingRules`, `TolerantEnumConverter`, `NullOnErrorConverter`
-- Notes: JsonPresets exposes frozen options (SnakeCase, CamelCase, CaseInsensitive, IgnoreNulls, Api and more). AnointedJson.ConfigureApi applies the full API wire config to a host.
+- Namespaces: `AnointedAutomation.Serialization.Naming`, `AnointedAutomation.Serialization.SystemTextJson`, `AnointedAutomation.Serialization.Newtonsoft`, `AnointedAutomation.Serialization.Json`, `AnointedAutomation.Serialization.Wire`
+- Key types: `AnointedJson`, `JsonPresets`, `JsonCasingConvention`, `NamingRules`, `TolerantEnumConverter`, `NullOnErrorConverter`, `WireBoundary`, `WireKeyMapper`, `WireProfile`, `WireStamp`
+- Notes: JsonPresets exposes frozen options (SnakeCase, CamelCase, CaseInsensitive, IgnoreNulls, Api and more). AnointedJson.ConfigureApi applies the full API wire config to a host. 2.1.0 (additive): the Wire boundary. `WireBoundary.Inbound(profile, json)` rewrites every vendor key to Anointed casing (reference values PascalCase, value types camelCase) and records irregular keys in a `WireStamp`; `Outbound(profile, ours, stamp)` restores the vendor's exact keys; `Deserialize<T>`, `Serialize<T>` and `OptionsFor(profile)` handle typed vendor DTOs.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Serialization (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Serialization/README.md)
 
 ```bash
