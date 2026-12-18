@@ -888,6 +888,12 @@ Pure, in-memory tabular reporting: group records by caller keys, compute count, 
 - Tests: `AnointedAutomation.Reporting.Tests`.
 - README.md: usage and reference.
 
+### 52. AnointedAutomation.Analyzers.Cli v1.0.0 (`dotnet/AnointedAutomation.Analyzers.Cli/`)
+anointed-analyze: runs the AnointedAutomation.Analyzers rules (AA0001 to AA0007) over any solution or project on this machine without adding the analyzer package to it, and writes a summary, JSON and SARIF 2.1.0. Exits non-zero on findings, or only on new findings with a baseline.
+
+- Tests: `AnointedAutomation.Analyzers.Cli.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
