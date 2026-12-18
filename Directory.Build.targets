@@ -13,10 +13,10 @@
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)dotnet/quality/CodeMetricsConfig.txt" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)dotnet/quality/SonarLint.xml" />
   </ItemGroup>
-  <!-- Use the released analyzer for its own sources. PackageDownload avoids a PackageReference to self. -->
+  <!-- Bootstrap the three analyzer projects from the last published analyzer (1.0.0), not from source and not from the version they are about to publish. PackageDownload avoids a PackageReference to self. -->
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'AnointedAutomation.Analyzers' Or '$(MSBuildProjectName)' == 'AnointedAutomation.Analyzers.CodeFixes' Or '$(MSBuildProjectName)' == 'AnointedAutomation.Analyzers.Tests'">
-    <PackageDownload Include="AnointedAutomation.Analyzers" Version="[1.1.0]" />
-    <Analyzer Include="$(NuGetPackageRoot)/anointedautomation.analyzers/1.1.0/analyzers/dotnet/cs/AnointedAutomation.Analyzers.dll" />
-    <Analyzer Include="$(NuGetPackageRoot)/anointedautomation.analyzers/1.1.0/analyzers/dotnet/cs/AnointedAutomation.Analyzers.CodeFixes.dll" />
+    <PackageDownload Include="AnointedAutomation.Analyzers" Version="[1.0.0]" />
+    <Analyzer Include="$(NuGetPackageRoot)/anointedautomation.analyzers/1.0.0/analyzers/dotnet/cs/AnointedAutomation.Analyzers.dll" />
+    <Analyzer Include="$(NuGetPackageRoot)/anointedautomation.analyzers/1.0.0/analyzers/dotnet/cs/AnointedAutomation.Analyzers.CodeFixes.dll" />
   </ItemGroup>
 </Project>
