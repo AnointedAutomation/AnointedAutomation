@@ -827,14 +827,21 @@ Recurrence schedule calculations for .NET with no dependencies: daily, weekly an
 - Tests: `AnointedAutomation.Scheduling.Tests`.
 - README.md: usage and reference.
 
-### 46. AnointedAutomation.Pipelines v1.0.0 (`dotnet/AnointedAutomation.Pipelines/`)
+### 46. AnointedAutomation.Matching v1.0.0 (`dotnet/AnointedAutomation.Matching/`)
+Rune-aware normalized edit-distance similarity, a weighted multi-field scorer that explains each field's contribution, and a threshold ranker that orders ties by id and flags ambiguous candidates without merging anything. Pure, in-memory, no dependencies.
+
+- Key types: `StringSimilarity`, `MatchField`, `FieldContribution`, `MatchCandidate`, `MatchResult`, `MatchScorer`
+- Tests: `AnointedAutomation.Matching.Tests`.
+- README.md: usage and reference.
+
+### 47. AnointedAutomation.Pipelines v1.0.0 (`dotnet/AnointedAutomation.Pipelines/`)
 Compose ordered processing stages with cancellation: typed sync and async stages, per-run context and one result (succeeded, stopped, failed, canceled) naming the responsible stage.
 
 - Key types: `Pipeline`, `PipelineBuilder<TIn, TCurrent>`, `Pipeline<TIn, TOut>`, `StageResult<T>`, `StageContext`, `PipelineResult<TOut>`, `PipelineOutcome`
 - Tests: `AnointedAutomation.Pipelines.Tests`.
 - README.md: usage and reference.
 
-### 47. AnointedAutomation.Notifications v1.0.0 (`dotnet/AnointedAutomation.Notifications/`)
+### 48. AnointedAutomation.Notifications v1.0.0 (`dotnet/AnointedAutomation.Notifications/`)
 Channel-independent notification messages, validation findings, per-channel formatting with caller-supplied formatters, and deterministic delivery-channel resolution from recipient preferences, exclusions and an ordered fallback list.
 
 - Key types: `NotificationMessage`, `NotificationValidator`, `NotificationFinding`, `INotificationFormatter`, `PlaceholderFormatter`, `FormatResult`, `RecipientPreferences`, `RouteResolver`, `RouteResolution`, `RouteOutcome`

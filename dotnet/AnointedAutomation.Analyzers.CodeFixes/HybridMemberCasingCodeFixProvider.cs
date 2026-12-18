@@ -119,6 +119,24 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             return false;
         }
 
+        private static bool HasLocalCollision(SemanticModel model, int position, ISymbol symbol, string newName)
+        {
+            foreach (ISymbol candidate in model.LookupSymbols(position, name: newName))
+            {
+                if (SymbolEqualityComparer.Default.Equals(candidate, symbol))
+                {
+                    continue;
+                }
+
+                if (candidate is ILocalSymbol || candidate is IParameterSymbol || candidate is IRangeVariableSymbol)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static async Task<bool> HasLocationCollisionAsync(
             Document document,
             ReferenceLocation location,
@@ -139,24 +157,6 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             SemanticModel? referenceModel = await referenceDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
             return referenceModel != null
                 && HasLocalCollision(referenceModel, location.Location.SourceSpan.Start, target.Symbol, target.NewName);
-        }
-
-        private static bool HasLocalCollision(SemanticModel model, int position, ISymbol symbol, string newName)
-        {
-            foreach (ISymbol candidate in model.LookupSymbols(position, name: newName))
-            {
-                if (SymbolEqualityComparer.Default.Equals(candidate, symbol))
-                {
-                    continue;
-                }
-
-                if (candidate is ILocalSymbol || candidate is IParameterSymbol || candidate is IRangeVariableSymbol)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private static bool HasTypeCollision(ISymbol symbol, string newName)

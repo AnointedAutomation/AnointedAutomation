@@ -91,14 +91,9 @@ namespace AnointedAutomation.Analyzers
             switch (symbol)
             {
                 case IFieldSymbol field:
-                    Section kind = FieldSection(field);
-                    int category = kind >= Section.Readonly && field.Type.IsReferenceType ? 1 : 0;
-                    return new MemberOrder(node, kind, category, field.Name);
-                case IMethodSymbol method when method.MethodKind == MethodKind.Constructor ||
-                                               method.MethodKind == MethodKind.StaticConstructor:
-                    return new MemberOrder(node, Section.Constructor, method.Parameters.Length, "");
-                case IMethodSymbol method when node.Kind() == SyntaxKind.MethodDeclaration:
-                    return new MemberOrder(node, Section.Method, Access(method.DeclaredAccessibility), method.Name);
+                    return DescribeField(node, field);
+                case IMethodSymbol method:
+                    return DescribeMethod(node, method);
                 case IPropertySymbol property:
                     return new MemberOrder(node, Section.Property, Access(property.DeclaredAccessibility), property.Name);
                 case IEventSymbol handler:
@@ -108,6 +103,28 @@ namespace AnointedAutomation.Analyzers
                 default:
                     return null;
             }
+        }
+
+        private static MemberOrder DescribeField(MemberDeclarationSyntax node, IFieldSymbol field)
+        {
+            Section kind = FieldSection(field);
+            int category = kind >= Section.Readonly && field.Type.IsReferenceType ? 1 : 0;
+            return new MemberOrder(node, kind, category, field.Name);
+        }
+
+        private static MemberOrder? DescribeMethod(MemberDeclarationSyntax node, IMethodSymbol method)
+        {
+            if (method.MethodKind == MethodKind.Constructor || method.MethodKind == MethodKind.StaticConstructor)
+            {
+                return new MemberOrder(node, Section.Constructor, method.Parameters.Length, "");
+            }
+
+            if (node.Kind() == SyntaxKind.MethodDeclaration)
+            {
+                return new MemberOrder(node, Section.Method, Access(method.DeclaredAccessibility), method.Name);
+            }
+
+            return null;
         }
 
         private static Section FieldSection(IFieldSymbol field)
