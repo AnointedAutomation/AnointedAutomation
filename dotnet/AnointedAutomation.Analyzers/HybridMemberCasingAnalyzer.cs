@@ -124,83 +124,6 @@ namespace AnointedAutomation.Analyzers
             ReportIfNeeded(context, member, containing, location);
         }
 
-        private static bool IsCandidate(ISymbol member)
-        {
-            if (member.IsImplicitlyDeclared || member.IsStatic)
-            {
-                return false;
-            }
-
-            if (member is IFieldSymbol field)
-            {
-                return !field.IsConst;
-            }
-
-            return member is IPropertySymbol;
-        }
-
-        private static bool IsClassOrStruct(TypeKind kind)
-        {
-            return kind == TypeKind.Class || kind == TypeKind.Struct;
-        }
-
-        private static bool IsExcluded(ISymbol member, INamedTypeSymbol containing)
-        {
-            if (member.IsOverride || ImplementsInterface(member))
-            {
-                return true;
-            }
-
-            // A private field whose name starts with '_' is the backing-field convention, not a member a caller sees.
-            // A private field of a type that implements an interface is often the state behind that implementation,
-            // so it keeps its own name as well.
-            if (!(member is IFieldSymbol field) || field.DeclaredAccessibility != Accessibility.Private)
-            {
-                return false;
-            }
-
-            return member.Name.StartsWith("_", StringComparison.Ordinal) || containing.AllInterfaces.Length > 0;
-        }
-
-        private static void ReportIfNeeded(SymbolAnalysisContext context, ISymbol member, INamedTypeSymbol containing, Location location)
-        {
-            string name = member.Name;
-            if (name.Length == 0 || !char.IsLetter(name[0]))
-            {
-                return;
-            }
-
-            ITypeSymbol? memberType = MemberType(member);
-            if (memberType == null)
-            {
-                return;
-            }
-
-            CasingKind kind = CasingFor(memberType, containing);
-            if (kind == CasingKind.None)
-            {
-                return;
-            }
-
-            string expected = WithFirstCharacter(name, kind == CasingKind.Camel ? char.ToLowerInvariant(name[0]) : char.ToUpperInvariant(name[0]));
-            if (string.Equals(expected, name, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            ImmutableDictionary<string, string?>.Builder properties = ImmutableDictionary.CreateBuilder<string, string?>();
-            properties.Add(ExpectedNameProperty, expected);
-
-            context.ReportDiagnostic(Diagnostic.Create(
-                Rule,
-                location,
-                properties.ToImmutable(),
-                name,
-                expected,
-                kind == CasingKind.Camel ? ValueTypeText : ReferenceTypeText,
-                kind == CasingKind.Camel ? CamelText : PascalText));
-        }
-
         private static CasingKind CasingFor(ITypeSymbol memberType, INamedTypeSymbol containing)
         {
             if (containing.IsValueType)
@@ -312,6 +235,44 @@ namespace AnointedAutomation.Analyzers
             return false;
         }
 
+        private static bool IsCandidate(ISymbol member)
+        {
+            if (member.IsImplicitlyDeclared || member.IsStatic)
+            {
+                return false;
+            }
+
+            if (member is IFieldSymbol field)
+            {
+                return !field.IsConst;
+            }
+
+            return member is IPropertySymbol;
+        }
+
+        private static bool IsClassOrStruct(TypeKind kind)
+        {
+            return kind == TypeKind.Class || kind == TypeKind.Struct;
+        }
+
+        private static bool IsExcluded(ISymbol member, INamedTypeSymbol containing)
+        {
+            if (member.IsOverride || ImplementsInterface(member))
+            {
+                return true;
+            }
+
+            // A private field whose name starts with '_' is the backing-field convention, not a member a caller sees.
+            // A private field of a type that implements an interface is often the state behind that implementation,
+            // so it keeps its own name as well.
+            if (!(member is IFieldSymbol field) || field.DeclaredAccessibility != Accessibility.Private)
+            {
+                return false;
+            }
+
+            return member.Name.StartsWith("_", StringComparison.Ordinal) || containing.AllInterfaces.Length > 0;
+        }
+
         private static bool IsSkipped(string attributeName, AttributeData attribute, ImmutableArray<string> configured)
         {
             if (string.Equals(attributeName, DataMemberAttribute, StringComparison.Ordinal))
@@ -337,6 +298,45 @@ namespace AnointedAutomation.Analyzers
             }
 
             return null;
+        }
+
+        private static void ReportIfNeeded(SymbolAnalysisContext context, ISymbol member, INamedTypeSymbol containing, Location location)
+        {
+            string name = member.Name;
+            if (name.Length == 0 || !char.IsLetter(name[0]))
+            {
+                return;
+            }
+
+            ITypeSymbol? memberType = MemberType(member);
+            if (memberType == null)
+            {
+                return;
+            }
+
+            CasingKind kind = CasingFor(memberType, containing);
+            if (kind == CasingKind.None)
+            {
+                return;
+            }
+
+            string expected = WithFirstCharacter(name, kind == CasingKind.Camel ? char.ToLowerInvariant(name[0]) : char.ToUpperInvariant(name[0]));
+            if (string.Equals(expected, name, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            ImmutableDictionary<string, string?>.Builder properties = ImmutableDictionary.CreateBuilder<string, string?>();
+            properties.Add(ExpectedNameProperty, expected);
+
+            context.ReportDiagnostic(Diagnostic.Create(
+                Rule,
+                location,
+                properties.ToImmutable(),
+                name,
+                expected,
+                kind == CasingKind.Camel ? ValueTypeText : ReferenceTypeText,
+                kind == CasingKind.Camel ? CamelText : PascalText));
         }
 
         private static ITypeSymbol UnwrapNullable(ITypeSymbol type)

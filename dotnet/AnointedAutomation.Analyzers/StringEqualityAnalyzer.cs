@@ -108,6 +108,61 @@ namespace AnointedAutomation.Analyzers
             Report(context, binary);
         }
 
+        private static bool IsExpressionTree(IAnonymousFunctionOperation anonymousFunction)
+        {
+            // The operation carries the semantic model of its own tree; no Compilation.GetSemanticModel call is
+            // allowed inside an analyzer (RS1030).
+            SemanticModel? model = anonymousFunction.SemanticModel;
+            if (model == null)
+            {
+                return false;
+            }
+
+            ITypeSymbol? converted = model.GetTypeInfo(anonymousFunction.Syntax).ConvertedType;
+            if (!(converted is INamedTypeSymbol named))
+            {
+                return false;
+            }
+
+            INamedTypeSymbol definition = named.OriginalDefinition;
+            return definition.Name.Length == "Expression".Length
+                && string.Equals(definition.Name, "Expression", StringComparison.Ordinal)
+                && definition.ContainingNamespace != null
+                && string.Equals(definition.ContainingNamespace.ToDisplayString(), "System.Linq.Expressions", StringComparison.Ordinal);
+        }
+
+        private static bool IsInsideExpressionTree(IOperation operation)
+        {
+            IOperation? current = operation.Parent;
+            while (current != null)
+            {
+                if (current is IAnonymousFunctionOperation anonymousFunction && IsExpressionTree(anonymousFunction))
+                {
+                    return true;
+                }
+
+                current = current.Parent;
+            }
+
+            return false;
+        }
+
+        private static bool IsNullLiteral(IOperation operation)
+        {
+            if (operation is IConversionOperation conversion)
+            {
+                return IsNullLiteral(conversion.Operand);
+            }
+
+            return operation.ConstantValue.HasValue && operation.ConstantValue.Value == null;
+        }
+
+        private static bool IsString(IOperation operation)
+        {
+            ITypeSymbol? type = operation.Type;
+            return type != null && type.SpecialType == SpecialType.System_String;
+        }
+
         private static bool IsStringComparison(IBinaryOperation binary)
         {
             if (binary.OperatorKind != BinaryOperatorKind.Equals && binary.OperatorKind != BinaryOperatorKind.NotEquals)
@@ -137,61 +192,6 @@ namespace AnointedAutomation.Analyzers
 
             string text = binary.OperatorKind == BinaryOperatorKind.Equals ? "==" : "!=";
             context.ReportDiagnostic(Diagnostic.Create(Rule, location, text));
-        }
-
-        private static bool IsString(IOperation operation)
-        {
-            ITypeSymbol? type = operation.Type;
-            return type != null && type.SpecialType == SpecialType.System_String;
-        }
-
-        private static bool IsNullLiteral(IOperation operation)
-        {
-            if (operation is IConversionOperation conversion)
-            {
-                return IsNullLiteral(conversion.Operand);
-            }
-
-            return operation.ConstantValue.HasValue && operation.ConstantValue.Value == null;
-        }
-
-        private static bool IsInsideExpressionTree(IOperation operation)
-        {
-            IOperation? current = operation.Parent;
-            while (current != null)
-            {
-                if (current is IAnonymousFunctionOperation anonymousFunction && IsExpressionTree(anonymousFunction))
-                {
-                    return true;
-                }
-
-                current = current.Parent;
-            }
-
-            return false;
-        }
-
-        private static bool IsExpressionTree(IAnonymousFunctionOperation anonymousFunction)
-        {
-            // The operation carries the semantic model of its own tree; no Compilation.GetSemanticModel call is
-            // allowed inside an analyzer (RS1030).
-            SemanticModel? model = anonymousFunction.SemanticModel;
-            if (model == null)
-            {
-                return false;
-            }
-
-            ITypeSymbol? converted = model.GetTypeInfo(anonymousFunction.Syntax).ConvertedType;
-            if (!(converted is INamedTypeSymbol named))
-            {
-                return false;
-            }
-
-            INamedTypeSymbol definition = named.OriginalDefinition;
-            return definition.Name.Length == "Expression".Length
-                && string.Equals(definition.Name, "Expression", StringComparison.Ordinal)
-                && definition.ContainingNamespace != null
-                && string.Equals(definition.ContainingNamespace.ToDisplayString(), "System.Linq.Expressions", StringComparison.Ordinal);
         }
     }
 }

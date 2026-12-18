@@ -207,15 +207,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Pipeline
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Pipelines.Tests", "AnointedAutomation.Pipelines.Tests\AnointedAutomation.Pipelines.Tests.csproj", "{76258548-42AD-4A84-A6B0-9077FF3ED2CC}"
 EndProject
-<<<<<<< HEAD
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Scheduling", "AnointedAutomation.Scheduling\AnointedAutomation.Scheduling.csproj", "{82D7B2A2-0E5F-4034-B2AA-142599944109}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Scheduling.Tests", "AnointedAutomation.Scheduling.Tests\AnointedAutomation.Scheduling.Tests.csproj", "{D5837769-ABDF-409B-9164-EB7E6E681681}"
-=======
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Matching", "AnointedAutomation.Matching\AnointedAutomation.Matching.csproj", "{606B285F-066F-4515-8F2C-C2C5828F5991}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Matching.Tests", "AnointedAutomation.Matching.Tests\AnointedAutomation.Matching.Tests.csproj", "{4BD9AE05-0D1E-4F1B-A9C0-7C1AE4A51970}"
->>>>>>> 1ccfe0c3 (Add AnointedAutomation.Matching fuzzy scoring and ranking)
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -1415,7 +1412,6 @@ Global
 		{76258548-42AD-4A84-A6B0-9077FF3ED2CC}.Release|x64.Build.0 = Release|Any CPU
 		{76258548-42AD-4A84-A6B0-9077FF3ED2CC}.Release|x86.ActiveCfg = Release|Any CPU
 		{76258548-42AD-4A84-A6B0-9077FF3ED2CC}.Release|x86.Build.0 = Release|Any CPU
-<<<<<<< HEAD
 		{82D7B2A2-0E5F-4034-B2AA-142599944109}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{82D7B2A2-0E5F-4034-B2AA-142599944109}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{82D7B2A2-0E5F-4034-B2AA-142599944109}.Debug|x64.ActiveCfg = Debug|Any CPU
@@ -1440,7 +1436,6 @@ Global
 		{D5837769-ABDF-409B-9164-EB7E6E681681}.Release|x64.Build.0 = Release|Any CPU
 		{D5837769-ABDF-409B-9164-EB7E6E681681}.Release|x86.ActiveCfg = Release|Any CPU
 		{D5837769-ABDF-409B-9164-EB7E6E681681}.Release|x86.Build.0 = Release|Any CPU
-=======
 		{606B285F-066F-4515-8F2C-C2C5828F5991}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{606B285F-066F-4515-8F2C-C2C5828F5991}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{606B285F-066F-4515-8F2C-C2C5828F5991}.Debug|x64.ActiveCfg = Debug|Any CPU
@@ -1465,7 +1460,6 @@ Global
 		{4BD9AE05-0D1E-4F1B-A9C0-7C1AE4A51970}.Release|x64.Build.0 = Release|Any CPU
 		{4BD9AE05-0D1E-4F1B-A9C0-7C1AE4A51970}.Release|x86.ActiveCfg = Release|Any CPU
 		{4BD9AE05-0D1E-4F1B-A9C0-7C1AE4A51970}.Release|x86.Build.0 = Release|Any CPU
->>>>>>> 1ccfe0c3 (Add AnointedAutomation.Matching fuzzy scoring and ranking)
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
