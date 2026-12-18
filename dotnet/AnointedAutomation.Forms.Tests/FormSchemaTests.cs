@@ -14,61 +14,17 @@ namespace AnointedAutomation.Forms.Tests
     public class FormSchemaTests
     {
         /// <summary>
-        /// Duplicate field ids are rejected with a problem for each duplicate.
+        /// A blank id is rejected.
         /// </summary>
         [Fact]
-        public void Create_DuplicateIds_Throws()
+        public void Create_BlankId_Throws()
         {
-            FormField first = FormField.Text("email", required: true, minLength: null, maxLength: null);
-            FormField second = FormField.Text("email", required: false, minLength: null, maxLength: null);
-
-            FormSchemaException ex = Assert.Throws<FormSchemaException>(() => FormSchema.Create("form", new[] { first, second }));
-
-            Assert.Single(ex.Problems);
-            Assert.Contains(ex.Problems, p => p.Contains("Duplicate"));
-        }
-
-        /// <summary>
-        /// A text field with minLength above maxLength is rejected.
-        /// </summary>
-        [Fact]
-        public void Create_MinAboveMax_Throws()
-        {
-            FormField field = FormField.Text("name", required: true, minLength: 10, maxLength: 5);
+            FormField field = FormField.Text("   ", required: true, minLength: null, maxLength: null);
 
             FormSchemaException ex = Assert.Throws<FormSchemaException>(() => FormSchema.Create("form", new[] { field }));
 
             Assert.Single(ex.Problems);
-            Assert.Contains(ex.Problems, p => p.Contains("minLength above maxLength"));
-        }
-
-        /// <summary>
-        /// An id that is a parent path of another field id is rejected.
-        /// </summary>
-        [Fact]
-        public void Create_ParentAndChildIds_Throws()
-        {
-            FormField parent = FormField.Text("address", required: false, minLength: null, maxLength: null);
-            FormField child = FormField.Text("address.city", required: false, minLength: null, maxLength: null);
-
-            FormSchemaException ex = Assert.Throws<FormSchemaException>(() => FormSchema.Create("form", new[] { parent, child }));
-
-            Assert.Single(ex.Problems);
-            Assert.Contains(ex.Problems, p => p.Contains("parent path"));
-        }
-
-        /// <summary>
-        /// An empty choice list is rejected.
-        /// </summary>
-        [Fact]
-        public void Create_EmptyChoices_Throws()
-        {
-            FormField field = FormField.Choice("color", required: false, Array.Empty<string>());
-
-            FormSchemaException ex = Assert.Throws<FormSchemaException>(() => FormSchema.Create("form", new[] { field }));
-
-            Assert.Single(ex.Problems);
-            Assert.Contains(ex.Problems, p => p.Contains("empty choice list"));
+            Assert.Contains(ex.Problems, p => p.Contains("blank id"));
         }
 
         /// <summary>
@@ -86,6 +42,49 @@ namespace AnointedAutomation.Forms.Tests
         }
 
         /// <summary>
+        /// Duplicate field ids are rejected with a problem for each duplicate.
+        /// </summary>
+        [Fact]
+        public void Create_DuplicateIds_Throws()
+        {
+            FormField first = FormField.Text("email", required: true, minLength: null, maxLength: null);
+            FormField second = FormField.Text("email", required: false, minLength: null, maxLength: null);
+
+            FormSchemaException ex = Assert.Throws<FormSchemaException>(() => FormSchema.Create("form", new[] { first, second }));
+
+            Assert.Single(ex.Problems);
+            Assert.Contains(ex.Problems, p => p.Contains("Duplicate"));
+        }
+
+        /// <summary>
+        /// An empty choice list is rejected.
+        /// </summary>
+        [Fact]
+        public void Create_EmptyChoices_Throws()
+        {
+            FormField field = FormField.Choice("color", required: false, Array.Empty<string>());
+
+            FormSchemaException ex = Assert.Throws<FormSchemaException>(() => FormSchema.Create("form", new[] { field }));
+
+            Assert.Single(ex.Problems);
+            Assert.Contains(ex.Problems, p => p.Contains("empty choice list"));
+        }
+
+        /// <summary>
+        /// A text field with minLength above maxLength is rejected.
+        /// </summary>
+        [Fact]
+        public void Create_MinAboveMax_Throws()
+        {
+            FormField field = FormField.Text("name", required: true, minLength: 10, maxLength: 5);
+
+            FormSchemaException ex = Assert.Throws<FormSchemaException>(() => FormSchema.Create("form", new[] { field }));
+
+            Assert.Single(ex.Problems);
+            Assert.Contains(ex.Problems, p => p.Contains("minLength above maxLength"));
+        }
+
+        /// <summary>
         /// A negative text length is rejected.
         /// </summary>
         [Fact]
@@ -100,17 +99,18 @@ namespace AnointedAutomation.Forms.Tests
         }
 
         /// <summary>
-        /// A blank id is rejected.
+        /// An id that is a parent path of another field id is rejected.
         /// </summary>
         [Fact]
-        public void Create_BlankId_Throws()
+        public void Create_ParentAndChildIds_Throws()
         {
-            FormField field = FormField.Text("   ", required: true, minLength: null, maxLength: null);
+            FormField parent = FormField.Text("address", required: false, minLength: null, maxLength: null);
+            FormField child = FormField.Text("address.city", required: false, minLength: null, maxLength: null);
 
-            FormSchemaException ex = Assert.Throws<FormSchemaException>(() => FormSchema.Create("form", new[] { field }));
+            FormSchemaException ex = Assert.Throws<FormSchemaException>(() => FormSchema.Create("form", new[] { parent, child }));
 
             Assert.Single(ex.Problems);
-            Assert.Contains(ex.Problems, p => p.Contains("blank id"));
+            Assert.Contains(ex.Problems, p => p.Contains("parent path"));
         }
 
         /// <summary>

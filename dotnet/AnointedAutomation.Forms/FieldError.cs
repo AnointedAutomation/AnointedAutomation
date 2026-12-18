@@ -19,13 +19,13 @@ namespace AnointedAutomation.Forms
         }
 
         /// <summary>
-        /// The dot-path id of the failing field.
-        /// </summary>
-        public string FieldId { get; }
-
-        /// <summary>
         /// A machine-readable error code.
         /// </summary>
         public string Code { get; }
+
+        /// <summary>
+        /// The dot-path id of the failing field.
+        /// </summary>
+        public string FieldId { get; }
     }
 }
