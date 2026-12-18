@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System.Threading.Tasks;
 using Xunit;
 
 namespace AnointedAutomation.Analyzers.Cli.Tests
@@ -14,7 +15,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves an unloadable project is named on stderr and skipped while the loaded project is still analyzed.
         /// </summary>
         [Fact]
-        public void UnloadableProject_IsLoggedAndSkipped()
+        public async Task UnloadableProject_IsLoggedAndSkipped()
         {
             using (TestProject project = new TestProject())
             {
@@ -23,7 +24,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                     .Add(project.Load("Fixture"))
                     .AddFailure("/repo/Broken/Broken.csproj: the project file could not be loaded.");
 
-                RunResult result = Runner.Run(loader, project.Solution);
+                RunResult result = await Runner.Run(loader, project.Solution);
 
                 Assert.Equal(1, result.ExitCode);
                 Assert.Contains("/repo/Broken/Broken.csproj", result.Error);
@@ -35,14 +36,14 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves a run where no project loaded exits 3 and says so, instead of reporting no findings and passing.
         /// </summary>
         [Fact]
-        public void NoLoadedProject_Exits3()
+        public async Task NoLoadedProject_Exits3()
         {
             using (TestProject project = new TestProject())
             {
                 FakeProjectLoader loader = new FakeProjectLoader()
                     .AddFailure("/repo/Broken/Broken.csproj: the project file could not be loaded.");
 
-                RunResult result = Runner.Run(loader, project.Solution);
+                RunResult result = await Runner.Run(loader, project.Solution);
 
                 Assert.Equal(3, result.ExitCode);
                 Assert.Contains("No project could be loaded", result.Error);

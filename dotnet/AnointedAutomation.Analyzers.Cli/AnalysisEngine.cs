@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Optimization.Logging;
 using Microsoft.CodeAnalysis;
@@ -18,6 +19,11 @@ namespace AnointedAutomation.Analyzers.Cli
     internal static class AnalysisEngine
     {
         /// <summary>
+        /// The default time one project may take before it is logged and skipped.
+        /// </summary>
+        public static readonly TimeSpan DefaultProjectTimeout = TimeSpan.FromMinutes(2);
+
+        /// <summary>
         /// Runs the rules.
         /// </summary>
         /// <param name="projects">The loaded projects.</param>
@@ -25,40 +31,57 @@ namespace AnointedAutomation.Analyzers.Cli
         /// <param name="excludes">The exclude globs.</param>
         /// <param name="root">The repository root the relative paths are counted from.</param>
         /// <param name="minimumSeverity">The lowest severity to keep.</param>
+        /// <param name="projectTimeout">How long one project may take to analyze.</param>
         /// <param name="failures">Where a project that could not be analyzed goes.</param>
+        /// <param name="cancellationToken">The token that stops the run.</param>
         /// <returns>The findings, sorted by rule, path, line and column.</returns>
-        public static List<Finding> Run(
+        public static async Task<List<Finding>> RunAsync(
             IReadOnlyList<LoadedProject> projects,
             ImmutableArray<DiagnosticAnalyzer> analyzers,
             IReadOnlyList<GlobPattern> excludes,
             string root,
             DiagnosticSeverity minimumSeverity,
-            List<string> failures)
+            TimeSpan projectTimeout,
+            List<string> failures,
+            CancellationToken cancellationToken)
         {
             List<Finding> findings = new List<Finding>();
             foreach (LoadedProject project in projects)
             {
-                try
+                cancellationToken.ThrowIfCancellationRequested();
+                using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
                 {
-                    findings.AddRange(Analyze(project, analyzers, excludes, root, minimumSeverity));
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (InvalidOperationException ex)
-                {
-                    LogMessage.Warning(
-                        "anointed-analyze: the project '" + project.Name + "' could not be analyzed.",
-                        ex);
-                    RecordAnalysisFailure(project, ex, failures);
-                }
-                catch (ArgumentException ex)
-                {
-                    LogMessage.Warning(
-                        "anointed-analyze: the project '" + project.Name + "' could not be analyzed.",
-                        ex);
-                    RecordAnalysisFailure(project, ex, failures);
+                    timeout.CancelAfter(projectTimeout);
+                    try
+                    {
+                        findings.AddRange(
+                            await AnalyzeAsync(project, analyzers, excludes, root, minimumSeverity, timeout.Token)
+                                .ConfigureAwait(false));
+                    }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        LogMessage.Warning(
+                            "anointed-analyze: the project '" + project.Name + "' timed out while being analyzed; skipped.");
+                        failures.Add(project.Name + ": the project timed out while being analyzed.");
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        LogMessage.Warning(
+                            "anointed-analyze: the project '" + project.Name + "' could not be analyzed.",
+                            ex);
+                        RecordAnalysisFailure(project, ex, failures);
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        LogMessage.Warning(
+                            "anointed-analyze: the project '" + project.Name + "' could not be analyzed.",
+                            ex);
+                        RecordAnalysisFailure(project, ex, failures);
+                    }
                 }
             }
 
@@ -74,13 +97,15 @@ namespace AnointedAutomation.Analyzers.Cli
         /// <param name="excludes">The exclude globs.</param>
         /// <param name="root">The repository root.</param>
         /// <param name="minimumSeverity">The lowest severity to keep.</param>
+        /// <param name="cancellationToken">The token that stops the analysis.</param>
         /// <returns>The findings of the project.</returns>
-        private static List<Finding> Analyze(
+        private static async Task<List<Finding>> AnalyzeAsync(
             LoadedProject project,
             ImmutableArray<DiagnosticAnalyzer> analyzers,
             IReadOnlyList<GlobPattern> excludes,
             string root,
-            DiagnosticSeverity minimumSeverity)
+            DiagnosticSeverity minimumSeverity,
+            CancellationToken cancellationToken)
         {
             List<Finding> findings = new List<Finding>();
             if (analyzers.Length == 0)
@@ -90,7 +115,8 @@ namespace AnointedAutomation.Analyzers.Cli
 
             AnalyzerOptions options = new AnalyzerOptions(ImmutableArray<AdditionalText>.Empty, project.Options);
             CompilationWithAnalyzers withAnalyzers = project.Compilation.WithAnalyzers(analyzers, options);
-            ImmutableArray<Diagnostic> diagnostics = withAnalyzers.GetAnalyzerDiagnosticsAsync().GetAwaiter().GetResult();
+            ImmutableArray<Diagnostic> diagnostics =
+                await withAnalyzers.GetAnalyzerDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
             foreach (Diagnostic diagnostic in diagnostics)
             {
                 Finding? finding = ToFinding(diagnostic, root, project.Options);

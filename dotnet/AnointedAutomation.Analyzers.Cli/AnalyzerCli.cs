@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using AnointedAutomation.Optimization.Logging;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -48,10 +50,11 @@ namespace AnointedAutomation.Analyzers.Cli
         /// <param name="args">The command-line arguments.</param>
         /// <param name="output">Where the summary goes.</param>
         /// <param name="error">Where usage and load errors go.</param>
+        /// <param name="cancellationToken">The token that stops the run.</param>
         /// <returns>The exit code: 0, 1, 2 or 3.</returns>
-        public static int Run(string[] args, TextWriter output, TextWriter error)
+        public static Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, CancellationToken cancellationToken)
         {
-            return Run(args, output, error, new MsBuildProjectLoader());
+            return RunAsync(args, output, error, new MsBuildProjectLoader(), cancellationToken);
         }
 
         /// <summary>
@@ -61,9 +64,15 @@ namespace AnointedAutomation.Analyzers.Cli
         /// <param name="output">Where the summary goes.</param>
         /// <param name="error">Where usage and load errors go.</param>
         /// <param name="loader">The project loader.</param>
+        /// <param name="cancellationToken">The token that stops the run.</param>
         /// <returns>The exit code: 0, 1, 2 or 3.</returns>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public static int Run(string[] args, TextWriter output, TextWriter error, IProjectLoader loader)
+        public static async Task<int> RunAsync(
+            string[] args,
+            TextWriter output,
+            TextWriter error,
+            IProjectLoader loader,
+            CancellationToken cancellationToken)
         {
             if (args == null)
             {
@@ -112,7 +121,7 @@ namespace AnointedAutomation.Analyzers.Cli
                 return UsageExitCode;
             }
 
-            ProjectLoadResult loaded = Load(command, fullPath, error, loader);
+            ProjectLoadResult loaded = await LoadAsync(command, fullPath, error, loader, cancellationToken).ConfigureAwait(false);
             foreach (string failure in loaded.Failures)
             {
                 error.WriteLine("A project could not be loaded: " + failure);
@@ -141,13 +150,15 @@ namespace AnointedAutomation.Analyzers.Cli
             }
 
             List<string> analysisFailures = new List<string>();
-            List<Finding> findings = AnalysisEngine.Run(
+            List<Finding> findings = await AnalysisEngine.RunAsync(
                 loaded.Projects,
                 analyzers,
                 excludes,
                 root,
                 command.MinimumSeverity,
-                analysisFailures);
+                AnalysisEngine.DefaultProjectTimeout,
+                analysisFailures,
+                cancellationToken).ConfigureAwait(false);
             foreach (string failure in analysisFailures)
             {
                 error.WriteLine("A project could not be analyzed: " + failure);
@@ -230,13 +241,23 @@ namespace AnointedAutomation.Analyzers.Cli
         /// <param name="fullPath">The full path of the target.</param>
         /// <param name="error">Where the failures go.</param>
         /// <param name="loader">The project loader.</param>
+        /// <param name="cancellationToken">The token that stops the load.</param>
         /// <returns>The loaded projects.</returns>
-        private static ProjectLoadResult Load(AnalyzeCommand command, string fullPath, TextWriter error, IProjectLoader loader)
+        private static async Task<ProjectLoadResult> LoadAsync(
+            AnalyzeCommand command,
+            string fullPath,
+            TextWriter error,
+            IProjectLoader loader,
+            CancellationToken cancellationToken)
         {
             ProjectLoadResult loaded;
             try
             {
-                loaded = loader.Load(fullPath);
+                loaded = await loader.LoadAsync(fullPath, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (InvalidOperationException ex)
             {

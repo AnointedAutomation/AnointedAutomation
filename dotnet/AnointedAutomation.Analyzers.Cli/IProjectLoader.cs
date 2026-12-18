@@ -1,6 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -16,8 +18,9 @@ namespace AnointedAutomation.Analyzers.Cli
         /// Loads every project under a path.
         /// </summary>
         /// <param name="path">The .sln, .slnx or .csproj to load.</param>
+        /// <param name="cancellationToken">The token that stops the load.</param>
         /// <returns>The loaded projects and the failures, both possibly empty.</returns>
-        ProjectLoadResult Load(string path);
+        Task<ProjectLoadResult> LoadAsync(string path, CancellationToken cancellationToken);
     }
 
     /// <summary>

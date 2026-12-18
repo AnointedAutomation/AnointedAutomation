@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System.Threading.Tasks;
 using Xunit;
 
 namespace AnointedAutomation.Analyzers.Cli.Tests
@@ -13,10 +14,10 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves a run with no path is a usage error instead of a sweep of the current folder.
         /// </summary>
         [Fact]
-        public void NoPath_Exits2()
+        public async Task NoPath_Exits2()
         {
             FakeProjectLoader loader = new FakeProjectLoader();
-            RunResult result = Runner.Run(loader, "--json", "out.json");
+            RunResult result = await Runner.Run(loader, "--json", "out.json");
 
             Assert.Equal(2, result.ExitCode);
             Assert.Contains("No path was given", result.Error);
@@ -27,10 +28,10 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves an unknown option is a usage error, so a typo cannot be read as a path.
         /// </summary>
         [Fact]
-        public void UnknownFlag_Exits2()
+        public async Task UnknownFlag_Exits2()
         {
             FakeProjectLoader loader = new FakeProjectLoader();
-            RunResult result = Runner.Run(loader, "Fixture.sln", "--nope");
+            RunResult result = await Runner.Run(loader, "Fixture.sln", "--nope");
 
             Assert.Equal(2, result.ExitCode);
             Assert.Contains("Unknown option '--nope'", result.Error);
@@ -40,10 +41,10 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves an unknown rule id is a usage error that names the rules the package defines.
         /// </summary>
         [Fact]
-        public void UnknownRule_Exits2()
+        public async Task UnknownRule_Exits2()
         {
             FakeProjectLoader loader = new FakeProjectLoader();
-            RunResult result = Runner.Run(loader, "Fixture.sln", "--rules", "AA9999");
+            RunResult result = await Runner.Run(loader, "Fixture.sln", "--rules", "AA9999");
 
             Assert.Equal(2, result.ExitCode);
             Assert.Contains("The rule 'AA9999' is not an Anointed rule", result.Error);
@@ -54,10 +55,10 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves a path that does not exist is a usage error, not an empty run.
         /// </summary>
         [Fact]
-        public void MissingFile_Exits2()
+        public async Task MissingFile_Exits2()
         {
             FakeProjectLoader loader = new FakeProjectLoader();
-            RunResult result = Runner.Run(loader, "missing.sln");
+            RunResult result = await Runner.Run(loader, "missing.sln");
 
             Assert.Equal(2, result.ExitCode);
             Assert.Contains("The path does not exist", result.Error);
@@ -67,10 +68,10 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves --help prints the usage on the summary stream and succeeds, so the exit-code table is one command away.
         /// </summary>
         [Fact]
-        public void Help_PrintsUsage()
+        public async Task Help_PrintsUsage()
         {
             FakeProjectLoader loader = new FakeProjectLoader();
-            RunResult result = Runner.Run(loader, "--help");
+            RunResult result = await Runner.Run(loader, "--help");
 
             Assert.Equal(0, result.ExitCode);
             Assert.Contains("The path is required", result.Output);

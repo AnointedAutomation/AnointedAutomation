@@ -3,6 +3,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using AnointedAutomation.Analyzers.Cli;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -164,13 +166,15 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Returns what the test handed over.
         /// </summary>
         /// <param name="path">The path, ignored.</param>
+        /// <param name="cancellationToken">The token that stops the load.</param>
         /// <returns>The projects and failures.</returns>
-        public ProjectLoadResult Load(string path)
+        public Task<ProjectLoadResult> LoadAsync(string path, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             ProjectLoadResult result = new ProjectLoadResult();
             result.Projects.AddRange(projects);
             result.Failures.AddRange(failures);
-            return result;
+            return Task.FromResult(result);
         }
     }
 
@@ -185,11 +189,23 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// <param name="loader">The project loader.</param>
         /// <param name="args">The arguments.</param>
         /// <returns>The result.</returns>
-        public static RunResult Run(IProjectLoader loader, params string[] args)
+        public static Task<RunResult> Run(IProjectLoader loader, params string[] args)
+        {
+            return RunAsync(loader, CancellationToken.None, args);
+        }
+
+        /// <summary>
+        /// Runs the tool with a cancellation token and returns its exit code and its two streams.
+        /// </summary>
+        /// <param name="loader">The project loader.</param>
+        /// <param name="cancellationToken">The token that stops the run.</param>
+        /// <param name="args">The arguments.</param>
+        /// <returns>The result.</returns>
+        public static async Task<RunResult> RunAsync(IProjectLoader loader, CancellationToken cancellationToken, params string[] args)
         {
             StringWriter output = new StringWriter();
             StringWriter error = new StringWriter();
-            int exitCode = AnalyzerCli.Run(args, output, error, loader);
+            int exitCode = await AnalyzerCli.RunAsync(args, output, error, loader, cancellationToken).ConfigureAwait(false);
             return new RunResult(exitCode, output.ToString(), error.ToString());
         }
     }

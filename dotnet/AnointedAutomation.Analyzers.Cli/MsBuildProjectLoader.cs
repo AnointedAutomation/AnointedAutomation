@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using AnointedAutomation.Optimization.Logging;
 using Microsoft.Build.Locator;
 using Microsoft.CodeAnalysis;
@@ -21,28 +23,78 @@ namespace AnointedAutomation.Analyzers.Cli
     {
         private static readonly object LocatorLock = new object();
         private static bool locatorRegistered;
+        private readonly TimeSpan projectTimeout;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="MsBuildProjectLoader"/> class with a two-minute per-project
+        /// timeout.
+        /// </summary>
+        public MsBuildProjectLoader()
+            : this(TimeSpan.FromMinutes(2))
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="MsBuildProjectLoader"/> class with a chosen per-project timeout.
+        /// </summary>
+        /// <param name="projectTimeout">How long one project may take to load.</param>
+        internal MsBuildProjectLoader(TimeSpan projectTimeout)
+        {
+            this.projectTimeout = projectTimeout;
+        }
 
         /// <summary>
         /// Loads every project under a path.
         /// </summary>
         /// <param name="path">The .sln, .slnx or .csproj to load.</param>
+        /// <param name="cancellationToken">The token that stops the load.</param>
         /// <returns>The loaded projects and the failures.</returns>
-        public ProjectLoadResult Load(string path)
+        public async Task<ProjectLoadResult> LoadAsync(string path, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             ProjectLoadResult result = new ProjectLoadResult();
             RegisterLocator();
             using (MSBuildWorkspace workspace = MSBuildWorkspace.Create())
             {
                 workspace.RegisterWorkspaceFailedHandler(args => Collect(result, args.Diagnostic));
-                Solution solution = Open(workspace, path, result);
+                Solution solution;
+                using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                {
+                    timeout.CancelAfter(projectTimeout);
+                    try
+                    {
+                        solution = await OpenAsync(workspace, path, result, timeout.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        LogMessage.Warning("anointed-analyze: '" + path + "' timed out while opening; skipped.");
+                        result.Failures.Add(path + ": the path timed out while opening.");
+                        return result;
+                    }
+                }
+
                 foreach (Project project in solution.Projects)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (!string.Equals(project.Language, LanguageNames.CSharp, StringComparison.Ordinal))
                     {
                         continue;
                     }
 
-                    LoadProject(project, result);
+                    using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                    {
+                        timeout.CancelAfter(projectTimeout);
+                        try
+                        {
+                            await LoadProjectAsync(project, result, timeout.Token).ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                        {
+                            LogMessage.Warning(
+                                "anointed-analyze: the project '" + Describe(project) + "' timed out while loading; skipped.");
+                            result.Failures.Add(Describe(project) + ": the project timed out while loading.");
+                        }
+                    }
                 }
             }
 
@@ -72,19 +124,24 @@ namespace AnointedAutomation.Analyzers.Cli
         /// <param name="workspace">The workspace.</param>
         /// <param name="path">The path to open.</param>
         /// <param name="result">Where a failure goes.</param>
+        /// <param name="cancellationToken">The token that stops the open.</param>
         /// <returns>The solution, or an empty one when the path named neither a solution nor a project.</returns>
-        private static Solution Open(MSBuildWorkspace workspace, string path, ProjectLoadResult result)
+        private static async Task<Solution> OpenAsync(
+            MSBuildWorkspace workspace,
+            string path,
+            ProjectLoadResult result,
+            CancellationToken cancellationToken)
         {
             string extension = Path.GetExtension(path);
             if (string.Equals(extension, ".sln", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(extension, ".slnx", StringComparison.OrdinalIgnoreCase))
             {
-                return workspace.OpenSolutionAsync(path).GetAwaiter().GetResult();
+                return await workspace.OpenSolutionAsync(path, cancellationToken: cancellationToken).ConfigureAwait(false);
             }
 
             if (string.Equals(extension, ".csproj", StringComparison.OrdinalIgnoreCase))
             {
-                Project project = workspace.OpenProjectAsync(path).GetAwaiter().GetResult();
+                Project project = await workspace.OpenProjectAsync(path, cancellationToken: cancellationToken).ConfigureAwait(false);
                 return project.Solution;
             }
 
@@ -97,11 +154,12 @@ namespace AnointedAutomation.Analyzers.Cli
         /// </summary>
         /// <param name="project">The project.</param>
         /// <param name="result">Where the project or its failure goes.</param>
-        private static void LoadProject(Project project, ProjectLoadResult result)
+        /// <param name="cancellationToken">The token that stops the load.</param>
+        private static async Task LoadProjectAsync(Project project, ProjectLoadResult result, CancellationToken cancellationToken)
         {
             try
             {
-                Compilation? compilation = project.GetCompilationAsync().GetAwaiter().GetResult();
+                Compilation? compilation = await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false);
                 if (compilation == null)
                 {
                     result.Failures.Add(Describe(project) + ": the project has no compilation.");
@@ -112,7 +170,7 @@ namespace AnointedAutomation.Analyzers.Cli
                     project.Name,
                     project.FilePath,
                     compilation,
-                    BuildOptions(project)));
+                    await BuildOptionsAsync(project, cancellationToken).ConfigureAwait(false)));
             }
             catch (InvalidOperationException ex)
             {
@@ -161,8 +219,9 @@ namespace AnointedAutomation.Analyzers.Cli
         /// read, so <c>aa0001.allow_in_tests</c> and a test project behave as they do in a build.
         /// </summary>
         /// <param name="project">The project.</param>
+        /// <param name="cancellationToken">The token that stops the read.</param>
         /// <returns>The options provider.</returns>
-        private static AnalyzerConfigOptionsProvider BuildOptions(Project project)
+        private static async Task<AnalyzerConfigOptionsProvider> BuildOptionsAsync(Project project, CancellationToken cancellationToken)
         {
             Dictionary<string, string> buildProperties = new Dictionary<string, string>(StringComparer.Ordinal)
             {
@@ -172,7 +231,7 @@ namespace AnointedAutomation.Analyzers.Cli
             ImmutableArray<AnalyzerConfig>.Builder configs = ImmutableArray.CreateBuilder<AnalyzerConfig>();
             foreach (AnalyzerConfigDocument document in project.AnalyzerConfigDocuments)
             {
-                SourceText text = document.GetTextAsync().GetAwaiter().GetResult();
+                SourceText text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
                 configs.Add(AnalyzerConfig.Parse(text, document.FilePath));
             }
 

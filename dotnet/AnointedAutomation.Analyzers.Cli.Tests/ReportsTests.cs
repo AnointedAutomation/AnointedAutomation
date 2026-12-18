@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.IO;
+using System.Threading.Tasks;
 using System.Text.Json;
 using Xunit;
 
@@ -15,7 +16,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves the JSON file holds one object per finding with the six fields the issue names, in a stable order.
         /// </summary>
         [Fact]
-        public void Json_HoldsOneObjectPerFinding()
+        public async Task Json_HoldsOneObjectPerFinding()
         {
             using (TestProject project = new TestProject())
             {
@@ -23,7 +24,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                 string json = Path.Combine(project.Root, "out.json");
                 FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture"));
 
-                Runner.Run(loader, project.Solution, "--json", json);
+                await Runner.Run(loader, project.Solution, "--json", json);
 
                 using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(json)))
                 {
@@ -42,7 +43,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves the SARIF file is version 2.1.0, names the tool and holds one result per finding with its location.
         /// </summary>
         [Fact]
-        public void Sarif_IsTwoOneZeroWithOneResultPerFinding()
+        public async Task Sarif_IsTwoOneZeroWithOneResultPerFinding()
         {
             using (TestProject project = new TestProject())
             {
@@ -50,7 +51,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                 string sarif = Path.Combine(project.Root, "out.sarif");
                 FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture"));
 
-                Runner.Run(loader, project.Solution, "--sarif", sarif);
+                await Runner.Run(loader, project.Solution, "--sarif", sarif);
 
                 using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(sarif)))
                 {
@@ -72,7 +73,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves a report folder that does not exist yet is created, so a first run can write straight to a build folder.
         /// </summary>
         [Fact]
-        public void Report_CreatesItsFolder()
+        public async Task Report_CreatesItsFolder()
         {
             using (TestProject project = new TestProject())
             {
@@ -80,7 +81,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                 string json = Path.Combine(project.Root, "reports", "nested", "out.json");
                 FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture"));
 
-                RunResult result = Runner.Run(loader, project.Solution, "--json", json);
+                RunResult result = await Runner.Run(loader, project.Solution, "--json", json);
 
                 Assert.Equal(1, result.ExitCode);
                 Assert.True(File.Exists(json));

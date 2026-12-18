@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.IO;
+using System.Threading.Tasks;
 using System.Text.Json;
 using Xunit;
 
@@ -16,7 +17,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves a project with one AA0001 break and one AA0007 break gives exactly those two findings and exits 1.
         /// </summary>
         [Fact]
-        public void TwoBreaks_GivesTwoFindings()
+        public async Task TwoBreaks_GivesTwoFindings()
         {
             using (TestProject project = new TestProject())
             {
@@ -24,7 +25,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                 string json = Path.Combine(project.Root, "out.json");
                 FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture"));
 
-                RunResult result = Runner.Run(loader, project.Solution, "--json", json);
+                RunResult result = await Runner.Run(loader, project.Solution, "--json", json);
 
                 Assert.Equal(1, result.ExitCode);
                 using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(json)))
@@ -42,7 +43,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves --rules AA0007 runs one rule and reports its single finding.
         /// </summary>
         [Fact]
-        public void OneRule_GivesOneFinding()
+        public async Task OneRule_GivesOneFinding()
         {
             using (TestProject project = new TestProject())
             {
@@ -50,7 +51,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                 string json = Path.Combine(project.Root, "out.json");
                 FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture"));
 
-                RunResult result = Runner.Run(loader, project.Solution, "--rules", "AA0007", "--json", json);
+                RunResult result = await Runner.Run(loader, project.Solution, "--rules", "AA0007", "--json", json);
 
                 Assert.Equal(1, result.ExitCode);
                 using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(json)))
@@ -65,7 +66,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves an excluded glob drops the finding of the matching file and leaves the others.
         /// </summary>
         [Fact]
-        public void ExcludedGlob_DropsTheFile()
+        public async Task ExcludedGlob_DropsTheFile()
         {
             using (TestProject project = new TestProject())
             {
@@ -74,7 +75,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                 string json = Path.Combine(project.Root, "out.json");
                 FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture"));
 
-                RunResult result = Runner.Run(loader, project.Solution, "--rules", "AA0001", "--exclude", "**/Extra.cs", "--json", json);
+                RunResult result = await Runner.Run(loader, project.Solution, "--rules", "AA0001", "--exclude", "**/Extra.cs", "--json", json);
 
                 Assert.Equal(1, result.ExitCode);
                 using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(json)))
@@ -89,14 +90,14 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves a finding in generated code is dropped, so the tool reports only what a developer can edit.
         /// </summary>
         [Fact]
-        public void GeneratedCode_IsNotReported()
+        public async Task GeneratedCode_IsNotReported()
         {
             using (TestProject project = new TestProject())
             {
                 project.AddFile("Report.g.cs", SampleSources.Generated);
                 FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture"));
 
-                RunResult result = Runner.Run(loader, project.Solution);
+                RunResult result = await Runner.Run(loader, project.Solution);
 
                 Assert.Equal(0, result.ExitCode);
                 Assert.Contains("No findings.", result.Output);
@@ -107,14 +108,14 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves --severity error skips the warnings and succeeds when the project holds none.
         /// </summary>
         [Fact]
-        public void SeverityError_SkipsWarnings()
+        public async Task SeverityError_SkipsWarnings()
         {
             using (TestProject project = new TestProject())
             {
                 project.AddFile("Sample.cs", SampleSources.TwoBreaks);
                 FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture"));
 
-                RunResult result = Runner.Run(loader, project.Solution, "--severity", "error");
+                RunResult result = await Runner.Run(loader, project.Solution, "--severity", "error");
 
                 Assert.Equal(0, result.ExitCode);
             }
@@ -124,7 +125,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves a test project keeps <c>var</c> under AA0001's default, so only the casing break is reported.
         /// </summary>
         [Fact]
-        public void TestProject_KeepsVar()
+        public async Task TestProject_KeepsVar()
         {
             using (TestProject project = new TestProject())
             {
@@ -132,7 +133,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                 string json = Path.Combine(project.Root, "out.json");
                 FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture.Tests"));
 
-                RunResult result = Runner.Run(loader, project.Solution, "--json", json);
+                RunResult result = await Runner.Run(loader, project.Solution, "--json", json);
 
                 Assert.Equal(1, result.ExitCode);
                 using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(json)))
@@ -147,14 +148,14 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves the summary prints one line per rule and then the top files, so a run reads without the JSON file.
         /// </summary>
         [Fact]
-        public void Summary_ListsEachRuleAndTopFiles()
+        public async Task Summary_ListsEachRuleAndTopFiles()
         {
             using (TestProject project = new TestProject())
             {
                 project.AddFile("Sample.cs", SampleSources.TwoBreaks);
                 FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture"));
 
-                RunResult result = Runner.Run(loader, project.Solution);
+                RunResult result = await Runner.Run(loader, project.Solution);
 
                 Assert.Contains("AA0001 1 finding in 1 file", result.Output);
                 Assert.Contains("AA0007 1 finding in 1 file", result.Output);

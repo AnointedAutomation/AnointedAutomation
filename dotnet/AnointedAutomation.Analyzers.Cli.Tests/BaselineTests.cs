@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.IO;
+using System.Threading.Tasks;
 using System.Text.Json;
 using Xunit;
 
@@ -17,7 +18,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// backlog instead of turning every existing break red.
         /// </summary>
         [Fact]
-        public void WriteThenGate_ExitsZero()
+        public async Task WriteThenGate_ExitsZero()
         {
             using (TestProject project = new TestProject())
             {
@@ -25,8 +26,8 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                 string baseline = Path.Combine(project.Root, "baseline.json");
                 FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture"));
 
-                RunResult written = Runner.Run(loader, project.Solution, "--write-baseline", baseline);
-                RunResult gated = Runner.Run(loader, project.Solution, "--baseline", baseline);
+                RunResult written = await Runner.Run(loader, project.Solution, "--write-baseline", baseline);
+                RunResult gated = await Runner.Run(loader, project.Solution, "--baseline", baseline);
 
                 Assert.Equal(0, written.ExitCode);
                 Assert.Equal(0, gated.ExitCode);
@@ -38,17 +39,17 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves the baseline key leaves the line out: the same break still passes after the file changes above it.
         /// </summary>
         [Fact]
-        public void Baseline_IgnoresALineShift()
+        public async Task Baseline_IgnoresALineShift()
         {
             using (TestProject project = new TestProject())
             {
                 project.AddFile("Sample.cs", SampleSources.TwoBreaks);
                 string baseline = Path.Combine(project.Root, "baseline.json");
                 FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture"));
-                Runner.Run(loader, project.Solution, "--write-baseline", baseline);
+                await Runner.Run(loader, project.Solution, "--write-baseline", baseline);
 
                 project.AddFile("Sample.cs", "// a new first line shifts every finding down\n" + SampleSources.TwoBreaks);
-                RunResult gated = Runner.Run(loader, project.Solution, "--baseline", baseline);
+                RunResult gated = await Runner.Run(loader, project.Solution, "--baseline", baseline);
 
                 Assert.Equal(0, gated.ExitCode);
             }
@@ -59,7 +60,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// quiet and a new break still stops a local hook.
         /// </summary>
         [Fact]
-        public void ThirdBreak_IsTheOnlyNewFinding()
+        public async Task ThirdBreak_IsTheOnlyNewFinding()
         {
             using (TestProject project = new TestProject())
             {
@@ -67,12 +68,12 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                 string baseline = Path.Combine(project.Root, "baseline.json");
                 string json = Path.Combine(project.Root, "out.json");
                 FakeProjectLoader first = new FakeProjectLoader().Add(project.Load("Fixture"));
-                Runner.Run(first, project.Solution, "--write-baseline", baseline);
+                await Runner.Run(first, project.Solution, "--write-baseline", baseline);
 
                 // The second load rebuilds the compilation, so the new file is part of it.
                 project.AddFile("Extra.cs", SampleSources.OneVarBreak);
                 FakeProjectLoader second = new FakeProjectLoader().Add(project.Load("Fixture"));
-                RunResult gated = Runner.Run(second, project.Solution, "--baseline", baseline, "--json", json);
+                RunResult gated = await Runner.Run(second, project.Solution, "--baseline", baseline, "--json", json);
 
                 Assert.Equal(1, gated.ExitCode);
                 Assert.Contains("2 known, 1 new", gated.Output);
@@ -89,14 +90,14 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         /// Proves a missing baseline file is a usage error, never an empty backlog, so a typo cannot pass a run.
         /// </summary>
         [Fact]
-        public void MissingBaseline_Exits2()
+        public async Task MissingBaseline_Exits2()
         {
             using (TestProject project = new TestProject())
             {
                 project.AddFile("Sample.cs", SampleSources.TwoBreaks);
                 FakeProjectLoader loader = new FakeProjectLoader().Add(project.Load("Fixture"));
 
-                RunResult result = Runner.Run(loader, project.Solution, "--baseline", Path.Combine(project.Root, "none.json"));
+                RunResult result = await Runner.Run(loader, project.Solution, "--baseline", Path.Combine(project.Root, "none.json"));
 
                 Assert.Equal(2, result.ExitCode);
                 Assert.Contains("The baseline file does not exist", result.Error);

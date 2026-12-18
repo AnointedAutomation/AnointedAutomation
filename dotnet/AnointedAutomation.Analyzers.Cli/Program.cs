@@ -1,6 +1,9 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Threading;
+using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Analyzers.Cli
 {
@@ -10,13 +13,36 @@ namespace AnointedAutomation.Analyzers.Cli
     internal static class Program
     {
         /// <summary>
-        /// Runs the command and returns its exit code.
+        /// Runs the command, linking Ctrl+C to the cancellation token, and returns its exit code.
         /// </summary>
         /// <param name="args">The command-line arguments.</param>
         /// <returns>The exit code: 0, 1, 2 or 3.</returns>
-        private static int Main(string[] args)
+        private static async Task<int> Main(string[] args)
         {
-            return AnalyzerCli.Run(args, Console.Out, Console.Error);
+            using (CancellationTokenSource cancellation = new CancellationTokenSource())
+            {
+                ConsoleCancelEventHandler handler = (sender, eventArgs) =>
+                {
+                    eventArgs.Cancel = true;
+                    cancellation.Cancel();
+                };
+                Console.CancelKeyPress += handler;
+                try
+                {
+                    return await AnalyzerCli.RunAsync(args, Console.Out, Console.Error, cancellation.Token)
+                        .ConfigureAwait(false);
+                }
+                catch (OperationCanceledException ex)
+                {
+                    LogMessage.Warning("anointed-analyze: the run was cancelled.", ex);
+                    Console.Error.WriteLine("Cancelled.");
+                    return AnalyzerCli.FindingsExitCode;
+                }
+                finally
+                {
+                    Console.CancelKeyPress -= handler;
+                }
+            }
         }
     }
 }
