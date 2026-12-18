@@ -41,6 +41,7 @@ published.
 | Agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP) | `toAcpJsonLines`, `toAcpTsv`, `toMerchantXml`, `validateFeed`, `FeedTarget` | #700 |
 | HTTP Message Signatures verification (Web Bot Auth) | `verifyWebBotAuth` | #701 |
 | Scored audits tying them together | `auditSite` (a URL), `auditRepository` (local code, no network) | #702 |
+| Discovery files in `/.well-known` (security.txt per RFC 9116, change-password per the W3C (provisional), api-catalog per RFC 9727) | `SecurityTxtBuilder`, `SecurityTxt`, `ChangePasswordRedirect`, `ApiCatalogBuilder`, `ApiCatalog`, `WellKnownPaths` | #803 |
 
 ## Results
 
@@ -257,6 +258,52 @@ Every URL request identifies the tool with an honest User-Agent,
 ```bash
 node cli.js https://example.com --user-agent "anointed-seo-trial/1.0"
 ```
+
+## Discovery files (`/.well-known`)
+
+`WellKnownPaths` holds the three fixed paths and their content types. Each builder fails fast on input that breaks its
+standard, and each `validate` reports problems as `SeoFinding` codes, so a generator and an audit describe the same file
+the same way. Only registered, standard-backed files are here; JSON comes from `JSON.stringify`, with no runtime
+dependency.
+
+```js
+import {
+  ApiCatalogBuilder, ChangePasswordRedirect, SecurityTxtBuilder, WellKnownPaths,
+} from "@anointedautomation/anointed-seo";
+
+// RFC 9116: at least one Contact and exactly one Expires.
+const securityTxt = new SecurityTxtBuilder()
+  .addComment("Security policy")
+  .addContact("mailto:security@example.com")   // mailto, tel or https only
+  .withExpires(new Date("2027-01-01T00:00:00Z"))
+  .addPolicy("https://example.com/security-policy")
+  .withPreferredLanguages("en", "fr-CA")
+  .build();
+const file = securityTxt.toText();                 // LF line endings, one trailing LF
+const check = securityTxt.validate(new Date());    // wellknown.security.*
+
+// W3C "A Well-Known URL for Changing Passwords", provisional in the IANA registry: a temporary redirect.
+const redirect = new ChangePasswordRedirect("/account/password", 302);
+// redirect.path is "/.well-known/change-password", redirect.location "/account/password", redirect.statusCode 302
+
+// RFC 9727: a Linkset document (RFC 9264 JSON form), one entry per API.
+const catalog = new ApiCatalogBuilder()
+  .addApi("https://api.example.com", "https://api.example.com/openapi.json", "https://api.example.com/docs")
+  .build();
+const linkset = catalog.toJson();
+```
+
+Serving rules, from each standard:
+
+| File | Path | Content type | Notes |
+|---|---|---|---|
+| security.txt | `WellKnownPaths.securityTxt` | `WellKnownPaths.securityTxtContentType` | https only; a copy at `/security.txt` is allowed (RFC 9116 section 3). Signing is not generated: sign the text of `toText()`, or check a signed file with `SecurityTxt.validate(text, now)` |
+| change-password | `WellKnownPaths.changePassword` | none (a redirect) | provisional W3C registration; answer with 302, 303 or 307 and the `Location` of the real page |
+| api-catalog | `WellKnownPaths.apiCatalog` | `WellKnownPaths.apiCatalogContentType` | over TLS; the content type carries the `profile` parameter RFC 9727 asks for, and a redirect to this path is allowed |
+
+`Expires` is judged against a clock you pass in (`now: Date`), never a hidden `new Date()`, and `validate` never throws on
+file content: it reports `wellknown.security.*`, `wellknown.change-password.*` and `wellknown.api-catalog.*` codes with the
+same severities as the .NET kit.
 
 ## Guarded fetching and crawl planning
 

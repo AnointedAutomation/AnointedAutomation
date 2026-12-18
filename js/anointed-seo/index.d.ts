@@ -620,3 +620,67 @@ export function setLogger(logger: SeoLogger): void;
 export function resetLogger(): void;
 export function logWarning(id: string, message: string, cause?: unknown): void;
 export function logError(id: string, message: string, cause?: unknown): void;
+
+/**
+ * The fixed paths and content types of the /.well-known discovery files, matching
+ * AnointedAutomation.SEO.WellKnown.WellKnownPaths.
+ */
+export const WellKnownPaths: {
+  readonly securityTxt: "/.well-known/security.txt";
+  readonly securityTxtContentType: "text/plain; charset=utf-8";
+  readonly changePassword: "/.well-known/change-password";
+  readonly apiCatalog: "/.well-known/api-catalog";
+  readonly apiCatalogContentType: string;
+};
+
+/** Fluent builder for /.well-known/security.txt (RFC 9116). */
+export class SecurityTxtBuilder {
+  addContact(uri: string): this;
+  withExpires(expires: Date): this;
+  addEncryption(uri: string): this;
+  addAcknowledgments(uri: string): this;
+  addCanonical(uri: string): this;
+  addPolicy(uri: string): this;
+  addHiring(uri: string): this;
+  withPreferredLanguages(...tags: string[]): this;
+  addComment(text: string): this;
+  build(): SecurityTxt;
+}
+
+/** A /.well-known/security.txt file (RFC 9116). */
+export class SecurityTxt {
+  readonly contacts: readonly string[];
+  readonly expires: Date;
+  readonly encryptions: readonly string[];
+  readonly acknowledgments: readonly string[];
+  readonly preferredLanguages: readonly string[];
+  readonly canonicals: readonly string[];
+  readonly policies: readonly string[];
+  readonly hirings: readonly string[];
+  readonly comments: readonly string[];
+  toText(): string;
+  validate(now: Date): SeoReport;
+  static validate(text: string, now: Date): SeoReport;
+}
+
+/** The answer on /.well-known/change-password (W3C, provisional). */
+export class ChangePasswordRedirect {
+  constructor(target: string, statusCode: 302 | 303 | 307);
+  readonly path: string;
+  readonly location: string;
+  readonly statusCode: number;
+}
+
+/** Fluent builder for /.well-known/api-catalog (RFC 9727, RFC 9264 JSON form). */
+export class ApiCatalogBuilder {
+  addApi(anchor: string, serviceDesc?: string | null, serviceDoc?: string | null, status?: string | null): this;
+  build(): ApiCatalog;
+}
+
+/** A /.well-known/api-catalog Linkset document (RFC 9727). */
+export class ApiCatalog {
+  readonly count: number;
+  readonly anchors: readonly string[];
+  toJson(): string;
+  static validate(json: string): SeoReport;
+}
