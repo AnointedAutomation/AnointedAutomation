@@ -983,7 +983,7 @@
     },
     {
       "id": "AnointedAutomation.Enums",
-      "version": "1.0.9",
+      "version": "1.1.0",
       "targetFramework": "net10.0",
       "description": "Shared enumerations for AnointedAutomation packages: payment types, providers, transaction and subscription statuses, payment operations, card types, webhook events, and moderation categories.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Enums",
