@@ -1,5 +1,15 @@
 # Changelog: AnointedAutomation.Repository.Mongo
 
+## 5.4.0
+
+Five more generic gateway operations, additive (#1125). Same shape as 5.2.0: every new `IMongoHelper` member has a default interface body, `MongoHelper` implements it, and `DelegatingMongoHelper` forwards it, so existing implementers and callers compile unchanged.
+
+- `DropIndexIfExistsAsync(collection, indexName, token)`: drops a named index and returns true; a missing index (`IndexNotFound`) is the goal state, logged at Warning and returned as false.
+- `CollectionExistsAsync(collection, token)`: whether a collection of that name exists.
+- `ReplaceDocumentAsync(collection, filter, document, isUpsert, token)`: the replace that can insert when nothing matches (`isUpsert: true` sets `UpsertedId`; false matches nothing and leaves the collection unchanged).
+- `DistinctAsync(collection, field, filter, token)`: the distinct values of a field, observing a `CancellationToken`.
+- `MongoOncePerDatabase.RunAsync(scope, IMongoHelper, work)`: keyed by `IMongoHelper.DbName` read at call time, for routing helpers; throws `InvalidOperationException` when the helper has no database name.
+
 ## 5.3.0 (breaking)
 
 One implementation of the shared BSON accessors (#798). `AnointedAutomation.Optimization.BsonMap` and `Bson.BsonValueExtensions` carried the same 18 null-safe readers; the copies are gone and `BsonMap` is the only one. The package now references `AnointedAutomation.Optimization` and the behaviour is the one the Repository.Mongo tests already pinned (range-checked narrowing, exact Int64 rendering above 2^53, `BsonNull` never rendered as text, invariant string parsing).

@@ -77,6 +77,36 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             InterfaceMethods().Select(m => new object[] { $"{m}" });
 
         [Fact]
+        public async Task NewGatewayMembers_ForwardToCurrent()
+        {
+            Mock<IMongoHelper> inner = new Mock<IMongoHelper>();
+            FilterDefinition<object> filter = FilterDefinition<object>.Empty;
+            FieldDefinition<object, string> field = new StringFieldDefinition<object, string>("name");
+            object document = new object();
+            System.Threading.CancellationToken token = System.Threading.CancellationToken.None;
+            inner.Setup(h => h.DropIndexIfExistsAsync("c", "i", token)).ReturnsAsync(true);
+            inner.Setup(h => h.CollectionExistsAsync("c", token)).ReturnsAsync(true);
+            inner.Setup(h => h.ReplaceDocumentAsync("c", filter, document, true, token)).ReturnsAsync(new Mock<ReplaceOneResult>().Object);
+            inner.Setup(h => h.DistinctAsync("c", field, filter, token)).ReturnsAsync(new List<string> { "x" });
+            TestHelper helper = new TestHelper(inner.Object);
+
+            bool dropped = await helper.DropIndexIfExistsAsync("c", "i", token);
+            bool exists = await helper.CollectionExistsAsync("c", token);
+            ReplaceOneResult replaced = await helper.ReplaceDocumentAsync("c", filter, document, true, token);
+            List<string> distinct = await helper.DistinctAsync("c", field, filter, token);
+
+            Assert.True(dropped);
+            Assert.True(exists);
+            Assert.NotNull(replaced);
+            Assert.Single(distinct);
+            inner.Verify(h => h.DropIndexIfExistsAsync("c", "i", token), Times.Once);
+            inner.Verify(h => h.CollectionExistsAsync("c", token), Times.Once);
+            inner.Verify(h => h.ReplaceDocumentAsync("c", filter, document, true, token), Times.Once);
+            inner.Verify(h => h.DistinctAsync("c", field, filter, token), Times.Once);
+            Assert.Equal(4, helper.CurrentCalls);
+        }
+
+        [Fact]
         public void PropertyGetters_ReadFromCurrent()
         {
             Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
