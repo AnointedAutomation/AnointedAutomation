@@ -1,6 +1,9 @@
 <Project>
-  <!-- Projects outside dotnet/ do not inherit that directory's project references. -->
+  <!-- Projects outside dotnet/ do not inherit that directory's project references. They use the analyzers built from
+       this repository, the same as every project under dotnet/, so restore never needs an unpublished package. -->
   <ItemGroup>
-    <PackageReference Include="AnointedAutomation.Analyzers" Version="1.1.0" PrivateAssets="all" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)dotnet/AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)dotnet/AnointedAutomation.Analyzers.CodeFixes/AnointedAutomation.Analyzers.CodeFixes.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <CompilerVisibleProperty Include="IsTestProject" />
   </ItemGroup>
 </Project>
