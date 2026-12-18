@@ -261,6 +261,40 @@ namespace AnointedAutomation.Concepts.Tests
             }
         }
 
+        /// <summary>A structured model that holds its reply until the test releases it, to force a race.</summary>
+        internal sealed class BlockingModel : IStructuredLanguageModel
+        {
+            private readonly string reply;
+            private readonly TaskCompletionSource<bool> release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            private int calls;
+
+            public BlockingModel(string reply)
+            {
+                this.reply = reply;
+            }
+
+            public int Calls => calls;
+
+            public string Name => ModelName;
+
+            public void Release()
+            {
+                release.TrySetResult(true);
+            }
+
+            public Task<string> Complete(string prompt, CancellationToken ct)
+            {
+                return Complete(prompt, ConsciencePromptComposer.ReplySchema, ct);
+            }
+
+            public async Task<string> Complete(string prompt, string replySchema, CancellationToken ct)
+            {
+                Interlocked.Increment(ref calls);
+                await release.Task.ConfigureAwait(false);
+                return reply;
+            }
+        }
+
         /// <summary>A structured model that fails, to prove a failure never becomes an allow.</summary>
         internal sealed class ThrowingModel : IStructuredLanguageModel
         {
