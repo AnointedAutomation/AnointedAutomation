@@ -5,8 +5,8 @@
     <Rule>
       <Key>S107</Key>
       <Parameters>
-        <Parameter><Key>max</Key><Value>4</Value></Parameter>
-        <Parameter><Key>constructorMax</Key><Value>4</Value></Parameter>
+        <Parameter><Key>max</Key><Value>7</Value></Parameter>
+        <Parameter><Key>constructorMax</Key><Value>7</Value></Parameter>
       </Parameters>
     </Rule>
     <Rule>

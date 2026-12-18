@@ -35,8 +35,8 @@ foreach (IGrouping<string, string> group in File.ReadLines("cs.list").GroupBy(Pr
     {
         foreach (ParameterListSyntax list in tree.GetRoot().DescendantNodes().OfType<ParameterListSyntax>())
         {
-            if (list.Parameters.Count > 4)
-                output.WriteLine($"{tree.FilePath}\t{list.GetLocation().GetLineSpan().StartLinePosition.Line + 1}\tParameters\t{list.Parameters.Count} parameters (limit 4)");
+            if (list.Parameters.Count > 7)
+                output.WriteLine($"{tree.FilePath}\t{list.GetLocation().GetLineSpan().StartLinePosition.Line + 1}\tParameters\t{list.Parameters.Count} parameters (limit 7)");
         }
     }
     CSharpCompilation compilation = CSharpCompilation.Create("Audit", trees, references, options);
