@@ -142,7 +142,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             Assert.NotNull(first);
             Assert.NotNull(second);
-            Assert.Single(first!.Keys);
+            Assert.Single(first.Keys);
             Assert.Equal(KeyId, first.Keys[0].Kid);
             Assert.Equal(1, handler.Calls);
             Assert.Equal(1, client.CacheCount);

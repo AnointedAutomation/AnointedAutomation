@@ -671,31 +671,9 @@ namespace AnointedAutomation.A11yAudit.Rules
                     continue;
                 }
 
-                if (!isPasswordInput)
+                if (isPasswordInput)
                 {
-                    continue;
-                }
-
-                string? autocomplete = input.GetAttribute("autocomplete");
-                string value = autocomplete == null ? string.Empty : autocomplete.Trim();
-                if (string.Equals(value, "off", StringComparison.OrdinalIgnoreCase))
-                {
-                    findings.Add(RuleSupport.Failed(
-                        Rule,
-                        document,
-                        context,
-                        input,
-                        "This password field turns autofill off, so a password manager cannot fill it in. Use autocomplete=\"current-password\" or \"new-password\"."));
-                    continue;
-                }
-
-                if (value.Length == 0)
-                {
-                    findings.Add(RuleSupport.Review(
-                        Rule,
-                        context,
-                        input,
-                        "This password field has no autocomplete token, so a password manager may not fill it. Use autocomplete=\"current-password\" or \"new-password\"."));
+                    CheckPasswordAutocomplete(findings, document, context, input);
                 }
             }
 
@@ -710,6 +688,31 @@ namespace AnointedAutomation.A11yAudit.Rules
             string lowered = onPaste.ToLowerInvariant();
             return lowered.Contains("return false", StringComparison.Ordinal)
                 || lowered.Contains("preventdefault", StringComparison.Ordinal);
+        }
+
+        private void CheckPasswordAutocomplete(List<A11yFinding> findings, HtmlDocument document, PageContext context, HtmlElement input)
+        {
+            string? autocomplete = input.GetAttribute("autocomplete");
+            string value = autocomplete == null ? string.Empty : autocomplete.Trim();
+            if (string.Equals(value, "off", StringComparison.OrdinalIgnoreCase))
+            {
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    input,
+                    "This password field turns autofill off, so a password manager cannot fill it in. Use autocomplete=\"current-password\" or \"new-password\"."));
+                return;
+            }
+
+            if (value.Length == 0)
+            {
+                findings.Add(RuleSupport.Review(
+                    Rule,
+                    context,
+                    input,
+                    "This password field has no autocomplete token, so a password manager may not fill it. Use autocomplete=\"current-password\" or \"new-password\"."));
+            }
         }
 
         /// <summary>Tells whether a field calls itself a one-time code field.</summary>

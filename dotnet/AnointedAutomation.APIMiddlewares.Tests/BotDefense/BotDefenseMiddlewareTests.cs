@@ -22,19 +22,17 @@ using Xunit;
 namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 {
     [Collection("Sequential")]
-    public class BotDefenseMiddlewareTests : IDisposable
+    public sealed class BotDefenseMiddlewareTests : IDisposable
     {
         private readonly SecurityTestLogs.Window _logs = new SecurityTestLogs.Window();
 
         private sealed class FakeCrawlerVerifier : ICrawlerVerifier
         {
             public bool Result;
-            public int Calls;
             public IReadOnlyList<string>? LastSuffixes;
 
             public Task<bool> VerifyAsync(IPAddress address, IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)
             {
-                Calls++;
                 LastSuffixes = hostSuffixes;
                 return Task.FromResult(Result);
             }
@@ -169,7 +167,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             await middleware.InvokeAsync(second);
             Assert.Equal(403, second.Response.StatusCode);
             Assert.Equal(0, next);
-            Assert.Contains("banned", _logs.Get().Last().Message);
+            Assert.Contains("banned", _logs.Get()[^1].Message);
 
             // Another IP is unaffected.
             await middleware.InvokeAsync(Request("198.51.100.2", "/api/products"));
