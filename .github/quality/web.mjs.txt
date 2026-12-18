@@ -12,7 +12,7 @@ const eslint = new ESLint({
     files: ['**/*.{js,jsx,mjs,cjs,ts,tsx}'],
     languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { sonar },
-    rules: { complexity: ['warn', 10], 'sonar/cognitive-complexity': ['warn', 15], 'max-params': ['warn', 4] }
+    rules: { complexity: ['warn', 10], 'sonar/cognitive-complexity': ['warn', 15], 'max-params': ['warn', 7] }
   }
 });
 

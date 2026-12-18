@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -98,22 +99,14 @@ namespace AnointedAutomation.Analyzers
             string caughtType = "System.Exception";
             if (clause.Declaration != null && clause.Declaration.Type != null)
             {
-                ITypeSymbol? type = context.SemanticModel.GetTypeInfo(clause.Declaration.Type).Type;
+                ITypeSymbol? type = context.SemanticModel.GetTypeInfo(clause.Declaration.Type, context.CancellationToken).Type;
                 if (type != null)
                 {
                     caughtType = WithoutGlobalPrefix(type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
                 }
             }
 
-            foreach (string entry in ignored)
-            {
-                if (string.Equals(entry, caughtType, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return ignored.Any(entry => string.Equals(entry, caughtType, StringComparison.Ordinal));
         }
 
         private static string WithoutGlobalPrefix(string name)
