@@ -13,7 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using AnointedAutomation.Serialization.SystemTextJson;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;

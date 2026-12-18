@@ -5,7 +5,7 @@
 using System;
 using System.Threading.Tasks;
 using Xunit;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Logging.Tests
 {

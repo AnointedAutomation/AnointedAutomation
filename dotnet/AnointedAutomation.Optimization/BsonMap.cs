@@ -24,7 +24,7 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using MongoDB.Bson;
 
 namespace AnointedAutomation.Optimization

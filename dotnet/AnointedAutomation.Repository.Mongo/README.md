@@ -262,7 +262,7 @@ public static class Indexes
 
 ```csharp
 using System;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using AnointedAutomation.Repository.Mongo;
 
 MongoHelper.LogAdded += (sender, e) => Console.WriteLine(e.Log.Message);

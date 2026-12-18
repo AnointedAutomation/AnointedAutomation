@@ -4,7 +4,7 @@
 // Copyright 2024 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me
 // Stewarded by Alexander Fields
 
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using AnointedAutomation.Repository.MySql;
 using Microsoft.EntityFrameworkCore;
 using Moq;

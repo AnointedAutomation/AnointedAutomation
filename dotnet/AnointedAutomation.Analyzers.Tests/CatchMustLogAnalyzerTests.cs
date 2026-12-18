@@ -50,7 +50,7 @@ namespace AnointedAutomation.Analyzers.Tests
 }
 
 ";
-        private const string Stub = @"namespace AnointedAutomation.Optimization.Logging
+        private const string Stub = @"namespace AnointedAutomation.Logging
 {
     public sealed class LogMessage
     {
@@ -111,11 +111,11 @@ class C
         {
             if (verbose)
             {
-                AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+                AnointedAutomation.Logging.LogMessage.Warning(ex.Message);
             }
             else
             {
-                AnointedAutomation.Optimization.Logging.LogMessage.Error(""failed"", ex);
+                AnointedAutomation.Logging.LogMessage.Error(""failed"", ex);
             }
         }
     }
@@ -141,7 +141,7 @@ class C
         {
             if (verbose)
             {
-                AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+                AnointedAutomation.Logging.LogMessage.Warning(ex.Message);
             }
         }
     }
@@ -165,7 +165,7 @@ class C
         }
         {|AA0005:catch|} (System.Exception ex)
         {
-            Action log = () => AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+            Action log = () => AnointedAutomation.Logging.LogMessage.Warning(ex.Message);
         }
     }
 }";
@@ -211,7 +211,7 @@ class C
         }
         {|AA0005:catch|} (System.Exception ex)
         {
-            AnointedAutomation.Optimization.Logging.LogMessage.Info(ex.Message);
+            AnointedAutomation.Logging.LogMessage.Info(ex.Message);
         }
     }
 }";
@@ -356,7 +356,7 @@ class C
         }
         catch (System.Exception ex)
         {
-            AnointedAutomation.Optimization.Logging.LogMessage.Critical(ex.Message);
+            AnointedAutomation.Logging.LogMessage.Critical(ex.Message);
         }
     }
 }";
@@ -571,7 +571,7 @@ class C
 
     void Handle(System.Exception ex)
     {
-        AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+        AnointedAutomation.Logging.LogMessage.Warning(ex.Message);
     }
 }";
 
@@ -604,7 +604,7 @@ class C
 
     void Second(System.Exception ex)
     {
-        AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+        AnointedAutomation.Logging.LogMessage.Warning(ex.Message);
     }
 }";
 
@@ -642,7 +642,7 @@ class C
 
     void Third(System.Exception ex)
     {
-        AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+        AnointedAutomation.Logging.LogMessage.Warning(ex.Message);
     }
 }";
 
@@ -680,7 +680,7 @@ class C
 
     void Third(System.Exception ex)
     {
-        AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+        AnointedAutomation.Logging.LogMessage.Warning(ex.Message);
     }
 }";
 
@@ -724,7 +724,7 @@ class C
         }
         catch (System.Exception ex)
         {
-            AnointedAutomation.Optimization.Logging.LogMessage.Error(""failed"", ex);
+            AnointedAutomation.Logging.LogMessage.Error(""failed"", ex);
         }
     }
 }";
@@ -970,7 +970,7 @@ class C
         try
         {
         }
-        catch (System.Exception ex) when (AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message) != null)
+        catch (System.Exception ex) when (AnointedAutomation.Logging.LogMessage.Warning(ex.Message) != null)
         {
         }
     }
@@ -1042,7 +1042,7 @@ class C
 
     void Second(System.Exception ex)
     {
-        AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+        AnointedAutomation.Logging.LogMessage.Warning(ex.Message);
     }
 }";
 
@@ -1267,10 +1267,10 @@ class C
             switch (kind)
             {
                 case 1:
-                    AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+                    AnointedAutomation.Logging.LogMessage.Warning(ex.Message);
                     break;
                 default:
-                    AnointedAutomation.Optimization.Logging.LogMessage.Error(""failed"", ex);
+                    AnointedAutomation.Logging.LogMessage.Error(""failed"", ex);
                     break;
             }
         }
@@ -1301,12 +1301,12 @@ class C
                 case 1:
                     if (verbose)
                     {
-                        AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+                        AnointedAutomation.Logging.LogMessage.Warning(ex.Message);
                     }
 
                     break;
                 default:
-                    AnointedAutomation.Optimization.Logging.LogMessage.Error(""failed"", ex);
+                    AnointedAutomation.Logging.LogMessage.Error(""failed"", ex);
                     break;
             }
         }
@@ -1335,10 +1335,10 @@ class C
             switch (kind)
             {
                 case 1:
-                    AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+                    AnointedAutomation.Logging.LogMessage.Warning(ex.Message);
                     break;
                 case 2:
-                    AnointedAutomation.Optimization.Logging.LogMessage.Error(""failed"", ex);
+                    AnointedAutomation.Logging.LogMessage.Error(""failed"", ex);
                     break;
             }
         }
@@ -1410,7 +1410,7 @@ class C
         }
         catch (System.Exception ex)
         {
-            AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+            AnointedAutomation.Logging.LogMessage.Warning(ex.Message);
         }
     }
 }";

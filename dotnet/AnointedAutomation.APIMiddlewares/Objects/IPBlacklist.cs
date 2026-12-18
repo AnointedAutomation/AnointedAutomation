@@ -4,7 +4,7 @@
 // Edited by Alexander Fields https://www.alexanderfields.me 2026-11-29 00:00:00
 using AnointedAutomation.APIMiddleware.Security;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

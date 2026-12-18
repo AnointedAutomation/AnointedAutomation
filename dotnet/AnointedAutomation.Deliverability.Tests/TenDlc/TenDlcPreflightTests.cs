@@ -6,7 +6,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using AnointedAutomation.Deliverability.TenDlc;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Deliverability.Tests.TenDlc
