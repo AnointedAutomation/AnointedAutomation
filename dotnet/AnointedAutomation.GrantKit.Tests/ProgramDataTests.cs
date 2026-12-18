@@ -19,6 +19,17 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Throws<ArgumentException>(() => ProgramData.FromJson("  \n "));
         }
 
+        /// <summary>Proves a repeated key inside an array element fails with the repeated key named.</summary>
+        [Fact]
+        public void FromJson_DuplicateKeyInArrayObject_ThrowsWithPosition()
+        {
+            GrantKitFormatException error = Assert.Throws<GrantKitFormatException>(
+                () => ProgramData.FromJson("{ \"items\": [ { \"name\": \"a\", \"name\": \"b\" } ] }"));
+
+            Assert.Equal(1, error.line);
+            Assert.Contains("'name'", error.Message, StringComparison.Ordinal);
+        }
+
         /// <summary>Proves a JSON object that repeats a key fails with the line of the repeat.</summary>
         [Fact]
         public void FromJson_DuplicateKey_ThrowsWithPosition()
