@@ -7,7 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138"
-                      PrivateAssets="all" Condition="'$(MSBuildProjectName)' != 'CodeQuality'" />
+                      PrivateAssets="all" />
     <EditorConfigFiles Include="$(MSBuildThisFileDirectory)quality/Compiler.globalconfig" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)quality/CodeMetricsConfig.txt" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)quality/SonarLint.xml" />
