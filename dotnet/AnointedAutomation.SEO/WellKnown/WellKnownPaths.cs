@@ -10,6 +10,21 @@ namespace AnointedAutomation.SEO.WellKnown
     /// </summary>
     public static class WellKnownPaths
     {
+        /// <summary>The path of the API catalog (RFC 9727 section 3).</summary>
+        public const string ApiCatalog = Prefix + "api-catalog";
+
+        /// <summary>
+        /// The media type to serve <see cref="ApiCatalog"/> with, including the profile parameter RFC 9727 section 3 asks
+        /// for, so the serving layer can pass it as the <c>Content-Type</c> header unchanged.
+        /// </summary>
+        public const string ApiCatalogContentType =
+            "application/linkset+json; profile=\"https://www.rfc-editor.org/info/rfc9727\"";
+
+        /// <summary>
+        /// The path a client calls to change the password (W3C "A Well-Known URL for Changing Passwords", provisional).
+        /// </summary>
+        public const string ChangePassword = Prefix + "change-password";
+
         /// <summary>
         /// The directory every discovery file sits in, so each path is written in one place and a path cannot drift from
         /// the others.
@@ -21,20 +36,5 @@ namespace AnointedAutomation.SEO.WellKnown
 
         /// <summary>The media type to serve <see cref="SecurityTxt"/> with (RFC 9116 section 3).</summary>
         public const string SecurityTxtContentType = "text/plain; charset=utf-8";
-
-        /// <summary>
-        /// The path a client calls to change the password (W3C "A Well-Known URL for Changing Passwords", provisional).
-        /// </summary>
-        public const string ChangePassword = Prefix + "change-password";
-
-        /// <summary>The path of the API catalog (RFC 9727 section 3).</summary>
-        public const string ApiCatalog = Prefix + "api-catalog";
-
-        /// <summary>
-        /// The media type to serve <see cref="ApiCatalog"/> with, including the profile parameter RFC 9727 section 3 asks
-        /// for, so the serving layer can pass it as the <c>Content-Type</c> header unchanged.
-        /// </summary>
-        public const string ApiCatalogContentType =
-            "application/linkset+json; profile=\"https://www.rfc-editor.org/info/rfc9727\"";
     }
 }

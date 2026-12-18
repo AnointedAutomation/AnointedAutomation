@@ -42,40 +42,14 @@ namespace AnointedAutomation.SEO.WellKnown
                 throw new ArgumentException("A change-password redirect needs a target.", nameof(target));
             }
 
-            bool allowedStatus = false;
-            for (int i = 0; i < AllowedStatuses.Length; i++)
-            {
-                if (AllowedStatuses[i] == statusCode)
-                {
-                    allowedStatus = true;
-                }
-            }
-
-            if (!allowedStatus)
+            if (!IsAllowedStatus(statusCode))
             {
                 throw new ArgumentException(
                     "The W3C change-password specification allows 302, 303 or 307, not " + statusCode + ".",
                     nameof(statusCode));
             }
 
-            // A protocol relative target, //host/path, would leave the site, and the page must be on the site that serves
-            // this URL.
-            if (target.StartsWith("//", StringComparison.Ordinal) || target.StartsWith("\\\\", StringComparison.Ordinal))
-            {
-                throw new ArgumentException(
-                    "A target must be an https URL or a site path, not a protocol relative address: " + target,
-                    nameof(target));
-            }
-
-            bool absolute = target.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
-            bool siteRelative = !absolute && target.StartsWith("/", StringComparison.Ordinal);
-            if (!absolute && !siteRelative)
-            {
-                throw new ArgumentException(
-                    "A target must be an absolute https URL or a site path starting with one slash: " + target,
-                    nameof(target));
-            }
-
+            ValidateTarget(target);
             if (IsSelfTarget(target))
             {
                 throw new ArgumentException(
@@ -84,7 +58,25 @@ namespace AnointedAutomation.SEO.WellKnown
             }
 
             Location = target;
+            Path = WellKnownPaths.ChangePassword;
             this.statusCode = statusCode;
+        }
+
+        /// <summary>The real change-password page: the value of the <c>Location</c> header.</summary>
+        public string Location { get; }
+
+        /// <summary>The path this answer serves: always <see cref="WellKnownPaths.ChangePassword"/>.</summary>
+        public string Path { get; }
+
+        /// <summary>The status to answer with: 302, 303 or 307.</summary>
+        public int statusCode { get; }
+
+        /// <summary>Checks that the status is one the W3C specification allows.</summary>
+        /// <param name="statusCode">The status to check.</param>
+        /// <returns>True for 302, 303 and 307.</returns>
+        private static bool IsAllowedStatus(int statusCode)
+        {
+            return Array.IndexOf(AllowedStatuses, statusCode) >= 0;
         }
 
         /// <summary>
@@ -125,13 +117,28 @@ namespace AnointedAutomation.SEO.WellKnown
             return string.Equals(path, WellKnownPaths.ChangePassword, StringComparison.Ordinal);
         }
 
-        /// <summary>The path this answer serves: always <see cref="WellKnownPaths.ChangePassword"/>.</summary>
-        public string Path { get { return WellKnownPaths.ChangePassword; } }
+        /// <summary>Checks that the target is an absolute https URL or a site path, never a protocol-relative address.</summary>
+        /// <param name="target">The target to check.</param>
+        /// <exception cref="ArgumentException">The target is protocol relative or is neither https nor site relative.</exception>
+        private static void ValidateTarget(string target)
+        {
+            // A protocol relative target, //host/path, would leave the site, and the page must be on the site that serves
+            // this URL.
+            if (target.StartsWith("//", StringComparison.Ordinal) || target.StartsWith("\\\\", StringComparison.Ordinal))
+            {
+                throw new ArgumentException(
+                    "A target must be an https URL or a site path, not a protocol relative address: " + target,
+                    nameof(target));
+            }
 
-        /// <summary>The real change-password page: the value of the <c>Location</c> header.</summary>
-        public string Location { get; }
-
-        /// <summary>The status to answer with: 302, 303 or 307.</summary>
-        public int statusCode { get; }
+            bool absolute = target.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+            bool siteRelative = !absolute && target.StartsWith("/", StringComparison.Ordinal);
+            if (!absolute && !siteRelative)
+            {
+                throw new ArgumentException(
+                    "A target must be an absolute https URL or a site path starting with one slash: " + target,
+                    nameof(target));
+            }
+        }
     }
 }

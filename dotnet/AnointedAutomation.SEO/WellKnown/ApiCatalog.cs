@@ -119,9 +119,6 @@ namespace AnointedAutomation.SEO.WellKnown
             _entries = new List<ApiEntry>(entries);
         }
 
-        /// <summary>Number of APIs in the catalog.</summary>
-        public int Count { get { return _entries.Count; } }
-
         /// <summary>The anchors of the catalog, in order.</summary>
         public IReadOnlyList<string> Anchors
         {
@@ -136,6 +133,9 @@ namespace AnointedAutomation.SEO.WellKnown
                 return anchors;
             }
         }
+
+        /// <summary>Number of APIs in the catalog.</summary>
+        public int Count { get { return _entries.Count; } }
 
         /// <summary>
         /// Renders the Linkset JSON: one linkset entry per API, with <c>anchor</c> and <c>item</c> always, then
@@ -226,40 +226,6 @@ namespace AnointedAutomation.SEO.WellKnown
             return report;
         }
 
-        /// <summary>
-        /// Reads a document without throwing: a parser failure travels in the result, so the caller reports it as a
-        /// finding, as a reader of someone else's file must keep going.
-        /// </summary>
-        /// <param name="json">The document text.</param>
-        /// <returns>The outcome: the document, or the parser's message.</returns>
-        private static JsonParse ParseJson(string json)
-        {
-            JsonParse parse = new JsonParse();
-            try
-            {
-                parse.document = JsonDocument.Parse(json);
-            }
-            catch (JsonException exception)
-            {
-                LogMessage.Warning("The api-catalog document is not valid JSON, so it is reported as a finding.", exception);
-                parse.message = exception.Message;
-            }
-
-            return parse;
-        }
-
-        /// <summary>Makes one <c>{"href": value}</c> member for the JSON document.</summary>
-        /// <param name="href">The link.</param>
-        /// <returns>The array holding the one link.</returns>
-        private static JsonArray HrefArray(string href)
-        {
-            JsonArray array = new JsonArray();
-            JsonObject item = new JsonObject();
-            item["href"] = href;
-            array.Add(item);
-            return array;
-        }
-
         /// <summary>Adds an optional <c>{"href": value}</c> member.</summary>
         /// <param name="link">The linkset entry.</param>
         /// <param name="member">The member name.</param>
@@ -317,6 +283,18 @@ namespace AnointedAutomation.SEO.WellKnown
             }
         }
 
+        /// <summary>Makes one <c>{"href": value}</c> member for the JSON document.</summary>
+        /// <param name="href">The link.</param>
+        /// <returns>The array holding the one link.</returns>
+        private static JsonArray HrefArray(string href)
+        {
+            JsonArray array = new JsonArray();
+            JsonObject item = new JsonObject();
+            item["href"] = href;
+            array.Add(item);
+            return array;
+        }
+
         /// <summary>Makes the finding for a link that is not https.</summary>
         /// <param name="member">The member name.</param>
         /// <param name="value">The link.</param>
@@ -329,19 +307,28 @@ namespace AnointedAutomation.SEO.WellKnown
                 "An api-catalog " + member + " href must be https, but it is '" + value + "'.",
                 WellKnownPaths.ApiCatalog);
         }
-    }
 
-    /// <summary>
-    /// The outcome of reading a document: the document, or the reason it could not be read, so the caller reports a
-    /// finding instead of throwing.
-    /// </summary>
-    internal sealed class JsonParse
-    {
-        /// <summary>The document, or null when the text is not JSON.</summary>
-        internal JsonDocument? document;
+        /// <summary>
+        /// Reads a document without throwing: a parser failure travels in the result, so the caller reports it as a
+        /// finding, as a reader of someone else's file must keep going.
+        /// </summary>
+        /// <param name="json">The document text.</param>
+        /// <returns>The outcome: the document, or the parser's message.</returns>
+        private static JsonParse ParseJson(string json)
+        {
+            JsonParse parse = new JsonParse();
+            try
+            {
+                parse.document = JsonDocument.Parse(json);
+            }
+            catch (JsonException exception)
+            {
+                LogMessage.Warning("The api-catalog document is not valid JSON, so it is reported as a finding.", exception);
+                parse.message = exception.Message;
+            }
 
-        /// <summary>The parser's message when the text is not JSON, or null.</summary>
-        internal string? message;
+            return parse;
+        }
     }
 
     /// <summary>
@@ -373,5 +360,18 @@ namespace AnointedAutomation.SEO.WellKnown
 
         /// <summary>The status page link, or null.</summary>
         internal string? status { get; }
+    }
+
+    /// <summary>
+    /// The outcome of reading a document: the document, or the reason it could not be read, so the caller reports a
+    /// finding instead of throwing.
+    /// </summary>
+    internal sealed class JsonParse
+    {
+        /// <summary>The document, or null when the text is not JSON.</summary>
+        internal JsonDocument? document;
+
+        /// <summary>The parser's message when the text is not JSON, or null.</summary>
+        internal string? message;
     }
 }

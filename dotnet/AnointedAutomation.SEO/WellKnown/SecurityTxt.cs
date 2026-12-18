@@ -24,17 +24,59 @@ namespace AnointedAutomation.SEO.WellKnown
     {
         /// <summary>The language tag form of RFC 5646 that the Preferred-Languages field uses, as RFC 9116 section 2.5.8 states.</summary>
         private static readonly Regex LanguageTag = new Regex(
-            "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$", RegexOptions.CultureInvariant);
+            "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+            RegexOptions.CultureInvariant,
+            TimeSpan.FromSeconds(1));
 
-        private readonly List<string> _contacts = new List<string>();
-        private readonly List<string> _encryptions = new List<string>();
-        private readonly List<string> _acknowledgments = new List<string>();
-        private readonly List<string> _canonicals = new List<string>();
-        private readonly List<string> _policies = new List<string>();
-        private readonly List<string> _hirings = new List<string>();
-        private readonly List<string> _comments = new List<string>();
-        private string[]? _preferredLanguages;
-        private DateTimeOffset? _expires;
+        internal readonly List<string> _acknowledgments = new List<string>();
+        internal readonly List<string> _canonicals = new List<string>();
+        internal readonly List<string> _comments = new List<string>();
+        internal readonly List<string> _contacts = new List<string>();
+        internal readonly List<string> _encryptions = new List<string>();
+        internal readonly List<string> _hirings = new List<string>();
+        internal readonly List<string> _policies = new List<string>();
+        internal DateTimeOffset? _expires;
+        internal string[]? _preferredLanguages;
+
+        /// <summary>Adds an Acknowledgments line (RFC 9116 section 2.5.3).</summary>
+        /// <param name="uri">An <c>https://</c> URI.</param>
+        /// <returns>This builder, so calls chain.</returns>
+        /// <exception cref="ArgumentException">The URI is empty or is not https.</exception>
+        public SecurityTxtBuilder AddAcknowledgments(string uri)
+        {
+            _acknowledgments.Add(RequireHttps(uri, nameof(uri), "Acknowledgments"));
+            return this;
+        }
+
+        /// <summary>Adds a Canonical line (RFC 9116 section 2.5.4): the https URI where this file is served.</summary>
+        /// <param name="uri">An <c>https://</c> URI.</param>
+        /// <returns>This builder, so calls chain.</returns>
+        /// <exception cref="ArgumentException">The URI is empty or is not https.</exception>
+        public SecurityTxtBuilder AddCanonical(string uri)
+        {
+            _canonicals.Add(RequireHttps(uri, nameof(uri), "Canonical"));
+            return this;
+        }
+
+        /// <summary>Adds a comment line (RFC 9116 section 2.4), written above the fields with a leading <c>#</c>.</summary>
+        /// <param name="text">The comment text, without the leading <c>#</c>. It cannot span lines.</param>
+        /// <returns>This builder, so calls chain.</returns>
+        /// <exception cref="ArgumentException">The text is empty or contains a line break.</exception>
+        public SecurityTxtBuilder AddComment(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                throw new ArgumentException("A comment needs text.", nameof(text));
+            }
+
+            if (text.IndexOf('\n') >= 0 || text.IndexOf('\r') >= 0)
+            {
+                throw new ArgumentException("A comment is one line, so it cannot contain a line break.", nameof(text));
+            }
+
+            _comments.Add(text);
+            return this;
+        }
 
         /// <summary>
         /// Adds a Contact line (RFC 9116 section 2.5.1). Contacts are written in the order added, which is the order of
@@ -64,6 +106,56 @@ namespace AnointedAutomation.SEO.WellKnown
             return this;
         }
 
+        /// <summary>Adds an Encryption line (RFC 9116 section 2.5.2): a URI to a key, never the key itself.</summary>
+        /// <param name="uri">An <c>https://</c> URI.</param>
+        /// <returns>This builder, so calls chain.</returns>
+        /// <exception cref="ArgumentException">The URI is empty or is not https.</exception>
+        public SecurityTxtBuilder AddEncryption(string uri)
+        {
+            _encryptions.Add(RequireHttps(uri, nameof(uri), "Encryption"));
+            return this;
+        }
+
+        /// <summary>Adds a Hiring line (RFC 9116 section 2.5.7).</summary>
+        /// <param name="uri">An <c>https://</c> URI.</param>
+        /// <returns>This builder, so calls chain.</returns>
+        /// <exception cref="ArgumentException">The URI is empty or is not https.</exception>
+        public SecurityTxtBuilder AddHiring(string uri)
+        {
+            _hirings.Add(RequireHttps(uri, nameof(uri), "Hiring"));
+            return this;
+        }
+
+        /// <summary>Adds a Policy line (RFC 9116 section 2.5.6).</summary>
+        /// <param name="uri">An <c>https://</c> URI.</param>
+        /// <returns>This builder, so calls chain.</returns>
+        /// <exception cref="ArgumentException">The URI is empty or is not https.</exception>
+        public SecurityTxtBuilder AddPolicy(string uri)
+        {
+            _policies.Add(RequireHttps(uri, nameof(uri), "Policy"));
+            return this;
+        }
+
+        /// <summary>
+        /// Builds the file. RFC 9116 section 2.5.1 requires a Contact and section 2.5.5 requires exactly one Expires.
+        /// </summary>
+        /// <returns>The file, ready for <see cref="SecurityTxt.ToText"/>.</returns>
+        /// <exception cref="InvalidOperationException">No Contact or no Expires was added.</exception>
+        public SecurityTxt Build()
+        {
+            if (_contacts.Count == 0)
+            {
+                throw new InvalidOperationException("A security.txt file needs at least one Contact (RFC 9116 section 2.5.1).");
+            }
+
+            if (!_expires.HasValue)
+            {
+                throw new InvalidOperationException("A security.txt file needs exactly one Expires (RFC 9116 section 2.5.5).");
+            }
+
+            return new SecurityTxt(this);
+        }
+
         /// <summary>
         /// Sets the one Expires date-time (RFC 9116 section 2.5.5). It must be RFC 3339 form and is written in UTC.
         /// </summary>
@@ -78,56 +170,6 @@ namespace AnointedAutomation.SEO.WellKnown
             }
 
             _expires = expires;
-            return this;
-        }
-
-        /// <summary>Adds an Encryption line (RFC 9116 section 2.5.2): a URI to a key, never the key itself.</summary>
-        /// <param name="uri">An <c>https://</c> URI.</param>
-        /// <returns>This builder, so calls chain.</returns>
-        /// <exception cref="ArgumentException">The URI is empty or is not https.</exception>
-        public SecurityTxtBuilder AddEncryption(string uri)
-        {
-            _encryptions.Add(RequireHttps(uri, nameof(uri), "Encryption"));
-            return this;
-        }
-
-        /// <summary>Adds an Acknowledgments line (RFC 9116 section 2.5.3).</summary>
-        /// <param name="uri">An <c>https://</c> URI.</param>
-        /// <returns>This builder, so calls chain.</returns>
-        /// <exception cref="ArgumentException">The URI is empty or is not https.</exception>
-        public SecurityTxtBuilder AddAcknowledgments(string uri)
-        {
-            _acknowledgments.Add(RequireHttps(uri, nameof(uri), "Acknowledgments"));
-            return this;
-        }
-
-        /// <summary>Adds a Canonical line (RFC 9116 section 2.5.4): the https URI where this file is served.</summary>
-        /// <param name="uri">An <c>https://</c> URI.</param>
-        /// <returns>This builder, so calls chain.</returns>
-        /// <exception cref="ArgumentException">The URI is empty or is not https.</exception>
-        public SecurityTxtBuilder AddCanonical(string uri)
-        {
-            _canonicals.Add(RequireHttps(uri, nameof(uri), "Canonical"));
-            return this;
-        }
-
-        /// <summary>Adds a Policy line (RFC 9116 section 2.5.6).</summary>
-        /// <param name="uri">An <c>https://</c> URI.</param>
-        /// <returns>This builder, so calls chain.</returns>
-        /// <exception cref="ArgumentException">The URI is empty or is not https.</exception>
-        public SecurityTxtBuilder AddPolicy(string uri)
-        {
-            _policies.Add(RequireHttps(uri, nameof(uri), "Policy"));
-            return this;
-        }
-
-        /// <summary>Adds a Hiring line (RFC 9116 section 2.5.7).</summary>
-        /// <param name="uri">An <c>https://</c> URI.</param>
-        /// <returns>This builder, so calls chain.</returns>
-        /// <exception cref="ArgumentException">The URI is empty or is not https.</exception>
-        public SecurityTxtBuilder AddHiring(string uri)
-        {
-            _hirings.Add(RequireHttps(uri, nameof(uri), "Hiring"));
             return this;
         }
 
@@ -166,55 +208,6 @@ namespace AnointedAutomation.SEO.WellKnown
             return this;
         }
 
-        /// <summary>Adds a comment line (RFC 9116 section 2.4), written above the fields with a leading <c>#</c>.</summary>
-        /// <param name="text">The comment text, without the leading <c>#</c>. It cannot span lines.</param>
-        /// <returns>This builder, so calls chain.</returns>
-        /// <exception cref="ArgumentException">The text is empty or contains a line break.</exception>
-        public SecurityTxtBuilder AddComment(string text)
-        {
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                throw new ArgumentException("A comment needs text.", nameof(text));
-            }
-
-            if (text.IndexOf('\n') >= 0 || text.IndexOf('\r') >= 0)
-            {
-                throw new ArgumentException("A comment is one line, so it cannot contain a line break.", nameof(text));
-            }
-
-            _comments.Add(text);
-            return this;
-        }
-
-        /// <summary>
-        /// Builds the file. RFC 9116 section 2.5.1 requires a Contact and section 2.5.5 requires exactly one Expires.
-        /// </summary>
-        /// <returns>The file, ready for <see cref="SecurityTxt.ToText"/>.</returns>
-        /// <exception cref="InvalidOperationException">No Contact or no Expires was added.</exception>
-        public SecurityTxt Build()
-        {
-            if (_contacts.Count == 0)
-            {
-                throw new InvalidOperationException("A security.txt file needs at least one Contact (RFC 9116 section 2.5.1).");
-            }
-
-            if (!_expires.HasValue)
-            {
-                throw new InvalidOperationException("A security.txt file needs exactly one Expires (RFC 9116 section 2.5.5).");
-            }
-
-            return new SecurityTxt(
-                _contacts,
-                _expires.Value,
-                _encryptions,
-                _acknowledgments,
-                _preferredLanguages,
-                _canonicals,
-                _policies,
-                _hirings,
-                _comments);
-        }
-
         /// <summary>Checks one web URI field, which RFC 9116 requires to be https.</summary>
         /// <param name="uri">The value.</param>
         /// <param name="parameterName">The parameter name, used in the error.</param>
@@ -249,7 +242,8 @@ namespace AnointedAutomation.SEO.WellKnown
         /// </summary>
         private static readonly Regex Rfc3339 = new Regex(
             "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,7})?(?:Z|[+-]\\d{2}:\\d{2})$",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant,
+            TimeSpan.FromSeconds(1));
 
         /// <summary>The RFC 3339 forms <see cref="Rfc3339"/> allows, with whole seconds or up to seven fractional digits.</summary>
         private static readonly string[] Rfc3339Formats = new string[]
@@ -258,73 +252,56 @@ namespace AnointedAutomation.SEO.WellKnown
             "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK"
         };
 
-        private readonly List<string> _contacts;
-        private readonly List<string> _encryptions;
         private readonly List<string> _acknowledgments;
         private readonly List<string> _canonicals;
-        private readonly List<string> _policies;
-        private readonly List<string> _hirings;
         private readonly List<string> _comments;
+        private readonly List<string> _contacts;
+        private readonly List<string> _encryptions;
+        private readonly List<string> _hirings;
+        private readonly List<string> _policies;
         private readonly string[] _preferredLanguages;
 
         /// <summary>Creates the file. The builder is the public way in, so the required fields are always present.</summary>
-        /// <param name="contacts">The Contact values, in order.</param>
-        /// <param name="expires">The Expires date-time.</param>
-        /// <param name="encryptions">The Encryption values.</param>
-        /// <param name="acknowledgments">The Acknowledgments values.</param>
-        /// <param name="preferredLanguages">The Preferred-Languages tags, or null when the field is absent.</param>
-        /// <param name="canonicals">The Canonical values.</param>
-        /// <param name="policies">The Policy values.</param>
-        /// <param name="hirings">The Hiring values.</param>
-        /// <param name="comments">The comment lines, without the leading <c>#</c>.</param>
-        internal SecurityTxt(
-            IEnumerable<string> contacts,
-            DateTimeOffset expires,
-            IEnumerable<string> encryptions,
-            IEnumerable<string> acknowledgments,
-            string[]? preferredLanguages,
-            IEnumerable<string> canonicals,
-            IEnumerable<string> policies,
-            IEnumerable<string> hirings,
-            IEnumerable<string> comments)
+        /// <param name="builder">The builder whose fields have been validated.</param>
+        internal SecurityTxt(SecurityTxtBuilder builder)
         {
-            _contacts = new List<string>(contacts);
-            this.expires = expires;
-            _encryptions = new List<string>(encryptions);
-            _acknowledgments = new List<string>(acknowledgments);
-            _preferredLanguages = preferredLanguages == null ? Array.Empty<string>() : preferredLanguages;
-            _canonicals = new List<string>(canonicals);
-            _policies = new List<string>(policies);
-            _hirings = new List<string>(hirings);
-            _comments = new List<string>(comments);
+            _contacts = new List<string>(builder._contacts);
+            expires = builder._expires ?? throw new InvalidOperationException("A security.txt file needs exactly one Expires (RFC 9116 section 2.5.5).");
+            _encryptions = new List<string>(builder._encryptions);
+            _acknowledgments = new List<string>(builder._acknowledgments);
+            _preferredLanguages = builder._preferredLanguages == null ? Array.Empty<string>() : builder._preferredLanguages;
+            _canonicals = new List<string>(builder._canonicals);
+            _policies = new List<string>(builder._policies);
+            _hirings = new List<string>(builder._hirings);
+            _comments = new List<string>(builder._comments);
         }
-
-        /// <summary>The Contact values (RFC 9116 section 2.5.1), in the order added.</summary>
-        public IReadOnlyList<string> Contacts { get { return _contacts; } }
-
-        /// <summary>The Expires date-time (RFC 9116 section 2.5.5), written in UTC.</summary>
-        public DateTimeOffset expires { get; }
-
-        /// <summary>The Encryption values (RFC 9116 section 2.5.2).</summary>
-        public IReadOnlyList<string> Encryptions { get { return _encryptions; } }
 
         /// <summary>The Acknowledgments values (RFC 9116 section 2.5.3).</summary>
         public IReadOnlyList<string> Acknowledgments { get { return _acknowledgments; } }
 
-        /// <summary>The Preferred-Languages tags (RFC 9116 section 2.5.8), or an empty list when the field is absent.</summary>
-        public IReadOnlyList<string> PreferredLanguages { get { return _preferredLanguages; } }
-
         /// <summary>The Canonical values (RFC 9116 section 2.5.4).</summary>
         public IReadOnlyList<string> Canonicals { get { return _canonicals; } }
 
-        /// <summary>The Policy values (RFC 9116 section 2.5.6).</summary>
-        public IReadOnlyList<string> Policies { get { return _policies; } }
+        /// <summary>The comment lines, without the leading <c>#</c>.</summary>
+        public IReadOnlyList<string> Comments { get { return _comments; } }
+
+        /// <summary>The Contact values (RFC 9116 section 2.5.1), in the order added.</summary>
+        public IReadOnlyList<string> Contacts { get { return _contacts; } }
+
+        /// <summary>The Encryption values (RFC 9116 section 2.5.2).</summary>
+        public IReadOnlyList<string> Encryptions { get { return _encryptions; } }
+
+        /// <summary>The Expires date-time (RFC 9116 section 2.5.5), written in UTC.</summary>
+        public DateTimeOffset expires { get; }
 
         /// <summary>The Hiring values (RFC 9116 section 2.5.7).</summary>
         public IReadOnlyList<string> Hirings { get { return _hirings; } }
 
-        /// <summary>The comment lines, without the leading <c>#</c>.</summary>
-        public IReadOnlyList<string> Comments { get { return _comments; } }
+        /// <summary>The Policy values (RFC 9116 section 2.5.6).</summary>
+        public IReadOnlyList<string> Policies { get { return _policies; } }
+
+        /// <summary>The Preferred-Languages tags (RFC 9116 section 2.5.8), or an empty list when the field is absent.</summary>
+        public IReadOnlyList<string> PreferredLanguages { get { return _preferredLanguages; } }
 
         /// <summary>
         /// Renders the file: comments first, then Contact, Expires, Encryption, Acknowledgments, Preferred-Languages,
@@ -424,70 +401,26 @@ namespace AnointedAutomation.SEO.WellKnown
                 {
                     preferredLanguagesCount++;
                 }
-                else if (string.Equals(name, "Encryption", StringComparison.OrdinalIgnoreCase))
+                else
                 {
-                    CheckWebUri(report, "Encryption", value);
-                }
-                else if (string.Equals(name, "Acknowledgments", StringComparison.OrdinalIgnoreCase))
-                {
-                    CheckWebUri(report, "Acknowledgments", value);
-                }
-                else if (string.Equals(name, "Canonical", StringComparison.OrdinalIgnoreCase))
-                {
-                    CheckWebUri(report, "Canonical", value);
-                }
-                else if (string.Equals(name, "Policy", StringComparison.OrdinalIgnoreCase))
-                {
-                    CheckWebUri(report, "Policy", value);
-                }
-                else if (string.Equals(name, "Hiring", StringComparison.OrdinalIgnoreCase))
-                {
-                    CheckWebUri(report, "Hiring", value);
+                    CheckOptionalWebUri(report, name, value);
                 }
             }
 
-            if (contactCount == 0)
-            {
-                report.Add(new SeoFinding(
-                    "wellknown.security.missing-contact",
-                    SeoSeverity.Error,
-                    "A security.txt file needs at least one Contact (RFC 9116 section 2.5.1).",
-                    WellKnownPaths.SecurityTxt));
-            }
-
-            if (expiresValues.Count == 0)
-            {
-                report.Add(new SeoFinding(
-                    "wellknown.security.missing-expires",
-                    SeoSeverity.Error,
-                    "A security.txt file needs exactly one Expires (RFC 9116 section 2.5.5).",
-                    WellKnownPaths.SecurityTxt));
-            }
-            else if (expiresValues.Count > 1)
-            {
-                report.Add(new SeoFinding(
-                    "wellknown.security.duplicate-expires",
-                    SeoSeverity.Error,
-                    "Expires appears " + expiresValues.Count.ToString(CultureInfo.InvariantCulture)
-                    + " times, and RFC 9116 section 2.5.5 allows it once.",
-                    WellKnownPaths.SecurityTxt));
-            }
-            else
-            {
-                CheckExpires(report, expiresValues[0], now);
-            }
-
-            if (preferredLanguagesCount > 1)
-            {
-                report.Add(new SeoFinding(
-                    "wellknown.security.duplicate-preferred-languages",
-                    SeoSeverity.Error,
-                    "Preferred-Languages appears " + preferredLanguagesCount.ToString(CultureInfo.InvariantCulture)
-                    + " times, and RFC 9116 section 2.5.8 allows it once.",
-                    WellKnownPaths.SecurityTxt));
-            }
-
+            ReportSummary(report, contactCount, expiresValues, preferredLanguagesCount, now);
             return report;
+        }
+
+        /// <summary>Appends one repeatable field, one line per value.</summary>
+        /// <param name="text">The text being built.</param>
+        /// <param name="field">The field name.</param>
+        /// <param name="values">The values, in order.</param>
+        private static void AppendAll(StringBuilder text, string field, IReadOnlyList<string> values)
+        {
+            for (int i = 0; i < values.Count; i++)
+            {
+                text.Append(field).Append(": ").Append(values[i]).Append('\n');
+            }
         }
 
         /// <summary>Checks the single Expires value (RFC 9116 section 2.5.5): readable, not past, and not over a year out.</summary>
@@ -531,6 +464,34 @@ namespace AnointedAutomation.SEO.WellKnown
             }
         }
 
+        /// <summary>Checks one of the optional https-only fields and ignores an unknown field name.</summary>
+        /// <param name="report">The report to fill.</param>
+        /// <param name="name">The field name as written.</param>
+        /// <param name="value">The field value.</param>
+        private static void CheckOptionalWebUri(SeoReport report, string name, string value)
+        {
+            if (string.Equals(name, "Encryption", StringComparison.OrdinalIgnoreCase))
+            {
+                CheckWebUri(report, "Encryption", value);
+            }
+            else if (string.Equals(name, "Acknowledgments", StringComparison.OrdinalIgnoreCase))
+            {
+                CheckWebUri(report, "Acknowledgments", value);
+            }
+            else if (string.Equals(name, "Canonical", StringComparison.OrdinalIgnoreCase))
+            {
+                CheckWebUri(report, "Canonical", value);
+            }
+            else if (string.Equals(name, "Policy", StringComparison.OrdinalIgnoreCase))
+            {
+                CheckWebUri(report, "Policy", value);
+            }
+            else if (string.Equals(name, "Hiring", StringComparison.OrdinalIgnoreCase))
+            {
+                CheckWebUri(report, "Hiring", value);
+            }
+        }
+
         /// <summary>Checks one https-only field and reports a web URI that is not https.</summary>
         /// <param name="report">The report to fill.</param>
         /// <param name="field">The field name.</param>
@@ -541,16 +502,6 @@ namespace AnointedAutomation.SEO.WellKnown
             {
                 report.Add(InsecureUri(field, value));
             }
-        }
-
-        /// <summary>Tells whether a Contact value is one of the URI forms RFC 9116 section 2.5.1 allows.</summary>
-        /// <param name="value">The Contact value.</param>
-        /// <returns>True for mailto, tel and https.</returns>
-        private static bool IsContactUri(string value)
-        {
-            return value.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)
-                || value.StartsWith("tel:", StringComparison.OrdinalIgnoreCase)
-                || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Makes the finding for a web URI that is not https (RFC 9116 section 2.5).</summary>
@@ -566,15 +517,63 @@ namespace AnointedAutomation.SEO.WellKnown
                 WellKnownPaths.SecurityTxt);
         }
 
-        /// <summary>Appends one repeatable field, one line per value.</summary>
-        /// <param name="text">The text being built.</param>
-        /// <param name="field">The field name.</param>
-        /// <param name="values">The values, in order.</param>
-        private static void AppendAll(StringBuilder text, string field, IReadOnlyList<string> values)
+        /// <summary>Tells whether a Contact value is one of the URI forms RFC 9116 section 2.5.1 allows.</summary>
+        /// <param name="value">The Contact value.</param>
+        /// <returns>True for mailto, tel and https.</returns>
+        private static bool IsContactUri(string value)
         {
-            for (int i = 0; i < values.Count; i++)
+            return value.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)
+                || value.StartsWith("tel:", StringComparison.OrdinalIgnoreCase)
+                || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Adds the findings for the required fields, the Expires value and the single Preferred-Languages line.</summary>
+        /// <param name="report">The report to fill.</param>
+        /// <param name="contactCount">The number of Contact lines.</param>
+        /// <param name="expiresValues">The Expires values.</param>
+        /// <param name="preferredLanguagesCount">The number of Preferred-Languages lines.</param>
+        /// <param name="now">The moment to judge Expires against.</param>
+        private static void ReportSummary(SeoReport report, int contactCount, List<string> expiresValues, int preferredLanguagesCount, DateTimeOffset now)
+        {
+            if (contactCount == 0)
             {
-                text.Append(field).Append(": ").Append(values[i]).Append('\n');
+                report.Add(new SeoFinding(
+                    "wellknown.security.missing-contact",
+                    SeoSeverity.Error,
+                    "A security.txt file needs at least one Contact (RFC 9116 section 2.5.1).",
+                    WellKnownPaths.SecurityTxt));
+            }
+
+            if (expiresValues.Count == 0)
+            {
+                report.Add(new SeoFinding(
+                    "wellknown.security.missing-expires",
+                    SeoSeverity.Error,
+                    "A security.txt file needs exactly one Expires (RFC 9116 section 2.5.5).",
+                    WellKnownPaths.SecurityTxt));
+            }
+            else if (expiresValues.Count > 1)
+            {
+                report.Add(new SeoFinding(
+                    "wellknown.security.duplicate-expires",
+                    SeoSeverity.Error,
+                    "Expires appears " + expiresValues.Count.ToString(CultureInfo.InvariantCulture)
+                    + " times, and RFC 9116 section 2.5.5 allows it once.",
+                    WellKnownPaths.SecurityTxt));
+            }
+            else
+            {
+                CheckExpires(report, expiresValues[0], now);
+            }
+
+            if (preferredLanguagesCount > 1)
+            {
+                report.Add(new SeoFinding(
+                    "wellknown.security.duplicate-preferred-languages",
+                    SeoSeverity.Error,
+                    "Preferred-Languages appears " + preferredLanguagesCount.ToString(CultureInfo.InvariantCulture)
+                    + " times, and RFC 9116 section 2.5.8 allows it once.",
+                    WellKnownPaths.SecurityTxt));
             }
         }
     }
