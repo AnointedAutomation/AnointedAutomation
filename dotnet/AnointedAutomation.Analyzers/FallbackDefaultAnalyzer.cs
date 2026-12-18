@@ -122,6 +122,17 @@ namespace AnointedAutomation.Analyzers
             }
         }
 
+        private static bool IsThrowExpression(IOperation operation)
+        {
+            IOperation current = operation;
+            while (current is IConversionOperation conversion)
+            {
+                current = conversion.Operand;
+            }
+
+            return current is IThrowOperation;
+        }
+
         private static Location? NonCompliantLocation(IOperation operation, AnalyzerOptionsReader reader, SyntaxTree tree)
         {
             switch (operation)
@@ -140,17 +151,6 @@ namespace AnointedAutomation.Analyzers
                 default:
                     return null;
             }
-        }
-
-        private static bool IsThrowExpression(IOperation operation)
-        {
-            IOperation current = operation;
-            while (current is IConversionOperation conversion)
-            {
-                current = conversion.Operand;
-            }
-
-            return current is IThrowOperation;
         }
 
         private static Location OperatorLocation(SyntaxNode syntax)
