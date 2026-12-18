@@ -1777,6 +1777,29 @@
       "notes": "Breaking in 3.0.0: compiled with nullable reference types enabled (net472 has no nullable flow attributes, so check nullable members yourself); AnointedLogout is built with new AnointedLogout(jti) and its Sub and Sid are nullable; AnointedLogoutValidationResult.Logout and Error, GetAnointedEmail, GetAnointedSessionId and AnointedSessionCheck.Reason are nullable and IsValid is Logout != null; config-bound options such as AnointedAutomationOptions.ClientId, ClientSecret and RedirectUri and AnointedSessionStatusOptions.ApiKey are string? (Validate() still rejects a missing value). See the package CHANGELOG.md."
     },
     {
+      "id": "AnointedAutomation.Scheduling",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Recurrence schedule calculations for .NET with no dependencies: daily, weekly and monthly occurrences in a caller-supplied IANA time zone, with documented rules for DST gaps (spring forward moves forward by the gap), DST overlaps (fall back uses the earlier instant) and month-end days (31st clamps to last day of month).",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Scheduling",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Scheduling",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Scheduling/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Scheduling"
+      ],
+      "keyTypes": [
+        "RecurrenceFrequency",
+        "RecurrenceRule",
+        "RecurrenceCalculator",
+        "MaxOccurrences"
+      ],
+      "notes": "The API is pure, synchronous and in-memory; no I/O, no clock reads, no static mutable state. Caller programming errors throw ArgumentNullException, ArgumentException or ArgumentOutOfRangeException at the public boundary. Occurrence k is always computed from the anchor (anchor + k * interval), never by adding to the previous occurrence, so month-end dates never drift. Start is exclusive, end is inclusive; all outputs are UTC DateTimeOffset. The Quick Start example in the package README is compiled and run as a test. RecurrenceFrequency has Unknown = 0 (rejected by RecurrenceRule), Daily = 1, Weekly = 2, Monthly = 3."
+    },
+    {
       "id": "AnointedAutomation.Templates",
       "version": "1.1.1",
       "targetFramework": "net10.0",

@@ -1058,6 +1058,33 @@ app.MapAnointedAutomationAuth("/auth/anointed"); // GET start, POST sign-out, GE
 
 Sign in with Anointed Automation for classic ASP.NET (.NET Framework 4.7.2+, MVC 5 and Web Forms on OWIN/Katana): OpenID Connect middleware preset (code + PKCE S256, verified email only), back-channel logout with Logout Token validation and replay protection, a session status client, and a sign-in button for Razor and Web Forms.
 
+### AnointedAutomation.Scheduling 1.0.0
+
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Scheduling
+- Target: net10.0. No NuGet dependencies. No AnointedAutomation dependencies.
+- Key types: `RecurrenceFrequency` (Unknown = 0, rejected by the rule; Daily = 1, Weekly = 2, Monthly = 3), `RecurrenceRule` (AnchorLocal, TimeZone, Frequency, Interval), `RecurrenceCalculator` (MaxOccurrences = 10000, Next, Take, Between).
+- Policies: DST gap (spring forward) moves forward by the gap length; DST overlap (fall back) uses the earlier instant; monthly on a missing day clamps to the last day of that month (e.g., 31st in February becomes 28th or 29th). Occurrence k is always computed from the anchor (anchor + k * interval), never by adding to the previous occurrence, so month-end dates never drift. Start is exclusive, end is inclusive; all outputs are UTC DateTimeOffset.
+- Notes: The API is pure, synchronous and in-memory; no I/O, no clock reads, no static mutable state. Caller programming errors throw ArgumentNullException, ArgumentException or ArgumentOutOfRangeException at the public boundary. The Quick Start example in the package README is compiled and run as a test.
+
+```bash
+dotnet add package AnointedAutomation.Scheduling
+```
+
+```csharp
+using AnointedAutomation.Scheduling;
+using System;
+
+TimeZoneInfo ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+RecurrenceRule rule = new RecurrenceRule(
+    anchorLocal: new DateTime(2027, 1, 31, 10, 0, 0, DateTimeKind.Unspecified),
+    timeZone: ny,
+    frequency: RecurrenceFrequency.Monthly,
+    interval: 1);
+
+IReadOnlyList<DateTimeOffset> occurrences = RecurrenceCalculator.Take(rule, DateTimeOffset.UtcNow, 3);
+// Returns the next 3 monthly occurrences clamped to month-end (Jan 31, Feb 28, Mar 31) as UTC DateTimeOffset.
+```
+
 ### AnointedAutomation.Templates 1.1.1
 
 - Notes: Changed in 1.1.0: new apps start with nullable reference types enabled (Nullable is enable in the generated project); existing apps are not touched.
