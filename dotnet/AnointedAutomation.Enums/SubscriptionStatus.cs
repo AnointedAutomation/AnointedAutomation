@@ -9,7 +9,7 @@ namespace AnointedAutomation.Enums
     /// <summary>
     /// Represents the status of a subscription.
     /// </summary>
-    public enum SubscriptionStatus : int
+    public enum SubscriptionStatus
     {
         /// <summary>
         /// No status specified or unknown.

@@ -10,7 +10,7 @@ namespace AnointedAutomation.Enums
     /// Defines the types of operations that can be performed with a payment processor.
     /// Used for audit logging and tracking payment processor communications.
     /// </summary>
-    public enum PaymentOperation : int
+    public enum PaymentOperation
     {
         /// <summary>
         /// Unknown or unspecified operation.

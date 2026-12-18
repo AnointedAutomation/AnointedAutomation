@@ -10,7 +10,7 @@ namespace AnointedAutomation.Enums
     /// Common webhook event types across payment providers.
     /// Normalized event names for Stripe, PayPal, Braintree, and Checkout.com webhooks.
     /// </summary>
-    public enum WebhookEventType : int
+    public enum WebhookEventType
     {
         /// <summary>
         /// Unknown or unrecognized event type.
