@@ -68,12 +68,25 @@ namespace AnointedAutomation.Analyzers
                 case ITypeParameterSymbol parameter:
                     return parameter.ConstraintTypes.Any(ContainsAnonymousType);
                 case INamedTypeSymbol named:
-                    return named.IsAnonymousType
-                        || (named.IsTupleType && named.TupleElements.Any(element => ContainsAnonymousType(element.Type)))
-                        || named.TypeArguments.Any(ContainsAnonymousType);
+                    return ContainsAnonymousTypeInNamedType(named);
                 default:
                     return false;
             }
+        }
+
+        private static bool ContainsAnonymousTypeInNamedType(INamedTypeSymbol named)
+        {
+            if (named.IsAnonymousType)
+            {
+                return true;
+            }
+
+            if (named.TypeArguments.Any(ContainsAnonymousType))
+            {
+                return true;
+            }
+
+            return named.IsTupleType && named.TupleElements.Any(element => ContainsAnonymousType(element.Type));
         }
     }
 }

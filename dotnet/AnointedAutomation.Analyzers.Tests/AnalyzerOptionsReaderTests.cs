@@ -102,6 +102,47 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
+        /// Proves one bad key reports one error even when several trees read it, so a build is not flooded.
+        /// </summary>
+        [Fact]
+        public void InvalidOption_IsReportedOncePerKey()
+        {
+            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("sometimes");
+
+            reader.GetBool(tree, Key, defaultValue: false);
+            reader.GetBool(tree, Key, defaultValue: false);
+
+            Assert.Single(reader.Diagnostics);
+        }
+
+        /// <summary>
+        /// Proves a test assembly is recognized by its name suffix, in both spellings, and a normal assembly is not.
+        /// </summary>
+        /// <param name="assemblyName">The assembly name to check.</param>
+        /// <param name="expected">Whether the name marks a test project.</param>
+        [Theory]
+        [InlineData("Company.Product.Tests", true)]
+        [InlineData("Company.Product.Test", true)]
+        [InlineData("Company.Product", false)]
+        public void IsTestProject_ReadsTheAssemblyNameSuffix(string assemblyName, bool expected)
+        {
+            Assert.Equal(expected, AnalyzerOptionsReader.IsTestProject(CreateOptions(null), CSharpCompilation.Create(assemblyName)));
+        }
+
+        /// <summary>
+        /// Proves the MSBuild property the package's props file exposes wins over a non-test assembly name.
+        /// </summary>
+        [Fact]
+        public void IsTestProject_IsTrueWhenBuildPropertyIsTestProjectIsTrue()
+        {
+            AnalyzerOptions options = CreateOptions(
+                treeValues: null,
+                globalValues: new Dictionary<string, string> { [IsTestProjectKey] = "true" });
+
+            Assert.True(AnalyzerOptionsReader.IsTestProject(options, CSharpCompilation.Create("Company.Specs")));
+        }
+
+        /// <summary>
         /// Proves a value that is not a whole number is not parsed as one: the rule keeps its default and AA9000 names
         /// the key and the value.
         /// </summary>
@@ -110,11 +151,24 @@ namespace AnointedAutomation.Analyzers.Tests
         {
             (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("many");
 
-            Assert.Equal(2, reader.GetInt(tree, Key, defaultValue: 2, minimum: 0, maximum: 5));
+            Assert.Equal(2, reader.GetInt(tree, Key, defaultValue: 2, range: (0, 5)));
 
             Diagnostic diagnostic = Assert.Single(reader.Diagnostics);
             Assert.Equal(DiagnosticIds.InvalidOption, diagnostic.Id);
+            Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
             Assert.Equal("Invalid analyzer option " + Key + ": many", diagnostic.GetMessage());
+        }
+
+        /// <summary>
+        /// Proves a whole number inside its range is read as an int, so a depth or a count is not compared as text.
+        /// </summary>
+        [Fact]
+        public void GetInt_Valid_ReturnsValue()
+        {
+            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader(" 3 ");
+
+            Assert.Equal(3, reader.GetInt(tree, Key, defaultValue: 2, range: (0, 5)));
+            Assert.Empty(reader.Diagnostics);
         }
 
         /// <summary>
@@ -126,24 +180,12 @@ namespace AnointedAutomation.Analyzers.Tests
         {
             (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("9");
 
-            Assert.Equal(2, reader.GetInt(tree, Key, defaultValue: 2, minimum: 0, maximum: 5));
+            Assert.Equal(2, reader.GetInt(tree, Key, defaultValue: 2, range: (0, 5)));
 
             Diagnostic diagnostic = Assert.Single(reader.Diagnostics);
             Assert.Equal(DiagnosticIds.InvalidOption, diagnostic.Id);
             Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
             Assert.Equal("Invalid analyzer option " + Key + ": 9", diagnostic.GetMessage());
-        }
-
-        /// <summary>
-        /// Proves a whole number inside its range is read as an int, so a depth or a count is not compared as text.
-        /// </summary>
-        [Fact]
-        public void GetInt_Valid_ReturnsValue()
-        {
-            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader(" 3 ");
-
-            Assert.Equal(3, reader.GetInt(tree, Key, defaultValue: 2, minimum: 0, maximum: 5));
-            Assert.Empty(reader.Diagnostics);
         }
 
         /// <summary>
@@ -181,47 +223,6 @@ namespace AnointedAutomation.Analyzers.Tests
 
             Assert.Equal(new[] { "first", "second", "third" }, reader.GetStringList(tree, Key));
             Assert.Empty(reader.Diagnostics);
-        }
-
-        /// <summary>
-        /// Proves one bad key reports one error even when several trees read it, so a build is not flooded.
-        /// </summary>
-        [Fact]
-        public void InvalidOption_IsReportedOncePerKey()
-        {
-            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("sometimes");
-
-            reader.GetBool(tree, Key, defaultValue: false);
-            reader.GetBool(tree, Key, defaultValue: false);
-
-            Assert.Single(reader.Diagnostics);
-        }
-
-        /// <summary>
-        /// Proves the MSBuild property the package's props file exposes wins over a non-test assembly name.
-        /// </summary>
-        [Fact]
-        public void IsTestProject_IsTrueWhenBuildPropertyIsTestProjectIsTrue()
-        {
-            AnalyzerOptions options = CreateOptions(
-                treeValues: null,
-                globalValues: new Dictionary<string, string> { [IsTestProjectKey] = "true" });
-
-            Assert.True(AnalyzerOptionsReader.IsTestProject(options, CSharpCompilation.Create("Company.Specs")));
-        }
-
-        /// <summary>
-        /// Proves a test assembly is recognized by its name suffix, in both spellings, and a normal assembly is not.
-        /// </summary>
-        /// <param name="assemblyName">The assembly name to check.</param>
-        /// <param name="expected">Whether the name marks a test project.</param>
-        [Theory]
-        [InlineData("Company.Product.Tests", true)]
-        [InlineData("Company.Product.Test", true)]
-        [InlineData("Company.Product", false)]
-        public void IsTestProject_ReadsTheAssemblyNameSuffix(string assemblyName, bool expected)
-        {
-            Assert.Equal(expected, AnalyzerOptionsReader.IsTestProject(CreateOptions(null), CSharpCompilation.Create(assemblyName)));
         }
 
         private static AnalyzerOptions CreateOptions(Dictionary<string, string>? treeValues)

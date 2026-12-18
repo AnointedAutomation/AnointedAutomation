@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -91,12 +92,11 @@ namespace AnointedAutomation.Analyzers
                 return defaultValue;
             }
 
-            foreach (string name in Enum.GetNames(typeof(TEnum)))
+            string? name = Enum.GetNames(typeof(TEnum))
+                .FirstOrDefault(candidate => string.Equals(candidate, configured, StringComparison.OrdinalIgnoreCase));
+            if (name != null)
             {
-                if (string.Equals(name, configured, StringComparison.OrdinalIgnoreCase))
-                {
-                    return (TEnum)Enum.Parse(typeof(TEnum), name);
-                }
+                return (TEnum)Enum.Parse(typeof(TEnum), name);
             }
 
             ReportInvalidValue(key, configured);
@@ -109,10 +109,9 @@ namespace AnointedAutomation.Analyzers
         /// <param name="tree">The tree whose .editorconfig section applies.</param>
         /// <param name="key">The option key.</param>
         /// <param name="defaultValue">The value the rule declares for an unset key.</param>
-        /// <param name="minimum">The smallest accepted value.</param>
-        /// <param name="maximum">The largest accepted value.</param>
+        /// <param name="range">The smallest and largest accepted values.</param>
         /// <returns>The configured value, or <paramref name="defaultValue"/> when the key is unset, unreadable or out of range.</returns>
-        public int GetInt(SyntaxTree tree, string key, int defaultValue, int minimum, int maximum)
+        public int GetInt(SyntaxTree tree, string key, int defaultValue, (int Minimum, int Maximum) range)
         {
             if (!TryGetValue(tree, key, out string configured))
             {
@@ -120,8 +119,8 @@ namespace AnointedAutomation.Analyzers
             }
 
             if (int.TryParse(configured, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
-                && value >= minimum
-                && value <= maximum)
+                && value >= range.Minimum
+                && value <= range.Maximum)
             {
                 return value;
             }
