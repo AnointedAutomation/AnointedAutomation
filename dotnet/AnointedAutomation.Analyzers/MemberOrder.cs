@@ -91,9 +91,7 @@ namespace AnointedAutomation.Analyzers
             switch (symbol)
             {
                 case IFieldSymbol field:
-                    Section kind = FieldSection(field);
-                    int category = kind >= Section.Readonly && field.Type.IsReferenceType ? 1 : 0;
-                    return new MemberOrder(node, kind, category, field.Name);
+                    return DescribeField(node, field);
                 case IMethodSymbol method when method.MethodKind == MethodKind.Constructor ||
                                                method.MethodKind == MethodKind.StaticConstructor:
                     return new MemberOrder(node, Section.Constructor, method.Parameters.Length, "");
@@ -108,6 +106,13 @@ namespace AnointedAutomation.Analyzers
                 default:
                     return null;
             }
+        }
+
+        private static MemberOrder DescribeField(MemberDeclarationSyntax node, IFieldSymbol field)
+        {
+            Section kind = FieldSection(field);
+            int category = kind >= Section.Readonly && field.Type.IsReferenceType ? 1 : 0;
+            return new MemberOrder(node, kind, category, field.Name);
         }
 
         private static Section FieldSection(IFieldSymbol field)
