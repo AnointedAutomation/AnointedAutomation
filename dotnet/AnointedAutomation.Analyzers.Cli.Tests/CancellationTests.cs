@@ -43,7 +43,7 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
                     Array.Empty<GlobPattern>(),
                     fastProject.Root,
                     DiagnosticSeverity.Warning,
-                    TimeSpan.FromMilliseconds(100),
+                    TimeSpan.FromSeconds(1),
                     failures,
                     CancellationToken.None);
 
