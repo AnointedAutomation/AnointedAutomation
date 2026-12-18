@@ -1216,6 +1216,36 @@
       "notes": "TextDocument.Parse(text) returns a document with Lines (numbered from 1) and Sections (split by blank lines). FieldExtractor.Extract(document, fields) extracts labeled fields using caller-provided IFieldConverter implementations; built-in converters are TextConverter, DecimalConverter, DateConverter. ExtractionResult contains Fields (extracted fields) and Problems (missing-required, duplicate-label, invalid-value). The parser handles \\r\\n, \\n, \\r line endings. Blank lines (empty or whitespace only) separate sections. Leading and trailing blank lines create no section."
     },
     {
+      "id": "AnointedAutomation.Workflows",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Offline immutable dependency graph of workflow steps that reports ready, running, succeeded, failed and blocked steps one event at a time. The library never runs a step.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Workflows",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Workflows",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Workflows/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Algorithms",
+          "AnointedAutomation.StateMachines"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Workflows"
+      ],
+      "keyTypes": [
+        "WorkflowStep",
+        "StepStatus",
+        "StepEvent",
+        "WorkflowGraph",
+        "WorkflowSnapshot",
+        "WorkflowProblem",
+        "WorkflowDefinitionException",
+        "WorkflowTransitionException"
+      ],
+      "notes": "WorkflowGraph.Create(steps) validates the whole definition and throws WorkflowDefinitionException with Problems for duplicate-id, unknown-prerequisite and cycle. StepIds is the stable topological order. GetReadySteps(snapshot) returns Pending steps whose prerequisites are Succeeded, in topological order. Apply(snapshot, stepId, stepEvent) returns a new snapshot: Pending plus Start (all prerequisites Succeeded) becomes Running, Running plus Succeed becomes Succeeded, and Running plus Fail becomes Failed and marks every transitive Pending dependent Blocked in the same call. An invalid transition throws WorkflowTransitionException with StepId, CurrentStatus and StepEvent. IsFinished(snapshot) is true when no step is Pending or Running. StepEvent.Block is internal use only and rejected from callers with ArgumentException."
+    },
+    {
       "id": "AnointedAutomation.Mathematics",
       "version": "2.0.2",
       "targetFramework": "net10.0",
