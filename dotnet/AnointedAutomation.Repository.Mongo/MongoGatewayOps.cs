@@ -63,7 +63,7 @@ namespace AnointedAutomation.Repository.Mongo
             ArgumentException.ThrowIfNullOrWhiteSpace(indexName);
             if (!await IndexExistsAsync(collection, indexName, cancellationToken).ConfigureAwait(false))
             {
-                LogMessage.Warning($"DropIndexIfExistsAsync: index {indexName} on {collection.CollectionNamespace.FullName} was not present");
+                LogMessage.Warning($"DropIndexIfExistsAsync: index {indexName} on {collection.CollectionNamespace} was not present");
                 return false;
             }
             try
@@ -73,7 +73,7 @@ namespace AnointedAutomation.Repository.Mongo
             }
             catch (MongoCommandException ex) when (string.Equals(ex.CodeName, "IndexNotFound", StringComparison.Ordinal))
             {
-                LogMessage.Warning($"DropIndexIfExistsAsync: index {indexName} on {collection.CollectionNamespace.FullName} was not present ({ex.CodeName})", ex);
+                LogMessage.Warning($"DropIndexIfExistsAsync: index {indexName} on {collection.CollectionNamespace} was not present ({ex.CodeName})", ex);
                 return false;
             }
         }
