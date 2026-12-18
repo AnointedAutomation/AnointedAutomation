@@ -841,6 +841,26 @@ Channel-independent notification messages, validation findings, per-channel form
 - Tests: `AnointedAutomation.Notifications.Tests`.
 - README.md: usage and reference.
 
+### 48. AnointedAutomation.Workflows v1.0.0 (`dotnet/AnointedAutomation.Workflows/`)
+
+**Purpose & Functionality:**
+- Offline immutable dependency graph of workflow steps that reports ready, running, succeeded, failed and blocked steps one event at a time; the library never runs a step.
+
+**Key Components:**
+- `WorkflowStep` - One step with its unique id and prerequisites
+- `StepStatus`, `StepEvent` - Step status and the events that advance it
+- `WorkflowGraph` - Create, StepIds, CreateSnapshot, GetReadySteps, Apply and IsFinished
+- `WorkflowSnapshot` - Immutable status map with Statuses and StatusOf
+- `WorkflowDefinitionException`, `WorkflowProblem` - Invalid definition with every problem and its step ids
+- `WorkflowTransitionException` - Refused transition with step id, current status and event
+
+**Dependencies:**
+- **Internal:** AnointedAutomation.Algorithms (stable topological sort), AnointedAutomation.StateMachines (step status transitions)
+- **External:** .NET 10.0 (net10.0) framework only
+
+**Tests:** `AnointedAutomation.Workflows.Tests` (xunit): dependency order, validation, transitions, blocking and README example.
+**README:** Usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
