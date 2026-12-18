@@ -834,6 +834,13 @@ Channel-independent notification messages, validation findings, per-channel form
 - Tests: `AnointedAutomation.Notifications.Tests`.
 - README.md: usage and reference.
 
+### 46. AnointedAutomation.Notifications v1.0.0 (`dotnet/AnointedAutomation.Notifications/`)
+Channel-independent notification messages for .NET: build a message once, validate it, format it per channel with a caller-supplied formatter, and resolve one delivery channel per recipient from preferences, exclusions and an ordered fallback list. Pure, synchronous, in-memory and dependency-free.
+
+- Key types: `NotificationMessage`, `NotificationValidator`, `INotificationFormatter`, `PlaceholderFormatter`, `FormatResult`, `RecipientPreferences`, `RouteResolver`, `RouteResolution`, `RouteOutcome`
+- Tests: `AnointedAutomation.Notifications.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

@@ -31,6 +31,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging/)
 - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging/)
 - [AnointedAutomation.GraphTheory](https://www.nuget.org/packages/AnointedAutomation.GraphTheory/) (publish after Algorithms)
+- [AnointedAutomation.Notifications](https://www.nuget.org/packages/AnointedAutomation.Notifications/) (channel-independent notification messages, validation findings, per-channel formatting and deterministic delivery-channel resolution)
 - [AnointedAutomation.DataMapper](https://www.nuget.org/packages/AnointedAutomation.DataMapper/) (publish after Algorithms)
 - [AnointedAutomation.Mathematics](https://www.nuget.org/packages/AnointedAutomation.Mathematics/)
 - [AnointedAutomation.Memory](https://www.nuget.org/packages/AnointedAutomation.Memory/)
