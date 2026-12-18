@@ -1,5 +1,17 @@
+<!-- Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️ -->
 <Project>
-  <Import Project="../Directory.Build.targets" Condition="Exists('$(MSBuildThisFileDirectory)../Directory.Build.targets')" />
+  <PropertyGroup>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <RunAnalyzersDuringBuild>true</RunAnalyzersDuringBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138"
+                      PrivateAssets="all" Condition="'$(MSBuildProjectName)' != 'CodeQuality'" />
+    <EditorConfigFiles Include="$(MSBuildThisFileDirectory)quality/Compiler.globalconfig" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)quality/CodeMetricsConfig.txt" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)quality/SonarLint.xml" />
+  </ItemGroup>
   <!-- Use the released analyzer for its own sources. PackageDownload avoids a PackageReference to self. -->
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'AnointedAutomation.Analyzers' Or '$(MSBuildProjectName)' == 'AnointedAutomation.Analyzers.CodeFixes' Or '$(MSBuildProjectName)' == 'AnointedAutomation.Analyzers.Tests'">
     <PackageDownload Include="AnointedAutomation.Analyzers" Version="[1.1.0]" />
