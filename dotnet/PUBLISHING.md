@@ -49,6 +49,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Notifications](https://www.nuget.org/packages/AnointedAutomation.Notifications/) (channel-independent messages, validation findings, per-channel formatting and delivery-channel resolution from recipient preferences)
 - [AnointedAutomation.Pipelines](https://www.nuget.org/packages/AnointedAutomation.Pipelines/) (ordered sync and async processing stages with cancellation and one result naming the responsible stage; publish after Logging)
 - [AnointedAutomation.Workflows](https://www.nuget.org/packages/AnointedAutomation.Workflows/) (offline immutable dependency graph of workflow steps that reports ready, running, succeeded, failed and blocked steps one event at a time; publish after Algorithms and StateMachines)
+- [AnointedAutomation.Units](https://www.nuget.org/packages/AnointedAutomation.Units/) (typed quantities with explicit units for length, mass, duration and temperature: conversion, dimension checks, absolute temperature versus temperature difference and derived dimensions through multiplication and division)
 
 `AnointedAutomation.Objects.Mongo` still exists on NuGet.org but no longer lives in this repository and is not
 published from it.

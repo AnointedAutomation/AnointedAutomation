@@ -861,6 +861,13 @@ Channel-independent notification messages, validation findings, per-channel form
 **Tests:** `AnointedAutomation.Workflows.Tests` (xunit): dependency order, validation, transitions, blocking and README example.
 **README:** Usage and reference.
 
+### 49. AnointedAutomation.Units v1.0.0 (`dotnet/AnointedAutomation.Units/`)
+Typed quantities with explicit units for length, mass, duration and temperature with no dependencies: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division.
+
+- Key types: `Dimension`, `Unit`, `Units`, `Quantity`, `TemperatureKind`
+- Tests: `AnointedAutomation.Units.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

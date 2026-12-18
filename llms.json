@@ -729,6 +729,30 @@
       "notes": "Install with dotnet tool install -g AnointedAutomation.Algorithms.Cli. anointed-algo list prints name<TAB>pattern per algorithm; describe <name> prints the JSON card; <name> <args...> prints {\"algorithm\",\"inputs\",\"result\"} on one line, for example anointed-algo wrap-add 11 3 12 prints result 2. Arguments are read with the invariant culture. Exit 0 success, 1 the algorithm threw, 2 a usage error, an unknown algorithm or an argument that does not fit its type."
     },
     {
+      "id": "AnointedAutomation.Units",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Typed quantities with explicit units for length, mass, duration and temperature: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division. No dependencies.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Units",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Units",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Units/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Units"
+      ],
+      "keyTypes": [
+        "Dimension",
+        "TemperatureKind",
+        "Unit",
+        "Units",
+        "Quantity"
+      ],
+      "notes": "Dimension has four sbyte exponents (LengthExponent, MassExponent, TimeExponent, TemperatureExponent); multiplication adds and division subtracts them with checked casts and throws OverflowException on overflow. Unit holds Symbol, Dimension, ScaleToSi, OffsetToSi and TemperatureKind; Units has built-in length, mass, duration and temperature units plus delta temperature units. Quantity rejects a null unit and a non-finite value. ConvertTo requires equal dimension and temperature kind; + and - require equal dimension and follow the temperature rules; * and / reject nonzero-offset units and return a derived unit named from m, kg, s, K in that order (dimensionless is 1). Dividing by a zero-valued quantity throws DivideByZeroException. Tests compare values with relative tolerance 1e-12."
+    },
+    {
       "id": "AnointedAutomation.Pipelines",
       "version": "1.0.0",
       "targetFramework": "net10.0",
