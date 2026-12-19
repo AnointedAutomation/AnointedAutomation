@@ -104,9 +104,16 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
-        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
+        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string category, (string Key, object? Value)[] callProperties)
         {
-            return new LogMessage(0, messageType, message, exception, category, callProperties, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(new FactoryMessageRequest
+            {
+                MessageType = messageType,
+                Message = message,
+                Exception = exception,
+                Category = category,
+                CallProperties = callProperties
+            });
         }
 
         /// <summary>
@@ -138,19 +145,6 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Packs the inline call-site properties of a factory, skipping unused (null-key) slots.
-        /// </summary>
-        internal static (string Key, object? Value)[] Pack((string Key, object? Value) p1, (string Key, object? Value) p2, (string Key, object? Value) p3, (string Key, object? Value) p4)
-        {
-            List<(string Key, object? Value)> list = new List<(string Key, object? Value)>(4);
-            if (!string.IsNullOrEmpty(p1.Key)) list.Add(p1);
-            if (!string.IsNullOrEmpty(p2.Key)) list.Add(p2);
-            if (!string.IsNullOrEmpty(p3.Key)) list.Add(p3);
-            if (!string.IsNullOrEmpty(p4.Key)) list.Add(p4);
-            return list.ToArray();
-        }
-
-        /// <summary>
         /// Invariant text of a property value. Its ToString is caller code: if it throws, the failure is
         /// logged at Warning with the full exception and the value's type name is used, so logging never throws. Returns null when the value's ToString returns null.
         /// </summary>
@@ -160,13 +154,33 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
-                string? typeName = value.GetType().FullName;
-                // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while
-                // another pipeline failure is being logged, so it cannot recurse without end.
-                LoggingFaults.LogFailure($"ToString of a {typeName} log property threw; the type name was logged instead", ex);
-                return "<" + typeName + " ToString threw " + ex.GetType().Name + ">";
+                return LogToStringFailure(value, ex);
+            }
+            catch (FormatException ex)
+            {
+                return LogToStringFailure(value, ex);
+            }
+            catch (ArgumentException ex)
+            {
+                return LogToStringFailure(value, ex);
+            }
+            catch (NotImplementedException ex)
+            {
+                return LogToStringFailure(value, ex);
+            }
+            catch (NotSupportedException ex)
+            {
+                return LogToStringFailure(value, ex);
+            }
+            catch (OverflowException ex)
+            {
+                return LogToStringFailure(value, ex);
+            }
+            catch (InvalidCastException ex)
+            {
+                return LogToStringFailure(value, ex);
             }
         }
 
@@ -202,6 +216,15 @@ namespace AnointedAutomation.Optimization.Logging
                     merged[key] = value;
                 }
             }
+        }
+
+        private static string LogToStringFailure(object value, Exception ex)
+        {
+            string? typeName = value.GetType().FullName;
+            // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while
+            // another pipeline failure is being logged, so it cannot recurse without end.
+            LoggingFaults.LogFailure($"ToString of a {typeName} log property threw; the type name was logged instead", ex);
+            return "<" + typeName + " ToString threw " + ex.GetType().Name + ">";
         }
 
         private static bool TryWriteInteger(Utf8JsonWriter writer, object value)
