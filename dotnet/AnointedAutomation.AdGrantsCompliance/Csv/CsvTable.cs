@@ -70,45 +70,11 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 if (index < line.Length && line[index] == '"')
                 {
-                    index++;
-                    System.Text.StringBuilder builder = new System.Text.StringBuilder();
-                    while (true)
-                    {
-                        if (index >= line.Length)
-                        {
-                            throw new AdGrantsFormatException("A quoted field is not closed.", export, lineNumber);
-                        }
-                        char current = line[index];
-                        if (current == '"')
-                        {
-                            if (index + 1 < line.Length && line[index + 1] == '"')
-                            {
-                                builder.Append('"');
-                                index += 2;
-                                continue;
-                            }
-                            index++;
-                            break;
-                        }
-                        builder.Append(current);
-                        index++;
-                    }
-                    if (index < line.Length && line[index] != ',')
-                    {
-                        throw new AdGrantsFormatException("Text follows a closing quote.", export, lineNumber);
-                    }
-                    fields.Add(builder.ToString());
+                    index = ReadQuotedField(line, export, lineNumber, index, fields);
                 }
-                else
+                else if (!ReadUnquotedField(line, fields, ref index))
                 {
-                    int comma = line.IndexOf(',', index);
-                    if (comma < 0)
-                    {
-                        fields.Add(line.Substring(index));
-                        return fields;
-                    }
-                    fields.Add(line.Substring(index, comma - index));
-                    index = comma;
+                    return fields;
                 }
 
                 if (index >= line.Length)
@@ -122,6 +88,52 @@ namespace AnointedAutomation.AdGrantsCompliance
                     return fields;
                 }
             }
+        }
+
+        private static int ReadQuotedField(string line, string export, int lineNumber, int index, List<string> fields)
+        {
+            index++;
+            System.Text.StringBuilder builder = new System.Text.StringBuilder();
+            while (true)
+            {
+                if (index >= line.Length)
+                {
+                    throw new AdGrantsFormatException("A quoted field is not closed.", export, lineNumber);
+                }
+                char current = line[index];
+                if (current == '"')
+                {
+                    if (index + 1 < line.Length && line[index + 1] == '"')
+                    {
+                        builder.Append('"');
+                        index += 2;
+                        continue;
+                    }
+                    index++;
+                    break;
+                }
+                builder.Append(current);
+                index++;
+            }
+            if (index < line.Length && line[index] != ',')
+            {
+                throw new AdGrantsFormatException("Text follows a closing quote.", export, lineNumber);
+            }
+            fields.Add(builder.ToString());
+            return index;
+        }
+
+        private static bool ReadUnquotedField(string line, List<string> fields, ref int index)
+        {
+            int comma = line.IndexOf(',', index);
+            if (comma < 0)
+            {
+                fields.Add(line.Substring(index));
+                return false;
+            }
+            fields.Add(line.Substring(index, comma - index));
+            index = comma;
+            return true;
         }
     }
 

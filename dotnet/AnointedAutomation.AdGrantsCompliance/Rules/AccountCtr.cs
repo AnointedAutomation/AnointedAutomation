@@ -116,26 +116,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 for (int j = 0; j < campaign.AdGroups.Count; j++)
                 {
                     AdGroupData adGroup = campaign.AdGroups[j];
-                    for (int k = 0; k < adGroup.Keywords.Count; k++)
-                    {
-                        KeywordData keyword = adGroup.Keywords[k];
-                        decimal? ctr = keyword.ClickThroughRate;
-                        if (!keyword.isEnabled || keyword.IsNegativeMatchType || keyword.impressions == null || keyword.impressions == 0 || ctr == null)
-                        {
-                            continue;
-                        }
-                        if (ctr.Value >= CtrMonthlyBelowFiveRule.MinimumCtr)
-                        {
-                            continue;
-                        }
-
-                        keywords.Add(new LowCtrKeyword(
-                            keyword.Text,
-                            campaign.Name,
-                            adGroup.Name,
-                            keyword.impressions.Value,
-                            ctr.Value));
-                    }
+                    AddLowCtrKeyword(keywords, campaign, adGroup);
                 }
             }
 
@@ -203,6 +184,30 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
         internal static string Percent(decimal ctr)
         {
             return (ctr * 100m).ToString("0.00", CultureInfo.InvariantCulture);
+        }
+
+        private static void AddLowCtrKeyword(List<LowCtrKeyword> keywords, CampaignData campaign, AdGroupData adGroup)
+        {
+            for (int k = 0; k < adGroup.Keywords.Count; k++)
+            {
+                KeywordData keyword = adGroup.Keywords[k];
+                decimal? ctr = keyword.ClickThroughRate;
+                if (!keyword.isEnabled || keyword.IsNegativeMatchType || keyword.impressions == null || keyword.impressions == 0 || ctr == null)
+                {
+                    continue;
+                }
+                if (ctr.Value >= CtrMonthlyBelowFiveRule.MinimumCtr)
+                {
+                    continue;
+                }
+
+                keywords.Add(new LowCtrKeyword(
+                    keyword.Text,
+                    campaign.Name,
+                    adGroup.Name,
+                    keyword.impressions.Value,
+                    ctr.Value));
+            }
         }
 
         private static int CompareLowCtrKeywords(LowCtrKeyword left, LowCtrKeyword right)
