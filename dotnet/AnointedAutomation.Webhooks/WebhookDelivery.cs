@@ -46,11 +46,14 @@ namespace AnointedAutomation.Webhooks
             Headers = headers;
         }
 
-        /// <summary>Gets the provider or channel the delivery came from.</summary>
-        public string Source { get; }
-
         /// <summary>Gets the provider's id for this delivery, unique within <see cref="Source"/>.</summary>
         public string DeliveryId { get; }
+
+        /// <summary>Gets the headers that arrived with the payload.</summary>
+        public IReadOnlyDictionary<string, string> Headers { get; }
+
+        /// <summary>Gets the raw payload bytes the provider sent.</summary>
+        public ReadOnlyMemory<byte> Payload { get; }
 
         /// <summary>Gets when this process received the delivery.</summary>
         public DateTimeOffset ReceivedAt { get; }
@@ -58,10 +61,7 @@ namespace AnointedAutomation.Webhooks
         /// <summary>Gets when the provider sent the delivery, or null when it did not say.</summary>
         public DateTimeOffset? SentAt { get; }
 
-        /// <summary>Gets the raw payload bytes the provider sent.</summary>
-        public ReadOnlyMemory<byte> Payload { get; }
-
-        /// <summary>Gets the headers that arrived with the payload.</summary>
-        public IReadOnlyDictionary<string, string> Headers { get; }
+        /// <summary>Gets the provider or channel the delivery came from.</summary>
+        public string Source { get; }
     }
 }

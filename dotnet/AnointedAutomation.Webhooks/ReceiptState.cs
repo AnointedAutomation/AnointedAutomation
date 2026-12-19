@@ -39,13 +39,13 @@ namespace AnointedAutomation.Webhooks
             FirstSeenAt = firstSeenAt;
         }
 
-        /// <summary>Gets the source of the recorded delivery.</summary>
-        public string Source { get; }
-
         /// <summary>Gets the delivery id of the recorded delivery.</summary>
         public string DeliveryId { get; }
 
         /// <summary>Gets when the caller first recorded the delivery.</summary>
         public DateTimeOffset FirstSeenAt { get; }
+
+        /// <summary>Gets the source of the recorded delivery.</summary>
+        public string Source { get; }
     }
 }

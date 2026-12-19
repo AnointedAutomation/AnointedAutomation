@@ -49,11 +49,11 @@ namespace AnointedAutomation.Webhooks
             MaxDelay = maxDelay;
         }
 
-        /// <summary>Gets how many tries are allowed in total, including the first one.</summary>
-        public int MaxAttempts { get; }
-
         /// <summary>Gets the wait after the first failed try.</summary>
         public TimeSpan BaseDelay { get; }
+
+        /// <summary>Gets how many tries are allowed in total, including the first one.</summary>
+        public int MaxAttempts { get; }
 
         /// <summary>Gets the ceiling for every wait.</summary>
         public TimeSpan MaxDelay { get; }
