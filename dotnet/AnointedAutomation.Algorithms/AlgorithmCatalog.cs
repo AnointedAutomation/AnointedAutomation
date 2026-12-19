@@ -77,9 +77,11 @@ namespace AnointedAutomation.Algorithms
             Dictionary<string, AlgorithmInfo> byName = new Dictionary<string, AlgorithmInfo>(StringComparer.Ordinal);
             foreach (Type type in types)
             {
+#pragma warning disable S3011 // The catalog must see non-public and instance methods so malformed algorithms are rejected instead of skipped.
                 MethodInfo[] methods = type.GetMethods(
                     BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance
                     | BindingFlags.DeclaredOnly);
+#pragma warning restore S3011
                 for (int i = 0; i < methods.Length; i++)
                 {
                     MethodInfo method = methods[i];
@@ -89,38 +91,9 @@ namespace AnointedAutomation.Algorithms
                         continue;
                     }
 
-                    if (!method.IsPublic || !method.IsStatic)
-                    {
-                        throw new InvalidOperationException(
-                            "The algorithm '" + attribute.Name + "' is on " + type.FullName + "." + method.Name
-                            + ", which must be a public static method so a caller can run it.");
-                    }
-
-                    if (!IsSupported(method.ReturnType))
-                    {
-                        throw new InvalidOperationException(
-                            "The algorithm '" + attribute.Name + "' returns " + method.ReturnType.Name
-                            + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
-                    }
+                    Validate(type, method, attribute, byName);
 
                     ParameterInfo[] parameters = method.GetParameters();
-                    for (int p = 0; p < parameters.Length; p++)
-                    {
-                        if (!IsSupported(parameters[p].ParameterType))
-                        {
-                            throw new InvalidOperationException(
-                                "The algorithm '" + attribute.Name + "' takes a parameter of type "
-                                + parameters[p].ParameterType.Name
-                                + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
-                        }
-                    }
-
-                    if (byName.ContainsKey(attribute.Name))
-                    {
-                        throw new InvalidOperationException(
-                            "Two algorithms share the name '" + attribute.Name + "', so a caller cannot say which one it wants.");
-                    }
-
                     AlgorithmInfo info = new AlgorithmInfo(attribute, method, Array.AsReadOnly(parameters));
                     found.Add(info);
                     byName.Add(attribute.Name, info);
@@ -184,6 +157,50 @@ namespace AnointedAutomation.Algorithms
         private static IReadOnlyList<AlgorithmInfo> LoadAll()
         {
             return Build(typeof(AlgorithmCatalog).Assembly.GetTypes());
+        }
+
+        /// <summary>
+        /// Validates one attributed method and refuses it when it cannot be published or run. The duplicate-name check
+        /// happens here so the caller only has to collect the valid algorithms.
+        /// </summary>
+        /// <param name="type">The type that declares the method.</param>
+        /// <param name="method">The attributed method.</param>
+        /// <param name="attribute">The method's <see cref="AlgorithmAttribute"/>.</param>
+        /// <param name="byName">The names collected so far, used to reject duplicates.</param>
+        /// <exception cref="InvalidOperationException">The method is not public static, its signature cannot cross a command line, or its name is duplicated.</exception>
+        private static void Validate(Type type, MethodInfo method, AlgorithmAttribute attribute, Dictionary<string, AlgorithmInfo> byName)
+        {
+            if (!method.IsPublic || !method.IsStatic)
+            {
+                throw new InvalidOperationException(
+                    "The algorithm '" + attribute.Name + "' is on " + type.FullName + "." + method.Name
+                    + ", which must be a public static method so a caller can run it.");
+            }
+
+            if (!IsSupported(method.ReturnType))
+            {
+                throw new InvalidOperationException(
+                    "The algorithm '" + attribute.Name + "' returns " + method.ReturnType.Name
+                    + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
+            }
+
+            ParameterInfo[] parameters = method.GetParameters();
+            for (int p = 0; p < parameters.Length; p++)
+            {
+                if (!IsSupported(parameters[p].ParameterType))
+                {
+                    throw new InvalidOperationException(
+                        "The algorithm '" + attribute.Name + "' takes a parameter of type "
+                        + parameters[p].ParameterType.Name
+                        + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
+                }
+            }
+
+            if (byName.ContainsKey(attribute.Name))
+            {
+                throw new InvalidOperationException(
+                    "Two algorithms share the name '" + attribute.Name + "', so a caller cannot say which one it wants.");
+            }
         }
     }
 }
