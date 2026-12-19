@@ -564,11 +564,11 @@ namespace AnointedAutomation.Reconciliation
         /// </summary>
         private readonly struct BucketKey : IEquatable<BucketKey>
         {
-            /// <summary>The key field values in options order.</summary>
-            private readonly string[] values;
-
             /// <summary>The ISO 4217 currency code of the bucket.</summary>
             private readonly string currency;
+
+            /// <summary>The key field values in options order.</summary>
+            private readonly string[] values;
 
             /// <summary>
             /// Creates a bucket key.
@@ -678,24 +678,24 @@ namespace AnointedAutomation.Reconciliation
         /// </summary>
         private sealed class ResultBuilder
         {
+            /// <summary>The ambiguous sets: components with more than one possible pair.</summary>
+            internal readonly List<AmbiguousSet> ambiguous = new List<AmbiguousSet>();
+
+            /// <summary>The conflicts: one per bucket whose leftovers could pair with none.</summary>
+            internal readonly List<ReconConflict> conflicts = new List<ReconConflict>();
+
             /// <summary>The matched pairs.</summary>
             internal readonly List<MatchedPair> matched = new List<MatchedPair>();
+
+            /// <summary>The running totals per currency.</summary>
+            internal readonly Dictionary<string, CurrencyAccumulator> totals =
+                new Dictionary<string, CurrencyAccumulator>(StringComparer.Ordinal);
 
             /// <summary>The left ids that reached no right record.</summary>
             internal readonly List<string> unmatchedLeft = new List<string>();
 
             /// <summary>The right ids that reached no left record.</summary>
             internal readonly List<string> unmatchedRight = new List<string>();
-
-            /// <summary>The conflicts: one per bucket whose leftovers could pair with none.</summary>
-            internal readonly List<ReconConflict> conflicts = new List<ReconConflict>();
-
-            /// <summary>The ambiguous sets: components with more than one possible pair.</summary>
-            internal readonly List<AmbiguousSet> ambiguous = new List<AmbiguousSet>();
-
-            /// <summary>The running totals per currency.</summary>
-            internal readonly Dictionary<string, CurrencyAccumulator> totals =
-                new Dictionary<string, CurrencyAccumulator>(StringComparer.Ordinal);
 
             /// <summary>
             /// Gets the accumulator of a currency, creating it the first time the currency is seen.
