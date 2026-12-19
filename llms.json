@@ -668,7 +668,7 @@
     },
     {
       "id": "AnointedAutomation.Algorithms",
-      "version": "1.1.5",
+      "version": "1.1.6",
       "targetFramework": "net10.0",
       "description": "Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection, circle arithmetic for anything that wraps around, and scalar math ported from the Stride game engine (lerp, smooth step, exp decay, clamp, snap, power of two, alignment, angle units, sRGB). Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Algorithms",
@@ -687,7 +687,8 @@
         "AnointedAutomation.Algorithms.Binary",
         "AnointedAutomation.Algorithms.Angles",
         "AnointedAutomation.Algorithms.Color",
-        "AnointedAutomation.Algorithms.Graphs"
+        "AnointedAutomation.Algorithms.Graphs",
+        "AnointedAutomation.Algorithms.Timing"
       ],
       "keyTypes": [
         "QrEncoder",
@@ -702,9 +703,10 @@
         "AlgorithmCatalog",
         "AlgorithmInfo",
         "AlgorithmAttribute",
-        "TopologicalSort"
+        "TopologicalSort",
+        "Backoff"
       ],
-      "notes": "QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). InterpolationMath.Lerp(from, to, amount), InverseLerp(min, max, value), SmoothStep(amount), SmootherStep(amount) and ExpDecay(from, to, rate, step) take and return double. RangeMath.Clamp(value, min, max), Snap(value, step) and IsInRange(value, min, max) keep a number inside limits or on a grid. BinaryMath.NextPowerOfTwo(value), PreviousPowerOfTwo(value), AlignUp(value, alignment), AlignDown(value, alignment) and IsAligned(value, alignment) round ints to powers of two and alignments. AngleConversion carries the eleven degree, radian, gradian and revolution conversions. SrgbColor.SRgbToLinear(value) and LinearToSRgb(value) convert one color channel. An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws ArgumentException or ArgumentOutOfRangeException. The scalar math is ported from Stride through the Anointed fork, MIT. AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name."
+      "notes": "QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). InterpolationMath.Lerp(from, to, amount), InverseLerp(min, max, value), SmoothStep(amount), SmootherStep(amount) and ExpDecay(from, to, rate, step) take and return double. RangeMath.Clamp(value, min, max), Snap(value, step) and IsInRange(value, min, max) keep a number inside limits or on a grid. BinaryMath.NextPowerOfTwo(value), PreviousPowerOfTwo(value), AlignUp(value, alignment), AlignDown(value, alignment) and IsAligned(value, alignment) round ints to powers of two and alignments. AngleConversion carries the eleven degree, radian, gradian and revolution conversions. SrgbColor.SRgbToLinear(value) and LinearToSRgb(value) convert one color channel. An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws ArgumentException or ArgumentOutOfRangeException. The scalar math is ported from Stride through the Anointed fork, MIT. Backoff.CappedExponentialTicks(baseTicks, maxTicks, attempt) doubles the delay for each attempt and returns maxTicks as soon as another doubling would pass maxTicks, so a huge attempt number never overflows; its catalog name is capped-exponential-backoff. AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name."
     },
     {
       "id": "AnointedAutomation.Algorithms.Cli",
@@ -2026,6 +2028,41 @@
         "DefinitionProblem"
       ],
       "notes": "StateMachineBuilder<TState, TTrigger> collects states (AddState(state, isTerminal)) and transitions (AddTransition(transitionId, source, trigger, target) with an optional guard); Build() collects every definition problem in one pass (no-states, duplicate-state, duplicate-transition-id, unknown-source, unknown-target, ambiguous-transition, terminal-source) and throws StateMachineDefinitionException with Problems. Fire(current, trigger) returns a TransitionResult with PreviousState, ResultingState, Trigger, Outcome, TransitionId (null when no transition matched) and GuardException; outcomes are Accepted, Unhandled, GuardRejected, GuardFailed and TerminalState. A throwing guard is caught, logged at Warning through AnointedAutomation.Logging and returned as GuardFailed with the exception attached; the state is unchanged."
+    },
+    {
+      "id": "AnointedAutomation.Webhooks",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Provider-independent webhook delivery decisions for .NET with no I/O: envelope validation with the caller's payload validator on the original bytes, new/duplicate/expired classification against caller-supplied receipt state, and bounded retry or give-up decisions. The package holds no state and reads no clock: the caller owns the wiring, the storage and the deduplication.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Webhooks",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Webhooks",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Webhooks/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Algorithms",
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Webhooks"
+      ],
+      "keyTypes": [
+        "WebhookDelivery",
+        "IPayloadValidator",
+        "WebhookIntake",
+        "IntakeResult",
+        "IntakeOutcome",
+        "ReceiptState",
+        "DuplicateClassifier",
+        "DeliveryFreshness",
+        "RetryPolicy",
+        "RetryPlanner",
+        "RetryDecision",
+        "RetryAction",
+        "FailureKind"
+      ],
+      "notes": "The identity of a delivery is the ordinal pair (source, delivery id). WebhookIntake.Validate(delivery, validator) checks the required fields first (a non-blank source and delivery id, a non-empty payload) and only then calls IPayloadValidator.IsAuthentic with the original ReadOnlyMemory byte; it answers Rejected with the finding codes blank-source, blank-delivery-id, empty-payload, not-authentic or validator-error, never throws on delivery data, and a validator that throws is logged at Warning with the source and delivery id only, never the payload or the headers. DuplicateClassifier.Classify(delivery, prior, maxAge) returns Expired when the sent-at timestamp is known and received-at minus sent-at is over maxAge, else Duplicate for a ReceiptState on the same identity, else New, and throws ArgumentException when the prior receipt names another source or id. RetryPlanner.Plan(policy, failedAttempt, kind) gives up with reason permanent or exhausted, or returns RetryAfter with delay min(maxDelay, baseDelay times two to the failedAttempt minus one) ticks (the capped-exponential-backoff algorithm in AnointedAutomation.Algorithms) and reason transient. Callers must atomically claim (source, delivery id) in their own store, for example with a unique index insert, before processing an accepted delivery. Invalid input throws ArgumentNullException, ArgumentException or ArgumentOutOfRangeException."
     }
   ],
   "support": {

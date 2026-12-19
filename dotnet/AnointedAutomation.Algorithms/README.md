@@ -62,6 +62,15 @@ The scalar algorithms come from the Stride game engine, in five pattern-named ar
 - Color: `srgb-to-linear`, `linear-to-srgb`.
 - Hashing: `stable-bucket` puts a salt and key in the same bucket every run for percentage rollouts, A/B splits and sharding.
 
+The catalog also carries timing, for anything that waits and retries:
+
+```csharp
+using AnointedAutomation.Algorithms.Timing;
+
+// 10, 20, 40, 80, then the ceiling of 100 ticks.
+long ticks = Backoff.CappedExponentialTicks(10, 100, 4); // 80
+```
+
 ```csharp
 using AnointedAutomation.Algorithms.Interpolation;
 using AnointedAutomation.Algorithms.Ranges;
@@ -107,7 +116,7 @@ Run `dotnet run calc.cs`. The first run builds; cached runs take about 0.3 s.
 
 ## API overview
 
-Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs` and `AnointedAutomation.Algorithms`.
+Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Timing` and `AnointedAutomation.Algorithms`.
 
 | Type | Kind | Purpose |
 |---|---|---|
@@ -120,6 +129,7 @@ Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorith
 | `BinaryMath` | static class | `NextPowerOfTwo`, `PreviousPowerOfTwo`, `AlignUp`, `AlignDown` and `IsAligned` round whole numbers to powers of two and to alignments. |
 | `AngleConversion` | static class | The eleven conversions between degrees, radians, gradians and revolutions. |
 | `SrgbColor` | static class | `SRgbToLinear(value)` and `LinearToSRgb(value)` convert one color channel between the screen and linear light. |
+| `Backoff` | static class | `CappedExponentialTicks(baseTicks, maxTicks, attempt)` doubles the wait per failed try and stops at the ceiling. |
 | `TopologicalSort` | static class | `TryStableOrder(nodeCount, edgeFrom, edgeTo, out order, out cycle)` orders nodes with prerequisites first and returns a cycle when ordering fails. |
 | `AlgorithmCatalog` | static class | `All` lists every algorithm, and `TryFind(name, out info)` finds one by its kebab-case name. |
 | `AlgorithmInfo` | sealed class | One catalog entry: name, pattern, inputs, output, example, `Method` and `Parameters`. |
@@ -153,6 +163,11 @@ Versions 1 to 10 are supported (up to 57 x 57 modules). The maximum payload, in 
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging): renders a `QrMatrix` to SVG or PNG.
 
 ## Release notes
+
+### 1.1.6: capped exponential backoff
+
+- `AnointedAutomation.Algorithms.Timing.Backoff.CappedExponentialTicks(baseTicks, maxTicks, attempt)` returns the wait before the next try: the base doubled once per try and capped at the ceiling, overflow-safe for any attempt, with no jitter (a caller adds it).
+- Listed in the catalog as `capped-exponential-backoff`.
 
 ### 1.1.5: stable bucket
 
