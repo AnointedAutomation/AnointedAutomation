@@ -11,21 +11,6 @@ namespace AnointedAutomation.Notifications
     public sealed class FormatResult
     {
         /// <summary>
-        /// Whether formatting succeeded with no missing values.
-        /// </summary>
-        public bool Succeeded { get; }
-
-        /// <summary>
-        /// The formatted text when <see cref="Succeeded"/> is true; null when it failed.
-        /// </summary>
-        public string? Text { get; }
-
-        /// <summary>
-        /// The placeholder names missing from the message values, empty when <see cref="Succeeded"/> is true.
-        /// </summary>
-        public IReadOnlyList<string> MissingValues { get; }
-
-        /// <summary>
         /// Creates a result.
         /// </summary>
         /// <param name="succeeded">Whether formatting succeeded with no missing values.</param>
@@ -38,5 +23,20 @@ namespace AnointedAutomation.Notifications
             Text = text;
             MissingValues = missingValues ?? throw new ArgumentNullException(nameof(missingValues));
         }
+
+        /// <summary>
+        /// The placeholder names missing from the message values, empty when <see cref="Succeeded"/> is true.
+        /// </summary>
+        public IReadOnlyList<string> MissingValues { get; }
+
+        /// <summary>
+        /// Whether formatting succeeded with no missing values.
+        /// </summary>
+        public bool Succeeded { get; }
+
+        /// <summary>
+        /// The formatted text when <see cref="Succeeded"/> is true; null when it failed.
+        /// </summary>
+        public string? Text { get; }
     }
 }

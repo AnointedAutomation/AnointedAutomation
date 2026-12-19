@@ -12,31 +12,6 @@ namespace AnointedAutomation.Notifications
     public sealed class NotificationMessage
     {
         /// <summary>
-        /// The caller-assigned message id.
-        /// </summary>
-        public string MessageId { get; }
-
-        /// <summary>
-        /// The recipient the message is addressed to.
-        /// </summary>
-        public string RecipientId { get; }
-
-        /// <summary>
-        /// The template id used to format the message per channel.
-        /// </summary>
-        public string TemplateId { get; }
-
-        /// <summary>
-        /// Caller-supplied template values, keyed by placeholder name.
-        /// </summary>
-        public IReadOnlyDictionary<string, string> Values { get; }
-
-        /// <summary>
-        /// Caller-supplied metadata, keyed by name.
-        /// </summary>
-        public IReadOnlyDictionary<string, string> Metadata { get; }
-
-        /// <summary>
         /// Creates a message. Null dictionaries throw; blank strings are allowed so validation can report them.
         /// </summary>
         /// <param name="messageId">The caller-assigned message id.</param>
@@ -63,5 +38,30 @@ namespace AnointedAutomation.Notifications
             Values = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(values, StringComparer.Ordinal));
             Metadata = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(metadata, StringComparer.Ordinal));
         }
+
+        /// <summary>
+        /// The caller-assigned message id.
+        /// </summary>
+        public string MessageId { get; }
+
+        /// <summary>
+        /// Caller-supplied metadata, keyed by name.
+        /// </summary>
+        public IReadOnlyDictionary<string, string> Metadata { get; }
+
+        /// <summary>
+        /// The recipient the message is addressed to.
+        /// </summary>
+        public string RecipientId { get; }
+
+        /// <summary>
+        /// The template id used to format the message per channel.
+        /// </summary>
+        public string TemplateId { get; }
+
+        /// <summary>
+        /// Caller-supplied template values, keyed by placeholder name.
+        /// </summary>
+        public IReadOnlyDictionary<string, string> Values { get; }
     }
 }
