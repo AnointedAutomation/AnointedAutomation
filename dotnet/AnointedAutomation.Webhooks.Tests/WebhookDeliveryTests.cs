@@ -13,6 +13,27 @@ namespace AnointedAutomation.Webhooks.Tests
     public class WebhookDeliveryTests
     {
         /// <summary>
+        /// Proves that an empty payload is accepted by the constructor, because it is data intake reports as a
+        /// problem rather than a misuse of the envelope type.
+        /// </summary>
+        [Fact]
+        public void Ctor_EmptyPayload_IsKeptAsData()
+        {
+            DateTimeOffset receivedAt = new DateTimeOffset(2026, 12, 16, 9, 30, 0, TimeSpan.Zero);
+
+            WebhookDelivery delivery = new WebhookDelivery(
+                "acme",
+                "evt_empty",
+                receivedAt,
+                receivedAt,
+                Array.Empty<byte>(),
+                Headers());
+
+            Assert.True(delivery.Payload.IsEmpty);
+            Assert.Equal(IntakeOutcome.Rejected, WebhookIntake.Validate(delivery, new AlwaysTrueValidator()).Outcome);
+        }
+
+        /// <summary>
         /// Proves that a null source, id or header set is a programming error that throws at the constructor, so a
         /// delivery always has an identity to be classified by.
         /// </summary>
@@ -55,27 +76,6 @@ namespace AnointedAutomation.Webhooks.Tests
             Assert.Null(delivery.SentAt);
             Assert.Equal(new byte[] { 1, 2, 3 }, delivery.Payload.ToArray());
             Assert.Equal("acme", delivery.Headers["x-provider"]);
-        }
-
-        /// <summary>
-        /// Proves that an empty payload is accepted by the constructor, because it is data intake reports as a
-        /// problem rather than a misuse of the envelope type.
-        /// </summary>
-        [Fact]
-        public void Ctor_EmptyPayload_IsKeptAsData()
-        {
-            DateTimeOffset receivedAt = new DateTimeOffset(2026, 12, 16, 9, 30, 0, TimeSpan.Zero);
-
-            WebhookDelivery delivery = new WebhookDelivery(
-                "acme",
-                "evt_empty",
-                receivedAt,
-                receivedAt,
-                Array.Empty<byte>(),
-                Headers());
-
-            Assert.True(delivery.Payload.IsEmpty);
-            Assert.Equal(IntakeOutcome.Rejected, WebhookIntake.Validate(delivery, new AlwaysTrueValidator()).Outcome);
         }
 
         /// <summary>

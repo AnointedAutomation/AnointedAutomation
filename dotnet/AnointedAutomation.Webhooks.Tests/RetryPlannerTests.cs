@@ -12,48 +12,6 @@ namespace AnointedAutomation.Webhooks.Tests
     public class RetryPlannerTests
     {
         /// <summary>
-        /// Proves that a transient failure is answered with a delay that grows from the base and never passes the
-        /// ceiling, so a caller can schedule the next try without computing anything itself.
-        /// </summary>
-        [Fact]
-        public void Plan_Transient_ReturnsBoundedDelay()
-        {
-            RetryPolicy policy = new RetryPolicy(5, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1));
-
-            RetryDecision first = RetryPlanner.Plan(policy, 1, FailureKind.Transient);
-            RetryDecision third = RetryPlanner.Plan(policy, 3, FailureKind.Transient);
-            RetryDecision last = RetryPlanner.Plan(policy, 4, FailureKind.Transient);
-
-            Assert.Equal(RetryAction.RetryAfter, first.Action);
-            Assert.Equal(TimeSpan.FromMilliseconds(100), first.Delay);
-            Assert.Equal("transient", first.Reason);
-
-            Assert.Equal(RetryAction.RetryAfter, third.Action);
-            Assert.Equal(TimeSpan.FromMilliseconds(400), third.Delay);
-
-            Assert.Equal(RetryAction.RetryAfter, last.Action);
-            Assert.NotNull(last.Delay);
-            Assert.True(last.Delay.Value >= policy.BaseDelay, "the delay must not fall below the base.");
-            Assert.True(last.Delay.Value <= policy.MaxDelay, "the delay must not pass the ceiling.");
-        }
-
-        /// <summary>
-        /// Proves that a permanent failure gives up at once with no delay, because a failure that will not clear by
-        /// itself is only made worse by waiting.
-        /// </summary>
-        [Fact]
-        public void Plan_Permanent_GiveUp()
-        {
-            RetryPolicy policy = new RetryPolicy(5, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1));
-
-            RetryDecision decision = RetryPlanner.Plan(policy, 1, FailureKind.Permanent);
-
-            Assert.Equal(RetryAction.GiveUp, decision.Action);
-            Assert.Null(decision.Delay);
-            Assert.Equal("permanent", decision.Reason);
-        }
-
-        /// <summary>
         /// Proves that a transient failure gives up once the failed try has reached the policy's attempt limit, so
         /// the schedule is bounded and never retries past maxAttempts.
         /// </summary>
@@ -85,6 +43,48 @@ namespace AnointedAutomation.Webhooks.Tests
             Assert.Throws<ArgumentNullException>(() => RetryPlanner.Plan(null!, 1, FailureKind.Transient));
             Assert.Throws<ArgumentOutOfRangeException>(() => RetryPlanner.Plan(policy, 0, FailureKind.Transient));
             Assert.Throws<ArgumentOutOfRangeException>(() => RetryPlanner.Plan(policy, 1, (FailureKind)7));
+        }
+
+        /// <summary>
+        /// Proves that a permanent failure gives up at once with no delay, because a failure that will not clear by
+        /// itself is only made worse by waiting.
+        /// </summary>
+        [Fact]
+        public void Plan_Permanent_GiveUp()
+        {
+            RetryPolicy policy = new RetryPolicy(5, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1));
+
+            RetryDecision decision = RetryPlanner.Plan(policy, 1, FailureKind.Permanent);
+
+            Assert.Equal(RetryAction.GiveUp, decision.Action);
+            Assert.Null(decision.Delay);
+            Assert.Equal("permanent", decision.Reason);
+        }
+
+        /// <summary>
+        /// Proves that a transient failure is answered with a delay that grows from the base and never passes the
+        /// ceiling, so a caller can schedule the next try without computing anything itself.
+        /// </summary>
+        [Fact]
+        public void Plan_Transient_ReturnsBoundedDelay()
+        {
+            RetryPolicy policy = new RetryPolicy(5, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1));
+
+            RetryDecision first = RetryPlanner.Plan(policy, 1, FailureKind.Transient);
+            RetryDecision third = RetryPlanner.Plan(policy, 3, FailureKind.Transient);
+            RetryDecision last = RetryPlanner.Plan(policy, 4, FailureKind.Transient);
+
+            Assert.Equal(RetryAction.RetryAfter, first.Action);
+            Assert.Equal(TimeSpan.FromMilliseconds(100), first.Delay);
+            Assert.Equal("transient", first.Reason);
+
+            Assert.Equal(RetryAction.RetryAfter, third.Action);
+            Assert.Equal(TimeSpan.FromMilliseconds(400), third.Delay);
+
+            Assert.Equal(RetryAction.RetryAfter, last.Action);
+            Assert.NotNull(last.Delay);
+            Assert.True(last.Delay.Value >= policy.BaseDelay, "the delay must not fall below the base.");
+            Assert.True(last.Delay.Value <= policy.MaxDelay, "the delay must not pass the ceiling.");
         }
     }
 }

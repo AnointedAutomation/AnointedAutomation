@@ -31,6 +31,17 @@ namespace AnointedAutomation.Webhooks.Tests
         }
 
         /// <summary>
+        /// Proves that a ceiling equal to the base is allowed, because a fixed delay is a schedule a caller may want.
+        /// </summary>
+        [Fact]
+        public void Ctor_MaxDelayEqualToBase_IsAllowed()
+        {
+            RetryPolicy policy = new RetryPolicy(2, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+
+            Assert.Equal(TimeSpan.FromSeconds(5), policy.MaxDelay);
+        }
+
+        /// <summary>
         /// Proves that a valid policy keeps exactly what it was given, so the planner computes against the caller's
         /// numbers and not against a corrected copy of them.
         /// </summary>
@@ -42,17 +53,6 @@ namespace AnointedAutomation.Webhooks.Tests
             Assert.Equal(4, policy.MaxAttempts);
             Assert.Equal(TimeSpan.FromMilliseconds(250), policy.BaseDelay);
             Assert.Equal(TimeSpan.FromSeconds(30), policy.MaxDelay);
-        }
-
-        /// <summary>
-        /// Proves that a ceiling equal to the base is allowed, because a fixed delay is a schedule a caller may want.
-        /// </summary>
-        [Fact]
-        public void Ctor_MaxDelayEqualToBase_IsAllowed()
-        {
-            RetryPolicy policy = new RetryPolicy(2, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
-
-            Assert.Equal(TimeSpan.FromSeconds(5), policy.MaxDelay);
         }
     }
 }

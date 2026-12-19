@@ -15,87 +15,17 @@ namespace AnointedAutomation.Webhooks.Tests
     public class WebhookIntakeTests
     {
         /// <summary>
-        /// Proves that a delivery with no delivery id is rejected without calling the validator, so a broken envelope
-        /// never reaches the caller's signature check.
+        /// Proves that an inconsistent result is refused where it is built: accepted carries no problems and rejected
+        /// carries at least one, so a caller never reads a rejected result with nothing to report.
         /// </summary>
         [Fact]
-        public void Validate_MissingDeliveryId_RejectedValidatorNotCalled()
+        public void IntakeResult_Inconsistent_Throws()
         {
-            WebhookDelivery delivery = Delivery(string.Empty, new byte[] { 1, 2, 3 });
-            StubValidator validator = new StubValidator(true, false);
-
-            IntakeResult result = WebhookIntake.Validate(delivery, validator);
-
-            Assert.Equal(IntakeOutcome.Rejected, result.Outcome);
-            Assert.Contains("blank-delivery-id", result.Problems);
-            Assert.False(validator.Called, "the validator must not be called for an incomplete envelope.");
-        }
-
-        /// <summary>
-        /// Proves that the validator receives the original payload bytes, window and all, so it checks what the
-        /// provider sent instead of a re-serialized copy.
-        /// </summary>
-        [Fact]
-        public void Validate_ValidatorReceivesOriginalBytes()
-        {
-            byte[] backing = new byte[] { 255, 0, 1, 2, 3, 254 };
-            WebhookDelivery delivery = new WebhookDelivery(
-                "acme",
-                "evt_bytes",
-                new DateTimeOffset(2026, 12, 16, 9, 30, 0, TimeSpan.Zero),
-                null,
-                new ReadOnlyMemory<byte>(backing, 2, 3),
-                Headers());
-            StubValidator validator = new StubValidator(true, false);
-
-            IntakeResult result = WebhookIntake.Validate(delivery, validator);
-
-            Assert.Equal(IntakeOutcome.Accepted, result.Outcome);
-            Assert.True(validator.Called);
-            Assert.Equal(new byte[] { 1, 2, 3 }, validator.ReceivedPayload.ToArray());
-        }
-
-        /// <summary>
-        /// Proves that a validator that refuses the payload rejects the delivery with a finding instead of an
-        /// exception, so the caller sees why and never processes it.
-        /// </summary>
-        [Fact]
-        public void Validate_ValidatorFalse_Rejected()
-        {
-            WebhookDelivery delivery = Delivery("evt_false", new byte[] { 9 });
-            StubValidator validator = new StubValidator(false, false);
-
-            IntakeResult result = WebhookIntake.Validate(delivery, validator);
-
-            Assert.Equal(IntakeOutcome.Rejected, result.Outcome);
-            Assert.Contains("not-authentic", result.Problems);
-            Assert.True(validator.Called);
-        }
-
-        /// <summary>
-        /// Proves that a validator that throws is caught, logged at Warning with the source and delivery id only, and
-        /// answered with the validator-error problem instead of the exception escaping.
-        /// </summary>
-        [Fact]
-        public void Validate_ValidatorThrows_RejectedValidatorError()
-        {
-            WebhookDelivery delivery = Delivery("evt_throws", new byte[] { 7, 7, 7 });
-            StubValidator validator = new StubValidator(true, true);
-
-            using LogStoreCapture capture = LogStoreCapture.Start();
-            IntakeResult result = WebhookIntake.Validate(delivery, validator);
-
-            Assert.Equal(IntakeOutcome.Rejected, result.Outcome);
-            Assert.Contains("validator-error", result.Problems);
-
-            LogMessage log = Assert.Single(capture.Entries);
-            Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.StartsWith("WebhookIntake.Validate: the payload validator threw.", log.Message);
-            Assert.Equal("System.InvalidOperationException", log.ExceptionType);
-            Assert.NotNull(log.StructuredProperties);
-            Assert.Equal(2, log.StructuredProperties.Count);
-            Assert.Equal("acme", log.StructuredProperties["source"]);
-            Assert.Equal("evt_throws", log.StructuredProperties["deliveryId"]);
+            Assert.Throws<ArgumentException>(
+                () => new IntakeResult(IntakeOutcome.Accepted, new string[] { "not-authentic" }));
+            Assert.Throws<ArgumentException>(
+                () => new IntakeResult(IntakeOutcome.Rejected, Array.Empty<string>()));
+            Assert.Throws<ArgumentNullException>(() => new IntakeResult(IntakeOutcome.Rejected, null!));
         }
 
         /// <summary>
@@ -139,6 +69,23 @@ namespace AnointedAutomation.Webhooks.Tests
         }
 
         /// <summary>
+        /// Proves that a delivery with no delivery id is rejected without calling the validator, so a broken envelope
+        /// never reaches the caller's signature check.
+        /// </summary>
+        [Fact]
+        public void Validate_MissingDeliveryId_RejectedValidatorNotCalled()
+        {
+            WebhookDelivery delivery = Delivery(string.Empty, new byte[] { 1, 2, 3 });
+            StubValidator validator = new StubValidator(true, false);
+
+            IntakeResult result = WebhookIntake.Validate(delivery, validator);
+
+            Assert.Equal(IntakeOutcome.Rejected, result.Outcome);
+            Assert.Contains("blank-delivery-id", result.Problems);
+            Assert.False(validator.Called, "the validator must not be called for an incomplete envelope.");
+        }
+
+        /// <summary>
         /// Proves that a null delivery or validator is a programming error that throws at the boundary, rather than a
         /// finding about data the caller never supplied.
         /// </summary>
@@ -153,17 +100,70 @@ namespace AnointedAutomation.Webhooks.Tests
         }
 
         /// <summary>
-        /// Proves that an inconsistent result is refused where it is built: accepted carries no problems and rejected
-        /// carries at least one, so a caller never reads a rejected result with nothing to report.
+        /// Proves that a validator that refuses the payload rejects the delivery with a finding instead of an
+        /// exception, so the caller sees why and never processes it.
         /// </summary>
         [Fact]
-        public void IntakeResult_Inconsistent_Throws()
+        public void Validate_ValidatorFalse_Rejected()
         {
-            Assert.Throws<ArgumentException>(
-                () => new IntakeResult(IntakeOutcome.Accepted, new string[] { "not-authentic" }));
-            Assert.Throws<ArgumentException>(
-                () => new IntakeResult(IntakeOutcome.Rejected, Array.Empty<string>()));
-            Assert.Throws<ArgumentNullException>(() => new IntakeResult(IntakeOutcome.Rejected, null!));
+            WebhookDelivery delivery = Delivery("evt_false", new byte[] { 9 });
+            StubValidator validator = new StubValidator(false, false);
+
+            IntakeResult result = WebhookIntake.Validate(delivery, validator);
+
+            Assert.Equal(IntakeOutcome.Rejected, result.Outcome);
+            Assert.Contains("not-authentic", result.Problems);
+            Assert.True(validator.Called);
+        }
+
+        /// <summary>
+        /// Proves that the validator receives the original payload bytes, window and all, so it checks what the
+        /// provider sent instead of a re-serialized copy.
+        /// </summary>
+        [Fact]
+        public void Validate_ValidatorReceivesOriginalBytes()
+        {
+            byte[] backing = new byte[] { 255, 0, 1, 2, 3, 254 };
+            WebhookDelivery delivery = new WebhookDelivery(
+                "acme",
+                "evt_bytes",
+                new DateTimeOffset(2026, 12, 16, 9, 30, 0, TimeSpan.Zero),
+                null,
+                new ReadOnlyMemory<byte>(backing, 2, 3),
+                Headers());
+            StubValidator validator = new StubValidator(true, false);
+
+            IntakeResult result = WebhookIntake.Validate(delivery, validator);
+
+            Assert.Equal(IntakeOutcome.Accepted, result.Outcome);
+            Assert.True(validator.Called);
+            Assert.Equal(new byte[] { 1, 2, 3 }, validator.ReceivedPayload.ToArray());
+        }
+
+        /// <summary>
+        /// Proves that a validator that throws is caught, logged at Warning with the source and delivery id only, and
+        /// answered with the validator-error problem instead of the exception escaping.
+        /// </summary>
+        [Fact]
+        public void Validate_ValidatorThrows_RejectedValidatorError()
+        {
+            WebhookDelivery delivery = Delivery("evt_throws", new byte[] { 7, 7, 7 });
+            StubValidator validator = new StubValidator(true, true);
+
+            using LogStoreCapture capture = LogStoreCapture.Start();
+            IntakeResult result = WebhookIntake.Validate(delivery, validator);
+
+            Assert.Equal(IntakeOutcome.Rejected, result.Outcome);
+            Assert.Contains("validator-error", result.Problems);
+
+            LogMessage log = Assert.Single(capture.Entries);
+            Assert.Equal(MessageType.Warning, log.messageType);
+            Assert.StartsWith("WebhookIntake.Validate: the payload validator threw.", log.Message);
+            Assert.Equal("System.InvalidOperationException", log.ExceptionType);
+            Assert.NotNull(log.StructuredProperties);
+            Assert.Equal(2, log.StructuredProperties.Count);
+            Assert.Equal("acme", log.StructuredProperties["source"]);
+            Assert.Equal("evt_throws", log.StructuredProperties["deliveryId"]);
         }
 
         /// <summary>

@@ -14,6 +14,35 @@ namespace AnointedAutomation.Webhooks.Tests
     public class DuplicateClassifierTests
     {
         /// <summary>
+        /// Proves that a receipt naming another delivery id is refused for the same reason, so a caller that passed
+        /// the wrong receipt is told at once.
+        /// </summary>
+        [Fact]
+        public void Classify_DifferentDeliveryId_PriorMismatchThrows()
+        {
+            WebhookDelivery delivery = Delivery(TimeSpan.FromSeconds(-30));
+            ReceiptState prior = new ReceiptState("acme", "evt_2", delivery.ReceivedAt);
+
+            Assert.Throws<ArgumentException>(
+                () => DuplicateClassifier.Classify(delivery, prior, TimeSpan.FromMinutes(5)));
+        }
+
+        /// <summary>
+        /// Proves that a replay window of zero or less is refused, because such a window would expire every delivery
+        /// the provider dates and answer nothing.
+        /// </summary>
+        [Fact]
+        public void Classify_InvalidMaxAge_Throws()
+        {
+            WebhookDelivery delivery = Delivery(TimeSpan.FromSeconds(-30));
+
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => DuplicateClassifier.Classify(delivery, null, TimeSpan.Zero));
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => DuplicateClassifier.Classify(delivery, null, TimeSpan.FromSeconds(-1)));
+        }
+
+        /// <summary>
         /// Proves that a delivery the caller has no receipt for is new, even though the provider says when it sent
         /// it, so the first sighting is never mistaken for a replay.
         /// </summary>
@@ -29,21 +58,13 @@ namespace AnointedAutomation.Webhooks.Tests
         }
 
         /// <summary>
-        /// Proves that a receipt for the same source and delivery id makes the delivery a duplicate, so a redelivery
-        /// of an id the caller already processed is recognized.
+        /// Proves that a null delivery is a programming error at the boundary rather than a finding about data.
         /// </summary>
         [Fact]
-        public void Classify_Prior_Duplicate()
+        public void Classify_NullDelivery_Throws()
         {
-            WebhookDelivery delivery = Delivery(TimeSpan.FromSeconds(-30));
-            ReceiptState prior = new ReceiptState(
-                "acme",
-                "evt_1",
-                delivery.ReceivedAt.AddMinutes(-2));
-
-            DeliveryFreshness freshness = DuplicateClassifier.Classify(delivery, prior, TimeSpan.FromMinutes(5));
-
-            Assert.Equal(DeliveryFreshness.Duplicate, freshness);
+            Assert.Throws<ArgumentNullException>(
+                () => DuplicateClassifier.Classify(null!, null, TimeSpan.FromMinutes(5)));
         }
 
         /// <summary>
@@ -65,6 +86,24 @@ namespace AnointedAutomation.Webhooks.Tests
         }
 
         /// <summary>
+        /// Proves that a receipt for the same source and delivery id makes the delivery a duplicate, so a redelivery
+        /// of an id the caller already processed is recognized.
+        /// </summary>
+        [Fact]
+        public void Classify_Prior_Duplicate()
+        {
+            WebhookDelivery delivery = Delivery(TimeSpan.FromSeconds(-30));
+            ReceiptState prior = new ReceiptState(
+                "acme",
+                "evt_1",
+                delivery.ReceivedAt.AddMinutes(-2));
+
+            DeliveryFreshness freshness = DuplicateClassifier.Classify(delivery, prior, TimeSpan.FromMinutes(5));
+
+            Assert.Equal(DeliveryFreshness.Duplicate, freshness);
+        }
+
+        /// <summary>
         /// Proves that a receipt naming another source is refused, because the same id from two sources is two
         /// deliveries and the receipt answers for neither of them.
         /// </summary>
@@ -73,20 +112,6 @@ namespace AnointedAutomation.Webhooks.Tests
         {
             WebhookDelivery delivery = Delivery(TimeSpan.FromSeconds(-30));
             ReceiptState prior = new ReceiptState("other-provider", "evt_1", delivery.ReceivedAt);
-
-            Assert.Throws<ArgumentException>(
-                () => DuplicateClassifier.Classify(delivery, prior, TimeSpan.FromMinutes(5)));
-        }
-
-        /// <summary>
-        /// Proves that a receipt naming another delivery id is refused for the same reason, so a caller that passed
-        /// the wrong receipt is told at once.
-        /// </summary>
-        [Fact]
-        public void Classify_DifferentDeliveryId_PriorMismatchThrows()
-        {
-            WebhookDelivery delivery = Delivery(TimeSpan.FromSeconds(-30));
-            ReceiptState prior = new ReceiptState("acme", "evt_2", delivery.ReceivedAt);
 
             Assert.Throws<ArgumentException>(
                 () => DuplicateClassifier.Classify(delivery, prior, TimeSpan.FromMinutes(5)));
@@ -110,31 +135,6 @@ namespace AnointedAutomation.Webhooks.Tests
             DeliveryFreshness freshness = DuplicateClassifier.Classify(delivery, null, TimeSpan.FromMinutes(5));
 
             Assert.Equal(DeliveryFreshness.New, freshness);
-        }
-
-        /// <summary>
-        /// Proves that a replay window of zero or less is refused, because such a window would expire every delivery
-        /// the provider dates and answer nothing.
-        /// </summary>
-        [Fact]
-        public void Classify_InvalidMaxAge_Throws()
-        {
-            WebhookDelivery delivery = Delivery(TimeSpan.FromSeconds(-30));
-
-            Assert.Throws<ArgumentOutOfRangeException>(
-                () => DuplicateClassifier.Classify(delivery, null, TimeSpan.Zero));
-            Assert.Throws<ArgumentOutOfRangeException>(
-                () => DuplicateClassifier.Classify(delivery, null, TimeSpan.FromSeconds(-1)));
-        }
-
-        /// <summary>
-        /// Proves that a null delivery is a programming error at the boundary rather than a finding about data.
-        /// </summary>
-        [Fact]
-        public void Classify_NullDelivery_Throws()
-        {
-            Assert.Throws<ArgumentNullException>(
-                () => DuplicateClassifier.Classify(null!, null, TimeSpan.FromMinutes(5)));
         }
 
         /// <summary>
