@@ -162,65 +162,110 @@ namespace AnointedAutomation.A11yAudit.Rules
             List<A11yFinding> findings = new List<A11yFinding>();
             foreach (HtmlElement table in Elements(document, "table"))
             {
-                HashSet<string> headers = new HashSet<string>(StringComparer.Ordinal);
-                Stack<HtmlElement> stack = new Stack<HtmlElement>();
-                stack.Push(table);
-                while (stack.Count > 0)
-                {
-                    HtmlElement element = stack.Pop();
-                    if (string.Equals(element.TagName, "th", StringComparison.Ordinal))
-                    {
-                        string? id = element.GetAttribute("id");
-                        if (id != null && id.Trim().Length > 0)
-                        {
-                            headers.Add(id);
-                        }
-                    }
-
-                    for (int i = element.Children.Count - 1; i >= 0; i--)
-                    {
-                        stack.Push(element.Children[i]);
-                    }
-                }
-
-                stack.Push(table);
-                while (stack.Count > 0)
-                {
-                    HtmlElement element = stack.Pop();
-                    if (string.Equals(element.TagName, "td", StringComparison.Ordinal)
-                        || string.Equals(element.TagName, "th", StringComparison.Ordinal))
-                    {
-                        string? value = element.GetAttribute("headers");
-                        if (value != null)
-                        {
-                            string[] parts = value.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-                            for (int p = 0; p < parts.Length; p++)
-                            {
-                                if (headers.Contains(parts[p]))
-                                {
-                                    continue;
-                                }
-
-                                findings.Add(RuleSupport.Failed(
-                                    Rule,
-                                    document,
-                                    context,
-                                    element,
-                                    "This cell names \"" + parts[p]
-                                    + "\" in its headers attribute, but no header cell of this table has that id, so a screen reader cannot pair the cell with a header."));
-                                break;
-                            }
-                        }
-                    }
-
-                    for (int i = element.Children.Count - 1; i >= 0; i--)
-                    {
-                        stack.Push(element.Children[i]);
-                    }
-                }
+                HashSet<string> headers = HeaderIds(table);
+                findings.AddRange(CellFindings(document, context, table, headers));
             }
 
             return findings;
+        }
+
+        /// <summary>Reports every cell under a table whose headers attribute names an id missing from the table.</summary>
+        /// <param name="document">The parsed page.</param>
+        /// <param name="context">The page being audited.</param>
+        /// <param name="table">The table to walk.</param>
+        /// <param name="headers">The ids of the header cells of the table.</param>
+        /// <returns>One finding per cell with a broken headers reference.</returns>
+        private List<A11yFinding> CellFindings(HtmlDocument document, PageContext context, HtmlElement table, HashSet<string> headers)
+        {
+            List<A11yFinding> findings = new List<A11yFinding>();
+            Stack<HtmlElement> stack = new Stack<HtmlElement>();
+            stack.Push(table);
+            while (stack.Count > 0)
+            {
+                HtmlElement element = stack.Pop();
+                string? broken = FirstBrokenHeader(element, headers);
+                if (broken != null)
+                {
+                    findings.Add(RuleSupport.Failed(
+                        Rule,
+                        document,
+                        context,
+                        element,
+                        "This cell names \"" + broken
+                        + "\" in its headers attribute, but no header cell of this table has that id, so a screen reader cannot pair the cell with a header."));
+                }
+
+                PushChildren(stack, element);
+            }
+
+            return findings;
+        }
+
+        /// <summary>Finds the first id named by a cell's headers attribute that is not a header id of its table.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <param name="headers">The ids of the header cells of the table.</param>
+        /// <returns>The broken id, or null when the element is not a cell or every id exists.</returns>
+        private static string? FirstBrokenHeader(HtmlElement element, HashSet<string> headers)
+        {
+            if (!string.Equals(element.TagName, "td", StringComparison.Ordinal)
+                && !string.Equals(element.TagName, "th", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            string? value = element.GetAttribute("headers");
+            if (value == null)
+            {
+                return null;
+            }
+
+            string[] parts = value.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int p = 0; p < parts.Length; p++)
+            {
+                if (!headers.Contains(parts[p]))
+                {
+                    return parts[p];
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Reads the ids of the header cells of a table.</summary>
+        /// <param name="table">The table to walk.</param>
+        /// <returns>The non-blank ids of its th elements.</returns>
+        private static HashSet<string> HeaderIds(HtmlElement table)
+        {
+            HashSet<string> headers = new HashSet<string>(StringComparer.Ordinal);
+            Stack<HtmlElement> stack = new Stack<HtmlElement>();
+            stack.Push(table);
+            while (stack.Count > 0)
+            {
+                HtmlElement element = stack.Pop();
+                if (string.Equals(element.TagName, "th", StringComparison.Ordinal))
+                {
+                    string? id = element.GetAttribute("id");
+                    if (id != null && id.Trim().Length > 0)
+                    {
+                        headers.Add(id);
+                    }
+                }
+
+                PushChildren(stack, element);
+            }
+
+            return headers;
+        }
+
+        /// <summary>Pushes the children of an element onto a stack, last child first, so a pop reads document order.</summary>
+        /// <param name="stack">The stack to fill.</param>
+        /// <param name="element">The element whose children to push.</param>
+        private static void PushChildren(Stack<HtmlElement> stack, HtmlElement element)
+        {
+            for (int i = element.Children.Count - 1; i >= 0; i--)
+            {
+                stack.Push(element.Children[i]);
+            }
         }
     }
 
@@ -374,29 +419,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                     continue;
                 }
 
-                bool hasCaption = false;
-                bool hasHeader = false;
-                Stack<HtmlElement> stack = new Stack<HtmlElement>();
-                stack.Push(table);
-                while (stack.Count > 0)
-                {
-                    HtmlElement element = stack.Pop();
-                    if (string.Equals(element.TagName, "caption", StringComparison.Ordinal))
-                    {
-                        hasCaption = true;
-                    }
-                    if (string.Equals(element.TagName, "th", StringComparison.Ordinal))
-                    {
-                        hasHeader = true;
-                    }
-
-                    for (int i = element.Children.Count - 1; i >= 0; i--)
-                    {
-                        stack.Push(element.Children[i]);
-                    }
-                }
-
-                if (!hasHeader || hasCaption)
+                if (!NeedsCaption(table))
                 {
                     continue;
                 }
@@ -409,6 +432,36 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
 
             return findings;
+        }
+
+        /// <summary>Tells whether a table has a header cell and no caption element.</summary>
+        /// <param name="table">The table to walk.</param>
+        /// <returns>True when the table counts as a captioned data table candidate.</returns>
+        private static bool NeedsCaption(HtmlElement table)
+        {
+            bool hasCaption = false;
+            bool hasHeader = false;
+            Stack<HtmlElement> stack = new Stack<HtmlElement>();
+            stack.Push(table);
+            while (stack.Count > 0)
+            {
+                HtmlElement element = stack.Pop();
+                if (string.Equals(element.TagName, "caption", StringComparison.Ordinal))
+                {
+                    hasCaption = true;
+                }
+                if (string.Equals(element.TagName, "th", StringComparison.Ordinal))
+                {
+                    hasHeader = true;
+                }
+
+                for (int i = element.Children.Count - 1; i >= 0; i--)
+                {
+                    stack.Push(element.Children[i]);
+                }
+            }
+
+            return hasHeader && !hasCaption;
         }
     }
 
