@@ -19,7 +19,7 @@ using Xunit;
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
 {
     [Collection("Sequential")]
-    public class CountryBlockTests : IDisposable
+    public sealed class CountryBlockTests : IDisposable
     {
         private readonly SecurityTestLogs.Window _logs = new SecurityTestLogs.Window();
 
@@ -38,7 +38,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             + "testrir|XX|asn|64512|1|20200101|allocated\n"
             + "garbage line\n";
 
-        private static readonly RirDelegatedCountryLookup Lookup = RirDelegatedCountryLookup.FromStats(new string[] { Stats });
+        private static readonly RirDelegatedCountryLookup StatLookup = RirDelegatedCountryLookup.FromStats(new string[] { Stats });
 
         public CountryBlockTests()
         {
@@ -69,15 +69,15 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         [InlineData("::ffff:198.51.100.7", "DE")]
         public void RirLookup_FindsCountry(string address, string? expected)
         {
-            Assert.Equal(expected, Lookup.Lookup(IPAddress.Parse(address)));
+            Assert.Equal(expected, StatLookup.Lookup(IPAddress.Parse(address)));
         }
 
         [Fact]
         public void RirLookup_CountsRangesAndHandlesNullAndEmpty()
         {
-            Assert.Equal(3, Lookup.Ipv4RangeCount);
-            Assert.Equal(2, Lookup.Ipv6RangeCount);
-            Assert.Null(Lookup.Lookup(null));
+            Assert.Equal(3, StatLookup.Ipv4RangeCount);
+            Assert.Equal(2, StatLookup.Ipv6RangeCount);
+            Assert.Null(StatLookup.Lookup(null));
             Assert.Equal(5, RirDelegatedCountryLookup.CountRanges(Stats));
             Assert.Equal(0, RirDelegatedCountryLookup.CountRanges("<html>not a stats file</html>"));
             Assert.Null(RirDelegatedCountryLookup.FromStats(new string[0]).Lookup(IPAddress.Parse("1.1.1.1")));
@@ -472,7 +472,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             CountryDataState state = new CountryDataState();
             using (CancellationTokenSource cts = new CancellationTokenSource())
             {
-                cts.Cancel();
+                await cts.CancelAsync();
                 FakeFetcher fetcher = new FakeFetcher { Throw = new OperationCanceledException(cts.Token) };
                 await Assert.ThrowsAsync<OperationCanceledException>(() => new CountryDataRefresher(state, fetcher, TwoFileOptions()).RefreshAsync(cts.Token));
             }

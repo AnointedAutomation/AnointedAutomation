@@ -24,7 +24,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
     /// collection.
     /// </summary>
     [Collection("Sequential")]
-    public class ForgedForwardedForTests : IDisposable
+    public sealed class ForgedForwardedForTests : IDisposable
     {
         private const string Header = "X-Real-IP";
         private const string PublicPeer = "203.0.113.7";

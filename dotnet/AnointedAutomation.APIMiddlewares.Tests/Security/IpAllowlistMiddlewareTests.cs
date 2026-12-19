@@ -18,7 +18,7 @@ using Xunit;
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
 {
     [Collection("Sequential")]
-    public class IpAllowlistMiddlewareTests : IDisposable
+    public sealed class IpAllowlistMiddlewareTests : IDisposable
     {
         private readonly SecurityTestLogs.Window _logs = new SecurityTestLogs.Window();
 

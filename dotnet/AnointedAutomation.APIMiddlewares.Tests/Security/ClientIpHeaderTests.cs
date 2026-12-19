@@ -30,7 +30,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
     /// setting live here and reset it, and every test class that reads the setting shares the Sequential collection.
     /// </summary>
     [Collection("Sequential")]
-    public class ClientIpHeaderTests : IDisposable
+    public sealed class ClientIpHeaderTests : IDisposable
     {
         private const string Header = "X-Real-IP";
         private const string Client = "71.236.11.10";
