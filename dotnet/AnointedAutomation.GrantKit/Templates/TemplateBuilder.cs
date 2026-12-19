@@ -13,10 +13,6 @@ namespace AnointedAutomation.GrantKit.Templates
     /// </summary>
     internal sealed class TemplateBuilder
     {
-        private static readonly string[] TemplateKeys = { "schemaVersion", "id", "name", "sections" };
-
-        private static readonly string[] SectionKeys = { "id", "title", "fields" };
-
         private static readonly string[] FieldKeys =
         {
             "id",
@@ -30,6 +26,10 @@ namespace AnointedAutomation.GrantKit.Templates
         };
 
         private static readonly string[] LimitKeys = { "max", "unit" };
+
+        private static readonly string[] SectionKeys = { "id", "title", "fields" };
+
+        private static readonly string[] TemplateKeys = { "schemaVersion", "id", "name", "sections" };
 
         /// <summary>Creates a builder.</summary>
         internal TemplateBuilder()
@@ -85,34 +85,18 @@ namespace AnointedAutomation.GrantKit.Templates
             return new ReportTemplate(id, name, schemaVersion, sections);
         }
 
-        private TemplateSection BuildSection(TemplateNode node, HashSet<string> fieldIds)
+        private static bool Boolean(TemplateNode node, string what)
         {
-            RequireKind(node, TemplateNodeKind.Mapping, "A template section");
-            RequireKnownKeys(node, SectionKeys, "section key");
-
-            TemplateNode idNode = Require(node, "id", "A template section needs an id.");
-            string id = Text(idNode, "The section id");
-            if (!IdRules.IsValid(id))
+            string value = Text(node, what);
+            if (string.Equals(value, "true", StringComparison.Ordinal))
             {
-                throw Fail(idNode, "Template section id '" + id + "' must match " + IdRules.DisplayPattern + ".");
+                return true;
             }
-
-            TemplateNode titleNode = Require(node, "title", "Section '" + id + "' needs a title.");
-            string title = Text(titleNode, "The title of section '" + id + "'");
-
-            TemplateNode fieldsNode = Require(node, "fields", "Section '" + id + "' needs fields.");
-            RequireKind(fieldsNode, TemplateNodeKind.Sequence, "The fields of section '" + id + "'");
-            if (fieldsNode.Items.Count == 0)
+            if (string.Equals(value, "false", StringComparison.Ordinal))
             {
-                throw Fail(fieldsNode, "Section '" + id + "' needs at least one field.");
+                return false;
             }
-
-            List<TemplateField> fields = new List<TemplateField>(fieldsNode.Items.Count);
-            for (int i = 0; i < fieldsNode.Items.Count; i++)
-            {
-                fields.Add(BuildField(fieldsNode.Items[i], fieldIds));
-            }
-            return new TemplateSection(id, title, fields);
+            throw Fail(node, what + " must be true or false, not '" + value + "'.");
         }
 
         private TemplateField BuildField(TemplateNode node, HashSet<string> fieldIds)
@@ -223,6 +207,41 @@ namespace AnointedAutomation.GrantKit.Templates
             return new Limit(max, unit);
         }
 
+        private TemplateSection BuildSection(TemplateNode node, HashSet<string> fieldIds)
+        {
+            RequireKind(node, TemplateNodeKind.Mapping, "A template section");
+            RequireKnownKeys(node, SectionKeys, "section key");
+
+            TemplateNode idNode = Require(node, "id", "A template section needs an id.");
+            string id = Text(idNode, "The section id");
+            if (!IdRules.IsValid(id))
+            {
+                throw Fail(idNode, "Template section id '" + id + "' must match " + IdRules.DisplayPattern + ".");
+            }
+
+            TemplateNode titleNode = Require(node, "title", "Section '" + id + "' needs a title.");
+            string title = Text(titleNode, "The title of section '" + id + "'");
+
+            TemplateNode fieldsNode = Require(node, "fields", "Section '" + id + "' needs fields.");
+            RequireKind(fieldsNode, TemplateNodeKind.Sequence, "The fields of section '" + id + "'");
+            if (fieldsNode.Items.Count == 0)
+            {
+                throw Fail(fieldsNode, "Section '" + id + "' needs at least one field.");
+            }
+
+            List<TemplateField> fields = new List<TemplateField>(fieldsNode.Items.Count);
+            for (int i = 0; i < fieldsNode.Items.Count; i++)
+            {
+                fields.Add(BuildField(fieldsNode.Items[i], fieldIds));
+            }
+            return new TemplateSection(id, title, fields);
+        }
+
+        private static GrantKitFormatException Fail(TemplateNode node, string message)
+        {
+            return new GrantKitFormatException(message, node.line, node.column);
+        }
+
         private static FieldType FieldTypeOf(TemplateNode node, string fieldId)
         {
             string value = Text(node, "The type of field '" + fieldId + "'");
@@ -249,34 +268,6 @@ namespace AnointedAutomation.GrantKit.Templates
             throw Fail(node, "Unknown field type '" + value + "'; use text, number, date, list or table.");
         }
 
-        private static LimitUnit UnitOf(TemplateNode node, string fieldId)
-        {
-            string value = Text(node, "The limit unit of field '" + fieldId + "'");
-            if (string.Equals(value, "words", StringComparison.Ordinal))
-            {
-                return LimitUnit.Words;
-            }
-            if (string.Equals(value, "characters", StringComparison.Ordinal))
-            {
-                return LimitUnit.Characters;
-            }
-            throw Fail(node, "Unknown limit unit '" + value + "'; use words or characters.");
-        }
-
-        private static bool Boolean(TemplateNode node, string what)
-        {
-            string value = Text(node, what);
-            if (string.Equals(value, "true", StringComparison.Ordinal))
-            {
-                return true;
-            }
-            if (string.Equals(value, "false", StringComparison.Ordinal))
-            {
-                return false;
-            }
-            throw Fail(node, what + " must be true or false, not '" + value + "'.");
-        }
-
         private static int Integer(TemplateNode node, string what)
         {
             string value = Text(node, what);
@@ -287,30 +278,6 @@ namespace AnointedAutomation.GrantKit.Templates
                 throw Fail(node, what + " must be a whole number, not '" + value + "'.");
             }
             return number;
-        }
-
-        private static string Text(TemplateNode node, string what)
-        {
-            RequireKind(node, TemplateNodeKind.Scalar, what);
-            string? value = node.Scalar;
-            if (value == null)
-            {
-                throw Fail(node, what + " must be a value, not null.");
-            }
-            if (value.Trim().Length == 0)
-            {
-                throw Fail(node, what + " must not be blank.");
-            }
-            return value;
-        }
-
-        private static void RequireKind(TemplateNode node, TemplateNodeKind kind, string what)
-        {
-            if (node.kind == kind)
-            {
-                return;
-            }
-            throw Fail(node, what + " must be " + KindName(kind) + ", not " + KindName(node.kind) + ".");
         }
 
         private static string KindName(TemplateNodeKind kind)
@@ -328,6 +295,39 @@ namespace AnointedAutomation.GrantKit.Templates
                 return "one value";
             }
             return "nothing";
+        }
+
+        private static TemplateNode? Present(TemplateNode mapping, string key)
+        {
+            TemplateNode? node = TryGet(mapping, key);
+            if (node == null)
+            {
+                return null;
+            }
+            if (node.kind == TemplateNodeKind.Scalar && node.Scalar == null)
+            {
+                return null;
+            }
+            return node;
+        }
+
+        private static TemplateNode Require(TemplateNode mapping, string key, string message)
+        {
+            TemplateNode? node = TryGet(mapping, key);
+            if (node == null)
+            {
+                throw Fail(mapping, message);
+            }
+            return node;
+        }
+
+        private static void RequireKind(TemplateNode node, TemplateNodeKind kind, string what)
+        {
+            if (node.kind == kind)
+            {
+                return;
+            }
+            throw Fail(node, what + " must be " + KindName(kind) + ", not " + KindName(node.kind) + ".");
         }
 
         private static void RequireKnownKeys(TemplateNode mapping, string[] known, string what)
@@ -351,28 +351,19 @@ namespace AnointedAutomation.GrantKit.Templates
             }
         }
 
-        private static TemplateNode Require(TemplateNode mapping, string key, string message)
+        private static string Text(TemplateNode node, string what)
         {
-            TemplateNode? node = TryGet(mapping, key);
-            if (node == null)
+            RequireKind(node, TemplateNodeKind.Scalar, what);
+            string? value = node.Scalar;
+            if (value == null)
             {
-                throw Fail(mapping, message);
+                throw Fail(node, what + " must be a value, not null.");
             }
-            return node;
-        }
-
-        private static TemplateNode? Present(TemplateNode mapping, string key)
-        {
-            TemplateNode? node = TryGet(mapping, key);
-            if (node == null)
+            if (value.Trim().Length == 0)
             {
-                return null;
+                throw Fail(node, what + " must not be blank.");
             }
-            if (node.kind == TemplateNodeKind.Scalar && node.Scalar == null)
-            {
-                return null;
-            }
-            return node;
+            return value;
         }
 
         private static TemplateNode? TryGet(TemplateNode mapping, string key)
@@ -387,9 +378,18 @@ namespace AnointedAutomation.GrantKit.Templates
             return null;
         }
 
-        private static GrantKitFormatException Fail(TemplateNode node, string message)
+        private static LimitUnit UnitOf(TemplateNode node, string fieldId)
         {
-            return new GrantKitFormatException(message, node.line, node.column);
+            string value = Text(node, "The limit unit of field '" + fieldId + "'");
+            if (string.Equals(value, "words", StringComparison.Ordinal))
+            {
+                return LimitUnit.Words;
+            }
+            if (string.Equals(value, "characters", StringComparison.Ordinal))
+            {
+                return LimitUnit.Characters;
+            }
+            throw Fail(node, "Unknown limit unit '" + value + "'; use words or characters.");
         }
     }
 }

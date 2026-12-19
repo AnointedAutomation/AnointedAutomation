@@ -56,25 +56,25 @@ namespace AnointedAutomation.GrantKit.Trimming
             this.Finding = Finding;
         }
 
-        /// <summary>The text to use.</summary>
-        public string Text { get; }
+        /// <summary>The count of <see cref="Text"/>, in the limit's unit.</summary>
+        public int finalCount { get; }
+
+        /// <summary>The <c>trim-impossible</c> finding, or null when the trim worked.</summary>
+        public MappingFinding? Finding { get; }
 
         /// <summary>True when the text fits the limit.</summary>
         public bool fits { get; }
 
-        /// <summary>True when <see cref="Text"/> differs from the original.</summary>
-        public bool trimmed { get; }
-
         /// <summary>The count of the original text, in the limit's unit.</summary>
         public int originalCount { get; }
-
-        /// <summary>The count of <see cref="Text"/>, in the limit's unit.</summary>
-        public int finalCount { get; }
 
         /// <summary>The removed parts, in original order, as exact substrings of the input.</summary>
         public IReadOnlyList<string> RemovedSegments { get; }
 
-        /// <summary>The <c>trim-impossible</c> finding, or null when the trim worked.</summary>
-        public MappingFinding? Finding { get; }
+        /// <summary>The text to use.</summary>
+        public string Text { get; }
+
+        /// <summary>True when <see cref="Text"/> differs from the original.</summary>
+        public bool trimmed { get; }
     }
 }

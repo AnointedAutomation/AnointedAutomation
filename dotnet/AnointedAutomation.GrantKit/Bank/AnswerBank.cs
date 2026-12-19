@@ -44,37 +44,11 @@ namespace AnointedAutomation.GrantKit.Bank
             this.Clock = Clock;
         }
 
-        /// <summary>Where the answers live.</summary>
-        public IAnswerBankStore Store { get; }
-
         /// <summary>The one time source.</summary>
         public IGrantClock Clock { get; }
 
-        /// <summary>
-        /// Trims one answer's current version to a funder limit, keeping whole sentences and then whole clauses.
-        /// </summary>
-        /// <param name="id">The answer id. Not blank.</param>
-        /// <param name="options">The limit and the word counting mode. Not null.</param>
-        /// <returns>The trimmed text, the removed parts, the counts and, when the text cannot be cut, one finding.</returns>
-        /// <exception cref="ArgumentNullException">A dependency is null.</exception>
-        /// <exception cref="ArgumentException">The id is blank or the bank has no answer with that id.</exception>
-        public TrimResult Latest(string id, TrimOptions options)
-        {
-            if (id == null)
-            {
-                throw new ArgumentNullException(nameof(id));
-            }
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
-            Answer? answer = Store.Find(id);
-            if (answer == null)
-            {
-                throw new ArgumentException("The bank has no answer with id '" + id + "'.", nameof(id));
-            }
-            return AnswerTrimmer.Trim(answer.Latest.Text, options);
-        }
+        /// <summary>Where the answers live.</summary>
+        public IAnswerBankStore Store { get; }
 
         /// <summary>Adds an answer at version 1.</summary>
         /// <param name="id">The caller's id for the question. Not blank, and not in the bank yet.</param>
@@ -133,90 +107,6 @@ namespace AnointedAutomation.GrantKit.Bank
             return version;
         }
 
-        /// <summary>Gets a wording of an answer.</summary>
-        /// <param name="id">The answer id.</param>
-        /// <param name="version">The version number, or null for the latest version.</param>
-        /// <returns>The version.</returns>
-        /// <exception cref="KeyNotFoundException">No answer has that id, or it has no such version.</exception>
-        public AnswerVersion Get(string id, int? version)
-        {
-            Answer answer = Require(id);
-            if (version == null)
-            {
-                return answer.Versions[answer.latestVersion - 1];
-            }
-            int number = version.Value;
-            if (number < 1 || number > answer.Versions.Count)
-            {
-                throw new KeyNotFoundException(
-                    "The answer '" + id + "' has no version " + number.ToString(CultureInfo.InvariantCulture) + ".");
-            }
-            return answer.Versions[number - 1];
-        }
-
-        /// <summary>Gets the latest wording of an answer.</summary>
-        /// <param name="id">The answer id.</param>
-        /// <returns>The latest version.</returns>
-        /// <exception cref="KeyNotFoundException">No answer has that id.</exception>
-        public AnswerVersion Latest(string id)
-        {
-            return Get(id, null);
-        }
-
-        /// <summary>Makes an earlier version the latest one. Every version stays in the answer.</summary>
-        /// <param name="id">The answer id.</param>
-        /// <param name="version">The version to bring back; it must be earlier than the current latest.</param>
-        /// <returns>The answer, with that version as its latest.</returns>
-        /// <exception cref="KeyNotFoundException">No answer has that id.</exception>
-        /// <exception cref="ArgumentException">The version does not exist or is not earlier than the latest.</exception>
-        public Answer Rollback(string id, int version)
-        {
-            Answer answer = Require(id);
-            if (version < 1 || version > answer.Versions.Count)
-            {
-                throw new ArgumentException(
-                    "The answer '" + id + "' has no version " + version.ToString(CultureInfo.InvariantCulture) + ".",
-                    nameof(version));
-            }
-            if (version >= answer.latestVersion)
-            {
-                throw new ArgumentException(
-                    "A rollback goes to an earlier version; "
-                    + version.ToString(CultureInfo.InvariantCulture)
-                    + " is not earlier than the latest version "
-                    + answer.latestVersion.ToString(CultureInfo.InvariantCulture)
-                    + ".",
-                    nameof(version));
-            }
-            Answer updated = answer.CopyWith(version, answer.retired, answer.Tags);
-            Store.Save(updated);
-            return updated;
-        }
-
-        /// <summary>Retires an answer: it leaves the tag search and the export keeps it.</summary>
-        /// <param name="id">The answer id.</param>
-        /// <returns>The retired answer.</returns>
-        /// <exception cref="KeyNotFoundException">No answer has that id.</exception>
-        public Answer Retire(string id)
-        {
-            Answer answer = Require(id);
-            Answer updated = answer.CopyWith(answer.latestVersion, true, answer.Tags);
-            Store.Save(updated);
-            return updated;
-        }
-
-        /// <summary>Brings a retired answer back into the tag search.</summary>
-        /// <param name="id">The answer id.</param>
-        /// <returns>The answer, no longer retired.</returns>
-        /// <exception cref="KeyNotFoundException">No answer has that id.</exception>
-        public Answer Unretire(string id)
-        {
-            Answer answer = Require(id);
-            Answer updated = answer.CopyWith(answer.latestVersion, false, answer.Tags);
-            Store.Save(updated);
-            return updated;
-        }
-
         /// <summary>
         /// Finds every answer that carries the tags, retired answers excluded, ordered by id in ordinal order so the
         /// same bank always answers a lookup the same way.
@@ -269,21 +159,60 @@ namespace AnointedAutomation.GrantKit.Bank
             return matches.AsReadOnly();
         }
 
-        /// <summary>Renames a topic tag on every answer that has it.</summary>
-        /// <param name="from">The tag to replace. Not blank.</param>
-        /// <param name="to">The tag to store instead. Not blank, and not the same as <paramref name="from"/>.</param>
-        /// <returns>The number of answers changed.</returns>
-        /// <exception cref="ArgumentException">A tag is blank, or both tags are the same after normalization.</exception>
-        public int RenameTag(string from, string to)
+        /// <summary>Gets a wording of an answer.</summary>
+        /// <param name="id">The answer id.</param>
+        /// <param name="version">The version number, or null for the latest version.</param>
+        /// <returns>The version.</returns>
+        /// <exception cref="KeyNotFoundException">No answer has that id, or it has no such version.</exception>
+        public AnswerVersion Get(string id, int? version)
         {
-            string source = BankRules.NormalizeTag(from);
-            string target = BankRules.NormalizeTag(to);
-            if (string.Equals(source, target, StringComparison.Ordinal))
+            Answer answer = Require(id);
+            if (version == null)
             {
-                throw new ArgumentException("A tag cannot be renamed to itself ('" + source + "').", nameof(to));
+                return answer.Versions[answer.latestVersion - 1];
             }
-            HashSet<string> changed = ReplaceTag(source, target);
-            return changed.Count;
+            int number = version.Value;
+            if (number < 1 || number > answer.Versions.Count)
+            {
+                throw new KeyNotFoundException(
+                    "The answer '" + id + "' has no version " + number.ToString(CultureInfo.InvariantCulture) + ".");
+            }
+            return answer.Versions[number - 1];
+        }
+
+        /// <summary>
+        /// Trims one answer's current version to a funder limit, keeping whole sentences and then whole clauses.
+        /// </summary>
+        /// <param name="id">The answer id. Not blank.</param>
+        /// <param name="options">The limit and the word counting mode. Not null.</param>
+        /// <returns>The trimmed text, the removed parts, the counts and, when the text cannot be cut, one finding.</returns>
+        /// <exception cref="ArgumentNullException">A dependency is null.</exception>
+        /// <exception cref="ArgumentException">The id is blank or the bank has no answer with that id.</exception>
+        public TrimResult Latest(string id, TrimOptions options)
+        {
+            if (id == null)
+            {
+                throw new ArgumentNullException(nameof(id));
+            }
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            Answer? answer = Store.Find(id);
+            if (answer == null)
+            {
+                throw new ArgumentException("The bank has no answer with id '" + id + "'.", nameof(id));
+            }
+            return AnswerTrimmer.Trim(answer.Latest.Text, options);
+        }
+
+        /// <summary>Gets the latest wording of an answer.</summary>
+        /// <param name="id">The answer id.</param>
+        /// <returns>The latest version.</returns>
+        /// <exception cref="KeyNotFoundException">No answer has that id.</exception>
+        public AnswerVersion Latest(string id)
+        {
+            return Get(id, null);
         }
 
         /// <summary>Merges several topic tags into one, on every answer that has them.</summary>
@@ -314,6 +243,65 @@ namespace AnointedAutomation.GrantKit.Bank
                 changed.UnionWith(ReplaceTag(source, target));
             }
             return changed.Count;
+        }
+
+        /// <summary>Renames a topic tag on every answer that has it.</summary>
+        /// <param name="from">The tag to replace. Not blank.</param>
+        /// <param name="to">The tag to store instead. Not blank, and not the same as <paramref name="from"/>.</param>
+        /// <returns>The number of answers changed.</returns>
+        /// <exception cref="ArgumentException">A tag is blank, or both tags are the same after normalization.</exception>
+        public int RenameTag(string from, string to)
+        {
+            string source = BankRules.NormalizeTag(from);
+            string target = BankRules.NormalizeTag(to);
+            if (string.Equals(source, target, StringComparison.Ordinal))
+            {
+                throw new ArgumentException("A tag cannot be renamed to itself ('" + source + "').", nameof(to));
+            }
+            HashSet<string> changed = ReplaceTag(source, target);
+            return changed.Count;
+        }
+
+        /// <summary>Retires an answer: it leaves the tag search and the export keeps it.</summary>
+        /// <param name="id">The answer id.</param>
+        /// <returns>The retired answer.</returns>
+        /// <exception cref="KeyNotFoundException">No answer has that id.</exception>
+        public Answer Retire(string id)
+        {
+            Answer answer = Require(id);
+            Answer updated = answer.CopyWith(answer.latestVersion, true, answer.Tags);
+            Store.Save(updated);
+            return updated;
+        }
+
+        /// <summary>Makes an earlier version the latest one. Every version stays in the answer.</summary>
+        /// <param name="id">The answer id.</param>
+        /// <param name="version">The version to bring back; it must be earlier than the current latest.</param>
+        /// <returns>The answer, with that version as its latest.</returns>
+        /// <exception cref="KeyNotFoundException">No answer has that id.</exception>
+        /// <exception cref="ArgumentException">The version does not exist or is not earlier than the latest.</exception>
+        public Answer Rollback(string id, int version)
+        {
+            Answer answer = Require(id);
+            if (version < 1 || version > answer.Versions.Count)
+            {
+                throw new ArgumentException(
+                    "The answer '" + id + "' has no version " + version.ToString(CultureInfo.InvariantCulture) + ".",
+                    nameof(version));
+            }
+            if (version >= answer.latestVersion)
+            {
+                throw new ArgumentException(
+                    "A rollback goes to an earlier version; "
+                    + version.ToString(CultureInfo.InvariantCulture)
+                    + " is not earlier than the latest version "
+                    + answer.latestVersion.ToString(CultureInfo.InvariantCulture)
+                    + ".",
+                    nameof(version));
+            }
+            Answer updated = answer.CopyWith(version, answer.retired, answer.Tags);
+            Store.Save(updated);
+            return updated;
         }
 
         /// <summary>
@@ -351,41 +339,16 @@ namespace AnointedAutomation.GrantKit.Bank
             return builder.ToString();
         }
 
-        private static bool Carries(Answer answer, IReadOnlyList<string> wanted, TagMatch match)
+        /// <summary>Brings a retired answer back into the tag search.</summary>
+        /// <param name="id">The answer id.</param>
+        /// <returns>The answer, no longer retired.</returns>
+        /// <exception cref="KeyNotFoundException">No answer has that id.</exception>
+        public Answer Unretire(string id)
         {
-            int found = 0;
-            for (int i = 0; i < wanted.Count; i++)
-            {
-                if (HasTag(answer, wanted[i]))
-                {
-                    found++;
-                }
-            }
-
-            if (match == TagMatch.All)
-            {
-                return found == wanted.Count;
-            }
-
-            return found > 0;
-        }
-
-        private static bool HasTag(Answer answer, string tag)
-        {
-            for (int i = 0; i < answer.Tags.Count; i++)
-            {
-                if (string.Equals(answer.Tags[i], tag, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static int CompareById(Answer left, Answer right)
-        {
-            return string.CompareOrdinal(left.Id, right.Id);
+            Answer answer = Require(id);
+            Answer updated = answer.CopyWith(answer.latestVersion, false, answer.Tags);
+            Store.Save(updated);
+            return updated;
         }
 
         private static void AppendAnswer(StringBuilder builder, Answer answer)
@@ -456,18 +419,41 @@ namespace AnointedAutomation.GrantKit.Bank
             builder.Append("\n        }");
         }
 
-        private Answer Require(string id)
+        private static bool Carries(Answer answer, IReadOnlyList<string> wanted, TagMatch match)
         {
-            if (string.IsNullOrWhiteSpace(id))
+            int found = 0;
+            for (int i = 0; i < wanted.Count; i++)
             {
-                throw new ArgumentException("An answer id is required.", nameof(id));
+                if (HasTag(answer, wanted[i]))
+                {
+                    found++;
+                }
             }
-            Answer? answer = Store.Find(id);
-            if (answer == null)
+
+            if (match == TagMatch.All)
             {
-                throw new KeyNotFoundException("The bank has no answer '" + id + "'.");
+                return found == wanted.Count;
             }
-            return answer;
+
+            return found > 0;
+        }
+
+        private static int CompareById(Answer left, Answer right)
+        {
+            return string.CompareOrdinal(left.Id, right.Id);
+        }
+
+        private static bool HasTag(Answer answer, string tag)
+        {
+            for (int i = 0; i < answer.Tags.Count; i++)
+            {
+                if (string.Equals(answer.Tags[i], tag, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private HashSet<string> ReplaceTag(string source, string target)
@@ -497,6 +483,20 @@ namespace AnointedAutomation.GrantKit.Bank
                 changed.Add(answer.Id);
             }
             return changed;
+        }
+
+        private Answer Require(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                throw new ArgumentException("An answer id is required.", nameof(id));
+            }
+            Answer? answer = Store.Find(id);
+            if (answer == null)
+            {
+                throw new KeyNotFoundException("The bank has no answer '" + id + "'.");
+            }
+            return answer;
         }
     }
 }

@@ -80,17 +80,17 @@ namespace AnointedAutomation.GrantKit.Mapping
             this.Findings = findingCopy.AsReadOnly();
         }
 
-        /// <summary>The template the report was made from.</summary>
-        public string TemplateId { get; }
-
-        /// <summary>When the run happened, from the injected clock.</summary>
-        public DateTimeOffset mappedAt { get; }
-
         /// <summary>The mapped fields, in template order.</summary>
         public IReadOnlyList<MappedField> Fields { get; }
 
         /// <summary>The findings of the run, in the order the run reported them.</summary>
         public IReadOnlyList<MappingFinding> Findings { get; }
+
+        /// <summary>When the run happened, from the injected clock.</summary>
+        public DateTimeOffset mappedAt { get; }
+
+        /// <summary>The template the report was made from.</summary>
+        public string TemplateId { get; }
 
         /// <summary>
         /// Writes the report as JSON in a fixed order: the template id, when the run happened, every field and every
