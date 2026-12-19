@@ -15,13 +15,13 @@ namespace AnointedAutomation.Optimization.Logging
     /// </summary>
     internal sealed class LogDispatcher
     {
-        private readonly object _sync = new object();
-        private readonly Queue<LogMessage> _pending = new Queue<LogMessage>();
         private readonly int _capacity;
-        private LogMessage.LogAddedEventHandler? _handlers;
-        private bool _everSubscribed;
+        private readonly Queue<LogMessage> _pending = new Queue<LogMessage>();
+        private readonly object _sync = new object();
         private bool _buffering;
         private long _dropped;
+        private bool _everSubscribed;
+        private LogMessage.LogAddedEventHandler? _handlers;
 
         /// <summary>
         /// Creates a dispatcher whose startup buffer holds at most <paramref name="capacity"/> messages.
@@ -64,6 +64,40 @@ namespace AnointedAutomation.Optimization.Logging
                 }
                 _buffering = true;
                 return true;
+            }
+        }
+
+        /// <summary>
+        /// Delivers a message to every subscriber in isolation, or buffers it while no subscriber has ever attached.
+        /// </summary>
+        /// <param name="log">The new message.</param>
+        internal void Raise(LogMessage log)
+        {
+            LogMessage.LogAddedEventHandler? handlers = Volatile.Read(ref _handlers);
+            if (handlers == null)
+            {
+                lock (_sync)
+                {
+                    if (_buffering && !_everSubscribed)
+                    {
+                        if (_pending.Count >= _capacity)
+                        {
+                            _pending.Dequeue();
+                            _dropped++;
+                        }
+                        _pending.Enqueue(log);
+                        return;
+                    }
+                    handlers = _handlers;
+                }
+                if (handlers == null)
+                {
+                    return;
+                }
+            }
+            foreach (Delegate handler in handlers.GetInvocationList())
+            {
+                Invoke((LogMessage.LogAddedEventHandler)handler, log);
             }
         }
 
@@ -120,43 +154,10 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Delivers a message to every subscriber in isolation, or buffers it while no subscriber has ever attached.
-        /// </summary>
-        /// <param name="log">The new message.</param>
-        internal void Raise(LogMessage log)
-        {
-            LogMessage.LogAddedEventHandler? handlers = Volatile.Read(ref _handlers);
-            if (handlers == null)
-            {
-                lock (_sync)
-                {
-                    if (_buffering && !_everSubscribed)
-                    {
-                        if (_pending.Count >= _capacity)
-                        {
-                            _pending.Dequeue();
-                            _dropped++;
-                        }
-                        _pending.Enqueue(log);
-                        return;
-                    }
-                    handlers = _handlers;
-                }
-                if (handlers == null)
-                {
-                    return;
-                }
-            }
-            foreach (Delegate handler in handlers.GetInvocationList())
-            {
-                Invoke((LogMessage.LogAddedEventHandler)handler, log);
-            }
-        }
-
-        /// <summary>
         /// Runs one subscriber; a subscriber that throws is logged at Warning with the full exception and never
         /// propagates into the code that merely logged.
         /// </summary>
+
         private static void Invoke(LogMessage.LogAddedEventHandler handler, LogMessage log)
         {
             try

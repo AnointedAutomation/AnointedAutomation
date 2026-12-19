@@ -87,30 +87,89 @@ namespace AnointedAutomation.A11yAudit
             string helpUrl,
             bool allowBestPractice)
         {
+            ValidateId(id);
+            ValidateCriteriaNotNull(criteria);
+            ValidateCriteriaCount(criteria, allowBestPractice);
+            ValidateLevel(level, allowBestPractice);
+            ValidateImpact(impact);
+            ValidateHelp(help);
+            ValidateHelpUrl(helpUrl, allowBestPractice);
+
+            Id = id;
+            _criteria = CopyCriteria(criteria);
+            this.level = level;
+            this.impact = impact;
+            Help = help;
+            HelpUrl = helpUrl;
+        }
+
+        /// <summary>Throws when the rule id is blank.</summary>
+        /// <param name="id">The id to validate.</param>
+        private static void ValidateId(string id)
+        {
             if (string.IsNullOrWhiteSpace(id))
             {
                 throw new ArgumentException("A rule needs an id.", nameof(id));
             }
+        }
+
+        /// <summary>Throws when the criteria list is null.</summary>
+        /// <param name="criteria">The criteria list to validate.</param>
+        private static void ValidateCriteriaNotNull(IReadOnlyList<string> criteria)
+        {
             if (criteria == null)
             {
                 throw new ArgumentException("A rule needs a criteria list; use an empty one for a best-practice rule.", nameof(criteria));
             }
+        }
+
+        /// <summary>Throws when a non-best-practice rule has no criterion.</summary>
+        /// <param name="criteria">The criteria list to validate.</param>
+        /// <param name="allowBestPractice">True when an empty list is allowed.</param>
+        private static void ValidateCriteriaCount(IReadOnlyList<string> criteria, bool allowBestPractice)
+        {
             if (criteria.Count == 0 && !allowBestPractice)
             {
                 throw new ArgumentException("A rule needs at least one WCAG success criterion.", nameof(criteria));
             }
+        }
+
+        /// <summary>Throws when a non-best-practice rule has no conformance level.</summary>
+        /// <param name="level">The level to validate.</param>
+        /// <param name="allowBestPractice">True when None is allowed.</param>
+        private static void ValidateLevel(A11yLevel level, bool allowBestPractice)
+        {
             if (level == A11yLevel.None && !allowBestPractice)
             {
                 throw new ArgumentException("A rule needs a conformance level of A or AA.", nameof(level));
             }
+        }
+
+        /// <summary>Throws when the impact is <see cref="A11yImpact.None"/>.</summary>
+        /// <param name="impact">The impact to validate.</param>
+        private static void ValidateImpact(A11yImpact impact)
+        {
             if (impact == A11yImpact.None)
             {
                 throw new ArgumentException("A rule needs an impact.", nameof(impact));
             }
+        }
+
+        /// <summary>Throws when the help text is blank.</summary>
+        /// <param name="help">The help text to validate.</param>
+        private static void ValidateHelp(string help)
+        {
             if (string.IsNullOrWhiteSpace(help))
             {
                 throw new ArgumentException("A rule needs help text.", nameof(help));
             }
+        }
+
+        /// <summary>Throws when the help URL is blank or the wrong kind of URL.</summary>
+        /// <param name="helpUrl">The help URL to validate.</param>
+        /// <param name="allowBestPractice">True when an absolute http(s) URL is enough.</param>
+        private static void ValidateHelpUrl(string helpUrl, bool allowBestPractice)
+        {
             if (string.IsNullOrWhiteSpace(helpUrl))
             {
                 throw new ArgumentException("A rule needs a help URL.", nameof(helpUrl));
@@ -127,7 +186,13 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A rule help URL must be an absolute web URL.", nameof(helpUrl));
             }
+        }
 
+        /// <summary>Copies the criteria, rejecting any that are not <c>major.minor.sub</c>.</summary>
+        /// <param name="criteria">The criteria to validate and copy.</param>
+        /// <returns>A copy of the criteria.</returns>
+        private static List<string> CopyCriteria(IReadOnlyList<string> criteria)
+        {
             List<string> copy = new List<string>(criteria.Count);
             foreach (string criterion in criteria)
             {
@@ -139,13 +204,7 @@ namespace AnointedAutomation.A11yAudit
                 }
                 copy.Add(criterion);
             }
-
-            Id = id;
-            _criteria = copy;
-            this.level = level;
-            this.impact = impact;
-            Help = help;
-            HelpUrl = helpUrl;
+            return copy;
         }
 
         /// <summary>Stable kebab-case id, for example <c>img-alt</c>.</summary>

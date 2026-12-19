@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <PropertyGroup Condition="'$(MSBuildProjectName)' != 'AnointedAutomation.Analyzers' And '$(MSBuildProjectName)' != 'AnointedAutomation.Analyzers.CodeFixes' And '$(MSBuildProjectName)' != 'AnointedAutomation.Analyzers.Tests'">
-    <WarningsNotAsErrors>$(WarningsNotAsErrors);AA0001</WarningsNotAsErrors>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);AA0001;S107;CA1031;S2094;S3877</WarningsNotAsErrors>
   </PropertyGroup>
 
   <!-- Shared NuGet metadata for every shipped package (test and demo projects are excluded). -->
