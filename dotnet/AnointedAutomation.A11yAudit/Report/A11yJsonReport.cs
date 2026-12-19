@@ -12,6 +12,7 @@ namespace AnointedAutomation.A11yAudit.Report
     /// </summary>
     public static class A11yJsonReport
     {
+
         /// <summary>Writes a run as JSON.</summary>
         /// <param name="site">The run to write. Not null.</param>
         /// <returns>The JSON text.</returns>
@@ -137,5 +138,5 @@ namespace AnointedAutomation.A11yAudit.Report
 
             json.WriteEndObject();
         }
-    }
+}
 }

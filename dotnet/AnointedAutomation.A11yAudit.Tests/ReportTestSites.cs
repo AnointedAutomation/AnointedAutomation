@@ -16,6 +16,7 @@ namespace AnointedAutomation.A11yAudit.Tests
 
         /// <summary>The site URL every test site uses.</summary>
         internal const string SiteUrl = "https://example.com/";
+
         /// <summary>The injected date every report in these tests says it was checked on.</summary>
         internal static readonly DateOnly GeneratedOn = new DateOnly(2026, 12, 10);
 
@@ -128,8 +129,7 @@ namespace AnointedAutomation.A11yAudit.Tests
         /// <param name="snippet">The element snippet, not escaped yet.</param>
         /// <param name="message">The rule message.</param>
         /// <param name="line">The 1-based source line.</param>
-        /// <param name="elementText">The element's own visible text, or null when it has none.</param>
-        /// <param name="headingText">The text of the nearest heading before the element, or null when there is none.</param>
+        /// <param name="texts">The optional element text and heading text.</param>
         /// <returns>The finding.</returns>
         private static A11yFinding Finding(
             string ruleId,
@@ -138,9 +138,10 @@ namespace AnointedAutomation.A11yAudit.Tests
             string snippet,
             string message,
             int line,
-            string? elementText = null,
-            string? headingText = null)
+            params string?[] texts)
         {
+            string? elementText = texts != null && texts.Length > 0 ? texts[0] : null;
+            string? headingText = texts != null && texts.Length > 1 ? texts[1] : null;
             return new A11yFinding(ruleId, A11yStatus.Failed, impact, SiteUrl, path, snippet, message, line, 1, A11ySource.Native, elementText, headingText);
         }
 
@@ -179,5 +180,5 @@ namespace AnointedAutomation.A11yAudit.Tests
         {
             return new A11ySiteResult(SiteUrl, pages, new A11yFinding[0], 0, 0);
         }
-    }
+}
 }
