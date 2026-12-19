@@ -14,49 +14,40 @@ namespace AnointedAutomation.AdGrantsCompliance
     /// </summary>
     public sealed class AccountSnapshotBuilder
     {
-        private const string CampaignsExport = "campaigns";
-        private const string AdGroupsExport = "ad-groups";
-        private const string KeywordsExport = "keywords";
-        private const string LocationsExport = "locations";
-        private const string PerformanceExport = "performance";
-        private const string SitelinksExport = "sitelinks";
-        private const string CampaignIdColumn = "Campaign ID";
-        private const string CampaignNameColumn = "Campaign";
         private const string AdGroupIdColumn = "Ad group ID";
 
-        private readonly List<CampaignDraft> _campaigns = new List<CampaignDraft>();
-        private readonly Dictionary<string, CampaignDraft> _campaignsById = new Dictionary<string, CampaignDraft>(StringComparer.Ordinal);
+        private const string AdGroupsExport = "ad-groups";
+
+        private const string CampaignIdColumn = "Campaign ID";
+
+        private const string CampaignNameColumn = "Campaign";
+
+        private const string CampaignsExport = "campaigns";
+
+        private const string KeywordsExport = "keywords";
+
+        private const string LocationsExport = "locations";
+
+        private const string PerformanceExport = "performance";
+
+        private const string SitelinksExport = "sitelinks";
+
         private readonly Dictionary<string, AdGroupDraft> _adGroupsById = new Dictionary<string, AdGroupDraft>(StringComparer.Ordinal);
+
         private readonly HashSet<string> _adIds = new HashSet<string>(StringComparer.Ordinal);
-        private readonly List<MonthlyPerformance> _months = new List<MonthlyPerformance>();
+
+        private readonly List<CampaignDraft> _campaigns = new List<CampaignDraft>();
+
+        private readonly Dictionary<string, CampaignDraft> _campaignsById = new Dictionary<string, CampaignDraft>(StringComparer.Ordinal);
+
         private readonly HashSet<DateOnly> _monthKeys = new HashSet<DateOnly>();
+
+        private readonly List<MonthlyPerformance> _months = new List<MonthlyPerformance>();
+
         private readonly List<SitelinkAsset> _sitelinks = new List<SitelinkAsset>();
 
-        /// <summary>Reads the campaign export.</summary>
-        /// <param name="csv">Columns <c>Campaign ID</c> and <c>Campaign</c>. Not null.</param>
-        /// <returns>This builder, for chaining.</returns>
-        /// <exception cref="AdGrantsFormatException">The export is malformed, or an id or name is missing.</exception>
-        public AccountSnapshotBuilder AddCampaignsCsv(string csv)
-        {
-            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, CampaignsExport);
-            Dictionary<string, int> columns = Header(rows[0], CampaignsExport, CampaignIdColumn, CampaignNameColumn);
-            for (int i = 1; i < rows.Count; i++)
-            {
-                CsvRow row = rows[i];
-                string id = Required(row, columns, CampaignIdColumn, CampaignsExport);
-                string name = Required(row, columns, CampaignNameColumn, CampaignsExport);
-                if (_campaignsById.ContainsKey(id))
-                {
-                    throw new AdGrantsFormatException(DuplicateMessage("campaign id", id), CampaignsExport, row.line);
-                }
-
-                CampaignDraft draft = new CampaignDraft(id, name);
-                _campaigns.Add(draft);
-                _campaignsById.Add(id, draft);
-            }
-
-            return this;
-        }
+        /// <summary>The conversion tracking setup read from the performance export, or null before it is read.</summary>
+        public ConversionTracking? Conversion { get; private set; }
 
         /// <summary>Reads the ad group export.</summary>
         /// <param name="csv">Columns <c>Campaign ID</c>, <c>Ad group ID</c> and <c>Ad group</c>. Not null.</param>
@@ -114,6 +105,32 @@ namespace AnointedAutomation.AdGrantsCompliance
             return this;
         }
 
+        /// <summary>Reads the campaign export.</summary>
+        /// <param name="csv">Columns <c>Campaign ID</c> and <c>Campaign</c>. Not null.</param>
+        /// <returns>This builder, for chaining.</returns>
+        /// <exception cref="AdGrantsFormatException">The export is malformed, or an id or name is missing.</exception>
+        public AccountSnapshotBuilder AddCampaignsCsv(string csv)
+        {
+            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, CampaignsExport);
+            Dictionary<string, int> columns = Header(rows[0], CampaignsExport, CampaignIdColumn, CampaignNameColumn);
+            for (int i = 1; i < rows.Count; i++)
+            {
+                CsvRow row = rows[i];
+                string id = Required(row, columns, CampaignIdColumn, CampaignsExport);
+                string name = Required(row, columns, CampaignNameColumn, CampaignsExport);
+                if (_campaignsById.ContainsKey(id))
+                {
+                    throw new AdGrantsFormatException(DuplicateMessage("campaign id", id), CampaignsExport, row.line);
+                }
+
+                CampaignDraft draft = new CampaignDraft(id, name);
+                _campaigns.Add(draft);
+                _campaignsById.Add(id, draft);
+            }
+
+            return this;
+        }
+
         /// <summary>Reads the keyword export.</summary>
         /// <param name="csv">Columns <c>Campaign ID</c>, <c>Ad group ID</c>, <c>Keyword</c> and <c>Quality Score</c>. Not null.</param>
         /// <returns>This builder, for chaining.</returns>
@@ -132,45 +149,6 @@ namespace AnointedAutomation.AdGrantsCompliance
                 int score = ParseQualityScore(scoreText, row.line);
                 AdGroupDraft adGroup = AdGroup(adGroupId, campaignId, row.line, KeywordsExport);
                 adGroup.Keywords.Add(new KeywordData(text, score, null, null));
-            }
-
-            return this;
-        }
-
-        /// <summary>Reads the sitelink asset export.</summary>
-        /// <param name="csv">
-        /// Columns <c>Asset</c>, <c>Final URL</c> and <c>Status</c>, and <c>Campaign</c> when the asset is not account
-        /// level; one row per sitelink asset. Not null.
-        /// </param>
-        /// <returns>This builder, for chaining.</returns>
-        /// <exception cref="AdGrantsFormatException">A row has a missing or invalid value, or a column is missing.</exception>
-        public AccountSnapshotBuilder AddSitelinksCsv(string csv)
-        {
-            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, SitelinksExport);
-            Dictionary<string, int> columns = Header(rows[0], SitelinksExport, "Asset", "Final URL", "Status");
-            int campaignIndex = -1;
-            if (columns.ContainsKey(CampaignNameColumn))
-            {
-                campaignIndex = columns[CampaignNameColumn];
-            }
-
-            for (int i = 1; i < rows.Count; i++)
-            {
-                CsvRow row = rows[i];
-                string text = Required(row, columns, "Asset", SitelinksExport);
-                string finalUrl = Required(row, columns, "Final URL", SitelinksExport);
-                EntityStatus status = ParseEntityStatus(Required(row, columns, "Status", SitelinksExport), row.line);
-                string? campaignName = null;
-                if (campaignIndex >= 0 && campaignIndex < row.Fields.Count)
-                {
-                    string campaign = row.Fields[campaignIndex].Trim();
-                    if (campaign.Length > 0)
-                    {
-                        campaignName = campaign;
-                    }
-                }
-
-                _sitelinks.Add(new SitelinkAsset(text, finalUrl, status, campaignName));
             }
 
             return this;
@@ -275,8 +253,44 @@ namespace AnointedAutomation.AdGrantsCompliance
             return this;
         }
 
-        /// <summary>The conversion tracking setup read from the performance export, or null before it is read.</summary>
-        public ConversionTracking? Conversion { get; private set; }
+        /// <summary>Reads the sitelink asset export.</summary>
+        /// <param name="csv">
+        /// Columns <c>Asset</c>, <c>Final URL</c> and <c>Status</c>, and <c>Campaign</c> when the asset is not account
+        /// level; one row per sitelink asset. Not null.
+        /// </param>
+        /// <returns>This builder, for chaining.</returns>
+        /// <exception cref="AdGrantsFormatException">A row has a missing or invalid value, or a column is missing.</exception>
+        public AccountSnapshotBuilder AddSitelinksCsv(string csv)
+        {
+            IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, SitelinksExport);
+            Dictionary<string, int> columns = Header(rows[0], SitelinksExport, "Asset", "Final URL", "Status");
+            int campaignIndex = -1;
+            if (columns.ContainsKey(CampaignNameColumn))
+            {
+                campaignIndex = columns[CampaignNameColumn];
+            }
+
+            for (int i = 1; i < rows.Count; i++)
+            {
+                CsvRow row = rows[i];
+                string text = Required(row, columns, "Asset", SitelinksExport);
+                string finalUrl = Required(row, columns, "Final URL", SitelinksExport);
+                EntityStatus status = ParseEntityStatus(Required(row, columns, "Status", SitelinksExport), row.line);
+                string? campaignName = null;
+                if (campaignIndex >= 0 && campaignIndex < row.Fields.Count)
+                {
+                    string campaign = row.Fields[campaignIndex].Trim();
+                    if (campaign.Length > 0)
+                    {
+                        campaignName = campaign;
+                    }
+                }
+
+                _sitelinks.Add(new SitelinkAsset(text, finalUrl, status, campaignName));
+            }
+
+            return this;
+        }
 
         /// <summary>Builds the snapshot.</summary>
         /// <returns>The snapshot, with the months oldest first.</returns>
@@ -335,19 +349,51 @@ namespace AnointedAutomation.AdGrantsCompliance
             return new AccountSnapshot(campaigns.AsReadOnly(), months.AsReadOnly(), _sitelinks.AsReadOnly(), this.Conversion);
         }
 
-        /// <summary>Describe a repeated identifier or header in the source export.</summary>
-        private static string DuplicateMessage(string kind, string value) => $"The {kind} '{value}' appears twice.";
+        private AdGroupDraft AdGroup(string adGroupId, string campaignId, int line, string export)
+        {
+            AdGroupDraft? adGroup;
+            if (!_adGroupsById.TryGetValue(adGroupId, out adGroup))
+            {
+                throw new AdGrantsFormatException(
+                    "The ad group id '" + adGroupId + "' is not in the ad-groups export.",
+                    export,
+                    line);
+            }
+            if (!string.Equals(adGroup.Campaign.Id, campaignId, StringComparison.Ordinal))
+            {
+                throw new AdGrantsFormatException(
+                    "The ad group id '" + adGroupId + "' is in campaign '" + adGroup.Campaign.Id + "', not '" + campaignId + "'.",
+                    export,
+                    line);
+            }
+
+            return adGroup;
+        }
+
+        private CampaignDraft Campaign(string campaignId, int line, string export)
+        {
+            CampaignDraft? campaign;
+            if (!_campaignsById.TryGetValue(campaignId, out campaign))
+            {
+                throw new AdGrantsFormatException(
+                    "The campaign id '" + campaignId + "' is not in the campaigns export.",
+                    export,
+                    line);
+            }
+
+            return campaign;
+        }
 
         /// <summary>Quote the column name consistently in import errors.</summary>
         private static string ColumnLabel(string column) => $"The column '{column}'";
-
-        /// <summary>Describe a required cell with no usable value.</summary>
-        private static string MissingValueMessage(string column) => ColumnLabel(column) + " has no value.";
 
         private static int CompareMonths(MonthlyPerformance left, MonthlyPerformance right)
         {
             return left.Month.CompareTo(right.Month);
         }
+
+        /// <summary>Describe a repeated identifier or header in the source export.</summary>
+        private static string DuplicateMessage(string kind, string value) => $"The {kind} '{value}' appears twice.";
 
         private static Dictionary<string, int> Header(CsvRow header, string export, params string[] names)
         {
@@ -383,124 +429,52 @@ namespace AnointedAutomation.AdGrantsCompliance
             return columns;
         }
 
-        private static string Required(CsvRow row, Dictionary<string, int> columns, string column, string export)
-        {
-            int index = columns[column];
-            if (index >= row.Fields.Count)
-            {
-                throw new AdGrantsFormatException(MissingValueMessage(column), export, row.line);
-            }
+        /// <summary>Describe a required cell with no usable value.</summary>
+        private static string MissingValueMessage(string column) => ColumnLabel(column) + " has no value.";
 
-            string value = row.Fields[index].Trim();
-            if (value.Length == 0)
-            {
-                throw new AdGrantsFormatException(MissingValueMessage(column), export, row.line);
-            }
-
-            return value;
-        }
-
-        private CampaignDraft Campaign(string campaignId, int line, string export)
-        {
-            CampaignDraft? campaign;
-            if (!_campaignsById.TryGetValue(campaignId, out campaign))
-            {
-                throw new AdGrantsFormatException(
-                    "The campaign id '" + campaignId + "' is not in the campaigns export.",
-                    export,
-                    line);
-            }
-
-            return campaign;
-        }
-
-        private AdGroupDraft AdGroup(string adGroupId, string campaignId, int line, string export)
-        {
-            AdGroupDraft? adGroup;
-            if (!_adGroupsById.TryGetValue(adGroupId, out adGroup))
-            {
-                throw new AdGrantsFormatException(
-                    "The ad group id '" + adGroupId + "' is not in the ad-groups export.",
-                    export,
-                    line);
-            }
-            if (!string.Equals(adGroup.Campaign.Id, campaignId, StringComparison.Ordinal))
-            {
-                throw new AdGrantsFormatException(
-                    "The ad group id '" + adGroupId + "' is in campaign '" + adGroup.Campaign.Id + "', not '" + campaignId + "'.",
-                    export,
-                    line);
-            }
-
-            return adGroup;
-        }
-
-        private static int ParseQualityScore(string text, int line)
-        {
-            if (string.Equals(text, "--", StringComparison.Ordinal) || string.Equals(text, "\u2014", StringComparison.Ordinal))
-            {
-                return 0;
-            }
-
-            int score;
-            if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out score) || score < 1 || score > 10)
-            {
-                throw new AdGrantsFormatException(
-                    "The Quality Score '" + text + "' is not a number from 1 to 10.",
-                    KeywordsExport,
-                    line);
-            }
-
-            return score;
-        }
-
-        private static long ParseCount(string text, string column, int line)
-        {
-            string digits = text.Replace(",", string.Empty);
-            long value;
-            if (!long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out value))
-            {
-                throw new AdGrantsFormatException(
-                    ColumnLabel(column) + " has the value '" + text + "', which is not a whole number.",
-                    PerformanceExport,
-                    line);
-            }
-
-            return value;
-        }
-
-        private static DateOnly ParseMonth(string text, int line)
-        {
-            DateTime value;
-            if (DateTime.TryParseExact(text, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out value))
-            {
-                return new DateOnly(value.Year, value.Month, 1);
-            }
-            if (DateTime.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out value))
-            {
-                return new DateOnly(value.Year, value.Month, 1);
-            }
-
-            throw new AdGrantsFormatException(
-                "The month '" + text + "' is not yyyy-MM or yyyy-MM-dd.",
-                PerformanceExport,
-                line);
-        }
-
-        private static bool ParseTracking(string text, int line)
+        private static AdStatus ParseAdStatus(string text, int line)
         {
             if (string.Equals(text, "enabled", StringComparison.OrdinalIgnoreCase))
             {
-                return true;
+                return AdStatus.Enabled;
             }
-            if (string.Equals(text, "disabled", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(text, "paused", StringComparison.OrdinalIgnoreCase))
             {
-                return false;
+                return AdStatus.Paused;
+            }
+            if (string.Equals(text, "removed", StringComparison.OrdinalIgnoreCase))
+            {
+                return AdStatus.Removed;
             }
 
             throw new AdGrantsFormatException(
-                "The conversion tracking '" + text + "' is not enabled or disabled.",
-                PerformanceExport,
+                "The ad status '" + text + "' is not enabled, paused or removed.",
+                "ads",
+                line);
+        }
+
+        private static AdType ParseAdType(string text, int line)
+        {
+            if (string.Equals(text, "text", StringComparison.OrdinalIgnoreCase))
+            {
+                return AdType.Text;
+            }
+            if (string.Equals(text, "responsive search", StringComparison.OrdinalIgnoreCase))
+            {
+                return AdType.ResponsiveSearch;
+            }
+            if (string.Equals(text, "responsive display", StringComparison.OrdinalIgnoreCase))
+            {
+                return AdType.ResponsiveDisplay;
+            }
+            if (string.Equals(text, "other", StringComparison.OrdinalIgnoreCase))
+            {
+                return AdType.Other;
+            }
+
+            throw new AdGrantsFormatException(
+                "The ad type '" + text + "' is not text, responsive search, responsive display or other.",
+                "ads",
                 line);
         }
 
@@ -518,6 +492,42 @@ namespace AnointedAutomation.AdGrantsCompliance
             throw new AdGrantsFormatException(
                 "The conversion category '" + text + "' is not Other.",
                 PerformanceExport,
+                line);
+        }
+
+        private static long ParseCount(string text, string column, int line)
+        {
+            string digits = text.Replace(",", string.Empty);
+            long value;
+            if (!long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out value))
+            {
+                throw new AdGrantsFormatException(
+                    ColumnLabel(column) + " has the value '" + text + "', which is not a whole number.",
+                    PerformanceExport,
+                    line);
+            }
+
+            return value;
+        }
+
+        private static EntityStatus ParseEntityStatus(string text, int line)
+        {
+            if (string.Equals(text, "enabled", StringComparison.OrdinalIgnoreCase))
+            {
+                return EntityStatus.Enabled;
+            }
+            if (string.Equals(text, "paused", StringComparison.OrdinalIgnoreCase))
+            {
+                return EntityStatus.Paused;
+            }
+            if (string.Equals(text, "removed", StringComparison.OrdinalIgnoreCase))
+            {
+                return EntityStatus.Removed;
+            }
+
+            throw new AdGrantsFormatException(
+                "The status '" + text + "' is not enabled, paused or removed.",
+                SitelinksExport,
                 line);
         }
 
@@ -566,92 +576,75 @@ namespace AnointedAutomation.AdGrantsCompliance
                 line);
         }
 
-        private static AdType ParseAdType(string text, int line)
+        private static DateOnly ParseMonth(string text, int line)
         {
-            if (string.Equals(text, "text", StringComparison.OrdinalIgnoreCase))
+            DateTime value;
+            if (DateTime.TryParseExact(text, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out value))
             {
-                return AdType.Text;
+                return new DateOnly(value.Year, value.Month, 1);
             }
-            if (string.Equals(text, "responsive search", StringComparison.OrdinalIgnoreCase))
+            if (DateTime.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out value))
             {
-                return AdType.ResponsiveSearch;
-            }
-            if (string.Equals(text, "responsive display", StringComparison.OrdinalIgnoreCase))
-            {
-                return AdType.ResponsiveDisplay;
-            }
-            if (string.Equals(text, "other", StringComparison.OrdinalIgnoreCase))
-            {
-                return AdType.Other;
+                return new DateOnly(value.Year, value.Month, 1);
             }
 
             throw new AdGrantsFormatException(
-                "The ad type '" + text + "' is not text, responsive search, responsive display or other.",
-                "ads",
+                "The month '" + text + "' is not yyyy-MM or yyyy-MM-dd.",
+                PerformanceExport,
                 line);
         }
 
-        private static EntityStatus ParseEntityStatus(string text, int line)
+        private static int ParseQualityScore(string text, int line)
+        {
+            if (string.Equals(text, "--", StringComparison.Ordinal) || string.Equals(text, "\u2014", StringComparison.Ordinal))
+            {
+                return 0;
+            }
+
+            int score;
+            if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out score) || score < 1 || score > 10)
+            {
+                throw new AdGrantsFormatException(
+                    "The Quality Score '" + text + "' is not a number from 1 to 10.",
+                    KeywordsExport,
+                    line);
+            }
+
+            return score;
+        }
+
+        private static bool ParseTracking(string text, int line)
         {
             if (string.Equals(text, "enabled", StringComparison.OrdinalIgnoreCase))
             {
-                return EntityStatus.Enabled;
+                return true;
             }
-            if (string.Equals(text, "paused", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(text, "disabled", StringComparison.OrdinalIgnoreCase))
             {
-                return EntityStatus.Paused;
-            }
-            if (string.Equals(text, "removed", StringComparison.OrdinalIgnoreCase))
-            {
-                return EntityStatus.Removed;
+                return false;
             }
 
             throw new AdGrantsFormatException(
-                "The status '" + text + "' is not enabled, paused or removed.",
-                SitelinksExport,
+                "The conversion tracking '" + text + "' is not enabled or disabled.",
+                PerformanceExport,
                 line);
         }
 
-        private static AdStatus ParseAdStatus(string text, int line)
+        private static string Required(CsvRow row, Dictionary<string, int> columns, string column, string export)
         {
-            if (string.Equals(text, "enabled", StringComparison.OrdinalIgnoreCase))
+            int index = columns[column];
+            if (index >= row.Fields.Count)
             {
-                return AdStatus.Enabled;
-            }
-            if (string.Equals(text, "paused", StringComparison.OrdinalIgnoreCase))
-            {
-                return AdStatus.Paused;
-            }
-            if (string.Equals(text, "removed", StringComparison.OrdinalIgnoreCase))
-            {
-                return AdStatus.Removed;
+                throw new AdGrantsFormatException(MissingValueMessage(column), export, row.line);
             }
 
-            throw new AdGrantsFormatException(
-                "The ad status '" + text + "' is not enabled, paused or removed.",
-                "ads",
-                line);
-        }
-
-        private sealed class CampaignDraft
-        {
-            internal CampaignDraft(string id, string name)
+            string value = row.Fields[index].Trim();
+            if (value.Length == 0)
             {
-                this.Id = id;
-                this.Name = name;
+                throw new AdGrantsFormatException(MissingValueMessage(column), export, row.line);
             }
 
-            internal string Id { get; }
-
-            internal string Name { get; }
-
-            internal bool HasSetting { get; set; }
-
-            internal GeoSetting Setting { get; set; }
-
-            internal List<GeoTarget> GeoTargets { get; } = new List<GeoTarget>();
-
-            internal List<AdGroupDraft> AdGroups { get; } = new List<AdGroupDraft>();
+            return value;
         }
 
         private sealed class AdGroupDraft
@@ -672,6 +665,27 @@ namespace AnointedAutomation.AdGrantsCompliance
             internal List<KeywordData> Keywords { get; } = new List<KeywordData>();
 
             internal string Name { get; }
+        }
+
+        private sealed class CampaignDraft
+        {
+            internal CampaignDraft(string id, string name)
+            {
+                this.Id = id;
+                this.Name = name;
+            }
+
+            internal List<AdGroupDraft> AdGroups { get; } = new List<AdGroupDraft>();
+
+            internal List<GeoTarget> GeoTargets { get; } = new List<GeoTarget>();
+
+            internal bool HasSetting { get; set; }
+
+            internal string Id { get; }
+
+            internal string Name { get; }
+
+            internal GeoSetting Setting { get; set; }
         }
     }
 }

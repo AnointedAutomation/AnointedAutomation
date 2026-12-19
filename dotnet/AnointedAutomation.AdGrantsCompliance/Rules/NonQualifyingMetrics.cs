@@ -12,7 +12,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
     /// </summary>
     public static class NonQualifyingMetrics
     {
-        private static readonly string[] Terms =
+        private static readonly IReadOnlyList<string> ReadOnlyTerms = Array.AsReadOnly(new string[]
         {
             "page view",
             "pageview",
@@ -21,14 +21,12 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             "time on site",
             "time-on-site",
             "scroll",
-        };
-
-        private static readonly IReadOnlyList<string> ReadOnlyTerms = Array.AsReadOnly(Terms);
-
-        /// <summary>The default terms, lowercase, compared against the lowercase name and type of an action.</summary>
-        public static IReadOnlyList<string> Words { get { return ReadOnlyTerms; } }
+        });
 
         /// <summary>The policy page the terms come from.</summary>
         public static PolicySource Source { get { return PolicySources.AccountManagement; } }
+
+        /// <summary>The default terms, lowercase, compared against the lowercase name and type of an action.</summary>
+        public static IReadOnlyList<string> Words { get { return ReadOnlyTerms; } }
     }
 }

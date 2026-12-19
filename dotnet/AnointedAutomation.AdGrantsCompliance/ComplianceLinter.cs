@@ -23,46 +23,9 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <exception cref="ArgumentException">A setting is outside its range, or a term list is null.</exception>
         public ComplianceLinter(ComplianceOptions options)
         {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
-            if (options.BrandTerms == null)
-            {
-                throw new ArgumentException("The brand term list is not null.", nameof(options));
-            }
-            if (options.ApprovedMedicalTerms == null)
-            {
-                throw new ArgumentException("The approved medical term list is not null.", nameof(options));
-            }
-            if (options.NonQualifyingConversionTerms == null)
-            {
-                throw new ArgumentException("The non-qualifying conversion term list is not null.", nameof(options));
-            }
-            TimeProvider? clock = options.clock;
-            if (clock == null)
-            {
-                throw new ArgumentException("The clock is not null.", nameof(options));
-            }
-            if (options.conversionClickRatioWarning < 0m || options.conversionClickRatioWarning > 1m)
-            {
-                throw new ArgumentException("The conversion to click ratio warning is 0 to 1.", nameof(options));
-            }
-            if (options.accountCreated.HasValue && options.accountCreated.Value == default)
-            {
-                throw new ArgumentException("The account creation date is a real date.", nameof(options));
-            }
-            if (options.ServiceAreaLocations == null)
-            {
-                throw new ArgumentException("The service area location list is not null.", nameof(options));
-            }
-            for (int i = 0; i < options.ServiceAreaLocations.Count; i++)
-            {
-                if (string.IsNullOrWhiteSpace(options.ServiceAreaLocations[i]))
-                {
-                    throw new ArgumentException("A service area location is not blank.", nameof(options));
-                }
-            }
+            TimeProvider clock = ValidateOptions(options);
+            ValidateServiceArea(options);
+            ValidateTermLists(options);
 
             _rules = new AdGrantsRule[]
             {
@@ -110,6 +73,60 @@ namespace AnointedAutomation.AdGrantsCompliance
             }
 
             return new ComplianceReport(findings.AsReadOnly());
+        }
+
+        private static TimeProvider ValidateOptions(ComplianceOptions options)
+        {
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            TimeProvider? clock = options.clock;
+            if (clock == null)
+            {
+                throw new ArgumentException("The clock is not null.", nameof(options));
+            }
+            if (options.conversionClickRatioWarning < 0m || options.conversionClickRatioWarning > 1m)
+            {
+                throw new ArgumentException("The conversion to click ratio warning is 0 to 1.", nameof(options));
+            }
+            if (options.accountCreated.HasValue && options.accountCreated.Value == default)
+            {
+                throw new ArgumentException("The account creation date is a real date.", nameof(options));
+            }
+
+            return clock;
+        }
+
+        private static void ValidateServiceArea(ComplianceOptions options)
+        {
+            if (options.ServiceAreaLocations == null)
+            {
+                throw new ArgumentException("The service area location list is not null.", nameof(options));
+            }
+            for (int i = 0; i < options.ServiceAreaLocations.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(options.ServiceAreaLocations[i]))
+                {
+                    throw new ArgumentException("A service area location is not blank.", nameof(options));
+                }
+            }
+        }
+
+        private static void ValidateTermLists(ComplianceOptions options)
+        {
+            if (options.BrandTerms == null)
+            {
+                throw new ArgumentException("The brand term list is not null.", nameof(options));
+            }
+            if (options.ApprovedMedicalTerms == null)
+            {
+                throw new ArgumentException("The approved medical term list is not null.", nameof(options));
+            }
+            if (options.NonQualifyingConversionTerms == null)
+            {
+                throw new ArgumentException("The non-qualifying conversion term list is not null.", nameof(options));
+            }
         }
     }
 }

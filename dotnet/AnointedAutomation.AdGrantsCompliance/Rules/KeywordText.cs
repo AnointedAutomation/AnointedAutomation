@@ -24,19 +24,39 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 throw new ArgumentException("A keyword to normalize is not null or blank.", nameof(keyword));
             }
 
-            string text = keyword.Trim();
-            if (text.Length >= 2)
+            return NormalizeTokens(UnwrapMatchType(keyword.Trim()));
+        }
+
+        /// <summary>Counts the words of an already normalized keyword.</summary>
+        /// <param name="normalized">The normalized keyword, from <see cref="Normalize"/>.</param>
+        /// <returns>The number of words, or 0 when the text holds none.</returns>
+        /// <exception cref="ArgumentNullException">The text is null.</exception>
+        internal static int TokenCount(string normalized)
+        {
+            if (normalized == null)
             {
-                char first = text[0];
-                char last = text[text.Length - 1];
-                bool bracketed = first == '[' && last == ']';
-                bool quoted = first == '"' && last == '"';
-                if (bracketed || quoted)
+                throw new ArgumentNullException(nameof(normalized));
+            }
+
+            if (normalized.Length == 0)
+            {
+                return 0;
+            }
+
+            int count = 1;
+            for (int i = 0; i < normalized.Length; i++)
+            {
+                if (normalized[i] == ' ')
                 {
-                    text = text.Substring(1, text.Length - 2).Trim();
+                    count++;
                 }
             }
 
+            return count;
+        }
+
+        private static string NormalizeTokens(string text)
+        {
             StringBuilder normalized = new StringBuilder(text.Length);
             bool afterSpace = false;
             for (int i = 0; i < text.Length; i++)
@@ -66,32 +86,23 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             return normalized.ToString();
         }
 
-        /// <summary>Counts the words of an already normalized keyword.</summary>
-        /// <param name="normalized">The normalized keyword, from <see cref="Normalize"/>.</param>
-        /// <returns>The number of words, or 0 when the text holds none.</returns>
-        /// <exception cref="ArgumentNullException">The text is null.</exception>
-        internal static int TokenCount(string normalized)
+        private static string UnwrapMatchType(string text)
         {
-            if (normalized == null)
+            if (text.Length < 2)
             {
-                throw new ArgumentNullException(nameof(normalized));
+                return text;
             }
 
-            if (normalized.Length == 0)
+            char first = text[0];
+            char last = text[text.Length - 1];
+            bool bracketed = first == '[' && last == ']';
+            bool quoted = first == '"' && last == '"';
+            if (bracketed || quoted)
             {
-                return 0;
+                return text.Substring(1, text.Length - 2).Trim();
             }
 
-            int count = 1;
-            for (int i = 0; i < normalized.Length; i++)
-            {
-                if (normalized[i] == ' ')
-                {
-                    count++;
-                }
-            }
-
-            return count;
+            return text;
         }
     }
 }
