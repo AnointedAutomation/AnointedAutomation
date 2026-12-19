@@ -135,7 +135,7 @@ namespace AnointedAutomation.Search.Fuzzy
 
         public int MultistateDiameter => 2 * MaxDistance + 1;
 
-        public MultiState InitialStates()
+        public static MultiState InitialStates()
         {
             MultiState ms = new MultiState();
             ms.AddState(new NfaState(0, 0, false));
