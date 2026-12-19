@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Reconciliation
 {
@@ -72,12 +73,9 @@ namespace AnointedAutomation.Reconciliation
                 ProcessBucket(entry.Value[0].Currency, entry.Value, bucketRight, options.Tolerance, builder);
             }
 
-            foreach (KeyValuePair<BucketKey, List<ReconRecord>> entry in rightBuckets)
+            foreach (List<ReconRecord> bucket in rightBuckets.Where(entry => !leftBuckets.ContainsKey(entry.Key)).Select(entry => entry.Value))
             {
-                if (!leftBuckets.ContainsKey(entry.Key))
-                {
-                    ProcessBucket(entry.Value[0].Currency, noRecords, entry.Value, options.Tolerance, builder);
-                }
+                ProcessBucket(bucket[0].Currency, noRecords, bucket, options.Tolerance, builder);
             }
 
             List<string> currencies = new List<string>(builder.totals.Keys);
@@ -171,6 +169,61 @@ namespace AnointedAutomation.Reconciliation
             }
 
             return buckets;
+        }
+
+        /// <summary>
+        /// Sorts both sides of a bucket by amount and builds the connected components of the within-tolerance edges.
+        /// </summary>
+        /// <param name="lefts">The left records of the bucket; sorted in place.</param>
+        /// <param name="rights">The right records of the bucket; sorted in place.</param>
+        /// <param name="tolerance">The inclusive absolute amount tolerance.</param>
+        /// <param name="touched">The flags of the records that have at least one within-tolerance edge.</param>
+        /// <returns>The components of the bucket by root index.</returns>
+        private static Dictionary<int, Component> BuildComponents(List<ReconRecord> lefts, List<ReconRecord> rights, decimal tolerance, out bool[] touched)
+        {
+            int leftCount = lefts.Count;
+            int rightCount = rights.Count;
+            int[] parent = new int[leftCount + rightCount];
+            touched = new bool[leftCount + rightCount];
+            for (int i = 0; i < parent.Length; i++)
+            {
+                parent[i] = i;
+            }
+
+            for (int leftIndex = 0; leftIndex < leftCount; leftIndex++)
+            {
+                decimal low = lefts[leftIndex].Amount - tolerance;
+                decimal high = lefts[leftIndex].Amount + tolerance;
+                int start = LowerBound(rights, low);
+                for (int rightIndex = start; rightIndex < rightCount && rights[rightIndex].Amount <= high; rightIndex++)
+                {
+                    Union(parent, leftIndex, leftCount + rightIndex);
+                    touched[leftIndex] = true;
+                    touched[leftCount + rightIndex] = true;
+                }
+            }
+
+            Dictionary<int, Component> components = new Dictionary<int, Component>();
+            for (int leftIndex = 0; leftIndex < leftCount; leftIndex++)
+            {
+                if (touched[leftIndex])
+                {
+                    Component component = ComponentOf(components, Find(parent, leftIndex));
+                    component.leftIndexes.Add(leftIndex);
+                }
+            }
+
+            for (int rightIndex = 0; rightIndex < rightCount; rightIndex++)
+            {
+                int node = leftCount + rightIndex;
+                if (touched[node])
+                {
+                    Component component = ComponentOf(components, Find(parent, node));
+                    component.rightIndexes.Add(rightIndex);
+                }
+            }
+
+            return components;
         }
 
         /// <summary>
@@ -373,51 +426,24 @@ namespace AnointedAutomation.Reconciliation
             lefts.Sort(CompareAmountThenId);
             rights.Sort(CompareAmountThenId);
 
-            int leftCount = lefts.Count;
-            int rightCount = rights.Count;
-            int[] parent = new int[leftCount + rightCount];
-            bool[] touched = new bool[leftCount + rightCount];
-            for (int i = 0; i < parent.Length; i++)
-            {
-                parent[i] = i;
-            }
+            bool[] touched;
+            Dictionary<int, Component> components = BuildComponents(lefts, rights, tolerance, out touched);
+            RecordComponents(currency, lefts, rights, components, builder);
+            RecordIsolated(lefts, rights, touched, builder);
+        }
 
-            for (int leftIndex = 0; leftIndex < leftCount; leftIndex++)
+        /// <summary>
+        /// Adds every component of a bucket to the builder as a matched pair or an ambiguous set.
+        /// </summary>
+        /// <param name="currency">The currency every record of the bucket shares.</param>
+        /// <param name="lefts">The left records of the bucket, sorted by amount.</param>
+        /// <param name="rights">The right records of the bucket, sorted by amount.</param>
+        /// <param name="components">The components of the bucket.</param>
+        /// <param name="builder">The collector the categorized records are added to.</param>
+        private static void RecordComponents(string currency, List<ReconRecord> lefts, List<ReconRecord> rights, Dictionary<int, Component> components, ResultBuilder builder)
+        {
+            foreach (Component component in components.Values)
             {
-                decimal low = lefts[leftIndex].Amount - tolerance;
-                decimal high = lefts[leftIndex].Amount + tolerance;
-                int start = LowerBound(rights, low);
-                for (int rightIndex = start; rightIndex < rightCount && rights[rightIndex].Amount <= high; rightIndex++)
-                {
-                    Union(parent, leftIndex, leftCount + rightIndex);
-                    touched[leftIndex] = true;
-                    touched[leftCount + rightIndex] = true;
-                }
-            }
-
-            Dictionary<int, Component> components = new Dictionary<int, Component>();
-            for (int leftIndex = 0; leftIndex < leftCount; leftIndex++)
-            {
-                if (touched[leftIndex])
-                {
-                    Component component = ComponentOf(components, Find(parent, leftIndex));
-                    component.leftIndexes.Add(leftIndex);
-                }
-            }
-
-            for (int rightIndex = 0; rightIndex < rightCount; rightIndex++)
-            {
-                int node = leftCount + rightIndex;
-                if (touched[node])
-                {
-                    Component component = ComponentOf(components, Find(parent, node));
-                    component.rightIndexes.Add(rightIndex);
-                }
-            }
-
-            foreach (KeyValuePair<int, Component> entry in components)
-            {
-                Component component = entry.Value;
                 if (component.leftIndexes.Count == 1 && component.rightIndexes.Count == 1)
                 {
                     ReconRecord leftRecord = lefts[component.leftIndexes[0]];
@@ -434,7 +460,20 @@ namespace AnointedAutomation.Reconciliation
                         SortedIds(rights, component.rightIndexes)));
                 }
             }
+        }
 
+        /// <summary>
+        /// Adds the records of a bucket that have no within-tolerance edge to the builder as a conflict or as
+        /// unmatched ids.
+        /// </summary>
+        /// <param name="lefts">The left records of the bucket, sorted by amount.</param>
+        /// <param name="rights">The right records of the bucket, sorted by amount.</param>
+        /// <param name="touched">The flags of the records that have at least one within-tolerance edge.</param>
+        /// <param name="builder">The collector the categorized records are added to.</param>
+        private static void RecordIsolated(List<ReconRecord> lefts, List<ReconRecord> rights, bool[] touched, ResultBuilder builder)
+        {
+            int leftCount = lefts.Count;
+            int rightCount = rights.Count;
             List<ReconRecord> isolatedLefts = new List<ReconRecord>();
             for (int leftIndex = 0; leftIndex < leftCount; leftIndex++)
             {
@@ -616,12 +655,12 @@ namespace AnointedAutomation.Reconciliation
             /// <returns>True when the object is a <see cref="BucketKey"/> with the same values.</returns>
             public override bool Equals(object? obj)
             {
-                if (obj == null || obj.GetType() != typeof(BucketKey))
+                if (obj is not BucketKey other)
                 {
                     return false;
                 }
 
-                return Equals((BucketKey)obj);
+                return Equals(other);
             }
 
             /// <summary>
