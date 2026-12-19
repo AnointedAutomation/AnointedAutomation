@@ -38,18 +38,35 @@ namespace AnointedAutomation.Reconciliation
                 throw new ArgumentNullException(nameof(keys));
             }
 
-            if (currency == null)
-            {
-                throw new ArgumentNullException(nameof(currency));
-            }
+            ValidateCurrency(currency);
+            Dictionary<string, string> copy = CopyKeys(keys);
 
-            if (currency.Length != 3 || !IsUpperAscii(currency))
-            {
-                throw new ArgumentException(
-                    "The currency '" + currency + "' is not an ISO 4217 code; it must be three upper-case ASCII letters.",
-                    nameof(currency));
-            }
+            Id = id;
+            Keys = new ReadOnlyDictionary<string, string>(copy);
+            Currency = currency;
+            Amount = amount;
+        }
 
+        /// <summary>Gets the amount in <see cref="Currency"/>.</summary>
+        public decimal Amount { get; }
+
+        /// <summary>Gets the ISO 4217 currency code of <see cref="Amount"/>.</summary>
+        public string Currency { get; }
+
+        /// <summary>Gets the id, unique among the records of its side.</summary>
+        public string Id { get; }
+
+        /// <summary>Gets the key field values by field name, compared ordinally.</summary>
+        public IReadOnlyDictionary<string, string> Keys { get; }
+
+        /// <summary>
+        /// Copies the key values, refusing a null or empty field name and a null value.
+        /// </summary>
+        /// <param name="keys">The key values to copy.</param>
+        /// <returns>A mutable copy of the key values.</returns>
+        /// <exception cref="ArgumentException">A key field name is null or empty, or a key value is null.</exception>
+        private static Dictionary<string, string> CopyKeys(IReadOnlyDictionary<string, string> keys)
+        {
             Dictionary<string, string> copy = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (KeyValuePair<string, string> pair in keys)
             {
@@ -68,23 +85,8 @@ namespace AnointedAutomation.Reconciliation
                 copy[pair.Key] = pair.Value;
             }
 
-            Id = id;
-            Keys = new ReadOnlyDictionary<string, string>(copy);
-            Currency = currency;
-            Amount = amount;
+            return copy;
         }
-
-        /// <summary>Gets the id, unique among the records of its side.</summary>
-        public string Id { get; }
-
-        /// <summary>Gets the key field values by field name, compared ordinally.</summary>
-        public IReadOnlyDictionary<string, string> Keys { get; }
-
-        /// <summary>Gets the ISO 4217 currency code of <see cref="Amount"/>.</summary>
-        public string Currency { get; }
-
-        /// <summary>Gets the amount in <see cref="Currency"/>.</summary>
-        public decimal Amount { get; }
 
         /// <summary>
         /// Tells whether every character of a currency code is an upper-case ASCII letter.
@@ -103,6 +105,27 @@ namespace AnointedAutomation.Reconciliation
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Checks that a currency code is three upper-case ASCII letters.
+        /// </summary>
+        /// <param name="currency">The currency code to check.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="currency"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="currency"/> is not three upper-case ASCII letters.</exception>
+        private static void ValidateCurrency(string currency)
+        {
+            if (currency == null)
+            {
+                throw new ArgumentNullException(nameof(currency));
+            }
+
+            if (currency.Length != 3 || !IsUpperAscii(currency))
+            {
+                throw new ArgumentException(
+                    "The currency '" + currency + "' is not an ISO 4217 code; it must be three upper-case ASCII letters.",
+                    nameof(currency));
+            }
         }
     }
 }

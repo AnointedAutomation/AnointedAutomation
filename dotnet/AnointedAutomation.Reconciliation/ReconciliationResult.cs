@@ -36,22 +36,22 @@ namespace AnointedAutomation.Reconciliation
             Totals = totals;
         }
 
+        /// <summary>Gets the ambiguous sets: connected groups with more than one possible pair, nothing assigned, sorted by their ids.</summary>
+        public IReadOnlyList<AmbiguousSet> Ambiguous { get; }
+
+        /// <summary>Gets the conflicts: one per bucket whose leftover records could pair with none, sorted by their ids.</summary>
+        public IReadOnlyList<ReconConflict> Conflicts { get; }
+
         /// <summary>Gets the matched pairs, sorted by <see cref="MatchedPair.LeftId"/> ordinally.</summary>
         public IReadOnlyList<MatchedPair> Matched { get; }
+
+        /// <summary>Gets the totals of every currency that appears on either side, sorted by currency ordinally.</summary>
+        public IReadOnlyList<CurrencyTotals> Totals { get; }
 
         /// <summary>Gets the left ids that reached no right record, sorted ordinally.</summary>
         public IReadOnlyList<string> UnmatchedLeft { get; }
 
         /// <summary>Gets the right ids that reached no left record, sorted ordinally.</summary>
         public IReadOnlyList<string> UnmatchedRight { get; }
-
-        /// <summary>Gets the conflicts: one per bucket whose leftover records could pair with none, sorted by their ids.</summary>
-        public IReadOnlyList<ReconConflict> Conflicts { get; }
-
-        /// <summary>Gets the ambiguous sets: connected groups with more than one possible pair, nothing assigned, sorted by their ids.</summary>
-        public IReadOnlyList<AmbiguousSet> Ambiguous { get; }
-
-        /// <summary>Gets the totals of every currency that appears on either side, sorted by currency ordinally.</summary>
-        public IReadOnlyList<CurrencyTotals> Totals { get; }
     }
 }
