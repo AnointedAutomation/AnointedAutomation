@@ -60,12 +60,13 @@ namespace AnointedAutomation.Webhooks
             {
                 authentic = validator.IsAuthentic(delivery.Payload, delivery.Headers);
             }
-            catch (Exception ex) when (LogMessage.Warning(
-                "WebhookIntake.Validate: the payload validator threw.",
-                ex,
-                ("source", delivery.Source),
-                ("deliveryId", delivery.DeliveryId)) != null)
+            catch (Exception ex)
             {
+                LogMessage.Warning(
+                    "WebhookIntake.Validate: the payload validator threw.",
+                    ex,
+                    ("source", delivery.Source),
+                    ("deliveryId", delivery.DeliveryId));
                 return new IntakeResult(IntakeOutcome.Rejected, new string[] { "validator-error" });
             }
 
