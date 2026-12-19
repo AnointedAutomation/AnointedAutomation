@@ -176,6 +176,37 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Equal(1, next);
         }
 
+        /// <summary>
+        /// The honeypot block message names the outcome exactly: permanently when configured that way, for the
+        /// configured duration otherwise, and explicitly not banned when the store refused the write. These are
+        /// separate statements so the duration text is only built for an IP that was actually banned.
+        /// </summary>
+        [Fact]
+        public async Task HoneypotPath_BlockMessageNamesTheBanOutcome()
+        {
+            BotDefenseOptions permanent = On();
+            permanent.HoneypotPaths.Enabled = true;
+            permanent.HoneypotPaths.WordPress = true;
+            permanent.HoneypotPaths.Permanent = true;
+            await Build(permanent, NewStore(), () => { }).InvokeAsync(Request("198.51.100.80", "/wp-admin"));
+
+            BotDefenseOptions timed = On();
+            timed.HoneypotPaths.Enabled = true;
+            timed.HoneypotPaths.WordPress = true;
+            timed.HoneypotPaths.BanDuration = TimeSpan.FromMinutes(7);
+            await Build(timed, NewStore(), () => { }).InvokeAsync(Request("198.51.100.81", "/wp-admin"));
+
+            BotDefenseOptions failing = On();
+            failing.HoneypotPaths.Enabled = true;
+            failing.HoneypotPaths.WordPress = true;
+            await Build(failing, new ThrowingWriteStore(), () => { }).InvokeAsync(Request("198.51.100.82", "/wp-admin"));
+
+            List<LogMessage> logs = _logs.Get();
+            Assert.Contains(logs, log => log.Message != null && log.Message.Contains("198.51.100.80") && log.Message.Contains("IP banned permanently"));
+            Assert.Contains(logs, log => log.Message != null && log.Message.Contains("198.51.100.81") && log.Message.Contains("IP banned for 00:07:00"));
+            Assert.Contains(logs, log => log.Message != null && log.Message.Contains("198.51.100.82") && log.Message.Contains("IP not banned (ban store failed or no client address)"));
+        }
+
         [Fact]
         public async Task HoneypotPath_LookalikeIsNotTripped()
         {

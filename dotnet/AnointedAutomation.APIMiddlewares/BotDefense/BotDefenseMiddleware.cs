@@ -4,6 +4,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading;
@@ -116,96 +118,34 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <returns>A task representing the asynchronous operation.</returns>
         public async Task InvokeAsync(HttpContext context)
         {
-            if (!_options.Enabled || _exemptions.IsExempt(context.Request.Path))
+            if (await PassThroughAsync(context))
             {
-                await _next(context);
                 return;
             }
-            IPAddress? client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, ClientIpResolver.CloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
-            if (client != null && client.IsIPv4MappedToIPv6)
-            {
-                // Dual-mode sockets report an IPv4 peer as ::ffff:a.b.c.d; one canonical form keeps ban and rate-limit keys unified.
-                client = client.MapToIPv4();
-            }
+
+            IPAddress? client = ResolveClient(context);
             string? ip = client == null ? null : client.ToString();
             string userAgent = context.Request.Headers["User-Agent"].ToString();
 
-            if (_options.UserAgent.Enabled)
-            {
-                GoodCrawler? claimed = FindClaimedCrawler(userAgent);
-                if (claimed != null)
-                {
-                    bool verified = client != null && await _crawlers.VerifyAsync(client, claimed.HostSuffixes, context.RequestAborted);
-                    if (verified)
-                    {
-                        await _next(context);
-                        return;
-                    }
-                    Block(context, StatusCodes.Status403Forbidden, ip, "spoofed crawler: claims " + claimed.Name + " but reverse DNS does not confirm it");
-                    return;
-                }
-            }
-
-            HoneypotCategory category = _options.HoneypotPaths.Enabled ? _honeypot.Match(context.Request.Path) : HoneypotCategory.None;
-            bool honeypotPath = category != HoneypotCategory.None;
-            bool unbanRequestPath = _options.UnbanRequestPath != null
-                && context.Request.Path.HasValue
-                && string.Equals(context.Request.Path.Value.TrimEnd('/'), _options.UnbanRequestPath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
-            if (unbanRequestPath)
-            {
-                // A banned caller must be able to reach the unban request: no ban enforcement and no honeypot check here.
-                category = HoneypotCategory.None;
-                honeypotPath = false;
-            }
-            else if (ip != null && await IsBannedAsync(context, ip))
+            if (await PassVerifiedCrawlerAsync(context, client, ip, userAgent))
             {
                 return;
             }
 
-            if (honeypotPath)
+            (HoneypotCategory category, bool honeypotPath, bool banned) = await ClassifyHoneypotAsync(context, ip);
+            if (banned)
             {
-                string? trustedCaller = await TrustedCallerResolver.ResolveAsync(_options.TrustedCaller, context, ip, "BotDefense");
-                if (trustedCaller != null)
-                {
-                    // Owner ruling: a request that authenticated successfully is never banned, whatever path it asked for.
-                    context.Response.StatusCode = StatusCodes.Status404NotFound;
-                    IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                        "BotDefense: trusted caller " + trustedCaller + " from " + (ip == null ? "(no client address)" : ip) + " hit a honeypot path "
-                        + APIUtility.DescribeRequest(context) + "; answered 404, IP NOT banned."));
-                    return;
-                }
-                if (client != null && _neverBan.Contains(client))
-                {
-                    // A CDN edge or private address seen as the client is not the visitor: banning it would lock out everyone behind it.
-                    Block(context, _options.HoneypotPaths.ResponseStatus, ip, "honeypot path hit from a never-ban address (CDN edge or non-routable), IP NOT banned");
-                    await WriteJsonAsync(context, _options.HoneypotPaths.ResolveFirstBanMessage());
-                    return;
-                }
-                string? path = context.Request.Path.Value;
-                bool banned = ip != null && await BanAsync(ip, new BanRecord
-                {
-                    Ip = ip,
-                    Reason = "honeypot path " + path,
-                    Category = category == HoneypotCategory.Secrets ? BanCategory.SecretsHoneypot : BanCategory.Honeypot,
-                    Path = path,
-                    UserAgent = userAgent
-                });
-                Block(context, _options.HoneypotPaths.ResponseStatus, ip, "honeypot path hit, " + (banned ? "IP banned " + (_options.HoneypotPaths.Permanent ? "permanently" : "for " + _options.HoneypotPaths.BanDuration) : "IP not banned (ban store failed or no client address)"));
-                await WriteBannedAsync(context, _options.HoneypotPaths.ResolveFirstBanMessage());
                 return;
             }
-
-            if (_options.UserAgent.Enabled)
+            if (honeypotPath && await HandleHoneypotAsync(context, client, ip, userAgent, category))
             {
-                string? reason = CheckUserAgent(userAgent);
-                if (reason != null)
-                {
-                    Block(context, StatusCodes.Status403Forbidden, ip, reason);
-                    return;
-                }
+                return;
             }
-
-            if (_options.RateLimit.Enabled && ip != null && CheckRateLimit(context, ip))
+            if (BlockBadUserAgent(context, ip, userAgent))
+            {
+                return;
+            }
+            if (BlockIfRateLimited(context, ip))
             {
                 return;
             }
@@ -228,10 +168,21 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 await _bans.BanAsync(ip, record.Reason, record.Category, record.Path, record.UserAgent, _options.HoneypotPaths.Permanent ? TimeSpan.MaxValue : _options.HoneypotPaths.BanDuration, CancellationToken.None);
                 return true;
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
-                IPBlacklistMiddleware.AddLog(LogMessage.Error("BotDefense ban store write failed for " + ip + " (" + record.Reason + "); the IP is not banned.", ex));
-                return false;
+                return HandleBanWriteFailure(ip, record, ex);
+            }
+            catch (IOException ex)
+            {
+                return HandleBanWriteFailure(ip, record, ex);
+            }
+            catch (TimeoutException ex)
+            {
+                return HandleBanWriteFailure(ip, record, ex);
+            }
+            catch (OperationCanceledException ex)
+            {
+                return HandleBanWriteFailure(ip, record, ex);
             }
         }
 
@@ -240,6 +191,26 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             context.Response.StatusCode = status;
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
                 "BotDefense blocked " + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context) + ": " + rule + "."));
+        }
+
+        private bool BlockBadUserAgent(HttpContext context, string? ip, string userAgent)
+        {
+            if (!_options.UserAgent.Enabled)
+            {
+                return false;
+            }
+            string? reason = CheckUserAgent(userAgent);
+            if (reason == null)
+            {
+                return false;
+            }
+            Block(context, StatusCodes.Status403Forbidden, ip, reason);
+            return true;
+        }
+
+        private bool BlockIfRateLimited(HttpContext context, string? ip)
+        {
+            return _options.RateLimit.Enabled && ip != null && CheckRateLimit(context, ip);
         }
 
         private bool CheckRateLimit(HttpContext context, string ip)
@@ -265,14 +236,23 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 return _options.UserAgent.BlockEmpty ? "empty User-Agent" : null;
             }
-            foreach (string fragment in _badFragments)
+            string? fragment = _badFragments.FirstOrDefault(
+                candidate => userAgent.Contains(candidate, StringComparison.OrdinalIgnoreCase));
+            return fragment == null ? null : "User-Agent matches bad bot '" + fragment + "'";
+        }
+
+        private async Task<(HoneypotCategory Category, bool HoneypotPath, bool Banned)> ClassifyHoneypotAsync(HttpContext context, string? ip)
+        {
+            HoneypotCategory category = _options.HoneypotPaths.Enabled
+                ? _honeypot.Match(context.Request.Path)
+                : HoneypotCategory.None;
+            if (IsUnbanRequest(context))
             {
-                if (userAgent.Contains(fragment, StringComparison.OrdinalIgnoreCase))
-                {
-                    return "User-Agent matches bad bot '" + fragment + "'";
-                }
+                // A banned caller must be able to reach the unban request: no ban enforcement and no honeypot check here.
+                return (HoneypotCategory.None, false, false);
             }
-            return null;
+            bool banned = ip != null && await IsBannedAsync(context, ip);
+            return (category, category != HoneypotCategory.None, banned);
         }
 
         private GoodCrawler? FindClaimedCrawler(string userAgent)
@@ -281,14 +261,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 return null;
             }
-            foreach (GoodCrawler crawler in _goodCrawlers)
-            {
-                if (userAgent.Contains(crawler.UserAgentFragment, StringComparison.OrdinalIgnoreCase))
-                {
-                    return crawler;
-                }
-            }
-            return null;
+            return _goodCrawlers.FirstOrDefault(crawler => userAgent.Contains(crawler.UserAgentFragment, StringComparison.OrdinalIgnoreCase));
         }
 
         private RouteRateLimit? FindRoute(PathString path)
@@ -309,6 +282,68 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return best;
         }
 
+        private bool HandleBanReadFailure(HttpContext context, string ip, Exception ex)
+        {
+            IPBlacklistMiddleware.AddLog(LogMessage.Error(
+                "BotDefense ban store read failed for " + ip + " " + APIUtility.DescribeRequest(context) + "; "
+                + (_options.BlockWhenBanStoreFails ? "blocking (BlockWhenBanStoreFails)." : "letting the request through (BlockWhenBanStoreFails is off)."), ex));
+            if (_options.BlockWhenBanStoreFails)
+            {
+                context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                return true;
+            }
+            return false;
+        }
+
+        private static bool HandleBanWriteFailure(string ip, BanRecord record, Exception ex)
+        {
+            IPBlacklistMiddleware.AddLog(LogMessage.Error("BotDefense ban store write failed for " + ip + " (" + record.Reason + "); the IP is not banned.", ex));
+            return false;
+        }
+
+        private async Task<bool> HandleHoneypotAsync(HttpContext context, IPAddress? client, string? ip, string userAgent, HoneypotCategory category)
+        {
+            string? trustedCaller = await TrustedCallerResolver.ResolveAsync(_options.TrustedCaller, context, ip, "BotDefense");
+            if (trustedCaller != null)
+            {
+                // Owner ruling: a request that authenticated successfully is never banned, whatever path it asked for.
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                    "BotDefense: trusted caller " + trustedCaller + " from " + (ip == null ? "(no client address)" : ip) + " hit a honeypot path "
+                    + APIUtility.DescribeRequest(context) + "; answered 404, IP NOT banned."));
+                return true;
+            }
+            if (client != null && _neverBan.Contains(client))
+            {
+                // A CDN edge or private address seen as the client is not the visitor: banning it would lock out everyone behind it.
+                Block(context, _options.HoneypotPaths.ResponseStatus, ip, "honeypot path hit from a never-ban address (CDN edge or non-routable), IP NOT banned");
+                await WriteJsonAsync(context, _options.HoneypotPaths.ResolveFirstBanMessage());
+                return true;
+            }
+            string? path = context.Request.Path.Value;
+            bool banned = ip != null && await BanAsync(ip, new BanRecord
+            {
+                Ip = ip,
+                Reason = "honeypot path " + path,
+                Category = category == HoneypotCategory.Secrets ? BanCategory.SecretsHoneypot : BanCategory.Honeypot,
+                Path = path,
+                UserAgent = userAgent
+            });
+            Block(context, _options.HoneypotPaths.ResponseStatus, ip, HoneypotBlockRule(banned));
+            await WriteBannedAsync(context, _options.HoneypotPaths.ResolveFirstBanMessage());
+            return true;
+        }
+
+        private string HoneypotBlockRule(bool banned)
+        {
+            if (!banned)
+            {
+                return "honeypot path hit, IP not banned (ban store failed or no client address)";
+            }
+            string duration = _options.HoneypotPaths.Permanent ? "permanently" : "for " + _options.HoneypotPaths.BanDuration;
+            return "honeypot path hit, IP banned " + duration;
+        }
+
         private async Task<bool> IsBannedAsync(HttpContext context, string ip)
         {
             BanRecord? ban;
@@ -320,17 +355,21 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 throw;
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
-                IPBlacklistMiddleware.AddLog(LogMessage.Error(
-                    "BotDefense ban store read failed for " + ip + " " + APIUtility.DescribeRequest(context) + "; "
-                    + (_options.BlockWhenBanStoreFails ? "blocking (BlockWhenBanStoreFails)." : "letting the request through (BlockWhenBanStoreFails is off)."), ex));
-                if (_options.BlockWhenBanStoreFails)
-                {
-                    context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                    return true;
-                }
-                return false;
+                return HandleBanReadFailure(context, ip, ex);
+            }
+            catch (IOException ex)
+            {
+                return HandleBanReadFailure(context, ip, ex);
+            }
+            catch (TimeoutException ex)
+            {
+                return HandleBanReadFailure(context, ip, ex);
+            }
+            catch (OperationCanceledException ex)
+            {
+                return HandleBanReadFailure(context, ip, ex);
             }
             if (ban == null)
             {
@@ -354,10 +393,61 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return true;
         }
 
+        private bool IsUnbanRequest(HttpContext context)
+        {
+            return _options.UnbanRequestPath != null
+                && context.Request.Path.HasValue
+                && string.Equals(context.Request.Path.Value.TrimEnd('/'), _options.UnbanRequestPath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void LogWarmZipBombFailure(Exception ex)
+        {
+            IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                "BotDefense could not prebuild the " + _options.HoneypotPaths.ZipBombExpandedBytes + " byte zip bomb; it will be retried on the first .env probe.", ex));
+        }
+
         private string NextReturnMessage()
         {
             long n = Interlocked.Increment(ref _returnCounter);
             return _returnMessages[(int)((n - 1) % _returnMessages.Count)];
+        }
+
+        private async Task<bool> PassThroughAsync(HttpContext context)
+        {
+            if (_options.Enabled && !_exemptions.IsExempt(context.Request.Path))
+            {
+                return false;
+            }
+            await _next(context);
+            return true;
+        }
+
+        private async Task<bool> PassVerifiedCrawlerAsync(HttpContext context, IPAddress? client, string? ip, string userAgent)
+        {
+            if (!_options.UserAgent.Enabled)
+            {
+                return false;
+            }
+            GoodCrawler? claimed = FindClaimedCrawler(userAgent);
+            if (claimed == null)
+            {
+                return false;
+            }
+            bool verified = client != null && await _crawlers.VerifyAsync(client, claimed.HostSuffixes, context.RequestAborted);
+            if (verified)
+            {
+                await _next(context);
+                return true;
+            }
+            Block(context, StatusCodes.Status403Forbidden, ip, "spoofed crawler: claims " + claimed.Name + " but reverse DNS does not confirm it");
+            return true;
+        }
+
+        private IPAddress? ResolveClient(HttpContext context)
+        {
+            IPAddress? client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, ClientIpResolver.CloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
+            // Dual-mode sockets report an IPv4 peer as ::ffff:a.b.c.d; one canonical form keeps ban and rate-limit keys unified.
+            return client != null && client.IsIPv4MappedToIPv6 ? client.MapToIPv4() : client;
         }
 
         private async Task ServeZipBombAsync(HttpContext context, string ip)
@@ -381,12 +471,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         private bool WantsUnbanLink(HttpContext context)
         {
-            foreach (string prefix in _options.UnbanLinkPaths)
+            if (_options.UnbanLinkPaths.Any(prefix => context.Request.Path.StartsWithSegments(new PathString(prefix.TrimEnd('/')), StringComparison.OrdinalIgnoreCase)))
             {
-                if (context.Request.Path.StartsWithSegments(new PathString(prefix.TrimEnd('/')), StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
+                return true;
             }
             return context.Request.Headers["Accept"].ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase);
         }
@@ -397,10 +484,17 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 ZipBomb.Get(_options.HoneypotPaths.ZipBombExpandedBytes);
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                    "BotDefense could not prebuild the " + _options.HoneypotPaths.ZipBombExpandedBytes + " byte zip bomb; it will be retried on the first .env probe.", ex));
+                LogWarmZipBombFailure(ex);
+            }
+            catch (IOException ex)
+            {
+                LogWarmZipBombFailure(ex);
+            }
+            catch (ArgumentException ex)
+            {
+                LogWarmZipBombFailure(ex);
             }
         }
 

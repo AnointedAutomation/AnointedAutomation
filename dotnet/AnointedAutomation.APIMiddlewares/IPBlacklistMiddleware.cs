@@ -59,8 +59,12 @@ namespace AnointedAutomation.APIMiddleware
         {
             ArgumentNullException.ThrowIfNull(logMessage);
             middlewareLogs.Enqueue(logMessage);
-            while (middlewareLogs.Count > MaxBufferedLogs && middlewareLogs.TryDequeue(out LogMessage? _))
+            while (middlewareLogs.Count > MaxBufferedLogs)
             {
+                if (!middlewareLogs.TryDequeue(out LogMessage? _))
+                {
+                    break;
+                }
             }
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
