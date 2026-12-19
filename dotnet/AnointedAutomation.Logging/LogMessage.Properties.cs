@@ -104,9 +104,9 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
-        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
+        internal static LogMessage Create(CreateInput input)
         {
-            return new LogMessage(0, messageType, message, exception, category, callProperties, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(new LogMessageInput(0, input.MessageType, input.Message, input.Exception, input.Category, input.CallProperties, input.CallerMemberName, input.CallerFilePath, input.CallerLineNumber));
         }
 
         /// <summary>
