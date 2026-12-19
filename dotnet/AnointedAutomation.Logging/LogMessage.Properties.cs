@@ -3,13 +3,12 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
+#pragma warning disable S107 // Internal factory helper keeps fixed property slots and compiler caller attributes.
 
 namespace AnointedAutomation.Optimization.Logging
 {
@@ -104,45 +103,11 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Captures the first non-logging stack frame as caller information for factories that take structured properties.
-        /// </summary>
-        /// <returns>The calling member, source file and line.</returns>
-        internal static (string Member, string File, int Line) CaptureCaller()
-        {
-            StackTrace trace = new StackTrace(true);
-            for (int index = 0; index < trace.FrameCount; index++)
-            {
-                StackFrame? frame = trace.GetFrame(index);
-                System.Reflection.MethodBase? method = frame == null ? null : frame.GetMethod();
-                if (frame == null || method == null)
-                {
-                    continue;
-                }
-
-                Type? declaringType = method.DeclaringType;
-                if (declaringType != null
-                    && (string.Equals(declaringType.Name, "LogMessage", StringComparison.Ordinal)
-                        || string.Equals(declaringType.Name, "LogSource", StringComparison.Ordinal)))
-                {
-                    continue;
-                }
-
-                string? fileName = frame.GetFileName();
-                if (fileName != null)
-                {
-                    return (method.Name, fileName, frame.GetFileLineNumber());
-                }
-            }
-
-            return (string.Empty, string.Empty, 0);
-        }
-
-        /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
-        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, (string Member, string File, int Line) caller)
+        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
         {
-            return new LogMessage(0, messageType, message, exception, category, callProperties, caller);
+            return new LogMessage(0, messageType, message, exception, category, callProperties, callerMemberName, callerFilePath, callerLineNumber);
         }
 
         /// <summary>
@@ -176,9 +141,14 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Packs the inline call-site properties of a factory, skipping unused (null-key) slots.
         /// </summary>
-        internal static (string Key, object? Value)[] Pack(params (string Key, object? Value)[] properties)
+        internal static (string Key, object? Value)[] Pack((string Key, object? Value) p1, (string Key, object? Value) p2, (string Key, object? Value) p3, (string Key, object? Value) p4)
         {
-            return properties.Where(property => !string.IsNullOrEmpty(property.Key)).ToArray();
+            List<(string Key, object? Value)> list = new List<(string Key, object? Value)>(4);
+            if (!string.IsNullOrEmpty(p1.Key)) list.Add(p1);
+            if (!string.IsNullOrEmpty(p2.Key)) list.Add(p2);
+            if (!string.IsNullOrEmpty(p3.Key)) list.Add(p3);
+            if (!string.IsNullOrEmpty(p4.Key)) list.Add(p4);
+            return list.ToArray();
         }
 
         /// <summary>

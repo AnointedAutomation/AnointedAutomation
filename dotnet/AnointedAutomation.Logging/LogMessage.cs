@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+#pragma warning disable S107 // Factory signatures keep fixed property slots and compiler caller attributes.
 
 namespace AnointedAutomation.Optimization.Logging
 {
@@ -84,7 +85,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// Factory constructor: uses the compiler-supplied caller information instead of a stack walk.
         /// </summary>
         private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string callerMemberName, string callerFilePath, int callerLineNumber)
-            : this(id, messageType, message, exception, null, null, (callerMemberName, callerFilePath, callerLineNumber))
+            : this(id, messageType, message, exception, null, null, callerMemberName, callerFilePath, callerLineNumber)
         {
         }
 
@@ -92,17 +93,17 @@ namespace AnointedAutomation.Optimization.Logging
         /// Factory constructor with an explicit category (null derives it from the caller file) and call-site properties
         /// (merged over the active <see cref="Scope"/> properties).
         /// </summary>
-        private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, (string Member, string File, int Line) caller)
+        private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
         {
             this.id = id;
-            this.Category = category == null ? FileStem(caller.File) : category;
+            this.Category = category == null ? FileStem(callerFilePath) : category;
             ApplyProperties(this, callProperties);
             timeStamp = DateTime.UtcNow;
             MessageSource = MessageSourceSetter;
-            this.CallerMemberName = caller.Member;
-            this.CallerFilePath = caller.File;
-            this.callerLineNumber = caller.Line;
-            LocalOperationName = FormatOperationName(caller.Member, caller.File, caller.Line);
+            this.CallerMemberName = callerMemberName;
+            this.CallerFilePath = callerFilePath;
+            this.callerLineNumber = callerLineNumber;
+            LocalOperationName = FormatOperationName(callerMemberName, callerFilePath, callerLineNumber);
             if (LocalOperationName == null)
             {
                 LocalOperationName = GetMethodNameFromStackTrace(new StackTrace());
