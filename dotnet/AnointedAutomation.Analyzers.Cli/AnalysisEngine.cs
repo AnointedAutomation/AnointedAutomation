@@ -44,14 +44,14 @@ namespace AnointedAutomation.Analyzers.Cli
                 }
                 catch (InvalidOperationException ex)
                 {
-                    Console.Error.WriteLine(
-                        "anointed-analyze: the project '" + project.Name + "' could not be analyzed." + Environment.NewLine + ex);
+                    Console.Error.WriteLine(CliFailureLog.LogFailureMessage(
+                        "anointed-analyze: the project '" + project.Name + "' could not be analyzed.", ex));
                     RecordAnalysisFailure(project, ex, failures);
                 }
                 catch (ArgumentException ex)
                 {
-                    Console.Error.WriteLine(
-                        "anointed-analyze: the project '" + project.Name + "' could not be analyzed." + Environment.NewLine + ex);
+                    Console.Error.WriteLine(CliFailureLog.LogFailureMessage(
+                        "anointed-analyze: the project '" + project.Name + "' could not be analyzed.", ex));
                     RecordAnalysisFailure(project, ex, failures);
                 }
             }

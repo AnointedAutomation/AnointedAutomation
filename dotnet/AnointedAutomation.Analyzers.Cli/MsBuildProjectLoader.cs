@@ -82,8 +82,8 @@ namespace AnointedAutomation.Analyzers.Cli
             {
                 // A malformed .editorconfig must not stop the sweep: the rules then read the build properties only,
                 // which is the same state as a repository without an .editorconfig.
-                Console.Error.WriteLine(
-                        "anointed-analyze: the .editorconfig of '" + Describe(project) + "' could not be read; the build properties are used." + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(
+                        "anointed-analyze: the .editorconfig of '" + Describe(project) + "' could not be read; the build properties are used.", ex));
                 return new ProjectOptionsProvider(buildProperties, set: null);
             }
         }
@@ -156,22 +156,22 @@ namespace AnointedAutomation.Analyzers.Cli
             }
             catch (InvalidOperationException ex)
             {
-                Console.Error.WriteLine(ProjectLoadMessage(project) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(ProjectLoadMessage(project), ex));
                 RecordLoadFailure(project, result, ex);
             }
             catch (IOException ex)
             {
-                Console.Error.WriteLine(ProjectLoadMessage(project) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(ProjectLoadMessage(project), ex));
                 RecordLoadFailure(project, result, ex);
             }
             catch (NotSupportedException ex)
             {
-                Console.Error.WriteLine(ProjectLoadMessage(project) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(ProjectLoadMessage(project), ex));
                 RecordLoadFailure(project, result, ex);
             }
             catch (ArgumentException ex)
             {
-                Console.Error.WriteLine(ProjectLoadMessage(project) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(ProjectLoadMessage(project), ex));
                 RecordLoadFailure(project, result, ex);
             }
         }

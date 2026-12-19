@@ -263,22 +263,22 @@ namespace AnointedAutomation.Analyzers.Cli
             }
             catch (InvalidOperationException ex)
             {
-                Console.Error.WriteLine(LoadFailureMessage(command) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(LoadFailureMessage(command), ex));
                 return ReportLoadFailure(command.Path, error, ex);
             }
             catch (IOException ex)
             {
-                Console.Error.WriteLine(LoadFailureMessage(command) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(LoadFailureMessage(command), ex));
                 return ReportLoadFailure(command.Path, error, ex);
             }
             catch (NotSupportedException ex)
             {
-                Console.Error.WriteLine(LoadFailureMessage(command) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(LoadFailureMessage(command), ex));
                 return ReportLoadFailure(command.Path, error, ex);
             }
             catch (ArgumentException ex)
             {
-                Console.Error.WriteLine(LoadFailureMessage(command) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(LoadFailureMessage(command), ex));
                 return ReportLoadFailure(command.Path, error, ex);
             }
 
@@ -322,22 +322,22 @@ namespace AnointedAutomation.Analyzers.Cli
             }
             catch (IOException ex)
             {
-                Console.Error.WriteLine(BaselineReadMessage(command) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(BaselineReadMessage(command), ex));
                 return ReportBaselineReadFailure(error, ex);
             }
             catch (UnauthorizedAccessException ex)
             {
-                Console.Error.WriteLine(BaselineReadMessage(command) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(BaselineReadMessage(command), ex));
                 return ReportBaselineReadFailure(error, ex);
             }
             catch (System.Text.Json.JsonException ex)
             {
-                Console.Error.WriteLine(BaselineReadMessage(command) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(BaselineReadMessage(command), ex));
                 return ReportBaselineReadFailure(error, ex);
             }
             catch (InvalidOperationException ex)
             {
-                Console.Error.WriteLine(BaselineReadMessage(command) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(BaselineReadMessage(command), ex));
                 return ReportBaselineReadFailure(error, ex);
             }
         }
@@ -565,22 +565,22 @@ namespace AnointedAutomation.Analyzers.Cli
             }
             catch (IOException ex)
             {
-                Console.Error.WriteLine(ReportWriteMessage(command) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(ReportWriteMessage(command), ex));
                 return ReportWriteFailure(error, ex);
             }
             catch (UnauthorizedAccessException ex)
             {
-                Console.Error.WriteLine(ReportWriteMessage(command) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(ReportWriteMessage(command), ex));
                 return ReportWriteFailure(error, ex);
             }
             catch (NotSupportedException ex)
             {
-                Console.Error.WriteLine(ReportWriteMessage(command) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(ReportWriteMessage(command), ex));
                 return ReportWriteFailure(error, ex);
             }
             catch (ArgumentException ex)
             {
-                Console.Error.WriteLine(ReportWriteMessage(command) + Environment.NewLine + ex);
+                Console.Error.WriteLine(CliFailureLog.LogFailureMessage(ReportWriteMessage(command), ex));
                 return ReportWriteFailure(error, ex);
             }
 
