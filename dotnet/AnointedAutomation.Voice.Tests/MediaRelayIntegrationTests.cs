@@ -362,7 +362,7 @@ namespace AnointedAutomation.Voice.Tests
                     VoiceReceivedFrame frame = await NextMedia(listener, buffer, TimeSpan.FromSeconds(10));
                     Assert.True(frame.Ok);
                     Assert.Equal(VoiceFrameType.MediaOut, frame.Type);
-                    if (assembler.Add(buffer.AsSpan(0, frame.MediaOffset + frame.MediaLength), out byte[]? completed, out string? _, out byte _0, out uint _1))
+                    if (assembler.Add(buffer.AsSpan(0, frame.MediaOffset + frame.MediaLength), out byte[]? completed, out string? _, out byte _, out uint _))
                     {
                         assembled = completed;
                     }
