@@ -868,6 +868,13 @@ Typed quantities with explicit units for length, mass, duration and temperature 
 - Tests: `AnointedAutomation.Units.Tests`.
 - README.md: usage and reference.
 
+### 50. AnointedAutomation.RulesEngine v1.0.0 (`dotnet/AnointedAutomation.RulesEngine/`)
+Evaluate typed rule expressions against a supplied fact set with three-valued logic and no dependencies.
+
+- Key types: `FactSet`, `RuleExpression`, `Comparison`, `ComparisonOperator`, `AllOf`, `AnyOf`, `Not`, `NullCheck`, `Rule`, `RuleEvaluator`, `RuleResult`, `RuleDecision`, `RuleProblem`
+- Tests: `AnointedAutomation.RulesEngine.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
