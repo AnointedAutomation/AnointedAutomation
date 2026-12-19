@@ -16,11 +16,11 @@ namespace AnointedAutomation.GrantKit.Bank
             this.column = column;
         }
 
-        /// <summary>The one-based line of the property name.</summary>
-        internal int line { get; }
-
         /// <summary>The one-based column of the property name.</summary>
         internal int column { get; }
+
+        /// <summary>The one-based line of the property name.</summary>
+        internal int line { get; }
     }
 
     /// <summary>

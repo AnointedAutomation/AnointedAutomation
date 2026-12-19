@@ -43,14 +43,14 @@ namespace AnointedAutomation.GrantKit
             this.column = column;
         }
 
-        /// <summary>The JSON path of the value that broke the format, or empty when the reader has none.</summary>
-        public string Path { get; }
+        /// <summary>The 1-based column, or 0 when unknown.</summary>
+        public int column { get; }
 
         /// <summary>The 1-based line, or 0 when unknown.</summary>
         public int line { get; }
 
-        /// <summary>The 1-based column, or 0 when unknown.</summary>
-        public int column { get; }
+        /// <summary>The JSON path of the value that broke the format, or empty when the reader has none.</summary>
+        public string Path { get; }
 
         private static string Format(string message, int line, int column)
         {

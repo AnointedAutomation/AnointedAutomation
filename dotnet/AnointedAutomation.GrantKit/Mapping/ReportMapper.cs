@@ -17,13 +17,13 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public sealed partial class ReportMapper
     {
-        private const string ProfileRoot = "profile";
-
         private const string ProfilePrefix = "profile.";
 
+        private const string ProfileRoot = "profile";
+
+        private readonly int staleAfterDays;
         private readonly IAnswerBankStore bank;
         private readonly IGrantClock clock;
-        private readonly int staleAfterDays;
 
         /// <summary>Creates a mapper.</summary>
         /// <param name="Bank">Where the shared answers live. Not null.</param>
@@ -118,6 +118,140 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
 
             return new MappedReport(template.Id, clock.utcNow, fields, findings);
+        }
+
+        private static void AddLimitFinding(
+            TemplateField field,
+            string text,
+            List<MappingFinding> findings)
+        {
+            if (field.Limit == null)
+            {
+                return;
+            }
+
+            Limit limit = field.Limit;
+            int count;
+            if (limit.unit == LimitUnit.Characters)
+            {
+                count = text.Length;
+            }
+            else
+            {
+                count = WordCounter.Count(text, WordCounting.Whitespace);
+            }
+
+            if (count <= limit.max)
+            {
+                return;
+            }
+
+            string unit = limit.unit == LimitUnit.Characters ? "characters" : "words";
+            findings.Add(new MappingFinding(
+                FindingCodes.OverLimit,
+                FindingSeverity.Warning,
+                "Field '" + field.Id + "' is " + count + " " + unit + ", over the limit of "
+                    + limit.max + " " + unit + ".",
+                field.Id,
+                null));
+        }
+
+        private static int? CountText(string? text, Limit? limit)
+        {
+            if (text == null || limit == null)
+            {
+                return null;
+            }
+            if (limit.unit == LimitUnit.Characters)
+            {
+                return new System.Globalization.StringInfo(text).LengthInTextElements;
+            }
+
+            return WordCounter.Count(text, WordCounting.Whitespace);
+        }
+
+        private Answer? FindByTag(string tag)
+        {
+            string wanted = tag.Trim().ToLowerInvariant();
+            IReadOnlyList<Answer> answers = bank.All();
+            Answer? best = null;
+            for (int i = 0; i < answers.Count; i++)
+            {
+                Answer answer = answers[i];
+                if (answer.retired || !HasTag(answer, wanted))
+                {
+                    continue;
+                }
+
+                if (best == null)
+                {
+                    best = answer;
+                    continue;
+                }
+
+                int order = answer.Latest.createdAt.CompareTo(best.Latest.createdAt);
+                if (order > 0 || (order == 0 && string.CompareOrdinal(answer.Id, best.Id) < 0))
+                {
+                    best = answer;
+                }
+            }
+
+            return best;
+        }
+
+        private static bool HasTag(Answer answer, string tag)
+        {
+            for (int i = 0; i < answer.Tags.Count; i++)
+            {
+                if (string.Equals(answer.Tags[i], tag, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsProfilePath(string path)
+        {
+            if (string.Equals(path, ProfileRoot, StringComparison.Ordinal))
+            {
+                return true;
+            }
+            return path.StartsWith(ProfilePrefix, StringComparison.Ordinal);
+        }
+
+        private static bool IsSensitivePath(string path)
+        {
+            if (!IsProfilePath(path))
+            {
+                return false;
+            }
+            if (string.Equals(path, ProfileRoot, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            string rest = path.Substring(ProfilePrefix.Length);
+            if (string.Equals(rest, OrgSensitiveNames.Demographics, StringComparison.Ordinal))
+            {
+                return true;
+            }
+            if (rest.StartsWith(OrgSensitiveNames.DemographicsIndex, StringComparison.Ordinal))
+            {
+                return true;
+            }
+            if (rest.StartsWith(OrgSensitiveNames.DemographicsDot, StringComparison.Ordinal))
+            {
+                string leaf = rest.Substring(OrgSensitiveNames.DemographicsDot.Length);
+                if (leaf.Length == 0)
+                {
+                    return true;
+                }
+                return leaf[0] == '[';
+            }
+
+            return false;
         }
 
         private void MapFromBank(
@@ -326,140 +460,6 @@ namespace AnointedAutomation.GrantKit.Mapping
                     }
                 }
             }
-        }
-
-        private static bool IsProfilePath(string path)
-        {
-            if (string.Equals(path, ProfileRoot, StringComparison.Ordinal))
-            {
-                return true;
-            }
-            return path.StartsWith(ProfilePrefix, StringComparison.Ordinal);
-        }
-
-        private static bool IsSensitivePath(string path)
-        {
-            if (!IsProfilePath(path))
-            {
-                return false;
-            }
-            if (string.Equals(path, ProfileRoot, StringComparison.Ordinal))
-            {
-                return true;
-            }
-
-            string rest = path.Substring(ProfilePrefix.Length);
-            if (string.Equals(rest, OrgSensitiveNames.Demographics, StringComparison.Ordinal))
-            {
-                return true;
-            }
-            if (rest.StartsWith(OrgSensitiveNames.DemographicsIndex, StringComparison.Ordinal))
-            {
-                return true;
-            }
-            if (rest.StartsWith(OrgSensitiveNames.DemographicsDot, StringComparison.Ordinal))
-            {
-                string leaf = rest.Substring(OrgSensitiveNames.DemographicsDot.Length);
-                if (leaf.Length == 0)
-                {
-                    return true;
-                }
-                return leaf[0] == '[';
-            }
-
-            return false;
-        }
-
-        private Answer? FindByTag(string tag)
-        {
-            string wanted = tag.Trim().ToLowerInvariant();
-            IReadOnlyList<Answer> answers = bank.All();
-            Answer? best = null;
-            for (int i = 0; i < answers.Count; i++)
-            {
-                Answer answer = answers[i];
-                if (answer.retired || !HasTag(answer, wanted))
-                {
-                    continue;
-                }
-
-                if (best == null)
-                {
-                    best = answer;
-                    continue;
-                }
-
-                int order = answer.Latest.createdAt.CompareTo(best.Latest.createdAt);
-                if (order > 0 || (order == 0 && string.CompareOrdinal(answer.Id, best.Id) < 0))
-                {
-                    best = answer;
-                }
-            }
-
-            return best;
-        }
-
-        private static bool HasTag(Answer answer, string tag)
-        {
-            for (int i = 0; i < answer.Tags.Count; i++)
-            {
-                if (string.Equals(answer.Tags[i], tag, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static int? CountText(string? text, Limit? limit)
-        {
-            if (text == null || limit == null)
-            {
-                return null;
-            }
-            if (limit.unit == LimitUnit.Characters)
-            {
-                return new System.Globalization.StringInfo(text).LengthInTextElements;
-            }
-
-            return WordCounter.Count(text, WordCounting.Whitespace);
-        }
-
-        private static void AddLimitFinding(
-            TemplateField field,
-            string text,
-            List<MappingFinding> findings)
-        {
-            if (field.Limit == null)
-            {
-                return;
-            }
-
-            Limit limit = field.Limit;
-            int count;
-            if (limit.unit == LimitUnit.Characters)
-            {
-                count = text.Length;
-            }
-            else
-            {
-                count = WordCounter.Count(text, WordCounting.Whitespace);
-            }
-
-            if (count <= limit.max)
-            {
-                return;
-            }
-
-            string unit = limit.unit == LimitUnit.Characters ? "characters" : "words";
-            findings.Add(new MappingFinding(
-                FindingCodes.OverLimit,
-                FindingSeverity.Warning,
-                "Field '" + field.Id + "' is " + count + " " + unit + ", over the limit of "
-                    + limit.max + " " + unit + ".",
-                field.Id,
-                null));
         }
     }
 }
