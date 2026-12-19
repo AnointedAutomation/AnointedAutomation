@@ -41,13 +41,13 @@ namespace AnointedAutomation.A11yAudit.Axe
             _importedRules = new List<A11yRule>(importedRules);
         }
 
-        /// <summary>The absolute URL axe ran on.</summary>
-        public string Url { get; }
-
         /// <summary>The imported findings, in file order: violations first, then incomplete items.</summary>
         public IReadOnlyList<A11yFinding> Findings { get { return _findings.AsReadOnly(); } }
 
         /// <summary>The rules the import registered for this page, one per axe id, in file order.</summary>
         public IReadOnlyList<A11yRule> ImportedRules { get { return _importedRules.AsReadOnly(); } }
+
+        /// <summary>The absolute URL axe ran on.</summary>
+        public string Url { get; }
     }
 }
