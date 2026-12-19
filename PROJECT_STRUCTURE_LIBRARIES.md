@@ -866,6 +866,7 @@ Typed quantities with explicit units for length, mass, duration and temperature 
 
 - Key types: `Dimension`, `Unit`, `Units`, `Quantity`, `TemperatureKind`
 - Tests: `AnointedAutomation.Units.Tests`.
+
 ### 50. AnointedAutomation.Webhooks v1.0.0 (`dotnet/AnointedAutomation.Webhooks/`)
 Provider-independent webhook delivery decisions with no I/O: envelope validation with your payload validator on the original bytes, new/duplicate/expired classification against your receipt state, and bounded retry or give-up decisions. The package holds no state and reads no clock; the caller owns the wiring, the storage and the deduplication, and must atomically claim (source, delivery id) before processing an accepted delivery.
 

@@ -60,7 +60,7 @@ namespace AnointedAutomation.Webhooks
             {
                 authentic = validator.IsAuthentic(delivery.Payload, delivery.Headers);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException))
             {
                 LogMessage.Warning(
                     "WebhookIntake.Validate: the payload validator threw.",
