@@ -14,11 +14,11 @@ namespace AnointedAutomation.A11yAudit.Html
     /// </summary>
     public sealed class HtmlElement
     {
-        private readonly List<HtmlElement> _children = new List<HtmlElement>();
         private readonly List<KeyValuePair<string, string>> _attributes = new List<KeyValuePair<string, string>>();
-        private readonly StringBuilder _ownText = new StringBuilder();
-        private readonly ReadOnlyCollection<HtmlElement> _childrenView;
         private readonly ReadOnlyCollection<KeyValuePair<string, string>> _attributesView;
+        private readonly List<HtmlElement> _children = new List<HtmlElement>();
+        private readonly ReadOnlyCollection<HtmlElement> _childrenView;
+        private readonly StringBuilder _ownText = new StringBuilder();
 
         /// <summary>Creates an element; only the parser calls this.</summary>
         /// <param name="tagName">The lower-case tag name.</param>
@@ -45,35 +45,26 @@ namespace AnointedAutomation.A11yAudit.Html
             _attributesView = _attributes.AsReadOnly();
         }
 
-        /// <summary>The lower-case tag name, for example <c>img</c>.</summary>
-        public string TagName { get; }
-
-        /// <summary>The parent element, or null for the document root.</summary>
-        public HtmlElement? Parent { get; internal set; }
-
-        /// <summary>The child elements in document order.</summary>
-        public IReadOnlyList<HtmlElement> Children { get { return _childrenView; } }
-
         /// <summary>
         /// The attributes in source order. Names are lower case, except inside <c>&lt;svg&gt;</c> and
         /// <c>&lt;math&gt;</c> where the source case is kept (<c>viewBox</c>); a repeated name keeps its first value.
         /// </summary>
         public IReadOnlyList<KeyValuePair<string, string>> Attributes { get { return _attributesView; } }
 
-        /// <summary>The decoded text directly inside this element, before whitespace collapsing.</summary>
-        public string OwnText { get { return _ownText.ToString(); } }
-
-        /// <summary>The 1-based line of the start tag's <c>&lt;</c>.</summary>
-        public int line { get; }
+        /// <summary>The child elements in document order.</summary>
+        public IReadOnlyList<HtmlElement> Children { get { return _childrenView; } }
 
         /// <summary>The 1-based column of the start tag's <c>&lt;</c>.</summary>
         public int column { get; }
 
-        /// <summary>The 0-based index of the start tag's <c>&lt;</c> in the source, or 0 for a synthesized element.</summary>
-        public int sourceIndex { get; }
+        /// <summary>The 1-based line of the start tag's <c>&lt;</c>.</summary>
+        public int line { get; }
 
-        /// <summary>The raw source of the start tag, or an empty string for a synthesized element.</summary>
-        public string StartTagSource { get; }
+        /// <summary>The decoded text directly inside this element, before whitespace collapsing.</summary>
+        public string OwnText { get { return _ownText.ToString(); } }
+
+        /// <summary>The parent element, or null for the document root.</summary>
+        public HtmlElement? Parent { get; internal set; }
 
         /// <summary>
         /// The selector path of the element: the tag of every ancestor from <c>html</c> down, then this element, each
@@ -96,6 +87,15 @@ namespace AnointedAutomation.A11yAudit.Html
                 return string.Join(" > ", segments);
             }
         }
+
+        /// <summary>The 0-based index of the start tag's <c>&lt;</c> in the source, or 0 for a synthesized element.</summary>
+        public int sourceIndex { get; }
+
+        /// <summary>The raw source of the start tag, or an empty string for a synthesized element.</summary>
+        public string StartTagSource { get; }
+
+        /// <summary>The lower-case tag name, for example <c>img</c>.</summary>
+        public string TagName { get; }
 
         /// <summary>Reads one attribute value.</summary>
         /// <param name="name">The attribute name, compared ignoring case.</param>
@@ -157,13 +157,6 @@ namespace AnointedAutomation.A11yAudit.Html
             return text.ToString();
         }
 
-        /// <summary>Appends one element to the children list; only the parser calls this.</summary>
-        /// <param name="child">The child element.</param>
-        internal void AddChild(HtmlElement child)
-        {
-            _children.Add(child);
-        }
-
         /// <summary>Adds one attribute when the element does not already have that name.</summary>
         /// <param name="name">The attribute name, already in its stored case.</param>
         /// <param name="value">The decoded value.</param>
@@ -180,6 +173,13 @@ namespace AnointedAutomation.A11yAudit.Html
             _attributes.Add(new KeyValuePair<string, string>(name, value));
         }
 
+        /// <summary>Appends one element to the children list; only the parser calls this.</summary>
+        /// <param name="child">The child element.</param>
+        internal void AddChild(HtmlElement child)
+        {
+            _children.Add(child);
+        }
+
         /// <summary>Appends decoded text directly inside this element; only the parser calls this.</summary>
         /// <param name="text">The decoded text.</param>
         internal void AppendText(string text)
@@ -194,23 +194,31 @@ namespace AnointedAutomation.A11yAudit.Html
             _children.Remove(child);
         }
 
-        /// <summary>Renders this element as one selector path segment.</summary>
-        /// <returns>For example <c>img#logo:nth-of-type(2)</c>.</returns>
-        private string Segment()
+        /// <summary>Appends text with every whitespace run turned into one space and no leading space.</summary>
+        /// <param name="text">The builder so far.</param>
+        /// <param name="value">The text to append.</param>
+        /// <param name="pendingSpace">Whether a space is waiting for the next non-space character.</param>
+        private static void AppendCollapsed(StringBuilder text, string value, ref bool pendingSpace)
         {
-            StringBuilder segment = new StringBuilder(TagName.Length + 16);
-            segment.Append(TagName);
-            string? id = GetAttribute("id");
-            if (id != null)
+            for (int i = 0; i < value.Length; i++)
             {
-                segment.Append('#');
-                segment.Append(id);
-            }
+                char c = value[i];
+                if (c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f')
+                {
+                    if (text.Length > 0)
+                    {
+                        pendingSpace = true;
+                    }
+                    continue;
+                }
 
-            segment.Append(":nth-of-type(");
-            segment.Append(NthOfType().ToString(System.Globalization.CultureInfo.InvariantCulture));
-            segment.Append(')');
-            return segment.ToString();
+                if (pendingSpace)
+                {
+                    text.Append(' ');
+                    pendingSpace = false;
+                }
+                text.Append(c);
+            }
         }
 
         /// <summary>Counts same-tag siblings up to and including this element, 1-based.</summary>
@@ -240,31 +248,23 @@ namespace AnointedAutomation.A11yAudit.Html
             return index;
         }
 
-        /// <summary>Appends text with every whitespace run turned into one space and no leading space.</summary>
-        /// <param name="text">The builder so far.</param>
-        /// <param name="value">The text to append.</param>
-        /// <param name="pendingSpace">Whether a space is waiting for the next non-space character.</param>
-        private static void AppendCollapsed(StringBuilder text, string value, ref bool pendingSpace)
+        /// <summary>Renders this element as one selector path segment.</summary>
+        /// <returns>For example <c>img#logo:nth-of-type(2)</c>.</returns>
+        private string Segment()
         {
-            for (int i = 0; i < value.Length; i++)
+            StringBuilder segment = new StringBuilder(TagName.Length + 16);
+            segment.Append(TagName);
+            string? id = GetAttribute("id");
+            if (id != null)
             {
-                char c = value[i];
-                if (c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f')
-                {
-                    if (text.Length > 0)
-                    {
-                        pendingSpace = true;
-                    }
-                    continue;
-                }
-
-                if (pendingSpace)
-                {
-                    text.Append(' ');
-                    pendingSpace = false;
-                }
-                text.Append(c);
+                segment.Append('#');
+                segment.Append(id);
             }
+
+            segment.Append(":nth-of-type(");
+            segment.Append(NthOfType().ToString(System.Globalization.CultureInfo.InvariantCulture));
+            segment.Append(')');
+            return segment.ToString();
         }
     }
 }
