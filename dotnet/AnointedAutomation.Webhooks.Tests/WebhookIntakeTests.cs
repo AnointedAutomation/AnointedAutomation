@@ -141,6 +141,26 @@ namespace AnointedAutomation.Webhooks.Tests
         }
 
         /// <summary>
+        /// Proves that any exception a caller's validator throws, such as a KeyNotFoundException on a missing header,
+        /// is caught, logged at Warning and rejected with validator-error, as issue #1134 requires.
+        /// </summary>
+        [Fact]
+        public void Validate_ValidatorThrowsKeyNotFound_RejectedValidatorError()
+        {
+            WebhookDelivery delivery = Delivery("evt_missing_header", new byte[] { 8 });
+            MissingHeaderValidator validator = new MissingHeaderValidator();
+
+            using LogStoreCapture capture = LogStoreCapture.Start();
+            IntakeResult result = WebhookIntake.Validate(delivery, validator);
+
+            Assert.Equal(IntakeOutcome.Rejected, result.Outcome);
+            Assert.Contains("validator-error", result.Problems);
+            LogMessage log = Assert.Single(capture.Entries);
+            Assert.Equal(MessageType.Warning, log.messageType);
+            Assert.Equal("System.Collections.Generic.KeyNotFoundException", log.ExceptionType);
+        }
+
+        /// <summary>
         /// Proves that a validator that throws is caught, logged at Warning with the source and delivery id only, and
         /// answered with the validator-error problem instead of the exception escaping.
         /// </summary>
@@ -190,6 +210,24 @@ namespace AnointedAutomation.Webhooks.Tests
         private static IReadOnlyDictionary<string, string> Headers()
         {
             return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+
+        /// <summary>
+        /// A validator that reads a required header the delivery does not carry, so it throws the way a caller's
+        /// validator does when a provider omits a header.
+        /// </summary>
+        private sealed class MissingHeaderValidator : IPayloadValidator
+        {
+            /// <summary>Reads a required header and throws when it is absent.</summary>
+            /// <param name="payload">The original payload bytes.</param>
+            /// <param name="headers">The headers that arrived with the payload.</param>
+            /// <returns>True when the header has a value; never reached in the test.</returns>
+            /// <exception cref="KeyNotFoundException">The required header is missing.</exception>
+            public bool IsAuthentic(ReadOnlyMemory<byte> payload, IReadOnlyDictionary<string, string> headers)
+            {
+                string required = headers["x-signature"];
+                return required.Length > 0;
+            }
         }
 
         /// <summary>

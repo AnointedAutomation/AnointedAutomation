@@ -72,3 +72,9 @@ aa0005.no_oracle_namespaces = AnointedAutomation.Cryptography
 # Severity is warning (IDE0073): the header is the single template line followed by a blank line; any other leading comment goes below that blank line.
 file_header_template = Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 dotnet_diagnostic.IDE0073.severity = warning
+
+# Issue #1134: WebhookIntake.Validate must catch every exception a caller's IPayloadValidator throws, log it at
+# Warning and reject the delivery with validator-error instead of letting it escape. That catch-all is the
+# documented contract at this one boundary, so CA1031 is turned off for this file only.
+[dotnet/AnointedAutomation.Webhooks/WebhookIntake.cs]
+dotnet_diagnostic.CA1031.severity = none
