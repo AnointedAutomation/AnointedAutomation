@@ -9,14 +9,6 @@ namespace AnointedAutomation.DataQuality
     /// </summary>
     public sealed class RequiredCheck : IFieldCheck
     {
-        /// <summary>Gets the short name of this check: <c>required</c>.</summary>
-        public string RuleId
-        {
-            get { return "required"; }
-        }
-
-        /// <summary>Gets the field this check applies to.</summary>
-        public string Field { get; }
 
         /// <summary>
         /// Creates a required check for one field.
@@ -31,6 +23,14 @@ namespace AnointedAutomation.DataQuality
             }
 
             Field = field;
+        }
+
+        /// <summary>Gets the field this check applies to.</summary>
+        public string Field { get; }
+        /// <summary>Gets the short name of this check: <c>required</c>.</summary>
+        public string RuleId
+        {
+            get { return "required"; }
         }
 
         /// <summary>

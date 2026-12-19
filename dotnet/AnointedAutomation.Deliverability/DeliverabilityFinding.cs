@@ -75,17 +75,17 @@ namespace AnointedAutomation.Deliverability
         /// <summary>Stable dotted code, for example <c>spf.record.missing</c>.</summary>
         public string Code { get; }
 
-        /// <summary>How much the finding matters.</summary>
-        public DeliverabilitySeverity Severity { get; }
-
-        /// <summary>Human readable explanation.</summary>
-        public string Message { get; }
+        /// <summary>Absolute https RFC or guideline URL that explains the rule.</summary>
+        public string DocUrl { get; }
 
         /// <summary>The raw record, header or value the finding is about.</summary>
         public string Evidence { get; }
 
-        /// <summary>Absolute https RFC or guideline URL that explains the rule.</summary>
-        public string DocUrl { get; }
+        /// <summary>Human readable explanation.</summary>
+        public string Message { get; }
+
+        /// <summary>How much the finding matters.</summary>
+        public DeliverabilitySeverity Severity { get; }
 
         /// <summary>Renders the finding as <c>[Severity] code: message (evidence) docUrl</c>.</summary>
         /// <returns>The readable line.</returns>
