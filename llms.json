@@ -753,6 +753,34 @@
       "notes": "Dimension has four sbyte exponents (LengthExponent, MassExponent, TimeExponent, TemperatureExponent); multiplication adds and division subtracts them with checked casts and throws OverflowException on overflow. Unit holds Symbol, Dimension, ScaleToSi, OffsetToSi and TemperatureKind; Units has built-in length, mass, duration and temperature units plus delta temperature units. Quantity rejects a null unit and a non-finite value. ConvertTo requires equal dimension and temperature kind; + and - require equal dimension and follow the temperature rules; * and / reject nonzero-offset units and return a derived unit named from m, kg, s, K in that order (dimensionless is 1). Dividing by a zero-valued quantity throws DivideByZeroException. Tests compare values with relative tolerance 1e-12."
     },
     {
+      "id": "AnointedAutomation.Firecrawl",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Typed Firecrawl v2 client for deterministic product extraction and team credit usage: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries. No dependencies.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Firecrawl",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Firecrawl",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Firecrawl/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Firecrawl"
+      ],
+      "keyTypes": [
+        "FirecrawlClient",
+        "FirecrawlProductResult",
+        "FirecrawlVariant",
+        "FirecrawlPrice",
+        "FirecrawlSale",
+        "FirecrawlAvailability",
+        "FirecrawlCreditUsage",
+        "FirecrawlException",
+        "FirecrawlFailure"
+      ],
+      "notes": "FirecrawlClient(http, apiKey, requestTimeout) requires a nonblank key and a positive timeout (default 60 seconds) and owns no HttpClient; caller cancellation propagates as OperationCanceledException, while a per-request timeout throws FirecrawlException with kind == FirecrawlFailure.Transient and the cancellation exception as InnerException. GetCreditUsageAsync reads remainingCredits, optional planCredits, billingPeriodStart and billingPeriodEnd. ScrapeProductAsync only accepts a public HTTPS URL (rejects other schemes, loopback and user info), posts formats: [\"product\"] with Bearer auth, and requires success == true, metadata.creditsUsed, an object product, an array product.variants, and a string product.title; missing required data throws FirecrawlException with FirecrawlFailure.Permanent instead of a fallback default. HTTP 402 is PaymentRequired, 429 is RateLimited, 5xx, network errors and timeouts are Transient, and other non-success statuses, invalid JSON and invalid responses are Permanent; retryAfter carries the Retry-After delta or date. The client never retries automatically and the exception message includes no response body or API key. FirecrawlAvailability.inStock is nullable because unknown stock is not sold out."
+    },
+    {
       "id": "AnointedAutomation.Pipelines",
       "version": "1.0.0",
       "targetFramework": "net10.0",

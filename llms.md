@@ -78,6 +78,32 @@ Quantity speed = new Quantity(100.0, Units.Meter) / new Quantity(10.0, Units.Sec
 ```
 
 
+### AnointedAutomation.Firecrawl 1.0.0
+
+Typed Firecrawl v2 client for deterministic product extraction and team credit usage: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries. No dependencies.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Firecrawl`
+- Key types: `FirecrawlClient`, `FirecrawlProductResult`, `FirecrawlVariant`, `FirecrawlPrice`, `FirecrawlSale`, `FirecrawlAvailability`, `FirecrawlCreditUsage`, `FirecrawlException`, `FirecrawlFailure`
+- Notes: `FirecrawlClient(http, apiKey, requestTimeout)` requires a nonblank key and a positive timeout (default 60 seconds) and owns no `HttpClient`; caller cancellation propagates as `OperationCanceledException`, while a per-request timeout throws `FirecrawlException` with `kind == FirecrawlFailure.Transient` and the cancellation exception as `InnerException`. `GetCreditUsageAsync` reads `remainingCredits`, optional `planCredits`, `billingPeriodStart` and `billingPeriodEnd`. `ScrapeProductAsync` only accepts a public HTTPS URL (rejects other schemes, loopback and user info), posts `formats: ["product"]` with Bearer auth, and requires `success == true`, `metadata.creditsUsed`, an object `product`, an array `product.variants`, and a string `product.title`; missing required data throws `FirecrawlException` with `FirecrawlFailure.Permanent` instead of a fallback default. HTTP 402 is `PaymentRequired`, 429 is `RateLimited`, 5xx, network errors and timeouts are `Transient`, and other non-success statuses, invalid JSON and invalid responses are `Permanent`; `retryAfter` carries the Retry-After delta or date. The client never retries automatically and the exception message includes no response body or API key. `FirecrawlAvailability.inStock` is nullable because unknown stock is not sold out.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Firecrawl (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Firecrawl/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Firecrawl
+```
+
+```csharp
+using System;
+using System.Net.Http;
+using AnointedAutomation.Firecrawl;
+
+using HttpClient http = new HttpClient();
+FirecrawlClient client = new FirecrawlClient(http, Environment.GetEnvironmentVariable("FIRECRAWL_API_KEY")!);
+FirecrawlCreditUsage usage = await client.GetCreditUsageAsync();
+FirecrawlProductResult product = await client.ScrapeProductAsync("https://example.org/product/1");
+```
+
+
 ### AnointedAutomation.GraphTheory 1.0.0
 
 Generic directed graph algorithms for .NET: insertion-ordered vertices and edges, breadth-first and depth-first traversal, stable topological sort that returns a cycle when ordering fails, and Dijkstra shortest paths for nonnegative edge weights.

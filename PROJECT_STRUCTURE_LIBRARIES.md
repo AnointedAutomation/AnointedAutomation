@@ -868,7 +868,13 @@ Typed quantities with explicit units for length, mass, duration and temperature 
 - Tests: `AnointedAutomation.Units.Tests`.
 - README.md: usage and reference.
 
-### 50. AnointedAutomation.RulesEngine v1.0.0 (`dotnet/AnointedAutomation.RulesEngine/`)
+### 50. AnointedAutomation.Firecrawl v1.0.0 (`dotnet/AnointedAutomation.Firecrawl/`)
+Typed Firecrawl v2 client for deterministic product extraction and team credit usage with no dependencies: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries.
+
+- Key types: `FirecrawlClient`, `FirecrawlProductResult`, `FirecrawlVariant`, `FirecrawlPrice`, `FirecrawlSale`, `FirecrawlAvailability`, `FirecrawlCreditUsage`, `FirecrawlException`, `FirecrawlFailure`
+- Tests: `AnointedAutomation.Firecrawl.Tests` (xunit).
+
+### 51. AnointedAutomation.RulesEngine v1.0.0 (`dotnet/AnointedAutomation.RulesEngine/`)
 Evaluate typed rule expressions against a supplied fact set with three-valued logic and no dependencies.
 
 - Key types: `FactSet`, `RuleExpression`, `Comparison`, `ComparisonOperator`, `AllOf`, `AnyOf`, `Not`, `NullCheck`, `Rule`, `RuleEvaluator`, `RuleResult`, `RuleDecision`, `RuleProblem`
@@ -876,7 +882,7 @@ Evaluate typed rule expressions against a supplied fact set with three-valued lo
 
 - README.md: usage and reference.
 
-### 51. AnointedAutomation.Reporting v1.0.0 (`dotnet/AnointedAutomation.Reporting/`)
+### 52. AnointedAutomation.Reporting v1.0.0 (`dotnet/AnointedAutomation.Reporting/`)
 Pure, in-memory tabular reporting: group records by caller keys, compute count, sum, min, max and average in decimal, keep the requested column order, format cells with an explicit culture, and write RFC 4180 CSV to a caller TextWriter.
 
 - Tests: `AnointedAutomation.Reporting.Tests`.
