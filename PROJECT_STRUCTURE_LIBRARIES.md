@@ -888,6 +888,13 @@ Pure, in-memory tabular reporting: group records by caller keys, compute count, 
 - Tests: `AnointedAutomation.Reporting.Tests`.
 - README.md: usage and reference.
 
+### 51. AnointedAutomation.Caching v1.0.0 (`dotnet/AnointedAutomation.Caching/`)
+An in-memory reference cache for .NET with no dependencies: an `ICache` contract with absolute and sliding expiration on an injected `TimeProvider`, a replaceable `IEvictionPolicy`, and an LRU policy with capacity enforcement.
+
+- Key types: `ICache<TKey,TValue>`, `MemoryCache<TKey,TValue>`, `CacheEntryOptions`, `IEvictionPolicy<TKey>`, `LruEvictionPolicy<TKey>`
+- Tests: `AnointedAutomation.Caching.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
