@@ -40,10 +40,9 @@ namespace AnointedAutomation.Optimization.Logging
             List<(string Key, object? Value)> pairs = new List<(string Key, object? Value)>();
             if (state is IEnumerable<KeyValuePair<string, object?>> values)
             {
-                foreach (KeyValuePair<string, object?> pair in values.Where(pair => !string.Equals(pair.Key, "{OriginalFormat}", StringComparison.Ordinal)))
-                {
-                    pairs.Add((pair.Key, pair.Value));
-                }
+                pairs.AddRange(values
+                    .Where(pair => !string.Equals(pair.Key, "{OriginalFormat}", StringComparison.Ordinal))
+                    .Select(pair => (pair.Key, pair.Value)));
             }
             else
             {
