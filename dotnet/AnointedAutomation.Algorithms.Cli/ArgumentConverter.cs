@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace AnointedAutomation.Algorithms.Cli
@@ -11,6 +12,17 @@ namespace AnointedAutomation.Algorithms.Cli
     /// </summary>
     internal static class ArgumentConverter
     {
+        private static readonly Dictionary<Type, string> TypeNames = new Dictionary<Type, string>
+        {
+            { typeof(long), "long" },
+            { typeof(int), "int" },
+            { typeof(double), "double" },
+            { typeof(decimal), "decimal" },
+            { typeof(bool), "bool" },
+            { typeof(string), "string" },
+            { typeof(int[]), "int[]" },
+        };
+
         /// <summary>
         /// Converts one raw argument to the given type.
         /// </summary>
@@ -44,55 +56,19 @@ namespace AnointedAutomation.Algorithms.Cli
                 return raw;
             }
 
-            if (type == typeof(long))
+            object? value = TryConvertInteger(raw, type);
+            if (value != null)
             {
-                long number;
-                if (long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
-                {
-                    return number;
-                }
+                return value;
             }
-            else if (type == typeof(int))
+
+            value = TryConvertOther(raw, type);
+            if (value != null)
             {
-                int number;
-                if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
-                {
-                    return number;
-                }
+                return value;
             }
-            else if (type == typeof(double))
-            {
-                double number;
-                if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out number))
-                {
-                    return number;
-                }
-            }
-            else if (type == typeof(decimal))
-            {
-                decimal number;
-                if (decimal.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out number))
-                {
-                    return number;
-                }
-            }
-            else if (type == typeof(bool))
-            {
-                bool flag;
-                if (bool.TryParse(raw, out flag))
-                {
-                    return flag;
-                }
-            }
-            else if (type == typeof(int[]))
-            {
-                int[]? numbers = ParseIntArray(raw);
-                if (numbers != null)
-                {
-                    return numbers;
-                }
-            }
-            else
+
+            if (!TypeNames.ContainsKey(type))
             {
                 throw new InvalidOperationException(
                     "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
@@ -116,39 +92,9 @@ namespace AnointedAutomation.Algorithms.Cli
                 throw new ArgumentNullException(nameof(type));
             }
 
-            if (type == typeof(long))
+            if (TypeNames.TryGetValue(type, out string? name))
             {
-                return "long";
-            }
-
-            if (type == typeof(int))
-            {
-                return "int";
-            }
-
-            if (type == typeof(double))
-            {
-                return "double";
-            }
-
-            if (type == typeof(decimal))
-            {
-                return "decimal";
-            }
-
-            if (type == typeof(bool))
-            {
-                return "bool";
-            }
-
-            if (type == typeof(string))
-            {
-                return "string";
-            }
-
-            if (type == typeof(int[]))
-            {
-                return "int[]";
+                return name;
             }
 
             if (type.IsByRef && type.GetElementType() == typeof(int[]))
@@ -191,6 +137,60 @@ namespace AnointedAutomation.Algorithms.Cli
             }
 
             return numbers;
+        }
+
+        /// <summary>
+        /// Reads a whole-number scalar or an int array, or returns null when the type is not one of those or the text does
+        /// not fit.
+        /// </summary>
+        /// <param name="raw">The text to read.</param>
+        /// <param name="type">The target type.</param>
+        /// <returns>The value, or null.</returns>
+        private static object? TryConvertInteger(string raw, Type type)
+        {
+            if (type == typeof(long))
+            {
+                return long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out long number) ? number : null;
+            }
+
+            if (type == typeof(int))
+            {
+                return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number) ? number : null;
+            }
+
+            if (type == typeof(int[]))
+            {
+                return ParseIntArray(raw);
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Reads a floating-point or boolean scalar, or returns null when the type is not one of those or the text does not
+        /// fit.
+        /// </summary>
+        /// <param name="raw">The text to read.</param>
+        /// <param name="type">The target type.</param>
+        /// <returns>The value, or null.</returns>
+        private static object? TryConvertOther(string raw, Type type)
+        {
+            if (type == typeof(double))
+            {
+                return double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) ? number : null;
+            }
+
+            if (type == typeof(decimal))
+            {
+                return decimal.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal number) ? number : null;
+            }
+
+            if (type == typeof(bool))
+            {
+                return bool.TryParse(raw, out bool flag) ? flag : null;
+            }
+
+            return null;
         }
     }
 }
