@@ -139,6 +139,36 @@ PipelineResult<string> result = await pipeline.RunAsync(21, CancellationToken.No
 ```
 
 
+### AnointedAutomation.RulesEngine 1.0.0
+
+Evaluate typed rule expressions against a supplied fact set for .NET with no dependencies: comparisons, AND, OR, NOT and null checks over `string`, `bool`, `long`, `decimal` and `DateTimeOffset` facts, a three-valued decision (True, False, Indeterminate), the ids of the expressions evaluated in order, and precise `missing-fact`, `null-fact` and `type-mismatch` problems. Rules are data, never code.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.RulesEngine`
+- Key types: `FactSet`, `RuleExpression`, `Comparison`, `ComparisonOperator`, `AllOf`, `AnyOf`, `Not`, `NullCheck`, `Rule`, `RuleEvaluator`, `RuleResult`, `RuleDecision`, `RuleProblem`
+- Notes: `FactSet` copies the caller's facts under ordinal keys, and `TryGet(name, out value)` tells a missing fact from a present null by its return value. The condition tree is `Comparison`, `AllOf`, `AnyOf`, `Not` and `NullCheck`, each with a caller id that must be unique within its `Rule` (the `Rule` constructor names a duplicate). `RuleEvaluator.Evaluate(rule, facts)` returns a `RuleResult` with `RuleId`, `Decision` (`True`, `False`, `Indeterminate`), `EvaluatedExpressionIds` in evaluation order and `Problems` (`missing-fact`, `null-fact`, `type-mismatch`); `EvaluateAll` keeps input order. `AllOf` stops at the first false child, `AnyOf` at the first true child, `Not` keeps indeterminate, and `NullCheck` is the only expression that tests for an explicit null. Supported value types are `string`, `bool`, `long`, `decimal` and `DateTimeOffset`: an `int` fact or value widens to `long`, strings compare ordinal, a `double` or `float` value throws `ArgumentException` at construction, an ordering operator on a `bool` throws, and a `double` fact is reported as `type-mismatch`. A problem in the facts is a finding on the result, never an exception; invalid input throws `ArgumentNullException` or `ArgumentException`.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.RulesEngine (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.RulesEngine/README.md)
+
+```bash
+dotnet add package AnointedAutomation.RulesEngine
+```
+
+```csharp
+using System;
+using System.Collections.Generic;
+using AnointedAutomation.RulesEngine;
+
+Dictionary<string, object?> facts = new Dictionary<string, object?> { { "age", 30L }, { "country", "US" } };
+Rule rule = new Rule("adult-us", new AllOf("both", new RuleExpression[]
+{
+    new Comparison("adult", "age", ComparisonOperator.GreaterThanOrEqual, 18L),
+    new Comparison("us", "country", ComparisonOperator.Equal, "US"),
+}));
+RuleResult result = RuleEvaluator.Evaluate(rule, new FactSet(facts));
+RuleDecision decision = result.Decision; // True
+```
+
+
 ### AnointedAutomation.AiUseGuard 1.0.1
 
 Prompt-side PII and sensitive-content redaction for .NET, plus a Markdown organization AI-use policy template. The guard masks values before a prompt reaches an LLM and records each one in an audit log that holds an HMAC of the value, never the value, so raw values never reach the log, the audit record or an exception.
