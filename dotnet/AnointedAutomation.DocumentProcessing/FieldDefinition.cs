@@ -53,6 +53,11 @@ namespace AnointedAutomation.DocumentProcessing
         }
 
         /// <summary>
+        /// The converter for the field text.
+        /// </summary>
+        public IFieldConverter Converter { get; }
+
+        /// <summary>
         /// The name used in the extraction result.
         /// </summary>
         public string FieldName { get; }
@@ -66,10 +71,5 @@ namespace AnointedAutomation.DocumentProcessing
         /// True when a missing label is reported as a <c>missing-required</c> problem.
         /// </summary>
         public bool Required { get; }
-
-        /// <summary>
-        /// The converter for the field text.
-        /// </summary>
-        public IFieldConverter Converter { get; }
     }
 }
