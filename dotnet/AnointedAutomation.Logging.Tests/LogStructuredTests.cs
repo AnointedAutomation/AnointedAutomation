@@ -42,6 +42,56 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Null(log.StructuredProperties);
         }
 
+        /// <summary>
+        /// An exception with three properties uses the params fallback overload and keeps all properties and the caller location.
+        /// </summary>
+        [Fact]
+        public void For_ExceptionWithThreeProperties_PreservesPropertiesAndCaller()
+        {
+            LogSource log = LogMessage.For<OrderService>();
+            InvalidOperationException exception = new InvalidOperationException("boom");
+
+            LogMessage message = log.Warning("many", exception, ("a", 1), ("b", 2), ("c", 3));
+
+            Assert.Equal(MessageType.Warning, message.messageType);
+            Assert.Equal(typeof(InvalidOperationException).FullName, message.ExceptionType);
+            Assert.Contains("boom", message.Message);
+            IReadOnlyDictionary<string, object?> properties = Props(message);
+            Assert.Equal(1, properties["a"]);
+            Assert.Equal(2, properties["b"]);
+            Assert.Equal(3, properties["c"]);
+            Assert.Equal(nameof(For_ExceptionWithThreeProperties_PreservesPropertiesAndCaller), message.CallerMemberName);
+            Assert.EndsWith("LogStructuredTests.cs", message.CallerFilePath);
+            Assert.True(message.callerLineNumber > 0);
+            Assert.Equal(
+                $"LogStructuredTests.{nameof(For_ExceptionWithThreeProperties_PreservesPropertiesAndCaller)}:{message.callerLineNumber}",
+                message.LocalOperationName);
+        }
+
+        /// <summary>
+        /// Four properties use the params fallback overload and still keep every property and the caller location.
+        /// </summary>
+        [Fact]
+        public void For_MoreThanThreeProperties_PreservesPropertiesAndCaller()
+        {
+            LogSource log = LogMessage.For<OrderService>();
+
+            LogMessage message = log.Warning("many", ("a", 1), ("b", 2), ("c", 3), ("d", 4));
+
+            Assert.Equal(typeof(OrderService).FullName, message.Category);
+            IReadOnlyDictionary<string, object?> properties = Props(message);
+            Assert.Equal(1, properties["a"]);
+            Assert.Equal(2, properties["b"]);
+            Assert.Equal(3, properties["c"]);
+            Assert.Equal(4, properties["d"]);
+            Assert.Equal(nameof(For_MoreThanThreeProperties_PreservesPropertiesAndCaller), message.CallerMemberName);
+            Assert.EndsWith("LogStructuredTests.cs", message.CallerFilePath);
+            Assert.True(message.callerLineNumber > 0);
+            Assert.Equal(
+                $"LogStructuredTests.{nameof(For_MoreThanThreeProperties_PreservesPropertiesAndCaller)}:{message.callerLineNumber}",
+                message.LocalOperationName);
+        }
+
         [Fact]
         public void For_StampsTypeCategory_AndRejectsEmptyName()
         {
@@ -208,19 +258,19 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public async Task Scope_FlowsIntoTasksAndIsIsolatedBetweenFlows()
         {
-            Task<LogMessage> a = Task.Run(() =>
+            Task<LogMessage> a = Task.Run(async () =>
             {
                 using (LogMessage.Scope(("flow", "a")))
                 {
-                    Thread.Sleep(20);
+                    await Task.Delay(20);
                     return LogMessage.Info("a");
                 }
             });
-            Task<LogMessage> b = Task.Run(() =>
+            Task<LogMessage> b = Task.Run(async () =>
             {
                 using (LogMessage.Scope(("flow", "b")))
                 {
-                    Thread.Sleep(20);
+                    await Task.Delay(20);
                     return LogMessage.Info("b");
                 }
             });
@@ -281,11 +331,22 @@ namespace AnointedAutomation.Logging.Tests
 
         private sealed class OrderService
         {
+            public OrderService()
+            {
+            }
         }
 
         private sealed class ThrowingToString
         {
-            public override string ToString() => throw new InvalidOperationException("bad ToString");
+            public override string ToString()
+            {
+                return Bad();
+            }
+
+            private static string Bad()
+            {
+                throw new InvalidOperationException("bad ToString");
+            }
         }
     }
 }

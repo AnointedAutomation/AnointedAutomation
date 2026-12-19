@@ -248,12 +248,15 @@ namespace AnointedAutomation.Optimization.Logging
             State state = pair.Value;
             lock (state)
             {
-                bool windowOver = now - state.WindowStart >= _window;
-                if (state.Retired || (!windowOver && !force))
+                if (state.Retired)
                 {
                     return;
                 }
-
+                bool windowOver = now - state.WindowStart >= _window;
+                if (!windowOver && !force)
+                {
+                    return;
+                }
                 if (state.Suppressed > 0)
                 {
                     _ready.Enqueue(Summarize(state, now));
