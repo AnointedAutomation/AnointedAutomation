@@ -15,9 +15,9 @@ namespace AnointedAutomation.GrantKit.Bank
     /// </summary>
     public static class AnswerBankJson
     {
-        private static readonly string[] RootProperties = { "schemaVersion", "answers" };
-
         private static readonly string[] AnswerProperties = { "id", "title", "tags", "latestVersion", "retired", "versions" };
+
+        private static readonly string[] RootProperties = { "schemaVersion", "answers" };
 
         private static readonly string[] VersionProperties =
             { "version", "text", "authorLabel", "createdAt", "wordCount", "usedForNote" };
@@ -115,6 +115,19 @@ namespace AnointedAutomation.GrantKit.Bank
             }
         }
 
+        private static GrantKitFormatException Error(
+            string message,
+            string path,
+            Dictionary<string, JsonSpot> spots)
+        {
+            JsonSpot spot;
+            if (spots.TryGetValue(path, out spot))
+            {
+                return new GrantKitFormatException(message, path, spot.line, spot.column);
+            }
+            return new GrantKitFormatException(message, path, 0, 0);
+        }
+
         private static Answer ReadAnswer(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
         {
             if (element.ValueKind != JsonValueKind.Object)
@@ -199,6 +212,75 @@ namespace AnointedAutomation.GrantKit.Bank
             return new Answer(id, title, tags, versions, latestVersion, retired);
         }
 
+        private static bool ReadBool(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
+        {
+            if (element.ValueKind == JsonValueKind.True)
+            {
+                return true;
+            }
+            if (element.ValueKind == JsonValueKind.False)
+            {
+                return false;
+            }
+            throw Error("The property at " + path + " must be true or false.", path, spots);
+        }
+
+        private static int ReadInt(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
+        {
+            if (element.ValueKind != JsonValueKind.Number)
+            {
+                throw Error("The property at " + path + " must be a whole number.", path, spots);
+            }
+            int value;
+            if (!element.TryGetInt32(out value))
+            {
+                throw Error("The property at " + path + " must be a whole number that fits an int.", path, spots);
+            }
+            return value;
+        }
+
+        private static string? ReadNullableString(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
+        {
+            if (element.ValueKind == JsonValueKind.Null)
+            {
+                return null;
+            }
+            return ReadString(element, path, spots);
+        }
+
+        private static string ReadString(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
+        {
+            if (element.ValueKind != JsonValueKind.String)
+            {
+                throw Error("The property at " + path + " must be a string.", path, spots);
+            }
+            string? value = element.GetString();
+            if (value == null)
+            {
+                throw Error("The property at " + path + " must be a string.", path, spots);
+            }
+            return value;
+        }
+
+        private static List<string> ReadStringArray(
+            JsonElement element,
+            string path,
+            Dictionary<string, JsonSpot> spots)
+        {
+            if (element.ValueKind != JsonValueKind.Array)
+            {
+                throw Error("The property at " + path + " must be an array of strings.", path, spots);
+            }
+            List<string> values = new List<string>();
+            int index = 0;
+            foreach (JsonElement item in element.EnumerateArray())
+            {
+                values.Add(ReadString(item, path + "[" + index.ToString(CultureInfo.InvariantCulture) + "]", spots));
+                index++;
+            }
+            return values;
+        }
+
         private static AnswerVersion ReadVersion(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
         {
             if (element.ValueKind != JsonValueKind.Object)
@@ -260,6 +342,23 @@ namespace AnointedAutomation.GrantKit.Bank
             return version;
         }
 
+        private static JsonElement Required(
+            JsonElement parent,
+            string name,
+            string parentPath,
+            Dictionary<string, JsonSpot> spots)
+        {
+            JsonElement found;
+            if (!parent.TryGetProperty(name, out found))
+            {
+                throw Error(
+                    "The object at " + parentPath + " needs the property '" + name + "'.",
+                    parentPath + "." + name,
+                    spots);
+            }
+            return found;
+        }
+
         private static void RequireOnlyProperties(
             JsonElement element,
             string path,
@@ -283,105 +382,6 @@ namespace AnointedAutomation.GrantKit.Bank
                     throw Error("Unknown property '" + property.Name + "' at " + propertyPath + ".", propertyPath, spots);
                 }
             }
-        }
-
-        private static JsonElement Required(
-            JsonElement parent,
-            string name,
-            string parentPath,
-            Dictionary<string, JsonSpot> spots)
-        {
-            JsonElement found;
-            if (!parent.TryGetProperty(name, out found))
-            {
-                throw Error(
-                    "The object at " + parentPath + " needs the property '" + name + "'.",
-                    parentPath + "." + name,
-                    spots);
-            }
-            return found;
-        }
-
-        private static string ReadString(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
-        {
-            if (element.ValueKind != JsonValueKind.String)
-            {
-                throw Error("The property at " + path + " must be a string.", path, spots);
-            }
-            string? value = element.GetString();
-            if (value == null)
-            {
-                throw Error("The property at " + path + " must be a string.", path, spots);
-            }
-            return value;
-        }
-
-        private static string? ReadNullableString(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
-        {
-            if (element.ValueKind == JsonValueKind.Null)
-            {
-                return null;
-            }
-            return ReadString(element, path, spots);
-        }
-
-        private static int ReadInt(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
-        {
-            if (element.ValueKind != JsonValueKind.Number)
-            {
-                throw Error("The property at " + path + " must be a whole number.", path, spots);
-            }
-            int value;
-            if (!element.TryGetInt32(out value))
-            {
-                throw Error("The property at " + path + " must be a whole number that fits an int.", path, spots);
-            }
-            return value;
-        }
-
-        private static bool ReadBool(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
-        {
-            if (element.ValueKind == JsonValueKind.True)
-            {
-                return true;
-            }
-            if (element.ValueKind == JsonValueKind.False)
-            {
-                return false;
-            }
-            throw Error("The property at " + path + " must be true or false.", path, spots);
-        }
-
-        private static List<string> ReadStringArray(
-            JsonElement element,
-            string path,
-            Dictionary<string, JsonSpot> spots)
-        {
-            if (element.ValueKind != JsonValueKind.Array)
-            {
-                throw Error("The property at " + path + " must be an array of strings.", path, spots);
-            }
-            List<string> values = new List<string>();
-            int index = 0;
-            foreach (JsonElement item in element.EnumerateArray())
-            {
-                values.Add(ReadString(item, path + "[" + index.ToString(CultureInfo.InvariantCulture) + "]", spots));
-                index++;
-            }
-            return values;
-        }
-
-        private static GrantKitFormatException Error(
-            string message,
-            string path,
-            Dictionary<string, JsonSpot> spots)
-        {
-            JsonSpot spot;
-            if (spots.TryGetValue(path, out spot))
-            {
-                return new GrantKitFormatException(message, path, spot.line, spot.column);
-            }
-            return new GrantKitFormatException(message, path, 0, 0);
         }
     }
 }

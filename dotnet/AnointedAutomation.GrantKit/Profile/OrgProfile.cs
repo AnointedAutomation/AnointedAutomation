@@ -120,47 +120,8 @@ namespace AnointedAutomation.GrantKit.Profile
             this.LoadFindings = findings.AsReadOnly();
         }
 
-        /// <summary>The employer identification number as written, or null.</summary>
-        public string? Ein { get; }
-
-        /// <summary>The organization name, or null.</summary>
-        public string? OrganizationName { get; }
-
         /// <summary>The first address line, or null.</summary>
         public string? AddressLine1 { get; }
-
-        /// <summary>The city, or null.</summary>
-        public string? City { get; }
-
-        /// <summary>The state, or null.</summary>
-        public string? State { get; }
-
-        /// <summary>The postal code, or null.</summary>
-        public string? Zip { get; }
-
-        /// <summary>The web address, or null.</summary>
-        public string? WebsiteUrl { get; }
-
-        /// <summary>The year the organization was founded, or null.</summary>
-        public int? yearFounded { get; }
-
-        /// <summary>The mission statement, or null.</summary>
-        public string? Mission { get; }
-
-        /// <summary>The National Taxonomy of Exempt Entities code, or null.</summary>
-        public string? NteeCode { get; }
-
-        /// <summary>The tax subsection code, or null.</summary>
-        public string? SubsectionCode { get; }
-
-        /// <summary>The programs, in file order.</summary>
-        public IReadOnlyList<OrgProgram> Programs { get; }
-
-        /// <summary>The total revenue, or null when unknown.</summary>
-        public decimal? totalRevenue { get; }
-
-        /// <summary>The total expenses, or null when unknown.</summary>
-        public decimal? expensesTotal { get; }
 
         /// <summary>The board chair, or null.</summary>
         public string? BoardChairName { get; }
@@ -168,17 +129,56 @@ namespace AnointedAutomation.GrantKit.Profile
         /// <summary>The board members, in file order.</summary>
         public IReadOnlyList<string> BoardOfDirectors { get; }
 
+        /// <summary>The city, or null.</summary>
+        public string? City { get; }
+
+        /// <summary>The employer identification number as written, or null.</summary>
+        public string? Ein { get; }
+
+        /// <summary>The total expenses, or null when unknown.</summary>
+        public decimal? expensesTotal { get; }
+
         /// <summary>The top-level keys the kit does not know, as one object.</summary>
         public JsonElement Extra { get; }
 
-        /// <summary>The demographic keys, as one object. A report leaves them out unless a field names one.</summary>
-        public JsonElement Sensitive { get; }
+        /// <summary>The findings of the load, in order.</summary>
+        public IReadOnlyList<MappingFinding> LoadFindings { get; }
 
         /// <summary>The one object a <c>profile.</c> template path resolves against.</summary>
         public JsonElement MappingRoot { get; }
 
-        /// <summary>The findings of the load, in order.</summary>
-        public IReadOnlyList<MappingFinding> LoadFindings { get; }
+        /// <summary>The mission statement, or null.</summary>
+        public string? Mission { get; }
+
+        /// <summary>The National Taxonomy of Exempt Entities code, or null.</summary>
+        public string? NteeCode { get; }
+
+        /// <summary>The organization name, or null.</summary>
+        public string? OrganizationName { get; }
+
+        /// <summary>The programs, in file order.</summary>
+        public IReadOnlyList<OrgProgram> Programs { get; }
+
+        /// <summary>The demographic keys, as one object. A report leaves them out unless a field names one.</summary>
+        public JsonElement Sensitive { get; }
+
+        /// <summary>The state, or null.</summary>
+        public string? State { get; }
+
+        /// <summary>The tax subsection code, or null.</summary>
+        public string? SubsectionCode { get; }
+
+        /// <summary>The total revenue, or null when unknown.</summary>
+        public decimal? totalRevenue { get; }
+
+        /// <summary>The web address, or null.</summary>
+        public string? WebsiteUrl { get; }
+
+        /// <summary>The year the organization was founded, or null.</summary>
+        public int? yearFounded { get; }
+
+        /// <summary>The postal code, or null.</summary>
+        public string? Zip { get; }
 
         private static void RequireObject(JsonElement element, string name)
         {

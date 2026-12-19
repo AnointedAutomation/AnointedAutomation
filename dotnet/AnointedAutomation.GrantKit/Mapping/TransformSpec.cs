@@ -20,13 +20,13 @@ namespace AnointedAutomation.GrantKit.Mapping
             this.ArgumentPath = ArgumentPath;
         }
 
-        /// <summary>The transform name, for example <c>sum</c>.</summary>
-        public string Name { get; }
-
         /// <summary>The argument text after the colon, or null when the transform takes none.</summary>
         public string? Argument { get; }
 
         /// <summary>The parsed denominator path of a percent, or null for every other transform.</summary>
         public DataPath? ArgumentPath { get; }
+
+        /// <summary>The transform name, for example <c>sum</c>.</summary>
+        public string Name { get; }
     }
 }

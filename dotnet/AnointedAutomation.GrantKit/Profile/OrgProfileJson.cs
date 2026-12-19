@@ -501,43 +501,43 @@ namespace AnointedAutomation.GrantKit.Profile
 
         private sealed class Fields
         {
-            internal string? Ein { get; set; }
-
-            internal string? OrganizationName { get; set; }
-
             internal string? AddressLine1 { get; set; }
-
-            internal string? City { get; set; }
-
-            internal string? State { get; set; }
-
-            internal string? Zip { get; set; }
-
-            internal string? WebsiteUrl { get; set; }
-
-            internal int? yearFounded { get; set; }
-
-            internal string? Mission { get; set; }
-
-            internal string? NteeCode { get; set; }
-
-            internal string? SubsectionCode { get; set; }
-
-            internal List<OrgProgram> Programs { get; set; } = new List<OrgProgram>();
-
-            internal decimal? totalRevenue { get; set; }
-
-            internal decimal? expensesTotal { get; set; }
 
             internal string? BoardChairName { get; set; }
 
             internal List<string> BoardOfDirectors { get; set; } = new List<string>();
 
-            internal List<KeyValuePair<string, JsonElement>> Sensitive { get; } =
-                new List<KeyValuePair<string, JsonElement>>();
+            internal string? City { get; set; }
+
+            internal string? Ein { get; set; }
+
+            internal decimal? expensesTotal { get; set; }
 
             internal List<KeyValuePair<string, JsonElement>> Extra { get; } =
                 new List<KeyValuePair<string, JsonElement>>();
+
+            internal string? Mission { get; set; }
+
+            internal string? NteeCode { get; set; }
+
+            internal string? OrganizationName { get; set; }
+
+            internal List<OrgProgram> Programs { get; set; } = new List<OrgProgram>();
+
+            internal List<KeyValuePair<string, JsonElement>> Sensitive { get; } =
+                new List<KeyValuePair<string, JsonElement>>();
+
+            internal string? State { get; set; }
+
+            internal string? SubsectionCode { get; set; }
+
+            internal decimal? totalRevenue { get; set; }
+
+            internal string? WebsiteUrl { get; set; }
+
+            internal int? yearFounded { get; set; }
+
+            internal string? Zip { get; set; }
         }
     }
 }

@@ -60,17 +60,17 @@ namespace AnointedAutomation.GrantKit.Mapping
         /// <summary>The stable code, for example <c>missing-required</c>.</summary>
         public string Code { get; }
 
-        /// <summary>How much the finding matters.</summary>
-        public FindingSeverity severity { get; }
+        /// <summary>The template field it concerns, when there is one.</summary>
+        public string? FieldId { get; }
 
         /// <summary>A human readable explanation.</summary>
         public string Message { get; }
 
-        /// <summary>The template field it concerns, when there is one.</summary>
-        public string? FieldId { get; }
-
         /// <summary>The program data path it concerns, when there is one.</summary>
         public string? Path { get; }
+
+        /// <summary>How much the finding matters.</summary>
+        public FindingSeverity severity { get; }
 
         /// <summary>Renders the finding as <c>[Severity] Code: Message (FieldId)</c>.</summary>
         /// <returns>The readable line.</returns>

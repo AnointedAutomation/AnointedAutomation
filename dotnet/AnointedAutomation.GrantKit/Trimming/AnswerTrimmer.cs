@@ -20,12 +20,6 @@ namespace AnointedAutomation.GrantKit.Trimming
             this.length = length;
         }
 
-        /// <summary>The start position.</summary>
-        internal int start { get; }
-
-        /// <summary>The length.</summary>
-        internal int length { get; }
-
         /// <summary>The position just after the span.</summary>
         internal int end
         {
@@ -34,6 +28,12 @@ namespace AnointedAutomation.GrantKit.Trimming
                 return start + length;
             }
         }
+
+        /// <summary>The length.</summary>
+        internal int length { get; }
+
+        /// <summary>The start position.</summary>
+        internal int start { get; }
     }
 
     /// <summary>

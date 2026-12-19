@@ -102,18 +102,6 @@ namespace AnointedAutomation.GrantKit.Mapping
             this.Limit = Limit;
         }
 
-        /// <summary>The template field id.</summary>
-        public string FieldId { get; }
-
-        /// <summary>The template section id.</summary>
-        public string SectionId { get; }
-
-        /// <summary>The text for the funder, or null when the field is missing.</summary>
-        public string? Text { get; }
-
-        /// <summary>The program data path the field was filled from, or null.</summary>
-        public string? SourcePath { get; }
-
         /// <summary>The bank answer id, or null when the field is filled from the program data or missing.</summary>
         public string? AnswerId { get; }
 
@@ -123,7 +111,19 @@ namespace AnointedAutomation.GrantKit.Mapping
         /// <summary>The word or character count against the limit, or null when the field has no limit.</summary>
         public int? count { get; }
 
+        /// <summary>The template field id.</summary>
+        public string FieldId { get; }
+
         /// <summary>The funder's limit, or null when the field has none.</summary>
         public Limit? Limit { get; }
+
+        /// <summary>The template section id.</summary>
+        public string SectionId { get; }
+
+        /// <summary>The program data path the field was filled from, or null.</summary>
+        public string? SourcePath { get; }
+
+        /// <summary>The text for the funder, or null when the field is missing.</summary>
+        public string? Text { get; }
     }
 }

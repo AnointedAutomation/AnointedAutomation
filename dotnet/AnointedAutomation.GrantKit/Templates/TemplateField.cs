@@ -79,14 +79,17 @@ namespace AnointedAutomation.GrantKit.Templates
             this.Limit = Limit;
         }
 
+        /// <summary>The answer bank tag, or null.</summary>
+        public string? BankTag { get; }
+
         /// <summary>The stable field id.</summary>
         public string Id { get; }
 
         /// <summary>The funder's label.</summary>
         public string Label { get; }
 
-        /// <summary>What the field holds.</summary>
-        public FieldType type { get; }
+        /// <summary>The funder's limit, or null.</summary>
+        public Limit? Limit { get; }
 
         /// <summary>True when the funder requires the field.</summary>
         public bool required { get; }
@@ -94,13 +97,10 @@ namespace AnointedAutomation.GrantKit.Templates
         /// <summary>The program data path, or null.</summary>
         public string? SourcePath { get; }
 
-        /// <summary>The answer bank tag, or null.</summary>
-        public string? BankTag { get; }
-
         /// <summary>How to rewrite the source value, or null.</summary>
         public string? Transform { get; }
 
-        /// <summary>The funder's limit, or null.</summary>
-        public Limit? Limit { get; }
+        /// <summary>What the field holds.</summary>
+        public FieldType type { get; }
     }
 }

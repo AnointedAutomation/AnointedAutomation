@@ -7,17 +7,26 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public static class FindingCodes
     {
+        /// <summary>More than one answer carries the field's bank tag, so the lowest id was used.</summary>
+        public const string AmbiguousBankTag = "ambiguous-bank-tag";
+
         /// <summary>A required field has no value.</summary>
         public const string MissingRequired = "missing-required";
+
+        /// <summary>The value is longer than the funder's limit.</summary>
+        public const string OverLimit = "over-limit";
 
         /// <summary>The program data has no value at the source path.</summary>
         public const string PathNotFound = "path-not-found";
 
-        /// <summary>The program data value is not the field's type.</summary>
-        public const string TypeMismatch = "type-mismatch";
+        /// <summary>The organization profile has an invalid employer identification number.</summary>
+        public const string ProfileInvalidEin = "profile-invalid-ein";
 
-        /// <summary>The value is longer than the funder's limit.</summary>
-        public const string OverLimit = "over-limit";
+        /// <summary>The organization profile has a field the kit does not know.</summary>
+        public const string ProfileUnknownField = "profile-unknown-field";
+
+        /// <summary>A sensitive value was kept out of the report.</summary>
+        public const string SensitiveExcluded = "sensitive-excluded";
 
         /// <summary>The answer has not been reviewed recently enough.</summary>
         public const string StaleAnswer = "stale-answer";
@@ -25,16 +34,7 @@ namespace AnointedAutomation.GrantKit.Mapping
         /// <summary>The text cannot be cut to the funder's limit without losing meaning.</summary>
         public const string TrimImpossible = "trim-impossible";
 
-        /// <summary>The organization profile has a field the kit does not know.</summary>
-        public const string ProfileUnknownField = "profile-unknown-field";
-
-        /// <summary>The organization profile has an invalid employer identification number.</summary>
-        public const string ProfileInvalidEin = "profile-invalid-ein";
-
-        /// <summary>A sensitive value was kept out of the report.</summary>
-        public const string SensitiveExcluded = "sensitive-excluded";
-
-        /// <summary>More than one answer carries the field's bank tag, so the lowest id was used.</summary>
-        public const string AmbiguousBankTag = "ambiguous-bank-tag";
+        /// <summary>The program data value is not the field's type.</summary>
+        public const string TypeMismatch = "type-mismatch";
     }
 }
