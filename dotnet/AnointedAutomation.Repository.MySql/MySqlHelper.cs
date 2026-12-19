@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Threading.Tasks;
@@ -25,6 +26,8 @@ namespace AnointedAutomation.Repository.MySql
         public const int MaxBufferedLogs = 1000;
 
         private static readonly ConcurrentQueue<LogMessage> mysqlLogs = new ConcurrentQueue<LogMessage>();
+
+        private DbContext? _database;
 
         /// <summary>
         /// Default constructor.
@@ -45,24 +48,9 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
-        /// Finalizer for cleanup.
+        /// Gets or sets the connection string.
         /// </summary>
-        ~MySqlHelper()
-        {
-            ClearLogs();
-        }
-
-        /// <summary>
-        /// Event triggered when a log message is added.
-        /// </summary>
-        public static event EventHandler<LogMessageEventArgs>? LogAdded;
-
-        /// <summary>
-        /// Event triggered when logs are cleared.
-        /// </summary>
-        public static event EventHandler? LogCleared;
-
-        private DbContext? _database;
+        public string? ConnectionString { get; set; }
 
         /// <summary>
         /// Gets or sets the Entity Framework DbContext instance.
@@ -81,9 +69,26 @@ namespace AnointedAutomation.Repository.MySql
         public string? DbName { get; set; }
 
         /// <summary>
-        /// Gets or sets the connection string.
+        /// Event triggered when a log message is added.
         /// </summary>
-        public string? ConnectionString { get; set; }
+        public static event EventHandler<LogMessageEventArgs>? LogAdded;
+
+        /// <summary>
+        /// Event triggered when logs are cleared.
+        /// </summary>
+        public static event EventHandler? LogCleared;
+
+        /// <summary>
+        /// Returns true if any entity exists (optionally matching the predicate).
+        /// </summary>
+        public async Task<bool> AnyAsync<T>(Expression<Func<T, bool>>? predicate = null) where T : class
+        {
+            if (predicate == null)
+            {
+                return await Database.Set<T>().AnyAsync();
+            }
+            return await Database.Set<T>().AnyAsync(predicate);
+        }
 
         /// <summary>
         /// Clears all MySQL operation logs and triggers the LogCleared event.
@@ -92,15 +97,6 @@ namespace AnointedAutomation.Repository.MySql
         {
             mysqlLogs.Clear();
             LogCleared?.Invoke(null, EventArgs.Empty);
-        }
-
-        /// <summary>
-        /// Gets all MySQL operation logs.
-        /// </summary>
-        /// <returns>A list of all log messages.</returns>
-        public static IList<LogMessage> GetLogs()
-        {
-            return mysqlLogs.ToArray();
         }
 
         /// <summary>
@@ -124,31 +120,15 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
-        /// Helper for connecting to database.
+        /// Counts entities that match the specified predicate.
         /// </summary>
-        /// <param name="mySqlHelper">Instance of the MySQL helper that will connect.</param>
-        /// <param name="connectionString">The MySQL connection string.</param>
-        /// <returns>The configured MySQL helper.</returns>
-        public static IMySqlHelper MySqlHelperConnector(IMySqlHelper mySqlHelper, string connectionString)
+        public async Task<int> CountAsync<T>(Expression<Func<T, bool>>? predicate = null) where T : class
         {
-            ArgumentNullException.ThrowIfNull(mySqlHelper);
-            mySqlHelper.Database = mySqlHelper.CreateDbContext(connectionString);
-            mySqlHelper.ConnectionString = connectionString;
-
-            try
+            if (predicate == null)
             {
-                bool connected = mySqlHelper.TestConnection();
-                if (!connected)
-                {
-                    AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: could not connect to {DescribeTarget(connectionString)}"));
-                }
+                return await Database.Set<T>().CountAsync();
             }
-            catch (Exception ex)
-            {
-                AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: connect to {DescribeTarget(connectionString)} failed", ex));
-            }
-
-            return mySqlHelper;
+            return await Database.Set<T>().CountAsync(predicate);
         }
 
         /// <summary>
@@ -162,37 +142,18 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
-        /// Gets an entity by its primary key.
+        /// Creates a new DbContext for MySQL.
         /// </summary>
-        public async Task<T?> GetByIdAsync<T>(object id) where T : class
+        public DbContext CreateDbContext(string connectionString)
         {
-            return await Database.Set<T>().FindAsync(id);
-        }
+            DbContextOptionsBuilder<DynamicDbContext> optionsBuilder = new DbContextOptionsBuilder<DynamicDbContext>();
 
-        /// <summary>
-        /// Gets all entities of the specified type.
-        /// </summary>
-        public async Task<List<T>> GetAllAsync<T>() where T : class
-        {
-            return await Database.Set<T>().ToListAsync();
-        }
+            // Use Pomelo MySQL provider
+            ServerVersion serverVersion = ServerVersion.AutoDetect(connectionString);
+            optionsBuilder.UseMySql(connectionString, serverVersion);
 
-        /// <summary>
-        /// Gets entities that match the specified predicate.
-        /// </summary>
-        public async Task<List<T>> GetFilteredAsync<T>(Expression<Func<T, bool>> predicate) where T : class
-        {
-            return await Database.Set<T>().Where(predicate).ToListAsync();
-        }
-
-        /// <summary>
-        /// Updates an existing entity in the database.
-        /// </summary>
-        public async Task<T> UpdateAsync<T>(T entity) where T : class
-        {
-            Database.Set<T>().Update(entity);
-            await Database.SaveChangesAsync();
-            return entity;
+            DynamicDbContext context = new DynamicDbContext(optionsBuilder.Options);
+            return context;
         }
 
         /// <summary>
@@ -209,95 +170,6 @@ namespace AnointedAutomation.Repository.MySql
             Database.Set<T>().Remove(entity);
             await Database.SaveChangesAsync();
             return true;
-        }
-
-        /// <summary>
-        /// Checks if any entity matches the specified predicate.
-        /// </summary>
-        public async Task<bool> ExistsAsync<T>(Expression<Func<T, bool>> predicate) where T : class
-        {
-            return await Database.Set<T>().AnyAsync(predicate);
-        }
-
-        /// <summary>
-        /// Counts entities that match the specified predicate.
-        /// </summary>
-        public async Task<int> CountAsync<T>(Expression<Func<T, bool>>? predicate = null) where T : class
-        {
-            if (predicate == null)
-            {
-                return await Database.Set<T>().CountAsync();
-            }
-            return await Database.Set<T>().CountAsync(predicate);
-        }
-
-        /// <summary>
-        /// Gets the first entity matching the predicate, or null if none matches.
-        /// </summary>
-        public async Task<T?> FirstOrDefaultAsync<T>(Expression<Func<T, bool>> predicate) where T : class
-        {
-            return await Database.Set<T>().FirstOrDefaultAsync(predicate);
-        }
-
-        /// <summary>
-        /// Gets a page of entities: filter (optional), order by a key, then skip/take.
-        /// </summary>
-        public async Task<List<T>> GetPagedAsync<T, TKey>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TKey>> orderBy, bool descending, int skip, int take) where T : class
-        {
-            IQueryable<T> query = Database.Set<T>();
-            if (predicate != null)
-            {
-                query = query.Where(predicate);
-            }
-            query = descending ? query.OrderByDescending(orderBy) : query.OrderBy(orderBy);
-            return await query.Skip(skip).Take(take).ToListAsync();
-        }
-
-        /// <summary>
-        /// Gets entities (optionally filtered) ordered by a key.
-        /// </summary>
-        public async Task<List<T>> GetOrderedAsync<T, TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>>? predicate = null) where T : class
-        {
-            IQueryable<T> query = Database.Set<T>();
-            if (predicate != null)
-            {
-                query = query.Where(predicate);
-            }
-            query = descending ? query.OrderByDescending(orderBy) : query.OrderBy(orderBy);
-            return await query.ToListAsync();
-        }
-
-        /// <summary>
-        /// Projects matching entities to a smaller shape, selecting only what you need.
-        /// </summary>
-        public async Task<List<TResult>> SelectAsync<T, TResult>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TResult>> selector) where T : class
-        {
-            IQueryable<T> query = Database.Set<T>();
-            if (predicate != null)
-            {
-                query = query.Where(predicate);
-            }
-            return await query.Select(selector).ToListAsync();
-        }
-
-        /// <summary>
-        /// Returns true if any entity exists (optionally matching the predicate).
-        /// </summary>
-        public async Task<bool> AnyAsync<T>(Expression<Func<T, bool>>? predicate = null) where T : class
-        {
-            if (predicate == null)
-            {
-                return await Database.Set<T>().AnyAsync();
-            }
-            return await Database.Set<T>().AnyAsync(predicate);
-        }
-
-        /// <summary>
-        /// Executes a raw, parameterized non-query SQL statement (INSERT/UPDATE/DELETE/DDL).
-        /// </summary>
-        public async Task<int> ExecuteRawSqlAsync(string sql, params object[] parameters)
-        {
-            return await Database.Database.ExecuteSqlRawAsync(sql, parameters);
         }
 
         /// <summary>
@@ -330,39 +202,88 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
-        /// Creates a new DbContext for MySQL.
+        /// Executes a raw, parameterized non-query SQL statement (INSERT/UPDATE/DELETE/DDL).
         /// </summary>
-        public DbContext CreateDbContext(string connectionString)
+        public async Task<int> ExecuteRawSqlAsync(string sql, params object[] parameters)
         {
-            DbContextOptionsBuilder<DynamicDbContext> optionsBuilder = new DbContextOptionsBuilder<DynamicDbContext>();
-
-            // Use Pomelo MySQL provider
-            ServerVersion serverVersion = ServerVersion.AutoDetect(connectionString);
-            optionsBuilder.UseMySql(connectionString, serverVersion);
-
-            DynamicDbContext context = new DynamicDbContext(optionsBuilder.Options);
-            return context;
+            return await Database.Database.ExecuteSqlRawAsync(sql, parameters);
         }
 
         /// <summary>
-        /// Tests the connection to the database.
+        /// Checks if any entity matches the specified predicate.
         /// </summary>
-        public bool TestConnection()
+        public async Task<bool> ExistsAsync<T>(Expression<Func<T, bool>> predicate) where T : class
         {
-            try
+            return await Database.Set<T>().AnyAsync(predicate);
+        }
+
+        /// <summary>
+        /// Gets the first entity matching the predicate, or null if none matches.
+        /// </summary>
+        public async Task<T?> FirstOrDefaultAsync<T>(Expression<Func<T, bool>> predicate) where T : class
+        {
+            return await Database.Set<T>().FirstOrDefaultAsync(predicate);
+        }
+
+        /// <summary>
+        /// Gets all entities of the specified type.
+        /// </summary>
+        public async Task<List<T>> GetAllAsync<T>() where T : class
+        {
+            return await Database.Set<T>().ToListAsync();
+        }
+
+        /// <summary>
+        /// Gets an entity by its primary key.
+        /// </summary>
+        public async Task<T?> GetByIdAsync<T>(object id) where T : class
+        {
+            return await Database.Set<T>().FindAsync(id);
+        }
+
+        /// <summary>
+        /// Gets entities that match the specified predicate.
+        /// </summary>
+        public async Task<List<T>> GetFilteredAsync<T>(Expression<Func<T, bool>> predicate) where T : class
+        {
+            return await Database.Set<T>().Where(predicate).ToListAsync();
+        }
+
+        /// <summary>
+        /// Gets all MySQL operation logs.
+        /// </summary>
+        /// <returns>A list of all log messages.</returns>
+        public static IList<LogMessage> GetLogs()
+        {
+            return mysqlLogs.ToArray();
+        }
+
+        /// <summary>
+        /// Gets entities (optionally filtered) ordered by a key.
+        /// </summary>
+        public async Task<List<T>> GetOrderedAsync<T, TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>>? predicate = null) where T : class
+        {
+            IQueryable<T> query = Database.Set<T>();
+            if (predicate != null)
             {
-                bool canConnect = Database.Database.CanConnect();
-                if (canConnect)
-                {
-                    AddLog(LogMessage.Info("Successfully connected to MySQL database"));
-                }
-                return canConnect;
+                query = query.Where(predicate);
             }
-            catch (Exception ex)
+            query = descending ? query.OrderByDescending(orderBy) : query.OrderBy(orderBy);
+            return await query.ToListAsync();
+        }
+
+        /// <summary>
+        /// Gets a page of entities: filter (optional), order by a key, then skip/take.
+        /// </summary>
+        public async Task<List<T>> GetPagedAsync<T, TKey>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TKey>> orderBy, bool descending, int skip, int take) where T : class
+        {
+            IQueryable<T> query = Database.Set<T>();
+            if (predicate != null)
             {
-                AddLog(LogMessage.Error($"MySqlHelper.TestConnection: could not connect to {DescribeTarget(ConnectionString)}", ex));
-                return false;
+                query = query.Where(predicate);
             }
+            query = descending ? query.OrderByDescending(orderBy) : query.OrderBy(orderBy);
+            return await query.Skip(skip).Take(take).ToListAsync();
         }
 
         /// <summary>
@@ -392,11 +313,127 @@ namespace AnointedAutomation.Repository.MySql
 
                 return tableNames;
             }
-            catch (Exception ex)
+            catch (DbException ex)
             {
                 AddLog(LogMessage.Error("Failed to get table names: " + ex.ToString()));
                 return null;
             }
+            catch (InvalidOperationException ex)
+            {
+                AddLog(LogMessage.Error("Failed to get table names: " + ex.ToString()));
+                return null;
+            }
+            catch (TimeoutException ex)
+            {
+                AddLog(LogMessage.Error("Failed to get table names: " + ex.ToString()));
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Helper for connecting to database.
+        /// </summary>
+        /// <param name="mySqlHelper">Instance of the MySQL helper that will connect.</param>
+        /// <param name="connectionString">The MySQL connection string.</param>
+        /// <returns>The configured MySQL helper.</returns>
+        public static IMySqlHelper MySqlHelperConnector(IMySqlHelper mySqlHelper, string connectionString)
+        {
+            ArgumentNullException.ThrowIfNull(mySqlHelper);
+            mySqlHelper.Database = mySqlHelper.CreateDbContext(connectionString);
+            mySqlHelper.ConnectionString = connectionString;
+
+            try
+            {
+                bool connected = mySqlHelper.TestConnection();
+                if (!connected)
+                {
+                    AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: could not connect to {DescribeTarget(connectionString)}"));
+                }
+            }
+            catch (DbException ex)
+            {
+                AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: connect to {DescribeTarget(connectionString)} failed", ex));
+            }
+            catch (InvalidOperationException ex)
+            {
+                AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: connect to {DescribeTarget(connectionString)} failed", ex));
+            }
+            catch (TimeoutException ex)
+            {
+                AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: connect to {DescribeTarget(connectionString)} failed", ex));
+            }
+
+            return mySqlHelper;
+        }
+
+        /// <summary>
+        /// Projects matching entities to a smaller shape, selecting only what you need.
+        /// </summary>
+        public async Task<List<TResult>> SelectAsync<T, TResult>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TResult>> selector) where T : class
+        {
+            IQueryable<T> query = Database.Set<T>();
+            if (predicate != null)
+            {
+                query = query.Where(predicate);
+            }
+            return await query.Select(selector).ToListAsync();
+        }
+
+        /// <summary>
+        /// Tests the connection to the database.
+        /// </summary>
+        public bool TestConnection()
+        {
+            try
+            {
+                bool canConnect = Database.Database.CanConnect();
+                if (canConnect)
+                {
+                    AddLog(LogMessage.Info("Successfully connected to MySQL database"));
+                }
+                return canConnect;
+            }
+            catch (DbException ex)
+            {
+                AddLog(LogMessage.Error($"MySqlHelper.TestConnection: could not connect to {DescribeTarget(ConnectionString)}", ex));
+                return false;
+            }
+            catch (InvalidOperationException ex)
+            {
+                AddLog(LogMessage.Error($"MySqlHelper.TestConnection: could not connect to {DescribeTarget(ConnectionString)}", ex));
+                return false;
+            }
+            catch (TimeoutException ex)
+            {
+                AddLog(LogMessage.Error($"MySqlHelper.TestConnection: could not connect to {DescribeTarget(ConnectionString)}", ex));
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Updates an existing entity in the database.
+        /// </summary>
+        public async Task<T> UpdateAsync<T>(T entity) where T : class
+        {
+            Database.Set<T>().Update(entity);
+            await Database.SaveChangesAsync();
+            return entity;
+        }
+
+        /// <summary>
+        /// Adds a log message to the MySQL operation logs.
+        /// </summary>
+        protected static void AddLog(LogMessage logMessage)
+        {
+            mysqlLogs.Enqueue(logMessage);
+            while (mysqlLogs.Count > MaxBufferedLogs)
+            {
+                if (!mysqlLogs.TryDequeue(out _))
+                {
+                    break;
+                }
+            }
+            LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
 
         /// <summary>
@@ -428,15 +465,11 @@ namespace AnointedAutomation.Repository.MySql
         }
 
         /// <summary>
-        /// Adds a log message to the MySQL operation logs.
+        /// Finalizer for cleanup.
         /// </summary>
-        protected static void AddLog(LogMessage logMessage)
+        ~MySqlHelper()
         {
-            mysqlLogs.Enqueue(logMessage);
-            while (mysqlLogs.Count > MaxBufferedLogs && mysqlLogs.TryDequeue(out _))
-            {
-            }
-            LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
+            ClearLogs();
         }
     }
 

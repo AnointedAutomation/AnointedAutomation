@@ -39,13 +39,7 @@ namespace AnointedAutomation.SEO.Crawling
             {
                 throw new FormatException("The sitemap has no root element.");
             }
-            string rootName = root.Name.LocalName;
-            bool isIndex = string.Equals(rootName, "sitemapindex", StringComparison.OrdinalIgnoreCase);
-            if (!isIndex && !string.Equals(rootName, "urlset", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new FormatException("The sitemap root element is <" + rootName + ">, not <urlset> or <sitemapindex>.");
-            }
-            string entryName = isIndex ? "sitemap" : "url";
+            string entryName = GetEntryName(root);
             List<string> urls = new List<string>();
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (XElement entry in root.Elements())
@@ -69,6 +63,17 @@ namespace AnointedAutomation.SEO.Crawling
                 }
             }
             return urls;
+        }
+
+        private static string GetEntryName(XElement root)
+        {
+            string rootName = root.Name.LocalName;
+            bool isIndex = string.Equals(rootName, "sitemapindex", StringComparison.OrdinalIgnoreCase);
+            if (!isIndex && !string.Equals(rootName, "urlset", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new FormatException("The sitemap root element is <" + rootName + ">, not <urlset> or <sitemapindex>.");
+            }
+            return isIndex ? "sitemap" : "url";
         }
 
         /// <summary>Parses the document, naming the line and position when it is not well formed.</summary>

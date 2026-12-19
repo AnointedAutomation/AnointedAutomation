@@ -43,14 +43,11 @@ namespace AnointedAutomation.SEO.Audit
             Findings = findings;
         }
 
-        /// <summary>The URL that was requested.</summary>
-        public string Url { get; }
-
         /// <summary>The URL that answered after any redirects.</summary>
         public string FinalUrl { get; }
 
-        /// <summary>The final HTTP status code, or null when the page could not be fetched.</summary>
-        public int? StatusCode { get; }
+        /// <summary>The findings for this page, in check order.</summary>
+        public IReadOnlyList<SeoFinding> Findings { get; }
 
         /// <summary>How many redirects were followed.</summary>
         public int RedirectCount { get; }
@@ -58,7 +55,10 @@ namespace AnointedAutomation.SEO.Audit
         /// <summary>The 0-100 score over this page's findings.</summary>
         public int Score { get; }
 
-        /// <summary>The findings for this page, in check order.</summary>
-        public IReadOnlyList<SeoFinding> Findings { get; }
+        /// <summary>The final HTTP status code, or null when the page could not be fetched.</summary>
+        public int? StatusCode { get; }
+
+        /// <summary>The URL that was requested.</summary>
+        public string Url { get; }
     }
 }

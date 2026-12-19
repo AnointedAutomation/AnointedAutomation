@@ -13,14 +13,9 @@ namespace AnointedAutomation.SEO.AspNetCore
     /// </summary>
     public sealed class SeoRedirectOptions
     {
-        /// <summary>The permanent redirects. Default empty.</summary>
-        public RedirectTable Table { get; set; } = new RedirectTable();
 
-        /// <summary>
-        /// The site origin, for example <c>https://example.com</c>. When null, the Location header stays relative and
-        /// the browser resolves it against the request's own host.
-        /// </summary>
-        public Uri? Origin { get; set; }
+        /// <summary>The canonical rules applied when <see cref="EnforceCanonical"/> is true.</summary>
+        public CanonicalOptions Canonical { get; set; } = new CanonicalOptions();
 
         /// <summary>
         /// When true, a GET or HEAD for a non-canonical path (trailing slash, host or path case, tracking parameters)
@@ -28,8 +23,13 @@ namespace AnointedAutomation.SEO.AspNetCore
         /// </summary>
         public bool EnforceCanonical { get; set; }
 
-        /// <summary>The canonical rules applied when <see cref="EnforceCanonical"/> is true.</summary>
-        public CanonicalOptions Canonical { get; set; } = new CanonicalOptions();
+        /// <summary>
+        /// The site origin, for example <c>https://example.com</c>. When null, the Location header stays relative and
+        /// the browser resolves it against the request's own host.
+        /// </summary>
+        public Uri? Origin { get; set; }
+        /// <summary>The permanent redirects. Default empty.</summary>
+        public RedirectTable Table { get; set; } = new RedirectTable();
     }
 
     /// <summary>
@@ -73,46 +73,43 @@ namespace AnointedAutomation.SEO.AspNetCore
                 throw new ArgumentNullException(nameof(context));
             }
 
-            if ((HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
-                && !context.Response.HasStarted)
+            if (IsRedirectableRequest(context))
             {
-                string? path = context.Request.Path.Value;
-                if (path == null)
+                string path = GetRequestPath(context);
+                string query = GetRequestQuery(context);
+                if (TryRedirect(context, path + query))
                 {
-                    path = "/";
-                }
-                if (path.Length == 0)
-                {
-                    path = "/";
-                }
-                string? query = context.Request.QueryString.Value;
-                if (query == null)
-                {
-                    query = string.Empty;
-                }
-                string pathAndQuery = path + query;
-
-                RedirectResult result = _engine.Evaluate(pathAndQuery);
-                if (result.applies && !result.loop && result.Location != null && IsSafeLocation(result.Location))
-                {
-                    context.Response.StatusCode = result.statusCode;
-                    context.Response.Headers.Location = result.Location;
                     return;
-                }
-
-                if (_options.EnforceCanonical)
-                {
-                    string canonical = CanonicalUrl.NormalizePath(pathAndQuery, _options.Canonical);
-                    if (IsSafeLocation(canonical) && !string.Equals(canonical, pathAndQuery, StringComparison.Ordinal))
-                    {
-                        context.Response.StatusCode = StatusCodes.Status301MovedPermanently;
-                        context.Response.Headers.Location = canonical;
-                        return;
-                    }
                 }
             }
 
             await _next(context).ConfigureAwait(false);
+        }
+
+        private static string GetRequestPath(HttpContext context)
+        {
+            string? path = context.Request.Path.Value;
+            if (path == null || path.Length == 0)
+            {
+                return "/";
+            }
+            return path;
+        }
+
+        private static string GetRequestQuery(HttpContext context)
+        {
+            string? query = context.Request.QueryString.Value;
+            if (query == null)
+            {
+                return string.Empty;
+            }
+            return query;
+        }
+
+        private static bool IsRedirectableRequest(HttpContext context)
+        {
+            return (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
+                && !context.Response.HasStarted;
         }
 
         private static bool IsSafeLocation(string location)
@@ -121,6 +118,29 @@ namespace AnointedAutomation.SEO.AspNetCore
                 && !location.StartsWith("/\\", StringComparison.Ordinal)
                 && !location.StartsWith("\\\\", StringComparison.Ordinal)
                 && !location.StartsWith("\\", StringComparison.Ordinal);
+        }
+
+        private bool TryRedirect(HttpContext context, string pathAndQuery)
+        {
+            RedirectResult result = _engine.Evaluate(pathAndQuery);
+            if (result.applies && !result.loop && result.Location != null && IsSafeLocation(result.Location))
+            {
+                context.Response.StatusCode = result.statusCode;
+                context.Response.Headers.Location = result.Location;
+                return true;
+            }
+
+            if (_options.EnforceCanonical)
+            {
+                string canonical = CanonicalUrl.NormalizePath(pathAndQuery, _options.Canonical);
+                if (IsSafeLocation(canonical) && !string.Equals(canonical, pathAndQuery, StringComparison.Ordinal))
+                {
+                    context.Response.StatusCode = StatusCodes.Status301MovedPermanently;
+                    context.Response.Headers.Location = canonical;
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

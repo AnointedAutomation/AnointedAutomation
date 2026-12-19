@@ -12,8 +12,9 @@ namespace AnointedAutomation.A11yAudit.Crawl
     /// <summary>How much of a site a crawl reads, and from where.</summary>
     public sealed class CrawlOptions
     {
-        /// <summary>The largest page cap a crawl accepts, so a mistake cannot read a whole site.</summary>
-        public const int MaxPageCeiling = 500;
+
+        /// <summary>The default wait between two page reads, in milliseconds: the politeness floor of #860.</summary>
+        public const int DefaultDelayMs = 250;
 
         /// <summary>The default page cap.</summary>
         public const int DefaultMaxPages = 50;
@@ -21,8 +22,8 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <summary>The longest wait between two page reads, in milliseconds.</summary>
         public const int MaxDelayMs = 600000;
 
-        /// <summary>The default wait between two page reads, in milliseconds: the politeness floor of #860.</summary>
-        public const int DefaultDelayMs = 250;
+        /// <summary>The largest page cap a crawl accepts, so a mistake cannot read a whole site.</summary>
+        public const int MaxPageCeiling = 500;
 
         private readonly List<string> _pageUrls;
 
@@ -65,25 +66,26 @@ namespace AnointedAutomation.A11yAudit.Crawl
             _pageUrls = new List<string>(pageUrls);
         }
 
+        /// <summary>Milliseconds to wait between two page reads; 0 reads without a pause.</summary>
+        public int delayMs { get; }
+
         /// <summary>How many pages to audit at most.</summary>
         public int maxPages { get; }
+
+        /// <summary>Extra pages to audit, in the order given.</summary>
+        public IReadOnlyList<string> PageUrls { get { return _pageUrls.AsReadOnly(); } }
 
         /// <summary>True to keep out the paths robots.txt disallows.</summary>
         public bool respectRobots { get; }
 
         /// <summary>True to add the pages of <c>/sitemap.xml</c> to the crawl.</summary>
         public bool useSitemap { get; }
-
-        /// <summary>Extra pages to audit, in the order given.</summary>
-        public IReadOnlyList<string> PageUrls { get { return _pageUrls.AsReadOnly(); } }
-
-        /// <summary>Milliseconds to wait between two page reads; 0 reads without a pause.</summary>
-        public int delayMs { get; }
-    }
+}
 
     /// <summary>What a crawl read: the pages in crawl order and why it stopped before more.</summary>
     public sealed class CrawlOutcome
     {
+
         /// <summary>Creates an outcome; the crawler calls this.</summary>
         /// <param name="pages">The pages read, in crawl order.</param>
         /// <param name="pagesSkippedByCap">How many pages the cap kept out.</param>
@@ -103,7 +105,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
         /// <summary>How many pages robots.txt kept out.</summary>
         public int pagesSkippedByRobots { get; }
-    }
+}
 
     /// <summary>
     /// Collects the pages of one site: the start page, the pages the caller names and the pages of the sitemap, then
@@ -113,6 +115,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
     /// </summary>
     public sealed class SiteCrawler
     {
+
         private readonly GuardedFetcher _fetcher;
 
         /// <summary>Creates a crawler over a guarded fetcher.</summary>
@@ -148,27 +151,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
             Queue<string> queue = new Queue<string>();
             HashSet<string> queued = new HashSet<string>(StringComparer.Ordinal);
             Enqueue(queue, queued, start);
-
-            for (int i = 0; i < options.PageUrls.Count; i++)
-            {
-                string? resolved = UrlGuard.ResolveLink(start, options.PageUrls[i]);
-                if (resolved == null && IsAbsoluteHttp(options.PageUrls[i]))
-                {
-                    resolved = UrlGuard.Normalize(options.PageUrls[i]);
-                }
-                if (resolved != null)
-                {
-                    Enqueue(queue, queued, resolved);
-                }
-            }
-
-            if (options.useSitemap)
-            {
-                foreach (string page in await ReadSitemapAsync(startUri, cancellationToken).ConfigureAwait(false))
-                {
-                    Enqueue(queue, queued, page);
-                }
-            }
+            await SeedExtraPagesAsync(queue, queued, start, startUri, options, cancellationToken).ConfigureAwait(false);
 
             RobotsText robots = options.respectRobots
                 ? await ReadRobotsAsync(startUri, cancellationToken).ConfigureAwait(false)
@@ -207,33 +190,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
                 GuardedFetchResult page = await _fetcher.FetchAsync(url, cancellationToken).ConfigureAwait(false);
                 pages.Add(page);
-
-                if (!page.IsHtml() || page.Body.Length == 0)
-                {
-                    continue;
-                }
-
-                HtmlDocument document = HtmlDocument.Parse(page.Body);
-                for (int i = 0; i < document.AllElements.Count; i++)
-                {
-                    HtmlElement element = document.AllElements[i];
-                    if (!string.Equals(element.TagName, "a", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    string? href = element.GetAttribute("href");
-                    if (href == null)
-                    {
-                        continue;
-                    }
-
-                    string? link = UrlGuard.ResolveLink(url, href);
-                    if (link != null)
-                    {
-                        Enqueue(queue, queued, link);
-                    }
-                }
+                EnqueuePageLinks(page, url, queue, queued);
             }
 
             return new CrawlOutcome(pages.AsReadOnly(), skippedByCap, skippedByRobots);
@@ -248,6 +205,33 @@ namespace AnointedAutomation.A11yAudit.Crawl
             if (queued.Add(url))
             {
                 queue.Enqueue(url);
+            }
+        }
+
+        private static void EnqueuePageLinks(GuardedFetchResult page, string url, Queue<string> queue, HashSet<string> queued)
+        {
+            if (!page.IsHtml() || page.Body.Length == 0)
+            {
+                return;
+            }
+            HtmlDocument document = HtmlDocument.Parse(page.Body);
+            for (int i = 0; i < document.AllElements.Count; i++)
+            {
+                HtmlElement element = document.AllElements[i];
+                if (!string.Equals(element.TagName, "a", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                string? href = element.GetAttribute("href");
+                if (href == null)
+                {
+                    continue;
+                }
+                string? link = UrlGuard.ResolveLink(url, href);
+                if (link != null)
+                {
+                    Enqueue(queue, queued, link);
+                }
             }
         }
 
@@ -331,7 +315,37 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
             return pages;
         }
-    }
+
+        private async Task SeedExtraPagesAsync(
+            Queue<string> queue,
+            HashSet<string> queued,
+            string start,
+            Uri startUri,
+            CrawlOptions options,
+            CancellationToken cancellationToken)
+        {
+            for (int i = 0; i < options.PageUrls.Count; i++)
+            {
+                string? resolved = UrlGuard.ResolveLink(start, options.PageUrls[i]);
+                if (resolved == null && IsAbsoluteHttp(options.PageUrls[i]))
+                {
+                    resolved = UrlGuard.Normalize(options.PageUrls[i]);
+                }
+                if (resolved != null)
+                {
+                    Enqueue(queue, queued, resolved);
+                }
+            }
+            if (!options.useSitemap)
+            {
+                return;
+            }
+            foreach (string page in await ReadSitemapAsync(startUri, cancellationToken).ConfigureAwait(false))
+            {
+                Enqueue(queue, queued, page);
+            }
+        }
+}
 
     /// <summary>
     /// The part of robots.txt the crawler obeys: the <c>Disallow</c> and <c>Allow</c> rules of the <c>*</c> group and
@@ -339,6 +353,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
     /// </summary>
     internal sealed class RobotsText
     {
+
         /// <summary>The agent token the crawler names itself with.</summary>
         internal const string AgentName = "anointed-a11y-audit";
 
@@ -412,44 +427,53 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 {
                     continue;
                 }
-
-                string key = line.Substring(0, colon).Trim().ToLowerInvariant();
-                string value = line.Substring(colon + 1).Trim();
-
-                if (string.Equals(key, "user-agent", StringComparison.Ordinal))
-                {
-                    // Consecutive user-agent lines name one group, so the group applies when any of them is ours.
-                    if (!lastLineWasAgent)
-                    {
-                        applies = false;
-                    }
-
-                    applies = applies
-                        || string.Equals(value, "*", StringComparison.Ordinal)
-                        || value.ToLowerInvariant().Contains(AgentName, StringComparison.Ordinal);
-                    inAgentBlock = true;
-                    lastLineWasAgent = true;
-                    continue;
-                }
-
-                lastLineWasAgent = false;
-
-                if (!inAgentBlock || !applies)
-                {
-                    continue;
-                }
-
-                if (string.Equals(key, "disallow", StringComparison.Ordinal) && value.Length > 0)
-                {
-                    rules.Add(new KeyValuePair<bool, string>(false, value));
-                }
-                else if (string.Equals(key, "allow", StringComparison.Ordinal) && value.Length > 0)
-                {
-                    rules.Add(new KeyValuePair<bool, string>(true, value));
-                }
+                ApplyLine(
+                    line.Substring(0, colon).Trim().ToLowerInvariant(),
+                    line.Substring(colon + 1).Trim(),
+                    rules,
+                    ref applies,
+                    ref inAgentBlock,
+                    ref lastLineWasAgent);
             }
 
             return new RobotsText(rules);
         }
-    }
+
+        private static void ApplyLine(
+            string key,
+            string value,
+            List<KeyValuePair<bool, string>> rules,
+            ref bool applies,
+            ref bool inAgentBlock,
+            ref bool lastLineWasAgent)
+        {
+            if (string.Equals(key, "user-agent", StringComparison.Ordinal))
+            {
+                // Consecutive user-agent lines name one group, so the group applies when any of them is ours.
+                if (!lastLineWasAgent)
+                {
+                    applies = false;
+                }
+                applies = applies
+                    || string.Equals(value, "*", StringComparison.Ordinal)
+                    || value.ToLowerInvariant().Contains(AgentName, StringComparison.Ordinal);
+                inAgentBlock = true;
+                lastLineWasAgent = true;
+                return;
+            }
+            lastLineWasAgent = false;
+            if (!inAgentBlock || !applies || value.Length == 0)
+            {
+                return;
+            }
+            if (string.Equals(key, "disallow", StringComparison.Ordinal))
+            {
+                rules.Add(new KeyValuePair<bool, string>(false, value));
+            }
+            else if (string.Equals(key, "allow", StringComparison.Ordinal))
+            {
+                rules.Add(new KeyValuePair<bool, string>(true, value));
+            }
+        }
+}
 }

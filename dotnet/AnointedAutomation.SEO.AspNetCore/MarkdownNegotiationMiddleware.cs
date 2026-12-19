@@ -13,14 +13,14 @@ namespace AnointedAutomation.SEO.AspNetCore
     /// <summary>Options for <see cref="MarkdownNegotiationMiddleware"/>.</summary>
     public sealed class MarkdownNegotiationOptions
     {
+
+        /// <summary>The documented default for <see cref="MaxBufferBytes"/>: 4 MB.</summary>
+        public const long DefaultMaxBufferBytes = 4L * 1024L * 1024L;
         /// <summary>
         /// When true (the default), a request for <c>/pricing.md</c> is rewritten to <c>/pricing</c> and answered with
         /// that page's Markdown, so agents can ask for a Markdown URL as well as through the Accept header.
         /// </summary>
         public bool AllowMarkdownPath { get; set; } = true;
-
-        /// <summary>The documented default for <see cref="MaxBufferBytes"/>: 4 MB.</summary>
-        public const long DefaultMaxBufferBytes = 4L * 1024L * 1024L;
 
         /// <summary>
         /// The largest response body buffered for conversion. A body that grows past it is streamed through unchanged as
@@ -90,24 +90,14 @@ namespace AnointedAutomation.SEO.AspNetCore
             // returns), which a check after _next would miss.
             context.Response.OnStarting(AddVaryWhenNegotiable, context.Response);
 
-            string? path = context.Request.Path.Value;
-            if (path == null || path.Length == 0)
-            {
-                path = "/";
-            }
-            bool markdownPath = _options.AllowMarkdownPath
-                && path.Length > 3
-                && path.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
+            string path = GetRequestPath(context);
+            bool markdownPath = IsMarkdownPath(path, _options.AllowMarkdownPath);
             bool acceptsMarkdown = markdownPath
                 || MarkdownNegotiation.AcceptsMarkdown(context.Request.Headers.Accept.ToString());
 
             if (!acceptsMarkdown)
             {
-                await _next(context).ConfigureAwait(false);
-                if (!context.Response.HasStarted && IsNegotiable(context.Response.ContentType))
-                {
-                    AppendVaryAccept(context.Response);
-                }
+                await PassThroughWithoutNegotiationAsync(context, _next).ConfigureAwait(false);
                 return;
             }
 
@@ -117,51 +107,7 @@ namespace AnointedAutomation.SEO.AspNetCore
                 context.Request.Path = new PathString(path.Substring(0, path.Length - 3));
             }
 
-            Stream originalBody = context.Response.Body;
-            using (CappedBufferStream buffer = new CappedBufferStream(originalBody, _options.MaxBufferBytes))
-            {
-                context.Response.Body = buffer;
-                try
-                {
-                    await _next(context).ConfigureAwait(false);
-                }
-                finally
-                {
-                    context.Response.Body = originalBody;
-                    if (markdownPath)
-                    {
-                        context.Request.Path = originalPath;
-                    }
-                }
-
-                if (buffer.overflowed)
-                {
-                    // Over the cap: the body already streamed through unchanged.
-                    return;
-                }
-                if (context.Response.HasStarted
-                    || context.Response.StatusCode != StatusCodes.Status200OK
-                    || !IsHtml(context.Response.ContentType)
-                    || context.Response.Headers.ContentEncoding.Count > 0)
-                {
-                    if (!context.Response.HasStarted && IsNegotiable(context.Response.ContentType))
-                    {
-                        AppendVaryAccept(context.Response);
-                    }
-                    await buffer.CopyBufferedToAsync(originalBody, context.RequestAborted).ConfigureAwait(false);
-                    return;
-                }
-
-                string html = buffer.ReadBufferedText();
-                byte[] markdown = Encoding.UTF8.GetBytes(HtmlMarkdownConverter.ToMarkdown(html));
-                context.Response.ContentType = MarkdownNegotiation.MarkdownContentType;
-                context.Response.ContentLength = markdown.Length;
-                AppendVaryAccept(context.Response);
-                if (HttpMethods.IsGet(context.Request.Method))
-                {
-                    await originalBody.WriteAsync(markdown, 0, markdown.Length, context.RequestAborted).ConfigureAwait(false);
-                }
-            }
+            await NegotiateResponseAsync(_next, context, markdownPath, originalPath, _options).ConfigureAwait(false);
         }
 
         private static Task AddVaryWhenNegotiable(object state)
@@ -194,15 +140,105 @@ namespace AnointedAutomation.SEO.AspNetCore
             response.Headers.Append("Vary", "Accept");
         }
 
+        private static string GetRequestPath(HttpContext context)
+        {
+            string? path = context.Request.Path.Value;
+            if (path == null || path.Length == 0)
+            {
+                return "/";
+            }
+            return path;
+        }
+
+        private static bool IsConvertibleResponse(HttpResponse response)
+        {
+            return !response.HasStarted
+                && response.StatusCode == StatusCodes.Status200OK
+                && IsHtml(response.ContentType)
+                && response.Headers.ContentEncoding.Count == 0;
+        }
+
         private static bool IsHtml(string? contentType)
         {
             return contentType != null && contentType.StartsWith("text/html", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsMarkdownPath(string path, bool allowMarkdownPath)
+        {
+            return allowMarkdownPath
+                && path.Length > 3
+                && path.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsNegotiable(string? contentType)
         {
             return IsHtml(contentType)
                 || (contentType != null && contentType.StartsWith("text/markdown", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static async Task NegotiateResponseAsync(RequestDelegate next, HttpContext context, bool markdownPath, PathString originalPath, MarkdownNegotiationOptions options)
+        {
+            Stream originalBody = context.Response.Body;
+            using (CappedBufferStream buffer = new CappedBufferStream(originalBody, options.MaxBufferBytes))
+            {
+                context.Response.Body = buffer;
+                try
+                {
+                    await next(context).ConfigureAwait(false);
+                }
+                finally
+                {
+                    context.Response.Body = originalBody;
+                    if (markdownPath)
+                    {
+                        context.Request.Path = originalPath;
+                    }
+                }
+
+                if (buffer.overflowed)
+                {
+                    // Over the cap: the body already streamed through unchanged.
+                    return;
+                }
+                if (!IsConvertibleResponse(context.Response))
+                {
+                    await PassThroughBufferedAsync(context, originalBody, buffer).ConfigureAwait(false);
+                    return;
+                }
+
+                await WriteMarkdownAsync(context, originalBody, buffer).ConfigureAwait(false);
+            }
+        }
+
+        private static async Task PassThroughBufferedAsync(HttpContext context, Stream originalBody, CappedBufferStream buffer)
+        {
+            if (!context.Response.HasStarted && IsNegotiable(context.Response.ContentType))
+            {
+                AppendVaryAccept(context.Response);
+            }
+            await buffer.CopyBufferedToAsync(originalBody, context.RequestAborted).ConfigureAwait(false);
+        }
+
+        private static async Task PassThroughWithoutNegotiationAsync(HttpContext context, RequestDelegate next)
+        {
+            await next(context).ConfigureAwait(false);
+            if (!context.Response.HasStarted && IsNegotiable(context.Response.ContentType))
+            {
+                AppendVaryAccept(context.Response);
+            }
+        }
+
+        private static async Task WriteMarkdownAsync(HttpContext context, Stream originalBody, CappedBufferStream buffer)
+        {
+            string html = buffer.ReadBufferedText();
+            byte[] markdown = Encoding.UTF8.GetBytes(HtmlMarkdownConverter.ToMarkdown(html));
+            context.Response.ContentType = MarkdownNegotiation.MarkdownContentType;
+            context.Response.ContentLength = markdown.Length;
+            AppendVaryAccept(context.Response);
+            if (HttpMethods.IsGet(context.Request.Method))
+            {
+                await originalBody.WriteAsync(markdown, 0, markdown.Length, context.RequestAborted).ConfigureAwait(false);
+            }
         }
     }
 

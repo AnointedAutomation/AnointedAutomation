@@ -134,6 +134,15 @@ namespace AnointedAutomation.SEO.Llms
             }
 
             StringBuilder builder = new StringBuilder(256);
+            AppendHeader(builder, model);
+            builder.Append(",\"sections\":[");
+            AppendSections(builder, model.Sections);
+            builder.Append("]}");
+            return builder.ToString();
+        }
+
+        private static void AppendHeader(StringBuilder builder, LlmsSiteModel model)
+        {
             builder.Append("{\"title\":\"").Append(LlmsText.Json(LlmsText.Inline(model.Title))).Append('"');
             if (model.Summary != null)
             {
@@ -147,9 +156,29 @@ namespace AnointedAutomation.SEO.Llms
             {
                 builder.Append(",\"fullTextUrl\":\"").Append(LlmsText.Json(model.FullTextUrl)).Append('"');
             }
+        }
 
-            builder.Append(",\"sections\":[");
-            IReadOnlyList<LlmsSection> sections = model.Sections;
+        private static void AppendLinks(StringBuilder builder, IReadOnlyList<LlmsLink> links)
+        {
+            for (int j = 0; j < links.Count; j++)
+            {
+                if (j > 0)
+                {
+                    builder.Append(',');
+                }
+                LlmsLink link = links[j];
+                builder.Append("{\"name\":\"").Append(LlmsText.Json(LlmsText.Inline(link.Name))).Append('"');
+                builder.Append(",\"url\":\"").Append(LlmsText.Json(link.Url)).Append('"');
+                if (link.Description != null)
+                {
+                    builder.Append(",\"description\":\"").Append(LlmsText.Json(LlmsText.Inline(link.Description))).Append('"');
+                }
+                builder.Append('}');
+            }
+        }
+
+        private static void AppendSections(StringBuilder builder, IReadOnlyList<LlmsSection> sections)
+        {
             for (int i = 0; i < sections.Count; i++)
             {
                 if (i > 0)
@@ -163,26 +192,9 @@ namespace AnointedAutomation.SEO.Llms
                     builder.Append(",\"details\":\"").Append(LlmsText.Json(LlmsText.Block(section.Details))).Append('"');
                 }
                 builder.Append(",\"links\":[");
-                IReadOnlyList<LlmsLink> links = section.Links;
-                for (int j = 0; j < links.Count; j++)
-                {
-                    if (j > 0)
-                    {
-                        builder.Append(',');
-                    }
-                    LlmsLink link = links[j];
-                    builder.Append("{\"name\":\"").Append(LlmsText.Json(LlmsText.Inline(link.Name))).Append('"');
-                    builder.Append(",\"url\":\"").Append(LlmsText.Json(link.Url)).Append('"');
-                    if (link.Description != null)
-                    {
-                        builder.Append(",\"description\":\"").Append(LlmsText.Json(LlmsText.Inline(link.Description))).Append('"');
-                    }
-                    builder.Append('}');
-                }
+                AppendLinks(builder, section.Links);
                 builder.Append("]}");
             }
-            builder.Append("]}");
-            return builder.ToString();
         }
     }
 
@@ -220,30 +232,7 @@ namespace AnointedAutomation.SEO.Llms
                 report.Add(new SeoFinding("llms.sections.empty", SeoSeverity.Warning, "The model has no sections, so llms.txt would list no pages."));
             }
 
-            int linkCount = 0;
-            for (int i = 0; i < sections.Count; i++)
-            {
-                LlmsSection section = sections[i];
-                if (section.Links.Count == 0)
-                {
-                    report.Add(new SeoFinding("llms.section.empty", SeoSeverity.Warning, "Section \"" + section.Title + "\" lists no links.", section.Title));
-                }
-                IReadOnlyList<LlmsLink> links = section.Links;
-                for (int j = 0; j < links.Count; j++)
-                {
-                    linkCount++;
-                    LlmsLink link = links[j];
-                    if (!IsAbsoluteUrl(link.Url))
-                    {
-                        report.Add(new SeoFinding("llms.link.url", SeoSeverity.Error, "Link \"" + link.Name + "\" points at \"" + link.Url + "\", which is not an absolute http(s) URL.", link.Url));
-                    }
-                    if (link.Description == null)
-                    {
-                        report.Add(new SeoFinding("llms.link.description", SeoSeverity.Info, "Link \"" + link.Name + "\" has no description.", link.Url));
-                    }
-                }
-            }
-
+            int linkCount = ValidateSections(report, sections);
             if (linkCount == 0 && sections.Count > 0)
             {
                 report.Add(new SeoFinding("llms.links.empty", SeoSeverity.Warning, "The model lists no pages at all."));
@@ -256,12 +245,44 @@ namespace AnointedAutomation.SEO.Llms
             return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
                 && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
+
+        private static void ValidateLink(SeoReport report, LlmsLink link)
+        {
+            if (!IsAbsoluteUrl(link.Url))
+            {
+                report.Add(new SeoFinding("llms.link.url", SeoSeverity.Error, "Link \"" + link.Name + "\" points at \"" + link.Url + "\", which is not an absolute http(s) URL.", link.Url));
+            }
+            if (link.Description == null)
+            {
+                report.Add(new SeoFinding("llms.link.description", SeoSeverity.Info, "Link \"" + link.Name + "\" has no description.", link.Url));
+            }
+        }
+
+        private static int ValidateSections(SeoReport report, IReadOnlyList<LlmsSection> sections)
+        {
+            int linkCount = 0;
+            for (int i = 0; i < sections.Count; i++)
+            {
+                LlmsSection section = sections[i];
+                if (section.Links.Count == 0)
+                {
+                    report.Add(new SeoFinding("llms.section.empty", SeoSeverity.Warning, "Section \"" + section.Title + "\" lists no links.", section.Title));
+                }
+                IReadOnlyList<LlmsLink> links = section.Links;
+                for (int j = 0; j < links.Count; j++)
+                {
+                    linkCount++;
+                    ValidateLink(report, links[j]);
+                }
+            }
+            return linkCount;
+        }
     }
 
     /// <summary>Formatting helpers shared by the llms builders.</summary>
     internal static class LlmsText
     {
-        private static readonly Regex Whitespace = new Regex("\\s+", RegexOptions.CultureInvariant);
+        private static readonly Regex Whitespace = new Regex("\\s+", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         internal static string Block(string value)
         {

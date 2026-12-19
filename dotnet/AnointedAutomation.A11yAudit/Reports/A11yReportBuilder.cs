@@ -23,6 +23,7 @@ namespace AnointedAutomation.A11yAudit
 
         /// <summary>The label before the place of a finding.</summary>
         internal const string WhereLabel = "Where: ";
+
         /// <summary>The plain word for each impact, most severe first.</summary>
         private static readonly A11yImpact[] ImpactOrder = new A11yImpact[]
         {
@@ -123,7 +124,7 @@ namespace AnointedAutomation.A11yAudit
                 FixGroup? group;
                 if (byId.TryGetValue(finding.RuleId, out group))
                 {
-                    group.Add(finding);
+                    group.AddFinding(finding);
                     continue;
                 }
 
@@ -522,6 +523,7 @@ namespace AnointedAutomation.A11yAudit
         /// <summary>Groups the findings of one rule and scores the group for the top fixes.</summary>
         private sealed class FixGroup
         {
+
             private A11yImpact _impact;
 
             /// <summary>Creates a group from its first finding.</summary>
@@ -552,13 +554,13 @@ namespace AnointedAutomation.A11yAudit
                 get
                 {
                     RulePlainText.PlainText text = RulePlainText.Get(RuleId, Message);
-                    return (double)(Weight(_impact) * occurrences) / (int)text.ease;
+                    return (double)(ImpactWeight(_impact) * occurrences) / (int)text.ease;
                 }
             }
 
             /// <summary>Adds one more finding, keeping the most severe impact of the group.</summary>
             /// <param name="finding">The finding to add.</param>
-            internal void Add(A11yFinding finding)
+            internal void AddFinding(A11yFinding finding)
             {
                 occurrences++;
                 if (finding.impact > _impact)
@@ -570,7 +572,7 @@ namespace AnointedAutomation.A11yAudit
             /// <summary>The weight of an impact in the score.</summary>
             /// <param name="impact">The impact.</param>
             /// <returns>4, 3, 2 or 1.</returns>
-            private static int Weight(A11yImpact impact)
+            private static int ImpactWeight(A11yImpact impact)
             {
                 switch (impact)
                 {
@@ -584,6 +586,6 @@ namespace AnointedAutomation.A11yAudit
                         return 1;
                 }
             }
-        }
-    }
+}
+}
 }

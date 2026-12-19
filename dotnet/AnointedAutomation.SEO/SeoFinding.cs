@@ -59,14 +59,14 @@ namespace AnointedAutomation.SEO
         /// <summary>Stable dotted code, for example <c>meta.title.missing</c>.</summary>
         public string Code { get; }
 
-        /// <summary>How much the finding matters.</summary>
-        public SeoSeverity Severity { get; }
-
         /// <summary>Human readable explanation.</summary>
         public string Message { get; }
 
         /// <summary>The page, file or URL the finding concerns, when there is one.</summary>
         public string? Page { get; }
+
+        /// <summary>How much the finding matters.</summary>
+        public SeoSeverity Severity { get; }
 
         /// <summary>Renders the finding as <c>[Severity] code: message (page)</c>.</summary>
         /// <returns>The readable line.</returns>
@@ -92,20 +92,17 @@ namespace AnointedAutomation.SEO
             _findings = findings == null ? new List<SeoFinding>() : new List<SeoFinding>(findings);
         }
 
-        /// <summary>Every finding, in insertion order.</summary>
-        public IReadOnlyList<SeoFinding> Findings { get { return _findings; } }
-
-        /// <summary>True when no finding has <see cref="SeoSeverity.Error"/>.</summary>
-        public bool Passed { get { return ErrorCount == 0; } }
-
         /// <summary>Number of error findings.</summary>
         public int ErrorCount { get { return Count(SeoSeverity.Error); } }
 
-        /// <summary>Number of warning findings.</summary>
-        public int WarningCount { get { return Count(SeoSeverity.Warning); } }
+        /// <summary>Every finding, in insertion order.</summary>
+        public IReadOnlyList<SeoFinding> Findings { get { return _findings; } }
 
         /// <summary>Number of info findings.</summary>
         public int InfoCount { get { return Count(SeoSeverity.Info); } }
+
+        /// <summary>True when no finding has <see cref="SeoSeverity.Error"/>.</summary>
+        public bool Passed { get { return ErrorCount == 0; } }
 
         /// <summary>0-100 score: 100 minus 25 per error, 8 per warning and 1 per info, floored at 0.</summary>
         public int Score
@@ -116,6 +113,9 @@ namespace AnointedAutomation.SEO
                 return score < 0 ? 0 : score;
             }
         }
+
+        /// <summary>Number of warning findings.</summary>
+        public int WarningCount { get { return Count(SeoSeverity.Warning); } }
 
         /// <summary>Adds one finding to the report.</summary>
         /// <param name="finding">The finding to add.</param>

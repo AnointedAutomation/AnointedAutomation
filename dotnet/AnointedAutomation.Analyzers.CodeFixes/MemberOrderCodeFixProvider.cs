@@ -60,7 +60,7 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 case PropertyDeclarationSyntax property:
                     return property.Initializer != null;
                 default:
-                    return false;
+                    return true;
             }
         }
 
