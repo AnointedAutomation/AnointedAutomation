@@ -13,6 +13,45 @@ namespace AnointedAutomation.GrantKit.Templates
     /// </summary>
     internal static class JsonTemplateReader
     {
+        /// <summary>Finds the first repeated key in valid JSON text and returns the format error with its position.</summary>
+        /// <param name="json">The whole JSON text, already parsed as valid JSON.</param>
+        /// <returns>The format error naming the duplicate key and its line and column.</returns>
+        /// <exception cref="InvalidOperationException">The JSON text has no repeated key.</exception>
+        internal static GrantKitFormatException DuplicateKeyError(string json)
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes(json);
+            LineMap lineMap = new LineMap(bytes);
+            JsonReaderOptions options = new JsonReaderOptions
+            {
+                CommentHandling = JsonCommentHandling.Disallow,
+                AllowTrailingCommas = false,
+                MaxDepth = 64,
+            };
+            Utf8JsonReader reader = new Utf8JsonReader(bytes, options);
+            Stack<HashSet<string>> scopes = new Stack<HashSet<string>>();
+            while (reader.Read())
+            {
+                if (reader.TokenType == JsonTokenType.StartObject)
+                {
+                    scopes.Push(new HashSet<string>(StringComparer.Ordinal));
+                }
+                else if (reader.TokenType == JsonTokenType.EndObject)
+                {
+                    scopes.Pop();
+                }
+                else if (reader.TokenType == JsonTokenType.PropertyName)
+                {
+                    string key = reader.GetString()!;
+                    if (!scopes.Peek().Add(key))
+                    {
+                        return DuplicateKey(key, lineMap.LineOf(reader.TokenStartIndex), lineMap.ColumnOf(reader.TokenStartIndex));
+                    }
+                }
+            }
+
+            throw new InvalidOperationException("The JSON text has no repeated key.");
+        }
+
         /// <summary>Reads one JSON value.</summary>
         /// <param name="json">The whole JSON text. Not blank.</param>
         /// <returns>The root node.</returns>
@@ -47,6 +86,14 @@ namespace AnointedAutomation.GrantKit.Templates
                     lineMap.ColumnOf(reader.TokenStartIndex));
             }
             return root;
+        }
+
+        private static GrantKitFormatException DuplicateKey(string key, int line, int column)
+        {
+            return new GrantKitFormatException(
+                "Duplicate key '" + key + "' in a JSON object.",
+                line,
+                column);
         }
 
         private static TemplateNode ReadArray(ref Utf8JsonReader reader, LineMap lineMap, int line, int column)
@@ -92,10 +139,7 @@ namespace AnointedAutomation.GrantKit.Templates
                 }
                 if (!keys.Add(key))
                 {
-                    throw new GrantKitFormatException(
-                        "Duplicate key '" + key + "' in a JSON object.",
-                        keyLine,
-                        keyColumn);
+                    throw DuplicateKey(key, keyLine, keyColumn);
                 }
                 bool moved = reader.Read();
                 if (!moved)
