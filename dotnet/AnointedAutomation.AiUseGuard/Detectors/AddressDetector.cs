@@ -271,6 +271,12 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 return end;
             }
 
+            int stateEnd = HandleStateAndZip(text, cityEnd);
+            return stateEnd;
+        }
+
+        private static int HandleStateAndZip(string text, int cityEnd)
+        {
             int stateComma = SkipSpaces(text, cityEnd);
             if (stateComma >= text.Length || text[stateComma] != ',')
             {
@@ -279,24 +285,24 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                     return cityEnd;
                 }
 
-                return end;
+                return -1;
             }
 
             int stateStart = SkipSpaces(text, stateComma + 1);
             if (stateStart + 2 > text.Length)
             {
-                return end;
+                return -1;
             }
 
             if (!States.Contains(text.Substring(stateStart, 2)))
             {
-                return end;
+                return -1;
             }
 
             int stateEnd = stateStart + 2;
             if (stateEnd < text.Length && char.IsLetterOrDigit(text[stateEnd]))
             {
-                return end;
+                return -1;
             }
 
             int zipEnd = MatchZip(text, SkipSpaces(text, stateEnd));
@@ -317,28 +323,15 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             int index = start;
             int words = 0;
             int end = start;
-            while (words < 3 && index < text.Length && char.IsUpper(text[index]))
+            while (words < 3 && index < text.Length && IsUpperAt(text, index))
             {
-                index++;
-                while (index < text.Length && IsCityChar(text[index]))
-                {
-                    index++;
-                }
-
+                index = AdvancePastCityWord(text, index);
                 words++;
                 end = index;
-                if (index >= text.Length || text[index] != ' ')
+                if (!HasNextCityWord(text, index))
                 {
                     break;
                 }
-
-                int next = index + 1;
-                if (next >= text.Length || !char.IsUpper(text[next]))
-                {
-                    break;
-                }
-
-                index = next;
             }
 
             if (words == 0)
@@ -347,6 +340,38 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             return end;
+        }
+
+        private static bool IsUpperAt(string text, int offset)
+        {
+            return offset < text.Length && char.IsUpper(text[offset]);
+        }
+
+        private static int AdvancePastCityWord(string text, int start)
+        {
+            int index = start + 1;
+            while (index < text.Length && IsCityChar(text[index]))
+            {
+                index++;
+            }
+
+            return index;
+        }
+
+        private static bool HasNextCityWord(string text, int offset)
+        {
+            if (offset >= text.Length)
+            {
+                return false;
+            }
+
+            if (text[offset] != ' ')
+            {
+                return false;
+            }
+
+            int next = offset + 1;
+            return next < text.Length && char.IsUpper(text[next]);
         }
 
         /// <summary>Tells whether a character continues a city word.</summary>
@@ -363,6 +388,22 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <returns>The offset after the ZIP, or -1 for none.</returns>
         private static int MatchZip(string text, int start)
         {
+            int end = ExtractZipEnd(text, start);
+            if (end < 0)
+            {
+                return -1;
+            }
+
+            if (end < text.Length && char.IsDigit(text[end]))
+            {
+                return -1;
+            }
+
+            return end;
+        }
+
+        private static int ExtractZipEnd(string text, int start)
+        {
             int index = start;
             while (index < text.Length && index - start < 5 && char.IsDigit(text[index]))
             {
@@ -375,6 +416,17 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             int end = index;
+            if (TryExtendZip(text, end, out int extensionEnd))
+            {
+                end = extensionEnd;
+            }
+
+            return end;
+        }
+
+        private static bool TryExtendZip(string text, int end, out int extensionEnd)
+        {
+            extensionEnd = end;
             if (end + 1 < text.Length && text[end] == '-' && char.IsDigit(text[end + 1]))
             {
                 int extension = end + 1;
@@ -387,16 +439,12 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
                 if (count == 4)
                 {
-                    end = extension;
+                    extensionEnd = extension;
+                    return true;
                 }
             }
 
-            if (end < text.Length && char.IsDigit(text[end]))
-            {
-                return -1;
-            }
-
-            return end;
+            return false;
         }
 
         /// <summary>Skips the whitespace at an offset.</summary>
