@@ -34,7 +34,7 @@ namespace AnointedAutomation.SEO.AspNetCore
             {
                 throw new ArgumentException("An IndexNow key is 8 to 128 letters, digits or dashes.", nameof(key));
             }
-            _path = "/" + key + ".txt";
+            _path = System.IO.Path.AltDirectorySeparatorChar + key + ".txt";
             _body = System.Text.Encoding.UTF8.GetBytes(IndexNowKey.FileContent(key));
         }
 

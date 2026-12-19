@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Threading.Tasks;
@@ -143,7 +144,15 @@ namespace AnointedAutomation.Repository.MySql
                     AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: could not connect to {DescribeTarget(connectionString)}"));
                 }
             }
-            catch (Exception ex)
+            catch (DbException ex)
+            {
+                AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: connect to {DescribeTarget(connectionString)} failed", ex));
+            }
+            catch (InvalidOperationException ex)
+            {
+                AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: connect to {DescribeTarget(connectionString)} failed", ex));
+            }
+            catch (TimeoutException ex)
             {
                 AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: connect to {DescribeTarget(connectionString)} failed", ex));
             }
@@ -358,7 +367,17 @@ namespace AnointedAutomation.Repository.MySql
                 }
                 return canConnect;
             }
-            catch (Exception ex)
+            catch (DbException ex)
+            {
+                AddLog(LogMessage.Error($"MySqlHelper.TestConnection: could not connect to {DescribeTarget(ConnectionString)}", ex));
+                return false;
+            }
+            catch (InvalidOperationException ex)
+            {
+                AddLog(LogMessage.Error($"MySqlHelper.TestConnection: could not connect to {DescribeTarget(ConnectionString)}", ex));
+                return false;
+            }
+            catch (TimeoutException ex)
             {
                 AddLog(LogMessage.Error($"MySqlHelper.TestConnection: could not connect to {DescribeTarget(ConnectionString)}", ex));
                 return false;
@@ -392,7 +411,17 @@ namespace AnointedAutomation.Repository.MySql
 
                 return tableNames;
             }
-            catch (Exception ex)
+            catch (DbException ex)
+            {
+                AddLog(LogMessage.Error("Failed to get table names: " + ex.ToString()));
+                return null;
+            }
+            catch (InvalidOperationException ex)
+            {
+                AddLog(LogMessage.Error("Failed to get table names: " + ex.ToString()));
+                return null;
+            }
+            catch (TimeoutException ex)
             {
                 AddLog(LogMessage.Error("Failed to get table names: " + ex.ToString()));
                 return null;
@@ -433,8 +462,12 @@ namespace AnointedAutomation.Repository.MySql
         protected static void AddLog(LogMessage logMessage)
         {
             mysqlLogs.Enqueue(logMessage);
-            while (mysqlLogs.Count > MaxBufferedLogs && mysqlLogs.TryDequeue(out _))
+            while (mysqlLogs.Count > MaxBufferedLogs)
             {
+                if (!mysqlLogs.TryDequeue(out _))
+                {
+                    break;
+                }
             }
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
