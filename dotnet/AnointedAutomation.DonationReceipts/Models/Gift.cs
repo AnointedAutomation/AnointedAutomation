@@ -43,34 +43,34 @@ namespace AnointedAutomation.DonationReceipts
             ModelValidator.Validate(this);
         }
 
-        /// <summary>The caller's stable gift id.</summary>
-        public string Id { get; }
-
-        /// <summary>The id of the <see cref="Donor"/> the gift came from.</summary>
-        public string DonorId { get; }
-
-        /// <summary>The calendar date the gift was given, with no time zone.</summary>
-        public DateOnly Date { get; }
-
-        /// <summary>How the gift was given.</summary>
-        public GiftKind Kind { get; }
-
         /// <summary>The amount in integer minor units of <see cref="Currency"/>, when there is one.</summary>
         public long? AmountMinor { get; }
+
+        /// <summary>What the donor received in return.</summary>
+        public IReadOnlyList<GiftBenefit> Benefits { get { return _benefits; } }
 
         /// <summary>Three-letter upper-case ISO 4217 code.</summary>
         public string Currency { get; }
 
+        /// <summary>The calendar date the gift was given, with no time zone.</summary>
+        public DateOnly Date { get; }
+
         /// <summary>What was given, for a non-cash gift.</summary>
         public string? Description { get; }
 
-        /// <summary>What kind of property a non-cash gift is.</summary>
-        public NonCashCategory NonCashCategory { get; }
+        /// <summary>The id of the <see cref="Donor"/> the gift came from.</summary>
+        public string DonorId { get; }
 
         /// <summary>The designated fund or a free note, when there is one.</summary>
         public string? FundOrNote { get; }
 
-        /// <summary>What the donor received in return.</summary>
-        public IReadOnlyList<GiftBenefit> Benefits { get { return _benefits; } }
+        /// <summary>The caller's stable gift id.</summary>
+        public string Id { get; }
+
+        /// <summary>How the gift was given.</summary>
+        public GiftKind Kind { get; }
+
+        /// <summary>What kind of property a non-cash gift is.</summary>
+        public NonCashCategory NonCashCategory { get; }
     }
 }

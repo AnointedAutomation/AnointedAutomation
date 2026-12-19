@@ -93,26 +93,26 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.Subject = string.IsNullOrWhiteSpace(subject) ? null : subject;
         }
 
+        /// <summary>How well the policy page confirms the rule.</summary>
+        public FindingConfidence confidence { get; }
+
+        /// <summary>Plain-language explanation and fix.</summary>
+        public string Message { get; }
+
         /// <summary>Stable kebab-case rule id, for example <c>account-ctr</c>.</summary>
         public string RuleId { get; }
 
         /// <summary>How much the finding matters.</summary>
         public AdGrantSeverity severity { get; }
 
-        /// <summary>Plain-language explanation and fix.</summary>
-        public string Message { get; }
-
         /// <summary>The policy page the rule cites, with the date that page was checked.</summary>
         public PolicySource Source { get; }
 
-        /// <summary>How well the policy page confirms the rule.</summary>
-        public FindingConfidence confidence { get; }
+        /// <summary>The policy page URL, repeated here so a result carries its own citation.</summary>
+        public string SourceUrl { get { return this.Source.Url; } }
 
         /// <summary>The campaign, ad group, keyword or month the finding concerns, or null when it concerns the account.</summary>
         public string? Subject { get; }
-
-        /// <summary>The policy page URL, repeated here so a result carries its own citation.</summary>
-        public string SourceUrl { get { return this.Source.Url; } }
 
         /// <summary>The date the policy page was checked, repeated here so a result carries its own citation.</summary>
         public DateOnly verifiedOn { get { return this.Source.verifiedOn; } }

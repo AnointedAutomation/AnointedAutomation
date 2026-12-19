@@ -32,22 +32,22 @@ namespace AnointedAutomation.DonationReceipts
             ModelValidator.Validate(this);
         }
 
-        /// <summary>The caller's stable donor id.</summary>
-        public string Id { get; }
+        /// <summary>The donor's postal address.</summary>
+        public PostalAddress Address { get; }
 
         /// <summary>The name printed on the acknowledgment.</summary>
         public string DisplayName { get; }
 
-        /// <summary>The family name.</summary>
-        public string FamilyName { get; }
-
-        /// <summary>The donor's postal address.</summary>
-        public PostalAddress Address { get; }
-
         /// <summary>Email addresses, in the order they should be tried.</summary>
         public IReadOnlyList<string> Emails { get { return _emails; } }
 
+        /// <summary>The family name.</summary>
+        public string FamilyName { get; }
+
         /// <summary>The caller's household id, when the donor belongs to one.</summary>
         public string? HouseholdId { get; }
+
+        /// <summary>The caller's stable donor id.</summary>
+        public string Id { get; }
     }
 }
