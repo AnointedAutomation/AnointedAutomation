@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Runtime.CompilerServices;
+#pragma warning disable S107 // Logger methods keep fixed property slots and compiler caller attributes.
 
 namespace AnointedAutomation.Optimization.Logging
 {

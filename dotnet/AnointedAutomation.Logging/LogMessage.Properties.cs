@@ -8,6 +8,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
+#pragma warning disable S107 // Internal factory helper keeps fixed property slots and compiler caller attributes.
 
 namespace AnointedAutomation.Optimization.Logging
 {
@@ -160,7 +161,7 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 string? typeName = value.GetType().FullName;
                 // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while

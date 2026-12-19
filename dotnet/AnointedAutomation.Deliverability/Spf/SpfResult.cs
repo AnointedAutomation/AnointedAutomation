@@ -12,9 +12,9 @@ namespace AnointedAutomation.Deliverability.Spf
     /// </summary>
     public sealed class SpfResult
     {
-        private readonly IReadOnlyList<string> _lookupPath;
         private readonly IReadOnlyList<string> _authorizedRanges;
         private readonly IReadOnlyList<DeliverabilityFinding> _findings;
+        private readonly IReadOnlyList<string> _lookupPath;
 
         /// <summary>Creates a result. The check is the only caller, so the constructor stays internal.</summary>
         /// <param name="domain">The domain that was checked.</param>
@@ -60,25 +60,25 @@ namespace AnointedAutomation.Deliverability.Spf
             _findings = new List<DeliverabilityFinding>(findings).AsReadOnly();
         }
 
+        /// <summary>The IPv4 and IPv6 ranges the tree authorizes, sorted ordinal, deduplicated and capped.</summary>
+        public IReadOnlyList<string> AuthorizedRanges { get { return _authorizedRanges; } }
+
         /// <summary>The domain that was checked.</summary>
         public string Domain { get; }
 
-        /// <summary>The SPF record that was read, or null when the domain has none or several.</summary>
-        public string? Record { get; }
+        /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
+        public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
 
         /// <summary>How many RFC 7208 lookups the whole tree needs, <c>include</c>, <c>a</c>, <c>mx</c>, <c>ptr</c>, <c>exists</c> and <c>redirect</c> each counted once.</summary>
         public int LookupCount { get; }
 
-        /// <summary>How many of those lookups came back NXDOMAIN or NODATA.</summary>
-        public int VoidLookupCount { get; }
-
         /// <summary>Each lookup in the order it was counted, for example <c>include:_spf.example.net</c>.</summary>
         public IReadOnlyList<string> LookupPath { get { return _lookupPath; } }
 
-        /// <summary>The IPv4 and IPv6 ranges the tree authorizes, sorted ordinal, deduplicated and capped.</summary>
-        public IReadOnlyList<string> AuthorizedRanges { get { return _authorizedRanges; } }
+        /// <summary>The SPF record that was read, or null when the domain has none or several.</summary>
+        public string? Record { get; }
 
-        /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
-        public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
+        /// <summary>How many of those lookups came back NXDOMAIN or NODATA.</summary>
+        public int VoidLookupCount { get; }
     }
 }

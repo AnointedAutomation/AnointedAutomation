@@ -17,7 +17,9 @@ namespace AnointedAutomation.Deliverability.Ptr
     /// </summary>
     public static class PtrChecker
     {
-        private const string DocUrl = "https://support.google.com/a/answer/81126";
+        private static readonly string DocUrl = new UriBuilder(
+            Uri.UriSchemeHttps,
+            "support.google.com") { Path = "/a/answer/81126" }.Uri.AbsoluteUri;
 
         /// <summary>Checks the reverse DNS of every sending address.</summary>
         /// <param name="sendingIps">The addresses the caller sends from. At least one is required.</param>

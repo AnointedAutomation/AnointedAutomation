@@ -53,9 +53,9 @@ namespace AnointedAutomation.Deliverability.Dmarc
     /// </summary>
     public sealed class DmarcResult
     {
+        private readonly IReadOnlyList<DeliverabilityFinding> _findings;
         private readonly IReadOnlyList<string> _rua;
         private readonly IReadOnlyList<string> _ruf;
-        private readonly IReadOnlyList<DeliverabilityFinding> _findings;
 
         /// <summary>Creates a result. The check is the only caller, so the constructor stays internal.</summary>
         /// <param name="domain">The domain that was checked.</param>
@@ -71,6 +71,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
         /// <exception cref="ArgumentNullException"><paramref name="domain"/> or a list is null.</exception>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="pct"/> is outside 0 to 100.</exception>
         /// <exception cref="ArgumentException"><paramref name="adkim"/> or <paramref name="aspf"/> is not r or s.</exception>
+#pragma warning disable S107
         internal DmarcResult(
             string domain,
             string? record,
@@ -83,22 +84,10 @@ namespace AnointedAutomation.Deliverability.Dmarc
             IReadOnlyList<string> ruf,
             IReadOnlyList<DeliverabilityFinding> findings)
         {
-            if (domain == null)
-            {
-                throw new ArgumentNullException(nameof(domain));
-            }
-            if (rua == null)
-            {
-                throw new ArgumentNullException(nameof(rua));
-            }
-            if (ruf == null)
-            {
-                throw new ArgumentNullException(nameof(ruf));
-            }
-            if (findings == null)
-            {
-                throw new ArgumentNullException(nameof(findings));
-            }
+            ArgumentNullException.ThrowIfNull(domain);
+            ArgumentNullException.ThrowIfNull(rua);
+            ArgumentNullException.ThrowIfNull(ruf);
+            ArgumentNullException.ThrowIfNull(findings);
             if (pct.HasValue && (pct.Value < 0 || pct.Value > 100))
             {
                 throw new ArgumentOutOfRangeException(nameof(pct), "A DMARC percentage must be 0 to 100.");
@@ -123,24 +112,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
             _ruf = new List<string>(ruf).AsReadOnly();
             _findings = new List<DeliverabilityFinding>(findings).AsReadOnly();
         }
-
-        /// <summary>The domain that was checked.</summary>
-        public string Domain { get; }
-
-        /// <summary>The DMARC record that decided the policy, or null when no record was used.</summary>
-        public string? Record { get; }
-
-        /// <summary>Where the record was read: the domain itself or its organizational domain.</summary>
-        public DmarcRecordSource Source { get; }
-
-        /// <summary>
-        /// The policy that applies to the checked domain: <c>p</c> from its own record, or <c>sp</c> (else <c>p</c>)
-        /// from the organizational record a subdomain falls back to.
-        /// </summary>
-        public DmarcPolicy EffectivePolicy { get; }
-
-        /// <summary>The published <c>pct</c> value, or null when the record has none.</summary>
-        public int? Pct { get; }
+#pragma warning restore S107
 
         /// <summary>The published <c>adkim</c> value, <c>r</c> or <c>s</c>, or null when absent or invalid.</summary>
         public char? Adkim { get; }
@@ -148,13 +120,31 @@ namespace AnointedAutomation.Deliverability.Dmarc
         /// <summary>The published <c>aspf</c> value, <c>r</c> or <c>s</c>, or null when absent or invalid.</summary>
         public char? Aspf { get; }
 
+        /// <summary>The domain that was checked.</summary>
+        public string Domain { get; }
+
+        /// <summary>
+        /// The policy that applies to the checked domain: <c>p</c> from its own record, or <c>sp</c> (else <c>p</c>)
+        /// from the organizational record a subdomain falls back to.
+        /// </summary>
+        public DmarcPolicy EffectivePolicy { get; }
+
+        /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
+        public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
+
+        /// <summary>The published <c>pct</c> value, or null when the record has none.</summary>
+        public int? Pct { get; }
+
+        /// <summary>The DMARC record that decided the policy, or null when no record was used.</summary>
+        public string? Record { get; }
+
         /// <summary>The aggregate report URIs, in record order, without a <c>!size</c> suffix.</summary>
         public IReadOnlyList<string> Rua { get { return _rua; } }
 
         /// <summary>The forensic report URIs, in record order, without a <c>!size</c> suffix.</summary>
         public IReadOnlyList<string> Ruf { get { return _ruf; } }
 
-        /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
-        public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
+        /// <summary>Where the record was read: the domain itself or its organizational domain.</summary>
+        public DmarcRecordSource Source { get; }
     }
 }
