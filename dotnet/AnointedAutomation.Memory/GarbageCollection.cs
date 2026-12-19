@@ -15,13 +15,20 @@ namespace AnointedAutomation.Optimization.Memory
     /// </summary>
     public class GarbageCollection
     {
-        private static readonly Action Collect = GC.Collect;
-
         /// <summary>
         /// Initializes a new instance of the <see cref="GarbageCollection"/> class.
         /// </summary>
         public GarbageCollection()
         {
+        }
+
+        /// <summary>
+        /// Finalizer for the GarbageCollection class.
+        /// Suppresses finalization to prevent redundant cleanup.
+        /// </summary>
+        ~GarbageCollection()
+        {
+            GC.SuppressFinalize(this);
         }
 
         /// <summary>
@@ -31,19 +38,18 @@ namespace AnointedAutomation.Optimization.Memory
         public void PerformGarbageCollection(object? state)
         {
             // Perform garbage collection
-            Collect();
+            GC.Collect();
             GC.WaitForPendingFinalizers();
 
             // Attempt to return memory to the OS
             ReturnUnusedMemoryToOS();
-            GC.KeepAlive(this);
             //Log the finish?
         }
 
         /// <summary>
         /// Attempts to return unused memory to the operating system by utilizing no GC regions.
         /// </summary>
-        private static void ReturnUnusedMemoryToOS()
+        private void ReturnUnusedMemoryToOS()
         {
             // Attempt to return unused memory to the OS
             // This can fail if memory is still in use

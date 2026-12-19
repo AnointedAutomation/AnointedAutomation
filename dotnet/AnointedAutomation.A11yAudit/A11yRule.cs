@@ -13,15 +13,13 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public sealed class A11yRule
     {
-
         /// <summary>The one criterion format a rule may name: major.minor.sub, for example <c>1.1.1</c>.</summary>
         private static readonly Regex CriterionPattern = new Regex(
             "^\\d\\.\\d{1,2}\\.\\d{1,2}$",
-            RegexOptions.CultureInvariant,
-            TimeSpan.FromSeconds(1));
+            RegexOptions.CultureInvariant);
 
         /// <summary>The W3C Understanding page every help URL must sit under.</summary>
-        private static readonly string HelpUrlPrefix = Uri.UriSchemeHttps + "://www.w3.org/WAI/WCAG22/Understanding/";
+        private const string HelpUrlPrefix = "https://www.w3.org/WAI/WCAG22/Understanding/";
 
         private readonly List<string> _criteria;
 
@@ -89,65 +87,10 @@ namespace AnointedAutomation.A11yAudit
             string helpUrl,
             bool allowBestPractice)
         {
-            RequireText(id, "A rule needs an id.", nameof(id));
-            RequireCriteria(criteria, allowBestPractice);
-            ValidateSelections(level, impact, allowBestPractice);
-            RequireText(help, "A rule needs help text.", nameof(help));
-            ValidateHelpUrl(helpUrl, allowBestPractice);
-            List<string> copy = BuildCriteria(criteria);
-
-            Id = id;
-            _criteria = copy;
-            this.level = level;
-            this.impact = impact;
-            Help = help;
-            HelpUrl = helpUrl;
-        }
-
-        /// <summary>The WCAG 2.2 success criteria the rule tests, in the order the rule named them.</summary>
-        public IReadOnlyList<string> Criteria { get { return _criteria.AsReadOnly(); } }
-
-        /// <summary>Plain-language explanation and fix.</summary>
-        public string Help { get; }
-
-        /// <summary>The W3C Understanding page for the criterion.</summary>
-        public string HelpUrl { get; }
-
-        /// <summary>Stable kebab-case id, for example <c>img-alt</c>.</summary>
-        public string Id { get; }
-
-        /// <summary>How much a failure blocks a person.</summary>
-        public A11yImpact impact { get; }
-
-        /// <summary>The WCAG conformance level.</summary>
-        public A11yLevel level { get; }
-
-        /// <summary>Renders the rule as <c>id (criteria, level)</c>.</summary>
-        /// <returns>The readable label.</returns>
-        public override string ToString()
-        {
-            return Id + " (" + string.Join(", ", _criteria) + ", " + level + ")";
-        }
-
-        private static List<string> BuildCriteria(IReadOnlyList<string> criteria)
-        {
-            List<string> copy = new List<string>(criteria.Count);
-            foreach (string criterion in criteria)
+            if (string.IsNullOrWhiteSpace(id))
             {
-                if (string.IsNullOrWhiteSpace(criterion) || !CriterionPattern.IsMatch(criterion))
-                {
-                    throw new ArgumentException(
-                        "The WCAG success criterion '" + criterion + "' is not major.minor.sub, for example 1.1.1.",
-                        nameof(criteria));
-                }
-                copy.Add(criterion);
+                throw new ArgumentException("A rule needs an id.", nameof(id));
             }
-
-            return copy;
-        }
-
-        private static void RequireCriteria(IReadOnlyList<string>? criteria, bool allowBestPractice)
-        {
             if (criteria == null)
             {
                 throw new ArgumentException("A rule needs a criteria list; use an empty one for a best-practice rule.", nameof(criteria));
@@ -156,18 +99,18 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A rule needs at least one WCAG success criterion.", nameof(criteria));
             }
-        }
-
-        private static void RequireText(string? value, string message, string parameterName)
-        {
-            if (string.IsNullOrWhiteSpace(value))
+            if (level == A11yLevel.None && !allowBestPractice)
             {
-                throw new ArgumentException(message, parameterName);
+                throw new ArgumentException("A rule needs a conformance level of A or AA.", nameof(level));
             }
-        }
-
-        private static void ValidateHelpUrl(string? helpUrl, bool allowBestPractice)
-        {
+            if (impact == A11yImpact.None)
+            {
+                throw new ArgumentException("A rule needs an impact.", nameof(impact));
+            }
+            if (string.IsNullOrWhiteSpace(help))
+            {
+                throw new ArgumentException("A rule needs help text.", nameof(help));
+            }
             if (string.IsNullOrWhiteSpace(helpUrl))
             {
                 throw new ArgumentException("A rule needs a help URL.", nameof(helpUrl));
@@ -184,18 +127,50 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A rule help URL must be an absolute web URL.", nameof(helpUrl));
             }
+
+            List<string> copy = new List<string>(criteria.Count);
+            foreach (string criterion in criteria)
+            {
+                if (string.IsNullOrWhiteSpace(criterion) || !CriterionPattern.IsMatch(criterion))
+                {
+                    throw new ArgumentException(
+                        "The WCAG success criterion '" + criterion + "' is not major.minor.sub, for example 1.1.1.",
+                        nameof(criteria));
+                }
+                copy.Add(criterion);
+            }
+
+            Id = id;
+            _criteria = copy;
+            this.level = level;
+            this.impact = impact;
+            Help = help;
+            HelpUrl = helpUrl;
         }
 
-        private static void ValidateSelections(A11yLevel level, A11yImpact impact, bool allowBestPractice)
+        /// <summary>Stable kebab-case id, for example <c>img-alt</c>.</summary>
+        public string Id { get; }
+
+        /// <summary>The WCAG 2.2 success criteria the rule tests, in the order the rule named them.</summary>
+        public IReadOnlyList<string> Criteria { get { return _criteria.AsReadOnly(); } }
+
+        /// <summary>The WCAG conformance level.</summary>
+        public A11yLevel level { get; }
+
+        /// <summary>How much a failure blocks a person.</summary>
+        public A11yImpact impact { get; }
+
+        /// <summary>Plain-language explanation and fix.</summary>
+        public string Help { get; }
+
+        /// <summary>The W3C Understanding page for the criterion.</summary>
+        public string HelpUrl { get; }
+
+        /// <summary>Renders the rule as <c>id (criteria, level)</c>.</summary>
+        /// <returns>The readable label.</returns>
+        public override string ToString()
         {
-            if (level == A11yLevel.None && !allowBestPractice)
-            {
-                throw new ArgumentException("A rule needs a conformance level of A or AA.", nameof(level));
-            }
-            if (impact == A11yImpact.None)
-            {
-                throw new ArgumentException("A rule needs an impact.", nameof(impact));
-            }
+            return Id + " (" + string.Join(", ", _criteria) + ", " + level + ")";
         }
     }
 }

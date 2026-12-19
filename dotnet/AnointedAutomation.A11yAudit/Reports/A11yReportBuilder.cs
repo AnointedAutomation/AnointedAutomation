@@ -123,7 +123,7 @@ namespace AnointedAutomation.A11yAudit
                 FixGroup? group;
                 if (byId.TryGetValue(finding.RuleId, out group))
                 {
-                    group.AddFinding(finding);
+                    group.Add(finding);
                     continue;
                 }
 
@@ -552,13 +552,13 @@ namespace AnointedAutomation.A11yAudit
                 get
                 {
                     RulePlainText.PlainText text = RulePlainText.Get(RuleId, Message);
-                    return (double)(ImpactWeight(_impact) * occurrences) / (int)text.ease;
+                    return (double)(Weight(_impact) * occurrences) / (int)text.ease;
                 }
             }
 
             /// <summary>Adds one more finding, keeping the most severe impact of the group.</summary>
             /// <param name="finding">The finding to add.</param>
-            internal void AddFinding(A11yFinding finding)
+            internal void Add(A11yFinding finding)
             {
                 occurrences++;
                 if (finding.impact > _impact)
@@ -570,7 +570,7 @@ namespace AnointedAutomation.A11yAudit
             /// <summary>The weight of an impact in the score.</summary>
             /// <param name="impact">The impact.</param>
             /// <returns>4, 3, 2 or 1.</returns>
-            private static int ImpactWeight(A11yImpact impact)
+            private static int Weight(A11yImpact impact)
             {
                 switch (impact)
                 {

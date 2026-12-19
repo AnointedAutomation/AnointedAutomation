@@ -27,9 +27,17 @@ namespace AnointedAutomation.A11yAudit
         /// The element's HTML. It is HTML-escaped, then cut to <see cref="MaxSnippetLength"/> characters with no ellipsis
         /// added, so a report cannot inject markup. Not null or blank.
         /// </param>
-        /// <param name="rest">
-        /// The message, line, column, source and optional element and heading text: message, line, column, source,
-        /// elementText and headingText in that order.
+        /// <param name="message">Plain-language explanation and fix. Not null or blank.</param>
+        /// <param name="line">The 1-based source line of the element's start tag. At least 1.</param>
+        /// <param name="column">The 1-based source column of the element's start tag. At least 1.</param>
+        /// <param name="source">Where the finding came from. <see cref="A11ySource.None"/> is rejected.</param>
+        /// <param name="elementText">
+        /// The element's own visible text, from <c>TextContent()</c>. Blank or null when the element has no text, for
+        /// example an image.
+        /// </param>
+        /// <param name="headingText">
+        /// The text of the nearest heading before the element, so a report can say where a wordless element sits. Blank or
+        /// null when the page has no such heading.
         /// </param>
         /// <exception cref="ArgumentException">
         /// A string is null or blank, the status, impact or source is None, or the line or column is below 1.
@@ -41,9 +49,17 @@ namespace AnointedAutomation.A11yAudit
             string pageUrl,
             string path,
             string snippet,
-            params object?[] rest)
+            string message,
+            int line,
+            int column,
+            A11ySource source,
+            string? elementText = null,
+            string? headingText = null)
         {
-            RequireText(ruleId, "A finding needs a rule id.", nameof(ruleId));
+            if (string.IsNullOrWhiteSpace(ruleId))
+            {
+                throw new ArgumentException("A finding needs a rule id.", nameof(ruleId));
+            }
             if (status == A11yStatus.None)
             {
                 throw new ArgumentException("A finding needs a status of Failed or NeedsReview.", nameof(status));
@@ -52,11 +68,35 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A finding needs an impact.", nameof(impact));
             }
-            RequireText(pageUrl, "A finding needs a page URL.", nameof(pageUrl));
-            RequireText(path, "A finding needs the selector path of the element.", nameof(path));
-            RequireText(snippet, "A finding needs an HTML snippet.", nameof(snippet));
+            if (string.IsNullOrWhiteSpace(pageUrl))
+            {
+                throw new ArgumentException("A finding needs a page URL.", nameof(pageUrl));
+            }
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                throw new ArgumentException("A finding needs the selector path of the element.", nameof(path));
+            }
+            if (string.IsNullOrWhiteSpace(snippet))
+            {
+                throw new ArgumentException("A finding needs an HTML snippet.", nameof(snippet));
+            }
+            if (string.IsNullOrWhiteSpace(message))
+            {
+                throw new ArgumentException("A finding needs a message.", nameof(message));
+            }
+            if (line < 1)
+            {
+                throw new ArgumentException("A finding line is 1-based.", nameof(line));
+            }
+            if (column < 1)
+            {
+                throw new ArgumentException("A finding column is 1-based.", nameof(column));
+            }
+            if (source == A11ySource.None)
+            {
+                throw new ArgumentException("A finding needs a source.", nameof(source));
+            }
 
-            (string message, int restLine, int restColumn, A11ySource restSource, string? elementText, string? headingText) = ParseRest(rest);
             string escaped = WebUtility.HtmlEncode(snippet);
             if (escaped.Length > MaxSnippetLength)
             {
@@ -70,30 +110,21 @@ namespace AnointedAutomation.A11yAudit
             Path = path;
             Snippet = escaped;
             Message = message;
-            this.line = restLine;
-            this.column = restColumn;
-            this.source = restSource;
-            ElementText = elementText;
-            HeadingText = headingText;
+            this.line = line;
+            this.column = column;
+            this.source = source;
+            ElementText = string.IsNullOrWhiteSpace(elementText) ? null : elementText;
+            HeadingText = string.IsNullOrWhiteSpace(headingText) ? null : headingText;
         }
 
-        /// <summary>The 1-based source column of the element's start tag.</summary>
-        public int column { get; }
+        /// <summary>Stable kebab-case rule id, for example <c>img-alt</c>.</summary>
+        public string RuleId { get; }
 
-        /// <summary>The element's own visible text, or null when it has none. The report reads it first for its place.</summary>
-        public string? ElementText { get; }
-
-        /// <summary>The text of the nearest heading before the element, or null when there is none.</summary>
-        public string? HeadingText { get; }
+        /// <summary>Whether the rule failed or needs review.</summary>
+        public A11yStatus status { get; }
 
         /// <summary>How much the finding blocks a person.</summary>
         public A11yImpact impact { get; }
-
-        /// <summary>The 1-based source line of the element's start tag.</summary>
-        public int line { get; }
-
-        /// <summary>Plain-language explanation and fix.</summary>
-        public string Message { get; }
 
         /// <summary>The absolute URL of the page.</summary>
         public string PageUrl { get; }
@@ -101,88 +132,32 @@ namespace AnointedAutomation.A11yAudit
         /// <summary>The selector path of the element, from <c>html</c> down.</summary>
         public string Path { get; }
 
-        /// <summary>Stable kebab-case rule id, for example <c>img-alt</c>.</summary>
-        public string RuleId { get; }
-
         /// <summary>The escaped, length-capped HTML snippet of the element.</summary>
         public string Snippet { get; }
+
+        /// <summary>Plain-language explanation and fix.</summary>
+        public string Message { get; }
+
+        /// <summary>The 1-based source line of the element's start tag.</summary>
+        public int line { get; }
+
+        /// <summary>The 1-based source column of the element's start tag.</summary>
+        public int column { get; }
 
         /// <summary>Where the finding came from.</summary>
         public A11ySource source { get; }
 
-        /// <summary>Whether the rule failed or needs review.</summary>
-        public A11yStatus status { get; }
+        /// <summary>The element's own visible text, or null when it has none. The report reads it first for its place.</summary>
+        public string? ElementText { get; }
+
+        /// <summary>The text of the nearest heading before the element, or null when there is none.</summary>
+        public string? HeadingText { get; }
 
         /// <summary>Renders the finding as <c>[impact] ruleId: message (path)</c>.</summary>
         /// <returns>The readable line.</returns>
         public override string ToString()
         {
             return "[" + impact + "] " + RuleId + ": " + Message + " (" + Path + ")";
-        }
-
-        private static (string Message, int Line, int Column, A11ySource Source, string? ElementText, string? HeadingText) ParseRest(object?[] rest)
-        {
-            if (rest == null || rest.Length < 4 || rest.Length > 6)
-            {
-                throw new ArgumentException("A finding needs message, line, column and source, with optional element and heading text.", nameof(rest));
-            }
-
-            string message = RestRequiredText(rest[0], "A finding needs a message.", "message");
-            int line = RestPositiveInt(rest[1], "A finding line is 1-based.", "line");
-            int column = RestPositiveInt(rest[2], "A finding column is 1-based.", "column");
-            A11ySource source = RestSource(rest[3]);
-            string? elementText = rest.Length > 4 ? RestOptionalText(rest[4], "elementText") : null;
-            string? headingText = rest.Length > 5 ? RestOptionalText(rest[5], "headingText") : null;
-            return (message, line, column, source, elementText, headingText);
-        }
-
-        private static void RequireText(string? value, string message, string parameterName)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                throw new ArgumentException(message, parameterName);
-            }
-        }
-
-        private static string? RestOptionalText(object? value, string parameterName)
-        {
-            if (value == null)
-            {
-                return null;
-            }
-            if (value is not string text)
-            {
-                throw new ArgumentException("A finding optional text must be a string or null.", parameterName);
-            }
-            return string.IsNullOrWhiteSpace(text) ? null : text;
-        }
-
-        private static int RestPositiveInt(object? value, string message, string parameterName)
-        {
-            if (value is not int number || number < 1)
-            {
-                throw new ArgumentException(message, parameterName);
-            }
-            return number;
-        }
-
-        private static string RestRequiredText(object? value, string message, string parameterName)
-        {
-            if (value is not string text)
-            {
-                throw new ArgumentException(message, parameterName);
-            }
-            RequireText(text, message, parameterName);
-            return text;
-        }
-
-        private static A11ySource RestSource(object? source)
-        {
-            if (source is not A11ySource parsed || parsed == A11ySource.None)
-            {
-                throw new ArgumentException("A finding needs a source.", nameof(source));
-            }
-            return parsed;
         }
     }
 }
