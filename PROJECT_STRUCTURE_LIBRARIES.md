@@ -875,6 +875,13 @@ Evaluate typed rule expressions against a supplied fact set with three-valued lo
 - Tests: `AnointedAutomation.RulesEngine.Tests`.
 - README.md: usage and reference.
 
+### 51. AnointedAutomation.Pagination v1.0.0 (`dotnet/AnointedAutomation.Pagination/`)
+Validated offset page requests and results, and keyset pagination by sort key plus a unique tie-breaker, with versioned round-trippable cursor tokens.
+
+- Key types: `OffsetPageRequest`, `OffsetPage<T>`, `KeysetCursor<TSortKey, TId>`, `KeysetPage<T, TSortKey, TId>`, `KeysetPager`, `CursorCodec`, `CursorFormatException`
+- Tests: `AnointedAutomation.Pagination.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
