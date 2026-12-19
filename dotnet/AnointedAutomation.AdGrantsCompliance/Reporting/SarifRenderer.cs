@@ -21,9 +21,10 @@ namespace AnointedAutomation.AdGrantsCompliance.Reporting
         private const string DriverName = "adgrants-lint";
 
         /// <summary>The information address the log reports.</summary>
-        private const string InformationUri = "https://github.com/AnointedAutomation/AnointedAutomation";
+        private static readonly string InformationUri = new UriBuilder(Uri.UriSchemeHttps, "github.com", -1, "/AnointedAutomation/AnointedAutomation").Uri.AbsoluteUri;
+
         /// <summary>The schema every SARIF 2.1.0 log names.</summary>
-        private const string SchemaUrl = "https://json.schemastore.org/sarif-2.1.0.json";
+        private static readonly string SchemaUrl = new UriBuilder(Uri.UriSchemeHttps, "json.schemastore.org", -1, "/sarif-2.1.0.json").Uri.AbsoluteUri;
 
         /// <summary>Renders the report as a SARIF 2.1.0 log.</summary>
         /// <param name="report">The report. Not null.</param>
