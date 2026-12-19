@@ -23,10 +23,6 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
         private const string BrokenPage =
             "<html lang=\"en\"><head><title>Broken</title></head><body><main><img src=\"a.png\"><form><input type=\"text\" name=\"n\"></form></main></body></html>";
 
-        /// <summary>A page that passes every native rule.</summary>
-        private const string GoodPage =
-            "<html lang=\"en\"><head><title>Good</title></head><body><main><h1>Good</h1><img src=\"a.png\" alt=\"A\"></main></body></html>";
-
         /// <summary>Proves a delay above the range is refused with the option name, so a typo cannot pause a run for hours.</summary>
         [Fact]
         public void DelayAboveTheRange_ReturnsTwo()
