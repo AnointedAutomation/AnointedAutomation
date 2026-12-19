@@ -15,7 +15,7 @@ using Moq;
 namespace AnointedAutomation.APIMiddlewares.Tests
 {
     [Collection("Sequential")]
-    public class IPBlacklistMiddlewareTests : IDisposable
+    public sealed class IPBlacklistMiddlewareTests : IDisposable
     {
         public IPBlacklistMiddlewareTests()
         {
