@@ -23,6 +23,10 @@ namespace AnointedAutomation.A11yAudit
 
         /// <summary>The label before a finding's fix steps.</summary>
         internal const string HowToFixLabel = "How to fix: ";
+
+        /// <summary>The closing tag of an HTML list item.</summary>
+        private const string ListItemEnd = "</li>";
+
         /// <summary>The title of the report in every format.</summary>
         internal const string Title = "Accessibility report";
 
@@ -41,6 +45,101 @@ namespace AnointedAutomation.A11yAudit
             }
 
             StringBuilder html = new StringBuilder(8192);
+            AppendHtmlIntro(html, report);
+            AppendHtmlCounts(html, report);
+            AppendHtmlTopFixes(html, report);
+            AppendHtmlPages(html, report);
+            AppendHtmlCleanPages(html, report);
+            AppendHtmlCannotCheck(html, report);
+            Line(html, "</main>");
+            Line(html, "<footer>");
+            Line(html, "<p>" + Encode(Footer) + "</p>");
+            Line(html, "</footer>");
+            Line(html, "</body>");
+            Line(html, "</html>");
+            return html.ToString();
+        }
+
+        /// <summary>Renders the report as Markdown.</summary>
+        /// <param name="report">The report to render. Not null.</param>
+        /// <returns>The Markdown document.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="report"/> is null.</exception>
+        public static string ToMarkdown(A11yReport report)
+        {
+            if (report == null)
+            {
+                throw new ArgumentNullException(nameof(report));
+            }
+
+            StringBuilder markdown = new StringBuilder(8192);
+            AppendMarkdownIntro(markdown, report);
+            AppendMarkdownCounts(markdown, report);
+            AppendMarkdownTopFixes(markdown, report);
+            AppendMarkdownPages(markdown, report);
+            AppendMarkdownCleanPages(markdown, report);
+            AppendMarkdownCannotCheck(markdown, report);
+            return markdown.ToString();
+        }
+
+        /// <summary>Renders the report as plain text, for a terminal or an email.</summary>
+        /// <param name="report">The report to render. Not null.</param>
+        /// <returns>The text.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="report"/> is null.</exception>
+        public static string ToText(A11yReport report)
+        {
+            if (report == null)
+            {
+                throw new ArgumentNullException(nameof(report));
+            }
+
+            StringBuilder text = new StringBuilder(8192);
+            AppendTextIntro(text, report);
+            AppendTextCounts(text, report);
+            AppendTextTopFixes(text, report);
+            AppendTextPages(text, report);
+            AppendTextCleanPages(text, report);
+            AppendTextCannotCheck(text, report);
+            return text.ToString();
+        }
+
+        private static void AppendHtmlCannotCheck(StringBuilder html, A11yReport report)
+        {
+            if (report.CannotCheck.Count == 0)
+            {
+                return;
+            }
+            Line(html, "<h2>What this tool cannot check</h2>");
+            Line(html, "<ul>");
+            for (int i = 0; i < report.CannotCheck.Count; i++)
+            {
+                Line(html, "<li>" + Encode(report.CannotCheck[i].Text) + ListItemEnd);
+            }
+            Line(html, "</ul>");
+        }
+
+        private static void AppendHtmlCleanPages(StringBuilder html, A11yReport report)
+        {
+            if (report.CleanPages.Count == 0)
+            {
+                return;
+            }
+            Line(html, "<h2>Pages with no problems</h2>");
+            Line(html, "<p>" + Encode(CleanPagesLine(report)) + "</p>");
+        }
+
+        private static void AppendHtmlCounts(StringBuilder html, A11yReport report)
+        {
+            Line(html, "<h2>How much it matters</h2>");
+            Line(html, "<ul>");
+            for (int i = 0; i < report.Counts.Count; i++)
+            {
+                Line(html, "<li>" + Encode(report.Counts[i].Word) + ": " + report.Counts[i].count + ListItemEnd);
+            }
+            Line(html, "</ul>");
+        }
+
+        private static void AppendHtmlIntro(StringBuilder html, A11yReport report)
+        {
             Line(html, "<!DOCTYPE html>");
             Line(html, "<html lang=\"en\">");
             Line(html, "<head>");
@@ -67,109 +166,87 @@ namespace AnointedAutomation.A11yAudit
             Line(html, "<p>Checked on " + DateText(report) + ".</p>");
             Line(html, "</header>");
             Line(html, "<main id=\"main\">");
-
             Line(html, "<h2>What we found</h2>");
             Line(html, "<p>" + Encode(report.Verdict) + "</p>");
+        }
 
-            Line(html, "<h2>How much it matters</h2>");
-            Line(html, "<ul>");
-            for (int i = 0; i < report.Counts.Count; i++)
+        private static void AppendHtmlPages(StringBuilder html, A11yReport report)
+        {
+            if (report.Pages.Count == 0)
             {
-                Line(html, "<li>" + Encode(report.Counts[i].Word) + ": " + report.Counts[i].count + "</li>");
+                return;
             }
-            Line(html, "</ul>");
-
-            if (report.TopFixes.Count > 0)
+            Line(html, "<h2>Page by page</h2>");
+            for (int i = 0; i < report.Pages.Count; i++)
             {
-                Line(html, "<h2>Fix these first</h2>");
-                Line(html, "<ol>");
-                for (int i = 0; i < report.TopFixes.Count; i++)
+                A11yReport.PageSection page = report.Pages[i];
+                Line(html, "<h3>" + Encode(page.Url) + "</h3>");
+                if (page.Items.Count == 0)
                 {
-                    A11yReport.TopFix fix = report.TopFixes[i];
-                    Line(html, "<li><strong>" + Encode(fix.WhatIsWrong) + "</strong> " + Places(fix.occurrences)
-                        + ". " + Encode(fix.HowToFix) + "</li>");
+                    Line(html, "<p>" + Encode(A11yReportBuilder.NeedsReviewOnlyPage) + "</p>");
+                    continue;
                 }
-                Line(html, "</ol>");
-            }
-
-            if (report.Pages.Count > 0)
-            {
-                Line(html, "<h2>Page by page</h2>");
-                for (int i = 0; i < report.Pages.Count; i++)
-                {
-                    A11yReport.PageSection page = report.Pages[i];
-                    Line(html, "<h3>" + Encode(page.Url) + "</h3>");
-                    if (page.Items.Count == 0)
-                    {
-                        Line(html, "<p>" + Encode(A11yReportBuilder.NeedsReviewOnlyPage) + "</p>");
-                        continue;
-                    }
-
-                    Line(html, "<ul>");
-                    for (int item = 0; item < page.Items.Count; item++)
-                    {
-                        A11yReport.ReportItem entry = page.Items[item];
-                        Line(html, "<li>");
-                        Line(html, "<p>" + Encode(entry.WhatIsWrong) + "</p>");
-                        Line(html, "<p>" + Encode(entry.Where) + "</p>");
-                        Line(html, "<p>" + Encode(WhoLabel + entry.WhoItAffects) + "</p>");
-                        Line(html, "<p>" + Encode(HowToFixLabel + entry.HowToFix) + "</p>");
-                        Line(html, "<p class=\"dev\">" + Encode(DeveloperLabel + entry.DeveloperLine) + "</p>");
-                        Line(html, "</li>");
-                    }
-                    Line(html, "</ul>");
-                }
-            }
-
-            if (report.CleanPages.Count > 0)
-            {
-                Line(html, "<h2>Pages with no problems</h2>");
-                Line(html, "<p>" + Encode(CleanPagesLine(report)) + "</p>");
-            }
-
-            if (report.CannotCheck.Count > 0)
-            {
-                Line(html, "<h2>What this tool cannot check</h2>");
                 Line(html, "<ul>");
-                for (int i = 0; i < report.CannotCheck.Count; i++)
+                for (int item = 0; item < page.Items.Count; item++)
                 {
-                    Line(html, "<li>" + Encode(report.CannotCheck[i].Text) + "</li>");
+                    A11yReport.ReportItem entry = page.Items[item];
+                    Line(html, "<li>");
+                    Line(html, "<p>" + Encode(entry.WhatIsWrong) + "</p>");
+                    Line(html, "<p>" + Encode(entry.Where) + "</p>");
+                    Line(html, "<p>" + Encode(WhoLabel + entry.WhoItAffects) + "</p>");
+                    Line(html, "<p>" + Encode(HowToFixLabel + entry.HowToFix) + "</p>");
+                    Line(html, "<p class=\"dev\">" + Encode(DeveloperLabel + entry.DeveloperLine) + "</p>");
+                    Line(html, ListItemEnd);
                 }
                 Line(html, "</ul>");
             }
-
-            Line(html, "</main>");
-            Line(html, "<footer>");
-            Line(html, "<p>" + Encode(Footer) + "</p>");
-            Line(html, "</footer>");
-            Line(html, "</body>");
-            Line(html, "</html>");
-            return html.ToString();
         }
 
-        /// <summary>Renders the report as Markdown.</summary>
-        /// <param name="report">The report to render. Not null.</param>
-        /// <returns>The Markdown document.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="report"/> is null.</exception>
-        public static string ToMarkdown(A11yReport report)
+        private static void AppendHtmlTopFixes(StringBuilder html, A11yReport report)
         {
-            if (report == null)
+            if (report.TopFixes.Count == 0)
             {
-                throw new ArgumentNullException(nameof(report));
+                return;
             }
+            Line(html, "<h2>Fix these first</h2>");
+            Line(html, "<ol>");
+            for (int i = 0; i < report.TopFixes.Count; i++)
+            {
+                A11yReport.TopFix fix = report.TopFixes[i];
+                Line(html, "<li><strong>" + Encode(fix.WhatIsWrong) + "</strong> " + Places(fix.occurrences)
+                    + ". " + Encode(fix.HowToFix) + ListItemEnd);
+            }
+            Line(html, "</ol>");
+        }
 
-            StringBuilder markdown = new StringBuilder(8192);
-            Line(markdown, "# " + Title);
+        private static void AppendMarkdownCannotCheck(StringBuilder markdown, A11yReport report)
+        {
+            if (report.CannotCheck.Count == 0)
+            {
+                return;
+            }
+            Line(markdown, "## What this tool cannot check");
             Line(markdown, string.Empty);
-            Line(markdown, "Site: " + Escape(report.SiteUrl));
-            Line(markdown, "Checked on: " + DateText(report));
-            Line(markdown, string.Empty);
+            for (int i = 0; i < report.CannotCheck.Count; i++)
+            {
+                Line(markdown, "- " + Escape(report.CannotCheck[i].Text));
+            }
+        }
 
-            Line(markdown, "## What we found");
+        private static void AppendMarkdownCleanPages(StringBuilder markdown, A11yReport report)
+        {
+            if (report.CleanPages.Count == 0)
+            {
+                return;
+            }
+            Line(markdown, "## Pages with no problems");
             Line(markdown, string.Empty);
-            Line(markdown, Escape(report.Verdict));
+            Line(markdown, Escape(CleanPagesLine(report)));
             Line(markdown, string.Empty);
+        }
 
+        private static void AppendMarkdownCounts(StringBuilder markdown, A11yReport report)
+        {
             Line(markdown, "## How much it matters");
             Line(markdown, string.Empty);
             for (int i = 0; i < report.Counts.Count; i++)
@@ -177,93 +254,98 @@ namespace AnointedAutomation.A11yAudit
                 Line(markdown, "- " + Escape(report.Counts[i].Word) + ": " + report.Counts[i].count);
             }
             Line(markdown, string.Empty);
-
-            if (report.TopFixes.Count > 0)
-            {
-                Line(markdown, "## Fix these first");
-                Line(markdown, string.Empty);
-                for (int i = 0; i < report.TopFixes.Count; i++)
-                {
-                    A11yReport.TopFix fix = report.TopFixes[i];
-                    Line(markdown, (i + 1) + ". **" + Escape(fix.WhatIsWrong) + "** " + Places(fix.occurrences)
-                        + ". " + Escape(fix.HowToFix));
-                }
-                Line(markdown, string.Empty);
-            }
-
-            if (report.Pages.Count > 0)
-            {
-                Line(markdown, "## Page by page");
-                Line(markdown, string.Empty);
-                for (int i = 0; i < report.Pages.Count; i++)
-                {
-                    A11yReport.PageSection page = report.Pages[i];
-                    Line(markdown, "### " + Escape(page.Url));
-                    Line(markdown, string.Empty);
-                    if (page.Items.Count == 0)
-                    {
-                        Line(markdown, Escape(A11yReportBuilder.NeedsReviewOnlyPage));
-                        Line(markdown, string.Empty);
-                        continue;
-                    }
-
-                    for (int item = 0; item < page.Items.Count; item++)
-                    {
-                        A11yReport.ReportItem entry = page.Items[item];
-                        Line(markdown, "- " + Escape(entry.WhatIsWrong));
-                        Line(markdown, "  " + Escape(entry.Where));
-                        Line(markdown, "  " + Escape(WhoLabel + entry.WhoItAffects));
-                        Line(markdown, "  " + Escape(HowToFixLabel + entry.HowToFix));
-                        Line(markdown, "  " + Escape(DeveloperLabel + entry.DeveloperLine));
-                        Line(markdown, string.Empty);
-                    }
-                }
-            }
-
-            if (report.CleanPages.Count > 0)
-            {
-                Line(markdown, "## Pages with no problems");
-                Line(markdown, string.Empty);
-                Line(markdown, Escape(CleanPagesLine(report)));
-                Line(markdown, string.Empty);
-            }
-
-            if (report.CannotCheck.Count > 0)
-            {
-                Line(markdown, "## What this tool cannot check");
-                Line(markdown, string.Empty);
-                for (int i = 0; i < report.CannotCheck.Count; i++)
-                {
-                    Line(markdown, "- " + Escape(report.CannotCheck[i].Text));
-                }
-            }
-
-            return markdown.ToString();
         }
 
-        /// <summary>Renders the report as plain text, for a terminal or an email.</summary>
-        /// <param name="report">The report to render. Not null.</param>
-        /// <returns>The text.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="report"/> is null.</exception>
-        public static string ToText(A11yReport report)
+        private static void AppendMarkdownIntro(StringBuilder markdown, A11yReport report)
         {
-            if (report == null)
+            Line(markdown, "# " + Title);
+            Line(markdown, string.Empty);
+            Line(markdown, "Site: " + Escape(report.SiteUrl));
+            Line(markdown, "Checked on: " + DateText(report));
+            Line(markdown, string.Empty);
+            Line(markdown, "## What we found");
+            Line(markdown, string.Empty);
+            Line(markdown, Escape(report.Verdict));
+            Line(markdown, string.Empty);
+        }
+
+        private static void AppendMarkdownPages(StringBuilder markdown, A11yReport report)
+        {
+            if (report.Pages.Count == 0)
             {
-                throw new ArgumentNullException(nameof(report));
+                return;
             }
+            Line(markdown, "## Page by page");
+            Line(markdown, string.Empty);
+            for (int i = 0; i < report.Pages.Count; i++)
+            {
+                A11yReport.PageSection page = report.Pages[i];
+                Line(markdown, "### " + Escape(page.Url));
+                Line(markdown, string.Empty);
+                if (page.Items.Count == 0)
+                {
+                    Line(markdown, Escape(A11yReportBuilder.NeedsReviewOnlyPage));
+                    Line(markdown, string.Empty);
+                    continue;
+                }
+                for (int item = 0; item < page.Items.Count; item++)
+                {
+                    A11yReport.ReportItem entry = page.Items[item];
+                    Line(markdown, "- " + Escape(entry.WhatIsWrong));
+                    Line(markdown, "  " + Escape(entry.Where));
+                    Line(markdown, "  " + Escape(WhoLabel + entry.WhoItAffects));
+                    Line(markdown, "  " + Escape(HowToFixLabel + entry.HowToFix));
+                    Line(markdown, "  " + Escape(DeveloperLabel + entry.DeveloperLine));
+                    Line(markdown, string.Empty);
+                }
+            }
+        }
 
-            StringBuilder text = new StringBuilder(8192);
-            Line(text, Title.ToUpperInvariant());
-            Line(text, "====================");
-            Line(text, "Site: " + report.SiteUrl);
-            Line(text, "Checked on: " + DateText(report));
+        private static void AppendMarkdownTopFixes(StringBuilder markdown, A11yReport report)
+        {
+            if (report.TopFixes.Count == 0)
+            {
+                return;
+            }
+            Line(markdown, "## Fix these first");
+            Line(markdown, string.Empty);
+            for (int i = 0; i < report.TopFixes.Count; i++)
+            {
+                A11yReport.TopFix fix = report.TopFixes[i];
+                Line(markdown, (i + 1) + ". **" + Escape(fix.WhatIsWrong) + "** " + Places(fix.occurrences)
+                    + ". " + Escape(fix.HowToFix));
+            }
+            Line(markdown, string.Empty);
+        }
+
+        private static void AppendTextCannotCheck(StringBuilder text, A11yReport report)
+        {
+            if (report.CannotCheck.Count == 0)
+            {
+                return;
+            }
+            Line(text, "WHAT THIS TOOL CANNOT CHECK");
+            Line(text, "---------------------------");
+            for (int i = 0; i < report.CannotCheck.Count; i++)
+            {
+                Line(text, "- " + report.CannotCheck[i].Text);
+            }
+        }
+
+        private static void AppendTextCleanPages(StringBuilder text, A11yReport report)
+        {
+            if (report.CleanPages.Count == 0)
+            {
+                return;
+            }
+            Line(text, "PAGES WITH NO PROBLEMS");
+            Line(text, "----------------------");
+            Line(text, CleanPagesLine(report));
             Line(text, string.Empty);
+        }
 
-            Line(text, "WHAT WE FOUND");
-            Line(text, "-------------");
-            Line(text, report.Verdict);
-            Line(text, string.Empty);
-
+        private static void AppendTextCounts(StringBuilder text, A11yReport report)
+        {
             Line(text, "HOW MUCH IT MATTERS");
             Line(text, "-------------------");
             for (int i = 0; i < report.Counts.Count; i++)
@@ -271,67 +353,67 @@ namespace AnointedAutomation.A11yAudit
                 Line(text, report.Counts[i].Word + ": " + report.Counts[i].count);
             }
             Line(text, string.Empty);
+        }
 
-            if (report.TopFixes.Count > 0)
+        private static void AppendTextIntro(StringBuilder text, A11yReport report)
+        {
+            Line(text, Title.ToUpperInvariant());
+            Line(text, "====================");
+            Line(text, "Site: " + report.SiteUrl);
+            Line(text, "Checked on: " + DateText(report));
+            Line(text, string.Empty);
+            Line(text, "WHAT WE FOUND");
+            Line(text, "-------------");
+            Line(text, report.Verdict);
+            Line(text, string.Empty);
+        }
+
+        private static void AppendTextPages(StringBuilder text, A11yReport report)
+        {
+            if (report.Pages.Count == 0)
             {
-                Line(text, "FIX THESE FIRST");
-                Line(text, "---------------");
-                for (int i = 0; i < report.TopFixes.Count; i++)
-                {
-                    A11yReport.TopFix fix = report.TopFixes[i];
-                    Line(text, (i + 1) + ". " + fix.WhatIsWrong + " " + Places(fix.occurrences) + ".");
-                    Line(text, "   " + fix.HowToFix);
-                }
-                Line(text, string.Empty);
+                return;
             }
-
-            if (report.Pages.Count > 0)
+            Line(text, "PAGE BY PAGE");
+            Line(text, "------------");
+            for (int i = 0; i < report.Pages.Count; i++)
             {
-                Line(text, "PAGE BY PAGE");
-                Line(text, "------------");
-                for (int i = 0; i < report.Pages.Count; i++)
+                A11yReport.PageSection page = report.Pages[i];
+                Line(text, page.Url);
+                if (page.Items.Count == 0)
                 {
-                    A11yReport.PageSection page = report.Pages[i];
-                    Line(text, page.Url);
-                    if (page.Items.Count == 0)
-                    {
-                        Line(text, "  " + A11yReportBuilder.NeedsReviewOnlyPage);
-                        Line(text, string.Empty);
-                        continue;
-                    }
-
-                    for (int item = 0; item < page.Items.Count; item++)
-                    {
-                        A11yReport.ReportItem entry = page.Items[item];
-                        Line(text, "- " + entry.WhatIsWrong);
-                        Line(text, "  " + entry.Where);
-                        Line(text, "  " + WhoLabel + entry.WhoItAffects);
-                        Line(text, "  " + HowToFixLabel + entry.HowToFix);
-                        Line(text, "  " + DeveloperLabel + entry.DeveloperLine);
-                    }
+                    Line(text, "  " + A11yReportBuilder.NeedsReviewOnlyPage);
                     Line(text, string.Empty);
+                    continue;
                 }
-            }
-
-            if (report.CleanPages.Count > 0)
-            {
-                Line(text, "PAGES WITH NO PROBLEMS");
-                Line(text, "----------------------");
-                Line(text, CleanPagesLine(report));
+                for (int item = 0; item < page.Items.Count; item++)
+                {
+                    A11yReport.ReportItem entry = page.Items[item];
+                    Line(text, "- " + entry.WhatIsWrong);
+                    Line(text, "  " + entry.Where);
+                    Line(text, "  " + WhoLabel + entry.WhoItAffects);
+                    Line(text, "  " + HowToFixLabel + entry.HowToFix);
+                    Line(text, "  " + DeveloperLabel + entry.DeveloperLine);
+                }
                 Line(text, string.Empty);
             }
+        }
 
-            if (report.CannotCheck.Count > 0)
+        private static void AppendTextTopFixes(StringBuilder text, A11yReport report)
+        {
+            if (report.TopFixes.Count == 0)
             {
-                Line(text, "WHAT THIS TOOL CANNOT CHECK");
-                Line(text, "---------------------------");
-                for (int i = 0; i < report.CannotCheck.Count; i++)
-                {
-                    Line(text, "- " + report.CannotCheck[i].Text);
-                }
+                return;
             }
-
-            return text.ToString();
+            Line(text, "FIX THESE FIRST");
+            Line(text, "---------------");
+            for (int i = 0; i < report.TopFixes.Count; i++)
+            {
+                A11yReport.TopFix fix = report.TopFixes[i];
+                Line(text, (i + 1) + ". " + fix.WhatIsWrong + " " + Places(fix.occurrences) + ".");
+                Line(text, "   " + fix.HowToFix);
+            }
+            Line(text, string.Empty);
         }
 
         /// <summary>Writes the one line that lists the pages with no findings.</summary>
@@ -419,5 +501,5 @@ namespace AnointedAutomation.A11yAudit
         {
             return places == 1 ? "1 place" : places + " places";
         }
-    }
+}
 }

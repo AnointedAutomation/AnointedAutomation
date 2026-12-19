@@ -12,6 +12,7 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal abstract class PageRuleBase : IA11yRule
     {
+
         /// <summary>Creates a page rule.</summary>
         /// <param name="id">The stable kebab-case id.</param>
         /// <param name="criteria">The WCAG 2.2 success criteria.</param>
@@ -62,11 +63,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return found;
         }
-    }
+}
 
     /// <summary>WCAG 1.1.1: an image must say what it shows, or say that it is decoration.</summary>
     internal sealed class ImgAltRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal ImgAltRule()
             : base(
@@ -110,7 +112,7 @@ namespace AnointedAutomation.A11yAudit.Rules
 
                 string? src = image.GetAttribute("src");
                 string message = "This image has no alt text"
-                    + (string.IsNullOrWhiteSpace(src) ? string.Empty : " (" + Shorten(src!) + ")")
+                    + (string.IsNullOrWhiteSpace(src) ? string.Empty : " (" + Shorten(src) + ")")
                     + ". Screen readers announce the file name or nothing at all.";
                 findings.Add(RuleSupport.Failed(Rule, document, context, image, message));
             }
@@ -126,11 +128,12 @@ namespace AnointedAutomation.A11yAudit.Rules
             string trimmed = value.Trim();
             return trimmed.Length <= 80 ? trimmed : trimmed.Substring(0, 80);
         }
-    }
+}
 
     /// <summary>WCAG 1.1.1: an image button must have alt text, because the alt is its label.</summary>
     internal sealed class InputImageAltRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal InputImageAltRule()
             : base(
@@ -172,11 +175,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>WCAG 1.1.1: an SVG that carries a role of img must have a name.</summary>
     internal sealed class SvgNameRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal SvgNameRule()
             : base(
@@ -232,11 +236,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>WCAG 4.1.2: a frame must have a title, so its purpose is announced.</summary>
     internal sealed class FrameTitleRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal FrameTitleRule()
             : base(
@@ -274,11 +279,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>WCAG 4.1.2: a button must have a name a screen reader can read.</summary>
     internal sealed class ButtonNameRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal ButtonNameRule()
             : base(
@@ -315,11 +321,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>WCAG 2.4.4: a link must say where it goes, also when it is only an image.</summary>
     internal sealed class LinkNameRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal LinkNameRule()
             : base(
@@ -360,11 +367,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>WCAG 1.3.1, 3.3.2 and 4.1.2: a form control must have a label that says what to enter.</summary>
     internal sealed class FormControlLabelRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal FormControlLabelRule()
             : base(
@@ -403,11 +411,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>WCAG 3.1.1: the page must say which language it is written in.</summary>
     internal sealed class HtmlLangRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal HtmlLangRule()
             : base(
@@ -481,11 +490,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return parts[0].Length == 2 || parts[0].Length == 3;
         }
-    }
+}
 
     /// <summary>WCAG 2.4.2: the page must have a title that says what it is.</summary>
     internal sealed class PageTitleRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal PageTitleRule()
             : base(
@@ -527,5 +537,5 @@ namespace AnointedAutomation.A11yAudit.Rules
             findings.Add(RuleSupport.Failed(Rule, document, context, target, message));
             return findings;
         }
-    }
+}
 }

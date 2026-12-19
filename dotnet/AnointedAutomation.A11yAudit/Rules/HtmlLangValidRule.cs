@@ -10,10 +10,12 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// <summary>WCAG 3.1.1 and 3.1.2: a language tag must be a real BCP 47 tag, on the page and on any part of it.</summary>
     internal sealed class HtmlLangValidRule : PageRuleBase
     {
+
         /// <summary>The BCP 47 syntax: language, optional script, optional region and optional variants.</summary>
         private static readonly Regex LanguageTag = new Regex(
             "^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|[0-9]{3}))?(-([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*$",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant,
+            TimeSpan.FromSeconds(1));
 
         /// <summary>Creates the rule.</summary>
         internal HtmlLangValidRule()
@@ -61,5 +63,5 @@ namespace AnointedAutomation.A11yAudit.Rules
         {
             return LanguageTag.IsMatch(value);
         }
-    }
+}
 }
