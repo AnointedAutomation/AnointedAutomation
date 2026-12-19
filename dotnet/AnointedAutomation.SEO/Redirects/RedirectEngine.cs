@@ -44,24 +44,11 @@ namespace AnointedAutomation.SEO.Redirects
             {
                 return result;
             }
-            if (Uri.TryCreate(result.Location, UriKind.Absolute, out Uri? absolute)
-                && (string.Equals(absolute.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(absolute.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
+            if (IsAbsoluteHttpLocation(result.Location))
             {
                 return result;
             }
-            string location = result.Location;
-            if (location.Length >= 2 && (location[0] == '/' || location[0] == '\\') && (location[1] == '/' || location[1] == '\\'))
-            {
-                location = "/" + location.TrimStart('/', '\\');
-            }
-            else if (location.Length == 0 || (location[0] != '/' && location[0] != '\\'))
-            {
-                location = "/" + location;
-            }
-            else if (location[0] == '\\')
-            {
-                location = "/" + location.TrimStart('\\');
-            }
+            string location = NormalizeLocation(result.Location);
             return new RedirectResult(true, new Uri(_origin, location).AbsoluteUri, result.statusCode, result.Chain, result.loop);
         }
 
@@ -78,6 +65,35 @@ namespace AnointedAutomation.SEO.Redirects
         {
             canonicalPath = CanonicalUrl.NormalizePath(pathAndQuery, options);
             return !string.Equals(pathAndQuery, canonicalPath, StringComparison.Ordinal);
+        }
+
+        private static bool IsAbsoluteHttpLocation(string location)
+        {
+            return Uri.TryCreate(location, UriKind.Absolute, out Uri? absolute)
+                && (string.Equals(absolute.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
+                    || string.Equals(absolute.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
+        }
+
+        private static bool IsSlash(char value)
+        {
+            return value == '/' || value == '\\';
+        }
+
+        private static string NormalizeLocation(string location)
+        {
+            if (location.Length >= 2 && IsSlash(location[0]) && IsSlash(location[1]))
+            {
+                return "/" + location.TrimStart('/', '\\');
+            }
+            if (location.Length == 0 || !IsSlash(location[0]))
+            {
+                return "/" + location;
+            }
+            if (location[0] == '\\')
+            {
+                return "/" + location.TrimStart('\\');
+            }
+            return location;
         }
     }
 }
