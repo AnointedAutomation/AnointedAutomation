@@ -4,6 +4,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
+#pragma warning disable S107 // Public logger overloads keep fixed property slots and compiler caller attributes; changing them breaks the published API.
 namespace AnointedAutomation.Optimization.Logging
 {
     /// <summary>
