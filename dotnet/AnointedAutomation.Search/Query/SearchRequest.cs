@@ -33,17 +33,17 @@ namespace AnointedAutomation.Search.Query
             Offset = offset;
         }
 
-        /// <summary>The maximum number of hits to return.</summary>
-        public int Limit { get; }
-
-        /// <summary>The number of leading hits to skip.</summary>
-        public int Offset { get; }
-
         /// <summary>The clauses of the boolean query (Lucene BooleanClause list).</summary>
         public List<QueryClause> Clauses { get; } = new List<QueryClause>();
 
         /// <summary>Fast field filters (all must pass; Lucene FILTER clauses).</summary>
         public List<FastFieldFilter> Filters { get; } = new List<FastFieldFilter>();
+
+        /// <summary>The maximum number of hits to return.</summary>
+        public int Limit { get; }
+
+        /// <summary>The number of leading hits to skip.</summary>
+        public int Offset { get; }
 
         /// <summary>When non empty, results order by these fields, then score, instead of score (Lucene Sort).</summary>
         public List<SortField> Sort { get; } = new List<SortField>();

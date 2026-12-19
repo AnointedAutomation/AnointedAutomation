@@ -27,20 +27,48 @@ namespace AnointedAutomation.Search.Query
             Exclude = exclude;
         }
 
+        /// <summary>For keyword filters: reject documents having any of the keywords instead.</summary>
+        public bool Exclude { get; }
+
         /// <summary>The fast field the filter reads.</summary>
         public string Field { get; }
-
-        /// <summary>Inclusive lower bound; null for an open range.</summary>
-        public decimal? Min { get; }
-
-        /// <summary>Inclusive upper bound; null for an open range.</summary>
-        public decimal? Max { get; }
 
         /// <summary>For keyword filters: the accepted keywords (any of).</summary>
         public IReadOnlyList<string>? Keywords { get; }
 
-        /// <summary>For keyword filters: reject documents having any of the keywords instead.</summary>
-        public bool Exclude { get; }
+        /// <summary>Inclusive upper bound; null for an open range.</summary>
+        public decimal? Max { get; }
+
+        /// <summary>Inclusive lower bound; null for an open range.</summary>
+        public decimal? Min { get; }
+
+        /// <summary>Documents having any of <paramref name="keywords"/> in a keyword field.</summary>
+        public static FastFieldFilter AnyKeyword(string field, IReadOnlyList<string> keywords)
+        {
+            if (keywords == null || keywords.Count == 0)
+            {
+                throw new ArgumentException("At least one keyword is required.", nameof(keywords));
+            }
+            return new FastFieldFilter(field, null, null, keywords, false);
+        }
+
+        /// <summary>
+        /// Creates a filter matching documents whose field equals a value.
+        /// </summary>
+        /// <param name="field">The fast field name.</param>
+        /// <param name="value">The value to match.</param>
+        /// <returns>The filter.</returns>
+        public static FastFieldFilter Equal(string field, decimal value) => new FastFieldFilter(field, value, value, null, false);
+
+        /// <summary>Documents having none of <paramref name="keywords"/> in a keyword field.</summary>
+        public static FastFieldFilter NoKeyword(string field, IReadOnlyList<string> keywords)
+        {
+            if (keywords == null || keywords.Count == 0)
+            {
+                throw new ArgumentException("At least one keyword is required.", nameof(keywords));
+            }
+            return new FastFieldFilter(field, null, null, keywords, true);
+        }
 
         /// <summary>min &lt;= value &lt;= max on an integer or decimal field; at least one bound required.</summary>
         public static FastFieldFilter Range(string field, decimal? min, decimal? max)
@@ -54,34 +82,6 @@ namespace AnointedAutomation.Search.Query
                 throw new ArgumentException("Range minimum exceeds maximum.");
             }
             return new FastFieldFilter(field, min, max, null, false);
-        }
-
-        /// <summary>
-        /// Creates a filter matching documents whose field equals a value.
-        /// </summary>
-        /// <param name="field">The fast field name.</param>
-        /// <param name="value">The value to match.</param>
-        /// <returns>The filter.</returns>
-        public static FastFieldFilter Equal(string field, decimal value) => new FastFieldFilter(field, value, value, null, false);
-
-        /// <summary>Documents having any of <paramref name="keywords"/> in a keyword field.</summary>
-        public static FastFieldFilter AnyKeyword(string field, IReadOnlyList<string> keywords)
-        {
-            if (keywords == null || keywords.Count == 0)
-            {
-                throw new ArgumentException("At least one keyword is required.", nameof(keywords));
-            }
-            return new FastFieldFilter(field, null, null, keywords, false);
-        }
-
-        /// <summary>Documents having none of <paramref name="keywords"/> in a keyword field.</summary>
-        public static FastFieldFilter NoKeyword(string field, IReadOnlyList<string> keywords)
-        {
-            if (keywords == null || keywords.Count == 0)
-            {
-                throw new ArgumentException("At least one keyword is required.", nameof(keywords));
-            }
-            return new FastFieldFilter(field, null, null, keywords, true);
         }
 
         internal Func<int, bool> Compile(FastFieldColumn column)
@@ -148,10 +148,10 @@ namespace AnointedAutomation.Search.Query
             Field = field;
             Descending = descending;
         }
+        /// <summary>Whether to sort from the largest value to the smallest.</summary>
+        public bool Descending { get; }
 
         /// <summary>The fast field to sort by.</summary>
         public string Field { get; }
-        /// <summary>Whether to sort from the largest value to the smallest.</summary>
-        public bool Descending { get; }
     }
 }

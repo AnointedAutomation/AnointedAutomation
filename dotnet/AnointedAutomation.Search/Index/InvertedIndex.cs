@@ -32,11 +32,11 @@ namespace AnointedAutomation.Search.Index
 
         /// <summary>The id of the document the term occurs in.</summary>
         public int DocId { get; }
-        /// <summary>How many times the term occurs in the document.</summary>
-        public int TermFreq { get; }
-
         /// <summary>Sorted positions; empty for fields that do not keep them.</summary>
         public int[] Positions { get; }
+
+        /// <summary>How many times the term occurs in the document.</summary>
+        public int TermFreq { get; }
     }
 
     /// <summary>An immutable in-memory inverted index over a fixed list of text fields. Terms are per field
@@ -44,15 +44,6 @@ namespace AnointedAutomation.Search.Index
     public sealed class InvertedIndex
     {
         private static readonly Posting[] NoPostings = Array.Empty<Posting>();
-
-        private sealed class FieldIndex
-        {
-            public required Dictionary<string, Posting[]> Postings;
-            public required TermDictionary Terms;
-            public required int[] Lengths;
-            public required decimal AverageLength;
-            public required decimal[] Norm;
-        }
 
         private readonly FieldIndex[] _fields;
 
@@ -138,27 +129,35 @@ namespace AnointedAutomation.Search.Index
             }
         }
 
-        /// <summary>The options of each indexed text field, in field order.</summary>
-        public IReadOnlyList<TextFieldOptions> Fields { get; }
+        /// <summary>The number of documents in the index.</summary>
+        public int DocCount { get; }
 
         /// <summary>The names of the indexed text fields, in field order.</summary>
         public IReadOnlyList<string> FieldNames { get; }
 
-        /// <summary>The number of documents in the index.</summary>
-        public int DocCount { get; }
+        /// <summary>The options of each indexed text field, in field order.</summary>
+        public IReadOnlyList<TextFieldOptions> Fields { get; }
 
-        /// <summary>The sorted terms of a field (fuzzy and prefix queries enumerate it).</summary>
-        public TermDictionary Terms(int field) => _fields[field].Terms;
+        /// <summary>
+        /// Gets the average term count of a text field across all documents.
+        /// </summary>
+        /// <param name="field">The text field index.</param>
+        /// <returns>The average field length.</returns>
+        public decimal AverageFieldLength(int field) => _fields[field].AverageLength;
 
         /// <summary>Documents containing the term in the field (Lucene TermsEnum.docFreq).</summary>
         public int DocFrequency(int field, string term) => Postings(field, term).Length;
 
-        /// <summary>The postings of a term in one field, sorted by doc id (empty when absent).</summary>
-        public Posting[] Postings(int field, string term)
-        {
-            Posting[]? list;
-            return term != null && _fields[field].Postings.TryGetValue(term, out list) ? list : NoPostings;
-        }
+        /// <summary>
+        /// Gets the number of terms a document holds in a text field.
+        /// </summary>
+        /// <param name="field">The text field index.</param>
+        /// <param name="docId">The document id.</param>
+        /// <returns>The term count of that field in that document.</returns>
+        public int FieldLength(int field, int docId) => _fields[field].Lengths[docId];
+
+        /// <summary>BM25 idf of a document frequency over this index.</summary>
+        public decimal Idf(int df) => Bm25.Idf(df, DocCount);
 
         /// <summary>One document's posting (binary search), or null.</summary>
         public Posting? PostingFor(int field, string term, int docId)
@@ -176,25 +175,26 @@ namespace AnointedAutomation.Search.Index
             return null;
         }
 
-        /// <summary>
-        /// Gets the number of terms a document holds in a text field.
-        /// </summary>
-        /// <param name="field">The text field index.</param>
-        /// <param name="docId">The document id.</param>
-        /// <returns>The term count of that field in that document.</returns>
-        public int FieldLength(int field, int docId) => _fields[field].Lengths[docId];
+        /// <summary>The postings of a term in one field, sorted by doc id (empty when absent).</summary>
+        public Posting[] Postings(int field, string term)
+        {
+            Posting[]? list;
+            return term != null && _fields[field].Postings.TryGetValue(term, out list) ? list : NoPostings;
+        }
 
-        /// <summary>
-        /// Gets the average term count of a text field across all documents.
-        /// </summary>
-        /// <param name="field">The text field index.</param>
-        /// <returns>The average field length.</returns>
-        public decimal AverageFieldLength(int field) => _fields[field].AverageLength;
+        /// <summary>The sorted terms of a field (fuzzy and prefix queries enumerate it).</summary>
+        public TermDictionary Terms(int field) => _fields[field].Terms;
 
         /// <summary>BM25 tf factor of a document from the precomputed length norm.</summary>
         public decimal TfWeight(int field, int docId, int tf) => Bm25.TfFactor(Fields[field].K1, tf, _fields[field].Norm[docId]);
 
-        /// <summary>BM25 idf of a document frequency over this index.</summary>
-        public decimal Idf(int df) => Bm25.Idf(df, DocCount);
+        private sealed class FieldIndex
+        {
+            public required decimal AverageLength;
+            public required int[] Lengths;
+            public required decimal[] Norm;
+            public required Dictionary<string, Posting[]> Postings;
+            public required TermDictionary Terms;
+        }
     }
 }
