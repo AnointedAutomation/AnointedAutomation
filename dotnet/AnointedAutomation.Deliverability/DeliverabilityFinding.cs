@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace AnointedAutomation.Deliverability
 {
@@ -75,17 +76,17 @@ namespace AnointedAutomation.Deliverability
         /// <summary>Stable dotted code, for example <c>spf.record.missing</c>.</summary>
         public string Code { get; }
 
-        /// <summary>How much the finding matters.</summary>
-        public DeliverabilitySeverity Severity { get; }
-
-        /// <summary>Human readable explanation.</summary>
-        public string Message { get; }
+        /// <summary>Absolute https RFC or guideline URL that explains the rule.</summary>
+        public string DocUrl { get; }
 
         /// <summary>The raw record, header or value the finding is about.</summary>
         public string Evidence { get; }
 
-        /// <summary>Absolute https RFC or guideline URL that explains the rule.</summary>
-        public string DocUrl { get; }
+        /// <summary>Human readable explanation.</summary>
+        public string Message { get; }
+
+        /// <summary>How much the finding matters.</summary>
+        public DeliverabilitySeverity Severity { get; }
 
         /// <summary>Renders the finding as <c>[Severity] code: message (evidence) docUrl</c>.</summary>
         /// <returns>The readable line.</returns>
@@ -114,6 +115,9 @@ namespace AnointedAutomation.Deliverability
         {
         }
 
+        /// <summary>Number of error findings.</summary>
+        public int ErrorCount { get { return Count(DeliverabilitySeverity.Error); } }
+
         /// <summary>Every finding, sorted by severity descending, then code and evidence ordinal.</summary>
         public IReadOnlyList<DeliverabilityFinding> Findings
         {
@@ -125,17 +129,14 @@ namespace AnointedAutomation.Deliverability
             }
         }
 
+        /// <summary>Number of info findings.</summary>
+        public int InfoCount { get { return Count(DeliverabilitySeverity.Info); } }
+
         /// <summary>True when no finding has <see cref="DeliverabilitySeverity.Error"/>.</summary>
         public bool Passed { get { return ErrorCount == 0; } }
 
-        /// <summary>Number of error findings.</summary>
-        public int ErrorCount { get { return Count(DeliverabilitySeverity.Error); } }
-
         /// <summary>Number of warning findings.</summary>
         public int WarningCount { get { return Count(DeliverabilitySeverity.Warning); } }
-
-        /// <summary>Number of info findings.</summary>
-        public int InfoCount { get { return Count(DeliverabilitySeverity.Info); } }
 
         /// <summary>Adds one finding to the report.</summary>
         /// <param name="finding">The finding to add.</param>
@@ -238,30 +239,40 @@ namespace AnointedAutomation.Deliverability
             return "info";
         }
 
-        private sealed class ReportJson
-        {
-            public bool Passed { get; set; }
-
-            public int ErrorCount { get; set; }
-
-            public int WarningCount { get; set; }
-
-            public int InfoCount { get; set; }
-
-            public List<FindingJson> Findings { get; set; } = new List<FindingJson>();
-        }
-
         private sealed class FindingJson
         {
+            [JsonPropertyOrder(0)]
             public string Code { get; set; } = string.Empty;
 
-            public string Severity { get; set; } = string.Empty;
+            [JsonPropertyOrder(4)]
+            public string DocUrl { get; set; } = string.Empty;
 
-            public string Message { get; set; } = string.Empty;
-
+            [JsonPropertyOrder(3)]
             public string Evidence { get; set; } = string.Empty;
 
-            public string DocUrl { get; set; } = string.Empty;
+            [JsonPropertyOrder(2)]
+            public string Message { get; set; } = string.Empty;
+
+            [JsonPropertyOrder(1)]
+            public string Severity { get; set; } = string.Empty;
+        }
+
+        private sealed class ReportJson
+        {
+            [JsonPropertyOrder(1)]
+            public int ErrorCount { get; set; }
+
+            [JsonPropertyOrder(4)]
+            public List<FindingJson> Findings { get; set; } = new List<FindingJson>();
+
+            [JsonPropertyOrder(3)]
+            public int InfoCount { get; set; }
+
+            [JsonPropertyOrder(0)]
+            public bool Passed { get; set; }
+
+            [JsonPropertyOrder(2)]
+            public int WarningCount { get; set; }
         }
     }
 }

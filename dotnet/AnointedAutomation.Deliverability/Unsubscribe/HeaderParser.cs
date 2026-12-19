@@ -32,11 +32,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
 
             for (int i = 0; i < lines.Length; i++)
             {
-                string line = lines[i];
-                if (line.EndsWith("\r", StringComparison.Ordinal))
-                {
-                    line = line.Substring(0, line.Length - 1);
-                }
+                string line = TrimCarriageReturn(lines[i]);
                 if (line.Length == 0)
                 {
                     break;
@@ -48,34 +44,63 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                     {
                         throw new ArgumentException("A header block cannot start with a continuation line.", nameof(raw));
                     }
-                    value.Append(' ').Append(line.Trim());
+                    AppendContinuation(value, line);
                     continue;
                 }
 
-                if (name != null)
+                FlushHeader(headers, name, value);
+                string? headerName = ReadHeaderName(line, out int colon, out string? error);
+                if (headerName == null)
                 {
-                    headers.Add(new KeyValuePair<string, string>(name, value.ToString().Trim()));
-                    value.Clear();
+                    throw new ArgumentException(error!, nameof(raw));
                 }
-
-                int colon = line.IndexOf(':');
-                if (colon <= 0)
-                {
-                    throw new ArgumentException("The header block has a line that is not a header: " + line, nameof(raw));
-                }
-                name = line.Substring(0, colon).Trim();
-                if (name.Length == 0)
-                {
-                    throw new ArgumentException("The header block has a header with no name.", nameof(raw));
-                }
+                name = headerName;
                 value.Append(line.Substring(colon + 1).Trim());
             }
 
+            FlushHeader(headers, name, value);
+            return headers;
+        }
+
+        private static void AppendContinuation(StringBuilder value, string line)
+        {
+            value.Append(' ').Append(line.Trim());
+        }
+
+        private static void FlushHeader(List<KeyValuePair<string, string>> headers, string? name, StringBuilder value)
+        {
             if (name != null)
             {
                 headers.Add(new KeyValuePair<string, string>(name, value.ToString().Trim()));
+                value.Clear();
             }
-            return headers;
+        }
+
+        private static string? ReadHeaderName(string line, out int colon, out string? error)
+        {
+            colon = line.IndexOf(':');
+            if (colon <= 0)
+            {
+                error = "The header block has a line that is not a header: " + line;
+                return null;
+            }
+            string name = line.Substring(0, colon).Trim();
+            if (name.Length == 0)
+            {
+                error = "The header block has a header with no name.";
+                return null;
+            }
+            error = null;
+            return name;
+        }
+
+        private static string TrimCarriageReturn(string line)
+        {
+            if (line.EndsWith("\r", StringComparison.Ordinal))
+            {
+                return line.Substring(0, line.Length - 1);
+            }
+            return line;
         }
     }
 }

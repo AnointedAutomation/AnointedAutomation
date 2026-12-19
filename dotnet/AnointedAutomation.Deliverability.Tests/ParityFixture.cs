@@ -63,40 +63,24 @@ namespace AnointedAutomation.Deliverability.Tests
             foreach (JsonProperty property in profile.EnumerateObject())
             {
                 keys++;
-                if (string.Equals(property.Name, "bulk", StringComparison.Ordinal))
+                switch (property.Name)
                 {
-                    bulk = Bool(property);
-                    continue;
+                    case "bulk":
+                        bulk = Bool(property);
+                        break;
+                    case "marketing":
+                        marketing = Bool(property);
+                        break;
+                    case "spamRatePercent":
+                        spamRate = NullableDecimal(property);
+                        break;
+                    case "senderIps":
+                        hasSenderIps = true;
+                        senderIps.AddRange(ParseSenderIps(property.Value));
+                        break;
+                    default:
+                        throw new InvalidDataException("The fixture profile has an unknown key: " + property.Name + ".");
                 }
-                if (string.Equals(property.Name, "marketing", StringComparison.Ordinal))
-                {
-                    marketing = Bool(property);
-                    continue;
-                }
-                if (string.Equals(property.Name, "spamRatePercent", StringComparison.Ordinal))
-                {
-                    if (property.Value.ValueKind == JsonValueKind.Null)
-                    {
-                        continue;
-                    }
-                    spamRate = Decimal(property);
-                    continue;
-                }
-                if (string.Equals(property.Name, "senderIps", StringComparison.Ordinal))
-                {
-                    hasSenderIps = true;
-                    foreach (JsonElement item in property.Value.EnumerateArray())
-                    {
-                        string? address = item.GetString();
-                        if (address == null)
-                        {
-                            throw new InvalidDataException("A profile senderIps entry must be a string.");
-                        }
-                        senderIps.Add(address);
-                    }
-                    continue;
-                }
-                throw new InvalidDataException("The fixture profile has an unknown key: " + property.Name + ".");
             }
 
             if (keys != 4 || !hasSenderIps)
@@ -140,6 +124,30 @@ namespace AnointedAutomation.Deliverability.Tests
             }
             return value;
         }
+
+        private static decimal? NullableDecimal(JsonProperty property)
+        {
+            if (property.Value.ValueKind == JsonValueKind.Null)
+            {
+                return null;
+            }
+            return Decimal(property);
+        }
+
+        private static List<string> ParseSenderIps(JsonElement value)
+        {
+            List<string> senderIps = new List<string>();
+            foreach (JsonElement item in value.EnumerateArray())
+            {
+                string? address = item.GetString();
+                if (address == null)
+                {
+                    throw new InvalidDataException("A profile senderIps entry must be a string.");
+                }
+                senderIps.Add(address);
+            }
+            return senderIps;
+        }
     }
 
     /// <summary>
@@ -149,64 +157,38 @@ namespace AnointedAutomation.Deliverability.Tests
     /// </summary>
     internal sealed class ParityFixture
     {
-        private ParityFixture(
-            string path,
-            string check,
-            string domain,
-            string organizationalDomain,
-            IReadOnlyList<string> selectors,
-            JsonElement records,
-            string headers,
-            MessageKind kind,
-            JsonElement registration,
-            ParityProfile? profile,
-            JsonElement expected)
-        {
-            Path = path;
-            Check = check;
-            Domain = domain;
-            OrganizationalDomain = organizationalDomain;
-            Selectors = selectors;
-            Records = records;
-            Headers = headers;
-            Kind = kind;
-            Registration = registration;
-            Profile = profile;
-            Expected = expected;
-        }
-
         /// <summary>Which check the fixture runs: <c>spf</c>, <c>dkim</c>, <c>dmarc</c>, <c>headers</c> or <c>sms</c>.</summary>
-        internal string Check { get; }
+        internal string Check { get; init; } = string.Empty;
 
         /// <summary>The domain, for a DNS fixture.</summary>
-        internal string Domain { get; }
+        internal string Domain { get; init; } = string.Empty;
 
         /// <summary>The exact report JSON the fixture expects, as written in the file.</summary>
-        internal JsonElement Expected { get; }
+        internal JsonElement Expected { get; init; }
 
         /// <summary>The raw header block, for a header fixture.</summary>
-        internal string Headers { get; }
+        internal string Headers { get; init; } = string.Empty;
 
         /// <summary>Marketing or transactional, for a header fixture.</summary>
-        internal MessageKind Kind { get; }
+        internal MessageKind Kind { get; init; }
 
         /// <summary>The organizational domain, for a DMARC fixture.</summary>
-        internal string OrganizationalDomain { get; }
+        internal string OrganizationalDomain { get; init; } = string.Empty;
 
         /// <summary>The fixture path, for a failure message.</summary>
-        internal string Path { get; }
+        internal string Path { get; init; } = string.Empty;
 
         /// <summary>The declared sending profile, for a DNS fixture.</summary>
-        internal ParityProfile? Profile { get; }
+        internal ParityProfile? Profile { get; init; }
 
         /// <summary>The DNS answers, for a DNS fixture.</summary>
-        internal JsonElement Records { get; }
+        internal JsonElement Records { get; init; }
 
         /// <summary>The registration, for an SMS fixture.</summary>
-        internal JsonElement Registration { get; }
+        internal JsonElement Registration { get; init; }
 
         /// <summary>The selectors, for a DKIM fixture.</summary>
-        internal IReadOnlyList<string> Selectors { get; }
+        internal IReadOnlyList<string> Selectors { get; init; } = Array.Empty<string>();
 
         /// <summary>True when the fixture needs a DNS resolver.</summary>
         internal bool UsesDns
@@ -264,7 +246,14 @@ namespace AnointedAutomation.Deliverability.Tests
                     JsonElement expected = Required(root, "expected", path).Clone();
                     string headers = Text(Required(root, "headers", path), "headers", path);
                     MessageKind kind = KindOf(Text(Required(root, "kind", path), "kind", path), path);
-                    return new ParityFixture(path, check, string.Empty, string.Empty, new string[0], default(JsonElement), headers, kind, default(JsonElement), null, expected);
+                    return new ParityFixture
+                    {
+                        Path = path,
+                        Check = check,
+                        Headers = headers,
+                        Kind = kind,
+                        Expected = expected
+                    };
                 }
 
                 if (string.Equals(check, "sms", StringComparison.Ordinal))
@@ -276,7 +265,14 @@ namespace AnointedAutomation.Deliverability.Tests
                     {
                         throw new InvalidDataException("The fixture " + path + " registration must be an object.");
                     }
-                    return new ParityFixture(path, check, string.Empty, string.Empty, new string[0], default(JsonElement), string.Empty, MessageKind.None, registration, null, expected);
+                    return new ParityFixture
+                    {
+                        Path = path,
+                        Check = check,
+                        Kind = MessageKind.None,
+                        Registration = registration,
+                        Expected = expected
+                    };
                 }
 
                 if (string.Equals(check, "spf", StringComparison.Ordinal))
@@ -390,7 +386,17 @@ namespace AnointedAutomation.Deliverability.Tests
                 }
             }
             IReadOnlyList<string> selectorList = selectors.AsReadOnly();
-            return new ParityFixture(path, check, domain, organization, selectorList, records, string.Empty, MessageKind.None, default(JsonElement), profile, expected);
+            return new ParityFixture
+            {
+                Path = path,
+                Check = check,
+                Domain = domain,
+                OrganizationalDomain = organization,
+                Selectors = selectorList,
+                Records = records,
+                Profile = profile,
+                Expected = expected
+            };
         }
 
         private static MessageKind KindOf(string kind, string path)

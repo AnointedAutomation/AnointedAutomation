@@ -18,6 +18,10 @@ namespace AnointedAutomation.Deliverability.Tests
     {
         /// <summary>The collection name.</summary>
         public const string Name = "Deliverability parity fixtures";
+
+        private ParityCollectionDefinition()
+        {
+        }
     }
 
     /// <summary>

@@ -13,29 +13,17 @@ namespace AnointedAutomation.Deliverability.TenDlc
     /// </summary>
     public sealed class CampaignRegistration
     {
+
+        /// <summary>True when the messages carry age-gated content.</summary>
+        public required bool AgeGatedContent { get; init; }
         /// <summary>The brand's legal name, as registered with the registry.</summary>
         public required string BrandLegalName { get; init; }
-
-        /// <summary>The brand's EIN, or null when the brand has none.</summary>
-        public string? Ein { get; init; }
-
-        /// <summary>The declared campaign use case.</summary>
-        public required CampaignUseCase UseCase { get; init; }
 
         /// <summary>The campaign description shown to reviewers.</summary>
         public required string Description { get; init; }
 
-        /// <summary>The sample messages, in draft order. A registry asks for 2 to 5.</summary>
-        public required IReadOnlyList<string> SampleMessages { get; init; }
-
-        /// <summary>How the recipients agreed to the messages.</summary>
-        public required OptInMethod OptInMethod { get; init; }
-
-        /// <summary>The sample opt-in text, URL or other written proof, or null when none is supplied.</summary>
-        public string? OptInEvidence { get; init; }
-
-        /// <summary>The keywords a recipient can send to stop the messages.</summary>
-        public required IReadOnlyList<string> OptOutKeywords { get; init; }
+        /// <summary>The brand's EIN, or null when the brand has none.</summary>
+        public string? Ein { get; init; }
 
         /// <summary>The keywords a recipient can send to ask for help.</summary>
         public required IReadOnlyList<string> HelpKeywords { get; init; }
@@ -46,28 +34,40 @@ namespace AnointedAutomation.Deliverability.TenDlc
         /// <summary>The message frequency statement, or null when the registration states none.</summary>
         public string? MessageFrequency { get; init; }
 
-        /// <summary>The privacy policy URL, or null when none is supplied.</summary>
-        public string? PrivacyPolicyUrl { get; init; }
-
-        /// <summary>The privacy policy text, or null when the caller did not supply it for the SMS statement check.</summary>
-        public string? PrivacyPolicyText { get; init; }
-
-        /// <summary>The terms of service URL, or null when none is supplied.</summary>
-        public string? TermsUrl { get; init; }
-
         /// <summary>True when the messages contain links.</summary>
         public required bool MessagesContainLinks { get; init; }
 
         /// <summary>True when the messages contain embedded phone numbers.</summary>
         public required bool MessagesContainPhoneNumbers { get; init; }
 
-        /// <summary>True when the messages carry age-gated content.</summary>
-        public required bool AgeGatedContent { get; init; }
+        /// <summary>The sample opt-in text, URL or other written proof, or null when none is supplied.</summary>
+        public string? OptInEvidence { get; init; }
+
+        /// <summary>How the recipients agreed to the messages.</summary>
+        public required OptInMethod OptInMethod { get; init; }
+
+        /// <summary>The keywords a recipient can send to stop the messages.</summary>
+        public required IReadOnlyList<string> OptOutKeywords { get; init; }
+
+        /// <summary>The privacy policy text, or null when the caller did not supply it for the SMS statement check.</summary>
+        public string? PrivacyPolicyText { get; init; }
+
+        /// <summary>The privacy policy URL, or null when none is supplied.</summary>
+        public string? PrivacyPolicyUrl { get; init; }
 
         /// <summary>
         /// True when the campaign carries content a carrier prohibits in A2P messages: sex, hate, alcohol, firearms or
         /// tobacco.
         /// </summary>
         public required bool ProhibitedContent { get; init; }
+
+        /// <summary>The sample messages, in draft order. A registry asks for 2 to 5.</summary>
+        public required IReadOnlyList<string> SampleMessages { get; init; }
+
+        /// <summary>The terms of service URL, or null when none is supplied.</summary>
+        public string? TermsUrl { get; init; }
+
+        /// <summary>The declared campaign use case.</summary>
+        public required CampaignUseCase UseCase { get; init; }
     }
 }

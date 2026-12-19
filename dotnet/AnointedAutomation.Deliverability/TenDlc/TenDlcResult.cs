@@ -38,10 +38,10 @@ namespace AnointedAutomation.Deliverability.TenDlc
             ReadyToSubmit = ready;
         }
 
-        /// <summary>True when no finding is an error, so the draft can be submitted as it stands.</summary>
-        public bool ReadyToSubmit { get; }
-
         /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
         public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
+
+        /// <summary>True when no finding is an error, so the draft can be submitted as it stands.</summary>
+        public bool ReadyToSubmit { get; }
     }
 }

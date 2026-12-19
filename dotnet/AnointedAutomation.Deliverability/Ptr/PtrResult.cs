@@ -28,14 +28,14 @@ namespace AnointedAutomation.Deliverability.Ptr
             ForwardConfirmed = forwardConfirmed;
         }
 
+        /// <summary>True when an A or AAAA record of one PTR name is the address itself (forward-confirmed reverse DNS).</summary>
+        public bool ForwardConfirmed { get; }
+
         /// <summary>The sending address, as text.</summary>
         public string Ip { get; }
 
         /// <summary>The first PTR name of the address, or null when it has none.</summary>
         public string? PtrName { get; }
-
-        /// <summary>True when an A or AAAA record of one PTR name is the address itself (forward-confirmed reverse DNS).</summary>
-        public bool ForwardConfirmed { get; }
     }
 
     /// <summary>
@@ -44,8 +44,8 @@ namespace AnointedAutomation.Deliverability.Ptr
     /// </summary>
     public sealed class PtrResult
     {
-        private readonly IReadOnlyList<PtrIpResult> _ips;
         private readonly IReadOnlyList<DeliverabilityFinding> _findings;
+        private readonly IReadOnlyList<PtrIpResult> _ips;
 
         /// <summary>Creates a result. The check is the only caller, so the constructor stays internal.</summary>
         /// <param name="ips">One result per address, in the order checked.</param>
@@ -66,10 +66,10 @@ namespace AnointedAutomation.Deliverability.Ptr
             _findings = new List<DeliverabilityFinding>(findings).AsReadOnly();
         }
 
-        /// <summary>One result per sending address, in the order checked.</summary>
-        public IReadOnlyList<PtrIpResult> Ips { get { return _ips; } }
-
         /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
         public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
+
+        /// <summary>One result per sending address, in the order checked.</summary>
+        public IReadOnlyList<PtrIpResult> Ips { get { return _ips; } }
     }
 }

@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -102,11 +103,46 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
+        /// Captures the first non-logging stack frame as caller information for overloads that cannot take compiler
+        /// caller attributes after a params array.
+        /// </summary>
+        /// <returns>The calling member, source file and line.</returns>
+        internal static (string Member, string File, int Line) CaptureCaller()
+        {
+            StackTrace trace = new StackTrace(true);
+            for (int index = 0; index < trace.FrameCount; index++)
+            {
+                StackFrame? frame = trace.GetFrame(index);
+                System.Reflection.MethodBase? method = frame == null ? null : frame.GetMethod();
+                if (frame == null || method == null)
+                {
+                    continue;
+                }
+
+                Type? declaringType = method.DeclaringType;
+                if (declaringType != null
+                    && (string.Equals(declaringType.Name, "LogMessage", StringComparison.Ordinal)
+                        || string.Equals(declaringType.Name, "LogSource", StringComparison.Ordinal)))
+                {
+                    continue;
+                }
+
+                string? fileName = frame.GetFileName();
+                if (fileName != null)
+                {
+                    return (method.Name, fileName, frame.GetFileLineNumber());
+                }
+            }
+
+            return (string.Empty, string.Empty, 0);
+        }
+
+        /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
-        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
+        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, (string Member, string File, int Line) caller)
         {
-            return new LogMessage(0, messageType, message, exception, category, callProperties, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, messageType, message, exception, category, callProperties, caller);
         }
 
         /// <summary>
@@ -140,13 +176,14 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Packs the inline call-site properties of a factory, skipping unused (null-key) slots.
         /// </summary>
-        internal static (string Key, object? Value)[] Pack((string Key, object? Value) p1, (string Key, object? Value) p2, (string Key, object? Value) p3, (string Key, object? Value) p4)
+        internal static (string Key, object? Value)[] Pack((string Key, object? Value) p1, params (string Key, object? Value)[] rest)
         {
-            List<(string Key, object? Value)> list = new List<(string Key, object? Value)>(4);
+            List<(string Key, object? Value)> list = new List<(string Key, object? Value)>(rest.Length + 1);
             if (!string.IsNullOrEmpty(p1.Key)) list.Add(p1);
-            if (!string.IsNullOrEmpty(p2.Key)) list.Add(p2);
-            if (!string.IsNullOrEmpty(p3.Key)) list.Add(p3);
-            if (!string.IsNullOrEmpty(p4.Key)) list.Add(p4);
+            for (int i = 0; i < rest.Length; i++)
+            {
+                if (!string.IsNullOrEmpty(rest[i].Key)) list.Add(rest[i]);
+            }
             return list.ToArray();
         }
 
@@ -160,7 +197,7 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 string? typeName = value.GetType().FullName;
                 // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while
