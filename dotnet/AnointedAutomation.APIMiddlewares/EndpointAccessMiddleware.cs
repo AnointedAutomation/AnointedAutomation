@@ -17,10 +17,9 @@ namespace AnointedAutomation.APIMiddleware
     /// <summary>
     /// Middleware for tracking endpoint access and managing memory cleanup based on endpoint idle time.
     /// </summary>
-    public class EndpointAccessMiddleware
+    public class EndpointAccessMiddleware : IDisposable
     {
         private static readonly ConcurrentDictionary<string, DateTime> _lastAccessed = new ConcurrentDictionary<string, DateTime>();
-        private readonly bool _cleanMem;
         private readonly TimeSpan? _timeout;
         private readonly GarbageCollection _garbageCollection;
         private readonly RequestDelegate _next;
@@ -37,14 +36,22 @@ namespace AnointedAutomation.APIMiddleware
             ArgumentNullException.ThrowIfNull(next);
             _next = next;
             _timeout = timeout;
-            _cleanMem = cleanMem;
             _garbageCollection = new GarbageCollection();
 
             // Set up a timer to check for garbage collection only if memory cleaning is enabled
-            if (_cleanMem)
+            if (cleanMem)
             {
                 _timer = new Timer(CheckForGarbageCollection, null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
             }
+        }
+
+        /// <summary>
+        /// Stops the background garbage collection timer when the middleware is disposed.
+        /// </summary>
+        public void Dispose()
+        {
+            Dispose(true);
+            GC.SuppressFinalize(this);
         }
 
         /// <summary>
@@ -75,6 +82,18 @@ namespace AnointedAutomation.APIMiddleware
             _lastAccessed[path] = DateTime.UtcNow;
 
             await _next(context);
+        }
+
+        /// <summary>
+        /// Releases the timer when <paramref name="disposing"/> is true.
+        /// </summary>
+        /// <param name="disposing">True when called from <see cref="Dispose()"/>.</param>
+        protected virtual void Dispose(bool disposing)
+        {
+            if (disposing && _timer != null)
+            {
+                _timer.Dispose();
+            }
         }
 
         /// <summary>
@@ -116,10 +135,23 @@ namespace AnointedAutomation.APIMiddleware
                     _garbageCollection.PerformGarbageCollection(null);
                 }
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
-                LogMessage.Error($"EndpointAccessMiddleware.CheckForGarbageCollection: idle GC check failed (timeout {_timeout}, {_lastAccessed.Count} tracked endpoint(s))", ex);
+                LogGarbageCollectionFailure(ex);
             }
+            catch (ArgumentException ex)
+            {
+                LogGarbageCollectionFailure(ex);
+            }
+            catch (NotSupportedException ex)
+            {
+                LogGarbageCollectionFailure(ex);
+            }
+        }
+
+        private void LogGarbageCollectionFailure(Exception ex)
+        {
+            LogMessage.Error($"EndpointAccessMiddleware.CheckForGarbageCollection: idle GC check failed (timeout {_timeout}, {_lastAccessed.Count} tracked endpoint(s))", ex);
         }
     }
 }
