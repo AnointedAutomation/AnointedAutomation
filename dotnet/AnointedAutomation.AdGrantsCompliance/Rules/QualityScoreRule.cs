@@ -57,11 +57,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                     for (int k = 0; k < adGroup.Keywords.Count; k++)
                     {
                         KeywordData keyword = adGroup.Keywords[k];
-                        if (!keyword.isEnabled || keyword.IsNegativeMatchType)
-                        {
-                            continue;
-                        }
-                        if (keyword.qualityScore < 1 || keyword.qualityScore > _threshold)
+                        if (!IsReportable(keyword, _threshold))
                         {
                             continue;
                         }
@@ -78,6 +74,20 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             }
 
             return findings.AsReadOnly();
+        }
+
+        private static bool IsReportable(KeywordData keyword, int threshold)
+        {
+            if (!keyword.isEnabled || keyword.IsNegativeMatchType)
+            {
+                return false;
+            }
+            if (keyword.qualityScore < 1 || keyword.qualityScore > threshold)
+            {
+                return false;
+            }
+
+            return true;
         }
     }
 }
