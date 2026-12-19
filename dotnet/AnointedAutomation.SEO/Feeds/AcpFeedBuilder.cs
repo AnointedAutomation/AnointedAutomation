@@ -132,9 +132,7 @@ namespace AnointedAutomation.SEO.Feeds
                 throw new ArgumentNullException(nameof(product));
             }
 
-            bool hasVariants = !Blank(product.ItemGroupId)
-                && product.VariantAttributes != null
-                && product.VariantAttributes.Count > 0;
+            bool hasVariants = HasVariants(product);
             Dictionary<string, object?> row = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["item_id"] = product.Id,
@@ -142,21 +140,21 @@ namespace AnointedAutomation.SEO.Feeds
                 ["description"] = product.Description,
                 ["url"] = product.Link,
                 ["image_url"] = product.ImageLink,
-                ["brand"] = Blank(product.Brand) ? null : product.Brand,
-                ["seller_name"] = Blank(product.SellerName) ? null : product.SellerName,
+                ["brand"] = OptionalText(product.Brand),
+                ["seller_name"] = OptionalText(product.SellerName),
                 ["availability"] = AvailabilityText(product.availability),
                 ["price"] = PriceText(product.priceAmount, product.Currency),
-                ["target_countries"] = product.TargetCountries == null || product.TargetCountries.Count == 0 ? null : product.TargetCountries,
-                ["store_country"] = Blank(product.StoreCountry) ? null : product.StoreCountry,
+                ["target_countries"] = OptionalCountries(product.TargetCountries),
+                ["store_country"] = OptionalText(product.StoreCountry),
                 ["condition"] = ConditionText(product.condition),
                 ["sale_price"] = PriceText(product.salePriceAmount, product.Currency),
-                ["group_id"] = Blank(product.ItemGroupId) ? null : product.ItemGroupId,
+                ["group_id"] = OptionalText(product.ItemGroupId),
                 ["listing_has_variations"] = hasVariants ? true : null,
                 ["variant_dict"] = hasVariants ? product.VariantAttributes : null,
-                ["offer_id"] = Blank(product.OfferId) ? null : product.OfferId,
-                ["gtin"] = Blank(product.Gtin) ? null : product.Gtin,
-                ["mpn"] = Blank(product.Mpn) ? null : product.Mpn,
-                ["seller_url"] = Blank(product.SellerUrl) ? null : product.SellerUrl,
+                ["offer_id"] = OptionalText(product.OfferId),
+                ["gtin"] = OptionalText(product.Gtin),
+                ["mpn"] = OptionalText(product.Mpn),
+                ["seller_url"] = OptionalText(product.SellerUrl),
                 ["is_eligible_search"] = product.IsEligibleSearch
             };
             return row;
@@ -219,6 +217,23 @@ namespace AnointedAutomation.SEO.Feeds
             }
         }
 
+        private static bool HasVariants(FeedProduct product)
+        {
+            return !Blank(product.ItemGroupId)
+                && product.VariantAttributes != null
+                && product.VariantAttributes.Count > 0;
+        }
+
+        private static IReadOnlyList<string>? OptionalCountries(IReadOnlyList<string>? countries)
+        {
+            return countries == null || countries.Count == 0 ? null : countries;
+        }
+
+        private static string? OptionalText(string? value)
+        {
+            return Blank(value) ? null : value;
+        }
+
         private static string? PriceText(decimal? amount, string? currency)
         {
             if (!amount.HasValue)
@@ -239,9 +254,9 @@ namespace AnointedAutomation.SEO.Feeds
             string? scalar = value as string;
             IEnumerable<string>? list = value as IEnumerable<string>;
             IReadOnlyDictionary<string, string>? attributes = value as IReadOnlyDictionary<string, string>;
-            if (value.GetType() == typeof(bool))
+            if (value is bool boolean)
             {
-                text = (bool)value ? "true" : "false";
+                text = boolean ? "true" : "false";
             }
             else if (scalar != null)
             {

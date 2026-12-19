@@ -170,25 +170,25 @@ namespace AnointedAutomation.SEO.AspNetCore.Tests
                 _stream = new StartOnWriteStream(this);
             }
 
-            public int StatusCode { get; set; } = 200;
-
-            public string? ReasonPhrase { get; set; }
-
-            public IHeaderDictionary Headers { get; set; } = new HeaderDictionary();
-
             public Stream Body { get { return _stream; } set { throw new NotSupportedException(); } }
+
+            public string ContentTypeAtStart { get; private set; } = string.Empty;
 
             public bool HasStarted { get; private set; }
 
-            public string VaryAtStart { get; private set; } = string.Empty;
+            public IHeaderDictionary Headers { get; set; } = new HeaderDictionary();
 
-            public string ContentTypeAtStart { get; private set; } = string.Empty;
+            public string? ReasonPhrase { get; set; }
+
+            public int StatusCode { get; set; } = 200;
+
+            public Stream Stream { get { return _stream; } }
+
+            public string VaryAtStart { get; private set; } = string.Empty;
 
             public MemoryStream Wire { get; } = new MemoryStream();
 
             public string WireText { get { return Encoding.UTF8.GetString(Wire.ToArray()); } }
-
-            public Stream Stream { get { return _stream; } }
 
             public PipeWriter Writer
             {
@@ -202,17 +202,27 @@ namespace AnointedAutomation.SEO.AspNetCore.Tests
                 }
             }
 
-            public void OnStarting(Func<object, Task> callback, object state)
+            public Task CompleteAsync()
             {
-                _starting.Add(new KeyValuePair<Func<object, Task>, object>(callback, state));
+                return StartAsync();
+            }
+
+            public void DisableBuffering()
+            {
             }
 
             public void OnCompleted(Func<object, Task> callback, object state)
             {
             }
 
-            public void DisableBuffering()
+            public void OnStarting(Func<object, Task> callback, object state)
             {
+                _starting.Add(new KeyValuePair<Func<object, Task>, object>(callback, state));
+            }
+
+            public Task SendFileAsync(string path, long offset, long? count, CancellationToken cancellationToken = default)
+            {
+                throw new NotSupportedException();
             }
 
             public async Task StartAsync(CancellationToken cancellationToken = default)
@@ -228,16 +238,6 @@ namespace AnointedAutomation.SEO.AspNetCore.Tests
                 HasStarted = true;
                 VaryAtStart = Headers.Vary.ToString();
                 ContentTypeAtStart = Headers.ContentType.ToString();
-            }
-
-            public Task SendFileAsync(string path, long offset, long? count, CancellationToken cancellationToken = default)
-            {
-                throw new NotSupportedException();
-            }
-
-            public Task CompleteAsync()
-            {
-                return StartAsync();
             }
         }
 

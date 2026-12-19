@@ -37,7 +37,8 @@ namespace AnointedAutomation.SEO.Audit
     {
         private static readonly Regex JsonLdPattern = new Regex(
             "<script[^>]*type\\s*=\\s*[\"']application/ld\\+json[\"'][^>]*>(?<json>.*?)</script>",
-            RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant,
+            TimeSpan.FromSeconds(1));
 
         /// <summary>Reports an agent file that answered with the site's HTML page instead of the file.</summary>
         /// <param name="report">The report to add the finding to.</param>

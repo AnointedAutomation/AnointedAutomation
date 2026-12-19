@@ -25,9 +25,9 @@ namespace AnointedAutomation.SEO.Robots
     /// </summary>
     public sealed class RobotsGroup
     {
-        private readonly List<string> _userAgents = new List<string>();
         private readonly List<string> _allows = new List<string>();
         private readonly List<string> _disallows = new List<string>();
+        private readonly List<string> _userAgents = new List<string>();
 
         /// <summary>Creates a group.</summary>
         /// <param name="userAgents">The user agent tokens. At least one, none null or empty.</param>
@@ -48,17 +48,17 @@ namespace AnointedAutomation.SEO.Robots
             }
         }
 
-        /// <summary>The user agent tokens this group applies to.</summary>
-        public IReadOnlyList<string> UserAgents { get { return _userAgents; } }
-
         /// <summary>The Allow paths, in order.</summary>
         public IReadOnlyList<string> Allows { get { return _allows; } }
+
+        /// <summary>The Crawl-delay in seconds, when the group sets one.</summary>
+        public double? crawlDelay { get; private set; }
 
         /// <summary>The Disallow paths, in order.</summary>
         public IReadOnlyList<string> Disallows { get { return _disallows; } }
 
-        /// <summary>The Crawl-delay in seconds, when the group sets one.</summary>
-        public double? crawlDelay { get; private set; }
+        /// <summary>The user agent tokens this group applies to.</summary>
+        public IReadOnlyList<string> UserAgents { get { return _userAgents; } }
 
         /// <summary>Adds an Allow rule.</summary>
         /// <param name="path">The path to allow, for example <c>/public</c>. Not null or empty.</param>
@@ -109,32 +109,32 @@ namespace AnointedAutomation.SEO.Robots
     /// </summary>
     public sealed class RobotsPolicy
     {
+        private readonly List<string> _comments = new List<string>();
         private readonly List<RobotsGroup> _groups = new List<RobotsGroup>();
         private readonly List<string> _sitemaps = new List<string>();
-        private readonly List<string> _comments = new List<string>();
 
         /// <summary>Creates an empty policy.</summary>
         public RobotsPolicy()
         {
         }
 
-        /// <summary>The user-agent groups, in order.</summary>
-        public IReadOnlyList<RobotsGroup> Groups { get { return _groups; } }
-
-        /// <summary>The Sitemap URLs, in order.</summary>
-        public IReadOnlyList<string> Sitemaps { get { return _sitemaps; } }
-
-        /// <summary>The comment lines, rendered as <c># ...</c> at the top of the file.</summary>
-        public IReadOnlyList<string> Comments { get { return _comments; } }
-
-        /// <summary>The Content Signal for search, or <see cref="ContentSignalValue.None"/> when unstated.</summary>
-        public ContentSignalValue search { get; private set; }
-
         /// <summary>The Content Signal for AI input, or <see cref="ContentSignalValue.None"/> when unstated.</summary>
         public ContentSignalValue aiInput { get; private set; }
 
         /// <summary>The Content Signal for AI training, or <see cref="ContentSignalValue.None"/> when unstated.</summary>
         public ContentSignalValue aiTrain { get; private set; }
+
+        /// <summary>The comment lines, rendered as <c># ...</c> at the top of the file.</summary>
+        public IReadOnlyList<string> Comments { get { return _comments; } }
+
+        /// <summary>The user-agent groups, in order.</summary>
+        public IReadOnlyList<RobotsGroup> Groups { get { return _groups; } }
+
+        /// <summary>The Content Signal for search, or <see cref="ContentSignalValue.None"/> when unstated.</summary>
+        public ContentSignalValue search { get; private set; }
+
+        /// <summary>The Sitemap URLs, in order.</summary>
+        public IReadOnlyList<string> Sitemaps { get { return _sitemaps; } }
 
         /// <summary>Adds a user-agent group.</summary>
         /// <param name="userAgents">The user agent tokens. At least one.</param>
@@ -159,83 +159,6 @@ namespace AnointedAutomation.SEO.Robots
             }
             _sitemaps.Add(url.Trim());
             return this;
-        }
-
-        /// <summary>Adds a comment line, rendered as <c># ...</c> at the top of the file.</summary>
-        /// <param name="text">The comment text, without the leading <c>#</c>. Not null or empty.</param>
-        /// <returns>This policy, so calls chain.</returns>
-        /// <exception cref="ArgumentException"><paramref name="text"/> is null or whitespace.</exception>
-        public RobotsPolicy WithComment(string text)
-        {
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                throw new ArgumentException("A comment needs text.", nameof(text));
-            }
-            _comments.Add(text.Trim());
-            return this;
-        }
-
-        /// <summary>Sets all three Content Signals.</summary>
-        /// <param name="search">Search signal.</param>
-        /// <param name="aiInput">AI input signal.</param>
-        /// <param name="aiTrain">AI training signal.</param>
-        /// <returns>This policy, so calls chain.</returns>
-        public RobotsPolicy WithContentSignals(ContentSignalValue search, ContentSignalValue aiInput, ContentSignalValue aiTrain)
-        {
-            this.search = search;
-            this.aiInput = aiInput;
-            this.aiTrain = aiTrain;
-            return this;
-        }
-
-        /// <summary>Sets the search Content Signal.</summary>
-        /// <param name="value">The signal value.</param>
-        /// <returns>This policy, so calls chain.</returns>
-        public RobotsPolicy WithSearchSignal(ContentSignalValue value)
-        {
-            search = value;
-            return this;
-        }
-
-        /// <summary>Sets the AI input Content Signal.</summary>
-        /// <param name="value">The signal value.</param>
-        /// <returns>This policy, so calls chain.</returns>
-        public RobotsPolicy WithAiInputSignal(ContentSignalValue value)
-        {
-            aiInput = value;
-            return this;
-        }
-
-        /// <summary>Sets the AI training Content Signal.</summary>
-        /// <param name="value">The signal value.</param>
-        /// <returns>This policy, so calls chain.</returns>
-        public RobotsPolicy WithAiTrainSignal(ContentSignalValue value)
-        {
-            aiTrain = value;
-            return this;
-        }
-
-        /// <summary>
-        /// Checks the policy: every group has an Allow or Disallow rule, a sitemap is absolute, and a policy with no
-        /// groups or no sitemap is reported.
-        /// </summary>
-        /// <returns>The findings.</returns>
-        public SeoReport Validate()
-        {
-            SeoReport report = new SeoReport();
-
-            if (_groups.Count == 0)
-            {
-                report.Add(new SeoFinding("robots.policy.empty", SeoSeverity.Warning, "The policy has no user-agent groups."));
-            }
-            ValidateSitemaps(report);
-            ValidateGroups(report);
-
-            if (search == ContentSignalValue.None && aiInput == ContentSignalValue.None && aiTrain == ContentSignalValue.None)
-            {
-                report.Add(new SeoFinding("robots.content-signal.missing", SeoSeverity.Info, "The policy states no Content Signals; agents fall back to their defaults."));
-            }
-            return report;
         }
 
         /// <summary>
@@ -286,6 +209,115 @@ namespace AnointedAutomation.SEO.Robots
             return builder.ToString();
         }
 
+        /// <summary>
+        /// Checks the policy: every group has an Allow or Disallow rule, a sitemap is absolute, and a policy with no
+        /// groups or no sitemap is reported.
+        /// </summary>
+        /// <returns>The findings.</returns>
+        public SeoReport Validate()
+        {
+            SeoReport report = new SeoReport();
+
+            if (_groups.Count == 0)
+            {
+                report.Add(new SeoFinding("robots.policy.empty", SeoSeverity.Warning, "The policy has no user-agent groups."));
+            }
+            ValidateSitemaps(report);
+            ValidateGroups(report);
+
+            if (search == ContentSignalValue.None && aiInput == ContentSignalValue.None && aiTrain == ContentSignalValue.None)
+            {
+                report.Add(new SeoFinding("robots.content-signal.missing", SeoSeverity.Info, "The policy states no Content Signals; agents fall back to their defaults."));
+            }
+            return report;
+        }
+
+        /// <summary>Sets the AI input Content Signal.</summary>
+        /// <param name="value">The signal value.</param>
+        /// <returns>This policy, so calls chain.</returns>
+        public RobotsPolicy WithAiInputSignal(ContentSignalValue value)
+        {
+            aiInput = value;
+            return this;
+        }
+
+        /// <summary>Sets the AI training Content Signal.</summary>
+        /// <param name="value">The signal value.</param>
+        /// <returns>This policy, so calls chain.</returns>
+        public RobotsPolicy WithAiTrainSignal(ContentSignalValue value)
+        {
+            aiTrain = value;
+            return this;
+        }
+
+        /// <summary>Adds a comment line, rendered as <c># ...</c> at the top of the file.</summary>
+        /// <param name="text">The comment text, without the leading <c>#</c>. Not null or empty.</param>
+        /// <returns>This policy, so calls chain.</returns>
+        /// <exception cref="ArgumentException"><paramref name="text"/> is null or whitespace.</exception>
+        public RobotsPolicy WithComment(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                throw new ArgumentException("A comment needs text.", nameof(text));
+            }
+            _comments.Add(text.Trim());
+            return this;
+        }
+
+        /// <summary>Sets all three Content Signals.</summary>
+        /// <param name="search">Search signal.</param>
+        /// <param name="aiInput">AI input signal.</param>
+        /// <param name="aiTrain">AI training signal.</param>
+        /// <returns>This policy, so calls chain.</returns>
+        public RobotsPolicy WithContentSignals(ContentSignalValue search, ContentSignalValue aiInput, ContentSignalValue aiTrain)
+        {
+            this.search = search;
+            this.aiInput = aiInput;
+            this.aiTrain = aiTrain;
+            return this;
+        }
+
+        /// <summary>Sets the search Content Signal.</summary>
+        /// <param name="value">The signal value.</param>
+        /// <returns>This policy, so calls chain.</returns>
+        public RobotsPolicy WithSearchSignal(ContentSignalValue value)
+        {
+            search = value;
+            return this;
+        }
+
+        private static void AppendGroup(StringBuilder builder, RobotsGroup group)
+        {
+            for (int i = 0; i < group.UserAgents.Count; i++)
+            {
+                builder.Append("User-agent: ").Append(group.UserAgents[i]).Append('\n');
+            }
+            for (int i = 0; i < group.Disallows.Count; i++)
+            {
+                builder.Append("Disallow: ").Append(group.Disallows[i]).Append('\n');
+            }
+            for (int i = 0; i < group.Allows.Count; i++)
+            {
+                builder.Append("Allow: ").Append(group.Allows[i]).Append('\n');
+            }
+            if (group.crawlDelay.HasValue)
+            {
+                builder.Append("Crawl-delay: ").Append(group.crawlDelay.Value.ToString("0.###", CultureInfo.InvariantCulture)).Append('\n');
+            }
+        }
+
+        private void AppendSitemaps(StringBuilder builder)
+        {
+            for (int i = 0; i < _sitemaps.Count; i++)
+            {
+                if (builder.Length > 0)
+                {
+                    builder.Append('\n');
+                }
+                builder.Append("Sitemap: ").Append(_sitemaps[i]).Append('\n');
+            }
+        }
+
         private string ContentSignalLine()
         {
             List<string> parts = new List<string>(3);
@@ -308,15 +340,15 @@ namespace AnointedAutomation.SEO.Robots
             return "Content-Signal: " + string.Join(", ", parts) + "\n";
         }
 
-        private static string SignalValue(ContentSignalValue value)
-        {
-            return value == ContentSignalValue.Yes ? "yes" : "no";
-        }
-
         private static bool IsAbsoluteUrl(string value)
         {
             return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
                 && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
+        }
+
+        private static string SignalValue(ContentSignalValue value)
+        {
+            return value == ContentSignalValue.Yes ? "yes" : "no";
         }
 
         private void ValidateGroups(SeoReport report)
@@ -353,38 +385,6 @@ namespace AnointedAutomation.SEO.Robots
                 {
                     report.Add(new SeoFinding("robots.sitemap.relative", SeoSeverity.Error, "Sitemap \"" + _sitemaps[i] + "\" is not an absolute http(s) URL.", _sitemaps[i]));
                 }
-            }
-        }
-
-        private static void AppendGroup(StringBuilder builder, RobotsGroup group)
-        {
-            for (int i = 0; i < group.UserAgents.Count; i++)
-            {
-                builder.Append("User-agent: ").Append(group.UserAgents[i]).Append('\n');
-            }
-            for (int i = 0; i < group.Disallows.Count; i++)
-            {
-                builder.Append("Disallow: ").Append(group.Disallows[i]).Append('\n');
-            }
-            for (int i = 0; i < group.Allows.Count; i++)
-            {
-                builder.Append("Allow: ").Append(group.Allows[i]).Append('\n');
-            }
-            if (group.crawlDelay.HasValue)
-            {
-                builder.Append("Crawl-delay: ").Append(group.crawlDelay.Value.ToString("0.###", CultureInfo.InvariantCulture)).Append('\n');
-            }
-        }
-
-        private void AppendSitemaps(StringBuilder builder)
-        {
-            for (int i = 0; i < _sitemaps.Count; i++)
-            {
-                if (builder.Length > 0)
-                {
-                    builder.Append('\n');
-                }
-                builder.Append("Sitemap: ").Append(_sitemaps[i]).Append('\n');
             }
         }
     }

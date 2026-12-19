@@ -17,7 +17,7 @@ namespace AnointedAutomation.SEO.IndexNow
     /// Yandex). The key file and the submission share one key. A non-2xx answer, an unreachable endpoint or a timeout
     /// becomes a typed <see cref="IndexNowResult"/>: <see cref="SubmitAsync"/> never throws for those.
     /// </summary>
-    public sealed class IndexNowClient
+    public sealed class IndexNowClient : IDisposable
     {
         private readonly bool _ownsClient;
         private readonly HttpClient _client;
@@ -110,6 +110,15 @@ namespace AnointedAutomation.SEO.IndexNow
             return builder.ToString();
         }
 
+        /// <summary>Disposes the HTTP client when this instance owns it.</summary>
+        public void Dispose()
+        {
+            if (_ownsClient)
+            {
+                _client.Dispose();
+            }
+        }
+
         /// <summary>True when a string is a usable IndexNow key: 8 to 128 letters, digits or dashes.</summary>
         /// <param name="key">The candidate key.</param>
         /// <returns>True when the key can be published and submitted.</returns>
@@ -125,12 +134,7 @@ namespace AnointedAutomation.SEO.IndexNow
             }
             for (int i = 0; i < key.Length; i++)
             {
-                char character = key[i];
-                bool allowed = (character >= 'a' && character <= 'z')
-                    || (character >= 'A' && character <= 'Z')
-                    || (character >= '0' && character <= '9')
-                    || character == '-';
-                if (!allowed)
+                if (!IsKeyCharacter(key[i]))
                 {
                     return false;
                 }
@@ -258,6 +262,13 @@ namespace AnointedAutomation.SEO.IndexNow
             return answers;
         }
 
+        private static bool IsKeyCharacter(char character)
+        {
+            bool letter = (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z');
+            bool digit = character >= '0' && character <= '9';
+            return letter || digit || character == '-';
+        }
+
         private static string JsonEscape(string value)
         {
             StringBuilder builder = new StringBuilder(value.Length + 8);
@@ -328,7 +339,7 @@ namespace AnointedAutomation.SEO.IndexNow
                         {
                             throw;
                         }
-                        catch (Exception exception)
+                        catch (Exception exception) when (exception.GetType() != typeof(OutOfMemoryException))
                         {
                             LogMessage.Warning("The IndexNow response body could not be read (HTTP " + code.ToString(CultureInfo.InvariantCulture) + ").", exception);
                             Exception? inner = exception.InnerException;
@@ -356,7 +367,7 @@ namespace AnointedAutomation.SEO.IndexNow
                 {
                     throw;
                 }
-                catch (Exception exception)
+                catch (Exception exception) when (exception.GetType() != typeof(OutOfMemoryException))
                 {
                     LogMessage.Warning("An IndexNow batch of " + urls.Count.ToString(CultureInfo.InvariantCulture) + " URL(s) could not be sent.", exception);
                     return new IndexNowBatchResult(IndexNowStatus.NetworkError, 0, urls.Count, exception.Message);
