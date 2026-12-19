@@ -10,17 +10,6 @@ namespace AnointedAutomation.DataQuality
     /// </summary>
     public sealed class QualityFinding
     {
-        /// <summary>Gets the 0-based position of the row in the input list.</summary>
-        public int Row { get; }
-
-        /// <summary>Gets the field this finding applies to.</summary>
-        public string Field { get; }
-
-        /// <summary>Gets the rule id of the check that produced this finding.</summary>
-        public string RuleId { get; }
-
-        /// <summary>Gets the stable failure code for this finding.</summary>
-        public string Code { get; }
 
         /// <summary>
         /// Creates a finding.
@@ -58,5 +47,16 @@ namespace AnointedAutomation.DataQuality
             RuleId = ruleId;
             Code = code;
         }
+
+        /// <summary>Gets the stable failure code for this finding.</summary>
+        public string Code { get; }
+
+        /// <summary>Gets the field this finding applies to.</summary>
+        public string Field { get; }
+        /// <summary>Gets the 0-based position of the row in the input list.</summary>
+        public int Row { get; }
+
+        /// <summary>Gets the rule id of the check that produced this finding.</summary>
+        public string RuleId { get; }
     }
 }
