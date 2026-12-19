@@ -29,7 +29,7 @@ namespace AnointedAutomation.SEO.Tests
             {
                 Task<FetchAnswer> first = fetcher.GetAsync("https://example.com/slow", null, source.Token);
                 await handler.Started;
-                source.Cancel();
+                await source.CancelAsync();
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
                 handler.Release();
 
@@ -55,7 +55,7 @@ namespace AnointedAutomation.SEO.Tests
             {
                 Task<FetchAnswer> cancelling = fetcher.GetOnceAsync("https://example.com/held", source.Token);
                 await handler.Started;
-                source.Cancel();
+                await source.CancelAsync();
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelling);
 
                 Task<FetchAnswer> waiting = fetcher.GetOnceAsync("https://example.com/held", CancellationToken.None);
@@ -82,7 +82,7 @@ namespace AnointedAutomation.SEO.Tests
                 Task<FetchAnswer> cancelling = fetcher.GetAsync("https://example.com/shared", null, source.Token);
                 Task<FetchAnswer> waiting = fetcher.GetAsync("https://example.com/shared", null, CancellationToken.None);
                 await handler.Started;
-                source.Cancel();
+                await source.CancelAsync();
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelling);
                 handler.Release();
 
@@ -374,18 +374,13 @@ namespace AnointedAutomation.SEO.Tests
         /// <summary>A handler that holds its answer until the test releases it, and ignores its token.</summary>
         private sealed class GatedHandler : HttpMessageHandler
         {
-            private readonly TaskCompletionSource<bool> _started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             private readonly TaskCompletionSource<bool> _release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            private readonly TaskCompletionSource<bool> _started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             private int _requests;
-
-            internal Task Started { get { return _started.Task; } }
 
             internal int Requests { get { return Volatile.Read(ref _requests); } }
 
-            internal void Release()
-            {
-                _release.TrySetResult(true);
-            }
+            internal Task Started { get { return _started.Task; } }
 
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
@@ -398,6 +393,11 @@ namespace AnointedAutomation.SEO.Tests
                     RequestMessage = request,
                 };
                 return response;
+            }
+
+            internal void Release()
+            {
+                _release.TrySetResult(true);
             }
         }
 

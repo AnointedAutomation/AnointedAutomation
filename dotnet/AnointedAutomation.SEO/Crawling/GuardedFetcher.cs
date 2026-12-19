@@ -141,13 +141,16 @@ namespace AnointedAutomation.SEO.Crawling
                     continue;
                 }
                 return FetchAnswer.Followed(
-                    answer.statusCode.Value,
-                    answer.Body,
-                    answer.ContentType,
-                    answer.Vary,
-                    answer.XRobotsTag,
-                    answer.truncated,
-                    answer.bytesRead,
+                    new FetchDetails
+                    {
+                        StatusCode = answer.statusCode.Value,
+                        Body = answer.Body,
+                        ContentType = answer.ContentType,
+                        Vary = answer.Vary,
+                        XRobotsTag = answer.XRobotsTag,
+                        Truncated = answer.truncated,
+                        BytesRead = answer.bytesRead,
+                    },
                     url,
                     current,
                     hop);
@@ -255,6 +258,26 @@ namespace AnointedAutomation.SEO.Crawling
             }
         }
 
+        private static string? GetJoinedHeader(HttpResponseMessage response, string name)
+        {
+            return response.Headers.TryGetValues(name, out IEnumerable<string>? values) ? string.Join(", ", values) : null;
+        }
+
+        private static string? GetRedirectLocation(HttpResponseMessage response, int statusCode, string url)
+        {
+            if (!IsRedirect(statusCode))
+            {
+                return null;
+            }
+            Uri? location = response.Headers.Location;
+            if (location == null)
+            {
+                return null;
+            }
+            Uri next = location.IsAbsoluteUri ? location : new Uri(new Uri(url), location);
+            return next.ToString();
+        }
+
         private static bool IsAbsoluteHttpUrl(string? url)
         {
             Uri? parsed;
@@ -302,7 +325,7 @@ namespace AnointedAutomation.SEO.Crawling
                         {
                             break;
                         }
-                        buffer.Write(chunk, 0, read);
+                        await buffer.WriteAsync(chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     }
                     bool truncated = false;
                     if (buffer.Length >= maxBytes)
@@ -313,6 +336,50 @@ namespace AnointedAutomation.SEO.Crawling
                     return new CappedBody(Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length), truncated, buffer.Length);
                 }
             }
+        }
+
+        /// <summary>Reads the status, redirect, body and headers of one response after re-checking any followed target.</summary>
+        private async Task<FetchAnswer> ReadResponseAsync(HttpResponseMessage response, string url, int maxBytes, CancellationToken cancellationToken)
+        {
+            string? followed = UnguardedTarget(response, url);
+            if (followed != null)
+            {
+                string? followedReason = await BlockedReasonAsync(followed, cancellationToken).ConfigureAwait(false);
+                if (followedReason != null)
+                {
+                    return FetchAnswer.Blocked(followed, followedReason);
+                }
+            }
+            int statusCode = (int)response.StatusCode;
+            string? location = GetRedirectLocation(response, statusCode, url);
+            string? body = null;
+            long bytesRead = 0;
+            bool truncated = false;
+            if (statusCode == 200)
+            {
+                CappedBody capped = await ReadCappedAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
+                body = capped.Text;
+                bytesRead = capped.bytesRead;
+                truncated = capped.truncated;
+            }
+            MediaTypeHeaderValue? mediaType = response.Content.Headers.ContentType;
+            string? contentType = mediaType == null ? null : mediaType.ToString();
+            string? vary = GetJoinedHeader(response, "Vary");
+            string? xRobotsTag = GetJoinedHeader(response, "X-Robots-Tag");
+            return FetchAnswer.Once(
+                new FetchDetails
+                {
+                    StatusCode = statusCode,
+                    Location = location,
+                    Body = body,
+                    ContentType = contentType,
+                    Vary = vary,
+                    XRobotsTag = xRobotsTag,
+                    Truncated = truncated,
+                    BytesRead = bytesRead,
+                },
+                url,
+                url);
         }
 
         /// <summary>
@@ -352,39 +419,7 @@ namespace AnointedAutomation.SEO.Crawling
                     }
                     using (HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
                     {
-                        string? followed = UnguardedTarget(response, url);
-                        if (followed != null)
-                        {
-                            string? followedReason = await BlockedReasonAsync(followed, cancellationToken).ConfigureAwait(false);
-                            if (followedReason != null)
-                            {
-                                return FetchAnswer.Blocked(followed, followedReason);
-                            }
-                        }
-                        int statusCode = (int)response.StatusCode;
-                        string? location = null;
-                        if (IsRedirect(statusCode) && response.Headers.Location != null)
-                        {
-                            Uri next = response.Headers.Location.IsAbsoluteUri
-                                ? response.Headers.Location
-                                : new Uri(new Uri(url), response.Headers.Location);
-                            location = next.ToString();
-                        }
-                        string? body = null;
-                        long bytesRead = 0;
-                        bool truncated = false;
-                        if (statusCode == 200)
-                        {
-                            CappedBody capped = await ReadCappedAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
-                            body = capped.Text;
-                            bytesRead = capped.bytesRead;
-                            truncated = capped.truncated;
-                        }
-                        MediaTypeHeaderValue? mediaType = response.Content.Headers.ContentType;
-                        string? contentType = mediaType == null ? null : mediaType.ToString();
-                        string? vary = response.Headers.TryGetValues("Vary", out IEnumerable<string>? varyValues) ? string.Join(", ", varyValues) : null;
-                        string? xRobotsTag = response.Headers.TryGetValues("X-Robots-Tag", out IEnumerable<string>? robotValues) ? string.Join(", ", robotValues) : null;
-                        return FetchAnswer.Once(statusCode, location, body, contentType, vary, xRobotsTag, truncated, bytesRead, url, url);
+                        return await ReadResponseAsync(response, url, maxBytes, cancellationToken).ConfigureAwait(false);
                     }
                 }
             }
@@ -483,11 +518,11 @@ namespace AnointedAutomation.SEO.Crawling
                 this.bytesRead = bytesRead;
             }
 
+            internal long bytesRead { get; }
+
             internal string Text { get; }
 
             internal bool truncated { get; }
-
-            internal long bytesRead { get; }
         }
     }
 }

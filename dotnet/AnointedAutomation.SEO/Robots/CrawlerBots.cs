@@ -31,8 +31,14 @@ namespace AnointedAutomation.SEO.Robots
     /// </summary>
     public sealed class CrawlerBot
     {
-        private readonly List<string> _userAgentFragments = new List<string>();
         private readonly List<string> _hostSuffixes = new List<string>();
+        private readonly List<string> _userAgentFragments = new List<string>();
+
+        internal CrawlerBot(CrawlerEntry entry)
+            : this(entry.Name, ToCategory(entry.Kind), entry.UserAgentToken)
+        {
+            _hostSuffixes.AddRange(entry.HostSuffixes);
+        }
 
         /// <summary>Creates a crawler entry.</summary>
         /// <param name="name">The robots.txt token, for example <c>GPTBot</c>. Not null or empty.</param>
@@ -70,17 +76,11 @@ namespace AnointedAutomation.SEO.Robots
             }
         }
 
-        internal CrawlerBot(CrawlerEntry entry)
-            : this(entry.Name, ToCategory(entry.Kind), entry.UserAgentToken)
-        {
-            _hostSuffixes.AddRange(entry.HostSuffixes);
-        }
-
-        /// <summary>The robots.txt token.</summary>
-        public string Name { get; }
-
         /// <summary>What the crawler does with a page.</summary>
         public CrawlerCategory Category { get; }
+
+        /// <summary>The reverse DNS host suffixes that prove a search engine's address; empty for the others.</summary>
+        public IReadOnlyList<string> HostSuffixes { get { return _hostSuffixes; } }
 
         /// <summary>True for every AI crawler or fetcher (training, search and citation, user triggered).</summary>
         public bool IsAi
@@ -88,11 +88,11 @@ namespace AnointedAutomation.SEO.Robots
             get { return Category == CrawlerCategory.AiTraining || Category == CrawlerCategory.AiSearch || Category == CrawlerCategory.AiUserFetcher; }
         }
 
+        /// <summary>The robots.txt token.</summary>
+        public string Name { get; }
+
         /// <summary>The User-Agent fragments that identify this crawler.</summary>
         public IReadOnlyList<string> UserAgentFragments { get { return _userAgentFragments; } }
-
-        /// <summary>The reverse DNS host suffixes that prove a search engine's address; empty for the others.</summary>
-        public IReadOnlyList<string> HostSuffixes { get { return _hostSuffixes; } }
 
         /// <summary>True when a User-Agent header belongs to this crawler (case-insensitive fragment match).</summary>
         /// <param name="userAgent">The request's User-Agent header.</param>
@@ -149,26 +149,26 @@ namespace AnointedAutomation.SEO.Robots
     public static class CrawlerBots
     {
         private static readonly CrawlerBot[] Catalog = Build();
-        private static readonly CrawlerBot[] SearchEngineBots = Filter(CrawlerCategory.SearchEngine);
-        private static readonly CrawlerBot[] AiBots = FilterAi();
-        private static readonly CrawlerBot[] TrainingBots = Filter(CrawlerCategory.AiTraining);
+        private static readonly CrawlerBot[] CatalogAi = FilterAi();
         private static readonly CrawlerBot[] SearchBots = Filter(CrawlerCategory.AiSearch);
+        private static readonly CrawlerBot[] SearchEngineBots = Filter(CrawlerCategory.SearchEngine);
+        private static readonly CrawlerBot[] TrainingBots = Filter(CrawlerCategory.AiTraining);
         private static readonly CrawlerBot[] UserFetcherBots = Filter(CrawlerCategory.AiUserFetcher);
+
+        /// <summary>Every AI crawler and fetcher: <see cref="Training"/>, <see cref="Search"/> and <see cref="UserFetchers"/>.</summary>
+        public static IReadOnlyList<CrawlerBot> Ai { get { return CatalogAi; } }
 
         /// <summary>Every catalogued crawler, search engines first.</summary>
         public static IReadOnlyList<CrawlerBot> All { get { return Catalog; } }
 
+        /// <summary>The AI crawlers that answer queries and cite pages (OAI-SearchBot, Claude-SearchBot, PerplexityBot).</summary>
+        public static IReadOnlyList<CrawlerBot> Search { get { return SearchBots; } }
+
         /// <summary>The search engine crawlers (Googlebot, Bingbot, Applebot, YandexBot, Baiduspider).</summary>
         public static IReadOnlyList<CrawlerBot> SearchEngines { get { return SearchEngineBots; } }
 
-        /// <summary>Every AI crawler and fetcher: <see cref="Training"/>, <see cref="Search"/> and <see cref="UserFetchers"/>.</summary>
-        public static IReadOnlyList<CrawlerBot> Ai { get { return AiBots; } }
-
         /// <summary>The AI crawlers that train models (GPTBot, ClaudeBot, Google-Extended, CCBot and others).</summary>
         public static IReadOnlyList<CrawlerBot> Training { get { return TrainingBots; } }
-
-        /// <summary>The AI crawlers that answer queries and cite pages (OAI-SearchBot, Claude-SearchBot, PerplexityBot).</summary>
-        public static IReadOnlyList<CrawlerBot> Search { get { return SearchBots; } }
 
         /// <summary>The AI fetchers that load a page when a person asks (ChatGPT-User, Claude-User, Perplexity-User).</summary>
         public static IReadOnlyList<CrawlerBot> UserFetchers { get { return UserFetcherBots; } }

@@ -39,6 +39,18 @@ namespace AnointedAutomation.SEO.Crawling
             Uri site = new Uri(siteUrl);
             List<string> sameOrigin = new List<string>();
             List<string> foreign = new List<string>();
+            CollectCandidates(candidateUrls, site, sameOrigin, foreign);
+            int take = sameOrigin.Count < maxPages ? sameOrigin.Count : maxPages;
+            List<string> urls = new List<string>();
+            for (int i = 0; i < take; i++)
+            {
+                urls.Add(sameOrigin[i]);
+            }
+            return new CrawlPlan(urls, foreign, sameOrigin.Count - take);
+        }
+
+        private static void CollectCandidates(IReadOnlyList<string> candidateUrls, Uri site, List<string> sameOrigin, List<string> foreign)
+        {
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
             HashSet<string> seenForeign = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < candidateUrls.Count; i++)
@@ -57,13 +69,6 @@ namespace AnointedAutomation.SEO.Crawling
                     foreign.Add(url);
                 }
             }
-            int take = sameOrigin.Count < maxPages ? sameOrigin.Count : maxPages;
-            List<string> urls = new List<string>();
-            for (int i = 0; i < take; i++)
-            {
-                urls.Add(sameOrigin[i]);
-            }
-            return new CrawlPlan(urls, foreign, sameOrigin.Count - take);
         }
 
         private static bool IsAbsoluteHttpUrl(string? url)
