@@ -17,6 +17,17 @@ namespace AnointedAutomation.SEO.Sitemaps
     /// </summary>
     public sealed class SitemapBuilder
     {
+
+        /// <summary>The news sitemap extension allows at most 1,000 URLs in one sitemap.</summary>
+        public const int NewsMaxUrls = 1000;
+
+        /// <summary>The sitemaps.org protocol limit of uncompressed bytes in one sitemap document: 50 MB (52,428,800).</summary>
+        public const int ProtocolMaxBytes = 52428800;
+
+        /// <summary>The sitemaps.org protocol limit of URLs in one sitemap document: 50,000.</summary>
+        public const int ProtocolMaxUrls = 50000;
+
+        private const string UrlSetClose = "</urlset>\n";
         private const string UrlSetOpen =
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
             + "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"\n"
@@ -24,17 +35,6 @@ namespace AnointedAutomation.SEO.Sitemaps
             + "        xmlns:video=\"http://www.google.com/schemas/sitemap-video/1.1\"\n"
             + "        xmlns:news=\"http://www.google.com/schemas/sitemap-news/0.9\"\n"
             + "        xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n";
-
-        private const string UrlSetClose = "</urlset>\n";
-
-        /// <summary>The sitemaps.org protocol limit of URLs in one sitemap document: 50,000.</summary>
-        public const int ProtocolMaxUrls = 50000;
-
-        /// <summary>The sitemaps.org protocol limit of uncompressed bytes in one sitemap document: 50 MB (52,428,800).</summary>
-        public const int ProtocolMaxBytes = 52428800;
-
-        /// <summary>The news sitemap extension allows at most 1,000 URLs in one sitemap.</summary>
-        public const int NewsMaxUrls = 1000;
 
         /// <summary>The news sitemap extension covers articles published in the last 48 hours.</summary>
         public static readonly TimeSpan NewsWindow = TimeSpan.FromHours(48);
@@ -59,14 +59,14 @@ namespace AnointedAutomation.SEO.Sitemaps
             this.maxBytesPerSitemap = maxBytesPerSitemap;
         }
 
-        /// <summary>Maximum entries in one document.</summary>
-        public int maxUrlsPerSitemap { get; }
+        /// <summary>Number of entries added so far.</summary>
+        public int Count { get { return _urls.Count; } }
 
         /// <summary>Maximum uncompressed bytes in one document.</summary>
         public long maxBytesPerSitemap { get; }
 
-        /// <summary>Number of entries added so far.</summary>
-        public int Count { get { return _urls.Count; } }
+        /// <summary>Maximum entries in one document.</summary>
+        public int maxUrlsPerSitemap { get; }
 
         /// <summary>Adds one entry.</summary>
         /// <param name="url">The entry. Not null.</param>
@@ -96,6 +96,159 @@ namespace AnointedAutomation.SEO.Sitemaps
             {
                 Add(new SitemapUrl(urls[i], resources.lastModified));
             }
+        }
+
+        /// <summary>
+        /// Renders one or more urlset documents, splitting at <see cref="maxUrlsPerSitemap"/> or
+        /// <see cref="maxBytesPerSitemap"/>. A single entry larger than the byte budget still gets its own document.
+        /// </summary>
+        /// <returns>The documents, in order.</returns>
+        /// <exception cref="InvalidOperationException">An entry has an error finding.</exception>
+        public IReadOnlyList<string> Build()
+        {
+            SeoReport report = Validate();
+            if (!report.Passed)
+            {
+                throw new InvalidOperationException("The sitemap has validation errors: " + report.Findings[0].ToString());
+            }
+
+            List<string> documents = new List<string>();
+            StringBuilder current = new StringBuilder();
+            int currentCount = 0;
+            long envelopeBytes = Encoding.UTF8.GetByteCount(UrlSetOpen) + Encoding.UTF8.GetByteCount(UrlSetClose);
+            long currentBytes = envelopeBytes;
+
+            for (int i = 0; i < _urls.Count; i++)
+            {
+                string entry = RenderEntry(_urls[i]);
+                long entryBytes = Encoding.UTF8.GetByteCount(entry);
+
+                if (currentCount > 0 && (currentCount + 1 > maxUrlsPerSitemap || currentBytes + entryBytes > maxBytesPerSitemap))
+                {
+                    documents.Add(UrlSetOpen + current.ToString() + UrlSetClose);
+                    current.Clear();
+                    currentCount = 0;
+                    currentBytes = envelopeBytes;
+                }
+
+                current.Append(entry);
+                currentCount++;
+                currentBytes += entryBytes;
+            }
+
+            documents.Add(UrlSetOpen + current.ToString() + UrlSetClose);
+            return documents;
+        }
+
+        /// <summary>Renders the same documents as <see cref="Build"/> and gzips each one.</summary>
+        /// <returns>The gzipped documents, in order.</returns>
+        public IReadOnlyList<byte[]> BuildGzipped()
+        {
+            IReadOnlyList<string> documents = Build();
+            List<byte[]> gzipped = new List<byte[]>(documents.Count);
+            for (int i = 0; i < documents.Count; i++)
+            {
+                gzipped.Add(Gzip(documents[i]));
+            }
+            return gzipped;
+        }
+
+        /// <summary>
+        /// Renders the documents and, when the set needs more than one, a sitemap index that points at them. The caller
+        /// names each document (for example <c>i =&gt; "https://example.com/sitemap-" + (i + 1) + ".xml"</c>), so the
+        /// index is ready to serve.
+        /// </summary>
+        /// <param name="documentUrl">Absolute URL for the document at a zero-based index.</param>
+        /// <param name="lastModified">When the set last changed, when known.</param>
+        /// <returns>The documents, their locations and the index (null for a single document).</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="documentUrl"/> is null.</exception>
+        /// <exception cref="ArgumentException">A produced location is not absolute.</exception>
+        public SitemapSet BuildSite(Func<int, string> documentUrl, DateTimeOffset? lastModified = null)
+        {
+            if (documentUrl == null)
+            {
+                throw new ArgumentNullException(nameof(documentUrl));
+            }
+            IReadOnlyList<string> documents = Build();
+            List<string> locations = new List<string>(documents.Count);
+            for (int i = 0; i < documents.Count; i++)
+            {
+                string location = documentUrl(i);
+                if (!Uri.TryCreate(location, UriKind.Absolute, out Uri? uri)
+                    || (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
+                {
+                    throw new ArgumentException("A sitemap document location must be an absolute http or https URL.", nameof(documentUrl));
+                }
+                locations.Add(location);
+            }
+            string? index = documents.Count > 1 ? SitemapIndex.Build(locations, lastModified) : null;
+            return new SitemapSet(documents, locations, index);
+        }
+
+        /// <summary>Escapes text for XML element content and attribute values.</summary>
+        /// <param name="value">The text to escape. Null becomes empty.</param>
+        /// <returns>The escaped text.</returns>
+        public static string Escape(string? value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return string.Empty;
+            }
+            StringBuilder builder = new StringBuilder(value.Length);
+            for (int i = 0; i < value.Length; i++)
+            {
+                char character = value[i];
+                switch (character)
+                {
+                    case '&':
+                        builder.Append("&amp;");
+                        break;
+                    case '<':
+                        builder.Append("&lt;");
+                        break;
+                    case '>':
+                        builder.Append("&gt;");
+                        break;
+                    case '"':
+                        builder.Append("&quot;");
+                        break;
+                    case '\'':
+                        builder.Append("&apos;");
+                        break;
+                    default:
+                        builder.Append(character);
+                        break;
+                }
+            }
+            return builder.ToString();
+        }
+
+        /// <summary>Gzips one UTF-8 document.</summary>
+        /// <param name="content">The document text.</param>
+        /// <returns>The gzipped bytes.</returns>
+        public static byte[] Gzip(string content)
+        {
+            if (content == null)
+            {
+                throw new ArgumentNullException(nameof(content));
+            }
+            using (MemoryStream output = new MemoryStream())
+            {
+                using (GZipStream gzip = new GZipStream(output, CompressionLevel.SmallestSize, leaveOpen: true))
+                {
+                    byte[] bytes = Encoding.UTF8.GetBytes(content);
+                    gzip.Write(bytes, 0, bytes.Length);
+                }
+                return output.ToArray();
+            }
+        }
+
+        /// <summary>Renders an ISO 8601 UTC date-time for lastmod.</summary>
+        /// <param name="value">The date-time to render.</param>
+        /// <returns>The ISO 8601 form, for example <c>2026-12-05T09:30:00Z</c>.</returns>
+        public static string IsoDate(DateTimeOffset value)
+        {
+            return value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -142,157 +295,46 @@ namespace AnointedAutomation.SEO.Sitemaps
             return report;
         }
 
-        /// <summary>
-        /// Renders one or more urlset documents, splitting at <see cref="maxUrlsPerSitemap"/> or
-        /// <see cref="maxBytesPerSitemap"/>. A single entry larger than the byte budget still gets its own document.
-        /// </summary>
-        /// <returns>The documents, in order.</returns>
-        /// <exception cref="InvalidOperationException">An entry has an error finding.</exception>
-        public IReadOnlyList<string> Build()
+        private static void AppendOptional(StringBuilder builder, string element, string? value)
         {
-            SeoReport report = Validate();
-            if (!report.Passed)
+            if (string.IsNullOrWhiteSpace(value))
             {
-                throw new InvalidOperationException("The sitemap has validation errors: " + report.Findings[0].ToString());
+                return;
             }
-
-            List<string> documents = new List<string>();
-            StringBuilder current = new StringBuilder();
-            int currentCount = 0;
-            long envelopeBytes = Encoding.UTF8.GetByteCount(UrlSetOpen) + Encoding.UTF8.GetByteCount(UrlSetClose);
-            long currentBytes = envelopeBytes;
-
-            for (int i = 0; i < _urls.Count; i++)
-            {
-                string entry = RenderEntry(_urls[i]);
-                long entryBytes = Encoding.UTF8.GetByteCount(entry);
-
-                if (currentCount > 0 && (currentCount + 1 > maxUrlsPerSitemap || currentBytes + entryBytes > maxBytesPerSitemap))
-                {
-                    documents.Add(UrlSetOpen + current.ToString() + UrlSetClose);
-                    current.Clear();
-                    currentCount = 0;
-                    currentBytes = envelopeBytes;
-                }
-
-                current.Append(entry);
-                currentCount++;
-                currentBytes += entryBytes;
-            }
-
-            documents.Add(UrlSetOpen + current.ToString() + UrlSetClose);
-            return documents;
+            builder.Append("      <").Append(element).Append('>').Append(Escape(value)).Append("</").Append(element).Append(">\n");
         }
 
-        /// <summary>
-        /// Renders the documents and, when the set needs more than one, a sitemap index that points at them. The caller
-        /// names each document (for example <c>i =&gt; "https://example.com/sitemap-" + (i + 1) + ".xml"</c>), so the
-        /// index is ready to serve.
-        /// </summary>
-        /// <param name="documentUrl">Absolute URL for the document at a zero-based index.</param>
-        /// <param name="lastModified">When the set last changed, when known.</param>
-        /// <returns>The documents, their locations and the index (null for a single document).</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="documentUrl"/> is null.</exception>
-        /// <exception cref="ArgumentException">A produced location is not absolute.</exception>
-        public SitemapSet BuildSite(Func<int, string> documentUrl, DateTimeOffset? lastModified = null)
+        private static string ChangeFrequencyToken(ChangeFrequency value)
         {
-            if (documentUrl == null)
+            switch (value)
             {
-                throw new ArgumentNullException(nameof(documentUrl));
-            }
-            IReadOnlyList<string> documents = Build();
-            List<string> locations = new List<string>(documents.Count);
-            for (int i = 0; i < documents.Count; i++)
-            {
-                string location = documentUrl(i);
-                if (!Uri.TryCreate(location, UriKind.Absolute, out Uri? uri)
-                    || (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
-                {
-                    throw new ArgumentException("A sitemap document location must be an absolute http or https URL.", nameof(documentUrl));
-                }
-                locations.Add(location);
-            }
-            string? index = documents.Count > 1 ? SitemapIndex.Build(locations, lastModified) : null;
-            return new SitemapSet(documents, locations, index);
-        }
-
-        /// <summary>Renders the same documents as <see cref="Build"/> and gzips each one.</summary>
-        /// <returns>The gzipped documents, in order.</returns>
-        public IReadOnlyList<byte[]> BuildGzipped()
-        {
-            IReadOnlyList<string> documents = Build();
-            List<byte[]> gzipped = new List<byte[]>(documents.Count);
-            for (int i = 0; i < documents.Count; i++)
-            {
-                gzipped.Add(Gzip(documents[i]));
-            }
-            return gzipped;
-        }
-
-        /// <summary>Gzips one UTF-8 document.</summary>
-        /// <param name="content">The document text.</param>
-        /// <returns>The gzipped bytes.</returns>
-        public static byte[] Gzip(string content)
-        {
-            if (content == null)
-            {
-                throw new ArgumentNullException(nameof(content));
-            }
-            using (MemoryStream output = new MemoryStream())
-            {
-                using (GZipStream gzip = new GZipStream(output, CompressionLevel.SmallestSize, leaveOpen: true))
-                {
-                    byte[] bytes = Encoding.UTF8.GetBytes(content);
-                    gzip.Write(bytes, 0, bytes.Length);
-                }
-                return output.ToArray();
+                case ChangeFrequency.Always:
+                    return "always";
+                case ChangeFrequency.Hourly:
+                    return "hourly";
+                case ChangeFrequency.Daily:
+                    return "daily";
+                case ChangeFrequency.Weekly:
+                    return "weekly";
+                case ChangeFrequency.Monthly:
+                    return "monthly";
+                case ChangeFrequency.Yearly:
+                    return "yearly";
+                case ChangeFrequency.Never:
+                    return "never";
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(value), "None has no token.");
             }
         }
 
-        /// <summary>Escapes text for XML element content and attribute values.</summary>
-        /// <param name="value">The text to escape. Null becomes empty.</param>
-        /// <returns>The escaped text.</returns>
-        public static string Escape(string? value)
+        private static bool IsHttpUrl(string? value)
         {
-            if (string.IsNullOrEmpty(value))
+            if (string.IsNullOrWhiteSpace(value))
             {
-                return string.Empty;
+                return false;
             }
-            StringBuilder builder = new StringBuilder(value.Length);
-            for (int i = 0; i < value.Length; i++)
-            {
-                char character = value[i];
-                switch (character)
-                {
-                    case '&':
-                        builder.Append("&amp;");
-                        break;
-                    case '<':
-                        builder.Append("&lt;");
-                        break;
-                    case '>':
-                        builder.Append("&gt;");
-                        break;
-                    case '"':
-                        builder.Append("&quot;");
-                        break;
-                    case '\'':
-                        builder.Append("&apos;");
-                        break;
-                    default:
-                        builder.Append(character);
-                        break;
-                }
-            }
-            return builder.ToString();
-        }
-
-        /// <summary>Renders an ISO 8601 UTC date-time for lastmod.</summary>
-        /// <param name="value">The date-time to render.</param>
-        /// <returns>The ISO 8601 form, for example <c>2026-12-05T09:30:00Z</c>.</returns>
-        public static string IsoDate(DateTimeOffset value)
-        {
-            return value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+            return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
+                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
 
         private static string RenderEntry(SitemapUrl url)
@@ -368,48 +410,6 @@ namespace AnointedAutomation.SEO.Sitemaps
 
             builder.Append("  </url>\n");
             return builder.ToString();
-        }
-
-        private static void AppendOptional(StringBuilder builder, string element, string? value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return;
-            }
-            builder.Append("      <").Append(element).Append('>').Append(Escape(value)).Append("</").Append(element).Append(">\n");
-        }
-
-        private static string ChangeFrequencyToken(ChangeFrequency value)
-        {
-            switch (value)
-            {
-                case ChangeFrequency.Always:
-                    return "always";
-                case ChangeFrequency.Hourly:
-                    return "hourly";
-                case ChangeFrequency.Daily:
-                    return "daily";
-                case ChangeFrequency.Weekly:
-                    return "weekly";
-                case ChangeFrequency.Monthly:
-                    return "monthly";
-                case ChangeFrequency.Yearly:
-                    return "yearly";
-                case ChangeFrequency.Never:
-                    return "never";
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(value), "None has no token.");
-            }
-        }
-
-        private static bool IsHttpUrl(string? value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return false;
-            }
-            return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
 
         private static void ValidateAlternates(SeoReport report, SitemapUrl url)
@@ -489,6 +489,15 @@ namespace AnointedAutomation.SEO.Sitemaps
             ValidateVideoSource(report, video, page);
         }
 
+        private static void ValidateVideos(SeoReport report, SitemapUrl url)
+        {
+            string page = url.Loc;
+            for (int videoIndex = 0; videoIndex < url.Videos.Count; videoIndex++)
+            {
+                ValidateVideo(report, url.Videos[videoIndex], page);
+            }
+        }
+
         private static void ValidateVideoSource(SeoReport report, SitemapVideo video, string page)
         {
             if (string.IsNullOrWhiteSpace(video.ContentLoc) && string.IsNullOrWhiteSpace(video.PlayerLoc))
@@ -502,15 +511,6 @@ namespace AnointedAutomation.SEO.Sitemaps
             else if (!string.IsNullOrWhiteSpace(video.PlayerLoc) && !IsHttpUrl(video.PlayerLoc))
             {
                 report.Add(new SeoFinding("sitemap.video.player", SeoSeverity.Error, "A video player loc must be an absolute URL.", page));
-            }
-        }
-
-        private static void ValidateVideos(SeoReport report, SitemapUrl url)
-        {
-            string page = url.Loc;
-            for (int videoIndex = 0; videoIndex < url.Videos.Count; videoIndex++)
-            {
-                ValidateVideo(report, url.Videos[videoIndex], page);
             }
         }
     }
@@ -528,11 +528,11 @@ namespace AnointedAutomation.SEO.Sitemaps
         /// <summary>The urlset documents, in order.</summary>
         public IReadOnlyList<string> Documents { get; }
 
-        /// <summary>The absolute URL of each document, in order.</summary>
-        public IReadOnlyList<string> Locations { get; }
-
         /// <summary>The sitemapindex, or null when one document is enough.</summary>
         public string? Index { get; }
+
+        /// <summary>The absolute URL of each document, in order.</summary>
+        public IReadOnlyList<string> Locations { get; }
     }
 
     /// <summary>Renders a <c>sitemapindex</c> that points at the documents <see cref="SitemapBuilder.Build"/> produces.</summary>

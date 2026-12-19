@@ -104,12 +104,10 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
-#pragma warning disable S107 // Internal factory keeps the fixed property array and compiler caller attributes for the public overloads.
         internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
         {
             return new LogMessage(0, messageType, message, exception, category, callProperties, callerMemberName, callerFilePath, callerLineNumber);
         }
-#pragma warning restore S107
 
         /// <summary>
         /// Creates and raises a message from a bridge (for example <see cref="LogMessageLogger"/>) that has no compiler
@@ -162,7 +160,7 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
             }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
+            catch (Exception ex)
             {
                 string? typeName = value.GetType().FullName;
                 // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while

@@ -46,8 +46,11 @@ namespace AnointedAutomation.SEO.Audit
             Summary = summary;
         }
 
-        /// <summary>The site URL that was audited.</summary>
-        public string Url { get; }
+        /// <summary>The site-wide findings.</summary>
+        public IReadOnlyList<SeoFinding> Findings { get { return Report.Findings; } }
+
+        /// <summary>The audited pages, in sitemap or list order.</summary>
+        public IReadOnlyList<PageAuditEntry> Pages { get; }
 
         /// <summary>The site-wide findings, scored the same way as a single-page audit.</summary>
         public SeoReport Report { get; }
@@ -55,64 +58,11 @@ namespace AnointedAutomation.SEO.Audit
         /// <summary>The site-wide score.</summary>
         public int Score { get { return Report.Score; } }
 
-        /// <summary>The site-wide findings.</summary>
-        public IReadOnlyList<SeoFinding> Findings { get { return Report.Findings; } }
-
-        /// <summary>The audited pages, in sitemap or list order.</summary>
-        public IReadOnlyList<PageAuditEntry> Pages { get; }
-
         /// <summary>The run summary.</summary>
         public PageAuditSummary Summary { get; }
 
-        /// <summary>
-        /// Renders the site-wide report, then a Pages section with one line and its findings per page, then the summary.
-        /// </summary>
-        /// <returns>The readable report.</returns>
-        public string ToText()
-        {
-            StringBuilder text = new StringBuilder();
-            text.AppendLine("SEO audit " + Url + ": " + Report.Score + "/100 (" + (Report.Passed ? "passed" : "failed") + ")");
-            for (int i = 0; i < Report.Findings.Count; i++)
-            {
-                text.AppendLine(Report.Findings[i].ToString());
-            }
-
-            text.AppendLine("Pages:");
-            for (int i = 0; i < Pages.Count; i++)
-            {
-                PageAuditEntry page = Pages[i];
-                text.AppendLine("  " + page.Score + " " + StatusText(page.StatusCode) + " " + page.Url + " "
-                    + SeverityCounts(page.Findings));
-                for (int j = 0; j < page.Findings.Count; j++)
-                {
-                    text.AppendLine("    " + page.Findings[j].ToString());
-                }
-            }
-
-            text.AppendLine("Summary:");
-            text.AppendLine("  Pages audited: " + Summary.PagesAudited + " (skipped by cap: " + Summary.PagesSkippedByCap
-                + ", failed: " + Summary.PagesFailed + ")");
-            text.AppendLine("  Findings: " + Summary.ErrorCount + " errors, " + Summary.WarningCount + " warnings, "
-                + Summary.InfoCount + " info");
-            text.AppendLine("  Page score average: " + AverageText() + ", minimum: "
-                + (Summary.PageScoreMin == null ? "none" : Summary.PageScoreMin.Value.ToString(CultureInfo.InvariantCulture)));
-            text.AppendLine("  Worst pages:");
-            for (int i = 0; i < Summary.WorstPages.Count; i++)
-            {
-                text.AppendLine("    " + Summary.WorstPages[i].Score + " " + Summary.WorstPages[i].Url);
-            }
-            text.AppendLine("  Top findings:");
-            for (int i = 0; i < Summary.TopFindingCodes.Count; i++)
-            {
-                text.AppendLine("    " + Summary.TopFindingCodes[i].Count + " " + Summary.TopFindingCodes[i].Code);
-            }
-            text.AppendLine("  Cross-page findings:");
-            for (int i = 0; i < Summary.CrossPageFindings.Count; i++)
-            {
-                text.AppendLine("    " + Summary.CrossPageFindings[i].ToString());
-            }
-            return text.ToString();
-        }
+        /// <summary>The site URL that was audited.</summary>
+        public string Url { get; }
 
         /// <summary>
         /// Renders the result as JSON with the site report, the pages and the summary. The field names and order are the
@@ -174,6 +124,65 @@ namespace AnointedAutomation.SEO.Audit
             }, new JsonSerializerOptions { WriteIndented = true });
         }
 
+        /// <summary>
+        /// Renders the site-wide report, then a Pages section with one line and its findings per page, then the summary.
+        /// </summary>
+        /// <returns>The readable report.</returns>
+        public string ToText()
+        {
+            StringBuilder text = new StringBuilder();
+            text.AppendLine("SEO audit " + Url + ": " + Report.Score + "/100 (" + (Report.Passed ? "passed" : "failed") + ")");
+            for (int i = 0; i < Report.Findings.Count; i++)
+            {
+                text.AppendLine(Report.Findings[i].ToString());
+            }
+
+            text.AppendLine("Pages:");
+            for (int i = 0; i < Pages.Count; i++)
+            {
+                PageAuditEntry page = Pages[i];
+                text.AppendLine("  " + page.Score + " " + StatusText(page.StatusCode) + " " + page.Url + " "
+                    + SeverityCounts(page.Findings));
+                for (int j = 0; j < page.Findings.Count; j++)
+                {
+                    text.AppendLine("    " + page.Findings[j].ToString());
+                }
+            }
+
+            text.AppendLine("Summary:");
+            text.AppendLine("  Pages audited: " + Summary.PagesAudited + " (skipped by cap: " + Summary.PagesSkippedByCap
+                + ", failed: " + Summary.PagesFailed + ")");
+            text.AppendLine("  Findings: " + Summary.ErrorCount + " errors, " + Summary.WarningCount + " warnings, "
+                + Summary.InfoCount + " info");
+            text.AppendLine("  Page score average: " + AverageText() + ", minimum: "
+                + (Summary.PageScoreMin == null ? "none" : Summary.PageScoreMin.Value.ToString(CultureInfo.InvariantCulture)));
+            text.AppendLine("  Worst pages:");
+            for (int i = 0; i < Summary.WorstPages.Count; i++)
+            {
+                text.AppendLine("    " + Summary.WorstPages[i].Score + " " + Summary.WorstPages[i].Url);
+            }
+            text.AppendLine("  Top findings:");
+            for (int i = 0; i < Summary.TopFindingCodes.Count; i++)
+            {
+                text.AppendLine("    " + Summary.TopFindingCodes[i].Count + " " + Summary.TopFindingCodes[i].Code);
+            }
+            text.AppendLine("  Cross-page findings:");
+            for (int i = 0; i < Summary.CrossPageFindings.Count; i++)
+            {
+                text.AppendLine("    " + Summary.CrossPageFindings[i].ToString());
+            }
+            return text.ToString();
+        }
+
+        private string AverageText()
+        {
+            if (Summary.PageScoreAverage == null)
+            {
+                return "none";
+            }
+            return Summary.PageScoreAverage.Value.ToString("0.0", CultureInfo.InvariantCulture);
+        }
+
         private static List<object> FindingsJson(IReadOnlyList<SeoFinding> findings)
         {
             List<object> json = new List<object>();
@@ -189,11 +198,6 @@ namespace AnointedAutomation.SEO.Audit
                 });
             }
             return json;
-        }
-
-        private static string StatusText(int? statusCode)
-        {
-            return statusCode == null ? "0" : statusCode.Value.ToString(CultureInfo.InvariantCulture);
         }
 
         private static string SeverityCounts(IReadOnlyList<SeoFinding> findings)
@@ -221,13 +225,9 @@ namespace AnointedAutomation.SEO.Audit
                 + info.ToString(CultureInfo.InvariantCulture);
         }
 
-        private string AverageText()
+        private static string StatusText(int? statusCode)
         {
-            if (Summary.PageScoreAverage == null)
-            {
-                return "none";
-            }
-            return Summary.PageScoreAverage.Value.ToString("0.0", CultureInfo.InvariantCulture);
+            return statusCode == null ? "0" : statusCode.Value.ToString(CultureInfo.InvariantCulture);
         }
     }
 }

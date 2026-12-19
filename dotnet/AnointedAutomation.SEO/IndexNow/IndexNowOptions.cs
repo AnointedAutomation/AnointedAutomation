@@ -48,11 +48,14 @@ namespace AnointedAutomation.SEO.IndexNow
     /// </summary>
     public sealed class IndexNowOptions
     {
-        /// <summary>The public endpoint every search engine behind IndexNow shares.</summary>
-        public const string DefaultEndpoint = "https://api.indexnow.org/indexnow";
 
         /// <summary>Bing's own IndexNow endpoint.</summary>
         public const string BingEndpoint = "https://www.bing.com/indexnow";
+        /// <summary>The public endpoint every search engine behind IndexNow shares.</summary>
+        public const string DefaultEndpoint = "https://api.indexnow.org/indexnow";
+
+        /// <summary>The protocol maximum of URLs in one submission.</summary>
+        public const int MaxUrlsPerCall = 10000;
 
         /// <summary>Yandex's own IndexNow endpoint.</summary>
         public const string YandexEndpoint = "https://yandex.com/indexnow";
@@ -65,15 +68,6 @@ namespace AnointedAutomation.SEO.IndexNow
             new KeyValuePair<string, string>("yandex", YandexEndpoint)
         };
 
-        /// <summary>The protocol maximum of URLs in one submission.</summary>
-        public const int MaxUrlsPerCall = 10000;
-
-        /// <summary>The key (8 to 128 letters, digits or dashes), published at <c>/{key}.txt</c>. Required.</summary>
-        public string? Key { get; set; }
-
-        /// <summary>Full URL of the key file, when it is not at the root of the host. Optional.</summary>
-        public string? KeyLocation { get; set; }
-
         /// <summary>Submission endpoint; defaults to <see cref="DefaultEndpoint"/>. Optional.</summary>
         public string? Endpoint { get; set; }
 
@@ -82,32 +76,26 @@ namespace AnointedAutomation.SEO.IndexNow
         /// </summary>
         public string? Host { get; set; }
 
-        /// <summary>Throws when the configuration cannot work, so a bad host config fails at startup.</summary>
-        /// <exception cref="ArgumentException">The key is missing or invalid, or the endpoint is not an absolute http(s) URL.</exception>
-        public void Validate()
-        {
-            if (!IndexNowClient.IsValidKey(Key))
-            {
-                throw new ArgumentException("An IndexNow key is 8 to 128 letters, digits or dashes.", nameof(Key));
-            }
-            if (!string.IsNullOrWhiteSpace(KeyLocation) && !IsHttpUrl(KeyLocation))
-            {
-                throw new ArgumentException("The key location must be an absolute http or https URL.", nameof(KeyLocation));
-            }
-            if (!string.IsNullOrWhiteSpace(Host) && Host.IndexOf('/') >= 0)
-            {
-                throw new ArgumentException("The host is a bare host name, without a scheme or path.", nameof(Host));
-            }
-            if (!string.IsNullOrWhiteSpace(Endpoint) && !IsHttpUrl(Endpoint))
-            {
-                throw new ArgumentException("The endpoint must be an absolute http or https URL.", nameof(Endpoint));
-            }
-        }
+        /// <summary>The key (8 to 128 letters, digits or dashes), published at <c>/{key}.txt</c>. Required.</summary>
+        public string? Key { get; set; }
+
+        /// <summary>Full URL of the key file, when it is not at the root of the host. Optional.</summary>
+        public string? KeyLocation { get; set; }
 
         /// <summary>The endpoint to submit to (the default when unset).</summary>
         public string ResolveEndpoint()
         {
             return string.IsNullOrWhiteSpace(Endpoint) ? DefaultEndpoint : Endpoint;
+        }
+
+        /// <summary>Throws when the configuration cannot work, so a bad host config fails at startup.</summary>
+        /// <exception cref="ArgumentException">The key is missing or invalid, or the endpoint is not an absolute http(s) URL.</exception>
+        public void Validate()
+        {
+            ValidateKey(Key);
+            ValidateKeyLocation(KeyLocation);
+            ValidateHost(Host);
+            ValidateEndpoint(Endpoint);
         }
 
         private static bool IsHttpUrl(string? value)
@@ -116,6 +104,39 @@ namespace AnointedAutomation.SEO.IndexNow
                 && Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
                 && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
+
+        private static void ValidateEndpoint(string? Endpoint)
+        {
+            if (!string.IsNullOrWhiteSpace(Endpoint) && !IsHttpUrl(Endpoint))
+            {
+                throw new ArgumentException("The endpoint must be an absolute http or https URL.", nameof(Endpoint));
+            }
+        }
+
+        private static void ValidateHost(string? Host)
+        {
+            if (!string.IsNullOrWhiteSpace(Host) && Host.IndexOf('/') >= 0)
+            {
+                throw new ArgumentException("The host is a bare host name, without a scheme or path.", nameof(Host));
+            }
+        }
+
+        private static void ValidateKey(string? Key)
+        {
+            if (!IndexNowClient.IsValidKey(Key))
+            {
+                throw new ArgumentException("An IndexNow key is 8 to 128 letters, digits or dashes.", nameof(Key));
+            }
+        }
+
+        private static void ValidateKeyLocation(string? KeyLocation)
+        {
+            if (!string.IsNullOrWhiteSpace(KeyLocation) && !IsHttpUrl(KeyLocation))
+            {
+                throw new ArgumentException("The key location must be an absolute http or https URL.", nameof(KeyLocation));
+            }
+        }
+
     }
 
     /// <summary>One engine's answer in a multi-engine submission.</summary>
@@ -132,17 +153,17 @@ namespace AnointedAutomation.SEO.IndexNow
             Result = result;
         }
 
-        /// <summary>The engine name (indexnow, bing or yandex).</summary>
-        public string engine { get; }
+        /// <summary>True when every batch was accepted.</summary>
+        public bool Accepted { get { return Result.Accepted; } }
 
         /// <summary>The endpoint that was called.</summary>
         public string endpoint { get; }
 
+        /// <summary>The engine name (indexnow, bing or yandex).</summary>
+        public string engine { get; }
+
         /// <summary>The engine's batch answers.</summary>
         public IndexNowResult Result { get; }
-
-        /// <summary>True when every batch was accepted.</summary>
-        public bool Accepted { get { return Result.Accepted; } }
     }
 
     /// <summary>The answer to one batch of at most <see cref="IndexNowOptions.MaxUrlsPerCall"/> URLs.</summary>
@@ -161,20 +182,20 @@ namespace AnointedAutomation.SEO.IndexNow
             Message = message;
         }
 
-        /// <summary>The typed answer.</summary>
-        public IndexNowStatus statusCode { get; }
-
-        /// <summary>The HTTP status; 0 when the request never reached the endpoint.</summary>
-        public int httpStatusCode { get; }
+        /// <summary>True for <see cref="IndexNowStatus.Ok"/> and <see cref="IndexNowStatus.Accepted"/>.</summary>
+        public bool Accepted { get { return statusCode == IndexNowStatus.Ok || statusCode == IndexNowStatus.Accepted; } }
 
         /// <summary>How many URLs the batch held.</summary>
         public int count { get; }
 
+        /// <summary>The HTTP status; 0 when the request never reached the endpoint.</summary>
+        public int httpStatusCode { get; }
+
         /// <summary>The endpoint's body or the transport error, when there is one.</summary>
         public string? Message { get; }
 
-        /// <summary>True for <see cref="IndexNowStatus.Ok"/> and <see cref="IndexNowStatus.Accepted"/>.</summary>
-        public bool Accepted { get { return statusCode == IndexNowStatus.Ok || statusCode == IndexNowStatus.Accepted; } }
+        /// <summary>The typed answer.</summary>
+        public IndexNowStatus statusCode { get; }
     }
 
     /// <summary>
@@ -205,20 +226,38 @@ namespace AnointedAutomation.SEO.IndexNow
             }
         }
 
-        /// <summary>One answer per submitted batch, in order.</summary>
-        public IReadOnlyList<IndexNowBatchResult> Batches { get { return _batches; } }
-
-        /// <summary>How many URLs were submitted in total.</summary>
-        public int UrlCount
+        /// <summary>True when every batch was accepted.</summary>
+        public bool Accepted
         {
             get
             {
-                int count = 0;
                 for (int i = 0; i < _batches.Count; i++)
                 {
-                    count += _batches[i].count;
+                    if (!_batches[i].Accepted)
+                    {
+                        return false;
+                    }
                 }
-                return count;
+                return _batches.Count > 0;
+            }
+        }
+
+        /// <summary>One answer per submitted batch, in order.</summary>
+        public IReadOnlyList<IndexNowBatchResult> Batches { get { return _batches; } }
+
+        /// <summary>The first message that is set, when there is one.</summary>
+        public string? Message
+        {
+            get
+            {
+                for (int i = 0; i < _batches.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(_batches[i].Message))
+                    {
+                        return _batches[i].Message;
+                    }
+                }
+                return null;
             }
         }
 
@@ -243,35 +282,17 @@ namespace AnointedAutomation.SEO.IndexNow
             }
         }
 
-        /// <summary>True when every batch was accepted.</summary>
-        public bool Accepted
+        /// <summary>How many URLs were submitted in total.</summary>
+        public int UrlCount
         {
             get
             {
+                int count = 0;
                 for (int i = 0; i < _batches.Count; i++)
                 {
-                    if (!_batches[i].Accepted)
-                    {
-                        return false;
-                    }
+                    count += _batches[i].count;
                 }
-                return _batches.Count > 0;
-            }
-        }
-
-        /// <summary>The first message that is set, when there is one.</summary>
-        public string? Message
-        {
-            get
-            {
-                for (int i = 0; i < _batches.Count; i++)
-                {
-                    if (!string.IsNullOrWhiteSpace(_batches[i].Message))
-                    {
-                        return _batches[i].Message;
-                    }
-                }
-                return null;
+                return count;
             }
         }
 
@@ -331,7 +352,7 @@ namespace AnointedAutomation.SEO.IndexNow
             {
                 throw new ArgumentException("An IndexNow key is 8 to 128 letters, digits or dashes.", nameof(key));
             }
-            return key! + "\n";
+            return key + "\n";
         }
     }
 }

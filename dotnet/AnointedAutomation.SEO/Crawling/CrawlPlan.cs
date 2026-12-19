@@ -21,13 +21,13 @@ namespace AnointedAutomation.SEO.Crawling
             this.skippedByCap = skippedByCap;
         }
 
-        /// <summary>The URLs to read, in plan order, never more than the page cap.</summary>
-        public IReadOnlyList<string> Urls { get; }
-
         /// <summary>The URLs that belong to another origin, in input order, each one once.</summary>
         public IReadOnlyList<string> ForeignHostUrls { get; }
 
         /// <summary>How many same-origin URLs the page cap skipped.</summary>
         public int skippedByCap { get; }
+
+        /// <summary>The URLs to read, in plan order, never more than the page cap.</summary>
+        public IReadOnlyList<string> Urls { get; }
     }
 }

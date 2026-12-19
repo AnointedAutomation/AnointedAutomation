@@ -28,8 +28,12 @@ namespace AnointedAutomation.SEO.Redirects
     /// </summary>
     public sealed class CanonicalOptions
     {
-        /// <summary>What to do with a trailing slash. Default <see cref="TrailingSlashMode.Remove"/>.</summary>
-        public TrailingSlashMode trailingSlash { get; set; } = TrailingSlashMode.Remove;
+
+        /// <summary>
+        /// Parameters to keep even when <see cref="removeTrackingParameters"/> is true, for example <c>utm_source</c>
+        /// when it is meaningful on a landing page.
+        /// </summary>
+        public ISet<string>? keepQueryParameters { get; set; }
 
         /// <summary>Lowercase the host. Default true; hosts are case-insensitive.</summary>
         public bool lowercaseHost { get; set; } = true;
@@ -45,12 +49,8 @@ namespace AnointedAutomation.SEO.Redirects
 
         /// <summary>Remove the fragment. Default true; fragments are never sent to the server.</summary>
         public bool stripFragment { get; set; } = true;
-
-        /// <summary>
-        /// Parameters to keep even when <see cref="removeTrackingParameters"/> is true, for example <c>utm_source</c>
-        /// when it is meaningful on a landing page.
-        /// </summary>
-        public ISet<string>? keepQueryParameters { get; set; }
+        /// <summary>What to do with a trailing slash. Default <see cref="TrailingSlashMode.Remove"/>.</summary>
+        public TrailingSlashMode trailingSlash { get; set; } = TrailingSlashMode.Remove;
     }
 
     /// <summary>
@@ -59,6 +59,7 @@ namespace AnointedAutomation.SEO.Redirects
     /// </summary>
     public static class CanonicalUrl
     {
+
         private static readonly HashSet<string> TrackingParameters = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "gclid",
@@ -122,8 +123,8 @@ namespace AnointedAutomation.SEO.Redirects
                 }
             }
 
-            if (!Uri.TryCreate(working, UriKind.Absolute, out Uri? uri)
-                || (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
+            Uri? uri = AsHttpUri(working);
+            if (uri == null)
             {
                 return NormalizePath(working, rules);
             }
@@ -186,6 +187,19 @@ namespace AnointedAutomation.SEO.Redirects
                 return;
             }
             kept.Add(pair);
+        }
+
+        private static Uri? AsHttpUri(string value)
+        {
+            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))
+            {
+                return null;
+            }
+            if (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
+            {
+                return null;
+            }
+            return uri;
         }
 
         private static string CollapseLeadingSlashes(string working)
@@ -269,5 +283,6 @@ namespace AnointedAutomation.SEO.Redirects
             }
             return value;
         }
+
     }
 }

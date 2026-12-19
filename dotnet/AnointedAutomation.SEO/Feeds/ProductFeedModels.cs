@@ -73,23 +73,50 @@ namespace AnointedAutomation.SEO.Feeds
             availability = ProductAvailability.InStock;
         }
 
-        /// <summary>Stable offer id, unique in the feed.</summary>
-        public string Id { get; }
+        /// <summary>Availability. Defaults to <see cref="ProductAvailability.InStock"/>.</summary>
+        public ProductAvailability availability { get; set; }
 
-        /// <summary>Product title.</summary>
-        public string Title { get; }
+        /// <summary>Brand name. Required by the OpenAI product feed.</summary>
+        public string? Brand { get; set; }
+
+        /// <summary>Physical condition. Defaults to <see cref="ProductCondition.New"/>.</summary>
+        public ProductCondition condition { get; set; }
+
+        /// <summary>ISO 4217 currency of <see cref="priceAmount"/> and <see cref="salePriceAmount"/>.</summary>
+        public string? Currency { get; set; }
 
         /// <summary>Product description.</summary>
         public string Description { get; }
 
-        /// <summary>Absolute product page URL.</summary>
-        public string Link { get; }
+        /// <summary>GTIN-8, GTIN-12 (UPC), GTIN-13 (EAN) or GTIN-14, digits only.</summary>
+        public string? Gtin { get; set; }
+
+        /// <summary>Stable offer id, unique in the feed.</summary>
+        public string Id { get; }
 
         /// <summary>Absolute image URL.</summary>
         public string ImageLink { get; }
 
-        /// <summary>Brand name. Required by the OpenAI product feed.</summary>
-        public string? Brand { get; set; }
+        /// <summary>Whether ChatGPT search may show the item; null omits the field.</summary>
+        public bool? IsEligibleSearch { get; set; }
+
+        /// <summary>Groups the variants of one product; every variant keeps its own <see cref="Id"/>.</summary>
+        public string? ItemGroupId { get; set; }
+
+        /// <summary>Absolute product page URL.</summary>
+        public string Link { get; }
+
+        /// <summary>Manufacturer part number.</summary>
+        public string? Mpn { get; set; }
+
+        /// <summary>Stable offer id, when offers share a product URL.</summary>
+        public string? OfferId { get; set; }
+
+        /// <summary>Regular price amount, without a currency symbol. Required for a priced offer.</summary>
+        public decimal? priceAmount { get; set; }
+
+        /// <summary>Discounted price amount, when the product is on sale.</summary>
+        public decimal? salePriceAmount { get; set; }
 
         /// <summary>Seller or merchant of record for this variant. Required by the OpenAI product feed.</summary>
         public string? SellerName { get; set; }
@@ -97,41 +124,14 @@ namespace AnointedAutomation.SEO.Feeds
         /// <summary>Seller storefront or profile URL, when the seller publishes one.</summary>
         public string? SellerUrl { get; set; }
 
-        /// <summary>Stable offer id, when offers share a product URL.</summary>
-        public string? OfferId { get; set; }
+        /// <summary>Country of the seller's store as an uppercase ISO 3166-1 alpha-2 code. Required by the OpenAI feed.</summary>
+        public string? StoreCountry { get; set; }
 
         /// <summary>Destination countries as uppercase ISO 3166-1 alpha-2 codes. Required by the OpenAI feed.</summary>
         public IReadOnlyList<string>? TargetCountries { get; set; }
 
-        /// <summary>Country of the seller's store as an uppercase ISO 3166-1 alpha-2 code. Required by the OpenAI feed.</summary>
-        public string? StoreCountry { get; set; }
-
-        /// <summary>Whether ChatGPT search may show the item; null omits the field.</summary>
-        public bool? IsEligibleSearch { get; set; }
-
-        /// <summary>GTIN-8, GTIN-12 (UPC), GTIN-13 (EAN) or GTIN-14, digits only.</summary>
-        public string? Gtin { get; set; }
-
-        /// <summary>Manufacturer part number.</summary>
-        public string? Mpn { get; set; }
-
-        /// <summary>Groups the variants of one product; every variant keeps its own <see cref="Id"/>.</summary>
-        public string? ItemGroupId { get; set; }
-
-        /// <summary>Physical condition. Defaults to <see cref="ProductCondition.New"/>.</summary>
-        public ProductCondition condition { get; set; }
-
-        /// <summary>Availability. Defaults to <see cref="ProductAvailability.InStock"/>.</summary>
-        public ProductAvailability availability { get; set; }
-
-        /// <summary>Regular price amount, without a currency symbol. Required for a priced offer.</summary>
-        public decimal? priceAmount { get; set; }
-
-        /// <summary>ISO 4217 currency of <see cref="priceAmount"/> and <see cref="salePriceAmount"/>.</summary>
-        public string? Currency { get; set; }
-
-        /// <summary>Discounted price amount, when the product is on sale.</summary>
-        public decimal? salePriceAmount { get; set; }
+        /// <summary>Product title.</summary>
+        public string Title { get; }
 
         /// <summary>Variant axes such as colour and size. Omitted from the feed when null or empty.</summary>
         public IReadOnlyDictionary<string, string>? VariantAttributes { get; set; }
