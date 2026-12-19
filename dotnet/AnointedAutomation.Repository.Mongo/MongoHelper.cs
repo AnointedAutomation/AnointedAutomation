@@ -1107,6 +1107,35 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <inheritdoc/>
+        public async Task<bool> DropIndexIfExistsAsync(string collectionName, string indexName, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.DropIndexIfExistsAsync(await CollectionAsync<BsonDocument>(collectionName, cancellationToken), indexName, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<bool> CollectionExistsAsync(string collectionName, CancellationToken cancellationToken)
+        {
+            if (Durability.NeedsTopology)
+            {
+                await ValidateAsync(cancellationToken);
+            }
+            return await MongoGatewayOps.CollectionExistsAsync(Database, collectionName, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, bool isUpsert, CancellationToken cancellationToken)
+        {
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).ReplaceOneAsync(filter, document, new ReplaceOptions { IsUpsert = isUpsert }, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<List<TField>> DistinctAsync<T, TField>(string collectionName, FieldDefinition<T, TField> field, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        {
+            IAsyncCursor<TField> cursor = await (await CollectionAsync<T>(collectionName, cancellationToken)).DistinctAsync(field, filter, cancellationToken: cancellationToken);
+            return await cursor.ToListAsync(cancellationToken);
+        }
+
+        /// <inheritdoc/>
         public async Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
         {
             return await (await CollectionAsync<T>(collectionName, cancellationToken)).Find(filter).FirstOrDefaultAsync(cancellationToken);

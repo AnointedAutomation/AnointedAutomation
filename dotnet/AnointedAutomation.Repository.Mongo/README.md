@@ -192,7 +192,11 @@ await helper.RunInTransactionAsync(async session =>
   that collection only.
 - Write concern errors (`MongoWriteConcernException`) reach the caller unchanged.
 
-## Gateway operations (5.2.0)
+## Gateway operations (5.4.0)
+
+Since 5.4.0 (additive, default interface bodies): `DropIndexIfExistsAsync` (false when the index was not present), `CollectionExistsAsync`, `ReplaceDocumentAsync(collection, filter, document, isUpsert, token)`, `DistinctAsync(collection, field, filter, token)` and `MongoOncePerDatabase.RunAsync(scope, IMongoHelper, work)` (keyed by the helper's `DbName` at call time).
+
+### Gateway operations (5.2.0)
 
 Additive `IMongoHelper` members with default interface bodies (`MongoHelper` runs them through its durability policy).
 

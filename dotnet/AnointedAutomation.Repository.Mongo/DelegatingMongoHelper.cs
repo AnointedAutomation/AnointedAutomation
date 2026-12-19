@@ -186,6 +186,14 @@ namespace AnointedAutomation.Repository.Mongo
         /// <inheritdoc/>
         public virtual Task<UpdateResult> UpdateDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> updateDefinition, CancellationToken cancellationToken) => Current().UpdateDocumentAsync(collectionName, filter, updateDefinition, cancellationToken);
         /// <inheritdoc/>
+        public virtual Task<bool> DropIndexIfExistsAsync(string collectionName, string indexName, CancellationToken cancellationToken) => Current().DropIndexIfExistsAsync(collectionName, indexName, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<bool> CollectionExistsAsync(string collectionName, CancellationToken cancellationToken) => Current().CollectionExistsAsync(collectionName, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, bool isUpsert, CancellationToken cancellationToken) => Current().ReplaceDocumentAsync(collectionName, filter, document, isUpsert, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<List<TField>> DistinctAsync<T, TField>(string collectionName, FieldDefinition<T, TField> field, FilterDefinition<T> filter, CancellationToken cancellationToken) => Current().DistinctAsync(collectionName, field, filter, cancellationToken);
+        /// <inheritdoc/>
         public virtual Task<UpdateResult> UpdateDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> updateDefinition, MongoDurabilityPolicy durability, CancellationToken cancellationToken) => Current().UpdateDocumentAsync(collectionName, filter, updateDefinition, durability, cancellationToken);
         /// <inheritdoc/>
         public virtual Task<UpdateResult> UpdateManyAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update) => Current().UpdateManyAsync(collectionName, filter, update);
