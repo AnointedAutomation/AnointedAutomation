@@ -26,10 +26,10 @@ namespace AnointedAutomation.Search.Fuzzy
             Distance = distance;
         }
 
-        /// <summary>The matching dictionary term.</summary>
-        public string Term { get; }
         /// <summary>The edit distance between the query term and the match.</summary>
         public int Distance { get; }
+        /// <summary>The matching dictionary term.</summary>
+        public string Term { get; }
     }
 
     /// <summary>Enumerates the terms of a <see cref="TermDictionary"/> within an edit distance of a query.</summary>

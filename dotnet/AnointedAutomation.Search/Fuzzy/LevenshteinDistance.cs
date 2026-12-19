@@ -20,18 +20,11 @@ namespace AnointedAutomation.Search.Fuzzy
             IsExact = isExact;
         }
 
-        /// <summary>The edit distance, or its lower bound when it is not exact.</summary>
-        public int Value { get; }
-
         /// <summary>True when <see cref="Value"/> is the exact distance (within the maximum).</summary>
         public bool IsExact { get; }
 
-        /// <summary>
-        /// Creates an exact distance.
-        /// </summary>
-        /// <param name="value">The exact edit distance.</param>
-        /// <returns>A distance flagged exact.</returns>
-        public static LevenshteinDistance Exact(int value) => new LevenshteinDistance(value, true);
+        /// <summary>The edit distance, or its lower bound when it is not exact.</summary>
+        public int Value { get; }
 
         /// <summary>
         /// Creates a lower-bound distance, used when the true distance exceeds the automaton maximum.
@@ -39,6 +32,13 @@ namespace AnointedAutomation.Search.Fuzzy
         /// <param name="value">The smallest possible edit distance.</param>
         /// <returns>A distance flagged as a lower bound.</returns>
         public static LevenshteinDistance AtLeast(int value) => new LevenshteinDistance(value, false);
+
+        /// <summary>
+        /// Creates an exact distance.
+        /// </summary>
+        /// <param name="value">The exact edit distance.</param>
+        /// <returns>A distance flagged exact.</returns>
+        public static LevenshteinDistance Exact(int value) => new LevenshteinDistance(value, true);
 
         /// <inheritdoc/>
         public override string ToString() => (IsExact ? "Exact(" : "AtLeast(") + Value + ")";

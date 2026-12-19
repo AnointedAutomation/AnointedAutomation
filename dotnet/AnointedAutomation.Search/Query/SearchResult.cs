@@ -11,11 +11,11 @@ namespace AnointedAutomation.Search.Query
     /// <summary>One ranked document (Lucene ScoreDoc).</summary>
     public sealed class SearchHit<TDocument>
     {
-        /// <summary>The matching document.</summary>
-        public required TDocument Document { get; init; }
-
         /// <summary>The document's position in the indexed list.</summary>
         public int DocId { get; init; }
+
+        /// <summary>The matching document.</summary>
+        public required TDocument Document { get; init; }
 
         /// <summary>The relevance score of the match.</summary>
         public decimal Score { get; init; }

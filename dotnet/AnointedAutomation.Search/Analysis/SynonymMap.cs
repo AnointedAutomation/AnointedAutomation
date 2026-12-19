@@ -23,37 +23,14 @@ namespace AnointedAutomation.Search.Analysis
             MaxInputWords = maxInputWords;
         }
 
-        /// <summary>The longest input phrase, in words.</summary>
-        public int MaxInputWords { get; }
+        /// <summary>An empty map.</summary>
+        public static SynonymMap Empty { get; } = new SynonymMap(new Dictionary<string, List<string[]>>(StringComparer.Ordinal), 0);
 
         /// <summary>Whether the map holds no synonyms.</summary>
         public bool IsEmpty => _map.Count == 0;
 
-        /// <summary>The outputs (each a word sequence) for an input word sequence; empty when none.</summary>
-        public IReadOnlyList<string[]> Lookup(IReadOnlyList<string> words, int start, int count)
-        {
-            string key = Key(words, start, count);
-            List<string[]>? outputs;
-            if (_map.TryGetValue(key, out outputs))
-            {
-                return outputs;
-            }
-            return Array.Empty<string[]>();
-        }
-
-        private static string Key(IReadOnlyList<string> words, int start, int count)
-        {
-            if (count == 1)
-            {
-                return words[start];
-            }
-            string[] parts = new string[count];
-            for (int i = 0; i < count; i++)
-            {
-                parts[i] = words[start + i];
-            }
-            return string.Join(" ", parts);
-        }
+        /// <summary>The longest input phrase, in words.</summary>
+        public int MaxInputWords { get; }
 
         /// <summary>Builds a map from equivalence groups and one way rules, analyzing every phrase.</summary>
         public static SynonymMap Build(TextAnalyzer analyzer, IEnumerable<IReadOnlyList<string>> groups, IEnumerable<KeyValuePair<string, IReadOnlyList<string>>> oneWay)
@@ -114,8 +91,17 @@ namespace AnointedAutomation.Search.Analysis
             return new SynonymMap(map, maxInput);
         }
 
-        /// <summary>An empty map.</summary>
-        public static SynonymMap Empty { get; } = new SynonymMap(new Dictionary<string, List<string[]>>(StringComparer.Ordinal), 0);
+        /// <summary>The outputs (each a word sequence) for an input word sequence; empty when none.</summary>
+        public IReadOnlyList<string[]> Lookup(IReadOnlyList<string> words, int start, int count)
+        {
+            string key = Key(words, start, count);
+            List<string[]>? outputs;
+            if (_map.TryGetValue(key, out outputs))
+            {
+                return outputs;
+            }
+            return Array.Empty<string[]>();
+        }
 
         private static int Add(Dictionary<string, List<string[]>> map, Dictionary<string, HashSet<string>> seen, string[] input, string[] output)
         {
@@ -137,6 +123,20 @@ namespace AnointedAutomation.Search.Analysis
                 map[key].Add(output);
             }
             return input.Length;
+        }
+
+        private static string Key(IReadOnlyList<string> words, int start, int count)
+        {
+            if (count == 1)
+            {
+                return words[start];
+            }
+            string[] parts = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                parts[i] = words[start + i];
+            }
+            return string.Join(" ", parts);
         }
 
         /// <summary>The main path words of an analyzed phrase (<see cref="TokenGraph.MainPath"/>).</summary>
