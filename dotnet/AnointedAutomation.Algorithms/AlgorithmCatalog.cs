@@ -64,7 +64,7 @@ namespace AnointedAutomation.Algorithms
         /// <exception cref="ArgumentNullException"><paramref name="types"/> is null.</exception>
         /// <exception cref="InvalidOperationException">
         /// Two algorithms share a name, an attributed method is not public static, or a parameter or the return type
-        /// is not one of long, int, double, decimal, bool or string.
+        /// is not one of long, int, double, decimal, bool, string, int[], IReadOnlyList&lt;&gt; or IEqualityComparer&lt;&gt;.
         /// </exception>
         internal static IReadOnlyList<AlgorithmInfo> Build(IEnumerable<Type> types)
         {
@@ -77,54 +77,7 @@ namespace AnointedAutomation.Algorithms
             Dictionary<string, AlgorithmInfo> byName = new Dictionary<string, AlgorithmInfo>(StringComparer.Ordinal);
             foreach (Type type in types)
             {
-                MethodInfo[] methods = type.GetMethods(
-                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance
-                    | BindingFlags.DeclaredOnly);
-                for (int i = 0; i < methods.Length; i++)
-                {
-                    MethodInfo method = methods[i];
-                    AlgorithmAttribute? attribute = method.GetCustomAttribute<AlgorithmAttribute>();
-                    if (attribute == null)
-                    {
-                        continue;
-                    }
-
-                    if (!method.IsPublic || !method.IsStatic)
-                    {
-                        throw new InvalidOperationException(
-                            "The algorithm '" + attribute.Name + "' is on " + type.FullName + "." + method.Name
-                            + ", which must be a public static method so a caller can run it.");
-                    }
-
-                    if (!IsSupported(method.ReturnType))
-                    {
-                        throw new InvalidOperationException(
-                            "The algorithm '" + attribute.Name + "' returns " + method.ReturnType.Name
-                            + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
-                    }
-
-                    ParameterInfo[] parameters = method.GetParameters();
-                    for (int p = 0; p < parameters.Length; p++)
-                    {
-                        if (!IsSupported(parameters[p].ParameterType))
-                        {
-                            throw new InvalidOperationException(
-                                "The algorithm '" + attribute.Name + "' takes a parameter of type "
-                                + parameters[p].ParameterType.Name
-                                + ", which cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
-                        }
-                    }
-
-                    if (byName.ContainsKey(attribute.Name))
-                    {
-                        throw new InvalidOperationException(
-                            "Two algorithms share the name '" + attribute.Name + "', so a caller cannot say which one it wants.");
-                    }
-
-                    AlgorithmInfo info = new AlgorithmInfo(attribute, method, Array.AsReadOnly(parameters));
-                    found.Add(info);
-                    byName.Add(attribute.Name, info);
-                }
+                AddType(type, found, byName);
             }
 
             found.Sort(CompareByName);
@@ -132,11 +85,12 @@ namespace AnointedAutomation.Algorithms
         }
 
         /// <summary>
-        /// Tells whether a type can cross a command line: the six scalar types every algorithm may use, plus an
-        /// <c>int[]</c> or <c>out int[]</c> parameter such as the one topological-sort needs.
+        /// Tells whether a type is accepted by the catalog: the six scalar types every algorithm may use, an
+        /// <c>int[]</c> or <c>out int[]</c> parameter such as the one topological-sort needs, or a generic list or comparer
+        /// such as the ones the generic Myers diff needs.
         /// </summary>
         /// <param name="type">The type to check.</param>
-        /// <returns>True when the type is long, int, double, decimal, bool, string, int[] or a by-reference int[].</returns>
+        /// <returns>True when the type is long, int, double, decimal, bool, string, int[], a by-reference int[], IReadOnlyList&lt;&gt; or IEqualityComparer&lt;&gt;.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="type"/> is null.</exception>
         internal static bool IsSupported(Type type)
         {
@@ -157,13 +111,48 @@ namespace AnointedAutomation.Algorithms
                 checkType = elementType;
             }
 
-            return checkType == typeof(long)
-                || checkType == typeof(int)
-                || checkType == typeof(double)
-                || checkType == typeof(decimal)
-                || checkType == typeof(bool)
-                || checkType == typeof(string)
-                || checkType == typeof(int[]);
+            if (IsScalarOrIntArray(checkType))
+            {
+                return true;
+            }
+
+            if (!checkType.IsGenericType)
+            {
+                return false;
+            }
+
+            Type definition = checkType.GetGenericTypeDefinition();
+            return definition == typeof(IReadOnlyList<>)
+                || definition == typeof(IEqualityComparer<>);
+        }
+
+        /// <summary>
+        /// Adds every attributed method declared on <paramref name="type"/> to the catalog.
+        /// </summary>
+        /// <param name="type">The type to scan.</param>
+        /// <param name="found">The algorithms collected so far.</param>
+        /// <param name="byName">The algorithms collected so far, indexed by name.</param>
+        private static void AddType(Type type, List<AlgorithmInfo> found, Dictionary<string, AlgorithmInfo> byName)
+        {
+            foreach (MethodInfo method in type.GetTypeInfo().DeclaredMethods)
+            {
+                AlgorithmAttribute? attribute = method.GetCustomAttribute<AlgorithmAttribute>();
+                if (attribute == null)
+                {
+                    continue;
+                }
+
+                ValidateMethod(type, method, attribute);
+                if (byName.ContainsKey(attribute.Name))
+                {
+                    throw new InvalidOperationException(
+                        "Two algorithms share the name '" + attribute.Name + "', so a caller cannot say which one it wants.");
+                }
+
+                AlgorithmInfo info = new AlgorithmInfo(attribute, method, Array.AsReadOnly(method.GetParameters()));
+                found.Add(info);
+                byName.Add(attribute.Name, info);
+            }
         }
 
         /// <summary>
@@ -177,6 +166,17 @@ namespace AnointedAutomation.Algorithms
             return string.CompareOrdinal(left.Name, right.Name);
         }
 
+        private static bool IsScalarOrIntArray(Type type)
+        {
+            return type == typeof(long)
+                || type == typeof(int)
+                || type == typeof(double)
+                || type == typeof(decimal)
+                || type == typeof(bool)
+                || type == typeof(string)
+                || type == typeof(int[]);
+        }
+
         /// <summary>
         /// Reads the catalog of this assembly.
         /// </summary>
@@ -184,6 +184,41 @@ namespace AnointedAutomation.Algorithms
         private static IReadOnlyList<AlgorithmInfo> LoadAll()
         {
             return Build(typeof(AlgorithmCatalog).Assembly.GetTypes());
+        }
+
+        /// <summary>
+        /// Checks that an attributed method is runnable from the catalog: public, static and of supported types.
+        /// </summary>
+        /// <param name="type">The type that declares the method.</param>
+        /// <param name="method">The attributed method.</param>
+        /// <param name="attribute">The description on the method.</param>
+        private static void ValidateMethod(Type type, MethodInfo method, AlgorithmAttribute attribute)
+        {
+            if (!method.IsPublic || !method.IsStatic)
+            {
+                throw new InvalidOperationException(
+                    "The algorithm '" + attribute.Name + "' is on " + type.FullName + "." + method.Name
+                    + ", which must be a public static method so a caller can run it.");
+            }
+
+            if (!IsSupported(method.ReturnType))
+            {
+                throw new InvalidOperationException(
+                    "The algorithm '" + attribute.Name + "' returns " + method.ReturnType.Name
+                    + ", which cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<> or IEqualityComparer<>.");
+            }
+
+            ParameterInfo[] parameters = method.GetParameters();
+            for (int p = 0; p < parameters.Length; p++)
+            {
+                if (!IsSupported(parameters[p].ParameterType))
+                {
+                    throw new InvalidOperationException(
+                        "The algorithm '" + attribute.Name + "' takes a parameter of type "
+                        + parameters[p].ParameterType.Name
+                        + ", which cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<> or IEqualityComparer<>.");
+                }
+            }
         }
     }
 }

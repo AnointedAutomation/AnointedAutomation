@@ -868,6 +868,13 @@ Typed quantities with explicit units for length, mass, duration and temperature 
 - Tests: `AnointedAutomation.Units.Tests`.
 - README.md: usage and reference.
 
+### 50. AnointedAutomation.Diffing v1.0.0 (`dotnet/AnointedAutomation.Diffing/`)
+Structured differences for text, JSON and plain .NET objects: line changes with positions, JSON Pointer paths that distinguish a missing key from null, ordered or keyed arrays, and cycle-safe object comparison.
+
+- Key types: `TextDiffer`, `NewlineMode`, `LineChange`, `JsonDiffer`, `JsonDiffOptions`, `JsonChange`, `ObjectDiffer`, `ChangeKind`
+- Tests: `AnointedAutomation.Diffing.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

@@ -4,6 +4,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 
 - [AnointedAutomation.Algorithms](https://www.nuget.org/packages/AnointedAutomation.Algorithms/)
 - [AnointedAutomation.Algorithms.Cli](https://www.nuget.org/packages/AnointedAutomation.Algorithms.Cli/) (`anointed-algo` dotnet tool; publish after Algorithms)
+- [AnointedAutomation.Diffing](https://www.nuget.org/packages/AnointedAutomation.Diffing/) (publish after Algorithms)
 - [AnointedAutomation.Analyzers](https://www.nuget.org/packages/AnointedAutomation.Analyzers/) (Roslyn analyzers; a development dependency that ships in `analyzers/dotnet/cs`, so it has no `lib/` folder and no dependencies)
 - [AnointedAutomation.SEO](https://www.nuget.org/packages/AnointedAutomation.SEO/)
 - [AnointedAutomation.SEO.AspNetCore](https://www.nuget.org/packages/AnointedAutomation.SEO.AspNetCore/) (ASP.NET Core middleware; publish after SEO)
