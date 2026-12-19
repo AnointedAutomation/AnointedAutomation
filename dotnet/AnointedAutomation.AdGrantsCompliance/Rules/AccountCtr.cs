@@ -17,6 +17,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
         /// <summary>The fix the policy guide suggests when the export carries no keyword figures.</summary>
         internal const string GenericFix =
             "Pause or rewrite high-impression keywords with a low click-through rate, using the last 7 days of data, and tighten ad relevance.";
+
         /// <summary>How many keywords the fix text names at most, so a report stays readable.</summary>
         internal const int MaximumKeywordsInFix = 10;
 
@@ -109,36 +110,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 throw new ArgumentNullException(nameof(snapshot));
             }
 
-            List<LowCtrKeyword> keywords = new List<LowCtrKeyword>();
-            for (int i = 0; i < snapshot.Campaigns.Count; i++)
-            {
-                CampaignData campaign = snapshot.Campaigns[i];
-                for (int j = 0; j < campaign.AdGroups.Count; j++)
-                {
-                    AdGroupData adGroup = campaign.AdGroups[j];
-                    for (int k = 0; k < adGroup.Keywords.Count; k++)
-                    {
-                        KeywordData keyword = adGroup.Keywords[k];
-                        decimal? ctr = keyword.ClickThroughRate;
-                        if (!keyword.isEnabled || keyword.IsNegativeMatchType || keyword.impressions == null || keyword.impressions == 0 || ctr == null)
-                        {
-                            continue;
-                        }
-                        if (ctr.Value >= CtrMonthlyBelowFiveRule.MinimumCtr)
-                        {
-                            continue;
-                        }
-
-                        keywords.Add(new LowCtrKeyword(
-                            keyword.Text,
-                            campaign.Name,
-                            adGroup.Name,
-                            keyword.impressions.Value,
-                            ctr.Value));
-                    }
-                }
-            }
-
+            List<LowCtrKeyword> keywords = CollectLowCtrKeywords(snapshot);
             if (keywords.Count == 0)
             {
                 return GenericFix;
@@ -149,11 +121,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             List<string> lines = new List<string>(count);
             for (int i = 0; i < count; i++)
             {
-                LowCtrKeyword keyword = keywords[i];
-                lines.Add(
-                    "- " + keyword.Text + " (" + keyword.Campaign + " / " + keyword.AdGroup + "): "
-                    + keyword.impressions.ToString(CultureInfo.InvariantCulture) + " impressions, "
-                    + Percent(keyword.ctr) + "% CTR");
+                lines.Add(FormatLowCtrKeyword(keywords[i]));
             }
 
             return string.Join("\n", lines);
@@ -205,6 +173,45 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             return (ctr * 100m).ToString("0.00", CultureInfo.InvariantCulture);
         }
 
+        private static void AddLowCtrKeywords(string campaignName, AdGroupData adGroup, List<LowCtrKeyword> keywords)
+        {
+            for (int k = 0; k < adGroup.Keywords.Count; k++)
+            {
+                KeywordData keyword = adGroup.Keywords[k];
+                decimal? ctr = keyword.ClickThroughRate;
+                if (!keyword.isEnabled || keyword.IsNegativeMatchType || keyword.impressions == null || keyword.impressions == 0 || ctr == null)
+                {
+                    continue;
+                }
+                if (ctr.Value >= CtrMonthlyBelowFiveRule.MinimumCtr)
+                {
+                    continue;
+                }
+
+                keywords.Add(new LowCtrKeyword(
+                    keyword.Text,
+                    campaignName,
+                    adGroup.Name,
+                    keyword.impressions.Value,
+                    ctr.Value));
+            }
+        }
+
+        private static List<LowCtrKeyword> CollectLowCtrKeywords(AccountSnapshot snapshot)
+        {
+            List<LowCtrKeyword> keywords = new List<LowCtrKeyword>();
+            for (int i = 0; i < snapshot.Campaigns.Count; i++)
+            {
+                CampaignData campaign = snapshot.Campaigns[i];
+                for (int j = 0; j < campaign.AdGroups.Count; j++)
+                {
+                    AddLowCtrKeywords(campaign.Name, campaign.AdGroups[j], keywords);
+                }
+            }
+
+            return keywords;
+        }
+
         private static int CompareLowCtrKeywords(LowCtrKeyword left, LowCtrKeyword right)
         {
             int byImpressions = right.impressions.CompareTo(left.impressions);
@@ -225,6 +232,13 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
         private static int CompareMonths(MonthlyPerformance left, MonthlyPerformance right)
         {
             return left.Month.CompareTo(right.Month);
+        }
+
+        private static string FormatLowCtrKeyword(LowCtrKeyword keyword)
+        {
+            return "- " + keyword.Text + " (" + keyword.Campaign + " / " + keyword.AdGroup + "): "
+                + keyword.impressions.ToString(CultureInfo.InvariantCulture) + " impressions, "
+                + Percent(keyword.ctr) + "% CTR";
         }
 
         /// <summary>One keyword the fix names, with the figures it was ranked by.</summary>

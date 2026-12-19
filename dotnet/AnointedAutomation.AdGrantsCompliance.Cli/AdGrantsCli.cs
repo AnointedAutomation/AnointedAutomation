@@ -14,29 +14,29 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
     /// <summary>The parsed command line of the tool.</summary>
     internal sealed class AdGrantsCliOptions
     {
+        /// <summary>The baseline file to read, or null.</summary>
+        internal string? BaselinePath { get; set; }
+
+        /// <summary>The least severity that fails the gate: error or warning.</summary>
+        internal string FailOn { get; set; } = "error";
+
         /// <summary>The folder with the CSV exports.</summary>
         internal string? Folder { get; set; }
 
         /// <summary>The report format: text, markdown, json or sarif.</summary>
         internal string Format { get; set; } = "text";
 
-        /// <summary>The least severity that fails the gate: error or warning.</summary>
-        internal string FailOn { get; set; } = "error";
-
-        /// <summary>The baseline file to read, or null.</summary>
-        internal string? BaselinePath { get; set; }
-
-        /// <summary>The baseline file to write, or null.</summary>
-        internal string? WriteBaselinePath { get; set; }
-
-        /// <summary>The JSON options file to read, or null.</summary>
-        internal string? OptionsPath { get; set; }
-
         /// <summary>True when the usage text was asked for.</summary>
         internal bool Help { get; set; }
 
         /// <summary>The report type to file name overrides, in the order they were given.</summary>
         internal Dictionary<ReportType, string> Map { get; } = new Dictionary<ReportType, string>();
+
+        /// <summary>The JSON options file to read, or null.</summary>
+        internal string? OptionsPath { get; set; }
+
+        /// <summary>The baseline file to write, or null.</summary>
+        internal string? WriteBaselinePath { get; set; }
     }
 
     /// <summary>
@@ -48,6 +48,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
     {
         /// <summary>The exit code of a folder that passes the gate.</summary>
         internal const int Clean = 0;
+
+        /// <summary>The start of a one-line file failure message.</summary>
+        private const string FilePrefix = "The file '";
 
         /// <summary>The exit code of findings at or above the gate level.</summary>
         internal const int FindingsAtThreshold = 1;
@@ -108,76 +111,22 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
             for (int i = 0; i < args.Length; i++)
             {
                 string argument = args[i];
-                if (string.Equals(argument, "-h", StringComparison.Ordinal)
-                    || string.Equals(argument, "--help", StringComparison.Ordinal))
+                if (TryParseFlagOption(args, ref i, argument, options))
                 {
-                    options.Help = true;
                     continue;
                 }
-                if (string.Equals(argument, "--format", StringComparison.Ordinal))
+                if (TryParsePathOption(args, ref i, argument, options))
                 {
-                    string value = Next(args, ref i, argument);
-                    if (!IsFormat(value))
-                    {
-                        throw new ArgumentException("--format takes text, markdown, json or sarif.");
-                    }
-                    options.Format = value;
-                    continue;
-                }
-                if (string.Equals(argument, "--fail-on", StringComparison.Ordinal))
-                {
-                    string value = Next(args, ref i, argument);
-                    if (!string.Equals(value, "error", StringComparison.Ordinal)
-                        && !string.Equals(value, "warning", StringComparison.Ordinal))
-                    {
-                        throw new ArgumentException("--fail-on takes error or warning.");
-                    }
-                    options.FailOn = value;
-                    continue;
-                }
-                if (string.Equals(argument, "--baseline", StringComparison.Ordinal))
-                {
-                    options.BaselinePath = Next(args, ref i, argument);
-                    continue;
-                }
-                if (string.Equals(argument, "--write-baseline", StringComparison.Ordinal))
-                {
-                    options.WriteBaselinePath = Next(args, ref i, argument);
-                    continue;
-                }
-                if (string.Equals(argument, "--options", StringComparison.Ordinal))
-                {
-                    options.OptionsPath = Next(args, ref i, argument);
-                    continue;
-                }
-                if (string.Equals(argument, "--map", StringComparison.Ordinal))
-                {
-                    ParseMap(Next(args, ref i, argument), options);
                     continue;
                 }
                 if (argument.StartsWith("-", StringComparison.Ordinal))
                 {
                     throw new ArgumentException("The option '" + argument + "' is not known.");
                 }
-                if (options.Folder != null)
-                {
-                    throw new ArgumentException("Only one folder can be checked at a time.");
-                }
-                options.Folder = argument;
+                SetFolder(options, argument);
             }
 
-            Dictionary<ReportType, string> defaults = DefaultFiles();
-            foreach (KeyValuePair<ReportType, string> pair in defaults)
-            {
-                string? overrideName;
-                if (options.Map.TryGetValue(pair.Key, out overrideName))
-                {
-                    continue;
-                }
-
-                options.Map.Add(pair.Key, pair.Value);
-            }
-
+            ApplyDefaultFiles(options);
             return options;
         }
 
@@ -203,150 +152,39 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
                 throw new ArgumentNullException(nameof(error));
             }
 
-            AdGrantsCliOptions options;
-            try
+            AdGrantsCliOptions? options = ParseOrReport(args, error);
+            if (options == null)
             {
-                options = Parse(args);
-            }
-            catch (ArgumentException exception)
-            {
-                LogMessage.Warning("AdGrantsCli: invalid arguments.", exception);
-                return Task.FromResult(InvalidArguments(error, exception.Message));
+                return Task.FromResult(UsageError);
             }
 
-            if (options.Help)
-            {
-                output.Write(Usage);
-                return Task.FromResult(Clean);
-            }
-            if (options.Folder == null)
-            {
-                return Task.FromResult(InvalidArguments(error, "A folder of CSV exports is required."));
-            }
-            if (!Directory.Exists(options.Folder))
-            {
-                return Task.FromResult(InvalidArguments(error, "The folder '" + options.Folder + "' does not exist."));
-            }
+            return Task.FromResult(Run(options, output, error));
+        }
 
-            string[] files = Directory.GetFiles(options.Folder);
-            ReportSet reports = new ReportSet();
-            for (int i = 0; i < ReportOrder.Length; i++)
+        private static void ApplyDefaultFiles(AdGrantsCliOptions options)
+        {
+            Dictionary<ReportType, string> defaults = DefaultFiles();
+            foreach (KeyValuePair<ReportType, string> pair in defaults)
             {
-                ReportType reportType = ReportOrder[i];
-                string name = options.Map[reportType];
-                string? path = Find(files, name);
-                if (path == null)
+                string? overrideName;
+                if (options.Map.TryGetValue(pair.Key, out overrideName))
                 {
                     continue;
                 }
 
-                string? csv = ReadFile(path, error);
-                if (csv == null)
-                {
-                    return Task.FromResult(UsageError);
-                }
-
-                reports.Add(reportType, csv);
+                options.Map.Add(pair.Key, pair.Value);
             }
+        }
 
-            ComplianceOptions linterOptions = new ComplianceOptions();
-            if (options.OptionsPath != null)
-            {
-                string? json = ReadFile(options.OptionsPath, error);
-                if (json == null)
-                {
-                    return Task.FromResult(UsageError);
-                }
-
-                try
-                {
-                    linterOptions = ParseOptions(json, options.OptionsPath);
-                }
-                catch (ArgumentException exception)
-                {
-                    LogMessage.Error("AdGrantsCli: the options file is not valid.", exception);
-                    error.WriteLine(exception.Message);
-                    return Task.FromResult(UsageError);
-                }
-            }
-
-            linterOptions.clock = TimeProvider.System;
-            ComplianceLinter linter;
-            ComplianceReport report;
-            try
-            {
-                linter = new ComplianceLinter(linterOptions);
-                report = linter.Run(SnapshotBuilder.FromReports(reports));
-            }
-            catch (ArgumentException exception)
-            {
-                LogMessage.Error("AdGrantsCli: the account cannot be checked.", exception);
-                error.WriteLine(exception.Message);
-                return Task.FromResult(UsageError);
-            }
-
-            if (options.WriteBaselinePath != null)
-            {
-                string? failure = WriteBaseline(options.WriteBaselinePath, report, error);
-                if (failure != null)
-                {
-                    return Task.FromResult(UsageError);
-                }
-
-                output.WriteLine("Wrote the baseline to '" + options.WriteBaselinePath + "'.");
-                return Task.FromResult(Clean);
-            }
-
-            int suppressed = 0;
-            if (options.BaselinePath != null)
-            {
-                string? json = ReadFile(options.BaselinePath, error);
-                if (json == null)
-                {
-                    return Task.FromResult(UsageError);
-                }
-
-                Baseline baseline;
-                try
-                {
-                    baseline = Baseline.Parse(json);
-                }
-                catch (ArgumentException exception)
-                {
-                    LogMessage.Error("AdGrantsCli: the baseline file is not valid.", exception);
-                    error.WriteLine(exception.Message);
-                    return Task.FromResult(UsageError);
-                }
-                catch (JsonException exception)
-                {
-                    LogMessage.Error("AdGrantsCli: could not read the baseline file '" + options.BaselinePath + "'.", exception);
-                    error.WriteLine("The baseline file '" + options.BaselinePath + "' is not valid JSON: " + exception.Message);
-                    return Task.FromResult(UsageError);
-                }
-
-                report = baseline.Apply(report, out suppressed);
-            }
-
-            output.Write(Render(options.Format, report, linter.Rules));
-            if (suppressed > 0
-                && !string.Equals(options.Format, "json", StringComparison.Ordinal)
-                && !string.Equals(options.Format, "sarif", StringComparison.Ordinal))
-            {
-                output.WriteLine(suppressed + " known finding(s) suppressed by the baseline.");
-            }
-
+        private static int CountFailures(AdGrantsCliOptions options, ComplianceReport report)
+        {
             int failures = report.errorCount;
             if (string.Equals(options.FailOn, "warning", StringComparison.Ordinal))
             {
                 failures = failures + report.warningCount;
             }
 
-            if (failures > 0)
-            {
-                return Task.FromResult(FindingsAtThreshold);
-            }
-
-            return Task.FromResult(Clean);
+            return failures;
         }
 
         /// <summary>The default file name of each report, matched without regard to case.</summary>
@@ -500,6 +338,20 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
             return options;
         }
 
+        private static AdGrantsCliOptions? ParseOrReport(string[] args, TextWriter error)
+        {
+            try
+            {
+                return Parse(args);
+            }
+            catch (ArgumentException exception)
+            {
+                LogMessage.Warning("AdGrantsCli: invalid arguments.", exception);
+                InvalidArguments(error, exception.Message);
+                return null;
+            }
+        }
+
         /// <summary>Reads a report type name without regard to case.</summary>
         /// <param name="value">The name, for example <c>Campaign</c>.</param>
         /// <returns>The report type.</returns>
@@ -555,15 +407,67 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
             catch (IOException exception)
             {
                 LogMessage.Error("AdGrantsCli: could not read '" + path + "'.", exception);
-                error.WriteLine("The file '" + path + "' could not be read. Check the file and run the command again.");
+                error.WriteLine(FilePrefix + path + "' could not be read. Check the file and run the command again.");
                 return null;
             }
             catch (UnauthorizedAccessException exception)
             {
                 LogMessage.Error("AdGrantsCli: could not read '" + path + "'.", exception);
-                error.WriteLine("The file '" + path + "' could not be read. Check the file and run the command again.");
+                error.WriteLine(FilePrefix + path + "' could not be read. Check the file and run the command again.");
                 return null;
             }
+        }
+
+        private static ComplianceOptions? ReadLinterOptions(AdGrantsCliOptions options, TextWriter error)
+        {
+            ComplianceOptions linterOptions = new ComplianceOptions();
+            if (options.OptionsPath == null)
+            {
+                return linterOptions;
+            }
+
+            string? json = ReadFile(options.OptionsPath, error);
+            if (json == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                return ParseOptions(json, options.OptionsPath);
+            }
+            catch (ArgumentException exception)
+            {
+                LogMessage.Error("AdGrantsCli: the options file is not valid.", exception);
+                error.WriteLine(exception.Message);
+                return null;
+            }
+        }
+
+        private static ReportSet? ReadReports(string folder, AdGrantsCliOptions options, TextWriter error)
+        {
+            string[] files = Directory.GetFiles(folder);
+            ReportSet reports = new ReportSet();
+            for (int i = 0; i < ReportOrder.Length; i++)
+            {
+                ReportType reportType = ReportOrder[i];
+                string name = options.Map[reportType];
+                string? path = Find(files, name);
+                if (path == null)
+                {
+                    continue;
+                }
+
+                string? csv = ReadFile(path, error);
+                if (csv == null)
+                {
+                    return null;
+                }
+
+                reports.Add(reportType, csv);
+            }
+
+            return reports;
         }
 
         /// <summary>Renders a report in the chosen format.</summary>
@@ -589,6 +493,176 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
             return TextRenderer.Render(report, rules);
         }
 
+        private static int Run(AdGrantsCliOptions options, TextWriter output, TextWriter error)
+        {
+            if (options.Help)
+            {
+                output.Write(Usage);
+                return Clean;
+            }
+            string? folder = options.Folder;
+            if (folder == null)
+            {
+                return InvalidArguments(error, "A folder of CSV exports is required.");
+            }
+            if (!Directory.Exists(folder))
+            {
+                return InvalidArguments(error, "The folder '" + folder + "' does not exist.");
+            }
+
+            ReportSet? reports = ReadReports(folder, options, error);
+            if (reports == null)
+            {
+                return UsageError;
+            }
+            ComplianceOptions? linterOptions = ReadLinterOptions(options, error);
+            if (linterOptions == null)
+            {
+                return UsageError;
+            }
+
+            linterOptions.clock = TimeProvider.System;
+            ComplianceLinter linter;
+            ComplianceReport report;
+            try
+            {
+                linter = new ComplianceLinter(linterOptions);
+                report = linter.Run(SnapshotBuilder.FromReports(reports));
+            }
+            catch (ArgumentException exception)
+            {
+                LogMessage.Error("AdGrantsCli: the account cannot be checked.", exception);
+                error.WriteLine(exception.Message);
+                return UsageError;
+            }
+
+            if (options.WriteBaselinePath != null)
+            {
+                return WriteBaselineResult(options.WriteBaselinePath, report, output, error);
+            }
+
+            int suppressed = 0;
+            if (!TryApplyBaseline(options, ref report, out suppressed, error))
+            {
+                return UsageError;
+            }
+
+            output.Write(Render(options.Format, report, linter.Rules));
+            WriteSuppressedNotice(options, suppressed, output);
+            int failures = CountFailures(options, report);
+            if (failures > 0)
+            {
+                return FindingsAtThreshold;
+            }
+
+            return Clean;
+        }
+
+        private static void SetFolder(AdGrantsCliOptions options, string argument)
+        {
+            if (options.Folder != null)
+            {
+                throw new ArgumentException("Only one folder can be checked at a time.");
+            }
+
+            options.Folder = argument;
+        }
+
+        private static bool TryApplyBaseline(AdGrantsCliOptions options, ref ComplianceReport report, out int suppressed, TextWriter error)
+        {
+            suppressed = 0;
+            if (options.BaselinePath == null)
+            {
+                return true;
+            }
+
+            string? json = ReadFile(options.BaselinePath, error);
+            if (json == null)
+            {
+                return false;
+            }
+
+            Baseline baseline;
+            try
+            {
+                baseline = Baseline.Parse(json);
+            }
+            catch (ArgumentException exception)
+            {
+                LogMessage.Error("AdGrantsCli: the baseline file is not valid.", exception);
+                error.WriteLine(exception.Message);
+                return false;
+            }
+            catch (JsonException exception)
+            {
+                LogMessage.Error("AdGrantsCli: could not read the baseline file '" + options.BaselinePath + "'.", exception);
+                error.WriteLine("The baseline file '" + options.BaselinePath + "' is not valid JSON: " + exception.Message);
+                return false;
+            }
+
+            report = baseline.Apply(report, out suppressed);
+            return true;
+        }
+
+        private static bool TryParseFlagOption(string[] args, ref int index, string argument, AdGrantsCliOptions options)
+        {
+            if (string.Equals(argument, "-h", StringComparison.Ordinal)
+                || string.Equals(argument, "--help", StringComparison.Ordinal))
+            {
+                options.Help = true;
+                return true;
+            }
+            if (string.Equals(argument, "--format", StringComparison.Ordinal))
+            {
+                string value = Next(args, ref index, argument);
+                if (!IsFormat(value))
+                {
+                    throw new ArgumentException("--format takes text, markdown, json or sarif.");
+                }
+                options.Format = value;
+                return true;
+            }
+            if (string.Equals(argument, "--fail-on", StringComparison.Ordinal))
+            {
+                string value = Next(args, ref index, argument);
+                if (!string.Equals(value, "error", StringComparison.Ordinal)
+                    && !string.Equals(value, "warning", StringComparison.Ordinal))
+                {
+                    throw new ArgumentException("--fail-on takes error or warning.");
+                }
+                options.FailOn = value;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool TryParsePathOption(string[] args, ref int index, string argument, AdGrantsCliOptions options)
+        {
+            if (string.Equals(argument, "--baseline", StringComparison.Ordinal))
+            {
+                options.BaselinePath = Next(args, ref index, argument);
+                return true;
+            }
+            if (string.Equals(argument, "--write-baseline", StringComparison.Ordinal))
+            {
+                options.WriteBaselinePath = Next(args, ref index, argument);
+                return true;
+            }
+            if (string.Equals(argument, "--options", StringComparison.Ordinal))
+            {
+                options.OptionsPath = Next(args, ref index, argument);
+                return true;
+            }
+            if (string.Equals(argument, "--map", StringComparison.Ordinal))
+            {
+                ParseMap(Next(args, ref index, argument), options);
+                return true;
+            }
+
+            return false;
+        }
+
         /// <summary>Writes the baseline of a report.</summary>
         /// <param name="path">The file to write.</param>
         /// <param name="report">The report.</param>
@@ -604,15 +678,42 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
             catch (IOException exception)
             {
                 LogMessage.Error("AdGrantsCli: could not write '" + path + "'.", exception);
-                error.WriteLine("The file '" + path + "' could not be written. Check the folder and run the command again.");
+                error.WriteLine(FilePrefix + path + "' could not be written. Check the folder and run the command again.");
                 return exception.Message;
             }
             catch (UnauthorizedAccessException exception)
             {
                 LogMessage.Error("AdGrantsCli: could not write '" + path + "'.", exception);
-                error.WriteLine("The file '" + path + "' could not be written. Check the folder and run the command again.");
+                error.WriteLine(FilePrefix + path + "' could not be written. Check the folder and run the command again.");
                 return exception.Message;
             }
+        }
+
+        private static int WriteBaselineResult(string path, ComplianceReport report, TextWriter output, TextWriter error)
+        {
+            string? failure = WriteBaseline(path, report, error);
+            if (failure != null)
+            {
+                return UsageError;
+            }
+
+            output.WriteLine("Wrote the baseline to '" + path + "'.");
+            return Clean;
+        }
+
+        private static void WriteSuppressedNotice(AdGrantsCliOptions options, int suppressed, TextWriter output)
+        {
+            if (suppressed <= 0)
+            {
+                return;
+            }
+            if (string.Equals(options.Format, "json", StringComparison.Ordinal)
+                || string.Equals(options.Format, "sarif", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            output.WriteLine(suppressed + " known finding(s) suppressed by the baseline.");
         }
     }
 }

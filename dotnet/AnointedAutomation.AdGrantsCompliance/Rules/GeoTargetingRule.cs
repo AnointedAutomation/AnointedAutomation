@@ -35,64 +35,93 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             List<AdGrantsFinding> findings = new List<AdGrantsFinding>();
             for (int i = 0; i < snapshot.Campaigns.Count; i++)
             {
-                CampaignData campaign = snapshot.Campaigns[i];
-                // Only the targets the ads show in count: a campaign that only excludes places shows everywhere.
-                int includedTargets = 0;
-                for (int j = 0; j < campaign.GeoTargets.Count; j++)
-                {
-                    if (!campaign.GeoTargets[j].excluded)
-                    {
-                        includedTargets++;
-                    }
-                }
-
-                if (includedTargets == 0 && campaign.status != EntityStatus.Enabled)
-                {
-                    // GeoMissingRule reports an enabled campaign with no target, so this rule defers to it.
-                    string message = "Campaign '" + campaign.Name + "' has no location target. Add the cities or the"
-                        + " region you serve.";
-                    findings.Add(Finding(AdGrantSeverity.Error, message, campaign.Name));
-                }
-
-                // An export that states no location setting is no data, so it is not a presence or interest finding.
-                if (campaign.geoSetting != GeoSetting.Unknown && campaign.geoSetting != GeoSetting.Presence)
-                {
-                    string message = "Campaign '" + campaign.Name + "' targets presence or interest. Ad Grants requires"
-                        + " the presence setting, so people outside your area are not shown the ads.";
-                    findings.Add(Finding(AdGrantSeverity.Error, message, campaign.Name));
-                }
-
-                for (int j = 0; j < campaign.GeoTargets.Count; j++)
-                {
-                    GeoTarget target = campaign.GeoTargets[j];
-                    // An excluded location is kept away from the ads, so how broad it is does not matter.
-                    if (target.excluded)
-                    {
-                        continue;
-                    }
-                    // GeoMissingRule reports the all-countries target of an enabled campaign, so this rule defers to it.
-                    if (campaign.status == EntityStatus.Enabled
-                        && string.Equals(target.Name.Trim(), GeoMissingRule.AllCountriesAndTerritories, StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-                    // A report that names a location without its kind is no data about how broad the target is.
-                    if (target.specificity == GeoSpecificity.Unknown)
-                    {
-                        continue;
-                    }
-                    if (target.specificity == GeoSpecificity.City || target.specificity == GeoSpecificity.Region)
-                    {
-                        continue;
-                    }
-
-                    string message = "Campaign '" + campaign.Name + "' targets '" + target.Name
-                        + "', which is too broad. Target the cities or the region you serve.";
-                    findings.Add(Finding(AdGrantSeverity.Warning, message, campaign.Name + " / " + target.Name));
-                }
+                AddCampaignFindings(snapshot.Campaigns[i], findings);
             }
 
             return findings.AsReadOnly();
+        }
+
+        private void AddCampaignFindings(CampaignData campaign, List<AdGrantsFinding> findings)
+        {
+            // Only the targets the ads show in count: a campaign that only excludes places shows everywhere.
+            int includedTargets = CountIncludedTargets(campaign);
+            if (includedTargets == 0 && campaign.status != EntityStatus.Enabled)
+            {
+                // GeoMissingRule reports an enabled campaign with no target, so this rule defers to it.
+                string message = "Campaign '" + campaign.Name + "' has no location target. Add the cities or the"
+                    + " region you serve.";
+                findings.Add(Finding(AdGrantSeverity.Error, message, campaign.Name));
+            }
+
+            AddSettingFinding(campaign, findings);
+            AddTargetFindings(campaign, findings);
+        }
+
+        private void AddSettingFinding(CampaignData campaign, List<AdGrantsFinding> findings)
+        {
+            // An export that states no location setting is no data, so it is not a presence or interest finding.
+            if (campaign.geoSetting != GeoSetting.Unknown && campaign.geoSetting != GeoSetting.Presence)
+            {
+                string message = "Campaign '" + campaign.Name + "' targets presence or interest. Ad Grants requires"
+                    + " the presence setting, so people outside your area are not shown the ads.";
+                findings.Add(Finding(AdGrantSeverity.Error, message, campaign.Name));
+            }
+        }
+
+        private void AddTargetFindings(CampaignData campaign, List<AdGrantsFinding> findings)
+        {
+            for (int j = 0; j < campaign.GeoTargets.Count; j++)
+            {
+                GeoTarget target = campaign.GeoTargets[j];
+                if (!IsTargetReportable(campaign, target))
+                {
+                    continue;
+                }
+
+                string message = "Campaign '" + campaign.Name + "' targets '" + target.Name
+                    + "', which is too broad. Target the cities or the region you serve.";
+                findings.Add(Finding(AdGrantSeverity.Warning, message, campaign.Name + " / " + target.Name));
+            }
+        }
+
+        private static int CountIncludedTargets(CampaignData campaign)
+        {
+            int includedTargets = 0;
+            for (int j = 0; j < campaign.GeoTargets.Count; j++)
+            {
+                if (!campaign.GeoTargets[j].excluded)
+                {
+                    includedTargets++;
+                }
+            }
+
+            return includedTargets;
+        }
+
+        private static bool IsTargetReportable(CampaignData campaign, GeoTarget target)
+        {
+            // An excluded location is kept away from the ads, so how broad it is does not matter.
+            if (target.excluded)
+            {
+                return false;
+            }
+            // GeoMissingRule reports the all-countries target of an enabled campaign, so this rule defers to it.
+            if (campaign.status == EntityStatus.Enabled
+                && string.Equals(target.Name.Trim(), GeoMissingRule.AllCountriesAndTerritories, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            // A report that names a location without its kind is no data about how broad the target is.
+            if (target.specificity == GeoSpecificity.Unknown)
+            {
+                return false;
+            }
+            if (target.specificity == GeoSpecificity.City || target.specificity == GeoSpecificity.Region)
+            {
+                return false;
+            }
+
+            return true;
         }
     }
 }

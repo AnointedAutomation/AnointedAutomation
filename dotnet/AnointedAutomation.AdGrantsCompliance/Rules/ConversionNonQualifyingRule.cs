@@ -16,6 +16,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
     public sealed class ConversionNonQualifyingRule : AdGrantsRule
     {
         private readonly decimal _clickConversionRatioWarning;
+
         private readonly List<string> _terms;
 
         /// <summary>Creates the rule.</summary>
@@ -74,75 +75,97 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             List<AdGrantsFinding> findings = new List<AdGrantsFinding>();
             if (snapshot.ConversionActions != null)
             {
-                for (int i = 0; i < snapshot.ConversionActions.Count; i++)
-                {
-                    ConversionAction action = snapshot.ConversionActions[i];
-                    if (!action.isEnabled)
-                    {
-                        continue;
-                    }
-
-                    string name = action.Name.ToLowerInvariant();
-                    string type = action.Type == null ? string.Empty : action.Type.ToLowerInvariant();
-                    if (!ContainsTerm(name) && !ContainsTerm(type))
-                    {
-                        continue;
-                    }
-
-                    bool otherCategory = action.IsInOtherCategory;
-                    bool counted = action.includeInConversions;
-                    if (otherCategory && !counted)
-                    {
-                        continue;
-                    }
-
-                    string clause = "counted in Conversions";
-                    if (!otherCategory && counted)
-                    {
-                        clause = "in category '" + action.Category + "' and counted in Conversions";
-                    }
-                    else if (!otherCategory)
-                    {
-                        clause = "in category '" + action.Category + "'";
-                    }
-
-                    string message = "Conversion action '" + action.Name + "' looks like a non-qualifying metric and is "
-                        + clause + ". Set its category to Other and turn off Include in Conversions.";
-                    findings.Add(Finding(AdGrantSeverity.Warning, message, action.Name));
-                }
+                AddActionFindings(snapshot.ConversionActions, findings);
             }
 
-            for (int i = 0; i < snapshot.Months.Count; i++)
-            {
-                MonthlyPerformance month = snapshot.Months[i];
-                if (!month.clicks.HasValue || month.clicks.Value <= 0)
-                {
-                    continue;
-                }
-                if (!month.conversions.HasValue)
-                {
-                    continue;
-                }
-
-                decimal ratio = month.conversions.Value / (decimal)month.clicks.Value;
-                if (ratio < _clickConversionRatioWarning)
-                {
-                    continue;
-                }
-
-                string message = "In " + month.Month.ToString("MMMM yyyy", CultureInfo.InvariantCulture)
-                    + " conversions (" + month.conversions.Value.ToString("0.##", CultureInfo.InvariantCulture)
-                    + ") were " + (ratio * 100m).ToString("0.0", CultureInfo.InvariantCulture)
-                    + "% of clicks (" + month.clicks.Value.ToString(CultureInfo.InvariantCulture)
-                    + "), which usually means a non-qualifying action is counted. Review which conversion actions are"
-                    + " counted and exclude page views or time-on-site style actions.";
-                findings.Add(Finding(
-                    AdGrantSeverity.Warning,
-                    message,
-                    month.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture)));
-            }
-
+            AddMonthFindings(snapshot.Months, findings);
             return findings.AsReadOnly();
+        }
+
+        private static string ActionClause(ConversionAction action, bool otherCategory, bool counted)
+        {
+            if (!otherCategory && counted)
+            {
+                return "in category '" + action.Category + "' and counted in Conversions";
+            }
+            if (!otherCategory)
+            {
+                return "in category '" + action.Category + "'";
+            }
+
+            return "counted in Conversions";
+        }
+
+        private void AddActionFinding(ConversionAction action, List<AdGrantsFinding> findings)
+        {
+            if (!action.isEnabled)
+            {
+                return;
+            }
+
+            string name = action.Name.ToLowerInvariant();
+            string type = action.Type == null ? string.Empty : action.Type.ToLowerInvariant();
+            if (!ContainsTerm(name) && !ContainsTerm(type))
+            {
+                return;
+            }
+
+            bool otherCategory = action.IsInOtherCategory;
+            bool counted = action.includeInConversions;
+            if (otherCategory && !counted)
+            {
+                return;
+            }
+
+            string clause = ActionClause(action, otherCategory, counted);
+            string message = "Conversion action '" + action.Name + "' looks like a non-qualifying metric and is "
+                + clause + ". Set its category to Other and turn off Include in Conversions.";
+            findings.Add(Finding(AdGrantSeverity.Warning, message, action.Name));
+        }
+
+        private void AddActionFindings(IReadOnlyList<ConversionAction> actions, List<AdGrantsFinding> findings)
+        {
+            for (int i = 0; i < actions.Count; i++)
+            {
+                AddActionFinding(actions[i], findings);
+            }
+        }
+
+        private void AddMonthFinding(MonthlyPerformance month, List<AdGrantsFinding> findings)
+        {
+            if (!month.clicks.HasValue || month.clicks.Value <= 0)
+            {
+                return;
+            }
+            if (!month.conversions.HasValue)
+            {
+                return;
+            }
+
+            decimal ratio = month.conversions.Value / (decimal)month.clicks.Value;
+            if (ratio < _clickConversionRatioWarning)
+            {
+                return;
+            }
+
+            string message = "In " + month.Month.ToString("MMMM yyyy", CultureInfo.InvariantCulture)
+                + " conversions (" + month.conversions.Value.ToString("0.##", CultureInfo.InvariantCulture)
+                + ") were " + (ratio * 100m).ToString("0.0", CultureInfo.InvariantCulture)
+                + "% of clicks (" + month.clicks.Value.ToString(CultureInfo.InvariantCulture)
+                + "), which usually means a non-qualifying action is counted. Review which conversion actions are"
+                + " counted and exclude page views or time-on-site style actions.";
+            findings.Add(Finding(
+                AdGrantSeverity.Warning,
+                message,
+                month.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture)));
+        }
+
+        private void AddMonthFindings(IReadOnlyList<MonthlyPerformance> months, List<AdGrantsFinding> findings)
+        {
+            for (int i = 0; i < months.Count; i++)
+            {
+                AddMonthFinding(months[i], findings);
+            }
         }
 
         private bool ContainsTerm(string text)

@@ -17,6 +17,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
     /// </summary>
     public static class SnapshotBuilder
     {
+        private const string AdGroupColumn = "Ad group";
+
+        private const string CampaignColumn = "Campaign";
+
+        private const string ClicksColumn = "Clicks";
+
+        private const string ImprColumn = "Impr.";
+
         private static readonly ReportType[] ReportOrder =
         {
             ReportType.Campaign,
@@ -28,6 +36,19 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             ReportType.Conversion,
             ReportType.MonthlyAccountStats
         };
+
+        private static readonly Dictionary<ReportType, Action<Report, SnapshotState>> ReportReaders =
+            new Dictionary<ReportType, Action<Report, SnapshotState>>
+            {
+                { ReportType.Campaign, ReadCampaignReport },
+                { ReportType.AdGroup, ReadAdGroupReport },
+                { ReportType.Ad, ReadAdReport },
+                { ReportType.Keyword, ReadKeywordReport },
+                { ReportType.Location, ReadLocationReport },
+                { ReportType.SitelinkAsset, ReadSitelinkReport },
+                { ReportType.Conversion, ReadConversionReport },
+                { ReportType.MonthlyAccountStats, ReadMonthlyReport },
+            };
 
         /// <summary>Builds the snapshot from the reports, with the English column map.</summary>
         /// <param name="reports">The reports to read. Not null, and it must hold the campaign report.</param>
@@ -56,81 +77,69 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 throw new ArgumentNullException(nameof(overrides));
             }
 
-            List<CampaignDraft> campaigns = new List<CampaignDraft>();
-            Dictionary<string, CampaignDraft> campaignsByName = new Dictionary<string, CampaignDraft>(StringComparer.Ordinal);
-            Dictionary<string, AdGroupDraft> adGroups = new Dictionary<string, AdGroupDraft>(StringComparer.Ordinal);
-            List<ReportType> loadedReports = new List<ReportType>();
-            Dictionary<DateOnly, MonthDraft> months = new Dictionary<DateOnly, MonthDraft>();
-            List<SitelinkAsset> sitelinks = new List<SitelinkAsset>();
-            List<ConversionAction> conversionActions = new List<ConversionAction>();
-
-            for (int i = 0; i < ReportOrder.Length; i++)
-            {
-                ReportType reportType = ReportOrder[i];
-                if (!reports.Reports.ContainsKey(reportType))
-                {
-                    continue;
-                }
-
-                Report report = Read(reportType, reports, overrides);
-                loadedReports.Add(reportType);
-                switch (reportType)
-                {
-                    case ReportType.Campaign:
-                        ReadCampaigns(report, campaigns, campaignsByName);
-                        break;
-                    case ReportType.AdGroup:
-                        ReadAdGroups(report, campaignsByName, adGroups);
-                        break;
-                    case ReportType.Ad:
-                        ReadAds(report, campaignsByName, adGroups);
-                        break;
-                    case ReportType.Keyword:
-                        ReadKeywords(report, campaignsByName, adGroups);
-                        break;
-                    case ReportType.Location:
-                        ReadLocations(report, campaignsByName);
-                        break;
-                    case ReportType.SitelinkAsset:
-                        ReadSitelinkAssets(report, campaignsByName, sitelinks);
-                        break;
-                    case ReportType.Conversion:
-                        ReadConversions(report, conversionActions);
-                        break;
-                    default:
-                        ReadMonthlyAccountStats(report, months);
-                        break;
-                }
-            }
-
-            if (campaigns.Count == 0)
+            SnapshotState state = new SnapshotState();
+            ReadReports(reports, overrides, state);
+            if (state.Campaigns.Count == 0)
             {
                 throw new AdGrantsCsvException(
                     ReportType.Campaign,
-                    "Campaign",
+                    CampaignColumn,
                     1,
                     "The report holds no campaign row, and a snapshot needs at least one campaign.");
             }
 
-            List<MonthlyPerformance> monthList = new List<MonthlyPerformance>(months.Count);
-            List<DateOnly> monthKeys = new List<DateOnly>(months.Keys);
-            monthKeys.Sort();
-            for (int i = 0; i < monthKeys.Count; i++)
+            List<CampaignData> campaignList = BuildCampaigns(state.Campaigns);
+            List<MonthlyPerformance> monthList = BuildMonths(state.Months);
+            ConversionTracking conversion = BuildConversionTracking(state.ConversionActions);
+            return new AccountSnapshot(
+                campaignList.AsReadOnly(),
+                monthList.AsReadOnly(),
+                state.Sitelinks.AsReadOnly(),
+                conversion,
+                state.ConversionActions.AsReadOnly(),
+                state.LoadedReports.AsReadOnly());
+        }
+
+        /// <summary>Finds the ad group a row names.</summary>
+        /// <param name="report">The report.</param>
+        /// <param name="adGroups">The ad groups by campaign and name.</param>
+        /// <param name="campaign">The campaign the row names.</param>
+        /// <param name="row">The row.</param>
+        /// <returns>The ad group.</returns>
+        /// <exception cref="AdGrantsCsvException">The ad group report does not include the ad group.</exception>
+        private static AdGroupDraft AdGroup(
+            Report report,
+            Dictionary<string, AdGroupDraft> adGroups,
+            CampaignDraft campaign,
+            CsvRow row)
+        {
+            string name = report.Required(row, AdGroupColumn);
+            AdGroupDraft? adGroup;
+            if (!adGroups.TryGetValue(Key(campaign.Name, name), out adGroup))
             {
-                MonthDraft draft = months[monthKeys[i]];
-                monthList.Add(new MonthlyPerformance(
-                    monthKeys[i],
-                    draft.impressions,
-                    draft.clicks,
-                    draft.conversions));
+                throw new AdGrantsCsvException(
+                    report.Type,
+                    AdGroupColumn,
+                    row.LineNumber,
+                    "The ad group '" + name + "' is not in the ad group report of campaign '" + campaign.Name + "'.");
             }
 
+            return adGroup;
+        }
+
+        private static List<CampaignData> BuildCampaigns(List<CampaignDraft> campaigns)
+        {
             List<CampaignData> campaignList = new List<CampaignData>(campaigns.Count);
             for (int i = 0; i < campaigns.Count; i++)
             {
                 campaignList.Add(campaigns[i].ToCampaignData());
             }
 
+            return campaignList;
+        }
+
+        private static ConversionTracking BuildConversionTracking(List<ConversionAction> conversionActions)
+        {
             bool tracked = false;
             bool otherCategory = false;
             for (int i = 0; i < conversionActions.Count; i++)
@@ -155,40 +164,25 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 category = ConversionCategory.Other;
             }
 
-            return new AccountSnapshot(
-                campaignList.AsReadOnly(),
-                monthList.AsReadOnly(),
-                sitelinks.AsReadOnly(),
-                new ConversionTracking(tracked, category),
-                conversionActions.AsReadOnly(),
-                loadedReports.AsReadOnly());
+            return new ConversionTracking(tracked, category);
         }
 
-        /// <summary>Finds the ad group a row names.</summary>
-        /// <param name="report">The report.</param>
-        /// <param name="adGroups">The ad groups by campaign and name.</param>
-        /// <param name="campaign">The campaign the row names.</param>
-        /// <param name="row">The row.</param>
-        /// <returns>The ad group.</returns>
-        /// <exception cref="AdGrantsCsvException">The ad group report does not include the ad group.</exception>
-        private static AdGroupDraft AdGroup(
-            Report report,
-            Dictionary<string, AdGroupDraft> adGroups,
-            CampaignDraft campaign,
-            CsvRow row)
+        private static List<MonthlyPerformance> BuildMonths(Dictionary<DateOnly, MonthDraft> months)
         {
-            string name = report.Required(row, "Ad group");
-            AdGroupDraft? adGroup;
-            if (!adGroups.TryGetValue(Key(campaign.Name, name), out adGroup))
+            List<MonthlyPerformance> monthList = new List<MonthlyPerformance>(months.Count);
+            List<DateOnly> monthKeys = new List<DateOnly>(months.Keys);
+            monthKeys.Sort();
+            for (int i = 0; i < monthKeys.Count; i++)
             {
-                throw new AdGrantsCsvException(
-                    report.Type,
-                    "Ad group",
-                    row.LineNumber,
-                    "The ad group '" + name + "' is not in the ad group report of campaign '" + campaign.Name + "'.");
+                MonthDraft draft = months[monthKeys[i]];
+                monthList.Add(new MonthlyPerformance(
+                    monthKeys[i],
+                    draft.impressions,
+                    draft.clicks,
+                    draft.conversions));
             }
 
-            return adGroup;
+            return monthList;
         }
 
         /// <summary>Finds the campaign a row names.</summary>
@@ -202,13 +196,13 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             Dictionary<string, CampaignDraft> campaignsByName,
             CsvRow row)
         {
-            string name = report.Required(row, "Campaign");
+            string name = report.Required(row, CampaignColumn);
             CampaignDraft? campaign;
             if (!campaignsByName.TryGetValue(name, out campaign))
             {
                 throw new AdGrantsCsvException(
                     report.Type,
-                    "Campaign",
+                    CampaignColumn,
                     row.LineNumber,
                     "The campaign '" + name + "' is not in the campaign report.");
             }
@@ -515,6 +509,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             return new Report(reportType, columns, data.AsReadOnly());
         }
 
+        private static void ReadAdGroupReport(Report report, SnapshotState state)
+        {
+            ReadAdGroups(report, state.CampaignsByName, state.AdGroups);
+        }
+
         /// <summary>Reads the ad group report.</summary>
         /// <param name="report">The report.</param>
         /// <param name="campaignsByName">The campaigns by name.</param>
@@ -529,14 +528,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             {
                 CsvRow row = report.Rows[i];
                 CampaignDraft campaign = Campaign(report, campaignsByName, row);
-                string name = report.Required(row, "Ad group");
+                string name = report.Required(row, AdGroupColumn);
                 EntityStatus status = ParseStatus(row, report, "Ad group status");
                 string key = Key(campaign.Name, name);
                 if (adGroups.ContainsKey(key))
                 {
                     throw new AdGrantsCsvException(
                         ReportType.AdGroup,
-                        "Ad group",
+                        AdGroupColumn,
                         row.LineNumber,
                         "The ad group '" + name + "' appears twice in campaign '" + campaign.Name + "'.");
                 }
@@ -545,6 +544,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 campaign.AdGroups.Add(draft);
                 adGroups.Add(key, draft);
             }
+        }
+
+        private static void ReadAdReport(Report report, SnapshotState state)
+        {
+            ReadAds(report, state.CampaignsByName, state.AdGroups);
         }
 
         /// <summary>Reads the ad report.</summary>
@@ -570,6 +574,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             }
         }
 
+        private static void ReadCampaignReport(Report report, SnapshotState state)
+        {
+            ReadCampaigns(report, state.Campaigns, state.CampaignsByName);
+        }
+
         /// <summary>Reads the campaign report.</summary>
         /// <param name="report">The report.</param>
         /// <param name="campaigns">The campaigns in file order.</param>
@@ -583,14 +592,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             for (int i = 0; i < report.Rows.Count; i++)
             {
                 CsvRow row = report.Rows[i];
-                string name = report.Required(row, "Campaign");
+                string name = report.Required(row, CampaignColumn);
                 EntityStatus status = ParseStatus(row, report, "Campaign status");
                 CampaignType type = ParseCampaignType(row, report, "Campaign type");
                 if (campaignsByName.ContainsKey(name))
                 {
                     throw new AdGrantsCsvException(
                         ReportType.Campaign,
-                        "Campaign",
+                        CampaignColumn,
                         row.LineNumber,
                         "The campaign '" + name + "' appears twice.");
                 }
@@ -599,6 +608,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 campaigns.Add(draft);
                 campaignsByName.Add(name, draft);
             }
+        }
+
+        private static void ReadConversionReport(Report report, SnapshotState state)
+        {
+            ReadConversions(report, state.ConversionActions);
         }
 
         /// <summary>Reads the conversion action report.</summary>
@@ -637,6 +651,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             }
         }
 
+        private static void ReadKeywordReport(Report report, SnapshotState state)
+        {
+            ReadKeywords(report, state.CampaignsByName, state.AdGroups);
+        }
+
         /// <summary>Reads the keyword report.</summary>
         /// <param name="report">The report.</param>
         /// <param name="campaignsByName">The campaigns by name.</param>
@@ -661,14 +680,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                     "Quality Score",
                     row.LineNumber);
                 long? impressions = NumberParser.ParseCount(
-                    report.Cell(row, "Impr."),
+                    report.Cell(row, ImprColumn),
                     ReportType.Keyword,
-                    "Impr.",
+                    ImprColumn,
                     row.LineNumber);
                 long? clicks = NumberParser.ParseCount(
-                    report.Cell(row, "Clicks"),
+                    report.Cell(row, ClicksColumn),
                     ReportType.Keyword,
-                    "Clicks",
+                    ClicksColumn,
                     row.LineNumber);
                 int qualityScore = 0;
                 if (score.HasValue)
@@ -678,6 +697,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
 
                 adGroup.Keywords.Add(new KeywordData(text, qualityScore, impressions, clicks, matchType, status));
             }
+        }
+
+        private static void ReadLocationReport(Report report, SnapshotState state)
+        {
+            ReadLocations(report, state.CampaignsByName);
         }
 
         /// <summary>Reads the campaign location report.</summary>
@@ -713,14 +737,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 CsvRow row = report.Rows[i];
                 DateOnly month = ParseMonth(report.Required(row, "Month"), row, report);
                 long? impressions = NumberParser.ParseCount(
-                    report.Required(row, "Impr."),
+                    report.Required(row, ImprColumn),
                     ReportType.MonthlyAccountStats,
-                    "Impr.",
+                    ImprColumn,
                     row.LineNumber);
                 long? clicks = NumberParser.ParseCount(
-                    report.Required(row, "Clicks"),
+                    report.Required(row, ClicksColumn),
                     ReportType.MonthlyAccountStats,
-                    "Clicks",
+                    ClicksColumn,
                     row.LineNumber);
                 // Conversions are fractional: an attribution model gives part of a conversion, such as 7.50.
                 decimal? conversions = NumberParser.ParseDecimal(
@@ -740,6 +764,32 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             }
         }
 
+        private static void ReadMonthlyReport(Report report, SnapshotState state)
+        {
+            ReadMonthlyAccountStats(report, state.Months);
+        }
+
+        private static void ReadReport(Report report, SnapshotState state)
+        {
+            ReportReaders[report.Type](report, state);
+        }
+
+        private static void ReadReports(ReportSet reports, ColumnOverrides overrides, SnapshotState state)
+        {
+            for (int i = 0; i < ReportOrder.Length; i++)
+            {
+                ReportType reportType = ReportOrder[i];
+                if (!reports.Reports.ContainsKey(reportType))
+                {
+                    continue;
+                }
+
+                Report report = Read(reportType, reports, overrides);
+                state.LoadedReports.Add(reportType);
+                ReadReport(report, state);
+            }
+        }
+
         /// <summary>Reads the sitelink asset report into the sitelink assets.</summary>
         /// <param name="report">The report.</param>
         /// <param name="campaignsByName">The campaigns by name.</param>
@@ -756,12 +806,12 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 string text = report.Required(row, "Sitelink text");
                 string finalUrl = report.Required(row, "Final URL");
                 EntityStatus status = ParseStatus(row, report, "Status");
-                string? campaignName = report.Value(row, "Campaign");
+                string? campaignName = report.Value(row, CampaignColumn);
                 if (campaignName != null && !campaignsByName.ContainsKey(campaignName))
                 {
                     throw new AdGrantsCsvException(
                         ReportType.SitelinkAsset,
-                        "Campaign",
+                        CampaignColumn,
                         row.LineNumber,
                         "The campaign '" + campaignName + "' is not in the campaign report.");
                 }
@@ -777,6 +827,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
 
                 sitelinks.Add(new SitelinkAsset(text, finalUrl, status, campaignName));
             }
+        }
+
+        private static void ReadSitelinkReport(Report report, SnapshotState state)
+        {
+            ReadSitelinkAssets(report, state.CampaignsByName, state.Sitelinks);
         }
 
         /// <summary>One ad group while it is being read.</summary>
@@ -850,10 +905,15 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
         private sealed class MonthDraft
         {
             private long _clicks;
+
             private decimal _conversions;
+
             private bool _hasClicks;
+
             private bool _hasConversions;
+
             private bool _hasImpressions;
+
             private long _impressions;
 
             internal long? clicks
@@ -984,6 +1044,24 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
 
                 return text;
             }
+        }
+
+        /// <summary>The collections held while reports are being read.</summary>
+        private sealed class SnapshotState
+        {
+            internal Dictionary<string, AdGroupDraft> AdGroups { get; } = new Dictionary<string, AdGroupDraft>(StringComparer.Ordinal);
+
+            internal List<CampaignDraft> Campaigns { get; } = new List<CampaignDraft>();
+
+            internal Dictionary<string, CampaignDraft> CampaignsByName { get; } = new Dictionary<string, CampaignDraft>(StringComparer.Ordinal);
+
+            internal List<ConversionAction> ConversionActions { get; } = new List<ConversionAction>();
+
+            internal List<ReportType> LoadedReports { get; } = new List<ReportType>();
+
+            internal Dictionary<DateOnly, MonthDraft> Months { get; } = new Dictionary<DateOnly, MonthDraft>();
+
+            internal List<SitelinkAsset> Sitelinks { get; } = new List<SitelinkAsset>();
         }
     }
 }

@@ -53,31 +53,39 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 CampaignData campaign = snapshot.Campaigns[i];
                 for (int j = 0; j < campaign.AdGroups.Count; j++)
                 {
-                    AdGroupData adGroup = campaign.AdGroups[j];
-                    for (int k = 0; k < adGroup.Keywords.Count; k++)
-                    {
-                        KeywordData keyword = adGroup.Keywords[k];
-                        if (!keyword.isEnabled || keyword.IsNegativeMatchType)
-                        {
-                            continue;
-                        }
-                        if (keyword.qualityScore < 1 || keyword.qualityScore > _threshold)
-                        {
-                            continue;
-                        }
-
-                        string message = "The keyword '" + keyword.Text + "' in campaign '" + campaign.Name
-                            + "', ad group '" + adGroup.Name + "' has Quality Score "
-                            + keyword.qualityScore.ToString(CultureInfo.InvariantCulture)
-                            + ", at or below the configured threshold of " + _threshold.ToString(CultureInfo.InvariantCulture)
-                            + ". The compliance guide's prose disallows 1 and 2; its automated-rule text says above 3."
-                            + " Pause or remove this keyword, or improve its ad and landing page relevance.";
-                        findings.Add(Finding(AdGrantSeverity.Error, message, keyword.Text));
-                    }
+                    AddAdGroupFindings(campaign, campaign.AdGroups[j], findings);
                 }
             }
 
             return findings.AsReadOnly();
+        }
+
+        private void AddAdGroupFindings(CampaignData campaign, AdGroupData adGroup, List<AdGrantsFinding> findings)
+        {
+            for (int k = 0; k < adGroup.Keywords.Count; k++)
+            {
+                KeywordData keyword = adGroup.Keywords[k];
+                if (!keyword.isEnabled || keyword.IsNegativeMatchType)
+                {
+                    continue;
+                }
+                if (keyword.qualityScore < 1 || keyword.qualityScore > _threshold)
+                {
+                    continue;
+                }
+
+                findings.Add(Finding(AdGrantSeverity.Error, BuildMessage(campaign, adGroup, keyword), keyword.Text));
+            }
+        }
+
+        private string BuildMessage(CampaignData campaign, AdGroupData adGroup, KeywordData keyword)
+        {
+            return "The keyword '" + keyword.Text + "' in campaign '" + campaign.Name
+                + "', ad group '" + adGroup.Name + "' has Quality Score "
+                + keyword.qualityScore.ToString(CultureInfo.InvariantCulture)
+                + ", at or below the configured threshold of " + _threshold.ToString(CultureInfo.InvariantCulture)
+                + ". The compliance guide's prose disallows 1 and 2; its automated-rule text says above 3."
+                + " Pause or remove this keyword, or improve its ad and landing page relevance.";
         }
     }
 }
