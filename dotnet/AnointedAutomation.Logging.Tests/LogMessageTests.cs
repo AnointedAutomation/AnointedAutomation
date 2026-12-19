@@ -112,17 +112,19 @@ namespace AnointedAutomation.Logging.Tests
         public void ConstructorWithId_RaisesLogAddedEvent()
         {
             // Arrange
+            int testId = 999;
+            string testMessage = $"Event test message with ID {Guid.NewGuid():N}";
             bool eventRaised = false;
-            LogMessage? capturedLog = null;
+            bool sawCompleteLog = false;
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
                 eventRaised = true;
-                capturedLog = e.Log;
+                if (e.Log.id == testId && e.Log.messageType == MessageType.Critical && string.Equals(e.Log.Message, testMessage, StringComparison.Ordinal))
+                {
+                    sawCompleteLog = true;
+                }
             };
             LogMessage.LogAdded += handler;
-
-            int testId = 999;
-            string testMessage = "Event test message with ID";
 
             try
             {
@@ -131,10 +133,7 @@ namespace AnointedAutomation.Logging.Tests
 
                 // Assert
                 Assert.True(eventRaised, "LogAdded event should be raised");
-                Assert.NotNull(capturedLog);
-                Assert.Equal(testId, capturedLog.id);
-                Assert.Equal(testMessage, capturedLog.Message);
-                Assert.Equal(MessageType.Critical, capturedLog.messageType);
+                Assert.True(sawCompleteLog, "LogAdded should raise the complete log with the expected id, type and message");
             }
             finally
             {
