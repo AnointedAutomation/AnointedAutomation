@@ -228,38 +228,8 @@ namespace AnointedAutomation.SEO.Robots
             {
                 report.Add(new SeoFinding("robots.policy.empty", SeoSeverity.Warning, "The policy has no user-agent groups."));
             }
-            if (_sitemaps.Count == 0)
-            {
-                report.Add(new SeoFinding("robots.sitemap.missing", SeoSeverity.Warning, "The policy declares no Sitemap line."));
-            }
-            else
-            {
-                for (int i = 0; i < _sitemaps.Count; i++)
-                {
-                    if (!IsAbsoluteUrl(_sitemaps[i]))
-                    {
-                        report.Add(new SeoFinding("robots.sitemap.relative", SeoSeverity.Error, "Sitemap \"" + _sitemaps[i] + "\" is not an absolute http(s) URL.", _sitemaps[i]));
-                    }
-                }
-            }
-
-            for (int i = 0; i < _groups.Count; i++)
-            {
-                RobotsGroup group = _groups[i];
-                if (group.UserAgents.Count == 0)
-                {
-                    report.Add(new SeoFinding("robots.group.empty", SeoSeverity.Error, "A group has no user agent."));
-                    continue;
-                }
-                if (group.Allows.Count == 0 && group.Disallows.Count == 0)
-                {
-                    report.Add(new SeoFinding("robots.group.no-rules", SeoSeverity.Error, "The group for " + string.Join(", ", group.UserAgents) + " has no Allow or Disallow rule."));
-                }
-                if (group.crawlDelay.HasValue && group.crawlDelay.Value > 120)
-                {
-                    report.Add(new SeoFinding("robots.crawl-delay.long", SeoSeverity.Warning, "Crawl-delay is " + group.crawlDelay.Value.ToString("0.###", CultureInfo.InvariantCulture) + " seconds; most crawlers ignore a delay over 120."));
-                }
-            }
+            ValidateSitemaps(report);
+            ValidateGroups(report);
 
             if (search == ContentSignalValue.None && aiInput == ContentSignalValue.None && aiTrain == ContentSignalValue.None)
             {
@@ -298,33 +268,10 @@ namespace AnointedAutomation.SEO.Robots
                 {
                     builder.Append('\n');
                 }
-                RobotsGroup group = _groups[i];
-                for (int j = 0; j < group.UserAgents.Count; j++)
-                {
-                    builder.Append("User-agent: ").Append(group.UserAgents[j]).Append('\n');
-                }
-                for (int j = 0; j < group.Disallows.Count; j++)
-                {
-                    builder.Append("Disallow: ").Append(group.Disallows[j]).Append('\n');
-                }
-                for (int j = 0; j < group.Allows.Count; j++)
-                {
-                    builder.Append("Allow: ").Append(group.Allows[j]).Append('\n');
-                }
-                if (group.crawlDelay.HasValue)
-                {
-                    builder.Append("Crawl-delay: ").Append(group.crawlDelay.Value.ToString("0.###", CultureInfo.InvariantCulture)).Append('\n');
-                }
+                AppendGroup(builder, _groups[i]);
             }
 
-            for (int i = 0; i < _sitemaps.Count; i++)
-            {
-                if (builder.Length > 0)
-                {
-                    builder.Append('\n');
-                }
-                builder.Append("Sitemap: ").Append(_sitemaps[i]).Append('\n');
-            }
+            AppendSitemaps(builder);
 
             string signals = ContentSignalLine();
             if (signals.Length > 0)
@@ -370,6 +317,75 @@ namespace AnointedAutomation.SEO.Robots
         {
             return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
                 && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
+        }
+
+        private void ValidateGroups(SeoReport report)
+        {
+            for (int i = 0; i < _groups.Count; i++)
+            {
+                RobotsGroup group = _groups[i];
+                if (group.UserAgents.Count == 0)
+                {
+                    report.Add(new SeoFinding("robots.group.empty", SeoSeverity.Error, "A group has no user agent."));
+                    continue;
+                }
+                if (group.Allows.Count == 0 && group.Disallows.Count == 0)
+                {
+                    report.Add(new SeoFinding("robots.group.no-rules", SeoSeverity.Error, "The group for " + string.Join(", ", group.UserAgents) + " has no Allow or Disallow rule."));
+                }
+                if (group.crawlDelay.HasValue && group.crawlDelay.Value > 120)
+                {
+                    report.Add(new SeoFinding("robots.crawl-delay.long", SeoSeverity.Warning, "Crawl-delay is " + group.crawlDelay.Value.ToString("0.###", CultureInfo.InvariantCulture) + " seconds; most crawlers ignore a delay over 120."));
+                }
+            }
+        }
+
+        private void ValidateSitemaps(SeoReport report)
+        {
+            if (_sitemaps.Count == 0)
+            {
+                report.Add(new SeoFinding("robots.sitemap.missing", SeoSeverity.Warning, "The policy declares no Sitemap line."));
+                return;
+            }
+            for (int i = 0; i < _sitemaps.Count; i++)
+            {
+                if (!IsAbsoluteUrl(_sitemaps[i]))
+                {
+                    report.Add(new SeoFinding("robots.sitemap.relative", SeoSeverity.Error, "Sitemap \"" + _sitemaps[i] + "\" is not an absolute http(s) URL.", _sitemaps[i]));
+                }
+            }
+        }
+
+        private static void AppendGroup(StringBuilder builder, RobotsGroup group)
+        {
+            for (int i = 0; i < group.UserAgents.Count; i++)
+            {
+                builder.Append("User-agent: ").Append(group.UserAgents[i]).Append('\n');
+            }
+            for (int i = 0; i < group.Disallows.Count; i++)
+            {
+                builder.Append("Disallow: ").Append(group.Disallows[i]).Append('\n');
+            }
+            for (int i = 0; i < group.Allows.Count; i++)
+            {
+                builder.Append("Allow: ").Append(group.Allows[i]).Append('\n');
+            }
+            if (group.crawlDelay.HasValue)
+            {
+                builder.Append("Crawl-delay: ").Append(group.crawlDelay.Value.ToString("0.###", CultureInfo.InvariantCulture)).Append('\n');
+            }
+        }
+
+        private void AppendSitemaps(StringBuilder builder)
+        {
+            for (int i = 0; i < _sitemaps.Count; i++)
+            {
+                if (builder.Length > 0)
+                {
+                    builder.Append('\n');
+                }
+                builder.Append("Sitemap: ").Append(_sitemaps[i]).Append('\n');
+            }
         }
     }
 
