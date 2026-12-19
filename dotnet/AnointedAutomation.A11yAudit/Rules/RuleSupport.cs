@@ -13,6 +13,7 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal static class RuleSupport
     {
+
         /// <summary>The form control types a label is expected for; a hidden, button, submit, reset or image input names itself.</summary>
         private static readonly HashSet<string> LabelledInputTypes = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -31,6 +32,16 @@ namespace AnointedAutomation.A11yAudit.Rules
             { "navigation", "navigation" },
             { "region", "region" },
             { "search", "search" }
+        };
+
+        /// <summary>The landmark role each tag carries, before form and section need a name.</summary>
+        private static readonly Dictionary<string, string> TagLandmarks = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { "main", "main" },
+            { "nav", "navigation" },
+            { "header", "banner" },
+            { "footer", "contentinfo" },
+            { "aside", "complementary" }
         };
 
         /// <summary>The element a page-level finding reports: the body, or the root of a page without one.</summary>
@@ -197,45 +208,29 @@ namespace AnointedAutomation.A11yAudit.Rules
             if (role != null)
             {
                 string trimmed = role.Trim();
-                string? mapped;
-                if (RoleLandmarks.TryGetValue(trimmed, out mapped))
-                {
-                    return mapped;
-                }
-
                 if (trimmed.Length > 0)
                 {
-                    return string.Empty;
+                    string? mapped;
+                    return RoleLandmarks.TryGetValue(trimmed, out mapped) ? mapped : string.Empty;
                 }
             }
 
             string tag = element.TagName;
-            if (string.Equals(tag, "main", StringComparison.Ordinal))
-            {
-                return "main";
-            }
-            if (string.Equals(tag, "nav", StringComparison.Ordinal))
-            {
-                return "navigation";
-            }
-            if (string.Equals(tag, "header", StringComparison.Ordinal))
-            {
-                return "banner";
-            }
-            if (string.Equals(tag, "footer", StringComparison.Ordinal))
-            {
-                return "contentinfo";
-            }
-            if (string.Equals(tag, "aside", StringComparison.Ordinal))
-            {
-                return "complementary";
-            }
             if (string.Equals(tag, "form", StringComparison.Ordinal) || string.Equals(tag, "section", StringComparison.Ordinal))
             {
-                return HasName(element) ? (string.Equals(tag, "form", StringComparison.Ordinal) ? "form" : "region") : string.Empty;
+                if (!HasName(element))
+                {
+                    return string.Empty;
+                }
+                if (string.Equals(tag, "form", StringComparison.Ordinal))
+                {
+                    return "form";
+                }
+                return "region";
             }
 
-            return string.Empty;
+            string? landmark;
+            return TagLandmarks.TryGetValue(tag, out landmark) ? landmark : string.Empty;
         }
 
         /// <summary>
@@ -323,5 +318,5 @@ namespace AnointedAutomation.A11yAudit.Rules
             return normalized.Contains("display:none", StringComparison.Ordinal)
                 || normalized.Contains("visibility:hidden", StringComparison.Ordinal);
         }
-    }
+}
 }

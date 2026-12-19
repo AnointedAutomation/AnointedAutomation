@@ -12,6 +12,7 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public sealed class WcagCoverageRow
     {
+
         /// <summary>Creates a coverage row.</summary>
         /// <param name="criterion">The success criterion, for example <c>1.1.1</c>. Not null or blank.</param>
         /// <param name="title">The W3C title of the criterion, for example <c>Non-text Content</c>. Not null or blank.</param>
@@ -28,74 +29,42 @@ namespace AnointedAutomation.A11yAudit
             IReadOnlyList<string> ruleIds,
             string reason)
         {
-            if (string.IsNullOrWhiteSpace(criterion))
-            {
-                throw new ArgumentException("A coverage row needs a success criterion.", nameof(criterion));
-            }
-            if (string.IsNullOrWhiteSpace(title))
-            {
-                throw new ArgumentException("A coverage row needs the title of the criterion.", nameof(title));
-            }
-            if (level == A11yLevel.None)
-            {
-                throw new ArgumentException("A coverage row needs a conformance level of A or AA.", nameof(level));
-            }
-            if (status == WcagCoverageStatus.None)
-            {
-                throw new ArgumentException("A coverage row needs a status.", nameof(status));
-            }
-            if (ruleIds == null)
-            {
-                throw new ArgumentNullException(nameof(ruleIds));
-            }
-            if (status == WcagCoverageStatus.NeedsManualReview && ruleIds.Count > 0)
-            {
-                throw new ArgumentException("A manual coverage row names no rule.", nameof(ruleIds));
-            }
-            if (status != WcagCoverageStatus.NeedsManualReview && ruleIds.Count == 0)
-            {
-                throw new ArgumentException("A checked or partly checked coverage row names at least one rule.", nameof(ruleIds));
-            }
-            if (string.IsNullOrWhiteSpace(reason))
-            {
-                throw new ArgumentException("A coverage row needs the reason for its status.", nameof(reason));
-            }
-
-            List<string> copy = new List<string>(ruleIds.Count);
-            for (int i = 0; i < ruleIds.Count; i++)
-            {
-                if (string.IsNullOrWhiteSpace(ruleIds[i]))
-                {
-                    throw new ArgumentException("A coverage row names a blank rule id.", nameof(ruleIds));
-                }
-                copy.Add(ruleIds[i]);
-            }
-
+            ValidateText(criterion, "A coverage row needs a success criterion.", nameof(criterion));
+            ValidateText(title, "A coverage row needs the title of the criterion.", nameof(title));
+            ValidateChoice(level, status);
+            ValidateText(reason, "A coverage row needs the reason for its status.", nameof(reason));
             Criterion = criterion;
             Title = title;
             this.level = level;
             this.status = status;
-            RuleIds = new ReadOnlyCollection<string>(copy);
+            RuleIds = new ReadOnlyCollection<string>(ValidateRuleIds(ruleIds, status));
             Reason = reason;
         }
 
         /// <summary>The WCAG 2.2 success criterion, for example <c>1.1.1</c>.</summary>
         public string Criterion { get; }
 
-        /// <summary>The W3C title of the criterion, for example <c>Non-text Content</c>.</summary>
-        public string Title { get; }
-
         /// <summary>The conformance level, A or AA.</summary>
         public A11yLevel level { get; }
 
-        /// <summary>How far the kit checks the criterion from static HTML.</summary>
-        public WcagCoverageStatus status { get; }
+        /// <summary>Why the criterion has that status, in one sentence.</summary>
+        public string Reason { get; }
 
         /// <summary>The rule ids that test the criterion, in registry order; empty for a manual row.</summary>
         public IReadOnlyList<string> RuleIds { get; }
 
-        /// <summary>Why the criterion has that status, in one sentence.</summary>
-        public string Reason { get; }
+        /// <summary>How far the kit checks the criterion from static HTML.</summary>
+        public WcagCoverageStatus status { get; }
+
+        /// <summary>The W3C title of the criterion, for example <c>Non-text Content</c>.</summary>
+        public string Title { get; }
+
+        /// <summary>Renders the level as <c>A</c> or <c>AA</c>.</summary>
+        /// <returns>The level word.</returns>
+        public string LevelText()
+        {
+            return level == A11yLevel.A ? "A" : "AA";
+        }
 
         /// <summary>Renders the status as the wording of the README table: <c>checked</c>, <c>partly</c> or <c>manual</c>.</summary>
         /// <returns>The short status word.</returns>
@@ -113,11 +82,47 @@ namespace AnointedAutomation.A11yAudit
             return "manual";
         }
 
-        /// <summary>Renders the level as <c>A</c> or <c>AA</c>.</summary>
-        /// <returns>The level word.</returns>
-        public string LevelText()
+        private static void ValidateChoice(A11yLevel level, WcagCoverageStatus status)
         {
-            return level == A11yLevel.A ? "A" : "AA";
+            if (level == A11yLevel.None)
+            {
+                throw new ArgumentException("A coverage row needs a conformance level of A or AA.", nameof(level));
+            }
+            if (status == WcagCoverageStatus.None)
+            {
+                throw new ArgumentException("A coverage row needs a status.", nameof(status));
+            }
         }
-    }
+
+        private static List<string> ValidateRuleIds(IReadOnlyList<string> ruleIds, WcagCoverageStatus status)
+        {
+            if (ruleIds == null)
+            {
+                throw new ArgumentNullException(nameof(ruleIds));
+            }
+            if (status == WcagCoverageStatus.NeedsManualReview && ruleIds.Count > 0)
+            {
+                throw new ArgumentException("A manual coverage row names no rule.", nameof(ruleIds));
+            }
+            if (status != WcagCoverageStatus.NeedsManualReview && ruleIds.Count == 0)
+            {
+                throw new ArgumentException("A checked or partly checked coverage row names at least one rule.", nameof(ruleIds));
+            }
+            List<string> copy = new List<string>(ruleIds.Count);
+            for (int i = 0; i < ruleIds.Count; i++)
+            {
+                ValidateText(ruleIds[i], "A coverage row names a blank rule id.", nameof(ruleIds));
+                copy.Add(ruleIds[i]);
+            }
+            return copy;
+        }
+
+        private static void ValidateText(string? value, string message, string parameterName)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new ArgumentException(message, parameterName);
+            }
+        }
+}
 }

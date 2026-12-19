@@ -12,61 +12,90 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     internal static class NativeRules
     {
+
         /// <summary>The page rules, sorted by id.</summary>
-        internal static readonly IReadOnlyList<IA11yRule> PageRuleList = new IA11yRule[]
-        {
-            new AccessibleAuthenticationRule(),
-            new AreaAltRule(),
-            new AriaAllowedRoleRule(),
-            new AriaHiddenFocusableRule(),
-            new AriaRequiredAttrRule(),
-            new AriaValidAttrRule(),
-            new AriaValidAttrValueRule(),
-            new AutocompleteValidRule(),
-            new BlinkRule(),
-            new ButtonNameRule(),
-            new BypassRule(),
-            new DraggingMovementsRule(),
-            new DuplicateIdRule(),
-            new EmptyHeadingRule(),
-            new EmptyLinkRule(),
-            new FocusNotObscuredRule(),
-            new FormControlLabelRule(),
-            new FrameTitleRule(),
-            new HeadingOrderRule(),
-            new HtmlLangRule(),
-            new HtmlLangValidRule(),
-            new ImgAltRule(),
-            new InputImageAltRule(),
-            new LabelContentNameMismatchRule(),
-            new LandmarkOneMainRule(),
-            new LandmarkUniqueRule(),
-            new LinkInTextBlockRule(),
-            new LinkNameRule(),
-            new ListRule(),
-            new ListItemRule(),
-            new MarqueeRule(),
-            new MetaRefreshRule(),
-            new MetaViewportRule(),
-            new ObjectAltRule(),
-            new PageHasHeadingOneRule(),
-            new PageTitleRule(),
-            new RegionRule(),
-            new RedundantEntryRule(),
-            new ScopeAttrValidRule(),
-            new SkipLinkTargetRule(),
-            new SvgNameRule(),
-            new TableCaptionRule(),
-            new TabindexRule(),
-            new TargetSizeRule(),
-            new TdHeadersAttrRule(),
-            new ThHasDataCellsRule()
-        };
+        internal static readonly IReadOnlyList<IA11yRule> PageRuleList = BuildPageRuleList();
 
         /// <summary>The site rules, sorted by id.</summary>
         internal static readonly IReadOnlyList<ISiteRule> SiteRuleList = new ISiteRule[]
         {
             new ConsistentHelpSiteRule()
         };
-    }
+
+        private static IReadOnlyList<IA11yRule> BuildPageRuleList()
+        {
+            List<IA11yRule> rules = new List<IA11yRule>();
+            rules.AddRange(NavigationRules());
+            rules.AddRange(FormRules());
+            rules.AddRange(MediaRules());
+            return rules.AsReadOnly();
+        }
+
+        private static IA11yRule[] FormRules()
+        {
+            return new IA11yRule[]
+            {
+                new FormControlLabelRule(),
+                new FrameTitleRule(),
+                new HeadingOrderRule(),
+                new HtmlLangRule(),
+                new HtmlLangValidRule(),
+                new ImgAltRule(),
+                new InputImageAltRule(),
+                new LabelContentNameMismatchRule(),
+                new LandmarkOneMainRule(),
+                new LandmarkUniqueRule(),
+                new LinkInTextBlockRule(),
+                new LinkNameRule(),
+                new ListRule(),
+                new ListItemRule(),
+                new MarqueeRule()
+            };
+        }
+
+        private static IA11yRule[] MediaRules()
+        {
+            return new IA11yRule[]
+            {
+                new MetaRefreshRule(),
+                new MetaViewportRule(),
+                new ObjectAltRule(),
+                new PageHasHeadingOneRule(),
+                new PageTitleRule(),
+                new RegionRule(),
+                new RedundantEntryRule(),
+                new ScopeAttrValidRule(),
+                new SkipLinkTargetRule(),
+                new SvgNameRule(),
+                new TableCaptionRule(),
+                new TabindexRule(),
+                new TargetSizeRule(),
+                new TdHeadersAttrRule(),
+                new ThHasDataCellsRule()
+            };
+        }
+
+        private static IA11yRule[] NavigationRules()
+        {
+            return new IA11yRule[]
+            {
+                new AccessibleAuthenticationRule(),
+                new AreaAltRule(),
+                new AriaAllowedRoleRule(),
+                new AriaHiddenFocusableRule(),
+                new AriaRequiredAttrRule(),
+                new AriaValidAttrRule(),
+                new AriaValidAttrValueRule(),
+                new AutocompleteValidRule(),
+                new BlinkRule(),
+                new ButtonNameRule(),
+                new BypassRule(),
+                new DraggingMovementsRule(),
+                new DuplicateIdRule(),
+                new EmptyHeadingRule(),
+                new EmptyLinkRule(),
+                new FocusNotObscuredRule()
+            };
+        }
+}
 }

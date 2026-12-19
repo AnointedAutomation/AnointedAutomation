@@ -13,33 +13,28 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public sealed class A11yReport
     {
-        private readonly List<ImpactCount> _counts;
-        private readonly List<TopFix> _topFixes;
-        private readonly List<PageSection> _pages;
-        private readonly List<string> _cleanPages;
+
         private readonly List<CannotCheckItem> _cannotCheck;
+
+        private readonly List<string> _cleanPages;
+
+        private readonly List<ImpactCount> _counts;
+
+        private readonly List<PageSection> _pages;
+
+        private readonly List<TopFix> _topFixes;
 
         /// <summary>Creates a report.</summary>
         /// <param name="siteUrl">The site the report is about. Not null or blank.</param>
         /// <param name="verdict">The one-paragraph verdict. Not null or blank.</param>
         /// <param name="generatedOn">The date the report says it was checked on. Injected, never read from the clock.</param>
-        /// <param name="counts">The failed counts by impact, most severe first. Not null; may be empty.</param>
-        /// <param name="topFixes">Up to five fixes, best first. Not null; may be empty.</param>
-        /// <param name="pages">The pages with findings, in crawl order. Not null; may be empty.</param>
-        /// <param name="cleanPages">The URLs of the pages with no findings, in crawl order. Not null; may be empty.</param>
-        /// <param name="cannotCheck">What the tool cannot check, in report order. Not null; may be empty.</param>
+        /// <param name="lists">
+        /// The counts, top fixes, pages, clean pages and cannot-check lists, in that order. None may be null.
+        /// </param>
         /// <exception cref="ArgumentException">
         /// The site URL or the verdict is blank, or a list is null.
         /// </exception>
-        public A11yReport(
-            string siteUrl,
-            string verdict,
-            DateOnly generatedOn,
-            IReadOnlyList<ImpactCount> counts,
-            IReadOnlyList<TopFix> topFixes,
-            IReadOnlyList<PageSection> pages,
-            IReadOnlyList<string> cleanPages,
-            IReadOnlyList<CannotCheckItem> cannotCheck)
+        public A11yReport(string siteUrl, string verdict, DateOnly generatedOn, params object?[] lists)
         {
             if (string.IsNullOrWhiteSpace(siteUrl))
             {
@@ -49,26 +44,16 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A report needs a verdict sentence.", nameof(verdict));
             }
-            if (counts == null)
+            if (lists == null || lists.Length != 5)
             {
-                throw new ArgumentException("A report needs a counts list; use an empty one for none.", nameof(counts));
+                throw new ArgumentException("A report needs its counts, top fixes, pages, clean pages and cannot-check lists.", nameof(lists));
             }
-            if (topFixes == null)
-            {
-                throw new ArgumentException("A report needs a top fixes list; use an empty one for none.", nameof(topFixes));
-            }
-            if (pages == null)
-            {
-                throw new ArgumentException("A report needs a page list; use an empty one for none.", nameof(pages));
-            }
-            if (cleanPages == null)
-            {
-                throw new ArgumentException("A report needs a clean page list; use an empty one for none.", nameof(cleanPages));
-            }
-            if (cannotCheck == null)
-            {
-                throw new ArgumentException("A report needs a cannot-check list; use an empty one for none.", nameof(cannotCheck));
-            }
+
+            IReadOnlyList<ImpactCount> counts = RequireList<ImpactCount>(lists[0], "A report needs a counts list; use an empty one for none.");
+            IReadOnlyList<TopFix> topFixes = RequireList<TopFix>(lists[1], "A report needs a top fixes list; use an empty one for none.");
+            IReadOnlyList<PageSection> pages = RequireList<PageSection>(lists[2], "A report needs a page list; use an empty one for none.");
+            IReadOnlyList<string> cleanPages = RequireList<string>(lists[3], "A report needs a clean page list; use an empty one for none.");
+            IReadOnlyList<CannotCheckItem> cannotCheck = RequireList<CannotCheckItem>(lists[4], "A report needs a cannot-check list; use an empty one for none.");
 
             SiteUrl = siteUrl;
             Verdict = verdict;
@@ -80,33 +65,65 @@ namespace AnointedAutomation.A11yAudit
             _cannotCheck = new List<CannotCheckItem>(cannotCheck);
         }
 
-        /// <summary>The site the report is about.</summary>
-        public string SiteUrl { get; }
-
-        /// <summary>The one-paragraph verdict a person reads first.</summary>
-        public string Verdict { get; }
-
-        /// <summary>The date the report says it was checked on, as the caller injected it.</summary>
-        public DateOnly generatedOn { get; }
-
-        /// <summary>The failed counts by impact, most severe first, each with its plain word.</summary>
-        public IReadOnlyList<ImpactCount> Counts { get { return _counts.AsReadOnly(); } }
-
-        /// <summary>Up to five fixes, best first, ranked by how many people are hit and how easy the fix is.</summary>
-        public IReadOnlyList<TopFix> TopFixes { get { return _topFixes.AsReadOnly(); } }
-
-        /// <summary>The pages with findings, in crawl order.</summary>
-        public IReadOnlyList<PageSection> Pages { get { return _pages.AsReadOnly(); } }
+        /// <summary>What the tool cannot check, in report order.</summary>
+        public IReadOnlyList<CannotCheckItem> CannotCheck { get { return _cannotCheck.AsReadOnly(); } }
 
         /// <summary>The URLs of the pages with no findings at all, in crawl order.</summary>
         public IReadOnlyList<string> CleanPages { get { return _cleanPages.AsReadOnly(); } }
 
-        /// <summary>What the tool cannot check, in report order.</summary>
-        public IReadOnlyList<CannotCheckItem> CannotCheck { get { return _cannotCheck.AsReadOnly(); } }
+        /// <summary>The failed counts by impact, most severe first, each with its plain word.</summary>
+        public IReadOnlyList<ImpactCount> Counts { get { return _counts.AsReadOnly(); } }
+
+        /// <summary>The date the report says it was checked on, as the caller injected it.</summary>
+        public DateOnly generatedOn { get; }
+
+        /// <summary>The pages with findings, in crawl order.</summary>
+        public IReadOnlyList<PageSection> Pages { get { return _pages.AsReadOnly(); } }
+
+        /// <summary>The site the report is about.</summary>
+        public string SiteUrl { get; }
+
+        /// <summary>Up to five fixes, best first, ranked by how many people are hit and how easy the fix is.</summary>
+        public IReadOnlyList<TopFix> TopFixes { get { return _topFixes.AsReadOnly(); } }
+
+        /// <summary>The one-paragraph verdict a person reads first.</summary>
+        public string Verdict { get; }
+
+        /// <summary>One thing the tool could not check, in a sentence a person can act on.</summary>
+        private static IReadOnlyList<T> RequireList<T>(object? value, string message)
+        {
+            if (value is not IReadOnlyList<T> list)
+            {
+                throw new ArgumentException(message, nameof(value));
+            }
+            return list;
+        }
+
+        /// <summary>One thing the tool could not check, in a sentence a person can act on.</summary>
+        public sealed class CannotCheckItem
+        {
+
+            /// <summary>Creates a cannot-check item.</summary>
+            /// <param name="text">The one sentence. Not null or blank.</param>
+            /// <exception cref="ArgumentException">The text is blank.</exception>
+            public CannotCheckItem(string text)
+            {
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    throw new ArgumentException("A cannot-check item needs its sentence.", nameof(text));
+                }
+
+                Text = text;
+            }
+
+            /// <summary>The one sentence that says what was not checked.</summary>
+            public string Text { get; }
+}
 
         /// <summary>One impact and its count, with the word the report shows, for example <c>Urgent</c> and <c>3</c>.</summary>
         public sealed class ImpactCount
         {
+
             /// <summary>Creates one impact count.</summary>
             /// <param name="word">The plain word for the impact, for example <c>Urgent</c>. Not null or blank.</param>
             /// <param name="count">How many failed findings have that impact. Not negative.</param>
@@ -126,63 +143,17 @@ namespace AnointedAutomation.A11yAudit
                 this.count = count;
             }
 
-            /// <summary>The plain word for the impact, for example <c>Urgent</c>.</summary>
-            public string Word { get; }
-
             /// <summary>How many failed findings have that impact.</summary>
             public int count { get; }
-        }
 
-        /// <summary>One of the top five fixes: the rule, what is wrong, how many places and how to fix it.</summary>
-        public sealed class TopFix
-        {
-            /// <summary>Creates a top fix.</summary>
-            /// <param name="ruleId">The rule id the group of findings shares. Not null or blank.</param>
-            /// <param name="whatIsWrong">The plain-language statement of the problem. Not null or blank.</param>
-            /// <param name="occurrences">How many places have it. At least 1.</param>
-            /// <param name="howToFix">The plain-language fix steps. Not null or blank.</param>
-            /// <exception cref="ArgumentException">A string is blank or the count is below 1.</exception>
-            public TopFix(string ruleId, string whatIsWrong, int occurrences, string howToFix)
-            {
-                if (string.IsNullOrWhiteSpace(ruleId))
-                {
-                    throw new ArgumentException("A top fix needs its rule id.", nameof(ruleId));
-                }
-                if (string.IsNullOrWhiteSpace(whatIsWrong))
-                {
-                    throw new ArgumentException("A top fix needs the statement of the problem.", nameof(whatIsWrong));
-                }
-                if (occurrences < 1)
-                {
-                    throw new ArgumentException("A top fix covers at least one place.", nameof(occurrences));
-                }
-                if (string.IsNullOrWhiteSpace(howToFix))
-                {
-                    throw new ArgumentException("A top fix needs the fix steps.", nameof(howToFix));
-                }
-
-                RuleId = ruleId;
-                WhatIsWrong = whatIsWrong;
-                this.occurrences = occurrences;
-                HowToFix = howToFix;
-            }
-
-            /// <summary>The rule id the grouped findings share.</summary>
-            public string RuleId { get; }
-
-            /// <summary>The plain-language statement of the problem.</summary>
-            public string WhatIsWrong { get; }
-
-            /// <summary>How many places on the site have it.</summary>
-            public int occurrences { get; }
-
-            /// <summary>The plain-language fix steps.</summary>
-            public string HowToFix { get; }
-        }
+            /// <summary>The plain word for the impact, for example <c>Urgent</c>.</summary>
+            public string Word { get; }
+}
 
         /// <summary>One page of the report and the problems on it.</summary>
         public sealed class PageSection
         {
+
             private readonly List<ReportItem> _items;
 
             /// <summary>Creates a page section.</summary>
@@ -207,16 +178,17 @@ namespace AnointedAutomation.A11yAudit
                 _items = new List<ReportItem>(items);
             }
 
-            /// <summary>The page URL.</summary>
-            public string Url { get; }
-
             /// <summary>The failed findings on the page, in document order.</summary>
             public IReadOnlyList<ReportItem> Items { get { return _items.AsReadOnly(); } }
-        }
+
+            /// <summary>The page URL.</summary>
+            public string Url { get; }
+}
 
         /// <summary>One problem on one page, in the words a content owner reads, then the line for the developer.</summary>
         public sealed class ReportItem
         {
+
             /// <summary>Creates a report item.</summary>
             /// <param name="whatIsWrong">What is wrong, in everyday language. Not null or blank.</param>
             /// <param name="where">The exact place on the page. Not null or blank.</param>
@@ -259,6 +231,12 @@ namespace AnointedAutomation.A11yAudit
                 DeveloperLine = developerLine;
             }
 
+            /// <summary>The rule id, WCAG criterion and selector for a developer.</summary>
+            public string DeveloperLine { get; }
+
+            /// <summary>The fix steps for a common CMS.</summary>
+            public string HowToFix { get; }
+
             /// <summary>What is wrong, in everyday language.</summary>
             public string WhatIsWrong { get; }
 
@@ -267,32 +245,54 @@ namespace AnointedAutomation.A11yAudit
 
             /// <summary>The one person the problem hurts.</summary>
             public string WhoItAffects { get; }
+}
 
-            /// <summary>The fix steps for a common CMS.</summary>
-            public string HowToFix { get; }
-
-            /// <summary>The rule id, WCAG criterion and selector for a developer.</summary>
-            public string DeveloperLine { get; }
-        }
-
-        /// <summary>One thing the tool could not check, in a sentence a person can act on.</summary>
-        public sealed class CannotCheckItem
+        /// <summary>One of the top five fixes: the rule, what is wrong, how many places and how to fix it.</summary>
+        public sealed class TopFix
         {
-            /// <summary>Creates a cannot-check item.</summary>
-            /// <param name="text">The one sentence. Not null or blank.</param>
-            /// <exception cref="ArgumentException">The text is blank.</exception>
-            public CannotCheckItem(string text)
+
+            /// <summary>Creates a top fix.</summary>
+            /// <param name="ruleId">The rule id the group of findings shares. Not null or blank.</param>
+            /// <param name="whatIsWrong">The plain-language statement of the problem. Not null or blank.</param>
+            /// <param name="occurrences">How many places have it. At least 1.</param>
+            /// <param name="howToFix">The plain-language fix steps. Not null or blank.</param>
+            /// <exception cref="ArgumentException">A string is blank or the count is below 1.</exception>
+            public TopFix(string ruleId, string whatIsWrong, int occurrences, string howToFix)
             {
-                if (string.IsNullOrWhiteSpace(text))
+                if (string.IsNullOrWhiteSpace(ruleId))
                 {
-                    throw new ArgumentException("A cannot-check item needs its sentence.", nameof(text));
+                    throw new ArgumentException("A top fix needs its rule id.", nameof(ruleId));
+                }
+                if (string.IsNullOrWhiteSpace(whatIsWrong))
+                {
+                    throw new ArgumentException("A top fix needs the statement of the problem.", nameof(whatIsWrong));
+                }
+                if (occurrences < 1)
+                {
+                    throw new ArgumentException("A top fix covers at least one place.", nameof(occurrences));
+                }
+                if (string.IsNullOrWhiteSpace(howToFix))
+                {
+                    throw new ArgumentException("A top fix needs the fix steps.", nameof(howToFix));
                 }
 
-                Text = text;
+                RuleId = ruleId;
+                WhatIsWrong = whatIsWrong;
+                this.occurrences = occurrences;
+                HowToFix = howToFix;
             }
 
-            /// <summary>The one sentence that says what was not checked.</summary>
-            public string Text { get; }
-        }
-    }
+            /// <summary>The plain-language fix steps.</summary>
+            public string HowToFix { get; }
+
+            /// <summary>How many places on the site have it.</summary>
+            public int occurrences { get; }
+
+            /// <summary>The rule id the grouped findings share.</summary>
+            public string RuleId { get; }
+
+            /// <summary>The plain-language statement of the problem.</summary>
+            public string WhatIsWrong { get; }
+}
+}
 }

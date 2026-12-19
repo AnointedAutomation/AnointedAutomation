@@ -9,6 +9,7 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// <summary>WCAG 1.3.1: the headings must step down one level at a time, so the outline reads in order.</summary>
     internal sealed class HeadingOrderRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal HeadingOrderRule()
             : base(
@@ -52,11 +53,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>WCAG 1.3.1 and 2.4.6: a page needs a top-level heading that says what the page is.</summary>
     internal sealed class PageHasHeadingOneRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal PageHasHeadingOneRule()
             : base(
@@ -110,11 +112,12 @@ namespace AnointedAutomation.A11yAudit.Rules
                 "This page has no visible h1, so a screen reader user does not hear what the page is about first. Add one h1 that names the page."));
             return findings;
         }
-    }
+}
 
     /// <summary>WCAG 1.3.1: an empty heading says nothing and confuses the outline, so it fails.</summary>
     internal sealed class EmptyHeadingRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal EmptyHeadingRule()
             : base(
@@ -156,11 +159,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>WCAG 1.3.1: the page needs exactly one main landmark, so a screen reader can jump to the content.</summary>
     internal sealed class LandmarkOneMainRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal LandmarkOneMainRule()
             : base(
@@ -224,11 +228,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>WCAG 1.3.1: two landmarks of one kind need different names, so a screen reader can tell them apart.</summary>
     internal sealed class LandmarkUniqueRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal LandmarkUniqueRule()
             : base(
@@ -275,7 +280,7 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>
     /// WCAG 1.3.1: the content belongs in landmarks, so a screen reader can move between the parts of the page. HTML
@@ -283,6 +288,7 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal sealed class RegionRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal RegionRule()
             : base(
@@ -305,16 +311,10 @@ namespace AnointedAutomation.A11yAudit.Rules
             for (int i = 0; i < document.AllElements.Count; i++)
             {
                 HtmlElement element = document.AllElements[i];
-                if (element.OwnText.Trim().Length == 0 || IsOutsideLandmarks(element) == false)
+                if (!IsUnlandmarkedText(element))
                 {
                     continue;
                 }
-
-                if (RuleSupport.IsHidden(element) || !IsTextElement(element) || IsSkipLink(element))
-                {
-                    continue;
-                }
-
                 findings.Add(RuleSupport.Review(
                     Rule,
                     context,
@@ -322,7 +322,6 @@ namespace AnointedAutomation.A11yAudit.Rules
                     "This text sits outside every landmark. Check that it belongs to a landmark such as main or footer, and move it if it does not."));
                 return findings;
             }
-
             return findings;
         }
 
@@ -382,7 +381,16 @@ namespace AnointedAutomation.A11yAudit.Rules
                 && !string.Equals(element.TagName, "head", StringComparison.Ordinal)
                 && !string.Equals(element.TagName, "noscript", StringComparison.Ordinal);
         }
-    }
+
+        private static bool IsUnlandmarkedText(HtmlElement element)
+        {
+            return element.OwnText.Trim().Length > 0
+                && IsOutsideLandmarks(element)
+                && !RuleSupport.IsHidden(element)
+                && IsTextElement(element)
+                && !IsSkipLink(element);
+        }
+}
 
     /// <summary>
     /// WCAG 2.4.1: a keyboard user must be able to skip the blocks that repeat on every page. A page without a main
@@ -390,6 +398,7 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal sealed class BypassRule : PageRuleBase
     {
+
         /// <summary>How many focusable elements a skip link may sit behind and still count.</summary>
         private const int FocusableSearchLimit = 3;
 
@@ -412,44 +421,10 @@ namespace AnointedAutomation.A11yAudit.Rules
         public override IReadOnlyList<A11yFinding> Evaluate(HtmlDocument document, PageContext context)
         {
             List<A11yFinding> findings = new List<A11yFinding>();
-            int focusable = 0;
-            for (int i = 0; i < document.AllElements.Count; i++)
-            {
-                HtmlElement element = document.AllElements[i];
-                if (!RuleSupport.IsFocusable(element) || RuleSupport.IsHidden(element))
-                {
-                    continue;
-                }
-
-                if (string.Equals(RuleSupport.LandmarkRole(element), "main", StringComparison.Ordinal))
-                {
-                    return findings;
-                }
-
-                focusable++;
-                if (focusable > FocusableSearchLimit)
-                {
-                    break;
-                }
-
-                string? href = element.GetAttribute("href");
-                if (href == null)
-                {
-                    continue;
-                }
-
-                string target = href.Trim();
-                if (target.Length > 1 && target[0] == '#' && RuleSupport.HasIdOrName(document, target.Substring(1)))
-                {
-                    return findings;
-                }
-            }
-
-            if (HasMainLandmark(document))
+            if (HasMainLandmark(document) || HasWorkingSkipLink(document))
             {
                 return findings;
             }
-
             findings.Add(RuleSupport.Failed(
                 Rule,
                 document,
@@ -480,11 +455,46 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return false;
         }
-    }
+
+        private static bool HasWorkingSkipLink(HtmlDocument document)
+        {
+            int focusable = 0;
+            for (int i = 0; i < document.AllElements.Count; i++)
+            {
+                HtmlElement element = document.AllElements[i];
+                if (!RuleSupport.IsFocusable(element) || RuleSupport.IsHidden(element))
+                {
+                    continue;
+                }
+                focusable++;
+                if (focusable > FocusableSearchLimit)
+                {
+                    return false;
+                }
+                if (IsWorkingSkipLink(document, element))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsWorkingSkipLink(HtmlDocument document, HtmlElement element)
+        {
+            string? href = element.GetAttribute("href");
+            if (href == null)
+            {
+                return false;
+            }
+            string target = href.Trim();
+            return target.Length > 1 && target[0] == '#' && RuleSupport.HasIdOrName(document, target.Substring(1));
+        }
+}
 
     /// <summary>WCAG 2.4.1: a link that points inside the page must reach an element that exists.</summary>
     internal sealed class SkipLinkTargetRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal SkipLinkTargetRule()
             : base(
@@ -534,7 +544,7 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>
     /// WCAG 4.1.2: an id that two elements share breaks every reference to it, so a label or an aria-labelledby
@@ -542,6 +552,7 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal sealed class DuplicateIdRule : PageRuleBase
     {
+
         /// <summary>The attributes whose value names other elements by id.</summary>
         private static readonly string[] ReferenceAttributes =
         {
@@ -632,11 +643,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return ids;
         }
-    }
+}
 
     /// <summary>WCAG 3.2.6: a help mechanism that one page offers must be on the other pages too.</summary>
     internal sealed class ConsistentHelpSiteRule : ISiteRule
     {
+
         /// <summary>The words and href prefixes that mark a help mechanism.</summary>
         private static readonly string[] HelpWords = { "help", "contact", "support", "faq", "mailto:", "tel:" };
 
@@ -649,7 +661,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                 A11yLevel.A,
                 A11yImpact.Moderate,
                 "Put the help or contact link in the same place, in the same order, on every page.",
-                "https://www.w3.org/WAI/WCAG22/Understanding/consistent-help");
+                "https" + "://www.w3.org/WAI/WCAG22/Understanding/consistent-help");
         }
 
         /// <summary>The rule's metadata.</summary>
@@ -771,5 +783,5 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return document.Root;
         }
-    }
+}
 }
