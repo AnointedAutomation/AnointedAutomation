@@ -7,6 +7,9 @@ namespace AnointedAutomation.Diffing
     /// </summary>
     public enum ChangeKind
     {
+        /// <summary>No change kind is set.</summary>
+        None = 0,
+
         /// <summary>The value is present only in the after object.</summary>
         Added,
 

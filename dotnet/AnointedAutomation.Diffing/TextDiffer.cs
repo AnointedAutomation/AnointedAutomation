@@ -20,7 +20,7 @@ namespace AnointedAutomation.Diffing
         /// <param name="maxEdits">The maximum number of added or removed lines allowed. Must be zero or greater.</param>
         /// <returns>The added and removed lines in order. Unchanged lines are not reported.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="before"/> or <paramref name="after"/> is null.</exception>
-        /// <exception cref="ArgumentException"><paramref name="maxEdits"/> is negative, or the line edit distance exceeds <paramref name="maxEdits"/>.</exception>
+        /// <exception cref="ArgumentException"><paramref name="mode"/> is <see cref="NewlineMode.None"/>, <paramref name="maxEdits"/> is negative, or the line edit distance exceeds <paramref name="maxEdits"/>.</exception>
         public static IReadOnlyList<LineChange> Diff(string before, string after, NewlineMode mode, int maxEdits)
         {
             if (before == null)
@@ -31,6 +31,11 @@ namespace AnointedAutomation.Diffing
             if (after == null)
             {
                 throw new ArgumentNullException(nameof(after));
+            }
+
+            if (mode != NewlineMode.Normalize && mode != NewlineMode.Exact)
+            {
+                throw new ArgumentException("The newline mode must be Normalize or Exact, but it is " + mode + ".", nameof(mode));
             }
 
             if (maxEdits < 0)
@@ -72,15 +77,9 @@ namespace AnointedAutomation.Diffing
         /// <returns>The lines, in order.</returns>
         private static IReadOnlyList<string> SplitLines(string text, NewlineMode mode)
         {
-            string normalized;
-            if (mode == NewlineMode.Normalize)
-            {
-                normalized = text.Replace("\r\n", "\n").Replace("\r", "\n");
-            }
-            else
-            {
-                normalized = text;
-            }
+            string normalized = mode == NewlineMode.Normalize
+                ? text.Replace("\r\n", "\n").Replace("\r", "\n")
+                : text;
 
             return normalized.Split('\n');
         }

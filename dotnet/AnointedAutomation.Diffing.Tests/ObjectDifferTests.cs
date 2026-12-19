@@ -69,6 +69,15 @@ namespace AnointedAutomation.Diffing.Tests
             Assert.Throws<ArgumentNullException>(() => ObjectDiffer.Diff(new object(), new object(), null!, 10));
         }
 
+        /// <summary>
+        /// Proves that a zero maxDepth is refused instead of silently becoming the serializer default of 64.
+        /// </summary>
+        [Fact]
+        public void Diff_ZeroMaxDepth_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => ObjectDiffer.Diff(new object(), new object(), EmptyOptions(), 0));
+        }
+
         private static JsonDiffOptions EmptyOptions()
         {
             return new JsonDiffOptions(new Dictionary<string, string>(StringComparer.Ordinal));

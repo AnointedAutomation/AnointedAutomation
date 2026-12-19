@@ -19,10 +19,10 @@ namespace AnointedAutomation.Diffing
         /// <param name="before">The starting object, or null.</param>
         /// <param name="after">The target object, or null.</param>
         /// <param name="options">The JSON diff options, including array key mappings.</param>
-        /// <param name="maxDepth">The maximum serialization depth. Must be zero or greater.</param>
+        /// <param name="maxDepth">The maximum serialization depth. Must be one or greater.</param>
         /// <returns>The JSON changes between the serialized objects.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
-        /// <exception cref="ArgumentException"><paramref name="maxDepth"/> is negative.</exception>
+        /// <exception cref="ArgumentException"><paramref name="maxDepth"/> is zero or negative.</exception>
         public static IReadOnlyList<JsonChange> Diff(object? before, object? after, JsonDiffOptions options, int maxDepth)
         {
             if (options == null)
@@ -30,9 +30,9 @@ namespace AnointedAutomation.Diffing
                 throw new ArgumentNullException(nameof(options));
             }
 
-            if (maxDepth < 0)
+            if (maxDepth < 1)
             {
-                throw new ArgumentException("The maximum depth must be zero or greater, but it is " + maxDepth + ".", nameof(maxDepth));
+                throw new ArgumentException("The maximum depth must be one or greater, but it is " + maxDepth + ".", nameof(maxDepth));
             }
 
             JsonSerializerOptions serializerOptions = new JsonSerializerOptions

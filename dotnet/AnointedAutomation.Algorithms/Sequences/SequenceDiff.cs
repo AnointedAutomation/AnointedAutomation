@@ -267,6 +267,9 @@ namespace AnointedAutomation.Algorithms.Sequences
     /// </summary>
     public enum SequenceEditKind
     {
+        /// <summary>No edit kind is set.</summary>
+        None = 0,
+
         /// <summary>The elements are unchanged.</summary>
         Equal,
 

@@ -64,18 +64,18 @@ IReadOnlyList<JsonChange> objectChanges = ObjectDiffer.Diff(
 | Type | Kind | Purpose |
 |---|---|---|
 | `TextDiffer` | static class | `IReadOnlyList<LineChange> Diff(string before, string after, NewlineMode mode, int maxEdits)` reports added and removed lines with 1-based line numbers. |
-| `NewlineMode` | enum | `Normalize` treats `\r\n` and `\r` as `\n`; `Exact` splits on `\n` only and keeps `\r` in line text. |
+| `NewlineMode` | enum | `None` is unset; `Normalize` treats `\r\n` and `\r` as `\n`; `Exact` splits on `\n` only and keeps `\r` in line text. |
 | `LineChange` | sealed class | One line change: `ChangeKind Kind` (Added or Removed), `int? BeforeLine`, `int? AfterLine`, `string Text`. |
 | `JsonDiffer` | static class | `IReadOnlyList<JsonChange> Diff(JsonNode? before, JsonNode? after, JsonDiffOptions options)` reports changes by JSON Pointer path. |
 | `JsonDiffOptions` | sealed class | `JsonDiffOptions(IReadOnlyDictionary<string, string> arrayKeysByPointer)` maps a JSON Pointer pattern to an array key property. |
 | `JsonChange` | sealed class | One JSON change: `string Path`, `ChangeKind Kind`, `bool BeforeExists`, `JsonNode? Before`, `bool AfterExists`, `JsonNode? After`. |
-| `ObjectDiffer` | static class | `IReadOnlyList<JsonChange> Diff(object? before, object? after, JsonDiffOptions options, int maxDepth)` compares .NET objects through cycle-safe JSON serialization. |
-| `ChangeKind` | enum | `Added`, `Removed`, `Changed`. |
+| `ObjectDiffer` | static class | `IReadOnlyList<JsonChange> Diff(object? before, object? after, JsonDiffOptions options, int maxDepth)` compares .NET objects through cycle-safe JSON serialization; `maxDepth` must be one or greater. |
+| `ChangeKind` | enum | `None`, `Added`, `Removed`, `Changed`. |
 
 ## Failure behavior
 
 Caller programming errors throw at the public boundary: a null argument throws `ArgumentNullException`, and an invalid
-definition (a negative bound, a duplicate or missing array key) throws `ArgumentException`. Problems in caller data are
+definition (a negative bound, a zero `maxDepth`, a duplicate or missing array key) throws `ArgumentException`. Problems in caller data are
 returned as findings, never thrown. There are no fallback values: a value the caller did not give is `null`, never `0`
 or an invented default. The library has no `try`/`catch`, no I/O, no clock reads, no reflection and no static mutable
 state.

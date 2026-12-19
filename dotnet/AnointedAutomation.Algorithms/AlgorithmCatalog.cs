@@ -77,54 +77,7 @@ namespace AnointedAutomation.Algorithms
             Dictionary<string, AlgorithmInfo> byName = new Dictionary<string, AlgorithmInfo>(StringComparer.Ordinal);
             foreach (Type type in types)
             {
-                MethodInfo[] methods = type.GetMethods(
-                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance
-                    | BindingFlags.DeclaredOnly);
-                for (int i = 0; i < methods.Length; i++)
-                {
-                    MethodInfo method = methods[i];
-                    AlgorithmAttribute? attribute = method.GetCustomAttribute<AlgorithmAttribute>();
-                    if (attribute == null)
-                    {
-                        continue;
-                    }
-
-                    if (!method.IsPublic || !method.IsStatic)
-                    {
-                        throw new InvalidOperationException(
-                            "The algorithm '" + attribute.Name + "' is on " + type.FullName + "." + method.Name
-                            + ", which must be a public static method so a caller can run it.");
-                    }
-
-                    if (!IsSupported(method.ReturnType))
-                    {
-                        throw new InvalidOperationException(
-                            "The algorithm '" + attribute.Name + "' returns " + method.ReturnType.Name
-                            + ", which cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<> or IEqualityComparer<>.");
-                    }
-
-                    ParameterInfo[] parameters = method.GetParameters();
-                    for (int p = 0; p < parameters.Length; p++)
-                    {
-                        if (!IsSupported(parameters[p].ParameterType))
-                        {
-                            throw new InvalidOperationException(
-                                "The algorithm '" + attribute.Name + "' takes a parameter of type "
-                                + parameters[p].ParameterType.Name
-                                + ", which cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<> or IEqualityComparer<>.");
-                        }
-                    }
-
-                    if (byName.ContainsKey(attribute.Name))
-                    {
-                        throw new InvalidOperationException(
-                            "Two algorithms share the name '" + attribute.Name + "', so a caller cannot say which one it wants.");
-                    }
-
-                    AlgorithmInfo info = new AlgorithmInfo(attribute, method, Array.AsReadOnly(parameters));
-                    found.Add(info);
-                    byName.Add(attribute.Name, info);
-                }
+                AddType(type, found, byName);
             }
 
             found.Sort(CompareByName);
@@ -174,6 +127,35 @@ namespace AnointedAutomation.Algorithms
         }
 
         /// <summary>
+        /// Adds every attributed method declared on <paramref name="type"/> to the catalog.
+        /// </summary>
+        /// <param name="type">The type to scan.</param>
+        /// <param name="found">The algorithms collected so far.</param>
+        /// <param name="byName">The algorithms collected so far, indexed by name.</param>
+        private static void AddType(Type type, List<AlgorithmInfo> found, Dictionary<string, AlgorithmInfo> byName)
+        {
+            foreach (MethodInfo method in type.GetTypeInfo().DeclaredMethods)
+            {
+                AlgorithmAttribute? attribute = method.GetCustomAttribute<AlgorithmAttribute>();
+                if (attribute == null)
+                {
+                    continue;
+                }
+
+                ValidateMethod(type, method, attribute);
+                if (byName.ContainsKey(attribute.Name))
+                {
+                    throw new InvalidOperationException(
+                        "Two algorithms share the name '" + attribute.Name + "', so a caller cannot say which one it wants.");
+                }
+
+                AlgorithmInfo info = new AlgorithmInfo(attribute, method, Array.AsReadOnly(method.GetParameters()));
+                found.Add(info);
+                byName.Add(attribute.Name, info);
+            }
+        }
+
+        /// <summary>
         /// Orders two algorithms by name, so the catalog reads the same on every run and every machine.
         /// </summary>
         /// <param name="left">One algorithm.</param>
@@ -202,6 +184,41 @@ namespace AnointedAutomation.Algorithms
         private static IReadOnlyList<AlgorithmInfo> LoadAll()
         {
             return Build(typeof(AlgorithmCatalog).Assembly.GetTypes());
+        }
+
+        /// <summary>
+        /// Checks that an attributed method is runnable from the catalog: public, static and of supported types.
+        /// </summary>
+        /// <param name="type">The type that declares the method.</param>
+        /// <param name="method">The attributed method.</param>
+        /// <param name="attribute">The description on the method.</param>
+        private static void ValidateMethod(Type type, MethodInfo method, AlgorithmAttribute attribute)
+        {
+            if (!method.IsPublic || !method.IsStatic)
+            {
+                throw new InvalidOperationException(
+                    "The algorithm '" + attribute.Name + "' is on " + type.FullName + "." + method.Name
+                    + ", which must be a public static method so a caller can run it.");
+            }
+
+            if (!IsSupported(method.ReturnType))
+            {
+                throw new InvalidOperationException(
+                    "The algorithm '" + attribute.Name + "' returns " + method.ReturnType.Name
+                    + ", which cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<> or IEqualityComparer<>.");
+            }
+
+            ParameterInfo[] parameters = method.GetParameters();
+            for (int p = 0; p < parameters.Length; p++)
+            {
+                if (!IsSupported(parameters[p].ParameterType))
+                {
+                    throw new InvalidOperationException(
+                        "The algorithm '" + attribute.Name + "' takes a parameter of type "
+                        + parameters[p].ParameterType.Name
+                        + ", which cannot cross a command line. Use long, int, double, decimal, bool, string, int[], IReadOnlyList<> or IEqualityComparer<>.");
+                }
+            }
         }
     }
 }

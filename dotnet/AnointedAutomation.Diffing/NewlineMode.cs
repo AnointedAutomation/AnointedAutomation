@@ -7,6 +7,9 @@ namespace AnointedAutomation.Diffing
     /// </summary>
     public enum NewlineMode
     {
+        /// <summary>No newline mode is set.</summary>
+        None = 0,
+
         /// <summary>Treats <c>\r\n</c> and <c>\r</c> as <c>\n</c> so the same document compares equal either way.</summary>
         Normalize,
 

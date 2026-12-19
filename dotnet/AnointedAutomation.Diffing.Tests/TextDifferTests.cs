@@ -65,6 +65,15 @@ namespace AnointedAutomation.Diffing.Tests
         }
 
         /// <summary>
+        /// Proves that an unset newline mode is refused instead of being treated as Exact.
+        /// </summary>
+        [Fact]
+        public void Diff_NoneNewlineMode_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => TextDiffer.Diff("a", "b", NewlineMode.None, 10));
+        }
+
+        /// <summary>
         /// Proves that null text is refused where it is typed.
         /// </summary>
         [Theory]
