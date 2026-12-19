@@ -753,6 +753,30 @@
       "notes": "Dimension has four sbyte exponents (LengthExponent, MassExponent, TimeExponent, TemperatureExponent); multiplication adds and division subtracts them with checked casts and throws OverflowException on overflow. Unit holds Symbol, Dimension, ScaleToSi, OffsetToSi and TemperatureKind; Units has built-in length, mass, duration and temperature units plus delta temperature units. Quantity rejects a null unit and a non-finite value. ConvertTo requires equal dimension and temperature kind; + and - require equal dimension and follow the temperature rules; * and / reject nonzero-offset units and return a derived unit named from m, kg, s, K in that order (dimensionless is 1). Dividing by a zero-valued quantity throws DivideByZeroException. Tests compare values with relative tolerance 1e-12."
     },
     {
+      "id": "AnointedAutomation.Caching",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "An in-memory reference cache for .NET with no dependencies: an `ICache` contract with absolute and sliding expiration on an injected `TimeProvider`, a replaceable `IEvictionPolicy`, and an LRU policy with capacity enforcement.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Caching",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Caching",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Caching/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Caching"
+      ],
+      "keyTypes": [
+        "ICache<TKey,TValue>",
+        "MemoryCache<TKey,TValue>",
+        "CacheEntryOptions",
+        "IEvictionPolicy<TKey>",
+        "LruEvictionPolicy<TKey>"
+      ],
+      "notes": "An in-memory reference cache for .NET with no dependencies. MemoryCache<TKey,TValue>(capacity, evictionPolicy, timeProvider) is the in-memory implementation. TryGet returns true for a cached null or default, so misses are distinguishable from cached defaults. CacheEntryOptions takes absolute and sliding expiration explicitly; both null means no expiration and each set value must be greater than zero. An entry expires when now >= expiresAt, so the exact boundary counts as expired, and an expired entry found by any read is removed and never revived. A sliding deadline moves to now + sliding on every hit, capped at the absolute deadline when both are set. LruEvictionPolicy<TKey> uses a linked list and a dictionary for O(1) add, access, remove and victim selection. One private lock guards the dictionary and the policy."
+    },
+    {
       "id": "AnointedAutomation.Firecrawl",
       "version": "1.0.0",
       "targetFramework": "net10.0",
