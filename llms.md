@@ -663,6 +663,41 @@ IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(normalized,
 DuplicateReport duplicates = DataQualityEngine.FindDuplicates(normalized, new string[] { "name" });
 ```
 
+### AnointedAutomation.Reporting 1.0.0
+
+Pure, in-memory tabular reporting: group records by caller keys, compute count, sum, min, max and average in decimal, keep the requested column order, format cells with an explicit culture, and write RFC 4180 CSV to a caller TextWriter.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Reporting`
+- Key types: `AggregateKind`, `ReportColumn`, `ReportDefinition`, `ReportBuilder`, `ReportTable`, `ReportFormatter`, `CsvTableWriter`, `ReportException`
+- Notes: `ReportBuilder.Build(definition, rows)` groups rows by the group key fields in one pass and computes each column's aggregate per group, in first-appearance group order. `Count` with no field counts rows; `Count` with a field counts non-null values. `Sum`, `Min`, `Max` and `Average` skip null values and yield `null` when a group has no non-null value; `Average` is sum divided by non-null count with no rounding. Numeric aggregates accept `decimal`, `int` and `long`; any other type throws `ReportException` naming the row index and field. `ReportFormatter(CultureInfo, IReadOnlyDictionary<string, string>)` formats cells with an explicit culture and per-header format strings without changing underlying values; a null cell renders as an empty string. `CsvTableWriter.Write(table, formatter, writer)` writes RFC 4180 CSV (comma delimiter, `\r\n` line ending, quoted fields with doubled inner quotes) to a caller `TextWriter`, which is not disposed.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Reporting (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Reporting/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Reporting
+```
+
+```csharp
+using AnointedAutomation.Reporting;
+
+IReadOnlyList<IReadOnlyDictionary<string, object?>> rows = new List<IReadOnlyDictionary<string, object?>>
+{
+    new Dictionary<string, object?> { ["department"] = "Sales", ["amount"] = 100m },
+    new Dictionary<string, object?> { ["department"] = "Sales", ["amount"] = 200m },
+    new Dictionary<string, object?> { ["department"] = "Engineering", ["amount"] = 50m },
+};
+
+ReportDefinition definition = new ReportDefinition(
+    new string[] { "department" },
+    new ReportColumn[]
+    {
+        ReportColumn.Key("department", "Department"),
+        ReportColumn.Aggregate("Total", AggregateKind.Sum, "amount"),
+    });
+
+ReportTable table = ReportBuilder.Build(definition, rows);
+```
+
 ### AnointedAutomation.DocumentProcessing 1.0.0
 
 Offline plain-text document parsing with no dependencies: numbered lines, blank-line separated sections, labeled field extraction with caller converters, and typed findings for missing, duplicate and invalid fields.

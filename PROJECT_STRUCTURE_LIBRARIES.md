@@ -873,6 +873,13 @@ Evaluate typed rule expressions against a supplied fact set with three-valued lo
 
 - Key types: `FactSet`, `RuleExpression`, `Comparison`, `ComparisonOperator`, `AllOf`, `AnyOf`, `Not`, `NullCheck`, `Rule`, `RuleEvaluator`, `RuleResult`, `RuleDecision`, `RuleProblem`
 - Tests: `AnointedAutomation.RulesEngine.Tests`.
+
+- README.md: usage and reference.
+
+### 51. AnointedAutomation.Reporting v1.0.0 (`dotnet/AnointedAutomation.Reporting/`)
+Pure, in-memory tabular reporting: group records by caller keys, compute count, sum, min, max and average in decimal, keep the requested column order, format cells with an explicit culture, and write RFC 4180 CSV to a caller TextWriter.
+
+- Tests: `AnointedAutomation.Reporting.Tests`.
 - README.md: usage and reference.
 
 ## JavaScript Packages (`js/`)

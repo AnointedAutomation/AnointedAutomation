@@ -1240,6 +1240,33 @@
       "notes": "NormalizationPlan holds per-field normalizers in plan order and never mutates its input. DataQualityEngine is static: Normalize, Check and FindDuplicates work over a list of field-keyed text records. QualityFinding carries Row, Field, RuleId and Code; DuplicateReport carries Groups, BlankKeyRows, TotalRows and DistinctKeyCount. RegexCheck builds one regex with RegexOptions.CultureInvariant and a 100 ms timeout; a timeout is logged at Warning through AnointedAutomation.Logging and reported as code check-timeout."
     },
     {
+      "id": "AnointedAutomation.Reporting",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Pure, in-memory tabular reporting: group records by caller keys, compute count, sum, min, max and average in decimal, keep the requested column order, format cells with an explicit culture, and write RFC 4180 CSV to a caller TextWriter.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Reporting",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Reporting",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Reporting/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Reporting"
+      ],
+      "keyTypes": [
+        "AggregateKind",
+        "ReportColumn",
+        "ReportDefinition",
+        "ReportBuilder",
+        "ReportTable",
+        "ReportFormatter",
+        "CsvTableWriter",
+        "ReportException"
+      ],
+      "notes": "ReportBuilder.Build(definition, rows) groups rows by the group key fields in one pass and computes each column's aggregate per group, in first-appearance group order. Count with no field counts rows; Count with a field counts non-null values. Sum, Min, Max and Average skip null values and yield null when a group has no non-null value; Average is sum divided by non-null count with no rounding. Numeric aggregates accept decimal, int and long; any other type throws ReportException naming the row index and field. ReportFormatter(CultureInfo, IReadOnlyDictionary<string, string>) formats cells with an explicit culture and per-header format strings without changing underlying values; a null cell renders as an empty string. CsvTableWriter.Write(table, formatter, writer) writes RFC 4180 CSV (comma delimiter, CRLF line ending, quoted fields with doubled inner quotes) to a caller TextWriter, which is not disposed."
+    },
+    {
       "id": "AnointedAutomation.DocumentProcessing",
       "version": "1.0.0",
       "targetFramework": "net10.0",
