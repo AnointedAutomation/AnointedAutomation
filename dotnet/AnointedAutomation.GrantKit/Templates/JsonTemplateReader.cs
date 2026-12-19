@@ -41,20 +41,10 @@ namespace AnointedAutomation.GrantKit.Templates
                 }
                 else if (reader.TokenType == JsonTokenType.PropertyName)
                 {
-                    string? key = reader.GetString();
-                    if (key == null)
-                    {
-                        throw new GrantKitFormatException(
-                            "A JSON property name must not be null.",
-                            lineMap.LineOf(reader.TokenStartIndex),
-                            lineMap.ColumnOf(reader.TokenStartIndex));
-                    }
+                    string key = reader.GetString()!;
                     if (!scopes.Peek().Add(key))
                     {
-                        return new GrantKitFormatException(
-                            "Duplicate key '" + key + "' in a JSON object.",
-                            lineMap.LineOf(reader.TokenStartIndex),
-                            lineMap.ColumnOf(reader.TokenStartIndex));
+                        return DuplicateKey(key, lineMap.LineOf(reader.TokenStartIndex), lineMap.ColumnOf(reader.TokenStartIndex));
                     }
                 }
             }
@@ -96,6 +86,14 @@ namespace AnointedAutomation.GrantKit.Templates
                     lineMap.ColumnOf(reader.TokenStartIndex));
             }
             return root;
+        }
+
+        private static GrantKitFormatException DuplicateKey(string key, int line, int column)
+        {
+            return new GrantKitFormatException(
+                "Duplicate key '" + key + "' in a JSON object.",
+                line,
+                column);
         }
 
         private static TemplateNode ReadArray(ref Utf8JsonReader reader, LineMap lineMap, int line, int column)
@@ -141,10 +139,7 @@ namespace AnointedAutomation.GrantKit.Templates
                 }
                 if (!keys.Add(key))
                 {
-                    throw new GrantKitFormatException(
-                        "Duplicate key '" + key + "' in a JSON object.",
-                        keyLine,
-                        keyColumn);
+                    throw DuplicateKey(key, keyLine, keyColumn);
                 }
                 bool moved = reader.Read();
                 if (!moved)
