@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 
 namespace AnointedAutomation.Optimization.Logging
@@ -15,13 +16,13 @@ namespace AnointedAutomation.Optimization.Logging
     /// </summary>
     internal sealed class LogDispatcher
     {
-        private readonly object _sync = new object();
-        private readonly Queue<LogMessage> _pending = new Queue<LogMessage>();
         private readonly int _capacity;
-        private LogMessage.LogAddedEventHandler? _handlers;
-        private bool _everSubscribed;
+        private readonly Queue<LogMessage> _pending = new Queue<LogMessage>();
+        private readonly object _sync = new object();
         private bool _buffering;
         private long _dropped;
+        private bool _everSubscribed;
+        private LogMessage.LogAddedEventHandler? _handlers;
 
         /// <summary>
         /// Creates a dispatcher whose startup buffer holds at most <paramref name="capacity"/> messages.
@@ -64,6 +65,40 @@ namespace AnointedAutomation.Optimization.Logging
                 }
                 _buffering = true;
                 return true;
+            }
+        }
+
+        /// <summary>
+        /// Delivers a message to every subscriber in isolation, or buffers it while no subscriber has ever attached.
+        /// </summary>
+        /// <param name="log">The new message.</param>
+        internal void Raise(LogMessage log)
+        {
+            LogMessage.LogAddedEventHandler? handlers = Volatile.Read(ref _handlers);
+            if (handlers == null)
+            {
+                lock (_sync)
+                {
+                    if (_buffering && !_everSubscribed)
+                    {
+                        if (_pending.Count >= _capacity)
+                        {
+                            _pending.Dequeue();
+                            _dropped++;
+                        }
+                        _pending.Enqueue(log);
+                        return;
+                    }
+                    handlers = _handlers;
+                }
+                if (handlers == null)
+                {
+                    return;
+                }
+            }
+            foreach (Delegate handler in handlers.GetInvocationList())
+            {
+                Invoke((LogMessage.LogAddedEventHandler)handler, log);
             }
         }
 
@@ -120,40 +155,6 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Delivers a message to every subscriber in isolation, or buffers it while no subscriber has ever attached.
-        /// </summary>
-        /// <param name="log">The new message.</param>
-        internal void Raise(LogMessage log)
-        {
-            LogMessage.LogAddedEventHandler? handlers = Volatile.Read(ref _handlers);
-            if (handlers == null)
-            {
-                lock (_sync)
-                {
-                    if (_buffering && !_everSubscribed)
-                    {
-                        if (_pending.Count >= _capacity)
-                        {
-                            _pending.Dequeue();
-                            _dropped++;
-                        }
-                        _pending.Enqueue(log);
-                        return;
-                    }
-                    handlers = _handlers;
-                }
-                if (handlers == null)
-                {
-                    return;
-                }
-            }
-            foreach (Delegate handler in handlers.GetInvocationList())
-            {
-                Invoke((LogMessage.LogAddedEventHandler)handler, log);
-            }
-        }
-
-        /// <summary>
         /// Runs one subscriber; a subscriber that throws is logged at Warning with the full exception and never
         /// propagates into the code that merely logged.
         /// </summary>
@@ -163,24 +164,53 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 handler(log, new LogMessageEventArgs(log));
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
-                // Logged through LoggingFaults: it writes a Warning with the full exception, and falls back to the console
-                // only for a failure that happens while another one is being logged, so it cannot recurse without end.
-                // FullName, not ToString(): the text names the type the way the old code did, and an unnamed generic
-                // parameter has no full name, so "" (the old output for a null declaring type) says that.
-                Type? declaringType = handler.Method.DeclaringType;
-                string declaringTypeName = string.Empty;
-                if (declaringType != null)
-                {
-                    string? declaringTypeFullName = declaringType.FullName;
-                    if (declaringTypeFullName != null)
-                    {
-                        declaringTypeName = declaringTypeFullName;
-                    }
-                }
-                LoggingFaults.LogFailure($"LogAdded subscriber {declaringTypeName}.{handler.Method.Name} threw while handling a {log.messageType} log from {log.LocalOperationName}", ex);
+                LogSubscriberFailure(handler, log, ex);
             }
+            catch (ArgumentException ex)
+            {
+                LogSubscriberFailure(handler, log, ex);
+            }
+            catch (FormatException ex)
+            {
+                LogSubscriberFailure(handler, log, ex);
+            }
+            catch (NotSupportedException ex)
+            {
+                LogSubscriberFailure(handler, log, ex);
+            }
+            catch (NotImplementedException ex)
+            {
+                LogSubscriberFailure(handler, log, ex);
+            }
+            catch (IOException ex)
+            {
+                LogSubscriberFailure(handler, log, ex);
+            }
+            catch (TimeoutException ex)
+            {
+                LogSubscriberFailure(handler, log, ex);
+            }
+        }
+
+        private static void LogSubscriberFailure(LogMessage.LogAddedEventHandler handler, LogMessage log, Exception ex)
+        {
+            // Logged through LoggingFaults: it writes a Warning with the full exception, and falls back to the console
+            // only for a failure that happens while another one is being logged, so it cannot recurse without end.
+            // FullName, not ToString(): the text names the type the way the old code did, and an unnamed generic
+            // parameter has no full name, so "" (the old output for a null declaring type) says that.
+            Type? declaringType = handler.Method.DeclaringType;
+            string declaringTypeName = string.Empty;
+            if (declaringType != null)
+            {
+                string? declaringTypeFullName = declaringType.FullName;
+                if (declaringTypeFullName != null)
+                {
+                    declaringTypeName = declaringTypeFullName;
+                }
+            }
+            LoggingFaults.LogFailure($"LogAdded subscriber {declaringTypeName}.{handler.Method.Name} threw while handling a {log.messageType} log from {log.LocalOperationName}", ex);
         }
     }
 }

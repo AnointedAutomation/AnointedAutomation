@@ -208,19 +208,19 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public async Task Scope_FlowsIntoTasksAndIsIsolatedBetweenFlows()
         {
-            Task<LogMessage> a = Task.Run(() =>
+            Task<LogMessage> a = Task.Run(async () =>
             {
                 using (LogMessage.Scope(("flow", "a")))
                 {
-                    Thread.Sleep(20);
+                    await Task.Delay(20);
                     return LogMessage.Info("a");
                 }
             });
-            Task<LogMessage> b = Task.Run(() =>
+            Task<LogMessage> b = Task.Run(async () =>
             {
                 using (LogMessage.Scope(("flow", "b")))
                 {
-                    Thread.Sleep(20);
+                    await Task.Delay(20);
                     return LogMessage.Info("b");
                 }
             });
@@ -281,11 +281,20 @@ namespace AnointedAutomation.Logging.Tests
 
         private sealed class OrderService
         {
+            internal string Name { get; } = "orders";
         }
 
         private sealed class ThrowingToString
         {
-            public override string ToString() => throw new InvalidOperationException("bad ToString");
+            public override string ToString()
+            {
+                return Fail();
+            }
+
+            private static string Fail()
+            {
+                throw new InvalidOperationException("bad ToString");
+            }
         }
     }
 }

@@ -187,7 +187,7 @@ namespace AnointedAutomation.Analyzers.Cli
             }
             catch (JsonException ex)
             {
-                LogMessage.Warning("AnalyzeBaseline.Load: the baseline '" + path + "' is not valid JSON.", ex);
+                LogBaselineJsonFailure(path, ex);
                 throw new InvalidOperationException("The baseline '" + path + "' is not valid JSON: " + ex.Message, ex);
             }
 
@@ -244,6 +244,11 @@ namespace AnointedAutomation.Analyzers.Cli
             }
 
             File.WriteAllText(path, JsonSerializer.Serialize(baseline, SerializerOptions));
+        }
+
+        private static void LogBaselineJsonFailure(string path, JsonException ex)
+        {
+            LogMessage.Warning("AnalyzeBaseline.Load: the baseline '" + path + "' is not valid JSON.", ex);
         }
     }
 
