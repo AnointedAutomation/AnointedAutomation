@@ -104,9 +104,9 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
-        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
+        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, (string MemberName, string FilePath, int LineNumber) caller)
         {
-            return new LogMessage(0, messageType, message, exception, category, callProperties, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, messageType, message, exception, category, callProperties, caller);
         }
 
         /// <summary>
@@ -156,6 +156,9 @@ namespace AnointedAutomation.Optimization.Logging
         /// </summary>
         internal static string? SafeText(object value)
         {
+            // A property value's ToString is arbitrary user code and can throw anything; logging must not throw,
+            // so the general catch is deliberate (CA1031).
+#pragma warning disable CA1031
             try
             {
                 return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
@@ -168,6 +171,7 @@ namespace AnointedAutomation.Optimization.Logging
                 LoggingFaults.LogFailure($"ToString of a {typeName} log property threw; the type name was logged instead", ex);
                 return "<" + typeName + " ToString threw " + ex.GetType().Name + ">";
             }
+#pragma warning restore CA1031
         }
 
         /// <summary>

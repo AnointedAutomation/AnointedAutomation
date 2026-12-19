@@ -159,6 +159,8 @@ namespace AnointedAutomation.Optimization.Logging
         /// </summary>
         private static void Invoke(LogMessage.LogAddedEventHandler handler, LogMessage log)
         {
+            // A subscriber is arbitrary user code and can throw anything; the log call must not propagate it.
+#pragma warning disable CA1031
             try
             {
                 handler(log, new LogMessageEventArgs(log));
@@ -181,6 +183,7 @@ namespace AnointedAutomation.Optimization.Logging
                 }
                 LoggingFaults.LogFailure($"LogAdded subscriber {declaringTypeName}.{handler.Method.Name} threw while handling a {log.messageType} log from {log.LocalOperationName}", ex);
             }
+#pragma warning restore CA1031
         }
     }
 }
