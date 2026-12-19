@@ -162,89 +162,35 @@ namespace AnointedAutomation.A11yAudit.Rules
             List<A11yFinding> findings = new List<A11yFinding>();
             foreach (HtmlElement table in Elements(document, "table"))
             {
-                HashSet<string> headers = HeaderCellIds(table);
-                ReportMissingHeaders(document, context, table, headers, findings);
+                HashSet<string> headers = HeaderIds(table);
+                foreach (HtmlElement cell in Descendants(table))
+                {
+                    CheckHeaders(document, context, cell, headers, findings);
+                }
             }
 
             return findings;
         }
 
-        /// <summary>Collects the ids of every header cell in a table.</summary>
-        /// <param name="table">The table to read.</param>
-        /// <returns>The header cell ids.</returns>
-        private static HashSet<string> HeaderCellIds(HtmlElement table)
-        {
-            HashSet<string> headers = new HashSet<string>(StringComparer.Ordinal);
-            Stack<HtmlElement> stack = new Stack<HtmlElement>();
-            stack.Push(table);
-            while (stack.Count > 0)
-            {
-                HtmlElement element = stack.Pop();
-                if (string.Equals(element.TagName, "th", StringComparison.Ordinal))
-                {
-                    string? id = element.GetAttribute("id");
-                    if (id != null && id.Trim().Length > 0)
-                    {
-                        headers.Add(id);
-                    }
-                }
-
-                for (int i = element.Children.Count - 1; i >= 0; i--)
-                {
-                    stack.Push(element.Children[i]);
-                }
-            }
-
-            return headers;
-        }
-
-        /// <summary>Reports every cell whose headers attribute names an id that is not a header cell of its table.</summary>
+        /// <summary>Reports a cell whose headers attribute names an id outside its table's headers.</summary>
         /// <param name="document">The parsed page.</param>
         /// <param name="context">The page being audited.</param>
-        /// <param name="table">The table to read.</param>
-        /// <param name="headers">The header cell ids of the table.</param>
-        /// <param name="findings">The findings to add to.</param>
-        private void ReportMissingHeaders(
+        /// <param name="cell">The cell to check.</param>
+        /// <param name="headers">The header ids of the table.</param>
+        /// <param name="findings">Where the findings go.</param>
+        private void CheckHeaders(
             HtmlDocument document,
             PageContext context,
-            HtmlElement table,
+            HtmlElement cell,
             HashSet<string> headers,
             List<A11yFinding> findings)
         {
-            Stack<HtmlElement> stack = new Stack<HtmlElement>();
-            stack.Push(table);
-            while (stack.Count > 0)
-            {
-                HtmlElement element = stack.Pop();
-                ReportMissingHeadersInCell(element, headers, document, context, findings);
-
-                for (int i = element.Children.Count - 1; i >= 0; i--)
-                {
-                    stack.Push(element.Children[i]);
-                }
-            }
-        }
-
-        /// <summary>Reports the missing header references of one cell.</summary>
-        /// <param name="element">The cell to read.</param>
-        /// <param name="headers">The header cell ids of the table.</param>
-        /// <param name="document">The parsed page.</param>
-        /// <param name="context">The page being audited.</param>
-        /// <param name="findings">The findings to add to.</param>
-        private void ReportMissingHeadersInCell(
-            HtmlElement element,
-            HashSet<string> headers,
-            HtmlDocument document,
-            PageContext context,
-            List<A11yFinding> findings)
-        {
-            if (!string.Equals(element.TagName, "td", StringComparison.Ordinal)
-                && !string.Equals(element.TagName, "th", StringComparison.Ordinal))
+            if (!string.Equals(cell.TagName, "td", StringComparison.Ordinal)
+                && !string.Equals(cell.TagName, "th", StringComparison.Ordinal))
             {
                 return;
             }
-
-            string? value = element.GetAttribute("headers");
+            string? value = cell.GetAttribute("headers");
             if (value == null)
             {
                 return;
@@ -262,11 +208,50 @@ namespace AnointedAutomation.A11yAudit.Rules
                     Rule,
                     document,
                     context,
-                    element,
+                    cell,
                     "This cell names \"" + parts[p]
                     + "\" in its headers attribute, but no header cell of this table has that id, so a screen reader cannot pair the cell with a header."));
                 break;
             }
+        }
+
+        /// <summary>Walks an element and its descendants in document order.</summary>
+        /// <param name="root">The first element.</param>
+        /// <returns>The elements, root first.</returns>
+        private static IEnumerable<HtmlElement> Descendants(HtmlElement root)
+        {
+            Stack<HtmlElement> stack = new Stack<HtmlElement>();
+            stack.Push(root);
+            while (stack.Count > 0)
+            {
+                HtmlElement element = stack.Pop();
+                yield return element;
+                for (int i = element.Children.Count - 1; i >= 0; i--)
+                {
+                    stack.Push(element.Children[i]);
+                }
+            }
+        }
+
+        /// <summary>Reads the ids of the header cells of one table.</summary>
+        /// <param name="table">The table to read.</param>
+        /// <returns>The header ids.</returns>
+        private static HashSet<string> HeaderIds(HtmlElement table)
+        {
+            HashSet<string> headers = new HashSet<string>(StringComparer.Ordinal);
+            foreach (HtmlElement element in Descendants(table))
+            {
+                if (!string.Equals(element.TagName, "th", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                string? id = element.GetAttribute("id");
+                if (id != null && id.Trim().Length > 0)
+                {
+                    headers.Add(id);
+                }
+            }
+            return headers;
         }
     }
 
@@ -420,28 +405,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                     continue;
                 }
 
-                bool hasCaption = false;
-                bool hasHeader = false;
-                Stack<HtmlElement> stack = new Stack<HtmlElement>();
-                stack.Push(table);
-                while (stack.Count > 0)
-                {
-                    HtmlElement element = stack.Pop();
-                    if (string.Equals(element.TagName, "caption", StringComparison.Ordinal))
-                    {
-                        hasCaption = true;
-                    }
-                    if (string.Equals(element.TagName, "th", StringComparison.Ordinal))
-                    {
-                        hasHeader = true;
-                    }
-
-                    for (int i = element.Children.Count - 1; i >= 0; i--)
-                    {
-                        stack.Push(element.Children[i]);
-                    }
-                }
-
+                (bool hasHeader, bool hasCaption) = ScanTable(table);
                 if (!hasHeader || hasCaption)
                 {
                     continue;
@@ -455,6 +419,36 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
 
             return findings;
+        }
+
+        /// <summary>Finds whether a table holds a caption and a header cell.</summary>
+        /// <param name="table">The table to scan.</param>
+        /// <returns>True flags for a header cell and a caption.</returns>
+        private static (bool HasHeader, bool HasCaption) ScanTable(HtmlElement table)
+        {
+            bool hasCaption = false;
+            bool hasHeader = false;
+            Stack<HtmlElement> stack = new Stack<HtmlElement>();
+            stack.Push(table);
+            while (stack.Count > 0)
+            {
+                HtmlElement element = stack.Pop();
+                if (string.Equals(element.TagName, "caption", StringComparison.Ordinal))
+                {
+                    hasCaption = true;
+                }
+                if (string.Equals(element.TagName, "th", StringComparison.Ordinal))
+                {
+                    hasHeader = true;
+                }
+
+                for (int i = element.Children.Count - 1; i >= 0; i--)
+                {
+                    stack.Push(element.Children[i]);
+                }
+            }
+
+            return (hasHeader, hasCaption);
         }
     }
 

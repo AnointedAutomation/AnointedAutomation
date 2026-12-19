@@ -165,17 +165,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal(passes, findings.Count == 0);
         }
 
-        /// <summary>Proves a valid tag passes the language tag rule without a finding.</summary>
-        [Fact]
-        public void HtmlLangValidRule_ValidTag_Passes()
-        {
-            IReadOnlyList<A11yFinding> findings = Findings(
-                "html-lang-valid",
-                "<html lang=\"en-GB\"><head><title>T</title></head><body><p>Text</p></body></html>");
-
-            Assert.Empty(findings);
-        }
-
         /// <summary>Proves an invalid tag fails the language tag rule.</summary>
         [Fact]
         public void HtmlLangValidRule_InvalidTag_Fails()
@@ -223,6 +212,17 @@ namespace AnointedAutomation.A11yAudit.Tests
                 && log.Message.Contains(PageUrl, StringComparison.Ordinal));
             Assert.NotNull(warning.Message);
             Assert.DoesNotContain(input, warning.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves a valid tag passes the language tag rule without a finding.</summary>
+        [Fact]
+        public void HtmlLangValidRule_ValidTag_Passes()
+        {
+            IReadOnlyList<A11yFinding> findings = Findings(
+                "html-lang-valid",
+                "<html lang=\"en-GB\"><head><title>T</title></head><body><p>Text</p></body></html>");
+
+            Assert.Empty(findings);
         }
 
         /// <summary>Proves an empty alt passes, because the image is decoration.</summary>
