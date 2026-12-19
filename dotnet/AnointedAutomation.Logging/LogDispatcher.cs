@@ -2,6 +2,7 @@
 
 // Edited by Takeria Thompson
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.Threading;
 
@@ -157,6 +158,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// Runs one subscriber; a subscriber that throws is logged at Warning with the full exception and never
         /// propagates into the code that merely logged.
         /// </summary>
+        [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Issue #1683 leaves this broad catch for the owner decision; it logs the failure before continuing.")]
         private static void Invoke(LogMessage.LogAddedEventHandler handler, LogMessage log)
         {
             try
