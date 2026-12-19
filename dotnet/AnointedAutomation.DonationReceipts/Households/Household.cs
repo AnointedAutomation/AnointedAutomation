@@ -46,10 +46,10 @@ namespace AnointedAutomation.DonationReceipts
         /// <summary>The household id: the primary donor's explicit household id, or <c>hh-</c> and the primary id.</summary>
         public string Id { get; }
 
-        /// <summary>The primary donor, the ordinal-smallest donor id in the household.</summary>
-        public Donor Primary { get; }
-
         /// <summary>Every member, sorted by donor id.</summary>
         public IReadOnlyList<HouseholdMember> Members { get { return _members; } }
+
+        /// <summary>The primary donor, the ordinal-smallest donor id in the household.</summary>
+        public Donor Primary { get; }
     }
 }

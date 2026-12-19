@@ -11,8 +11,8 @@ namespace AnointedAutomation.DonationReceipts
     /// </summary>
     public sealed class HouseholdResult
     {
-        private readonly IReadOnlyList<Household> _households;
         private readonly IReadOnlyList<ReceiptFinding> _findings;
+        private readonly IReadOnlyList<Household> _households;
 
         /// <summary>Creates a household result.</summary>
         /// <param name="households">The households, sorted by primary donor id. The list is copied.</param>
@@ -33,10 +33,10 @@ namespace AnointedAutomation.DonationReceipts
             _findings = new List<ReceiptFinding>(findings).AsReadOnly();
         }
 
-        /// <summary>The households, sorted by primary donor id.</summary>
-        public IReadOnlyList<Household> Households { get { return _households; } }
-
         /// <summary>The findings, in stable order.</summary>
         public IReadOnlyList<ReceiptFinding> Findings { get { return _findings; } }
+
+        /// <summary>The households, sorted by primary donor id.</summary>
+        public IReadOnlyList<Household> Households { get { return _households; } }
     }
 }

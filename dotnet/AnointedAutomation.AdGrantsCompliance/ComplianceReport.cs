@@ -24,20 +24,20 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.Findings = Findings;
         }
 
+        /// <summary>The number of error findings.</summary>
+        public int errorCount { get { return this.Count(AdGrantSeverity.Error); } }
+
         /// <summary>The findings, in rule order then export order.</summary>
         public IReadOnlyList<AdGrantsFinding> Findings { get; }
+
+        /// <summary>The number of info findings.</summary>
+        public int infoCount { get { return this.Count(AdGrantSeverity.Info); } }
 
         /// <summary>True when no finding has <see cref="AdGrantSeverity.Error"/>.</summary>
         public bool Passed { get { return this.errorCount == 0; } }
 
-        /// <summary>The number of error findings.</summary>
-        public int errorCount { get { return this.Count(AdGrantSeverity.Error); } }
-
         /// <summary>The number of warning findings.</summary>
         public int warningCount { get { return this.Count(AdGrantSeverity.Warning); } }
-
-        /// <summary>The number of info findings.</summary>
-        public int infoCount { get { return this.Count(AdGrantSeverity.Info); } }
 
         /// <summary>Counts the findings of one severity.</summary>
         /// <param name="severity">The severity to count.</param>

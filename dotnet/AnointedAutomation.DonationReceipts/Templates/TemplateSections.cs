@@ -46,10 +46,10 @@ namespace AnointedAutomation.DonationReceipts.Templates
         /// </summary>
         public static TemplateSections Default { get { return DefaultSections; } }
 
-        /// <summary>The HTML fragment above the body, with tokens allowed.</summary>
-        public string Header { get; }
-
         /// <summary>The HTML fragment below the body, with tokens allowed.</summary>
         public string Footer { get; }
+
+        /// <summary>The HTML fragment above the body, with tokens allowed.</summary>
+        public string Header { get; }
     }
 }

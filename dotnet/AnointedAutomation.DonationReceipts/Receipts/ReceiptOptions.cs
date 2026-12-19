@@ -42,16 +42,16 @@ namespace AnointedAutomation.DonationReceipts.Receipts
             DonorFilingDeadline = donorFilingDeadline;
         }
 
-        /// <summary>The statement texts to use for this receipt.</summary>
-        public StatementTexts Texts { get; }
-
         /// <summary>The only source of the issue date.</summary>
         public IClock Clock { get; }
+
+        /// <summary>The donor's likely filing date, or null when the timing rule is off.</summary>
+        public DateOnly? DonorFilingDeadline { get; }
 
         /// <summary>Assigns the receipt number.</summary>
         public IReceiptNumbering Numbering { get; }
 
-        /// <summary>The donor's likely filing date, or null when the timing rule is off.</summary>
-        public DateOnly? DonorFilingDeadline { get; }
+        /// <summary>The statement texts to use for this receipt.</summary>
+        public StatementTexts Texts { get; }
     }
 }
