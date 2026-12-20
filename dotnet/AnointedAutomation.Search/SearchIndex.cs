@@ -82,7 +82,7 @@ namespace AnointedAutomation.Search
             IndexSnapshot<TDocument> snapshot = Current();
             InvertedIndex index = snapshot.Index;
             int n = snapshot.Documents.Count;
-            bool[]? allowed = BuildAllowed(snapshot, request);
+            bool[]? allowed = SearchRequest<TDocument>.BuildAllowed(snapshot, request);
 
             List<Dictionary<int, decimal>> must = new List<Dictionary<int, decimal>>();
             List<Dictionary<int, decimal>> should = new List<Dictionary<int, decimal>>();
@@ -168,35 +168,6 @@ namespace AnointedAutomation.Search
                 }
             }
             return best;
-        }
-
-        private static bool[]? BuildAllowed(IndexSnapshot<TDocument> snapshot, SearchRequest<TDocument> request)
-        {
-            if (request.Filters.Count == 0)
-            {
-                return null;
-            }
-            List<Func<int, bool>> tests = new List<Func<int, bool>>();
-            foreach (FastFieldFilter filter in request.Filters)
-            {
-                if (filter == null)
-                {
-                    throw new ArgumentException("A filter is null.", nameof(request));
-                }
-                tests.Add(filter.Compile(snapshot.Column(filter.Field)));
-            }
-            int n = snapshot.Documents.Count;
-            bool[] allowed = new bool[n];
-            for (int doc = 0; doc < n; doc++)
-            {
-                bool ok = true;
-                for (int t = 0; t < tests.Count && ok; t++)
-                {
-                    ok = tests[t](doc);
-                }
-                allowed[doc] = ok;
-            }
-            return allowed;
         }
 
         private static Comparison<KeyValuePair<int, decimal>> BuildOrder(IndexSnapshot<TDocument> snapshot, SearchRequest<TDocument> request)
