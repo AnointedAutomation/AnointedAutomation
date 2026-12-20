@@ -72,15 +72,81 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
         {
             RequireSnapshot(snapshot);
             List<AdGrantsFinding> findings = new List<AdGrantsFinding>();
-            if (snapshot.ConversionActions != null)
+            EvaluateConversionActions(snapshot, findings);
+            EvaluateMonths(snapshot, findings);
+            return findings.AsReadOnly();
+        }
+
+        private static string Clause(bool otherCategory, bool counted, string category)
+        {
+            if (!otherCategory && counted)
             {
-                for (int i = 0; i < snapshot.ConversionActions.Count; i++)
+                return "in category '" + category + "' and counted in Conversions";
+            }
+            if (!otherCategory)
+            {
+                return "in category '" + category + "'";
+            }
+
+            return "counted in Conversions";
+        }
+
+        private bool ContainsTerm(string text)
+        {
+            for (int i = 0; i < _terms.Count; i++)
+            {
+                if (text.IndexOf(_terms[i], StringComparison.Ordinal) >= 0)
                 {
-                    ConversionAction action = snapshot.ConversionActions[i];
-                    CheckAction(action, findings);
+                    return true;
                 }
             }
 
+            return false;
+        }
+
+        private void EvaluateConversionAction(ConversionAction action, List<AdGrantsFinding> findings)
+        {
+            if (!action.isEnabled)
+            {
+                return;
+            }
+
+            string name = action.Name.ToLowerInvariant();
+            string type = action.Type == null ? string.Empty : action.Type.ToLowerInvariant();
+            if (!ContainsTerm(name) && !ContainsTerm(type))
+            {
+                return;
+            }
+
+            bool otherCategory = action.IsInOtherCategory;
+            bool counted = action.includeInConversions;
+            if (otherCategory && !counted)
+            {
+                return;
+            }
+
+            string clause = Clause(otherCategory, counted, action.Category);
+
+            string message = "Conversion action '" + action.Name + "' looks like a non-qualifying metric and is "
+                + clause + ". Set its category to Other and turn off Include in Conversions.";
+            findings.Add(Finding(AdGrantSeverity.Warning, message, action.Name));
+        }
+
+        private void EvaluateConversionActions(AccountSnapshot snapshot, List<AdGrantsFinding> findings)
+        {
+            if (snapshot.ConversionActions == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < snapshot.ConversionActions.Count; i++)
+            {
+                EvaluateConversionAction(snapshot.ConversionActions[i], findings);
+            }
+        }
+
+        private void EvaluateMonths(AccountSnapshot snapshot, List<AdGrantsFinding> findings)
+        {
             for (int i = 0; i < snapshot.Months.Count; i++)
             {
                 MonthlyPerformance month = snapshot.Months[i];
@@ -110,57 +176,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                     message,
                     month.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture)));
             }
-
-            return findings.AsReadOnly();
-        }
-
-        private void CheckAction(ConversionAction action, List<AdGrantsFinding> findings)
-        {
-            if (!action.isEnabled)
-            {
-                return;
-            }
-
-            string name = action.Name.ToLowerInvariant();
-            string type = action.Type == null ? string.Empty : action.Type.ToLowerInvariant();
-            if (!ContainsTerm(name) && !ContainsTerm(type))
-            {
-                return;
-            }
-
-            bool otherCategory = action.IsInOtherCategory;
-            bool counted = action.includeInConversions;
-            if (otherCategory && !counted)
-            {
-                return;
-            }
-
-            string clause = "counted in Conversions";
-            if (!otherCategory && counted)
-            {
-                clause = "in category '" + action.Category + "' and counted in Conversions";
-            }
-            else if (!otherCategory)
-            {
-                clause = "in category '" + action.Category + "'";
-            }
-
-            string message = "Conversion action '" + action.Name + "' looks like a non-qualifying metric and is "
-                + clause + ". Set its category to Other and turn off Include in Conversions.";
-            findings.Add(Finding(AdGrantSeverity.Warning, message, action.Name));
-        }
-
-        private bool ContainsTerm(string text)
-        {
-            for (int i = 0; i < _terms.Count; i++)
-            {
-                if (text.IndexOf(_terms[i], StringComparison.Ordinal) >= 0)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
     }
 }
