@@ -856,23 +856,32 @@ namespace AnointedAutomation.Deliverability.Dmarc
         /// <summary>One parsed record: the tags the checks read and whether they name a usable policy.</summary>
         private sealed class DmarcParsed
         {
-            public string? Policy { get; set; }
-
-            public string? SubdomainPolicy { get; set; }
-
-            public int? Pct { get; set; }
-
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
             public char? Adkim { get; set; }
 
+            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
             public char? Aspf { get; set; }
 
+            [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+            public bool HasPolicy { get; set; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+            public int? Pct { get; set; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public string? Policy { get; set; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(5)]
             public List<string> Rua { get; } = new List<string>();
 
-            public List<string> Ruf { get; } = new List<string>();
-
+            [System.Text.Json.Serialization.JsonPropertyOrder(7)]
             public bool RuaPresent { get; set; }
 
-            public bool HasPolicy { get; set; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+            public List<string> Ruf { get; } = new List<string>();
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+            public string? SubdomainPolicy { get; set; }
         }
 
         /// <summary>One <c>tag=value</c> pair of a record.</summary>

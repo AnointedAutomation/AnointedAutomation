@@ -43,34 +43,44 @@ namespace AnointedAutomation.DonationReceipts
             ModelValidator.Validate(this);
         }
 
-        /// <summary>The caller's stable gift id.</summary>
-        public string Id { get; }
-
-        /// <summary>The id of the <see cref="Donor"/> the gift came from.</summary>
-        public string DonorId { get; }
-
-        /// <summary>The calendar date the gift was given, with no time zone.</summary>
-        public DateOnly Date { get; }
-
-        /// <summary>How the gift was given.</summary>
-        public GiftKind Kind { get; }
-
         /// <summary>The amount in integer minor units of <see cref="Currency"/>, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public long? AmountMinor { get; }
 
+        /// <summary>What the donor received in return.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        public IReadOnlyList<GiftBenefit> Benefits { get { return _benefits; } }
+
         /// <summary>Three-letter upper-case ISO 4217 code.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string Currency { get; }
 
+        /// <summary>The calendar date the gift was given, with no time zone.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public DateOnly Date { get; }
+
         /// <summary>What was given, for a non-cash gift.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public string? Description { get; }
 
-        /// <summary>What kind of property a non-cash gift is.</summary>
-        public NonCashCategory NonCashCategory { get; }
+        /// <summary>The id of the <see cref="Donor"/> the gift came from.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string DonorId { get; }
 
         /// <summary>The designated fund or a free note, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public string? FundOrNote { get; }
 
-        /// <summary>What the donor received in return.</summary>
-        public IReadOnlyList<GiftBenefit> Benefits { get { return _benefits; } }
+        /// <summary>The caller's stable gift id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Id { get; }
+
+        /// <summary>How the gift was given.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public GiftKind Kind { get; }
+
+        /// <summary>What kind of property a non-cash gift is.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        public NonCashCategory NonCashCategory { get; }
     }
 }

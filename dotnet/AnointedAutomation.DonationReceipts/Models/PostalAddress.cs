@@ -25,22 +25,28 @@ namespace AnointedAutomation.DonationReceipts
             CountryCode = countryCode;
         }
 
+        /// <summary>City.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string City { get; }
+
+        /// <summary>ISO 3166-1 alpha-2 country code.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public string CountryCode { get; }
+
         /// <summary>Street and number.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Line1 { get; }
 
         /// <summary>Second street line, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Line2 { get; }
 
-        /// <summary>City.</summary>
-        public string City { get; }
-
-        /// <summary>State, province or region.</summary>
-        public string Region { get; }
-
         /// <summary>Postal code.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string PostalCode { get; }
 
-        /// <summary>ISO 3166-1 alpha-2 country code.</summary>
-        public string CountryCode { get; }
+        /// <summary>State, province or region.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string Region { get; }
     }
 }

@@ -16,8 +16,8 @@ namespace AnointedAutomation.Deliverability.Readiness
     /// </summary>
     public sealed class ReadinessInput
     {
-        private readonly UnsubscribeResult? _unsubscribe;
         private readonly PtrResult? _ptr;
+        private readonly UnsubscribeResult? _unsubscribe;
 
         /// <summary>Creates an input without the optional checks, which then count as not assessed.</summary>
         /// <param name="spf">The SPF result.</param>
@@ -58,19 +58,24 @@ namespace AnointedAutomation.Deliverability.Readiness
             _ptr = ptr;
         }
 
-        /// <summary>The SPF result.</summary>
-        public SpfResult Spf { get; }
-
         /// <summary>The DKIM result.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public DkimResult Dkim { get; }
 
         /// <summary>The DMARC result.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public DmarcResult Dmarc { get; }
 
-        /// <summary>The unsubscribe header result, or null when the header was not checked.</summary>
-        public UnsubscribeResult? Unsubscribe { get { return _unsubscribe; } }
-
         /// <summary>The reverse DNS result, or null when no sending address was checked.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public PtrResult? Ptr { get { return _ptr; } }
+
+        /// <summary>The SPF result.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public SpfResult Spf { get; }
+
+        /// <summary>The unsubscribe header result, or null when the header was not checked.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public UnsubscribeResult? Unsubscribe { get { return _unsubscribe; } }
     }
 }
