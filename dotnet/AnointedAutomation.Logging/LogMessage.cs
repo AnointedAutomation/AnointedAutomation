@@ -529,10 +529,10 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Extracts the actual method name from async state machine types
+        /// Extracts the actual method name from async state machine types.
         /// </summary>
-        /// <param name="stackTrace">The stack trace to analyze</param>
-        /// <returns>The formatted method name</returns>
+        /// <param name="declaringTypeName">The compiler-generated declaring type name.</param>
+        /// <returns>The formatted method name, or null.</returns>
         private static string? TryResolveAsyncMethodName(string declaringTypeName)
         {
             if (!declaringTypeName.Contains("+<") || !declaringTypeName.Contains(">d"))
