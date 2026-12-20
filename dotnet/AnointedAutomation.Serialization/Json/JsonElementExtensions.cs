@@ -16,6 +16,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json;
 
 namespace AnointedAutomation.Serialization.Json
@@ -705,13 +706,13 @@ namespace AnointedAutomation.Serialization.Json
             }
 
             int start = i;
-            if (i < text.Length && (text[i] == '+' || text[i] == '-'))
+            if (i < text.Length && IsSign(text[i]))
             {
                 i++;
             }
 
             int digitsStart = i;
-            while (i < text.Length && text[i] >= '0' && text[i] <= '9')
+            while (i < text.Length && char.IsAsciiDigit(text[i]))
             {
                 i++;
             }
@@ -798,13 +799,13 @@ namespace AnointedAutomation.Serialization.Json
         {
             if (element.ValueKind == JsonValueKind.Object)
             {
-                foreach (JsonProperty property in element.EnumerateObject())
+                using IEnumerator<JsonProperty> matches = element.EnumerateObject()
+                    .Where(item => string.Equals(item.Name, prop, StringComparison.OrdinalIgnoreCase))
+                    .GetEnumerator();
+                if (matches.MoveNext())
                 {
-                    if (property.Name.Equals(prop, StringComparison.OrdinalIgnoreCase))
-                    {
-                        value = property.Value;
-                        return true;
-                    }
+                    value = matches.Current.Value;
+                    return true;
                 }
             }
 
@@ -827,6 +828,8 @@ namespace AnointedAutomation.Serialization.Json
             value = default;
             return false;
         }
+
+        private static bool IsSign(char value) => value == '+' || value == '-';
 
         private static long? TruncateToInt64OrNull(double d)
         {

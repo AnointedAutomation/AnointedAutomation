@@ -40,14 +40,14 @@ namespace AnointedAutomation.Serialization.Tests
         [Fact]
         public void IsCamelMember_FollowsHybridRule()
         {
-            Assert.True(NamingRules.IsCamelMember(typeof(SomeClass), typeof(int)));
-            Assert.True(NamingRules.IsCamelMember(typeof(SomeClass), typeof(int?)));
-            Assert.True(NamingRules.IsCamelMember(typeof(SomeClass), typeof(SomeEnum)));
-            Assert.True(NamingRules.IsCamelMember(typeof(SomeClass), typeof(SomeEnum?)));
-            Assert.True(NamingRules.IsCamelMember(typeof(SomeClass), typeof(DateTime)));
+            Assert.True(NamingRules.IsCamelMember(typeof(NamingRulesTests), typeof(int)));
+            Assert.True(NamingRules.IsCamelMember(typeof(NamingRulesTests), typeof(int?)));
+            Assert.True(NamingRules.IsCamelMember(typeof(NamingRulesTests), typeof(SampleStatus)));
+            Assert.True(NamingRules.IsCamelMember(typeof(NamingRulesTests), typeof(SampleStatus?)));
+            Assert.True(NamingRules.IsCamelMember(typeof(NamingRulesTests), typeof(DateTime)));
             Assert.True(NamingRules.IsCamelMember(typeof(SomeStruct), typeof(string)));
-            Assert.False(NamingRules.IsCamelMember(typeof(SomeClass), typeof(string)));
-            Assert.False(NamingRules.IsCamelMember(typeof(SomeClass), typeof(List<int>)));
+            Assert.False(NamingRules.IsCamelMember(typeof(NamingRulesTests), typeof(string)));
+            Assert.False(NamingRules.IsCamelMember(typeof(NamingRulesTests), typeof(List<int>)));
             // The nulls are deliberate: the test proves the non-nullable parameters reject them. A dynamic local
             // carries each one to the call without a null literal.
             dynamic? nullType = null;
@@ -95,8 +95,8 @@ namespace AnointedAutomation.Serialization.Tests
         [MemberData(nameof(NameData))]
         public void ToHybrid_MatchesLegacyFormulas(string name)
         {
-            Type[] declaring = { typeof(SomeClass), typeof(SomeStruct) };
-            Type[] members = { typeof(string), typeof(int), typeof(long?), typeof(SomeEnum), typeof(SomeClass), typeof(SomeStruct?) };
+            Type[] declaring = { typeof(NamingRulesTests), typeof(SomeStruct) };
+            Type[] members = { typeof(string), typeof(int), typeof(long?), typeof(SampleStatus), typeof(NamingRulesTests), typeof(SomeStruct?) };
             foreach (Type d in declaring)
             {
                 foreach (Type m in members)
@@ -134,6 +134,11 @@ namespace AnointedAutomation.Serialization.Tests
             Assert.Equal(LegacySnake(name), NamingRules.ToSnake(name));
 
         // ---- verbatim legacy copies ----
+        private static bool LegacyBoundary(string s, int i) =>
+            i > 0 &&
+            (char.IsLower(s[i - 1]) || char.IsDigit(s[i - 1]) ||
+             (i + 1 < s.Length && char.IsLower(s[i + 1])));
+
         private static string LegacyJsonToCamel(string name) =>
             string.IsNullOrEmpty(name) ? name : JsonNamingPolicy.CamelCase.ConvertName(name);
 
@@ -146,19 +151,14 @@ namespace AnointedAutomation.Serialization.Tests
         private static string LegacySnake(string s)
         {
             if (string.IsNullOrEmpty(s) || s[0] == '_' || s.IndexOf('.') >= 0) return s;
-            bool hasUpper = false;
-            for (int i = 0; i < s.Length; i++) if (char.IsUpper(s[i])) { hasUpper = true; break; }
-            if (!hasUpper) return s;
+            if (!System.Linq.Enumerable.Any(s, char.IsUpper)) return s;
             StringBuilder sb = new StringBuilder(s.Length + 4);
             for (int i = 0; i < s.Length; i++)
             {
                 char c = s[i];
                 if (char.IsUpper(c))
                 {
-                    bool boundary = i > 0 &&
-                        (char.IsLower(s[i - 1]) || char.IsDigit(s[i - 1]) ||
-                         (i + 1 < s.Length && char.IsLower(s[i + 1])));
-                    if (boundary && sb.Length > 0 && sb[sb.Length - 1] != '_') sb.Append('_');
+                    if (LegacyBoundary(s, i) && sb.Length > 0 && sb[sb.Length - 1] != '_') sb.Append('_');
                     sb.Append(char.ToLowerInvariant(c));
                 }
                 else sb.Append(c);
@@ -166,11 +166,7 @@ namespace AnointedAutomation.Serialization.Tests
             return sb.ToString();
         }
 
-        private class SomeClass
-        {
-        }
-
-        private enum SomeEnum
+        private enum SampleStatus
         {
             A,
         }
