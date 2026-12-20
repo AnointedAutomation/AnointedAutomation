@@ -28,15 +28,15 @@ namespace AnointedAutomation.Search.Index
         {
             if (Boost <= 0m)
             {
-                throw new ArgumentOutOfRangeException("Field " + field + ": Boost must be positive.");
+                throw new ArgumentOutOfRangeException(nameof(field), "Field " + field + ": Boost must be positive.");
             }
             if (K1 <= 0m)
             {
-                throw new ArgumentOutOfRangeException("Field " + field + ": K1 must be positive.");
+                throw new ArgumentOutOfRangeException(nameof(field), "Field " + field + ": K1 must be positive.");
             }
             if (B < 0m || B > 1m)
             {
-                throw new ArgumentOutOfRangeException("Field " + field + ": B must be between 0 and 1.");
+                throw new ArgumentOutOfRangeException(nameof(field), "Field " + field + ": B must be between 0 and 1.");
             }
         }
     }
