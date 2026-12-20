@@ -528,6 +528,11 @@ namespace AnointedAutomation.Optimization.Logging
             return line > 0 ? $"{stem}.{member}:{line}" : $"{stem}.{member}";
         }
 
+        /// <summary>
+        /// Walks the stack trace and returns the first non-framework caller method name.
+        /// </summary>
+        /// <param name="stackTrace">The stack trace to analyze.</param>
+        /// <returns>The formatted method name.</returns>
         private static string GetMethodNameFromStackTrace(StackTrace stackTrace)
         {
             // Walk up the stack to find the first non-framework method
@@ -591,6 +596,11 @@ namespace AnointedAutomation.Optimization.Logging
             return $"{actualClassName}.{actualMethodName}";
         }
 
+        /// <summary>
+        /// Resolves a single stack frame to a method name, or null when the frame should be skipped.
+        /// </summary>
+        /// <param name="frame">The stack frame to resolve.</param>
+        /// <returns>The formatted method name, or null.</returns>
         private static string? TryResolveStackFrame(StackFrame frame)
         {
             System.Reflection.MethodBase? method = frame.GetMethod();
