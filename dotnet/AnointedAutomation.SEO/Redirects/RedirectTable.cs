@@ -26,7 +26,7 @@ namespace AnointedAutomation.SEO.Redirects
             {
                 throw new ArgumentException("A target is required.", nameof(to));
             }
-            if (to[0] == '\\' || (to.Length >= 2 && (to[0] == '/' || to[0] == '\\') && (to[1] == '/' || to[1] == '\\')))
+            if (HasUnsafeTargetStart(to))
             {
                 throw new ArgumentException("A target must not start with a double slash or a backslash.", nameof(to));
             }
@@ -56,6 +56,21 @@ namespace AnointedAutomation.SEO.Redirects
         public bool IsWildcard
         {
             get { return From.EndsWith("/*", StringComparison.Ordinal); }
+        }
+
+        private static bool HasUnsafeTargetStart(string target)
+        {
+            if (target[0] == '\\')
+            {
+                return true;
+            }
+            if (target.Length < 2)
+            {
+                return false;
+            }
+            bool firstIsSlash = target[0] == '/' || target[0] == '\\';
+            bool secondIsSlash = target[1] == '/' || target[1] == '\\';
+            return firstIsSlash && secondIsSlash;
         }
     }
 
