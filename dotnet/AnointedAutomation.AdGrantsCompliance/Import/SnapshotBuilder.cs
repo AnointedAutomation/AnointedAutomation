@@ -17,6 +17,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
     /// </summary>
     public static class SnapshotBuilder
     {
+        private const string AdGroupColumn = "Ad group";
+        private const string CampaignColumn = "Campaign";
+        private const string ClicksColumn = "Clicks";
+        private const string ImpressionsColumn = "Impr.";
+
         private static readonly ReportType[] ReportOrder =
         {
             ReportType.Campaign,
@@ -107,7 +112,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             {
                 throw new AdGrantsCsvException(
                     ReportType.Campaign,
-                    "Campaign",
+                    CampaignColumn,
                     1,
                     "The report holds no campaign row, and a snapshot needs at least one campaign.");
             }
@@ -177,13 +182,13 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             CampaignDraft campaign,
             CsvRow row)
         {
-            string name = report.Required(row, "Ad group");
+            string name = report.Required(row, AdGroupColumn);
             AdGroupDraft? adGroup;
             if (!adGroups.TryGetValue(Key(campaign.Name, name), out adGroup))
             {
                 throw new AdGrantsCsvException(
                     report.Type,
-                    "Ad group",
+                    AdGroupColumn,
                     row.LineNumber,
                     "The ad group '" + name + "' is not in the ad group report of campaign '" + campaign.Name + "'.");
             }
@@ -202,13 +207,13 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             Dictionary<string, CampaignDraft> campaignsByName,
             CsvRow row)
         {
-            string name = report.Required(row, "Campaign");
+            string name = report.Required(row, CampaignColumn);
             CampaignDraft? campaign;
             if (!campaignsByName.TryGetValue(name, out campaign))
             {
                 throw new AdGrantsCsvException(
                     report.Type,
-                    "Campaign",
+                    CampaignColumn,
                     row.LineNumber,
                     "The campaign '" + name + "' is not in the campaign report.");
             }
@@ -529,14 +534,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             {
                 CsvRow row = report.Rows[i];
                 CampaignDraft campaign = Campaign(report, campaignsByName, row);
-                string name = report.Required(row, "Ad group");
+                string name = report.Required(row, AdGroupColumn);
                 EntityStatus status = ParseStatus(row, report, "Ad group status");
                 string key = Key(campaign.Name, name);
                 if (adGroups.ContainsKey(key))
                 {
                     throw new AdGrantsCsvException(
                         ReportType.AdGroup,
-                        "Ad group",
+                        AdGroupColumn,
                         row.LineNumber,
                         "The ad group '" + name + "' appears twice in campaign '" + campaign.Name + "'.");
                 }
@@ -583,14 +588,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             for (int i = 0; i < report.Rows.Count; i++)
             {
                 CsvRow row = report.Rows[i];
-                string name = report.Required(row, "Campaign");
+                string name = report.Required(row, CampaignColumn);
                 EntityStatus status = ParseStatus(row, report, "Campaign status");
                 CampaignType type = ParseCampaignType(row, report, "Campaign type");
                 if (campaignsByName.ContainsKey(name))
                 {
                     throw new AdGrantsCsvException(
                         ReportType.Campaign,
-                        "Campaign",
+                        CampaignColumn,
                         row.LineNumber,
                         "The campaign '" + name + "' appears twice.");
                 }
@@ -661,14 +666,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                     "Quality Score",
                     row.LineNumber);
                 long? impressions = NumberParser.ParseCount(
-                    report.Cell(row, "Impr."),
+                    report.Cell(row, ImpressionsColumn),
                     ReportType.Keyword,
-                    "Impr.",
+                    ImpressionsColumn,
                     row.LineNumber);
                 long? clicks = NumberParser.ParseCount(
-                    report.Cell(row, "Clicks"),
+                    report.Cell(row, ClicksColumn),
                     ReportType.Keyword,
-                    "Clicks",
+                    ClicksColumn,
                     row.LineNumber);
                 int qualityScore = 0;
                 if (score.HasValue)
@@ -713,14 +718,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 CsvRow row = report.Rows[i];
                 DateOnly month = ParseMonth(report.Required(row, "Month"), row, report);
                 long? impressions = NumberParser.ParseCount(
-                    report.Required(row, "Impr."),
+                    report.Required(row, ImpressionsColumn),
                     ReportType.MonthlyAccountStats,
-                    "Impr.",
+                    ImpressionsColumn,
                     row.LineNumber);
                 long? clicks = NumberParser.ParseCount(
-                    report.Required(row, "Clicks"),
+                    report.Required(row, ClicksColumn),
                     ReportType.MonthlyAccountStats,
-                    "Clicks",
+                    ClicksColumn,
                     row.LineNumber);
                 // Conversions are fractional: an attribution model gives part of a conversion, such as 7.50.
                 decimal? conversions = NumberParser.ParseDecimal(
@@ -756,12 +761,12 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 string text = report.Required(row, "Sitelink text");
                 string finalUrl = report.Required(row, "Final URL");
                 EntityStatus status = ParseStatus(row, report, "Status");
-                string? campaignName = report.Value(row, "Campaign");
+                string? campaignName = report.Value(row, CampaignColumn);
                 if (campaignName != null && !campaignsByName.ContainsKey(campaignName))
                 {
                     throw new AdGrantsCsvException(
                         ReportType.SitelinkAsset,
-                        "Campaign",
+                        CampaignColumn,
                         row.LineNumber,
                         "The campaign '" + campaignName + "' is not in the campaign report.");
                 }

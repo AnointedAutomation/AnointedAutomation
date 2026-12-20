@@ -26,7 +26,11 @@ namespace AnointedAutomation.Deliverability.Dkim
         private const int Ed25519KeyBits = 256;
         private const int Ed25519KeyBytes = 32;
         private const string KeyRecordDocUrl = "https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1";
+        private const string KeyRecordPrefix = "The key record of ";
+
         private const int MaxCnameHops = 8;
+        private const string SelectorPrefix = "The selector ";
+
         private const string Sha1DocUrl = "https://www.rfc-editor.org/rfc/rfc8301#section-3.1";
 
         /// <summary>
@@ -215,7 +219,7 @@ namespace AnointedAutomation.Deliverability.Dkim
                     report.Add(Finding(
                         "dkim.selector-missing",
                         DeliverabilitySeverity.Error,
-                        "The selector " + selector + " has no key record at " + current + ", so a signature made with it cannot be verified.",
+                        SelectorPrefix + selector + " has no key record at " + current + ", so a signature made with it cannot be verified.",
                         "no TXT record at " + current,
                         KeyRecordDocUrl));
                 }
@@ -230,7 +234,7 @@ namespace AnointedAutomation.Deliverability.Dkim
                 report.Add(Finding(
                     "dkim.syntax",
                     DeliverabilitySeverity.Error,
-                    "The selector " + selector + " publishes " + answer.Records.Count.ToString(CultureInfo.InvariantCulture) + " TXT records, and RFC 6376 allows one key record per selector.",
+                    SelectorPrefix + selector + " publishes " + answer.Records.Count.ToString(CultureInfo.InvariantCulture) + " TXT records, and RFC 6376 allows one key record per selector.",
                     string.Join(" | ", ordered),
                     KeyRecordDocUrl));
                 return new DkimSelectorResult(selector, true, null, null, false, false);
@@ -359,7 +363,7 @@ namespace AnointedAutomation.Deliverability.Dkim
             string folded = FoldWhitespace(record);
             if (folded.Length == 0)
             {
-                report.Add(Syntax("The key record of " + selector + " is empty.", record));
+                report.Add(Syntax(KeyRecordPrefix + selector + " is empty.", record));
                 return new DkimSelectorResult(selector, true, null, null, false, false);
             }
 
@@ -378,12 +382,12 @@ namespace AnointedAutomation.Deliverability.Dkim
                 string name = equals < 1 ? string.Empty : part.Substring(0, equals);
                 if (name.Length == 0)
                 {
-                    report.Add(Syntax("The key record of " + selector + " has a tag without name=value.", record));
+                    report.Add(Syntax(KeyRecordPrefix + selector + " has a tag without name=value.", record));
                     return new DkimSelectorResult(selector, true, null, null, false, false);
                 }
                 if (tags.ContainsKey(name))
                 {
-                    report.Add(Syntax("The key record of " + selector + " repeats the tag " + name + ".", record));
+                    report.Add(Syntax(KeyRecordPrefix + selector + " repeats the tag " + name + ".", record));
                     return new DkimSelectorResult(selector, true, null, null, false, false);
                 }
 
@@ -393,7 +397,7 @@ namespace AnointedAutomation.Deliverability.Dkim
 
             if (order.Count == 0)
             {
-                report.Add(Syntax("The key record of " + selector + " has no tags.", record));
+                report.Add(Syntax(KeyRecordPrefix + selector + " has no tags.", record));
                 return new DkimSelectorResult(selector, true, null, null, false, false);
             }
 
@@ -423,7 +427,7 @@ namespace AnointedAutomation.Deliverability.Dkim
                 report.Add(Finding(
                     "dkim.key-type",
                     DeliverabilitySeverity.Error,
-                    "The selector " + selector + " states k=" + keyType + ", and RFC 6376 defines rsa and ed25519.",
+                    SelectorPrefix + selector + " states k=" + keyType + ", and RFC 6376 defines rsa and ed25519.",
                     record,
                     KeyRecordDocUrl));
                 return new DkimSelectorResult(selector, true, keyType, null, false, false);
@@ -432,7 +436,7 @@ namespace AnointedAutomation.Deliverability.Dkim
             string? publicKey;
             if (!tags.TryGetValue("p", out publicKey) || publicKey == null)
             {
-                report.Add(Syntax("The key record of " + selector + " has no p= tag.", record));
+                report.Add(Syntax(KeyRecordPrefix + selector + " has no p= tag.", record));
                 return new DkimSelectorResult(selector, true, keyType, null, false, false);
             }
 
@@ -442,7 +446,7 @@ namespace AnointedAutomation.Deliverability.Dkim
                 report.Add(Finding(
                     "dkim.test-mode",
                     DeliverabilitySeverity.Warning,
-                    "The selector " + selector + " sets t=y, so receivers may treat the key as a test key and ignore its signatures.",
+                    SelectorPrefix + selector + " sets t=y, so receivers may treat the key as a test key and ignore its signatures.",
                     record,
                     KeyRecordDocUrl));
             }
@@ -453,7 +457,7 @@ namespace AnointedAutomation.Deliverability.Dkim
                 report.Add(Finding(
                     "dkim.sha1-only",
                     DeliverabilitySeverity.Warning,
-                    "The selector " + selector + " allows only the sha1 hash in h=, which RFC 8301 deprecates.",
+                    SelectorPrefix + selector + " allows only the sha1 hash in h=, which RFC 8301 deprecates.",
                     record,
                     Sha1DocUrl));
             }
@@ -463,7 +467,7 @@ namespace AnointedAutomation.Deliverability.Dkim
                 report.Add(Finding(
                     "dkim.key-revoked",
                     DeliverabilitySeverity.Warning,
-                    "The selector " + selector + " publishes an empty p=, which revokes the key.",
+                    SelectorPrefix + selector + " publishes an empty p=, which revokes the key.",
                     record,
                     KeyRecordDocUrl));
                 return new DkimSelectorResult(selector, true, keyType, null, true, testMode);

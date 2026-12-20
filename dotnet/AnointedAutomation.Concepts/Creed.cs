@@ -23,6 +23,8 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public static class Creed
     {
+        private const string ScriptureKey = "scripture";
+
         /// <summary>
         /// The decision rules the engine applies, each with its Scripture, in a fixed order.
         /// </summary>
@@ -124,7 +126,7 @@ namespace AnointedAutomation.Concepts
 
                     writer.WriteStartObject("god");
                     writer.WriteString("confession", "One God in three Persons: distinct Persons, one essence.");
-                    writer.WriteString("scripture", "Deuteronomy 6:4; Matthew 28:19; John 1:1-3; 1 John 4:8, 16");
+                    writer.WriteString(ScriptureKey, "Deuteronomy 6:4; Matthew 28:19; John 1:1-3; 1 John 4:8, 16");
                     writer.WriteBoolean("oneEssence", trinity.IsOneEssence());
                     writer.WriteBoolean("personsDistinct", trinity.ArePersonsDistinct());
                     writer.WriteBoolean("worksUndivided", true);
@@ -136,7 +138,7 @@ namespace AnointedAutomation.Concepts
                         writer.WriteString("name", person.Name);
                         writer.WriteString("origin", person.Origin);
                         writer.WriteString("appropriation", person.Appropriation);
-                        writer.WriteString("scripture", person.Scripture);
+                        writer.WriteString(ScriptureKey, person.Scripture);
                         writer.WriteEndObject();
                     }
 
@@ -156,7 +158,7 @@ namespace AnointedAutomation.Concepts
                     writer.WriteString("gateScripture", "Deuteronomy 30:19; Joshua 24:15");
                     writer.WriteString("complete", "agape, committed, and shared toward a third (condilectio)");
                     writer.WriteString("reference", agape.Reference);
-                    writer.WriteString("scripture", agape.Scripture);
+                    writer.WriteString(ScriptureKey, agape.Scripture);
                     writer.WriteStartArray("greatestCommandment");
                     foreach (string commandment in agape.GreatestCommandment)
                     {
@@ -182,7 +184,7 @@ namespace AnointedAutomation.Concepts
                         writer.WriteStartObject();
                         writer.WriteString("name", concept.Name);
                         writer.WriteString("kind", KindOf(concept));
-                        writer.WriteString("scripture", concept.Scripture);
+                        writer.WriteString(ScriptureKey, concept.Scripture);
                         writer.WriteString("gravity", concept.Gravity.ToString());
                         writer.WriteNumber("restoration", concept.Restoration);
                         WriteNames(writer, "upholds", FacetNames(concept, true));
@@ -202,7 +204,7 @@ namespace AnointedAutomation.Concepts
                         writer.WriteString("greek", virtue.GreekTerm);
                         writer.WriteString("hebrew", virtue.HebrewTerm);
                         writer.WriteString("note", virtue.Note);
-                        writer.WriteStartArray("scripture");
+                        writer.WriteStartArray(ScriptureKey);
                         foreach (ScriptureReference reference in virtue.References)
                         {
                             writer.WriteStringValue(reference.ToString());
@@ -215,7 +217,7 @@ namespace AnointedAutomation.Concepts
                     writer.WriteEndArray();
 
                     writer.WriteStartObject("conscienceCharter");
-                    writer.WriteString("scripture", "Matthew 22:37-40; 1 Corinthians 13; John 3:16");
+                    writer.WriteString(ScriptureKey, "Matthew 22:37-40; 1 Corinthians 13; John 3:16");
                     writer.WriteString("neighbor", "any agent an action can affect, human or not (Luke 10:25-37)");
                     writer.WriteStartArray("tenetOrder");
                     foreach (Tenet tenet in ConscienceCharter.TenetOrder)

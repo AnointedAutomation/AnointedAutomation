@@ -219,6 +219,8 @@ namespace AnointedAutomation.SEO.Audit
     /// </summary>
     public static class SeoAudit
     {
+        private const string PageUnreachableCode = "audit.page.unreachable";
+
         /// <summary>Audits one URL.</summary>
         /// <param name="url">The absolute http or https URL of the page to audit.</param>
         /// <param name="options">Overrides for the conventional paths, the host policy and the body limits.</param>
@@ -250,15 +252,15 @@ namespace AnointedAutomation.SEO.Audit
                 }
                 else if (page.Failure != null)
                 {
-                    report.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page could not be fetched: " + page.Failure, url));
+                    report.Add(new SeoFinding(PageUnreachableCode, SeoSeverity.Error, "The audited page could not be fetched: " + page.Failure, url));
                 }
                 else if (page.statusCode != 200)
                 {
-                    report.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page answered " + page.statusCode + ".", url));
+                    report.Add(new SeoFinding(PageUnreachableCode, SeoSeverity.Error, "The audited page answered " + page.statusCode + ".", url));
                 }
                 else if (page.Body == null)
                 {
-                    report.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page answered 200 with no body.", url));
+                    report.Add(new SeoFinding(PageUnreachableCode, SeoSeverity.Error, "The audited page answered 200 with no body.", url));
                 }
                 else
                 {
@@ -736,11 +738,11 @@ namespace AnointedAutomation.SEO.Audit
                 else if (answer.Failure != null)
                 {
                     statusCode = null;
-                    pageReport.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page could not be fetched: " + answer.Failure, url));
+                    pageReport.Add(new SeoFinding(PageUnreachableCode, SeoSeverity.Error, "The audited page could not be fetched: " + answer.Failure, url));
                 }
                 else if (answer.statusCode != 200)
                 {
-                    pageReport.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page answered " + answer.statusCode + ".", url));
+                    pageReport.Add(new SeoFinding(PageUnreachableCode, SeoSeverity.Error, "The audited page answered " + answer.statusCode + ".", url));
                 }
 
                 if (answer.redirectCount > 0 && !string.Equals(finalUrl, url, StringComparison.Ordinal))
@@ -753,7 +755,7 @@ namespace AnointedAutomation.SEO.Audit
                     string? body = answer.Body;
                     if (body == null)
                     {
-                        pageReport.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page answered 200 with no body.", url));
+                        pageReport.Add(new SeoFinding(PageUnreachableCode, SeoSeverity.Error, "The audited page answered 200 with no body.", url));
                     }
                     else
                     {

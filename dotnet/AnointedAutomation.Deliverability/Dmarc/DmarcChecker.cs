@@ -21,6 +21,9 @@ namespace AnointedAutomation.Deliverability.Dmarc
     public static class DmarcChecker
     {
         private const string DiscoveryDoc = "https://www.rfc-editor.org/rfc/rfc7489#section-6.6.3";
+        private const string DmarcRecordPrefix = "The DMARC record at ";
+        private const string DmarcSyntaxCode = "dmarc.syntax";
+
         private const string ExternalDoc = "https://www.rfc-editor.org/rfc/rfc7489#section-7.1";
         private const string TagDoc = "https://www.rfc-editor.org/rfc/rfc7489#section-6.3";
 
@@ -180,7 +183,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     report.Add(Finding(
                         "dmarc.policy-none",
                         DeliverabilitySeverity.Info,
-                        "The DMARC record at " + publishingDomain + " asks receivers to take no action on a failed message (p=none), which meets the Gmail and Yahoo minimum for bulk senders; quarantine or reject protects the domain.",
+                        DmarcRecordPrefix + publishingDomain + " asks receivers to take no action on a failed message (p=none), which meets the Gmail and Yahoo minimum for bulk senders; quarantine or reject protects the domain.",
                         "p=none",
                         TagDoc));
                 }
@@ -191,7 +194,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 report.Add(Finding(
                     "dmarc.subdomain-weaker",
                     DeliverabilitySeverity.Info,
-                    "The DMARC record at " + publishingDomain + " asks for " + published + " on the domain but only " + subdomain + " on its subdomains, so a subdomain is easier to spoof than the domain itself.",
+                    DmarcRecordPrefix + publishingDomain + " asks for " + published + " on the domain but only " + subdomain + " on its subdomains, so a subdomain is easier to spoof than the domain itself.",
                     "p=" + published + " sp=" + subdomain,
                     TagDoc));
             }
@@ -201,7 +204,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 report.Add(Finding(
                     "dmarc.no-rua",
                     DeliverabilitySeverity.Warning,
-                    "The DMARC record at " + publishingDomain + " names no rua, so receivers send no aggregate reports and the domain owner cannot see who sends as it.",
+                    DmarcRecordPrefix + publishingDomain + " names no rua, so receivers send no aggregate reports and the domain owner cannot see who sends as it.",
                     record,
                     TagDoc));
             }
@@ -212,7 +215,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 report.Add(Finding(
                     "dmarc.pct-partial",
                     DeliverabilitySeverity.Warning,
-                    "The DMARC record at " + publishingDomain + " applies its policy to " + pct + " percent of messages, so the other "
+                    DmarcRecordPrefix + publishingDomain + " applies its policy to " + pct + " percent of messages, so the other "
                     + (100 - parsed.Pct.Value).ToString(CultureInfo.InvariantCulture) + " percent is monitored only.",
                     "pct=" + pct,
                     TagDoc));
@@ -289,7 +292,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 if (target == null)
                 {
                     report.Add(Finding(
-                        "dmarc.syntax",
+                        DmarcSyntaxCode,
                         DeliverabilitySeverity.Error,
                         "The " + tagName + " URI " + uri + " at " + publishingDomain + " names no destination domain.",
                         uri,
@@ -581,9 +584,9 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 if (equals <= 0)
                 {
                     report.Add(Finding(
-                        "dmarc.syntax",
+                        DmarcSyntaxCode,
                         DeliverabilitySeverity.Error,
-                        "The DMARC record at " + publishingDomain + " has a part that is not tag=value: " + segment + ".",
+                        DmarcRecordPrefix + publishingDomain + " has a part that is not tag=value: " + segment + ".",
                         segment,
                         TagDoc));
                     continue;
@@ -612,16 +615,16 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 report.Add(Finding(
                     "dmarc.policy-invalid",
                     DeliverabilitySeverity.Error,
-                    "The DMARC record at " + publishingDomain + " has no p tag, and RFC 7489 requires one that names the policy.",
+                    DmarcRecordPrefix + publishingDomain + " has no p tag, and RFC 7489 requires one that names the policy.",
                     record,
                     TagDoc));
             }
             else if (policyIndex != 1)
             {
                 report.Add(Finding(
-                    "dmarc.syntax",
+                    DmarcSyntaxCode,
                     DeliverabilitySeverity.Error,
-                    "The DMARC record at " + publishingDomain + " does not put the p tag second, which the RFC 7489 section 6.3 grammar requires.",
+                    DmarcRecordPrefix + publishingDomain + " does not put the p tag second, which the RFC 7489 section 6.3 grammar requires.",
                     tags[policyIndex].Raw,
                     TagDoc));
             }
@@ -633,7 +636,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     report.Add(Finding(
                         "dmarc.policy-invalid",
                         DeliverabilitySeverity.Error,
-                        "The DMARC record at " + publishingDomain + " sets p=" + tags[policyIndex].Value + ", which is not none, quarantine or reject.",
+                        DmarcRecordPrefix + publishingDomain + " sets p=" + tags[policyIndex].Value + ", which is not none, quarantine or reject.",
                         tags[policyIndex].Raw,
                         TagDoc));
                 }
@@ -660,7 +663,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                         report.Add(Finding(
                             "dmarc.policy-invalid",
                             DeliverabilitySeverity.Error,
-                            "The DMARC record at " + publishingDomain + " sets sp=" + tag.Value + ", which is not none, quarantine or reject.",
+                            DmarcRecordPrefix + publishingDomain + " sets sp=" + tag.Value + ", which is not none, quarantine or reject.",
                             tag.Raw,
                             TagDoc));
                     }
@@ -676,9 +679,9 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     if (!int.TryParse(tag.Value, NumberStyles.None, CultureInfo.InvariantCulture, out pct) || pct < 0 || pct > 100)
                     {
                         report.Add(Finding(
-                            "dmarc.syntax",
+                            DmarcSyntaxCode,
                             DeliverabilitySeverity.Error,
-                            "The DMARC record at " + publishingDomain + " sets pct=" + tag.Value + ", which is not a whole number from 0 to 100.",
+                            DmarcRecordPrefix + publishingDomain + " sets pct=" + tag.Value + ", which is not a whole number from 0 to 100.",
                             tag.Raw,
                             TagDoc));
                     }
@@ -696,7 +699,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                         report.Add(Finding(
                             "dmarc.alignment-invalid",
                             DeliverabilitySeverity.Error,
-                            "The DMARC record at " + publishingDomain + " sets " + name + "=" + tag.Value + ", which is neither r (relaxed) nor s (strict).",
+                            DmarcRecordPrefix + publishingDomain + " sets " + name + "=" + tag.Value + ", which is neither r (relaxed) nor s (strict).",
                             tag.Raw,
                             TagDoc));
                     }
@@ -763,7 +766,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     continue;
                 }
                 report.Add(Finding(
-                    "dmarc.syntax",
+                    DmarcSyntaxCode,
                     DeliverabilitySeverity.Error,
                     "The TXT record at " + name + " carries v=DMARC1 but not as its first tag, so receivers discard it as a DMARC record.",
                     record,

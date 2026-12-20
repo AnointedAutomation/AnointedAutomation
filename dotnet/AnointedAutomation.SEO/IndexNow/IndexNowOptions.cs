@@ -349,7 +349,7 @@ namespace AnointedAutomation.SEO.IndexNow
             {
                 throw new ArgumentException("An IndexNow key is 8 to 128 letters, digits or dashes.", nameof(key));
             }
-            return key! + "\n";
+            return key + "\n";
         }
     }
 }

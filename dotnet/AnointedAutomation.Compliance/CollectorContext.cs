@@ -18,6 +18,8 @@ namespace AnointedAutomation.Compliance
         /// pulled into memory, so an audit of a checkout holding a generated bundle does not exhaust the machine.
         /// </summary>
         internal const long MaxTextFileBytes = 4L * 1024L * 1024L;
+        private const string ReadFailureSuffix = "' could not be read.";
+
 
         /// <summary>
         /// The directory names of the compliance tool itself: the auditor package, its command-line front end and its
@@ -367,12 +369,12 @@ namespace AnointedAutomation.Compliance
             }
             catch (IOException ex)
             {
-                LogMessage.Warning("CollectorContext.FileExists: the directory of '" + fullPath + "' could not be read.", ex);
+                LogMessage.Warning("CollectorContext.FileExists: the directory of '" + fullPath + ReadFailureSuffix, ex);
                 return false;
             }
             catch (UnauthorizedAccessException ex)
             {
-                LogMessage.Warning("CollectorContext.FileExists: the directory of '" + fullPath + "' could not be read.", ex);
+                LogMessage.Warning("CollectorContext.FileExists: the directory of '" + fullPath + ReadFailureSuffix, ex);
                 return false;
             }
 
@@ -418,12 +420,12 @@ namespace AnointedAutomation.Compliance
             }
             catch (IOException ex)
             {
-                LogMessage.Warning("CollectorContext.TryReadTextFile: the file '" + relativePath + "' could not be read.", ex);
+                LogMessage.Warning("CollectorContext.TryReadTextFile: the file '" + relativePath + ReadFailureSuffix, ex);
                 return false;
             }
             catch (UnauthorizedAccessException ex)
             {
-                LogMessage.Warning("CollectorContext.TryReadTextFile: the file '" + relativePath + "' could not be read.", ex);
+                LogMessage.Warning("CollectorContext.TryReadTextFile: the file '" + relativePath + ReadFailureSuffix, ex);
                 return false;
             }
             catch (ArgumentException ex)
@@ -564,7 +566,7 @@ namespace AnointedAutomation.Compliance
             catch (UnauthorizedAccessException ex)
             {
                 // An unreadable directory must not fail the whole audit; keep what was gathered.
-                LogMessage.Warning("CollectorContext.FindFiles: part of the checkout under '" + RootPath + "' could not be read.", ex);
+                LogMessage.Warning("CollectorContext.FindFiles: part of the checkout under '" + RootPath + ReadFailureSuffix, ex);
             }
 
             matches.Sort(StringComparer.Ordinal);

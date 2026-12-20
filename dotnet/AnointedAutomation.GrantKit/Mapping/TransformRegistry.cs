@@ -14,6 +14,11 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public static class TransformRegistry
     {
+        private const string CurrencyTransform = "currency";
+        private const string DateFormatTransform = "date-format";
+        private const string RoundTransform = "round";
+        private const string TransformPrefix = "The transform '";
+
         private static readonly string[] Names =
         {
             "sum",
@@ -21,9 +26,9 @@ namespace AnointedAutomation.GrantKit.Mapping
             "average",
             "percent",
             "join",
-            "date-format",
-            "round",
-            "currency",
+            DateFormatTransform,
+            RoundTransform,
+            CurrencyTransform,
         };
 
         /// <summary>
@@ -73,15 +78,15 @@ namespace AnointedAutomation.GrantKit.Mapping
             {
                 return Join(values, RequiredArgument(spec, "a separator"));
             }
-            if (string.Equals(spec.Name, "date-format", StringComparison.Ordinal))
+            if (string.Equals(spec.Name, DateFormatTransform, StringComparison.Ordinal))
             {
                 return DateFormat(values, RequiredArgument(spec, "a .NET date format"));
             }
-            if (string.Equals(spec.Name, "round", StringComparison.Ordinal))
+            if (string.Equals(spec.Name, RoundTransform, StringComparison.Ordinal))
             {
                 return Round(values, RequiredArgument(spec, "a digit count"));
             }
-            if (string.Equals(spec.Name, "currency", StringComparison.Ordinal))
+            if (string.Equals(spec.Name, CurrencyTransform, StringComparison.Ordinal))
             {
                 return Currency(values, RequiredArgument(spec, "an ISO 4217 code"));
             }
@@ -131,7 +136,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return spec;
             }
 
-            string message = "The transform '" + text + "' is not valid.";
+            string message = TransformPrefix + text + "' is not valid.";
             if (error != null)
             {
                 message = message + " " + error;
@@ -177,7 +182,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             {
                 if (argument != null)
                 {
-                    error = "The transform '" + name + "' takes no argument, not '" + argument + "'.";
+                    error = TransformPrefix + name + "' takes no argument, not '" + argument + "'.";
                     return false;
                 }
 
@@ -197,7 +202,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return true;
             }
 
-            if (string.Equals(name, "date-format", StringComparison.Ordinal))
+            if (string.Equals(name, DateFormatTransform, StringComparison.Ordinal))
             {
                 if (argument == null || argument.Length == 0)
                 {
@@ -209,7 +214,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return true;
             }
 
-            if (string.Equals(name, "round", StringComparison.Ordinal))
+            if (string.Equals(name, RoundTransform, StringComparison.Ordinal))
             {
                 if (!IsDigitText(argument))
                 {
@@ -231,7 +236,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return true;
             }
 
-            if (string.Equals(name, "currency", StringComparison.Ordinal))
+            if (string.Equals(name, CurrencyTransform, StringComparison.Ordinal))
             {
                 if (!IsCurrencyCode(argument))
                 {
@@ -295,7 +300,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
             if (values.Count > 1)
             {
-                return TypeMismatch(SingleValueMessage("currency", values.Count));
+                return TypeMismatch(SingleValueMessage(CurrencyTransform, values.Count));
             }
 
             decimal number;
@@ -316,7 +321,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
             if (values.Count > 1)
             {
-                return TypeMismatch(SingleValueMessage("date-format", values.Count));
+                return TypeMismatch(SingleValueMessage(DateFormatTransform, values.Count));
             }
             if (values[0].ValueKind != JsonValueKind.String)
             {
@@ -500,7 +505,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             if (argument == null)
             {
                 throw new ArgumentException(
-                    "The transform '" + spec.Name + "' needs " + what + " after a colon.",
+                    TransformPrefix + spec.Name + "' needs " + what + " after a colon.",
                     nameof(spec));
             }
 
@@ -515,7 +520,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
             if (values.Count > 1)
             {
-                return TypeMismatch(SingleValueMessage("round", values.Count));
+                return TypeMismatch(SingleValueMessage(RoundTransform, values.Count));
             }
 
             decimal number;
@@ -546,7 +551,7 @@ namespace AnointedAutomation.GrantKit.Mapping
 
         private static string SingleValueMessage(string name, int count)
         {
-            return "The transform '" + name + "' needs exactly one value, not "
+            return TransformPrefix + name + "' needs exactly one value, not "
                 + count.ToString(CultureInfo.InvariantCulture) + ".";
         }
 

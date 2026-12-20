@@ -545,7 +545,7 @@ namespace AnointedAutomation.SEO.Meta
 
         private static string GroupKey(string value)
         {
-            string collapsed = System.Text.RegularExpressions.Regex.Replace(value, "\\s+", " ").Trim();
+            string collapsed = System.Text.RegularExpressions.Regex.Replace(value, "\\s+", " ", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2)).Trim();
             return collapsed.ToLowerInvariant();
         }
 

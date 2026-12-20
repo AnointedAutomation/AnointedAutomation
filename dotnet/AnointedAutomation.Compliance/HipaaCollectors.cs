@@ -68,7 +68,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         public static readonly Regex PhiField = new Regex(
             @"\b(?:ssn|socialsecuritynumber|dateofbirth|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// The fields that identify protected health information in a schema, a model or a log call.
@@ -84,7 +84,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         public static readonly Regex PhiJsonProperty = new Regex(
             @"""\s*(?:ssn|socialsecuritynumber|dateofbirth|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\s*""\s*:",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Matches a log, print or trace call that passes a PHI value, either as a structured-logging placeholder or as
@@ -92,21 +92,21 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         public static readonly Regex PhiValueInLog = new Regex(
             @"\b(?:log|logger|console|trace|debug|print|audit)[\w.]*\s*\([^;\r\n]*(?:\{\s*(?:ssn|socialsecuritynumber|dateofbirth|dob|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b|\.\s*(?:ssn|socialsecuritynumber|dateofbirth|dob|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b)",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Matches a query that reads from a PHI table, whether or not it names its columns.
         /// </summary>
         public static readonly Regex QueryFromPhi = new Regex(
             @"\bfrom\s+[`""\w.]*(?:patient|medical|health|phi|clinical)",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Matches a query that reads every column of a PHI table, which is more than the minimum necessary.
         /// </summary>
         public static readonly Regex SelectAllFromPhi = new Regex(
             @"\bselect\s+\*\s+from\s+[`""\w.]*(?:patient|medical|health|phi|clinical)",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// The markers that show an idle timeout, a session lifetime or a token lifetime exists.
@@ -123,7 +123,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         public static readonly Regex SharedAccount = new Regex(
             @"\b(?:user\s*id|uid|user)\s*=\s*(?:sa|root|admin|administrator)\b",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Tells whether a line is a comment, so a document or an explanatory comment is never read as code.

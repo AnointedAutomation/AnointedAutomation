@@ -185,6 +185,10 @@ namespace AnointedAutomation.Deliverability.Spf
         /// <summary>Walks one tree and collects its counts, ranges and findings.</summary>
         private sealed class SpfWalker
         {
+            private const string DnsLookupSection = "4.6.4";
+            private const string SpfRecordPrefix = "The SPF record at ";
+            private const string SpfTreePrefix = "The SPF tree for ";
+
             private readonly DeliverabilityReport _findings = new DeliverabilityReport();
             private readonly List<string> _lookupPath = new List<string>();
             private readonly SortedSet<string> _ranges = new SortedSet<string>(StringComparer.Ordinal);
@@ -214,7 +218,7 @@ namespace AnointedAutomation.Deliverability.Spf
                         _findings.Add(Finding(
                             "spf.ranges-truncated",
                             DeliverabilitySeverity.Info,
-                            "The SPF tree for " + domain + " authorizes more than " + MaxRanges.ToString(CultureInfo.InvariantCulture)
+                            SpfTreePrefix + domain + " authorizes more than " + MaxRanges.ToString(CultureInfo.InvariantCulture)
                             + " address ranges, so the list stops at " + MaxRanges.ToString(CultureInfo.InvariantCulture) + ".",
                             MaxRanges.ToString(CultureInfo.InvariantCulture) + " ranges",
                             "5.6"));
@@ -228,30 +232,30 @@ namespace AnointedAutomation.Deliverability.Spf
                     _findings.Add(Finding(
                         "spf.too-many-lookups",
                         DeliverabilitySeverity.Error,
-                        "The SPF tree for " + domain + " needs " + _lookupCount.ToString(CultureInfo.InvariantCulture)
+                        SpfTreePrefix + domain + " needs " + _lookupCount.ToString(CultureInfo.InvariantCulture)
                         + " DNS lookups, over the RFC 7208 limit of " + MaxLookups.ToString(CultureInfo.InvariantCulture) + ", so receivers return permerror.",
                         _lookupCount.ToString(CultureInfo.InvariantCulture) + " lookups: " + string.Join(", ", _lookupPath),
-                        "4.6.4"));
+                        DnsLookupSection));
                 }
                 if (_voidCount > MaxVoidLookups)
                 {
                     _findings.Add(Finding(
                         "spf.too-many-void-lookups",
                         DeliverabilitySeverity.Error,
-                        "The SPF tree for " + domain + " has " + _voidCount.ToString(CultureInfo.InvariantCulture)
+                        SpfTreePrefix + domain + " has " + _voidCount.ToString(CultureInfo.InvariantCulture)
                         + " void lookups, over the RFC 7208 limit of " + MaxVoidLookups.ToString(CultureInfo.InvariantCulture) + ".",
                         _voidCount.ToString(CultureInfo.InvariantCulture) + " void lookups",
-                        "4.6.4"));
+                        DnsLookupSection));
                 }
                 if (_capped)
                 {
                     _findings.Add(Finding(
                         "spf.lookup-traversal-capped",
                         DeliverabilitySeverity.Info,
-                        "The SPF tree for " + domain + " was not followed past " + MaxTraversalLookups.ToString(CultureInfo.InvariantCulture)
+                        SpfTreePrefix + domain + " was not followed past " + MaxTraversalLookups.ToString(CultureInfo.InvariantCulture)
                         + " lookups, so the counts and the ranges are a lower bound.",
                         MaxTraversalLookups.ToString(CultureInfo.InvariantCulture) + " lookups",
-                        "4.6.4"));
+                        DnsLookupSection));
                 }
 
                 return new SpfResult(domain, record, _lookupCount, _voidCount, _lookupPath, ranges, _findings.Findings);
@@ -274,7 +278,7 @@ namespace AnointedAutomation.Deliverability.Spf
                     _findings.Add(Finding(
                         "spf.record-large",
                         DeliverabilitySeverity.Info,
-                        "The SPF record at " + domain + " is " + record.Length.ToString(CultureInfo.InvariantCulture)
+                        SpfRecordPrefix + domain + " is " + record.Length.ToString(CultureInfo.InvariantCulture)
                         + " bytes, over 450, so it can exceed a UDP answer and need a TCP retry.",
                         record,
                         "3.4"));
@@ -287,7 +291,7 @@ namespace AnointedAutomation.Deliverability.Spf
                     _findings.Add(Finding(
                         "spf.syntax",
                         DeliverabilitySeverity.Error,
-                        "The SPF record at " + domain + " has a token that is not valid SPF: " + token + ".",
+                        SpfRecordPrefix + domain + " has a token that is not valid SPF: " + token + ".",
                         token,
                         "4.6"));
                 }
@@ -296,7 +300,7 @@ namespace AnointedAutomation.Deliverability.Spf
                     _findings.Add(Finding(
                         "spf.macros-not-evaluated",
                         DeliverabilitySeverity.Info,
-                        "The SPF record at " + domain + " uses a macro, which is checked for syntax only, so the terms that use it are not followed.",
+                        SpfRecordPrefix + domain + " uses a macro, which is checked for syntax only, so the terms that use it are not followed.",
                         record,
                         "7"));
                 }
@@ -327,7 +331,7 @@ namespace AnointedAutomation.Deliverability.Spf
                         _findings.Add(Finding(
                             "spf.ptr-used",
                             DeliverabilitySeverity.Warning,
-                            "The SPF record at " + domain + " uses ptr, which RFC 7208 discourages because the lookup is slow and easy to fool.",
+                            SpfRecordPrefix + domain + " uses ptr, which RFC 7208 discourages because the lookup is slow and easy to fool.",
                             term.Raw,
                             "5.5"));
                         continue;
@@ -397,7 +401,7 @@ namespace AnointedAutomation.Deliverability.Spf
                         _findings.Add(Finding(
                             "spf.redirect-ignored",
                             DeliverabilitySeverity.Info,
-                            "The SPF record at " + domain + " has both all and redirect, so redirect is ignored (RFC 7208 section 6.1).",
+                            SpfRecordPrefix + domain + " has both all and redirect, so redirect is ignored (RFC 7208 section 6.1).",
                             "redirect=" + ignoredRedirect,
                             "6.1"));
                     }
@@ -428,7 +432,7 @@ namespace AnointedAutomation.Deliverability.Spf
                     _findings.Add(Finding(
                         "spf.no-all",
                         DeliverabilitySeverity.Warning,
-                        "The SPF record at " + domain + " has no all mechanism and no redirect, so receivers get no verdict for a sender the record does not name.",
+                        SpfRecordPrefix + domain + " has no all mechanism and no redirect, so receivers get no verdict for a sender the record does not name.",
                         record,
                         "4.7"));
                 }
@@ -477,7 +481,7 @@ namespace AnointedAutomation.Deliverability.Spf
                     _findings.Add(Finding(
                         "spf.all-softfail",
                         DeliverabilitySeverity.Info,
-                        "The SPF record at " + domain + " ends with ~all, so unlisted senders are a soft failure that receivers may still deliver.",
+                        SpfRecordPrefix + domain + " ends with ~all, so unlisted senders are a soft failure that receivers may still deliver.",
                         record,
                         "5.1"));
                     return;
@@ -487,7 +491,7 @@ namespace AnointedAutomation.Deliverability.Spf
                     _findings.Add(Finding(
                         "spf.all-neutral",
                         DeliverabilitySeverity.Warning,
-                        "The SPF record at " + domain + " ends with ?all, so receivers get no verdict about unlisted senders.",
+                        SpfRecordPrefix + domain + " ends with ?all, so receivers get no verdict about unlisted senders.",
                         record,
                         "5.1"));
                     return;
@@ -495,7 +499,7 @@ namespace AnointedAutomation.Deliverability.Spf
                 _findings.Add(Finding(
                     "spf.all-pass",
                     DeliverabilitySeverity.Error,
-                    "The SPF record at " + domain + " ends with +all or a bare all, which authorizes every sender in the world to send as the domain.",
+                    SpfRecordPrefix + domain + " ends with +all or a bare all, which authorizes every sender in the world to send as the domain.",
                     record,
                     "5.1"));
             }
@@ -604,7 +608,7 @@ namespace AnointedAutomation.Deliverability.Spf
                         "The " + TermName(isRedirect) + " of " + target + " closes a loop in the SPF tree (" + DescribePath(path, target)
                         + "), so evaluation would never end.",
                         TermName(isRedirect) + ":" + target,
-                        "4.6.4"));
+                        DnsLookupSection));
                     return;
                 }
 
@@ -718,7 +722,7 @@ namespace AnointedAutomation.Deliverability.Spf
                         "The mx term for " + target + " names " + answer.Records.Count.ToString(CultureInfo.InvariantCulture)
                         + " hosts, over the RFC 7208 limit of " + MaxMxHosts.ToString(CultureInfo.InvariantCulture) + ".",
                         "mx:" + target,
-                        "4.6.4"));
+                        DnsLookupSection));
                 }
 
                 for (int i = 0; i < answer.Records.Count; i++)

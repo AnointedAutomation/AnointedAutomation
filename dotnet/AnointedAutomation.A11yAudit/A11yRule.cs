@@ -19,7 +19,7 @@ namespace AnointedAutomation.A11yAudit
         /// <summary>The one criterion format a rule may name: major.minor.sub, for example <c>1.1.1</c>.</summary>
         private static readonly Regex CriterionPattern = new Regex(
             "^\\d\\.\\d{1,2}\\.\\d{1,2}$",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         private readonly List<string> _criteria;
 

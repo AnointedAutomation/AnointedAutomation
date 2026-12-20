@@ -20,6 +20,8 @@ namespace AnointedAutomation.A11yAudit.Axe
     {
         /// <summary>The W3C Understanding prefix a criterion help URL sits under.</summary>
         private const string HelpUrlPrefix = "https://www.w3.org/WAI/WCAG22/Understanding/";
+        private const string ResultPrefix = ": result ";
+
 
         /// <summary>The tags that name level AA.</summary>
         private static readonly string[] LevelAATags = new string[] { "wcag2aa", "wcag21aa", "wcag22aa" };
@@ -28,7 +30,7 @@ namespace AnointedAutomation.A11yAudit.Axe
         private static readonly string[] LevelATags = new string[] { "wcag2a", "wcag21a", "wcag22a" };
 
         /// <summary>The tag shape of a WCAG criterion, for example <c>wcag143</c> or <c>wcag1410</c>.</summary>
-        private static readonly Regex WcagTag = new Regex("^wcag\\d{3,4}$", RegexOptions.CultureInvariant);
+        private static readonly Regex WcagTag = new Regex("^wcag\\d{3,4}$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Merges imported axe findings into a site result, so one report holds both. A page is matched by its URL, after
@@ -488,13 +490,13 @@ namespace AnointedAutomation.A11yAudit.Axe
         {
             if (result.ValueKind != JsonValueKind.Object)
             {
-                throw new AxeImportException(sourceName + ": result " + index + " is not a JSON object.");
+                throw new AxeImportException(sourceName + ResultPrefix + index + " is not a JSON object.");
             }
 
             string? url = ReadString(result, "url");
             if (string.IsNullOrWhiteSpace(url))
             {
-                throw new AxeImportException(sourceName + ": result " + index + " has no 'url' string.");
+                throw new AxeImportException(sourceName + ResultPrefix + index + " has no 'url' string.");
             }
 
             Uri? parsed = null;
@@ -503,7 +505,7 @@ namespace AnointedAutomation.A11yAudit.Axe
                     && !string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
             {
                 throw new AxeImportException(
-                    sourceName + ": result " + index + " has the URL '" + url + "', which is not an absolute http or https URL.");
+                    sourceName + ResultPrefix + index + " has the URL '" + url + "', which is not an absolute http or https URL.");
             }
 
             JsonElement violations = RequireArray(result, "violations", index, sourceName);
@@ -542,13 +544,13 @@ namespace AnointedAutomation.A11yAudit.Axe
             {
                 if (rule.ValueKind != JsonValueKind.Object)
                 {
-                    throw new AxeImportException(sourceName + ": result " + index + " holds a rule that is not a JSON object.");
+                    throw new AxeImportException(sourceName + ResultPrefix + index + " holds a rule that is not a JSON object.");
                 }
 
                 string? id = ReadString(rule, "id");
                 if (string.IsNullOrWhiteSpace(id))
                 {
-                    throw new AxeImportException(sourceName + ": result " + index + " has a rule with no 'id' string.");
+                    throw new AxeImportException(sourceName + ResultPrefix + index + " has a rule with no 'id' string.");
                 }
 
                 List<string> criteria = ReadCriteria(rule);
@@ -604,7 +606,7 @@ namespace AnointedAutomation.A11yAudit.Axe
                 {
                     if (node.ValueKind != JsonValueKind.Object)
                     {
-                        throw new AxeImportException(sourceName + ": result " + index + " holds a node that is not a JSON object.");
+                        throw new AxeImportException(sourceName + ResultPrefix + index + " holds a node that is not a JSON object.");
                     }
 
                     string? html = ReadString(node, "html");
@@ -723,7 +725,7 @@ namespace AnointedAutomation.A11yAudit.Axe
             JsonElement value;
             if (!result.TryGetProperty(name, out value) || value.ValueKind != JsonValueKind.Array)
             {
-                throw new AxeImportException(sourceName + ": result " + index + " has no '" + name + "' array.");
+                throw new AxeImportException(sourceName + ResultPrefix + index + " has no '" + name + "' array.");
             }
 
             return value;

@@ -32,6 +32,8 @@ namespace AnointedAutomation.Deliverability.Readiness
         private const int MinimumRsaKeyBits = 1024;
         private const string NotAssessedCode = "readiness.not-assessed";
         private const string PtrCheck = "ptr-forward-confirmed";
+        private const string RequirementRowPrefix = "Requirement row ";
+
         private const string ResourceName = "AnointedAutomation.Deliverability.requirements.json";
         private const string SpamRateCheck = "spam-rate-below-0.30";
         private const decimal SpamRateThreshold = 0.30m;
@@ -369,14 +371,14 @@ namespace AnointedAutomation.Deliverability.Readiness
         {
             if (element.ValueKind != JsonValueKind.Object)
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " is not a JSON object.");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " is not a JSON object.");
             }
 
             foreach (JsonProperty property in element.EnumerateObject())
             {
                 if (!IsKnownField(property.Name))
                 {
-                    throw new InvalidDataException("Requirement row " + IndexText(index) + " has the unknown field " + property.Name + ".");
+                    throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " has the unknown field " + property.Name + ".");
                 }
             }
 
@@ -384,13 +386,13 @@ namespace AnointedAutomation.Deliverability.Readiness
             string provider = RequiredString(element, "provider", index);
             if (!string.Equals(provider, Gmail, StringComparison.Ordinal) && !string.Equals(provider, Yahoo, StringComparison.Ordinal))
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " names the unknown provider " + provider + ".");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " names the unknown provider " + provider + ".");
             }
 
             string check = RequiredString(element, "check", index);
             if (!IsKnownCheck(check))
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " names the unknown check " + check + ".");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " names the unknown check " + check + ".");
             }
 
             bool hard = RequiredBoolean(element, "hard", index);
@@ -407,7 +409,7 @@ namespace AnointedAutomation.Deliverability.Readiness
             JsonElement value;
             if (!element.TryGetProperty(name, out value))
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " needs " + name + ".");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " needs " + name + ".");
             }
             if (value.ValueKind == JsonValueKind.True)
             {
@@ -417,7 +419,7 @@ namespace AnointedAutomation.Deliverability.Readiness
             {
                 return false;
             }
-            throw new InvalidDataException("Requirement row " + IndexText(index) + " needs a boolean " + name + ".");
+            throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " needs a boolean " + name + ".");
         }
 
         private static string RequiredString(JsonElement element, string name, int index)
@@ -425,13 +427,13 @@ namespace AnointedAutomation.Deliverability.Readiness
             JsonElement value;
             if (!element.TryGetProperty(name, out value) || value.ValueKind != JsonValueKind.String)
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " needs a string " + name + ".");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " needs a string " + name + ".");
             }
 
             string? text = value.GetString();
             if (text == null || string.IsNullOrWhiteSpace(text))
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " has a blank " + name + ".");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " has a blank " + name + ".");
             }
             return text;
         }
@@ -442,11 +444,11 @@ namespace AnointedAutomation.Deliverability.Readiness
             int weight;
             if (!element.TryGetProperty("weight", out value) || !value.TryGetInt32(out weight))
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " needs an integer weight.");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " needs an integer weight.");
             }
             if (weight < 0 || weight > 100)
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " has a weight outside 0 to 100.");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " has a weight outside 0 to 100.");
             }
             return weight;
         }
