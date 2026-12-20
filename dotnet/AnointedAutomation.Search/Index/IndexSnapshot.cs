@@ -26,16 +26,13 @@ namespace AnointedAutomation.Search.Index
         }
 
         /// <summary>The indexed documents, addressed by document id.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IReadOnlyList<TDocument> Documents { get; }
 
-        /// <summary>Increases by one on every rebuild.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public long Generation { get; }
-
         /// <summary>The inverted index over the text fields.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public InvertedIndex Index { get; }
+
+        /// <summary>Increases by one on every rebuild.</summary>
+        public long Generation { get; }
 
         /// <summary>
         /// Gets a fast field column by name.

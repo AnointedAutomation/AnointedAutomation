@@ -27,25 +27,79 @@ namespace AnointedAutomation.Concepts
         private readonly double lifelessness;
 
         /// <summary>
+        /// Gets the name of what the agent is grounded in.
+        /// </summary>
+        public string Name
+        {
+            get;
+        }
+
+        /// <summary>
         /// Gets whether the agent is grounded in the living God, the source of being.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool IsInGod
         {
             get;
         }
 
         /// <summary>
+        /// Grounded in the living God, the one who gives life (1 Meqabyan 1; John 14:6, "the life").
+        /// </summary>
+        /// <returns>A grounding in God.</returns>
+        public static Grounding InGod()
+        {
+            return new Grounding("God", true, 0.0);
+        }
+
+        /// <summary>
+        /// Grounded in an idol, which cannot give life (1 Meqabyan 1). A deed standing on it drifts
+        /// toward non-being.
+        /// </summary>
+        /// <param name="name">The name of the idol.</param>
+        /// <returns>A grounding in an idol.</returns>
+        public static Grounding InIdol(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                throw new System.ArgumentNullException(nameof(name));
+            }
+
+            return new Grounding(name, false, 0.5);
+        }
+
+        /// <summary>
+        /// Grounded in nothing at all: the house built on sand, which fell with a great crash
+        /// (Matthew 7:26-27). Its <see cref="Life"/> is zero, so under the triadic rule a deed on it
+        /// coheres not at all (added in 1.1.0).
+        /// </summary>
+        /// <returns>A groundless foundation.</returns>
+        public static Grounding Groundless()
+        {
+            return new Grounding("nothing", false, 1.0);
+        }
+
+        /// <summary>
         /// Gets how much life this foundation gives, from 0.0 (none) to 1.0 (the living God). This is
         /// the Father's factor in the triadic rule (added in 1.1.0).
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public double Life
         {
             get
             {
                 return 1.0 - lifelessness;
             }
+        }
+
+        /// <summary>
+        /// Grounded in a divided heart, partly toward God and partly toward an idol: the lukewarm and
+        /// the double-minded. "How long will you waver between two opinions?" (1 Kings 18:21);
+        /// "a double-minded man, unstable in all he does" (James 1:8); "because you are lukewarm" (Revelation 3:16).
+        /// A deed on a divided foundation keeps part of its life and drifts part of the way.
+        /// </summary>
+        /// <returns>A divided grounding, between the living God and a dead idol.</returns>
+        public static Grounding Divided()
+        {
+            return new Grounding("a divided heart", false, 0.25);
         }
 
         /// <summary>
@@ -74,63 +128,6 @@ namespace AnointedAutomation.Concepts
             }
 
             return new Resolution(coherence, disorder, deed.Readings, deed.Restoration);
-        }
-
-        /// <summary>
-        /// Grounded in a divided heart, partly toward God and partly toward an idol: the lukewarm and
-        /// the double-minded. "How long will you waver between two opinions?" (1 Kings 18:21);
-        /// "a double-minded man, unstable in all he does" (James 1:8); "because you are lukewarm" (Revelation 3:16).
-        /// A deed on a divided foundation keeps part of its life and drifts part of the way.
-        /// </summary>
-        /// <returns>A divided grounding, between the living God and a dead idol.</returns>
-        public static Grounding Divided()
-        {
-            return new Grounding("a divided heart", false, 0.25);
-        }
-
-        /// <summary>
-        /// Grounded in nothing at all: the house built on sand, which fell with a great crash
-        /// (Matthew 7:26-27). Its <see cref="Life"/> is zero, so under the triadic rule a deed on it
-        /// coheres not at all (added in 1.1.0).
-        /// </summary>
-        /// <returns>A groundless foundation.</returns>
-        public static Grounding Groundless()
-        {
-            return new Grounding("nothing", false, 1.0);
-        }
-
-        /// <summary>
-        /// Gets the name of what the agent is grounded in.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Name
-        {
-            get;
-        }
-
-        /// <summary>
-        /// Grounded in the living God, the one who gives life (1 Meqabyan 1; John 14:6, "the life").
-        /// </summary>
-        /// <returns>A grounding in God.</returns>
-        public static Grounding InGod()
-        {
-            return new Grounding("God", true, 0.0);
-        }
-
-        /// <summary>
-        /// Grounded in an idol, which cannot give life (1 Meqabyan 1). A deed standing on it drifts
-        /// toward non-being.
-        /// </summary>
-        /// <param name="name">The name of the idol.</param>
-        /// <returns>A grounding in an idol.</returns>
-        public static Grounding InIdol(string name)
-        {
-            if (string.IsNullOrEmpty(name))
-            {
-                throw new System.ArgumentNullException(nameof(name));
-            }
-
-            return new Grounding(name, false, 0.5);
         }
     }
 }

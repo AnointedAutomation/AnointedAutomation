@@ -115,81 +115,53 @@ namespace AnointedAutomation.Compliance
             RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// Tells whether a line holds only a comment, so text that is prose is not mistaken for code.
+        /// Tells whether a line passes a secret to a log call, which needs a real argument and not the word alone.
+        /// Message text is stripped first, so <c>"... (wrong current password)"</c> is not an argument. A secret that is
+        /// only a parameter of a helper declaration is not a leak either, as <c>LogFingerprint(string? secret) =&gt;</c>
+        /// keeps the value out of the log. The call that receives the argument is found by walking the parentheses outwards,
+        /// so a log call nested in a condition, a lambda or another call is found, and each call is judged by its own name:
+        /// a constructor or a verify call whose name only starts with a log word is not a log call, and a call that hashes,
+        /// fingerprints or masks the value keeps it safe.
         /// </summary>
-        /// <param name="line">The line to read.</param>
-        /// <returns>True when the line is a comment.</returns>
-        public static bool IsCommentLine(string line)
+        /// <param name="line">The line of code.</param>
+        /// <returns>True when the line passes a secret value to a log or print call.</returns>
+        public static bool LeaksSecret(string line)
         {
-            string trimmed = line.Trim();
-            return trimmed.StartsWith("//", StringComparison.Ordinal)
-                || trimmed.StartsWith("/*", StringComparison.Ordinal)
-                || trimmed.StartsWith("*", StringComparison.Ordinal)
-                || trimmed.StartsWith("#", StringComparison.Ordinal);
-        }
-
-        /// <summary>
-        /// Takes the name of the called method from a call such as <c>_logger.LogError</c>, so the receiver
-        /// <c>_logger</c> is dropped and the name that writes the line remains.
-        /// </summary>
-        /// <param name="call">The call chain as the matcher captured it.</param>
-        /// <returns>The called name, without its receiver.</returns>
-        private static string CalledName(string call)
-        {
-            int lastDot = call.LastIndexOf('.');
-            return lastDot < 0 ? call.Trim() : call.Substring(lastDot + 1).Trim();
-        }
-
-        /// <summary>
-        /// Reads the name of the call whose parenthesis is at the given index, so <c>_logger.LogError(</c> reads as
-        /// <c>LogError</c>.
-        /// </summary>
-        /// <param name="code">The line of code.</param>
-        /// <param name="openParen">The index of the parenthesis that opens the call.</param>
-        /// <returns>The called name without its receiver, or the empty string when no name precedes the parenthesis.</returns>
-        private static string CallNameBefore(string code, int openParen)
-        {
-            int end = openParen;
-            while (end > 0 && char.IsWhiteSpace(code[end - 1]))
+            if (string.IsNullOrWhiteSpace(line))
             {
-                end--;
+                return false;
             }
 
-            int start = end;
-            while (start > 0 && (char.IsLetterOrDigit(code[start - 1]) || code[start - 1] == '_' || code[start - 1] == '.'))
+            string code = StripStringLiterals(line);
+            MatchCollection arguments = SecretArgument.Matches(code);
+            if (arguments.Count == 0)
             {
-                start--;
+                return false;
             }
 
-            return start == end ? string.Empty : CalledName(code.Substring(start, end - start));
-        }
-
-        /// <summary>
-        /// Finds the brace that closes the interpolation hole that starts at the given index.
-        /// </summary>
-        /// <param name="line">The line to read.</param>
-        /// <param name="open">The index of the opening brace.</param>
-        /// <returns>The index of the closing brace, or the last index of the line when the hole is not closed.</returns>
-        private static int ClosingBrace(string line, int open)
-        {
-            int depth = 0;
-            for (int i = open; i < line.Length; i++)
+            int parametersEnd = -1;
+            Match declaration = DeclarationPattern.Match(code);
+            if (declaration.Success)
             {
-                if (line[i] == '{')
+                Group parameters = declaration.Groups["parameters"];
+                parametersEnd = parameters.Index + parameters.Length;
+            }
+
+            foreach (Match argument in arguments)
+            {
+                int secretIndex = argument.Groups["secret"].Index;
+                if (secretIndex < parametersEnd)
                 {
-                    depth++;
+                    continue;
                 }
-                else if (line[i] == '}')
+
+                if (LeavesThroughLogCall(code, secretIndex))
                 {
-                    depth--;
-                    if (depth == 0)
-                    {
-                        return i;
-                    }
+                    return true;
                 }
             }
 
-            return line.Length - 1;
+            return false;
         }
 
         /// <summary>
@@ -243,6 +215,42 @@ namespace AnointedAutomation.Compliance
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Reads the name of the call whose parenthesis is at the given index, so <c>_logger.LogError(</c> reads as
+        /// <c>LogError</c>.
+        /// </summary>
+        /// <param name="code">The line of code.</param>
+        /// <param name="openParen">The index of the parenthesis that opens the call.</param>
+        /// <returns>The called name without its receiver, or the empty string when no name precedes the parenthesis.</returns>
+        private static string CallNameBefore(string code, int openParen)
+        {
+            int end = openParen;
+            while (end > 0 && char.IsWhiteSpace(code[end - 1]))
+            {
+                end--;
+            }
+
+            int start = end;
+            while (start > 0 && (char.IsLetterOrDigit(code[start - 1]) || code[start - 1] == '_' || code[start - 1] == '.'))
+            {
+                start--;
+            }
+
+            return start == end ? string.Empty : CalledName(code.Substring(start, end - start));
+        }
+
+        /// <summary>
+        /// Takes the name of the called method from a call such as <c>_logger.LogError</c>, so the receiver
+        /// <c>_logger</c> is dropped and the name that writes the line remains.
+        /// </summary>
+        /// <param name="call">The call chain as the matcher captured it.</param>
+        /// <returns>The called name, without its receiver.</returns>
+        private static string CalledName(string call)
+        {
+            int lastDot = call.LastIndexOf('.');
+            return lastDot < 0 ? call.Trim() : call.Substring(lastDot + 1).Trim();
         }
 
         /// <summary>
@@ -340,6 +348,34 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Finds the brace that closes the interpolation hole that starts at the given index.
+        /// </summary>
+        /// <param name="line">The line to read.</param>
+        /// <param name="open">The index of the opening brace.</param>
+        /// <returns>The index of the closing brace, or the last index of the line when the hole is not closed.</returns>
+        private static int ClosingBrace(string line, int open)
+        {
+            int depth = 0;
+            for (int i = open; i < line.Length; i++)
+            {
+                if (line[i] == '{')
+                {
+                    depth++;
+                }
+                else if (line[i] == '}')
+                {
+                    depth--;
+                    if (depth == 0)
+                    {
+                        return i;
+                    }
+                }
+            }
+
+            return line.Length - 1;
+        }
+
+        /// <summary>
         /// The markers that show input is validated against an explicit requirement.
         /// </summary>
         public static readonly string[] ValidationTokens =
@@ -366,53 +402,17 @@ namespace AnointedAutomation.Compliance
                 + @"\b(?:select|insert|update|delete)\b[^;""\r\n]*[""]\s*\+\s*(?![""])";
 
         /// <summary>
-        /// Tells whether a line passes a secret to a log call, which needs a real argument and not the word alone.
-        /// Message text is stripped first, so <c>"... (wrong current password)"</c> is not an argument. A secret that is
-        /// only a parameter of a helper declaration is not a leak either, as <c>LogFingerprint(string? secret) =&gt;</c>
-        /// keeps the value out of the log. The call that receives the argument is found by walking the parentheses outwards,
-        /// so a log call nested in a condition, a lambda or another call is found, and each call is judged by its own name:
-        /// a constructor or a verify call whose name only starts with a log word is not a log call, and a call that hashes,
-        /// fingerprints or masks the value keeps it safe.
+        /// Tells whether a line holds only a comment, so text that is prose is not mistaken for code.
         /// </summary>
-        /// <param name="line">The line of code.</param>
-        /// <returns>True when the line passes a secret value to a log or print call.</returns>
-        public static bool LeaksSecret(string line)
+        /// <param name="line">The line to read.</param>
+        /// <returns>True when the line is a comment.</returns>
+        public static bool IsCommentLine(string line)
         {
-            if (string.IsNullOrWhiteSpace(line))
-            {
-                return false;
-            }
-
-            string code = StripStringLiterals(line);
-            MatchCollection arguments = SecretArgument.Matches(code);
-            if (arguments.Count == 0)
-            {
-                return false;
-            }
-
-            int parametersEnd = -1;
-            Match declaration = DeclarationPattern.Match(code);
-            if (declaration.Success)
-            {
-                Group parameters = declaration.Groups["parameters"];
-                parametersEnd = parameters.Index + parameters.Length;
-            }
-
-            foreach (Match argument in arguments)
-            {
-                int secretIndex = argument.Groups["secret"].Index;
-                if (secretIndex < parametersEnd)
-                {
-                    continue;
-                }
-
-                if (LeavesThroughLogCall(code, secretIndex))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            string trimmed = line.Trim();
+            return trimmed.StartsWith("//", StringComparison.Ordinal)
+                || trimmed.StartsWith("/*", StringComparison.Ordinal)
+                || trimmed.StartsWith("*", StringComparison.Ordinal)
+                || trimmed.StartsWith("#", StringComparison.Ordinal);
         }
 
         /// <summary>

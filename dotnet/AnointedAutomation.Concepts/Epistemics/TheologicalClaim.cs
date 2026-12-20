@@ -75,28 +75,9 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// Propositions the claim asserts.
+        /// The claim in plain words.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public System.Collections.Generic.IReadOnlyCollection<Proposition> Asserts
-        {
-            get;
-        }
-
-        /// <summary>
-        /// How firmly the source holds the claim, 0.0 to 1.0.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public double Confidence
-        {
-            get;
-        }
-
-        /// <summary>
-        /// Propositions the claim denies.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public System.Collections.Generic.IReadOnlyCollection<Proposition> Denies
+        public string Statement
         {
             get;
         }
@@ -104,17 +85,31 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// Tradition plus citation, e.g. "Genesis 1:1" or "materialist cosmology".
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Source
         {
             get;
         }
 
         /// <summary>
-        /// The claim in plain words.
+        /// How firmly the source holds the claim, 0.0 to 1.0.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Statement
+        public double Confidence
+        {
+            get;
+        }
+
+        /// <summary>
+        /// Propositions the claim asserts.
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyCollection<Proposition> Asserts
+        {
+            get;
+        }
+
+        /// <summary>
+        /// Propositions the claim denies.
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyCollection<Proposition> Denies
         {
             get;
         }

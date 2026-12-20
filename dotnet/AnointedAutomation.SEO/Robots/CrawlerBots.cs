@@ -76,28 +76,23 @@ namespace AnointedAutomation.SEO.Robots
             _hostSuffixes.AddRange(entry.HostSuffixes);
         }
 
+        /// <summary>The robots.txt token.</summary>
+        public string Name { get; }
+
         /// <summary>What the crawler does with a page.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public CrawlerCategory Category { get; }
 
-        /// <summary>The reverse DNS host suffixes that prove a search engine's address; empty for the others.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public IReadOnlyList<string> HostSuffixes { get { return _hostSuffixes; } }
-
         /// <summary>True for every AI crawler or fetcher (training, search and citation, user triggered).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public bool IsAi
         {
             get { return Category == CrawlerCategory.AiTraining || Category == CrawlerCategory.AiSearch || Category == CrawlerCategory.AiUserFetcher; }
         }
 
-        /// <summary>The robots.txt token.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Name { get; }
-
         /// <summary>The User-Agent fragments that identify this crawler.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<string> UserAgentFragments { get { return _userAgentFragments; } }
+
+        /// <summary>The reverse DNS host suffixes that prove a search engine's address; empty for the others.</summary>
+        public IReadOnlyList<string> HostSuffixes { get { return _hostSuffixes; } }
 
         /// <summary>True when a User-Agent header belongs to this crawler (case-insensitive fragment match).</summary>
         /// <param name="userAgent">The request's User-Agent header.</param>

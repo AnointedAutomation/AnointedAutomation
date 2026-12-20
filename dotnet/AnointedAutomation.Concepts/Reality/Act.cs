@@ -34,9 +34,16 @@ namespace AnointedAutomation.Concepts
         private Circumstance[] context = new Circumstance[0];
 
         /// <summary>
+        /// A human-readable description of the deed.
+        /// </summary>
+        public string Description
+        {
+            get;
+        }
+
+        /// <summary>
         /// The moral concepts this deed embodies and offends.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public System.Collections.Generic.IReadOnlyList<MoralConcept> Concepts
         {
             get;
@@ -48,22 +55,12 @@ namespace AnointedAutomation.Concepts
         /// from murderers is not the lie God condemns (Joshua 2; Hebrews 11:31). Most acts carry no
         /// context; the engine then reads concepts plainly.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public System.Collections.Generic.IReadOnlyList<Circumstance> Context
         {
             get
             {
                 return context;
             }
-        }
-
-        /// <summary>
-        /// A human-readable description of the deed.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Description
-        {
-            get;
         }
 
         /// <summary>

@@ -31,30 +31,19 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Gets or sets the deed the node produced, if any.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public LoveAction? Action
-        {
-            get; set;
-        }
-
-        /// <summary>
         /// Gets or sets whether the node succeeded.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public bool succeeded
         {
             get; set;
         }
 
         /// <summary>
-        /// Creates a failed result.
+        /// Gets or sets the deed the node produced, if any.
         /// </summary>
-        /// <returns>A failed <see cref="BehaviorResult"/>.</returns>
-        public static BehaviorResult Fail()
+        public LoveAction? Action
         {
-            return new BehaviorResult(false, null);
+            get; set;
         }
 
         /// <summary>
@@ -65,6 +54,15 @@ namespace AnointedAutomation.Concepts
         public static BehaviorResult Succeed(LoveAction? action)
         {
             return new BehaviorResult(true, action);
+        }
+
+        /// <summary>
+        /// Creates a failed result.
+        /// </summary>
+        /// <returns>A failed <see cref="BehaviorResult"/>.</returns>
+        public static BehaviorResult Fail()
+        {
+            return new BehaviorResult(false, null);
         }
     }
 }

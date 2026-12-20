@@ -76,6 +76,43 @@ namespace AnointedAutomation.Compliance
         public IReadOnlyList<PersonalDataEntry> Inventory { get; }
 
         /// <summary>
+        /// Loads and parses the checkout once.
+        /// </summary>
+        /// <param name="context">The checkout to scan.</param>
+        /// <returns>The scan.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">The checkout has more files than <see cref="ScanOptions.MaxScannedFiles"/> allows.</exception>
+        public static SharedEvidenceScan Load(CollectorContext context)
+        {
+            if (context == null)
+            {
+                throw new ArgumentNullException(nameof(context));
+            }
+
+            List<ScannedFile> files = new List<ScannedFile>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string path in context.FindFilesWithExtensions(ScannedExtensions))
+            {
+                if (!seen.Add(path))
+                {
+                    continue;
+                }
+
+                if (seen.Count > context.Options.MaxScannedFiles)
+                {
+                    throw ScanLimit.Exceeded(context);
+                }
+
+                if (context.IsScannable(path))
+                {
+                    files.Add(new ScannedFile(path, context));
+                }
+            }
+
+            return new SharedEvidenceScan(context, files, DataInventoryParser.Parse(files));
+        }
+
+        /// <summary>
         /// Lists the source files of the checkout.
         /// </summary>
         /// <returns>The files whose extension is a code extension.</returns>
@@ -103,6 +140,42 @@ namespace AnointedAutomation.Compliance
                     yield return file;
                 }
             }
+        }
+
+        /// <summary>
+        /// Finds the first file that contains a token, ignoring case.
+        /// </summary>
+        /// <param name="token">The token to look for.</param>
+        /// <returns>The file, or null when no file contains the token.</returns>
+        public ScannedFile? FirstFileContaining(string token)
+        {
+            foreach (ScannedFile file in Files)
+            {
+                if (file.Contains(token))
+                {
+                    return file;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Finds the first source or configuration file that contains a token, ignoring case.
+        /// </summary>
+        /// <param name="token">The token to look for.</param>
+        /// <returns>The file, or null when no file contains the token.</returns>
+        public ScannedFile? FirstCodeOrConfigContaining(string token)
+        {
+            foreach (ScannedFile file in CodeOrConfigFiles())
+            {
+                if (file.Contains(token))
+                {
+                    return file;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -151,99 +224,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Finds the first source or configuration file that contains a token, ignoring case.
-        /// </summary>
-        /// <param name="token">The token to look for.</param>
-        /// <returns>The file, or null when no file contains the token.</returns>
-        public ScannedFile? FirstCodeOrConfigContaining(string token)
-        {
-            foreach (ScannedFile file in CodeOrConfigFiles())
-            {
-                if (file.Contains(token))
-                {
-                    return file;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Finds the first file that contains a token, ignoring case.
-        /// </summary>
-        /// <param name="token">The token to look for.</param>
-        /// <returns>The file, or null when no file contains the token.</returns>
-        public ScannedFile? FirstFileContaining(string token)
-        {
-            foreach (ScannedFile file in Files)
-            {
-                if (file.Contains(token))
-                {
-                    return file;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Loads and parses the checkout once.
-        /// </summary>
-        /// <param name="context">The checkout to scan.</param>
-        /// <returns>The scan.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
-        /// <exception cref="InvalidOperationException">The checkout has more files than <see cref="ScanOptions.MaxScannedFiles"/> allows.</exception>
-        public static SharedEvidenceScan Load(CollectorContext context)
-        {
-            if (context == null)
-            {
-                throw new ArgumentNullException(nameof(context));
-            }
-
-            List<ScannedFile> files = new List<ScannedFile>();
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string path in context.FindFilesWithExtensions(ScannedExtensions))
-            {
-                if (!seen.Add(path))
-                {
-                    continue;
-                }
-
-                if (seen.Count > context.Options.MaxScannedFiles)
-                {
-                    throw ScanLimit.Exceeded(context);
-                }
-
-                if (context.IsScannable(path))
-                {
-                    files.Add(new ScannedFile(path, context));
-                }
-            }
-
-            return new SharedEvidenceScan(context, files, DataInventoryParser.Parse(files));
-        }
-
-        /// <summary>
-        /// Tells whether a path ends in one of the given extensions, ignoring case.
-        /// </summary>
-        /// <param name="path">The repository relative path.</param>
-        /// <param name="extensions">The extensions to compare.</param>
-        /// <returns>True when the path ends in one of them.</returns>
-        private static bool HasExtension(string path, string[] extensions)
-        {
-            string extension = Path.GetExtension(path);
-            foreach (string candidate in extensions)
-            {
-                if (string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
         /// Tells whether a path is a source file.
         /// </summary>
         /// <param name="path">The repository relative path.</param>
@@ -266,6 +246,26 @@ namespace AnointedAutomation.Compliance
         private static bool IsConfig(string path)
         {
             return HasExtension(path, ConfigExtensions);
+        }
+
+        /// <summary>
+        /// Tells whether a path ends in one of the given extensions, ignoring case.
+        /// </summary>
+        /// <param name="path">The repository relative path.</param>
+        /// <param name="extensions">The extensions to compare.</param>
+        /// <returns>True when the path ends in one of them.</returns>
+        private static bool HasExtension(string path, string[] extensions)
+        {
+            string extension = Path.GetExtension(path);
+            foreach (string candidate in extensions)
+            {
+                if (string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

@@ -54,6 +54,21 @@ namespace AnointedAutomation.Concepts
         public override Gravity Gravity => GroundingVice.Gravity;
 
         /// <summary>
+        /// Whether this sin offends a facet of God's character.
+        /// </summary>
+        /// <param name="facet">The facet.</param>
+        /// <returns>The grounding vice's answer.</returns>
+        public override bool Violates(DivineAttribute facet) => GroundingVice.Violates(facet);
+
+        /// <summary>
+        /// Whether this sin offends a facet in the act's context.
+        /// </summary>
+        /// <param name="facet">The facet.</param>
+        /// <param name="act">The act and its context.</param>
+        /// <returns>The grounding vice's answer.</returns>
+        public override bool Violates(DivineAttribute facet, Act act) => GroundingVice.Violates(facet, act);
+
+        /// <summary>
         /// The engine's vice for a coarse moderation sin.
         /// </summary>
         /// <param name="sin">The coarse sin.</param>
@@ -112,20 +127,5 @@ namespace AnointedAutomation.Concepts
                 default: throw new ArgumentOutOfRangeException(nameof(category), category, "No vice is defined for this category.");
             }
         }
-
-        /// <summary>
-        /// Whether this sin offends a facet of God's character.
-        /// </summary>
-        /// <param name="facet">The facet.</param>
-        /// <returns>The grounding vice's answer.</returns>
-        public override bool Violates(DivineAttribute facet) => GroundingVice.Violates(facet);
-
-        /// <summary>
-        /// Whether this sin offends a facet in the act's context.
-        /// </summary>
-        /// <param name="facet">The facet.</param>
-        /// <param name="act">The act and its context.</param>
-        /// <returns>The grounding vice's answer.</returns>
-        public override bool Violates(DivineAttribute facet, Act act) => GroundingVice.Violates(facet, act);
     }
 }

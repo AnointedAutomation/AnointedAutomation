@@ -268,33 +268,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Escapes the characters that would break a Markdown table cell.
-        /// </summary>
-        /// <param name="text">The text to escape.</param>
-        /// <returns>The escaped text.</returns>
-        private static string Escape(string text)
-        {
-            return text.Replace("|", "\\|").Replace("\r", " ").Replace("\n", " ");
-        }
-
-        /// <summary>
-        /// Formats one evidence or finding line with its location when it has one.
-        /// </summary>
-        /// <param name="description">The description.</param>
-        /// <param name="filePath">The repository relative path, or null.</param>
-        /// <param name="line">The one based line, or 0.</param>
-        /// <returns>The formatted line.</returns>
-        private static string EvidenceLine(string description, string? filePath, int line)
-        {
-            if (string.IsNullOrWhiteSpace(filePath))
-            {
-                return description;
-            }
-
-            return filePath + (line > 0 ? ":" + line.ToString(CultureInfo.InvariantCulture) : string.Empty) + " " + description;
-        }
-
-        /// <summary>
         /// Builds the justification line of one control from what the run found.
         /// </summary>
         /// <param name="control">The control result.</param>
@@ -323,6 +296,33 @@ namespace AnointedAutomation.Compliance
                         ? control.Findings[0].Message
                         : "The automated check did not pass, and no finding explains why.";
             }
+        }
+
+        /// <summary>
+        /// Formats one evidence or finding line with its location when it has one.
+        /// </summary>
+        /// <param name="description">The description.</param>
+        /// <param name="filePath">The repository relative path, or null.</param>
+        /// <param name="line">The one based line, or 0.</param>
+        /// <returns>The formatted line.</returns>
+        private static string EvidenceLine(string description, string? filePath, int line)
+        {
+            if (string.IsNullOrWhiteSpace(filePath))
+            {
+                return description;
+            }
+
+            return filePath + (line > 0 ? ":" + line.ToString(CultureInfo.InvariantCulture) : string.Empty) + " " + description;
+        }
+
+        /// <summary>
+        /// Escapes the characters that would break a Markdown table cell.
+        /// </summary>
+        /// <param name="text">The text to escape.</param>
+        /// <returns>The escaped text.</returns>
+        private static string Escape(string text)
+        {
+            return text.Replace("|", "\\|").Replace("\r", " ").Replace("\n", " ");
         }
     }
 }

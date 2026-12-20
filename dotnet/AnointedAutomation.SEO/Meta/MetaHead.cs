@@ -104,72 +104,40 @@ namespace AnointedAutomation.SEO.Meta
             _alternates = alternates;
         }
 
-        /// <summary>Every hreflang alternate in document order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
-        public IReadOnlyList<HreflangLink> Alternates { get { return _alternates; } }
+        /// <summary>The document title, trimmed, or null when there is none.</summary>
+        public string? Title { get; }
+
+        /// <summary>Every non-empty document title, trimmed, in document order. More than one means the head declares the title twice.</summary>
+        public IReadOnlyList<string> Titles { get { return _titles; } }
+
+        /// <summary>The <c>meta name="description"</c> content, trimmed, or null when there is none.</summary>
+        public string? Description { get; }
+
+        /// <summary>The <c>meta name="robots"</c> content, or null when there is none.</summary>
+        public string? Robots { get; }
+
+        /// <summary>The <c>lang</c> attribute of the <c>&lt;html&gt;</c> element, or null when there is none.</summary>
+        public string? Lang { get; }
 
         /// <summary>The first canonical URL, or null when the head declares none.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string? Canonical
         {
             get { return _canonicals.Count == 0 ? null : _canonicals[0]; }
         }
 
         /// <summary>Every canonical URL the head declares, in document order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public IReadOnlyList<string> Canonicals { get { return _canonicals; } }
 
-        /// <summary>The <c>meta name="description"</c> content, trimmed, or null when there is none.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string? Description { get; }
+        /// <summary>Every meta tag in document order.</summary>
+        public IReadOnlyList<MetaTag> Tags { get { return _tags; } }
 
-        /// <summary>The <c>lang</c> attribute of the <c>&lt;html&gt;</c> element, or null when there is none.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public string? Lang { get; }
+        /// <summary>Every hreflang alternate in document order.</summary>
+        public IReadOnlyList<HreflangLink> Alternates { get { return _alternates; } }
 
         /// <summary>True when the robots meta asks search engines not to index the page.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public bool NoIndex
         {
             get { return Robots != null && Robots.IndexOf("noindex", StringComparison.OrdinalIgnoreCase) >= 0; }
-        }
-
-        /// <summary>The <c>meta name="robots"</c> content, or null when there is none.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public string? Robots { get; }
-
-        /// <summary>Every meta tag in document order.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        public IReadOnlyList<MetaTag> Tags { get { return _tags; } }
-
-        /// <summary>The document title, trimmed, or null when there is none.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string? Title { get; }
-
-        /// <summary>Every non-empty document title, trimmed, in document order. More than one means the head declares the title twice.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public IReadOnlyList<string> Titles { get { return _titles; } }
-
-        /// <summary>
-        /// Returns the content of the first tag with this <c>property</c> attribute, for example <c>og:title</c>.
-        /// </summary>
-        /// <param name="property">The property name, compared case-insensitively.</param>
-        /// <returns>The content, or null when no tag declares the property.</returns>
-        public string? OpenGraph(string property)
-        {
-            if (property == null)
-            {
-                throw new ArgumentNullException(nameof(property));
-            }
-            for (int i = 0; i < _tags.Count; i++)
-            {
-                MetaTag tag = _tags[i];
-                if (tag.Property != null && string.Equals(tag.Property, property, StringComparison.OrdinalIgnoreCase))
-                {
-                    return tag.Content;
-                }
-            }
-            return null;
         }
 
         /// <summary>
@@ -266,6 +234,28 @@ namespace AnointedAutomation.SEO.Meta
         }
 
         /// <summary>
+        /// Returns the content of the first tag with this <c>property</c> attribute, for example <c>og:title</c>.
+        /// </summary>
+        /// <param name="property">The property name, compared case-insensitively.</param>
+        /// <returns>The content, or null when no tag declares the property.</returns>
+        public string? OpenGraph(string property)
+        {
+            if (property == null)
+            {
+                throw new ArgumentNullException(nameof(property));
+            }
+            for (int i = 0; i < _tags.Count; i++)
+            {
+                MetaTag tag = _tags[i];
+                if (tag.Property != null && string.Equals(tag.Property, property, StringComparison.OrdinalIgnoreCase))
+                {
+                    return tag.Content;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
         /// Returns the content of the first tag with <c>name="twitter:..."</c>.
         /// </summary>
         /// <param name="name">The Twitter card name without the prefix, for example <c>card</c> or <c>title</c>.</param>
@@ -288,20 +278,18 @@ namespace AnointedAutomation.SEO.Meta
             return null;
         }
 
-        private static string CollapseWhitespace(string value)
+        private static Dictionary<string, string> ParseAttributes(string text)
         {
-            return Regex.Replace(value, "\\s+", " ").Trim();
-        }
-
-        private static string Decode(string value)
-        {
-            return value
-                .Replace("&amp;", "&", StringComparison.Ordinal)
-                .Replace("&lt;", "<", StringComparison.Ordinal)
-                .Replace("&gt;", ">", StringComparison.Ordinal)
-                .Replace("&quot;", "\"", StringComparison.Ordinal)
-                .Replace("&#39;", "'", StringComparison.Ordinal)
-                .Replace("&apos;", "'", StringComparison.Ordinal);
+            Dictionary<string, string> attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Match match in AttributePattern.Matches(text))
+            {
+                string name = match.Groups["name"].Value;
+                if (!attributes.ContainsKey(name))
+                {
+                    attributes.Add(name, match.Groups["value"].Value);
+                }
+            }
+            return attributes;
         }
 
         private static string? Get(Dictionary<string, string> attributes, string key)
@@ -322,18 +310,20 @@ namespace AnointedAutomation.SEO.Meta
             return false;
         }
 
-        private static Dictionary<string, string> ParseAttributes(string text)
+        private static string CollapseWhitespace(string value)
         {
-            Dictionary<string, string> attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (Match match in AttributePattern.Matches(text))
-            {
-                string name = match.Groups["name"].Value;
-                if (!attributes.ContainsKey(name))
-                {
-                    attributes.Add(name, match.Groups["value"].Value);
-                }
-            }
-            return attributes;
+            return Regex.Replace(value, "\\s+", " ").Trim();
+        }
+
+        private static string Decode(string value)
+        {
+            return value
+                .Replace("&amp;", "&", StringComparison.Ordinal)
+                .Replace("&lt;", "<", StringComparison.Ordinal)
+                .Replace("&gt;", ">", StringComparison.Ordinal)
+                .Replace("&quot;", "\"", StringComparison.Ordinal)
+                .Replace("&#39;", "'", StringComparison.Ordinal)
+                .Replace("&apos;", "'", StringComparison.Ordinal);
         }
     }
 }

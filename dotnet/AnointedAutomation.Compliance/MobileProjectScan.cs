@@ -614,278 +614,39 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The parsed Android manifests.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public IReadOnlyList<AndroidManifestDocument> AndroidManifests { get; }
-
-        /// <summary>
         /// The checkout that was scanned.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public CollectorContext Context { get; }
 
         /// <summary>
         /// Every file that was read.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<ScannedFile> Files { get; }
-
-        /// <summary>
-        /// True when the checkout holds an Android app, recognised by an AndroidManifest.xml.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public bool HasAndroidProject => AndroidManifests.Count > 0;
-
-        /// <summary>
-        /// True when the checkout holds an Apple app, recognised by an Info.plist.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public bool HasAppleProject => InfoPlists.Count > 0;
 
         /// <summary>
         /// The parsed Info.plist files.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReadOnlyList<PlistDocument> InfoPlists { get; }
 
         /// <summary>
         /// The parsed PrivacyInfo.xcprivacy files.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<PlistDocument> PrivacyManifests { get; }
 
         /// <summary>
-        /// Tells whether any source code file contains a token, ignoring manifests and documents.
+        /// The parsed Android manifests.
         /// </summary>
-        /// <param name="token">The token to look for.</param>
-        /// <returns>True when the token occurs in code.</returns>
-        public bool CodeContains(string token)
-        {
-            return FirstCodeFileContaining(token) != null;
-        }
+        public IReadOnlyList<AndroidManifestDocument> AndroidManifests { get; }
 
         /// <summary>
-        /// Tells whether any source code file contains one of the tokens.
+        /// True when the checkout holds an Apple app, recognised by an Info.plist.
         /// </summary>
-        /// <param name="tokens">The tokens to look for.</param>
-        /// <returns>True when one token occurs in code.</returns>
-        public bool CodeContainsAny(params string[] tokens)
-        {
-            foreach (string token in tokens)
-            {
-                if (CodeContains(token))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
+        public bool HasAppleProject => InfoPlists.Count > 0;
 
         /// <summary>
-        /// Lists the source code files.
+        /// True when the checkout holds an Android app, recognised by an AndroidManifest.xml.
         /// </summary>
-        /// <returns>The files whose extension is a code extension.</returns>
-        public IEnumerable<ScannedFile> CodeFiles()
-        {
-            foreach (ScannedFile file in Files)
-            {
-                string extension = Path.GetExtension(file.Path);
-                foreach (string candidate in CodeExtensions)
-                {
-                    if (string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase))
-                    {
-                        yield return file;
-                        break;
-                    }
-                }
-            }
-        }
-
-        /// <summary>
-        /// Tells whether any scanned file, including manifests and dependencies, contains a token.
-        /// </summary>
-        /// <param name="token">The token to look for.</param>
-        /// <returns>True when the token occurs.</returns>
-        public bool Contains(string token)
-        {
-            return FirstFileContaining(token) != null;
-        }
-
-        /// <summary>
-        /// Tells whether any of the tokens occurs.
-        /// </summary>
-        /// <param name="tokens">The tokens to look for.</param>
-        /// <returns>True when one token occurs.</returns>
-        public bool ContainsAny(params string[] tokens)
-        {
-            return FirstFileContainingAny(tokens) != null;
-        }
-
-        /// <summary>
-        /// Lists the files that declare dependencies.
-        /// </summary>
-        /// <returns>The dependency files.</returns>
-        public IEnumerable<ScannedFile> DependencyFiles()
-        {
-            foreach (ScannedFile file in Files)
-            {
-                string name = Path.GetFileName(file.Path);
-                foreach (string candidate in DependencyNames)
-                {
-                    if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
-                    {
-                        yield return file;
-                        break;
-                    }
-                }
-            }
-        }
-
-        /// <summary>
-        /// Builds a finding at the first file that carries a token, or at the whole checkout when no file does.
-        /// </summary>
-        /// <param name="ruleId">The rule id.</param>
-        /// <param name="severity">The severity.</param>
-        /// <param name="message">What is wrong.</param>
-        /// <param name="remediation">How to fix it.</param>
-        /// <param name="token">The token whose file and line the finding should name, or null.</param>
-        /// <returns>The finding.</returns>
-        public Finding FindingAt(string ruleId, FindingSeverity severity, string message, string remediation, string? token)
-        {
-            Finding finding = new Finding
-            {
-                RuleId = ruleId,
-                severity = severity,
-                Message = message,
-                Remediation = remediation,
-                FilePath = string.Empty,
-                line = 0
-            };
-
-            if (token != null)
-            {
-                ScannedFile? file = FirstFileContaining(token);
-                if (file != null)
-                {
-                    finding.FilePath = file.Path;
-                    finding.line = file.LineOf(token);
-                }
-            }
-
-            return finding;
-        }
-
-        /// <summary>
-        /// Finds the first source code file containing a token.
-        /// </summary>
-        /// <param name="token">The token to look for.</param>
-        /// <returns>The file, or null when no code file contains the token.</returns>
-        public ScannedFile? FirstCodeFileContaining(string token)
-        {
-            foreach (ScannedFile file in CodeFiles())
-            {
-                if (file.Contains(token))
-                {
-                    return file;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Finds the first source code file containing any of the tokens.
-        /// </summary>
-        /// <param name="tokens">The tokens to look for.</param>
-        /// <returns>The file, or null when no code file contains a token.</returns>
-        public ScannedFile? FirstCodeFileContainingAny(params string[] tokens)
-        {
-            foreach (string token in tokens)
-            {
-                ScannedFile? file = FirstCodeFileContaining(token);
-                if (file != null)
-                {
-                    return file;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Finds the first file containing a token.
-        /// </summary>
-        /// <param name="token">The token to look for.</param>
-        /// <returns>The file, or null when no file contains the token.</returns>
-        public ScannedFile? FirstFileContaining(string token)
-        {
-            foreach (ScannedFile file in Files)
-            {
-                if (file.Contains(token))
-                {
-                    return file;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Finds the first file containing any of the tokens.
-        /// </summary>
-        /// <param name="tokens">The tokens to look for.</param>
-        /// <returns>The file, or null when no file contains a token.</returns>
-        public ScannedFile? FirstFileContainingAny(params string[] tokens)
-        {
-            foreach (string token in tokens)
-            {
-                ScannedFile? file = FirstFileContaining(token);
-                if (file != null)
-                {
-                    return file;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Tells whether an Info.plist carries a key with a non-blank value.
-        /// </summary>
-        /// <param name="key">The key to look for.</param>
-        /// <returns>True when any plist carries the key with a non-blank value.</returns>
-        public bool HasPlistString(string key)
-        {
-            foreach (PlistDocument plist in InfoPlists)
-            {
-                string? value = plist.GetString(key);
-                if (!string.IsNullOrWhiteSpace(value))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// Returns the larger of the current target and a captured version.
-        /// </summary>
-        /// <param name="current">The current target, or null.</param>
-        /// <param name="match">The match whose first group is the version.</param>
-        /// <returns>The larger target.</returns>
-        private static int? Higher(int? current, Match match)
-        {
-            int value;
-            if (!int.TryParse(match.Groups[1].Value, out value))
-            {
-                return current;
-            }
-
-            return !current.HasValue || value > current.Value ? value : current;
-        }
+        public bool HasAndroidProject => AndroidManifests.Count > 0;
 
         /// <summary>
         /// Loads and parses the checkout once.
@@ -949,22 +710,165 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Reads the first non-blank string value of an Info.plist key.
+        /// Tells whether any scanned file, including manifests and dependencies, contains a token.
         /// </summary>
-        /// <param name="key">The key to read.</param>
-        /// <returns>The value, or null when no plist carries a non-blank value.</returns>
-        public string? PlistString(string key)
+        /// <param name="token">The token to look for.</param>
+        /// <returns>True when the token occurs.</returns>
+        public bool Contains(string token)
         {
-            foreach (PlistDocument plist in InfoPlists)
+            return FirstFileContaining(token) != null;
+        }
+
+        /// <summary>
+        /// Tells whether any of the tokens occurs.
+        /// </summary>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <returns>True when one token occurs.</returns>
+        public bool ContainsAny(params string[] tokens)
+        {
+            return FirstFileContainingAny(tokens) != null;
+        }
+
+        /// <summary>
+        /// Tells whether any source code file contains a token, ignoring manifests and documents.
+        /// </summary>
+        /// <param name="token">The token to look for.</param>
+        /// <returns>True when the token occurs in code.</returns>
+        public bool CodeContains(string token)
+        {
+            return FirstCodeFileContaining(token) != null;
+        }
+
+        /// <summary>
+        /// Tells whether any source code file contains one of the tokens.
+        /// </summary>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <returns>True when one token occurs in code.</returns>
+        public bool CodeContainsAny(params string[] tokens)
+        {
+            foreach (string token in tokens)
             {
-                string? value = plist.GetString(key);
-                if (!string.IsNullOrWhiteSpace(value))
+                if (CodeContains(token))
                 {
-                    return value;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Finds the first file containing a token.
+        /// </summary>
+        /// <param name="token">The token to look for.</param>
+        /// <returns>The file, or null when no file contains the token.</returns>
+        public ScannedFile? FirstFileContaining(string token)
+        {
+            foreach (ScannedFile file in Files)
+            {
+                if (file.Contains(token))
+                {
+                    return file;
                 }
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Finds the first file containing any of the tokens.
+        /// </summary>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <returns>The file, or null when no file contains a token.</returns>
+        public ScannedFile? FirstFileContainingAny(params string[] tokens)
+        {
+            foreach (string token in tokens)
+            {
+                ScannedFile? file = FirstFileContaining(token);
+                if (file != null)
+                {
+                    return file;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Finds the first source code file containing a token.
+        /// </summary>
+        /// <param name="token">The token to look for.</param>
+        /// <returns>The file, or null when no code file contains the token.</returns>
+        public ScannedFile? FirstCodeFileContaining(string token)
+        {
+            foreach (ScannedFile file in CodeFiles())
+            {
+                if (file.Contains(token))
+                {
+                    return file;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Finds the first source code file containing any of the tokens.
+        /// </summary>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <returns>The file, or null when no code file contains a token.</returns>
+        public ScannedFile? FirstCodeFileContainingAny(params string[] tokens)
+        {
+            foreach (string token in tokens)
+            {
+                ScannedFile? file = FirstCodeFileContaining(token);
+                if (file != null)
+                {
+                    return file;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Lists the source code files.
+        /// </summary>
+        /// <returns>The files whose extension is a code extension.</returns>
+        public IEnumerable<ScannedFile> CodeFiles()
+        {
+            foreach (ScannedFile file in Files)
+            {
+                string extension = Path.GetExtension(file.Path);
+                foreach (string candidate in CodeExtensions)
+                {
+                    if (string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase))
+                    {
+                        yield return file;
+                        break;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Lists the files that declare dependencies.
+        /// </summary>
+        /// <returns>The dependency files.</returns>
+        public IEnumerable<ScannedFile> DependencyFiles()
+        {
+            foreach (ScannedFile file in Files)
+            {
+                string name = Path.GetFileName(file.Path);
+                foreach (string candidate in DependencyNames)
+                {
+                    if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
+                    {
+                        yield return file;
+                        break;
+                    }
+                }
+            }
         }
 
         /// <summary>
@@ -998,6 +902,95 @@ namespace AnointedAutomation.Compliance
             }
 
             return target;
+        }
+
+        /// <summary>
+        /// Returns the larger of the current target and a captured version.
+        /// </summary>
+        /// <param name="current">The current target, or null.</param>
+        /// <param name="match">The match whose first group is the version.</param>
+        /// <returns>The larger target.</returns>
+        private static int? Higher(int? current, Match match)
+        {
+            int value;
+            if (!int.TryParse(match.Groups[1].Value, out value))
+            {
+                return current;
+            }
+
+            return !current.HasValue || value > current.Value ? value : current;
+        }
+
+        /// <summary>
+        /// Tells whether an Info.plist carries a key with a non-blank value.
+        /// </summary>
+        /// <param name="key">The key to look for.</param>
+        /// <returns>True when any plist carries the key with a non-blank value.</returns>
+        public bool HasPlistString(string key)
+        {
+            foreach (PlistDocument plist in InfoPlists)
+            {
+                string? value = plist.GetString(key);
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Reads the first non-blank string value of an Info.plist key.
+        /// </summary>
+        /// <param name="key">The key to read.</param>
+        /// <returns>The value, or null when no plist carries a non-blank value.</returns>
+        public string? PlistString(string key)
+        {
+            foreach (PlistDocument plist in InfoPlists)
+            {
+                string? value = plist.GetString(key);
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    return value;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Builds a finding at the first file that carries a token, or at the whole checkout when no file does.
+        /// </summary>
+        /// <param name="ruleId">The rule id.</param>
+        /// <param name="severity">The severity.</param>
+        /// <param name="message">What is wrong.</param>
+        /// <param name="remediation">How to fix it.</param>
+        /// <param name="token">The token whose file and line the finding should name, or null.</param>
+        /// <returns>The finding.</returns>
+        public Finding FindingAt(string ruleId, FindingSeverity severity, string message, string remediation, string? token)
+        {
+            Finding finding = new Finding
+            {
+                RuleId = ruleId,
+                severity = severity,
+                Message = message,
+                Remediation = remediation,
+                FilePath = string.Empty,
+                line = 0
+            };
+
+            if (token != null)
+            {
+                ScannedFile? file = FirstFileContaining(token);
+                if (file != null)
+                {
+                    finding.FilePath = file.Path;
+                    finding.line = file.LineOf(token);
+                }
+            }
+
+            return finding;
         }
     }
 }

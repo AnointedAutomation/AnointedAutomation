@@ -131,6 +131,50 @@ namespace AnointedAutomation.DonationReceipts.Templates
             return html.ToString();
         }
 
+        /// <summary>Renders one receipt as the plain text of an email body.</summary>
+        /// <param name="receipt">The acknowledgment to render. Not null.</param>
+        /// <returns>The plain text, ending with a line feed.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="receipt"/> is null.</exception>
+        public string RenderText(Receipt receipt)
+        {
+            if (receipt == null)
+            {
+                throw new ArgumentNullException(nameof(receipt));
+            }
+
+            StringBuilder text = new StringBuilder();
+            text.Append(receipt.OrganizationName).Append('\n');
+            text.Append("Written acknowledgment of a charitable contribution\n");
+            text.Append('\n');
+            text.Append("Receipt number: ").Append(receipt.ReceiptNumber).Append('\n');
+            text.Append("Issued on: ").Append(DateText(receipt.IssuedOn)).Append('\n');
+            text.Append("Donor: ").Append(receipt.DonorName).Append('\n');
+            text.Append("Gift date: ").Append(DateText(receipt.GiftDate)).Append('\n');
+            text.Append("Gift id: ").Append(receipt.GiftId).Append('\n');
+            if (receipt.AmountMinor.HasValue)
+            {
+                text.Append("Amount: ").Append(MoneyFormat.Usd(receipt.AmountMinor.Value)).Append('\n');
+            }
+            else
+            {
+                text.Append("Non-cash gift: ").Append(receipt.NonCashDescription).Append('\n');
+            }
+
+            text.Append("Acknowledgment: ").Append(receipt.Acknowledgment.ToString()).Append('\n');
+            text.Append('\n');
+            text.Append("Goods or services: ").Append(receipt.Statement).Append('\n');
+            if (receipt.QuidProQuoResult != null)
+            {
+                text.Append('\n');
+                text.Append("Quid pro quo disclosure\n");
+                text.Append("Deductible amount: ").Append(MoneyFormat.Usd(receipt.QuidProQuoResult.DeductibleMinor)).Append('\n');
+            }
+
+            text.Append('\n');
+            text.Append("EIN: ").Append(receipt.OrganizationEin).Append('\n');
+            return text.ToString();
+        }
+
         /// <summary>Renders one year-end statement as a complete HTML document.</summary>
         /// <param name="statement">The statement to render. Not null.</param>
         /// <returns>The HTML document, ending with a line feed.</returns>
@@ -202,50 +246,6 @@ namespace AnointedAutomation.DonationReceipts.Templates
             return html.ToString();
         }
 
-        /// <summary>Renders one receipt as the plain text of an email body.</summary>
-        /// <param name="receipt">The acknowledgment to render. Not null.</param>
-        /// <returns>The plain text, ending with a line feed.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="receipt"/> is null.</exception>
-        public string RenderText(Receipt receipt)
-        {
-            if (receipt == null)
-            {
-                throw new ArgumentNullException(nameof(receipt));
-            }
-
-            StringBuilder text = new StringBuilder();
-            text.Append(receipt.OrganizationName).Append('\n');
-            text.Append("Written acknowledgment of a charitable contribution\n");
-            text.Append('\n');
-            text.Append("Receipt number: ").Append(receipt.ReceiptNumber).Append('\n');
-            text.Append("Issued on: ").Append(DateText(receipt.IssuedOn)).Append('\n');
-            text.Append("Donor: ").Append(receipt.DonorName).Append('\n');
-            text.Append("Gift date: ").Append(DateText(receipt.GiftDate)).Append('\n');
-            text.Append("Gift id: ").Append(receipt.GiftId).Append('\n');
-            if (receipt.AmountMinor.HasValue)
-            {
-                text.Append("Amount: ").Append(MoneyFormat.Usd(receipt.AmountMinor.Value)).Append('\n');
-            }
-            else
-            {
-                text.Append("Non-cash gift: ").Append(receipt.NonCashDescription).Append('\n');
-            }
-
-            text.Append("Acknowledgment: ").Append(receipt.Acknowledgment.ToString()).Append('\n');
-            text.Append('\n');
-            text.Append("Goods or services: ").Append(receipt.Statement).Append('\n');
-            if (receipt.QuidProQuoResult != null)
-            {
-                text.Append('\n');
-                text.Append("Quid pro quo disclosure\n");
-                text.Append("Deductible amount: ").Append(MoneyFormat.Usd(receipt.QuidProQuoResult.DeductibleMinor)).Append('\n');
-            }
-
-            text.Append('\n');
-            text.Append("EIN: ").Append(receipt.OrganizationEin).Append('\n');
-            return text.ToString();
-        }
-
         /// <summary>Renders one year-end statement as the plain text of an email body.</summary>
         /// <param name="statement">The statement to render. Not null.</param>
         /// <returns>The plain text, ending with a line feed.</returns>
@@ -289,10 +289,16 @@ namespace AnointedAutomation.DonationReceipts.Templates
             return text.ToString();
         }
 
-        /// <summary>Formats a date as <c>yyyy-MM-dd</c> without the caller's culture.</summary>
-        private static string DateText(DateOnly date)
+        /// <summary>Replaces the section tokens with HTML-encoded values.</summary>
+        private static string Resolve(string fragment, string organizationName, string organizationEin, string? signerName, string? signerTitle, string issuedOn)
         {
-            return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.Ordinal);
+            values.Add("organizationName", Encode(organizationName));
+            values.Add("organizationEin", Encode(organizationEin));
+            values.Add("signerName", Encode(signerName));
+            values.Add("signerTitle", Encode(signerTitle));
+            values.Add("issuedOn", Encode(issuedOn));
+            return TokenReplacer.Replace(fragment, values);
         }
 
         /// <summary>Encodes text for HTML, keeping the exact bytes WebUtility produces.</summary>
@@ -306,16 +312,10 @@ namespace AnointedAutomation.DonationReceipts.Templates
             return WebUtility.HtmlEncode(value);
         }
 
-        /// <summary>Replaces the section tokens with HTML-encoded values.</summary>
-        private static string Resolve(string fragment, string organizationName, string organizationEin, string? signerName, string? signerTitle, string issuedOn)
+        /// <summary>Formats a date as <c>yyyy-MM-dd</c> without the caller's culture.</summary>
+        private static string DateText(DateOnly date)
         {
-            Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.Ordinal);
-            values.Add("organizationName", Encode(organizationName));
-            values.Add("organizationEin", Encode(organizationEin));
-            values.Add("signerName", Encode(signerName));
-            values.Add("signerTitle", Encode(signerTitle));
-            values.Add("issuedOn", Encode(issuedOn));
-            return TokenReplacer.Replace(fragment, values);
+            return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
         /// <summary>Formats a year without the caller's culture.</summary>

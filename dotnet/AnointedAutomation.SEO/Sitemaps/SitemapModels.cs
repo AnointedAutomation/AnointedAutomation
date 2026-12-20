@@ -340,36 +340,28 @@ namespace AnointedAutomation.SEO.Sitemaps
             this.lastModified = lastModified;
         }
 
-        /// <summary>Hreflang alternates of the page (the xhtml extension).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public IList<SitemapAlternate> Alternates { get { return _alternates; } }
-
-        /// <summary>How often the page changes; <see cref="ChangeFrequency.None"/> omits the element.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public ChangeFrequency changeFrequency { get; set; }
-
-        /// <summary>Images of the page (the image extension).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public IList<SitemapImage> Images { get { return _images; } }
-
-        /// <summary>When the page last changed, when known.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public DateTimeOffset? lastModified { get; set; }
-
         /// <summary>Absolute page URL.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Loc { get; }
 
-        /// <summary>News entry, for an article published in the last 48 hours.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        public SitemapNews? News { get; set; }
+        /// <summary>When the page last changed, when known.</summary>
+        public DateTimeOffset? lastModified { get; set; }
+
+        /// <summary>How often the page changes; <see cref="ChangeFrequency.None"/> omits the element.</summary>
+        public ChangeFrequency changeFrequency { get; set; }
 
         /// <summary>Priority between 0.0 and 1.0, when set.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public double? priority { get; set; }
 
+        /// <summary>Images of the page (the image extension).</summary>
+        public IList<SitemapImage> Images { get { return _images; } }
+
         /// <summary>Videos of the page (the video extension).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public IList<SitemapVideo> Videos { get { return _videos; } }
+
+        /// <summary>Hreflang alternates of the page (the xhtml extension).</summary>
+        public IList<SitemapAlternate> Alternates { get { return _alternates; } }
+
+        /// <summary>News entry, for an article published in the last 48 hours.</summary>
+        public SitemapNews? News { get; set; }
     }
 }

@@ -34,19 +34,17 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// What the token means, in plain words.
+        /// The token as it appears in the symbolic form, e.g. "∃" (there exists) or "G(x)".
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string Meaning
+        public string Token
         {
             get;
         }
 
         /// <summary>
-        /// The token as it appears in the symbolic form, e.g. "∃" (there exists) or "G(x)".
+        /// What the token means, in plain words.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Token
+        public string Meaning
         {
             get;
         }

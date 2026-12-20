@@ -344,114 +344,72 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Reads the body of the catch block whose keyword ends at a position: the text between the block braces, or the
-        /// handler of a promise style <c>.catch(handler)</c>. The catch clause itself (the caught type and variable name)
-        /// is never part of the body, so a name such as <c>error</c> cannot pass as logging.
+        /// Tells whether a catch body hands the caught exception to a project log helper, so a wrapper that persists the
+        /// exception through the logging library counts as a log line where the failure happened.
         /// </summary>
-        /// <param name="text">The whole file text.</param>
-        /// <param name="position">The position just after the catch keyword.</param>
-        /// <returns>The body, or null when the keyword does not open a catch block (for example a word in a string).</returns>
-        private static string? CatchBody(string text, int position)
+        /// <param name="body">The catch body.</param>
+        /// <param name="variable">The name the catch clause gives the caught exception, or null when it names none.</param>
+        /// <returns>True when a log helper is called with the caught exception.</returns>
+        private static bool LogsCaughtException(string body, string? variable)
         {
-            int cursor = SkipWhitespace(text, position);
-            string? clause = null;
-            if (cursor < text.Length && text[cursor] == '(')
+            if (variable == null)
             {
-                int close = MatchingClose(text, cursor, '(', ')');
-                if (close < 0)
-                {
-                    return null;
-                }
+                return false;
+            }
 
-                clause = text.Substring(cursor + 1, close - cursor - 1);
-                cursor = SkipWhitespace(text, close + 1);
-                cursor = SkipExceptionFilter(text, cursor);
-                if (cursor < 0)
+            foreach (Match match in LoggingMarkers.LogHelperCallPattern.Matches(body))
+            {
+                int open = match.Index + match.Length - 1;
+                int close = MatchingClose(body, open, '(', ')');
+                string arguments = close < 0
+                    ? body.Substring(open + 1)
+                    : body.Substring(open + 1, close - open - 1);
+                if (NamesVariable(arguments, variable))
                 {
-                    return null;
+                    return true;
                 }
             }
 
-            if (cursor < text.Length && text[cursor] == '{')
-            {
-                int close = MatchingClose(text, cursor, '{', '}');
-                if (close < 0)
-                {
-                    return null;
-                }
-
-                return text.Substring(cursor + 1, close - cursor - 1);
-            }
-
-            // A promise style handler written with an arrow, .catch(err => ...) or .catch((err) => ...), so the body is
-            // what follows the arrow rather than the parameter that names the caught exception.
-            if (clause != null)
-            {
-                int arrow = clause.IndexOf("=>", StringComparison.Ordinal);
-                if (arrow >= 0)
-                {
-                    return clause.Substring(arrow + 2);
-                }
-            }
-
-            return clause;
+            return false;
         }
 
         /// <summary>
-        /// Reads the text inside a catch clause's parentheses, so the caught type can be read without its variable.
+        /// Tells whether a piece of code hands a variable on as a whole word, so <c>ex</c> is found in
+        /// <c>LogFailure(why, ex)</c> and <c>LogFailure(why, ex.ToString())</c> and not in <c>Expected</c>, <c>ex.Message</c>
+        /// or <c>other.ex</c>: the message alone drops the type and the stack, so it does not record the exception.
         /// </summary>
-        /// <param name="text">The whole file text.</param>
-        /// <param name="position">The position just after the catch keyword.</param>
-        /// <returns>The clause, or null when the keyword does not open one.</returns>
-        private static string? CatchClause(string text, int position)
+        /// <param name="text">The code to read.</param>
+        /// <param name="name">The variable name.</param>
+        /// <returns>True when the variable, or its <c>ToString()</c>, appears as a whole word.</returns>
+        private static bool NamesVariable(string text, string name)
         {
-            int cursor = SkipWhitespace(text, position);
-            if (cursor >= text.Length || text[cursor] != '(')
+            int index = text.IndexOf(name, StringComparison.Ordinal);
+            while (index >= 0)
             {
-                return null;
+                bool before = index == 0 || (!IsNameCharacter(text[index - 1]) && text[index - 1] != '.');
+                int after = index + name.Length;
+                bool afterOk = after >= text.Length || !IsNameCharacter(text[after]);
+                if (before && afterOk && !IsOtherMemberAccess(text, after))
+                {
+                    return true;
+                }
+
+                index = text.IndexOf(name, index + 1, StringComparison.Ordinal);
             }
 
-            int close = MatchingClose(text, cursor, '(', ')');
-            if (close < 0)
-            {
-                return null;
-            }
-
-            return text.Substring(cursor + 1, close - cursor - 1);
+            return false;
         }
 
         /// <summary>
-        /// Finds the catch keyword on a line, ignoring comment lines.
+        /// Tells whether the text after a variable reads one of its members other than <c>ToString()</c>, such as
+        /// <c>.Message</c> or <c>?.StackTrace</c>.
         /// </summary>
-        /// <param name="line">The line to read.</param>
-        /// <returns>The index of the keyword as a whole word, or -1 when the line carries none.</returns>
-        private static int CatchKeywordIndex(string line)
+        /// <param name="text">The code to read.</param>
+        /// <param name="after">The index just past the variable.</param>
+        /// <returns>True when a member other than <c>ToString()</c> is read.</returns>
+        private static bool IsOtherMemberAccess(string text, int after)
         {
-            int indent = line.Length - line.TrimStart().Length;
-            string trimmed = line.Trim();
-            if (trimmed.Length == 0
-                || trimmed.StartsWith("//", StringComparison.Ordinal)
-                || trimmed.StartsWith("*", StringComparison.Ordinal)
-                || trimmed.StartsWith("#", StringComparison.Ordinal))
-            {
-                return -1;
-            }
-
-            int index = trimmed.IndexOf(CatchKeyword, StringComparison.OrdinalIgnoreCase);
-            if (index < 0)
-            {
-                return -1;
-            }
-
-            bool before = index == 0 || !IsNameCharacter(trimmed[index - 1]);
-            int after = index + CatchKeyword.Length;
-            bool afterOk = after >= trimmed.Length || !IsNameCharacter(trimmed[after]);
-            if (!before || !afterOk)
-            {
-                return -1;
-            }
-
-            return indent + index;
+            return OtherMemberAccessPattern.IsMatch(text.Substring(after));
         }
 
         /// <summary>
@@ -536,25 +494,26 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Tells whether a character can be part of a name.
+        /// Reads the text inside a catch clause's parentheses, so the caught type can be read without its variable.
         /// </summary>
-        /// <param name="character">The character.</param>
-        /// <returns>True for a letter, digit or underscore.</returns>
-        private static bool IsNameCharacter(char character)
+        /// <param name="text">The whole file text.</param>
+        /// <param name="position">The position just after the catch keyword.</param>
+        /// <returns>The clause, or null when the keyword does not open one.</returns>
+        private static string? CatchClause(string text, int position)
         {
-            return char.IsLetterOrDigit(character) || character == '_';
-        }
+            int cursor = SkipWhitespace(text, position);
+            if (cursor >= text.Length || text[cursor] != '(')
+            {
+                return null;
+            }
 
-        /// <summary>
-        /// Tells whether the text after a variable reads one of its members other than <c>ToString()</c>, such as
-        /// <c>.Message</c> or <c>?.StackTrace</c>.
-        /// </summary>
-        /// <param name="text">The code to read.</param>
-        /// <param name="after">The index just past the variable.</param>
-        /// <returns>True when a member other than <c>ToString()</c> is read.</returns>
-        private static bool IsOtherMemberAccess(string text, int after)
-        {
-            return OtherMemberAccessPattern.IsMatch(text.Substring(after));
+            int close = MatchingClose(text, cursor, '(', ')');
+            if (close < 0)
+            {
+                return null;
+            }
+
+            return text.Substring(cursor + 1, close - cursor - 1);
         }
 
         /// <summary>
@@ -584,90 +543,91 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Tells whether a catch body hands the caught exception to a project log helper, so a wrapper that persists the
-        /// exception through the logging library counts as a log line where the failure happened.
+        /// Finds the catch keyword on a line, ignoring comment lines.
         /// </summary>
-        /// <param name="body">The catch body.</param>
-        /// <param name="variable">The name the catch clause gives the caught exception, or null when it names none.</param>
-        /// <returns>True when a log helper is called with the caught exception.</returns>
-        private static bool LogsCaughtException(string body, string? variable)
+        /// <param name="line">The line to read.</param>
+        /// <returns>The index of the keyword as a whole word, or -1 when the line carries none.</returns>
+        private static int CatchKeywordIndex(string line)
         {
-            if (variable == null)
+            int indent = line.Length - line.TrimStart().Length;
+            string trimmed = line.Trim();
+            if (trimmed.Length == 0
+                || trimmed.StartsWith("//", StringComparison.Ordinal)
+                || trimmed.StartsWith("*", StringComparison.Ordinal)
+                || trimmed.StartsWith("#", StringComparison.Ordinal))
             {
-                return false;
+                return -1;
             }
 
-            foreach (Match match in LoggingMarkers.LogHelperCallPattern.Matches(body))
+            int index = trimmed.IndexOf(CatchKeyword, StringComparison.OrdinalIgnoreCase);
+            if (index < 0)
             {
-                int open = match.Index + match.Length - 1;
-                int close = MatchingClose(body, open, '(', ')');
-                string arguments = close < 0
-                    ? body.Substring(open + 1)
-                    : body.Substring(open + 1, close - open - 1);
-                if (NamesVariable(arguments, variable))
-                {
-                    return true;
-                }
+                return -1;
             }
 
-            return false;
+            bool before = index == 0 || !IsNameCharacter(trimmed[index - 1]);
+            int after = index + CatchKeyword.Length;
+            bool afterOk = after >= trimmed.Length || !IsNameCharacter(trimmed[after]);
+            if (!before || !afterOk)
+            {
+                return -1;
+            }
+
+            return indent + index;
         }
 
         /// <summary>
-        /// Finds the bracket that closes the one at a position, counting nested pairs.
+        /// Reads the body of the catch block whose keyword ends at a position: the text between the block braces, or the
+        /// handler of a promise style <c>.catch(handler)</c>. The catch clause itself (the caught type and variable name)
+        /// is never part of the body, so a name such as <c>error</c> cannot pass as logging.
         /// </summary>
         /// <param name="text">The whole file text.</param>
-        /// <param name="open">The position of the opening bracket.</param>
-        /// <param name="opening">The opening bracket.</param>
-        /// <param name="closing">The closing bracket.</param>
-        /// <returns>The position of the closing bracket, or -1 when it never closes.</returns>
-        private static int MatchingClose(string text, int open, char opening, char closing)
+        /// <param name="position">The position just after the catch keyword.</param>
+        /// <returns>The body, or null when the keyword does not open a catch block (for example a word in a string).</returns>
+        private static string? CatchBody(string text, int position)
         {
-            int depth = 0;
-            for (int i = open; i < text.Length; i++)
+            int cursor = SkipWhitespace(text, position);
+            string? clause = null;
+            if (cursor < text.Length && text[cursor] == '(')
             {
-                if (text[i] == opening)
+                int close = MatchingClose(text, cursor, '(', ')');
+                if (close < 0)
                 {
-                    depth++;
+                    return null;
                 }
-                else if (text[i] == closing)
+
+                clause = text.Substring(cursor + 1, close - cursor - 1);
+                cursor = SkipWhitespace(text, close + 1);
+                cursor = SkipExceptionFilter(text, cursor);
+                if (cursor < 0)
                 {
-                    depth--;
-                    if (depth == 0)
-                    {
-                        return i;
-                    }
+                    return null;
                 }
             }
 
-            return -1;
-        }
-
-        /// <summary>
-        /// Tells whether a piece of code hands a variable on as a whole word, so <c>ex</c> is found in
-        /// <c>LogFailure(why, ex)</c> and <c>LogFailure(why, ex.ToString())</c> and not in <c>Expected</c>, <c>ex.Message</c>
-        /// or <c>other.ex</c>: the message alone drops the type and the stack, so it does not record the exception.
-        /// </summary>
-        /// <param name="text">The code to read.</param>
-        /// <param name="name">The variable name.</param>
-        /// <returns>True when the variable, or its <c>ToString()</c>, appears as a whole word.</returns>
-        private static bool NamesVariable(string text, string name)
-        {
-            int index = text.IndexOf(name, StringComparison.Ordinal);
-            while (index >= 0)
+            if (cursor < text.Length && text[cursor] == '{')
             {
-                bool before = index == 0 || (!IsNameCharacter(text[index - 1]) && text[index - 1] != '.');
-                int after = index + name.Length;
-                bool afterOk = after >= text.Length || !IsNameCharacter(text[after]);
-                if (before && afterOk && !IsOtherMemberAccess(text, after))
+                int close = MatchingClose(text, cursor, '{', '}');
+                if (close < 0)
                 {
-                    return true;
+                    return null;
                 }
 
-                index = text.IndexOf(name, index + 1, StringComparison.Ordinal);
+                return text.Substring(cursor + 1, close - cursor - 1);
             }
 
-            return false;
+            // A promise style handler written with an arrow, .catch(err => ...) or .catch((err) => ...), so the body is
+            // what follows the arrow rather than the parameter that names the caught exception.
+            if (clause != null)
+            {
+                int arrow = clause.IndexOf("=>", StringComparison.Ordinal);
+                if (arrow >= 0)
+                {
+                    return clause.Substring(arrow + 2);
+                }
+            }
+
+            return clause;
         }
 
         /// <summary>
@@ -702,6 +662,36 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Finds the bracket that closes the one at a position, counting nested pairs.
+        /// </summary>
+        /// <param name="text">The whole file text.</param>
+        /// <param name="open">The position of the opening bracket.</param>
+        /// <param name="opening">The opening bracket.</param>
+        /// <param name="closing">The closing bracket.</param>
+        /// <returns>The position of the closing bracket, or -1 when it never closes.</returns>
+        private static int MatchingClose(string text, int open, char opening, char closing)
+        {
+            int depth = 0;
+            for (int i = open; i < text.Length; i++)
+            {
+                if (text[i] == opening)
+                {
+                    depth++;
+                }
+                else if (text[i] == closing)
+                {
+                    depth--;
+                    if (depth == 0)
+                    {
+                        return i;
+                    }
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
         /// Skips white space, line breaks included.
         /// </summary>
         /// <param name="text">The whole file text.</param>
@@ -716,6 +706,16 @@ namespace AnointedAutomation.Compliance
             }
 
             return cursor;
+        }
+
+        /// <summary>
+        /// Tells whether a character can be part of a name.
+        /// </summary>
+        /// <param name="character">The character.</param>
+        /// <returns>True for a letter, digit or underscore.</returns>
+        private static bool IsNameCharacter(char character)
+        {
+            return char.IsLetterOrDigit(character) || character == '_';
         }
     }
 

@@ -101,9 +101,32 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
+        /// Unique name of the foundational claim.
+        /// </summary>
+        public string Name
+        {
+            get;
+        }
+
+        /// <summary>
+        /// The claim in plain words.
+        /// </summary>
+        public string Statement
+        {
+            get;
+        }
+
+        /// <summary>
+        /// Where the claim has authority.
+        /// </summary>
+        public LawDomain Domain
+        {
+            get;
+        }
+
+        /// <summary>
         /// Propositions the claim asserts.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public System.Collections.Generic.IReadOnlyCollection<Proposition> Asserts
         {
             get;
@@ -112,17 +135,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// Propositions the claim denies.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public System.Collections.Generic.IReadOnlyCollection<Proposition> Denies
-        {
-            get;
-        }
-
-        /// <summary>
-        /// Where the claim has authority.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public LawDomain Domain
         {
             get;
         }
@@ -131,7 +144,6 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// Always true. An unfalsifiable foundational claim would be a decree, not science; the
         /// faith step at the root of the method is explicit in the model.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public bool Falsifiable
         {
             get
@@ -141,19 +153,10 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// Unique name of the foundational claim.
+        /// How much falsification the claim has survived, 0.0 to 1.0. This weight, not type-level
+        /// specialness, is why it functions as bedrock.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Name
-        {
-            get;
-        }
-
-        /// <summary>
-        /// The claim in plain words.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string Statement
+        public double SurvivedFalsificationWeight
         {
             get;
         }
@@ -161,18 +164,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// How settled this claim is: bedrock law, contested theory, or unproven conjecture.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public EpistemicStatus Status
-        {
-            get;
-        }
-
-        /// <summary>
-        /// How much falsification the claim has survived, 0.0 to 1.0. This weight, not type-level
-        /// specialness, is why it functions as bedrock.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public double SurvivedFalsificationWeight
         {
             get;
         }
