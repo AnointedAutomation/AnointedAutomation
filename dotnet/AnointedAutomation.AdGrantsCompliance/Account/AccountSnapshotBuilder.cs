@@ -15,21 +15,35 @@ namespace AnointedAutomation.AdGrantsCompliance
     public sealed class AccountSnapshotBuilder
     {
         private const string AdGroupIdColumn = "Ad group ID";
+
         private const string AdGroupsExport = "ad-groups";
+
         private const string CampaignIdColumn = "Campaign ID";
+
         private const string CampaignNameColumn = "Campaign";
+
         private const string CampaignsExport = "campaigns";
+
         private const string KeywordsExport = "keywords";
+
         private const string LocationsExport = "locations";
+
         private const string PerformanceExport = "performance";
+
         private const string SitelinksExport = "sitelinks";
 
         private readonly Dictionary<string, AdGroupDraft> _adGroupsById = new Dictionary<string, AdGroupDraft>(StringComparer.Ordinal);
+
         private readonly HashSet<string> _adIds = new HashSet<string>(StringComparer.Ordinal);
+
         private readonly List<CampaignDraft> _campaigns = new List<CampaignDraft>();
+
         private readonly Dictionary<string, CampaignDraft> _campaignsById = new Dictionary<string, CampaignDraft>(StringComparer.Ordinal);
+
         private readonly HashSet<DateOnly> _monthKeys = new HashSet<DateOnly>();
+
         private readonly List<MonthlyPerformance> _months = new List<MonthlyPerformance>();
+
         private readonly List<SitelinkAsset> _sitelinks = new List<SitelinkAsset>();
 
         /// <summary>The conversion tracking setup read from the performance export, or null before it is read.</summary>
