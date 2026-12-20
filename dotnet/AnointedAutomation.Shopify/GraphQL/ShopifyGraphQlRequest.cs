@@ -30,13 +30,19 @@ namespace AnointedAutomation.Shopify.GraphQL
             IsIdempotent = IsMutation && ShopifyIdempotency.UsesDirective(query) && HasKey(variables);
         }
 
-        /// <summary>Who the call is for; selects how the cost bucket paces it (see <see cref="ShopifyBucketPriority"/>).
-        /// Background unless set.</summary>
-        public ShopifyBucketPriority Priority { get; init; } = ShopifyBucketPriority.Background;
+        /// <summary>True for a mutation that uses @idempotent AND passes a non-empty key variable: only such a mutation
+        /// is resent after a 5xx or a network failure.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public bool IsIdempotent { get; }
+
+        /// <summary>True for a mutation document.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public bool IsMutation { get; }
 
         /// <summary>The longest wait on the cost bucket this call accepts before each send. When the bucket needs longer the
         /// call is not sent and ends as <see cref="ShopifyCallOutcome.NotSent"/> with the time to try again. Null: no budget,
         /// the call waits up to <see cref="ShopifyGraphQlClientOptions.MaxPreThrottleWait"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public TimeSpan? MaxPreSendWait
         {
             get => _maxPreSendWait;
@@ -50,35 +56,26 @@ namespace AnointedAutomation.Shopify.GraphQL
             }
         }
 
-        /// <summary>The GraphQL document.</summary>
-        public string Query { get; }
-
-        /// <summary>The variables, or null.</summary>
-        public IReadOnlyDictionary<string, object?>? Variables { get; }
-
         /// <summary>The operation name ("mutation RefundCreate" = RefundCreate), else the first field.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string OperationName { get; }
 
-        /// <summary>True for a mutation document.</summary>
-        public bool IsMutation { get; }
+        /// <summary>Who the call is for; selects how the cost bucket paces it (see <see cref="ShopifyBucketPriority"/>).
+        /// Background unless set.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public ShopifyBucketPriority Priority { get; init; } = ShopifyBucketPriority.Background;
 
-        /// <summary>True for a mutation that uses @idempotent AND passes a non-empty key variable: only such a mutation
-        /// is resent after a 5xx or a network failure.</summary>
-        public bool IsIdempotent { get; }
+        /// <summary>The GraphQL document.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string Query { get; }
 
         /// <summary>True when a resend after an unknown outcome (5xx, network failure) cannot apply twice.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public bool SafeToResendAfterUnknownOutcome => !IsMutation || IsIdempotent;
 
-        /// <summary>The JSON body POSTed to graphql.json.</summary>
-        public string ToJson()
-        {
-            Dictionary<string, object?> body = new Dictionary<string, object?> { ["query"] = Query };
-            if (Variables != null)
-            {
-                body["variables"] = Variables;
-            }
-            return JsonSerializer.Serialize(body);
-        }
+        /// <summary>The variables, or null.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public IReadOnlyDictionary<string, object?>? Variables { get; }
 
         /// <summary>
         /// True when any executable operation in <paramref name="query"/> is a mutation, or when the operation type
@@ -197,6 +194,26 @@ namespace AnointedAutomation.Shopify.GraphQL
             return depth != 0 || inHeader || !sawOperation;
         }
 
+        /// <summary>The JSON body POSTed to graphql.json.</summary>
+        public string ToJson()
+        {
+            Dictionary<string, object?> body = new Dictionary<string, object?> { ["query"] = Query };
+            if (Variables != null)
+            {
+                body["variables"] = Variables;
+            }
+            return JsonSerializer.Serialize(body);
+        }
+
+        private static bool HasKey(IReadOnlyDictionary<string, object?>? variables)
+        {
+            if (variables == null || !variables.TryGetValue(ShopifyIdempotency.KeyVariable, out object? key) || key == null)
+            {
+                return false;
+            }
+            return !string.IsNullOrWhiteSpace(key.ToString());
+        }
+
         private static int SkipParens(string query, int open)
         {
             int nest = 0;
@@ -230,15 +247,6 @@ namespace AnointedAutomation.Shopify.GraphQL
                 }
             }
             return -1;
-        }
-
-        private static bool HasKey(IReadOnlyDictionary<string, object?>? variables)
-        {
-            if (variables == null || !variables.TryGetValue(ShopifyIdempotency.KeyVariable, out object? key) || key == null)
-            {
-                return false;
-            }
-            return !string.IsNullOrWhiteSpace(key.ToString());
         }
     }
 }

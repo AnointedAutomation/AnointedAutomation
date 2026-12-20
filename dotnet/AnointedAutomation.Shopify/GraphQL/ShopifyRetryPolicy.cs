@@ -58,21 +58,25 @@ namespace AnointedAutomation.Shopify.GraphQL
             MaxDelay = maxDelay;
         }
 
+        /// <summary>Backoff for attempt 1; doubles each attempt.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public TimeSpan BaseBackoff { get; }
+
         /// <summary>4 attempts for 429/5xx/network, 6 THROTTLED rounds, 1 s base backoff, 30 s cap.</summary>
         public static ShopifyRetryPolicy Default { get; } =
             new ShopifyRetryPolicy(4, 6, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30));
 
         /// <summary>Total attempts allowed for 429, 5xx and network failures (the first send counts).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int MaxAttempts { get; }
 
-        /// <summary>Extra rounds allowed for HTTP 200 THROTTLED answers (counted separately).</summary>
-        public int MaxThrottledRounds { get; }
-
-        /// <summary>Backoff for attempt 1; doubles each attempt.</summary>
-        public TimeSpan BaseBackoff { get; }
-
         /// <summary>Cap on any single wait.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public TimeSpan MaxDelay { get; }
+
+        /// <summary>Extra rounds allowed for HTTP 200 THROTTLED answers (counted separately).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public int MaxThrottledRounds { get; }
 
         /// <summary>Exponential backoff for the given attempt (1-based), capped.</summary>
         public TimeSpan Backoff(int attempt)
@@ -82,37 +86,14 @@ namespace AnointedAutomation.Shopify.GraphQL
             return TimeSpan.FromMilliseconds(Math.Min(ms, MaxDelay.TotalMilliseconds));
         }
 
-        /// <summary>Retry-After (seconds or a date) when present, else the backoff; capped.</summary>
-        public TimeSpan RetryAfter(RetryConditionHeaderValue? header, int attempt, DateTimeOffset now)
+        /// <summary>Decide after a network failure or timeout (no answer).</summary>
+        public ShopifyRetryDecision OnNetworkFailure(ShopifyGraphQlRequest request, int attempt)
         {
-            TimeSpan wait = Backoff(attempt);
-            if (header != null && header.Delta.HasValue)
+            if (request == null)
             {
-                wait = header.Delta.Value;
+                throw new ArgumentNullException(nameof(request));
             }
-            else if (header != null && header.Date.HasValue)
-            {
-                wait = header.Date.Value - now;
-            }
-            if (wait < TimeSpan.Zero)
-            {
-                wait = TimeSpan.Zero;
-            }
-            return wait > MaxDelay ? MaxDelay : wait;
-        }
-
-        /// <summary>Wait until the bucket can pay the throttled query: (requested - available) / restoreRate, never
-        /// below the backoff, capped. Uses the backoff alone when the answer carries no throttleStatus.</summary>
-        public TimeSpan ThrottledWait(ShopifyQueryCost? cost, int round)
-        {
-            TimeSpan floor = Backoff(round);
-            if (cost == null || !cost.HasThrottleStatus || cost.RequestedQueryCost <= cost.CurrentlyAvailable)
-            {
-                return floor;
-            }
-            TimeSpan need = TimeSpan.FromMilliseconds(Math.Ceiling((cost.RequestedQueryCost - cost.CurrentlyAvailable) / cost.RestoreRate * 1000.0));
-            TimeSpan wait = need > floor ? need : floor;
-            return wait > MaxDelay ? MaxDelay : wait;
+            return OnUnknownOutcome(request, attempt, "network failure");
         }
 
         /// <summary>Decide after an HTTP answer. <paramref name="throttled"/> = a 2xx THROTTLED body.</summary>
@@ -146,14 +127,37 @@ namespace AnointedAutomation.Shopify.GraphQL
             return new ShopifyRetryDecision(ShopifyRetryAction.GiveUp, TimeSpan.Zero, "HTTP " + status);
         }
 
-        /// <summary>Decide after a network failure or timeout (no answer).</summary>
-        public ShopifyRetryDecision OnNetworkFailure(ShopifyGraphQlRequest request, int attempt)
+        /// <summary>Retry-After (seconds or a date) when present, else the backoff; capped.</summary>
+        public TimeSpan RetryAfter(RetryConditionHeaderValue? header, int attempt, DateTimeOffset now)
         {
-            if (request == null)
+            TimeSpan wait = Backoff(attempt);
+            if (header != null && header.Delta.HasValue)
             {
-                throw new ArgumentNullException(nameof(request));
+                wait = header.Delta.Value;
             }
-            return OnUnknownOutcome(request, attempt, "network failure");
+            else if (header != null && header.Date.HasValue)
+            {
+                wait = header.Date.Value - now;
+            }
+            if (wait < TimeSpan.Zero)
+            {
+                wait = TimeSpan.Zero;
+            }
+            return wait > MaxDelay ? MaxDelay : wait;
+        }
+
+        /// <summary>Wait until the bucket can pay the throttled query: (requested - available) / restoreRate, never
+        /// below the backoff, capped. Uses the backoff alone when the answer carries no throttleStatus.</summary>
+        public TimeSpan ThrottledWait(ShopifyQueryCost? cost, int round)
+        {
+            TimeSpan floor = Backoff(round);
+            if (cost == null || !cost.HasThrottleStatus || cost.RequestedQueryCost <= cost.CurrentlyAvailable)
+            {
+                return floor;
+            }
+            TimeSpan need = TimeSpan.FromMilliseconds(Math.Ceiling((cost.RequestedQueryCost - cost.CurrentlyAvailable) / cost.RestoreRate * 1000.0));
+            TimeSpan wait = need > floor ? need : floor;
+            return wait > MaxDelay ? MaxDelay : wait;
         }
 
         private ShopifyRetryDecision OnUnknownOutcome(ShopifyGraphQlRequest request, int attempt, string what)
