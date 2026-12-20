@@ -1,5 +1,11 @@
 # Changelog: AnointedAutomation.Objects
 
+## 5.3.1 (breaking rename)
+
+`GoogleTokenInfo.expires_in` is renamed `expiresIn` (type `long` unchanged), so the stored BSON element is `expiresIn`
+instead of the snake_case `expires_in`. The JSON name stays `expires_in`, so Google's token info answer still binds.
+The parameterized constructor parameter is renamed too. Code that reads or sets `expires_in` must use `expiresIn`.
+
 ## 5.3.0 (additive)
 
 `ResponseData` and `ResponseData<T>` `Links` gain `Sponsor` (`https://github.com/sponsors/AnointedAutomation`), the GitHub

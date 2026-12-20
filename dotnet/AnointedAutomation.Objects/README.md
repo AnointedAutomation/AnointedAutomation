@@ -104,7 +104,7 @@ typed.Note = null;
 | Type | Description |
 |---|---|
 | `GoogleObjects` | Holds `GoogleTokenInfo` and `UserProfile`; stored on `User.Google`. |
-| `GoogleTokenInfo` | Google token response and token info fields, mapped with `[JsonProperty]` to Google's snake_case names. |
+| `GoogleTokenInfo` | Google token response and token info fields, mapped with `[JsonProperty]` to Google's snake_case names; `expiresIn` binds Google's `expires_in` and is stored as `expiresIn`. |
 | `UserProfile` | Google user info (`id`, `email`, `verifiedEmail`, `name`, `givenName`, `familyName`, `picture`, `locale`, `hd`, ...). |
 
 ### Discord (`AnointedAutomation.Objects.Discord`)
