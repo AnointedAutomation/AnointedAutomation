@@ -38,6 +38,23 @@ namespace AnointedAutomation.Optimization.Logging
                 callerFilePath: callerFilePath, callerLineNumber: callerLineNumber);
         }
 
+        /// <summary>Logs one typed property with the caller's source location.</summary>
+        /// <typeparam name="T">The property value type.</typeparam>
+        /// <param name="message">The message.</param>
+        /// <param name="exception">The exception to record.</param>
+        /// <param name="property">The property name and value.</param>
+        /// <param name="callerMemberName">Supplied by the compiler.</param>
+        /// <param name="callerFilePath">Supplied by the compiler.</param>
+        /// <param name="callerLineNumber">Supplied by the compiler.</param>
+        /// <returns>The message raised by this source.</returns>
+        public LogMessage Critical<T>(string? message, Exception? exception, (string Key, T Value) property,
+            [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "",
+            [CallerLineNumber] int callerLineNumber = 0)
+        {
+            return Critical(message, exception, p1: (property.Key, property.Value), callerMemberName: callerMemberName,
+                callerFilePath: callerFilePath, callerLineNumber: callerLineNumber);
+        }
+
         /// <summary>
         /// Creates a MessageType.Critical message in this category and raises <see cref="LogMessage.LogAdded"/>.
         /// </summary>
@@ -86,6 +103,23 @@ namespace AnointedAutomation.Optimization.Logging
             [CallerLineNumber] int callerLineNumber = 0)
         {
             return Debug(message, p1: (property.Key, property.Value), callerMemberName: callerMemberName,
+                callerFilePath: callerFilePath, callerLineNumber: callerLineNumber);
+        }
+
+        /// <summary>Logs one typed property with the caller's source location.</summary>
+        /// <typeparam name="T">The property value type.</typeparam>
+        /// <param name="message">The message.</param>
+        /// <param name="exception">The exception to record.</param>
+        /// <param name="property">The property name and value.</param>
+        /// <param name="callerMemberName">Supplied by the compiler.</param>
+        /// <param name="callerFilePath">Supplied by the compiler.</param>
+        /// <param name="callerLineNumber">Supplied by the compiler.</param>
+        /// <returns>The message raised by this source.</returns>
+        public LogMessage Debug<T>(string? message, Exception? exception, (string Key, T Value) property,
+            [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "",
+            [CallerLineNumber] int callerLineNumber = 0)
+        {
+            return Debug(message, exception, p1: (property.Key, property.Value), callerMemberName: callerMemberName,
                 callerFilePath: callerFilePath, callerLineNumber: callerLineNumber);
         }
 
@@ -140,6 +174,23 @@ namespace AnointedAutomation.Optimization.Logging
                 callerFilePath: callerFilePath, callerLineNumber: callerLineNumber);
         }
 
+        /// <summary>Logs one typed property with the caller's source location.</summary>
+        /// <typeparam name="T">The property value type.</typeparam>
+        /// <param name="message">The message.</param>
+        /// <param name="exception">The exception to record.</param>
+        /// <param name="property">The property name and value.</param>
+        /// <param name="callerMemberName">Supplied by the compiler.</param>
+        /// <param name="callerFilePath">Supplied by the compiler.</param>
+        /// <param name="callerLineNumber">Supplied by the compiler.</param>
+        /// <returns>The message raised by this source.</returns>
+        public LogMessage Error<T>(string? message, Exception? exception, (string Key, T Value) property,
+            [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "",
+            [CallerLineNumber] int callerLineNumber = 0)
+        {
+            return Error(message, exception, p1: (property.Key, property.Value), callerMemberName: callerMemberName,
+                callerFilePath: callerFilePath, callerLineNumber: callerLineNumber);
+        }
+
         /// <summary>
         /// Creates a MessageType.Error message in this category and raises <see cref="LogMessage.LogAdded"/>.
         /// </summary>
@@ -188,6 +239,23 @@ namespace AnointedAutomation.Optimization.Logging
             [CallerLineNumber] int callerLineNumber = 0)
         {
             return Info(message, p1: (property.Key, property.Value), callerMemberName: callerMemberName,
+                callerFilePath: callerFilePath, callerLineNumber: callerLineNumber);
+        }
+
+        /// <summary>Logs one typed property with the caller's source location.</summary>
+        /// <typeparam name="T">The property value type.</typeparam>
+        /// <param name="message">The message.</param>
+        /// <param name="exception">The exception to record.</param>
+        /// <param name="property">The property name and value.</param>
+        /// <param name="callerMemberName">Supplied by the compiler.</param>
+        /// <param name="callerFilePath">Supplied by the compiler.</param>
+        /// <param name="callerLineNumber">Supplied by the compiler.</param>
+        /// <returns>The message raised by this source.</returns>
+        public LogMessage Info<T>(string? message, Exception? exception, (string Key, T Value) property,
+            [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "",
+            [CallerLineNumber] int callerLineNumber = 0)
+        {
+            return Info(message, exception, p1: (property.Key, property.Value), callerMemberName: callerMemberName,
                 callerFilePath: callerFilePath, callerLineNumber: callerLineNumber);
         }
 
@@ -242,6 +310,23 @@ namespace AnointedAutomation.Optimization.Logging
                 callerFilePath: callerFilePath, callerLineNumber: callerLineNumber);
         }
 
+        /// <summary>Logs one typed property with the caller's source location.</summary>
+        /// <typeparam name="T">The property value type.</typeparam>
+        /// <param name="message">The message.</param>
+        /// <param name="exception">The exception to record.</param>
+        /// <param name="property">The property name and value.</param>
+        /// <param name="callerMemberName">Supplied by the compiler.</param>
+        /// <param name="callerFilePath">Supplied by the compiler.</param>
+        /// <param name="callerLineNumber">Supplied by the compiler.</param>
+        /// <returns>The message raised by this source.</returns>
+        public LogMessage Success<T>(string? message, Exception? exception, (string Key, T Value) property,
+            [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "",
+            [CallerLineNumber] int callerLineNumber = 0)
+        {
+            return Success(message, exception, p1: (property.Key, property.Value), callerMemberName: callerMemberName,
+                callerFilePath: callerFilePath, callerLineNumber: callerLineNumber);
+        }
+
         /// <summary>
         /// Creates a MessageType.Success message in this category and raises <see cref="LogMessage.LogAdded"/>.
         /// </summary>
@@ -293,6 +378,23 @@ namespace AnointedAutomation.Optimization.Logging
                 callerFilePath: callerFilePath, callerLineNumber: callerLineNumber);
         }
 
+        /// <summary>Logs one typed property with the caller's source location.</summary>
+        /// <typeparam name="T">The property value type.</typeparam>
+        /// <param name="message">The message.</param>
+        /// <param name="exception">The exception to record.</param>
+        /// <param name="property">The property name and value.</param>
+        /// <param name="callerMemberName">Supplied by the compiler.</param>
+        /// <param name="callerFilePath">Supplied by the compiler.</param>
+        /// <param name="callerLineNumber">Supplied by the compiler.</param>
+        /// <returns>The message raised by this source.</returns>
+        public LogMessage Trace<T>(string? message, Exception? exception, (string Key, T Value) property,
+            [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "",
+            [CallerLineNumber] int callerLineNumber = 0)
+        {
+            return Trace(message, exception, p1: (property.Key, property.Value), callerMemberName: callerMemberName,
+                callerFilePath: callerFilePath, callerLineNumber: callerLineNumber);
+        }
+
         /// <summary>
         /// Creates a MessageType.Trace message in this category and raises <see cref="LogMessage.LogAdded"/>.
         /// </summary>
@@ -341,6 +443,23 @@ namespace AnointedAutomation.Optimization.Logging
             [CallerLineNumber] int callerLineNumber = 0)
         {
             return Warning(message, p1: (property.Key, property.Value), callerMemberName: callerMemberName,
+                callerFilePath: callerFilePath, callerLineNumber: callerLineNumber);
+        }
+
+        /// <summary>Logs one typed property with the caller's source location.</summary>
+        /// <typeparam name="T">The property value type.</typeparam>
+        /// <param name="message">The message.</param>
+        /// <param name="exception">The exception to record.</param>
+        /// <param name="property">The property name and value.</param>
+        /// <param name="callerMemberName">Supplied by the compiler.</param>
+        /// <param name="callerFilePath">Supplied by the compiler.</param>
+        /// <param name="callerLineNumber">Supplied by the compiler.</param>
+        /// <returns>The message raised by this source.</returns>
+        public LogMessage Warning<T>(string? message, Exception? exception, (string Key, T Value) property,
+            [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "",
+            [CallerLineNumber] int callerLineNumber = 0)
+        {
+            return Warning(message, exception, p1: (property.Key, property.Value), callerMemberName: callerMemberName,
                 callerFilePath: callerFilePath, callerLineNumber: callerLineNumber);
         }
 

@@ -51,6 +51,12 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal("Orders", entry.Category);
             Assert.Equal(42, Props(entry)["id"]);
             Assert.StartsWith("LogStructuredTests.For_SinglePropertyKeepsCallerAndCategory:", entry.LocalOperationName);
+
+            InvalidOperationException failure = new InvalidOperationException("failed");
+            LogMessage failed = source.Error<int>("failed", failure, ("id", 42));
+            Assert.Equal(failure.GetType().FullName, failed.ExceptionType);
+            Assert.Equal(42, Props(failed)["id"]);
+            Assert.Equal(nameof(For_SinglePropertyKeepsCallerAndCategory), failed.CallerMemberName);
         }
 
         [Fact]
