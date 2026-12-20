@@ -614,7 +614,7 @@ namespace AnointedAutomation.A11yAudit.Axe
         /// <param name="id">The axe rule id.</param>
         /// <param name="page">The page import context.</param>
         /// <returns>The help text, impact and whether axe gave no impact.</returns>
-        private static (string Help, A11yImpact Impact, bool NoImpact) ReadRule(
+        private static (string Help, A11yImpact impact, bool noImpact) ReadRule(
             JsonElement rule,
             string id,
             RuleImport page)
@@ -669,7 +669,7 @@ namespace AnointedAutomation.A11yAudit.Axe
         private static void ReadRuleNodes(
             JsonElement nodes,
             string id,
-            (string Help, A11yImpact Impact, bool NoImpact) text,
+            (string Help, A11yImpact impact, bool noImpact) text,
             RuleImport page)
         {
             foreach (JsonElement node in nodes.EnumerateArray())
@@ -695,7 +695,7 @@ namespace AnointedAutomation.A11yAudit.Axe
 
                 string summary = FirstLine(ReadString(node, "failureSummary"));
                 string message = summary.Length == 0 ? text.Help : summary;
-                if (text.NoImpact)
+                if (text.noImpact)
                 {
                     message = message + " (axe gave no impact)";
                 }
@@ -703,7 +703,7 @@ namespace AnointedAutomation.A11yAudit.Axe
                 page.Findings.Add(new A11yFinding(
                     "axe/" + id,
                     page.status,
-                    text.Impact,
+                    text.impact,
                     page.Url,
                     path,
                     html,
@@ -733,7 +733,7 @@ namespace AnointedAutomation.A11yAudit.Axe
                     throw new AxeImportException(page.SourceName + ResultLabel + page.index + " has a rule with no 'id' string.");
                 }
 
-                (string Help, A11yImpact Impact, bool NoImpact) text = ReadRule(rule, id, page);
+                (string Help, A11yImpact impact, bool noImpact) text = ReadRule(rule, id, page);
                 JsonElement nodes;
                 if (!rule.TryGetProperty("nodes", out nodes) || nodes.ValueKind != JsonValueKind.Array)
                 {

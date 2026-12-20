@@ -21,7 +21,7 @@ namespace AnointedAutomation.A11yAudit
             TimeSpan.FromSeconds(1));
 
         /// <summary>The W3C Understanding page every help URL must sit under.</summary>
-        private static readonly string HelpUrlPrefix = Uri.UriSchemeHttps + "://www.w3.org/WAI/WCAG22/Understanding/";
+        internal static readonly string HelpUrlPrefix = Uri.UriSchemeHttps + "://www.w3.org/WAI/WCAG22/Understanding/";
 
         private readonly List<string> _criteria;
 
