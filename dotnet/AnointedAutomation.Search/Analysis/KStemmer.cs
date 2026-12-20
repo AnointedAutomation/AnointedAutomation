@@ -18,92 +18,7 @@ public sealed class KStemmer
 {
   private const int MaxWordLen = 50;
 
-  private static readonly string[] exceptionWords = {
-    "aide",
-    "bathe",
-    "caste",
-    "cute",
-    "dame",
-    "dime",
-    "doge",
-    "done",
-    "dune",
-    "envelope",
-    "gage",
-    "grille",
-    "grippe",
-    "lobe",
-    "mane",
-    "mare",
-    "nape",
-    "node",
-    "pane",
-    "pate",
-    "plane",
-    "pope",
-    "programme",
-    "quite",
-    "ripe",
-    "rote",
-    "rune",
-    "sage",
-    "severe",
-    "shoppe",
-    "sine",
-    "slime",
-    "snipe",
-    "steppe",
-    "suite",
-    "swinge",
-    "tare",
-    "tine",
-    "tope",
-    "tripe",
-    "twine"
-  };
-
-  private static readonly string[][] directConflations = {
-    new[] { "aging", "age" },
-    new[] { "going", "go" },
-    new[] { "goes", "go" },
-    new[] { "lying", "lie" },
-    new[] { "using", "use" },
-    new[] { "owing", "owe" },
-    new[] { "suing", "sue" },
-    new[] { "dying", "die" },
-    new[] { "tying", "tie" },
-    new[] { "vying", "vie" },
-    new[] { "aged", "age" },
-    new[] { "used", "use" },
-    new[] { "vied", "vie" },
-    new[] { "cued", "cue" },
-    new[] { "died", "die" },
-    new[] { "eyed", "eye" },
-    new[] { "hued", "hue" },
-    new[] { "iced", "ice" },
-    new[] { "lied", "lie" },
-    new[] { "owed", "owe" },
-    new[] { "sued", "sue" },
-    new[] { "toed", "toe" },
-    new[] { "tied", "tie" },
-    new[] { "does", "do" },
-    new[] { "doing", "do" },
-    new[] { "aeronautical", "aeronautics" },
-    new[] { "mathematical", "mathematics" },
-    new[] { "political", "politics" },
-    new[] { "metaphysical", "metaphysics" },
-    new[] { "cylindrical", "cylinder" },
-    new[] { "nazism", "nazi" },
-    new[] { "ambiguity", "ambiguous" },
-    new[] { "barbarity", "barbarous" },
-    new[] { "credulity", "credulous" },
-    new[] { "generosity", "generous" },
-    new[] { "spontaneity", "spontaneous" },
-    new[] { "unanimity", "unanimous" },
-    new[] { "voracity", "voracious" },
-    new[] { "fled", "flee" },
-    new[] { "miscarriage", "miscarry" }
-  };
+  private static readonly char[] ation = "ation".ToCharArray();
 
   private static readonly string[][] countryNationality = {
     new[] { "afghan", "afghanistan" },
@@ -258,24 +173,98 @@ public sealed class KStemmer
     new[] { "zimbabwean", "zimbabwe" }
   };
 
-  private static readonly string[] supplementDict = {
-    "aids",
-    "applicator",
-    "capacitor",
-    "digitize",
-    "electromagnet",
-    "ellipsoid",
-    "exosphere",
-    "extensible",
-    "ferromagnet",
-    "graphics",
-    "hydromagnet",
-    "polygraph",
-    "toroid",
-    "superconduct",
-    "backscatter",
-    "connectionism"
+  private static readonly string[][] directConflations = {
+    new[] { "aging", "age" },
+    new[] { "going", "go" },
+    new[] { "goes", "go" },
+    new[] { "lying", "lie" },
+    new[] { "using", "use" },
+    new[] { "owing", "owe" },
+    new[] { "suing", "sue" },
+    new[] { "dying", "die" },
+    new[] { "tying", "tie" },
+    new[] { "vying", "vie" },
+    new[] { "aged", "age" },
+    new[] { "used", "use" },
+    new[] { "vied", "vie" },
+    new[] { "cued", "cue" },
+    new[] { "died", "die" },
+    new[] { "eyed", "eye" },
+    new[] { "hued", "hue" },
+    new[] { "iced", "ice" },
+    new[] { "lied", "lie" },
+    new[] { "owed", "owe" },
+    new[] { "sued", "sue" },
+    new[] { "toed", "toe" },
+    new[] { "tied", "tie" },
+    new[] { "does", "do" },
+    new[] { "doing", "do" },
+    new[] { "aeronautical", "aeronautics" },
+    new[] { "mathematical", "mathematics" },
+    new[] { "political", "politics" },
+    new[] { "metaphysical", "metaphysics" },
+    new[] { "cylindrical", "cylinder" },
+    new[] { "nazism", "nazi" },
+    new[] { "ambiguity", "ambiguous" },
+    new[] { "barbarity", "barbarous" },
+    new[] { "credulity", "credulous" },
+    new[] { "generosity", "generous" },
+    new[] { "spontaneity", "spontaneous" },
+    new[] { "unanimity", "unanimous" },
+    new[] { "voracity", "voracious" },
+    new[] { "fled", "flee" },
+    new[] { "miscarriage", "miscarry" }
   };
+
+  private static readonly string[] exceptionWords = {
+    "aide",
+    "bathe",
+    "caste",
+    "cute",
+    "dame",
+    "dime",
+    "doge",
+    "done",
+    "dune",
+    "envelope",
+    "gage",
+    "grille",
+    "grippe",
+    "lobe",
+    "mane",
+    "mare",
+    "nape",
+    "node",
+    "pane",
+    "pate",
+    "plane",
+    "pope",
+    "programme",
+    "quite",
+    "ripe",
+    "rote",
+    "rune",
+    "sage",
+    "severe",
+    "shoppe",
+    "sine",
+    "slime",
+    "snipe",
+    "steppe",
+    "suite",
+    "swinge",
+    "tare",
+    "tine",
+    "tope",
+    "tripe",
+    "twine"
+  };
+
+  private static readonly char[] ication = "ication".ToCharArray();
+
+  private static readonly char[] ition = "ition".ToCharArray();
+
+  private static readonly char[] ization = "ization".ToCharArray();
 
   private static readonly string[] properNouns = {
     "abrams",
@@ -533,28 +522,27 @@ public sealed class KStemmer
     "edmonds"
   };
 
-  private sealed class DictEntry {
-    public readonly bool exception;
-    public readonly string? Root;
+  private static readonly string[] supplementDict = {
+    "aids",
+    "applicator",
+    "capacitor",
+    "digitize",
+    "electromagnet",
+    "ellipsoid",
+    "exosphere",
+    "extensible",
+    "ferromagnet",
+    "graphics",
+    "hydromagnet",
+    "polygraph",
+    "toroid",
+    "superconduct",
+    "backscatter",
+    "connectionism"
+  };
 
-    public DictEntry(string? root, bool isException) {
-      this.Root = root;
-      this.exception = isException;
-    }
-  }
-
-  private static readonly Dictionary<string, DictEntry> dict_ht = InitializeDictHash();
-
-  private static readonly Dictionary<string, DictEntry>.AlternateLookup<ReadOnlySpan<char>> dict_lookup =
-      dict_ht.GetAlternateLookup<ReadOnlySpan<char>>();
-
-  /// <summary>Insert one ordinal key or report the first duplicate with its source number.</summary>
-  private static void AddEntry(Dictionary<string, DictEntry> dictionary, string word, DictEntry entry, string source) {
-    if (!dictionary.TryAdd(word, entry)) {
-      throw new InvalidOperationException("Warning: Entry [" + word + "] already in dictionary " + source);
-    }
-  }
-
+  private static readonly Dictionary<string, DictEntry>.AlternateLookup<ReadOnlySpan<char>> wordLookup =
+      InitializeDictHash().GetAlternateLookup<ReadOnlySpan<char>>();
   /***
    * caching off private int maxCacheSize; private CharArrayMap<string> cache =
    * null; private static final string SAME = "SAME"; // use if stemmed form is
@@ -564,11 +552,98 @@ public sealed class KStemmer
   private readonly KStemBuffer word = new KStemBuffer();
 
   private int j; /* index of final letter in stem (within word) */
+
   private int k; /*
                   * INDEX of final letter in word. You must add 1 to k to get
                   * the current length of word. When you want the length of
                   * word, use the method wordLength, which returns (k+1).
                   */
+
+  /* Returns true if the word is found in the dictionary */
+  // almost all uses of Lookup() return immediately and are
+  // followed by another lookup in the dict. Store the match
+  // to avoid this double lookup.
+  private DictEntry? matchedEntry = null;
+
+  private string? result;
+
+  /// <summary>Initializes a new instance of the <see cref="KStemmer"/> class.</summary>
+  public KStemmer() {}
+
+  /// <summary>True when <paramref name="word"/> is an entry of the KStem dictionary (Lucene's dict_ht lookup).</summary>
+  public static bool InDictionary(string word) {
+    return !string.IsNullOrEmpty(word) && DictGet(word.AsSpan()) != null;
+  }
+
+  /// <summary>The KStem stem of <paramref name="term"/> (the term itself when unchanged).</summary>
+  public string Stem(string term) {
+    bool changed = Stem(term.ToCharArray(), term.Length);
+    if (!changed) return term;
+    return AsString();
+  }
+
+  /** Returns the result of the stem (assuming the word was changed) as a string. */
+  internal string AsString() {
+    string? s = GetString();
+    if (s != null) return s;
+    return word.ToString();
+  }
+
+  /** Stems the text in the token. Returns true if changed. */
+  internal bool Stem(char[] term, int len) {
+
+    result = null;
+
+    k = len - 1;
+    if ((k <= 1) || (k >= MaxWordLen - 1)) {
+      return false; // don't stem
+    }
+
+    // first check the stemmer dictionaries, and avoid using the
+    // cache if it's in there.
+    DictEntry? entry = DictGet(new ReadOnlySpan<char>(term, 0, len));
+    if (entry != null) {
+      if (entry.Root != null) {
+        result = entry.Root;
+        return true;
+      }
+      return false;
+    }
+
+    word.Reset();
+    // allocate enough space so that an expansion is never needed
+    word.Reserve(len + 10);
+    for (int i = 0; i < len; i++) {
+      char ch = term[i];
+      if (!IsAlpha(ch)) return false; // don't stem
+      // don't lowercase... it's a requirement that lowercase filter be
+      // used before this stemmer.
+      word.UnsafeWrite(ch);
+    }
+
+    matchedEntry = null;
+
+    ApplyEndings();
+
+    /*
+     * try for a direct mapping (allows for cases like `Italian'->`Italy' and
+     * `Italians'->`Italy')
+     */
+    entry = matchedEntry;
+    if (entry != null) {
+      result = entry.Root; // may be null, which means that "word" is the stem
+    }
+
+    // no entry matched means result is "word"
+    return true;
+  }
+
+  /// <summary>Insert one ordinal key or report the first duplicate with its source number.</summary>
+  private static void AddEntry(Dictionary<string, DictEntry> dictionary, string word, DictEntry entry, string source) {
+    if (!dictionary.TryAdd(word, entry)) {
+      throw new InvalidOperationException("Warning: Entry [" + word + "] already in dictionary " + source);
+    }
+  }
 
   /// <summary>Insert each word in source order using the shared dictionary entry.</summary>
   private static void AddWords(Dictionary<string, DictEntry> dictionary, string[] words, DictEntry entry, string source) {
@@ -613,35 +688,7 @@ public sealed class KStemmer
       word.Append("al"); /* restore the ending to the way it was */
       k = old_k;
 
-      if ((j > 0) && (word.CharAt(j - 1) == 'i') && (word.CharAt(j) == 'c')) {
-        word.SetLength(j - 1); /* try removing -ical */
-        k = j - 2;
-        if (Lookup()) return;
-
-        word.SetLength(j - 1);
-        word.UnsafeWrite('y'); /* try turning -ical to -y (e.g., bibliographical) */
-        k = j - 1;
-        if (Lookup()) return;
-
-        word.SetLength(j - 1);
-        word.Append("ic"); /* the default is to convert -ical to -ic */
-        k = j;
-        // nolookup() ... converting ical to ic means removing "al" which we
-        // already tried
-        // ERROR
-        Lookup();
-        return;
-      }
-
-      if (word.CharAt(j) == 'i') {
-        /* sometimes -ial endings should be removed */
-        word.SetLength(j); /* (sometimes it gets turned into -y, but we */
-        k = j - 1; /* aren't dealing with that case for now) */
-        if (Lookup()) return;
-        word.Append("ial");
-        k = old_k;
-        Lookup();
-      }
+      RefineAlEnding(old_k);
     }
   }
 
@@ -717,10 +764,7 @@ public sealed class KStemmer
       word.SetLength(j + 2);
       k = j + 1;
 
-      DictEntry? entry = WordInDict();
-      if (entry != null) {
-        if (!entry.exception) /* if it's in the dictionary and not an exception */ return;
-      }
+      if (IsDictionaryRoot()) return;
 
       /* adding on the `e' didn't work, so remove it */
       word.SetLength(k);
@@ -730,44 +774,11 @@ public sealed class KStemmer
 
       /* if I can remove a doubled consonant and get a word, then do so */
       if (DoubleC(k)) {
-        k--;
-        word.SetLength(k + 1);
-        if (Lookup()) return;
-        word.UnsafeWrite(word.CharAt(k)); /* restore the doubled consonant */
-
-        /* the default is to leave the consonant doubled */
-        /* (e.g.,`fingerspelling' -> `fingerspell'). Unfortunately */
-        /* `bookselling' -> `booksell' and `mislabelling' -> `mislabell'). */
-        /* Without making the algorithm significantly more complicated, this */
-        /* is the best I can do */
-        k++;
-        Lookup();
+        ResolveDoubledConsonant();
         return;
       }
 
-      /*
-       * the word wasn't in the dictionary after removing the stem, and then
-       * checking with and without a final `e'. The default is to add an `e'
-       * unless the word ends in two consonants, so `microcoding' ->
-       * `microcode'. The two consonants restriction wouldn't normally be
-       * necessary, but is needed because we don't try to deal with prefixes and
-       * compounds, and most of the time it is correct (e.g., footstamping ->
-       * footstamp, not footstampe; however, decoupled -> decoupl). We can
-       * prevent almost all of the incorrect stems if we try to do some prefix
-       * analysis first
-       */
-
-      if ((j > 0) && IsCons(j) && IsCons(j - 1)) {
-        k = j;
-        word.SetLength(k + 1);
-        // nolookup() because we already did according to the comment
-        return;
-      }
-
-      word.SetLength(j + 1);
-      word.UnsafeWrite('e');
-      k = j + 1;
-      // nolookup(); we already tried an 'e' ending
+      RestoreAspectEnding();
     }
   }
 
@@ -809,7 +820,7 @@ public sealed class KStemmer
 
   private static DictEntry? DictGet(ReadOnlySpan<char> key) {
     DictEntry? found;
-    return dict_lookup.TryGetValue(key, out found) ? found : null;
+    return wordLookup.TryGetValue(key, out found) ? found : null;
   }
 
   /* return TRUE if word ends with a double consonant */
@@ -894,38 +905,9 @@ public sealed class KStemmer
         word.UnsafeWrite(word.CharAt(j - 1)); /* restore the doubled consonant */
       }
 
-      if (word.CharAt(j) == 'i') {
-        /* do we have a -ier ending? */
-        word.SetCharAt(j, 'y');
-        word.SetLength(j + 1);
-        k = j;
-        if (Lookup()) /* yes, so check against the dictionary */ return;
-        word.SetCharAt(j, 'i'); /* restore the endings */
-        word.UnsafeWrite('e');
-      }
+      if (TryAgentVariant()) return;
 
-      if (word.CharAt(j) == 'e') {
-        /* handle -eer */
-        word.SetLength(j);
-        k = j - 1;
-        if (Lookup()) return;
-        word.UnsafeWrite('e');
-      }
-
-      word.SetLength(j + 2); /* remove the -r ending */
-      k = j + 1;
-      if (Lookup()) return;
-      word.SetLength(j + 1); /* try removing -er/-or */
-      k = j;
-      if (Lookup()) return;
-      word.UnsafeWrite('e'); /* try removing -or and adding -e */
-      k = j + 1;
-      if (Lookup()) return;
-      word.SetLength(j + 1);
-      word.UnsafeWrite(word_char);
-      word.UnsafeWrite('r'); /* restore the word to the way it was */
-      k = old_k;
-      // nolookup()
+      RestoreAgentEnding(old_k, word_char);
     }
   }
 
@@ -961,12 +943,6 @@ public sealed class KStemmer
       // nolookup()
     }
   }
-
-  /* Returns true if the word is found in the dictionary */
-  // almost all uses of Lookup() return immediately and are
-  // followed by another lookup in the dict. Store the match
-  // to avoid this double lookup.
-  private DictEntry? matchedEntry = null;
 
   private static Dictionary<string, DictEntry> InitializeDictHash() {
     Dictionary<string, DictEntry> dictionary = new Dictionary<string, DictEntry>(StringComparer.Ordinal);
@@ -1017,68 +993,7 @@ public sealed class KStemmer
       return;
     }
 
-    if (EndsIn(ition)) {
-      word.SetLength(j + 1);
-      word.UnsafeWrite('e');
-      k = j + 1;
-      if (Lookup()) {
-        // remove -ition and add `e', and check against the
-        return; /* (e.g., definition->define, opposition->oppose) */
-      }
-
-      /* restore original values */
-      word.SetLength(j + 1);
-      word.Append("ition");
-      k = old_k;
-      // nolookup()
-    } else if (EndsIn(ation)) {
-      word.SetLength(j + 3);
-      word.UnsafeWrite('e');
-      k = j + 3;
-      if (Lookup()) {
-        /* remove -ion and add `e', and check against the dictionary */
-        return; /* (elimination -> eliminate) */
-      }
-
-      word.SetLength(j + 1);
-      word.UnsafeWrite('e');
-      // remove -ation and add `e', and check against the dictionary
-      k = j + 1;
-      if (Lookup()) return;
-
-      word.SetLength(j + 1);
-      // just remove -ation (resignation->resign) and check dictionary
-      k = j;
-      if (Lookup()) return;
-
-      /* restore original values */
-      word.SetLength(j + 1);
-      word.Append("ation");
-      k = old_k;
-      // nolookup()
-
-    }
-
-    /*
-     * test -ication after -ation is attempted (e.g., `complication->complicate'
-     * rather than `complication->comply')
-     */
-
-    if (EndsIn(ication)) {
-      word.SetLength(j + 1);
-      word.UnsafeWrite('y');
-      k = j + 1;
-      if (Lookup()) {
-        // remove -ication and add `y', and check against the dictionary
-        return; /* (e.g., amplification -> amplify) */
-      }
-
-      /* restore original values */
-      word.SetLength(j + 1);
-      word.Append("ication");
-      k = old_k;
-      // nolookup()
-    }
+    if (TryIonExtension(old_k)) return;
 
     // The -ion suffix has already been checked.
     j = k - 3; // YCS
@@ -1109,6 +1024,11 @@ public sealed class KStemmer
     else return (!IsCons(index - 1));
   }
 
+  private bool IsDictionaryRoot() {
+    DictEntry? entry = WordInDict();
+    return entry != null && !entry.exception;
+  }
+
   /* handle -ism */
   private void IsmEndings() {
     if (EndsIn('i', 's', 'm')) {
@@ -1121,11 +1041,9 @@ public sealed class KStemmer
       Lookup();
     }
   }
-
   private bool IsVowel(int index) {
     return !IsCons(index);
   }
-
   /*
    * this routine deals with -ity endings. It accepts -ability, -ibility, and
    * -ality, even without checking the dictionary because they are so
@@ -1149,7 +1067,7 @@ public sealed class KStemmer
        * the -ability and -ibility endings are highly productive, so just accept
        * them
        */
-      if ((j > 0) && (word.CharAt(j - 1) == 'i') && (word.CharAt(j) == 'l')) {
+      if (StemEndsWith('i', 'l')) {
         word.SetLength(j - 1);
         word.Append("le"); /* convert to -ble */
         k = j;
@@ -1158,7 +1076,7 @@ public sealed class KStemmer
       }
 
       /* ditto for -ivity */
-      if ((j > 0) && (word.CharAt(j - 1) == 'i') && (word.CharAt(j) == 'v')) {
+      if (StemEndsWith('i', 'v')) {
         word.SetLength(j + 1);
         word.UnsafeWrite('e'); /* convert to -ive */
         k = j + 1;
@@ -1166,7 +1084,7 @@ public sealed class KStemmer
         return;
       }
       /* ditto for -ality */
-      if ((j > 0) && (word.CharAt(j - 1) == 'a') && (word.CharAt(j) == 'l')) {
+      if (StemEndsWith('a', 'l')) {
         word.SetLength(j + 1);
         k = j;
         Lookup();
@@ -1188,7 +1106,6 @@ public sealed class KStemmer
       // nolookup(), we already did it.
     }
   }
-
   /*
    * this routine deals with -ive endings. It normalizes some of the -ative
    * endings directly, and also maps some -ive endings to -ion.
@@ -1196,38 +1113,37 @@ public sealed class KStemmer
   private void IveEndings() {
     int old_k = k;
 
-    if (EndsIn('i', 'v', 'e')) {
-      word.SetLength(j + 1); /* try removing -ive entirely */
-      k = j;
+    if (!EndsIn('i', 'v', 'e')) return;
+    word.SetLength(j + 1); /* try removing -ive entirely */
+    k = j;
+    if (Lookup()) return;
+
+    word.UnsafeWrite('e'); /* try removing -ive and adding -e */
+    k = j + 1;
+    if (Lookup()) return;
+    word.SetLength(j + 1);
+    word.Append("ive");
+    if (StemEndsWith('a', 't')) {
+      word.SetCharAt(j - 1, 'e'); /* try removing -ative and adding -e */
+      word.SetLength(j); /* (e.g., determinative -> determine) */
+      k = j - 1;
+      if (Lookup()) return;
+      word.SetLength(j - 1); /* try just removing -ative */
       if (Lookup()) return;
 
-      word.UnsafeWrite('e'); /* try removing -ive and adding -e */
-      k = j + 1;
-      if (Lookup()) return;
-      word.SetLength(j + 1);
-      word.Append("ive");
-      if ((j > 0) && (word.CharAt(j - 1) == 'a') && (word.CharAt(j) == 't')) {
-        word.SetCharAt(j - 1, 'e'); /* try removing -ative and adding -e */
-        word.SetLength(j); /* (e.g., determinative -> determine) */
-        k = j - 1;
-        if (Lookup()) return;
-        word.SetLength(j - 1); /* try just removing -ative */
-        if (Lookup()) return;
-
-        word.Append("ative");
-        k = old_k;
-      }
-
-      /* try mapping -ive to -ion (e.g., injunctive/injunction) */
-      word.SetCharAt(j + 2, 'o');
-      word.SetCharAt(j + 3, 'n');
-      if (Lookup()) return;
-
-      word.SetCharAt(j + 2, 'v'); /* restore the original values */
-      word.SetCharAt(j + 3, 'e');
+      word.Append("ative");
       k = old_k;
-      // nolookup()
     }
+
+    /* try mapping -ive to -ion (e.g., injunctive/injunction) */
+    word.SetCharAt(j + 2, 'o');
+    word.SetCharAt(j + 3, 'n');
+    if (Lookup()) return;
+
+    word.SetCharAt(j + 2, 'v'); /* restore the original values */
+    word.SetCharAt(j + 3, 'e');
+    k = old_k;
+    // nolookup()
   }
 
   /* this routine deals with -ize endings. */
@@ -1286,7 +1202,7 @@ public sealed class KStemmer
 
       if (Lookup()) return;
 
-      if ((j > 0) && (word.CharAt(j - 1) == 'a') && (word.CharAt(j) == 'l')) /*
+      if (StemEndsWith('a', 'l')) /*
                                                                               * always
                                                                               * convert
                                                                               * -
@@ -1298,7 +1214,7 @@ public sealed class KStemmer
       word.Append("ly");
       k = old_k;
 
-      if ((j > 0) && (word.CharAt(j - 1) == 'a') && (word.CharAt(j) == 'b')) {
+      if (StemEndsWith('a', 'b')) {
         /*
          * always
          * convert
@@ -1374,11 +1290,6 @@ public sealed class KStemmer
     }
   }
 
-  private static readonly char[] ization = "ization".ToCharArray();
-  private static readonly char[] ition = "ition".ToCharArray();
-  private static readonly char[] ation = "ation".ToCharArray();
-  private static readonly char[] ication = "ication".ToCharArray();
-
   /* handle -ency and -ancy */
   private void NcyEndings() {
     if (EndsIn('n', 'c', 'y')) {
@@ -1419,14 +1330,7 @@ public sealed class KStemmer
     if (word.Length <= 4) return;
 
     if (EndsIn('i', 'e', 'd')) {
-      word.SetLength(j + 3);
-      k--;
-      if (Lookup()) /* we almost always want to convert -ied to -y, but */
-        return; /* this isn't true for short words (died->die) */
-      k++; /* I don't know any long words that this applies to, */
-      word.UnsafeWrite('d'); /* but just in case... */
-      SetSuffix("y");
-      Lookup();
+      ResolveIedEnding();
       return;
     }
 
@@ -1436,11 +1340,7 @@ public sealed class KStemmer
       word.SetLength(j + 2);
       k = j + 1;
 
-      DictEntry? entry = WordInDict();
-      if (entry != null) if (!entry.exception) /*
-                                                * if it's in the dictionary and
-                                                * not an exception
-                                                */ return;
+      if (IsDictionaryRoot()) return;
 
       /* try removing the "ed" */
       word.SetLength(j + 1);
@@ -1455,12 +1355,7 @@ public sealed class KStemmer
        */
 
       if (DoubleC(k)) {
-        word.SetLength(k);
-        k--;
-        if (Lookup()) return;
-        word.UnsafeWrite(word.CharAt(k));
-        k++;
-        Lookup();
+        ResolveDoubledConsonant();
         return;
       }
 
@@ -1504,32 +1399,7 @@ public sealed class KStemmer
         SetSuffix("y");
         Lookup();
       } else if (EndsIn('e', 's')) {
-        /* try just removing the "s" */
-        word.SetLength(j + 2);
-        k--;
-
-        /*
-         * note: don't check for exceptions here. So, `aides' -> `aide', but
-         * `aided' -> `aid'. The exception for double s is used to prevent
-         * crosses -> crosse. This is actually correct if crosses is a plural
-         * noun (a type of racket used in lacrosse), but the verb is much more
-         * common
-         */
-
-        bool tryE = j > 0 && !((word.CharAt(j) == 's') && (word.CharAt(j - 1) == 's'));
-        if (tryE && Lookup()) return;
-
-        /* try removing the "es" */
-
-        word.SetLength(j + 1);
-        k--;
-        if (Lookup()) return;
-
-        /* the default is to retain the "e" */
-        word.UnsafeWrite('e');
-        k++;
-
-        if (!tryE) Lookup(); // if we didn't try the "e" ending before
+        ResolveEsPlural();
       } else {
         if (word.Length > 3 && PenultChar() != 's' && !EndsIn('o', 'u', 's')) {
           /* unless the word ends in "ous" or a double "s", remove the final "s" */
@@ -1542,26 +1412,127 @@ public sealed class KStemmer
     }
   }
 
-  /// <summary>Initializes a new instance of the <see cref="KStemmer"/> class.</summary>
-  public KStemmer() {}
+  private void RefineAlEnding(int old_k) {
+    if (StemEndsWith('i', 'c')) {
+      word.SetLength(j - 1); /* try removing -ical */
+      k = j - 2;
+      if (Lookup()) return;
 
-  /// <summary>True when <paramref name="word"/> is an entry of the KStem dictionary (Lucene's dict_ht lookup).</summary>
-  public static bool InDictionary(string word) {
-    return !string.IsNullOrEmpty(word) && DictGet(word.AsSpan()) != null;
+      word.SetLength(j - 1);
+      word.UnsafeWrite('y'); /* try turning -ical to -y (e.g., bibliographical) */
+      k = j - 1;
+      if (Lookup()) return;
+
+      word.SetLength(j - 1);
+      word.Append("ic"); /* the default is to convert -ical to -ic */
+      k = j;
+      // nolookup() ... converting ical to ic means removing "al" which we
+      // already tried
+      Lookup();
+      return;
+    }
+
+    if (word.CharAt(j) == 'i') {
+      /* sometimes -ial endings should be removed */
+      word.SetLength(j); /* (sometimes it gets turned into -y, but we */
+      k = j - 1; /* aren't dealing with that case for now) */
+      if (Lookup()) return;
+      word.Append("ial");
+      k = old_k;
+      Lookup();
+    }
   }
 
-  /// <summary>The KStem stem of <paramref name="term"/> (the term itself when unchanged).</summary>
-  public string Stem(string term) {
-    bool changed = Stem(term.ToCharArray(), term.Length);
-    if (!changed) return term;
-    return AsString();
+  private void ResolveDoubledConsonant() {
+    word.SetLength(k);
+    k--;
+    if (Lookup()) return;
+    word.UnsafeWrite(word.CharAt(k));
+    k++;
+    Lookup();
   }
 
-  /** Returns the result of the stem (assuming the word was changed) as a string. */
-  internal string AsString() {
-    string? s = GetString();
-    if (s != null) return s;
-    return word.ToString();
+  private void ResolveEsPlural() {
+    /* try just removing the "s" */
+    word.SetLength(j + 2);
+    k--;
+
+    /*
+     * note: don't check for exceptions here. So, `aides' -> `aide', but
+     * `aided' -> `aid'. The exception for double s is used to prevent
+     * crosses -> crosse. This is actually correct if crosses is a plural
+     * noun (a type of racket used in lacrosse), but the verb is much more
+     * common
+     */
+
+    bool tryE = j > 0 && !((word.CharAt(j) == 's') && (word.CharAt(j - 1) == 's'));
+    if (tryE && Lookup()) return;
+
+    /* try removing the "es" */
+
+    word.SetLength(j + 1);
+    k--;
+    if (Lookup()) return;
+
+    /* the default is to retain the "e" */
+    word.UnsafeWrite('e');
+    k++;
+
+    if (!tryE) Lookup(); // if we didn't try the "e" ending before
+  }
+
+  private void ResolveIedEnding() {
+    word.SetLength(j + 3);
+    k--;
+    if (Lookup()) /* we almost always want to convert -ied to -y, but */
+      return; /* this isn't true for short words (died->die) */
+    k++; /* I don't know any long words that this applies to, */
+    word.UnsafeWrite('d'); /* but just in case... */
+    SetSuffix("y");
+    Lookup();
+  }
+
+  private void RestoreAgentEnding(int old_k, char word_char) {
+    word.SetLength(j + 2); /* remove the -r ending */
+    k = j + 1;
+    if (Lookup()) return;
+    word.SetLength(j + 1); /* try removing -er/-or */
+    k = j;
+    if (Lookup()) return;
+    word.UnsafeWrite('e'); /* try removing -or and adding -e */
+    k = j + 1;
+    if (Lookup()) return;
+    word.SetLength(j + 1);
+    word.UnsafeWrite(word_char);
+    word.UnsafeWrite('r'); /* restore the word to the way it was */
+    k = old_k;
+    // nolookup()
+  }
+
+  private void RestoreAspectEnding() {
+    /*
+     * the word wasn't in the dictionary after removing the stem, and then
+     * checking with and without a final `e'. The default is to add an `e'
+     * unless the word ends in two consonants, so `microcoding' ->
+     * `microcode'. The two consonants restriction wouldn't normally be
+     * necessary, but is needed because we don't try to deal with prefixes and
+     * compounds, and most of the time it is correct (e.g., footstamping ->
+     * footstamp, not footstampe; however, decoupled -> decoupl). We can
+     * prevent almost all of the incorrect stems if we try to do some prefix
+     * analysis first
+     */
+
+    if ((j > 0) && IsCons(j) && IsCons(j - 1)) {
+      k = j;
+      word.SetLength(k + 1);
+      // nolookup() because we already did according to the comment
+      return;
+    }
+
+    word.SetLength(j + 1);
+    word.UnsafeWrite('e');
+    k = j + 1;
+    // nolookup(); we already tried an 'e' ending
   }
 
   /* replace old suffix with s */
@@ -1573,15 +1544,92 @@ public sealed class KStemmer
     k = j + len;
   }
 
-  private string? result;
-
   private void SetSuffix(string s) {
     SetSuff(s, s.Length);
+  }
+
+  private bool StemEndsWith(char first, char second) {
+    return j > 0 && word.CharAt(j - 1) == first && word.CharAt(j) == second;
   }
 
   /* length of stem within word */
   private int StemLength() {
     return j + 1;
+  }
+
+  private bool TryAgentVariant() {
+    if (word.CharAt(j) == 'i') {
+      /* do we have a -ier ending? */
+      word.SetCharAt(j, 'y');
+      word.SetLength(j + 1);
+      k = j;
+      if (Lookup()) /* yes, so check against the dictionary */ return true;
+      word.SetCharAt(j, 'i'); /* restore the endings */
+      word.UnsafeWrite('e');
+    }
+
+    if (word.CharAt(j) == 'e') {
+      /* handle -eer */
+      word.SetLength(j);
+      k = j - 1;
+      if (Lookup()) return true;
+      word.UnsafeWrite('e');
+    }
+    return false;
+  }
+
+  private bool TryAtionEnding(int old_k) {
+    word.SetLength(j + 3);
+    word.UnsafeWrite('e');
+    k = j + 3;
+    if (Lookup()) {
+      /* remove -ion and add `e', and check against the dictionary */
+      return true; /* (elimination -> eliminate) */
+    }
+
+    word.SetLength(j + 1);
+    word.UnsafeWrite('e');
+    // remove -ation and add `e', and check against the dictionary
+    k = j + 1;
+    if (Lookup()) return true;
+
+    word.SetLength(j + 1);
+    // just remove -ation (resignation->resign) and check dictionary
+    k = j;
+    if (Lookup()) return true;
+
+    /* restore original values */
+    word.SetLength(j + 1);
+    word.Append("ation");
+    k = old_k;
+    return false;
+  }
+
+  private bool TryIonExtension(int old_k) {
+    if (EndsIn(ition)) {
+      if (TryIonVariant("ition", 'e', old_k)) return true;
+    } else if (EndsIn(ation) && TryAtionEnding(old_k)) {
+      return true;
+    }
+
+    /*
+     * test -ication after -ation is attempted (e.g., `complication->complicate'
+     * rather than `complication->comply')
+     */
+
+    return EndsIn(ication) && TryIonVariant("ication", 'y', old_k);
+  }
+
+  private bool TryIonVariant(string suffix, char replacement, int old_k) {
+    word.SetLength(j + 1);
+    word.UnsafeWrite(replacement);
+    k = j + 1;
+    if (Lookup()) return true;
+
+    word.SetLength(j + 1);
+    word.Append(suffix);
+    k = old_k;
+    return false;
   }
 
   private bool VowelInStem() {
@@ -1600,53 +1648,14 @@ public sealed class KStemmer
     return e;
   }
 
-  /** Stems the text in the token. Returns true if changed. */
-  internal bool Stem(char[] term, int len) {
+  private sealed class DictEntry {
+    public readonly bool exception;
+    public readonly string? Root;
 
-    result = null;
-
-    k = len - 1;
-    if ((k <= 1) || (k >= MaxWordLen - 1)) {
-      return false; // don't stem
+    public DictEntry(string? root, bool isException) {
+      this.Root = root;
+      this.exception = isException;
     }
-
-    // first check the stemmer dictionaries, and avoid using the
-    // cache if it's in there.
-    DictEntry? entry = DictGet(new ReadOnlySpan<char>(term, 0, len));
-    if (entry != null) {
-      if (entry.Root != null) {
-        result = entry.Root;
-        return true;
-      }
-      return false;
-    }
-
-    word.Reset();
-    // allocate enough space so that an expansion is never needed
-    word.Reserve(len + 10);
-    for (int i = 0; i < len; i++) {
-      char ch = term[i];
-      if (!IsAlpha(ch)) return false; // don't stem
-      // don't lowercase... it's a requirement that lowercase filter be
-      // used before this stemmer.
-      word.UnsafeWrite(ch);
-    }
-
-    matchedEntry = null;
-
-    ApplyEndings();
-
-    /*
-     * try for a direct mapping (allows for cases like `Italian'->`Italy' and
-     * `Italians'->`Italy')
-     */
-    entry = matchedEntry;
-    if (entry != null) {
-      result = entry.Root; // may be null, which means that "word" is the stem
-    }
-
-    // no entry matched means result is "word"
-    return true;
   }
 }
 }
