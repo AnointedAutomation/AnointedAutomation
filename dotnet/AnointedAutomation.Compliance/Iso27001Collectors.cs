@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -571,12 +572,9 @@ namespace AnointedAutomation.Compliance
             foreach (ScannedFile file in Scan.Files)
             {
                 string name = Path.GetFileName(file.Path);
-                foreach (string manifest in IsoPracticeMarkers.ManifestNames)
+                if (IsoPracticeMarkers.ManifestNames.Any(manifest => string.Equals(name, manifest, StringComparison.OrdinalIgnoreCase)))
                 {
-                    if (string.Equals(name, manifest, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return file;
-                    }
+                    return file;
                 }
 
                 if (file.Path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
@@ -601,12 +599,9 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                foreach (string token in IsoPracticeMarkers.DataTokens)
+                if (IsoPracticeMarkers.DataTokens.Any(token => file.Contains(token)))
                 {
-                    if (file.Contains(token))
-                    {
-                        return file;
-                    }
+                    return file;
                 }
             }
 
@@ -669,15 +664,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null.</returns>
         private ScannedFile? FirstInventory()
         {
-            foreach (ScannedFile file in Scan.Files)
-            {
-                if (DataInventoryParser.IsInventoryFile(file.Path))
-                {
-                    return file;
-                }
-            }
-
-            return null;
+            return Scan.Files.FirstOrDefault(file => DataInventoryParser.IsInventoryFile(file.Path));
         }
     }
 
@@ -757,15 +744,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when one token occurs.</returns>
         private static bool Contains(string line, string[] tokens)
         {
-            foreach (string token in tokens)
-            {
-                if (line.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return tokens.Any(token => line.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0);
         }
     }
 
@@ -973,15 +952,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null.</returns>
         private ScannedFile? FindConfiguration()
         {
-            foreach (ScannedFile file in Scan.Files)
-            {
-                if (IsConfigurationFile(file.Path))
-                {
-                    return file;
-                }
-            }
-
-            return null;
+            return Scan.Files.FirstOrDefault(file => IsConfigurationFile(file.Path));
         }
 
         /// <summary>
@@ -998,15 +969,7 @@ namespace AnointedAutomation.Compliance
             }
 
             string extension = Path.GetExtension(path);
-            foreach (string candidate in IsoPracticeMarkers.ConfigurationExtensions)
-            {
-                if (string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return IsoPracticeMarkers.ConfigurationExtensions.Any(candidate => string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -1325,15 +1288,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line uses one of them.</returns>
         private static bool MatchesDangerousPattern(string line)
         {
-            foreach (Regex pattern in IsoPracticeMarkers.DangerousPatterns)
-            {
-                if (pattern.IsMatch(line))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return IsoPracticeMarkers.DangerousPatterns.Any(pattern => pattern.IsMatch(line));
         }
     }
 
@@ -1463,15 +1418,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line uses one of them.</returns>
         private static bool MatchesDangerous(string line)
         {
-            foreach (Regex pattern in IsoPracticeMarkers.DangerousPatterns)
-            {
-                if (pattern.IsMatch(line))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return IsoPracticeMarkers.DangerousPatterns.Any(pattern => pattern.IsMatch(line));
         }
     }
 }

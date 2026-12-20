@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Epistemics;
+using System.Linq;
 
 namespace AnointedAutomation.Concepts.Reasoning
 {
@@ -172,12 +173,9 @@ namespace AnointedAutomation.Concepts.Reasoning
             foreach (CanonFact fact in grounds)
             {
                 used.Add(fact.Assertion);
-                foreach (ScriptureReference reference in fact.Scripture)
+                foreach (ScriptureReference reference in fact.Scripture.Where(reference => !scripture.Contains(reference)))
                 {
-                    if (!scripture.Contains(reference))
-                    {
-                        scripture.Add(reference);
-                    }
+                    scripture.Add(reference);
                 }
             }
 

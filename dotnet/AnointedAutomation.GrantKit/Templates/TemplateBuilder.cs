@@ -190,7 +190,7 @@ namespace AnointedAutomation.GrantKit.Templates
             return new TemplateField(id, label, type, required, sourcePath, bankTag, transform, limit);
         }
 
-        private Limit BuildLimit(TemplateNode node, string fieldId)
+        private static Limit BuildLimit(TemplateNode node, string fieldId)
         {
             RequireKind(node, TemplateNodeKind.Mapping, "The limit of field '" + fieldId + "'");
             RequireKnownKeys(node, LimitKeys, "limit key");

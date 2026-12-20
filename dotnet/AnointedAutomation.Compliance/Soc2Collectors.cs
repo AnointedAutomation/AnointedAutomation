@@ -2,6 +2,7 @@
 
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.Compliance
@@ -572,15 +573,7 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-            foreach (string type in QuietCatchTypes)
-            {
-                if (Regex.IsMatch(clause, "\\b" + type + "\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return QuietCatchTypes.Any(type => Regex.IsMatch(clause, "\\b" + type + "\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)));
         }
 
         /// <summary>

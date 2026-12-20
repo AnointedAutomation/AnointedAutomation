@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.Compliance
@@ -199,12 +200,9 @@ namespace AnointedAutomation.Compliance
         /// <returns>The files whose extension is a code extension.</returns>
         public IEnumerable<ScannedFile> CodeFiles()
         {
-            foreach (ScannedFile file in Files)
+            foreach (ScannedFile file in Files.Where(file => IsCode(file.Path)))
             {
-                if (IsCode(file.Path))
-                {
-                    yield return file;
-                }
+                yield return file;
             }
         }
 
@@ -259,15 +257,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null when no source file contains the token.</returns>
         public ScannedFile? FirstCodeFileContaining(string token)
         {
-            foreach (ScannedFile file in CodeFiles())
-            {
-                if (file.Contains(token))
-                {
-                    return file;
-                }
-            }
-
-            return null;
+            return CodeFiles().FirstOrDefault(file => file.Contains(token));
         }
 
         /// <summary>
@@ -277,15 +267,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null when no file contains the token.</returns>
         public ScannedFile? FirstFileContaining(string token)
         {
-            foreach (ScannedFile file in Files)
-            {
-                if (file.Contains(token))
-                {
-                    return file;
-                }
-            }
-
-            return null;
+            return Files.FirstOrDefault(file => file.Contains(token));
         }
 
         /// <summary>
@@ -335,12 +317,9 @@ namespace AnointedAutomation.Compliance
         /// <returns>The code files that are not test code.</returns>
         public IEnumerable<ScannedFile> ProductionCodeFiles()
         {
-            foreach (ScannedFile file in CodeFiles())
+            foreach (ScannedFile file in CodeFiles().Where(file => !TestSourcePath.IsTestSource(file.Path)))
             {
-                if (!TestSourcePath.IsTestSource(file.Path))
-                {
-                    yield return file;
-                }
+                yield return file;
             }
         }
 
@@ -429,15 +408,7 @@ namespace AnointedAutomation.Compliance
             }
 
             string extension = Path.GetExtension(path);
-            foreach (string candidate in CodeExtensions)
-            {
-                if (string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return CodeExtensions.Any(candidate => string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
@@ -448,15 +419,7 @@ namespace AnointedAutomation.Compliance
         private static bool IsInventoryFile(string path)
         {
             string name = Path.GetFileName(path);
-            foreach (string candidate in InventoryFileNames)
-            {
-                if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return InventoryFileNames.Any(candidate => string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>

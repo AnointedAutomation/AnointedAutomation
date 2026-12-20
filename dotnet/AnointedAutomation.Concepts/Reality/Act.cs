@@ -3,6 +3,8 @@
 // Edited by Takeria Thompson
 // Stewarded by Alexander Fields
 
+using System.Linq;
+
 namespace AnointedAutomation.Concepts
 {
     /// <summary>
@@ -94,15 +96,7 @@ namespace AnointedAutomation.Concepts
                 throw new System.ArgumentNullException(nameof(circumstance));
             }
 
-            foreach (Circumstance held in context)
-            {
-                if (held.Equals(circumstance))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return context.Any(held => held.Equals(circumstance));
         }
     }
 }

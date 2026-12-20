@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -81,12 +82,9 @@ namespace AnointedAutomation.Compliance
         /// <returns>The files whose extension is a code extension.</returns>
         public IEnumerable<ScannedFile> CodeFiles()
         {
-            foreach (ScannedFile file in Files)
+            foreach (ScannedFile file in Files.Where(file => IsCode(file.Path)))
             {
-                if (IsCode(file.Path))
-                {
-                    yield return file;
-                }
+                yield return file;
             }
         }
 
@@ -96,12 +94,9 @@ namespace AnointedAutomation.Compliance
         /// <returns>The files whose extension is a code or configuration extension.</returns>
         public IEnumerable<ScannedFile> CodeOrConfigFiles()
         {
-            foreach (ScannedFile file in Files)
+            foreach (ScannedFile file in Files.Where(file => IsCode(file.Path) || IsConfig(file.Path)))
             {
-                if (IsCode(file.Path) || IsConfig(file.Path))
-                {
-                    yield return file;
-                }
+                yield return file;
             }
         }
 
@@ -157,15 +152,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null when no file contains the token.</returns>
         public ScannedFile? FirstCodeOrConfigContaining(string token)
         {
-            foreach (ScannedFile file in CodeOrConfigFiles())
-            {
-                if (file.Contains(token))
-                {
-                    return file;
-                }
-            }
-
-            return null;
+            return CodeOrConfigFiles().FirstOrDefault(file => file.Contains(token));
         }
 
         /// <summary>
@@ -175,15 +162,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null when no file contains the token.</returns>
         public ScannedFile? FirstFileContaining(string token)
         {
-            foreach (ScannedFile file in Files)
-            {
-                if (file.Contains(token))
-                {
-                    return file;
-                }
-            }
-
-            return null;
+            return Files.FirstOrDefault(file => file.Contains(token));
         }
 
         /// <summary>
@@ -232,15 +211,7 @@ namespace AnointedAutomation.Compliance
         private static bool HasExtension(string path, string[] extensions)
         {
             string extension = Path.GetExtension(path);
-            foreach (string candidate in extensions)
-            {
-                if (string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return extensions.Any(candidate => string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>

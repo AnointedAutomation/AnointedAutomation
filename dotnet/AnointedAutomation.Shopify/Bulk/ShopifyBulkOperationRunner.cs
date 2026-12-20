@@ -372,7 +372,7 @@ namespace AnointedAutomation.Shopify.Bulk
             return doubled > _options.MaxPollInterval ? _options.MaxPollInterval : doubled;
         }
 
-        private JsonElement ParseLine(string operationId, int lineNumber, string line)
+        private static JsonElement ParseLine(string operationId, int lineNumber, string line)
         {
             try
             {

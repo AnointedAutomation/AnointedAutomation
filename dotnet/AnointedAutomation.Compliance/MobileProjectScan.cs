@@ -239,12 +239,9 @@ namespace AnointedAutomation.Compliance
                 return values;
             }
 
-            foreach (XElement child in element.Elements())
+            foreach (XElement child in element.Elements().Where(child => string.Equals(child.Name.LocalName, "dict", StringComparison.Ordinal)))
             {
-                if (string.Equals(child.Name.LocalName, "dict", StringComparison.Ordinal))
-                {
-                    values.Add(new PlistDocument(Path, ReadEntries(child)));
-                }
+                values.Add(new PlistDocument(Path, ReadEntries(child)));
             }
 
             return values;
@@ -278,12 +275,9 @@ namespace AnointedAutomation.Compliance
                 return values;
             }
 
-            foreach (XElement child in element.Elements())
+            foreach (XElement child in element.Elements().Where(child => string.Equals(child.Name.LocalName, "string", StringComparison.Ordinal)))
             {
-                if (string.Equals(child.Name.LocalName, "string", StringComparison.Ordinal))
-                {
-                    values.Add(child.Value);
-                }
+                values.Add(child.Value);
             }
 
             return values;
@@ -672,15 +666,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when one token occurs in code.</returns>
         public bool CodeContainsAny(params string[] tokens)
         {
-            foreach (string token in tokens)
-            {
-                if (CodeContains(token))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return tokens.Any(token => CodeContains(token));
         }
 
         /// <summary>
@@ -692,13 +678,9 @@ namespace AnointedAutomation.Compliance
             foreach (ScannedFile file in Files)
             {
                 string extension = Path.GetExtension(file.Path);
-                foreach (string candidate in CodeExtensions)
+                if (CodeExtensions.Any(candidate => string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase)))
                 {
-                    if (string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase))
-                    {
-                        yield return file;
-                        break;
-                    }
+                    yield return file;
                 }
             }
         }
@@ -732,13 +714,9 @@ namespace AnointedAutomation.Compliance
             foreach (ScannedFile file in Files)
             {
                 string name = Path.GetFileName(file.Path);
-                foreach (string candidate in DependencyNames)
+                if (DependencyNames.Any(candidate => string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase)))
                 {
-                    if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
-                    {
-                        yield return file;
-                        break;
-                    }
+                    yield return file;
                 }
             }
         }
@@ -784,15 +762,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null when no code file contains the token.</returns>
         public ScannedFile? FirstCodeFileContaining(string token)
         {
-            foreach (ScannedFile file in CodeFiles())
-            {
-                if (file.Contains(token))
-                {
-                    return file;
-                }
-            }
-
-            return null;
+            return CodeFiles().FirstOrDefault(file => file.Contains(token));
         }
 
         /// <summary>
@@ -821,15 +791,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null when no file contains the token.</returns>
         public ScannedFile? FirstFileContaining(string token)
         {
-            foreach (ScannedFile file in Files)
-            {
-                if (file.Contains(token))
-                {
-                    return file;
-                }
-            }
-
-            return null;
+            return Files.FirstOrDefault(file => file.Contains(token));
         }
 
         /// <summary>

@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -385,12 +386,9 @@ namespace AnointedAutomation.Compliance
                     Tracking = true;
                 }
 
-                foreach (string domain in manifest.GetStringArray("NSPrivacyTrackingDomains"))
+                foreach (string domain in manifest.GetStringArray("NSPrivacyTrackingDomains").Where(domain => !string.IsNullOrWhiteSpace(domain) && !TrackingDomains.Contains(domain)))
                 {
-                    if (!string.IsNullOrWhiteSpace(domain) && !TrackingDomains.Contains(domain))
-                    {
-                        TrackingDomains.Add(domain);
-                    }
+                    TrackingDomains.Add(domain);
                 }
             }
         }

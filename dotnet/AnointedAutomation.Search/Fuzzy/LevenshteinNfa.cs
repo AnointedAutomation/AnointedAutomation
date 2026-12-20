@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace AnointedAutomation.Search.Fuzzy
@@ -54,12 +55,9 @@ namespace AnointedAutomation.Search.Fuzzy
 
         public void AddState(NfaState newState)
         {
-            foreach (NfaState s in States)
+            if (States.Any(s => s.Imply(newState)))
             {
-                if (s.Imply(newState))
-                {
-                    return;
-                }
+                return;
             }
             int i = 0;
             while (i < States.Count)

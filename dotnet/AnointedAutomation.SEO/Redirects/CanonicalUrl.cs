@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.SEO.Redirects
 {
@@ -220,14 +221,7 @@ namespace AnointedAutomation.SEO.Redirects
             {
                 return false;
             }
-            foreach (string kept in rules.keepQueryParameters)
-            {
-                if (string.Equals(kept, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
+            return rules.keepQueryParameters.Any(kept => string.Equals(kept, name, StringComparison.OrdinalIgnoreCase));
         }
 
         private static string? NormalizeQuery(string? query, CanonicalOptions rules)

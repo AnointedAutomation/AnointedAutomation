@@ -503,7 +503,7 @@ namespace AnointedAutomation.A11yAudit.Html
         /// <summary>Creates a text token.</summary>
         /// <param name="text">The decoded text.</param>
         /// <returns>The token.</returns>
-        private HtmlToken TextToken(string text)
+        private static HtmlToken TextToken(string text)
         {
             HtmlToken token = new HtmlToken();
             token.Kind = HtmlTokenKind.Text;

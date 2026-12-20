@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -138,15 +139,12 @@ namespace AnointedAutomation.Compliance
                 }
             }
 
-            foreach (KeyValuePair<string, List<string>> declaration in declared)
+            foreach (KeyValuePair<string, List<string>> declaration in declared.Where(declaration => AllowedReasons.ContainsKey(declaration.Key) && !Used(used, declaration.Key)))
             {
-                if (AllowedReasons.ContainsKey(declaration.Key) && !Used(used, declaration.Key))
-                {
-                    result.Findings.Add(At(
-                        FindingSeverity.Low,
-                        "The privacy manifest declares " + declaration.Key + " but the code uses no API in that category.",
-                        null));
-                }
+                result.Findings.Add(At(
+                    FindingSeverity.Low,
+                    "The privacy manifest declares " + declaration.Key + " but the code uses no API in that category.",
+                    null));
             }
 
             if (result.Findings.Count == 0)
@@ -204,15 +202,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when a serious finding is present.</returns>
         private static bool HasSeriousFinding(ControlResult result)
         {
-            foreach (Finding finding in result.Findings)
-            {
-                if (finding.severity == FindingSeverity.High || finding.severity == FindingSeverity.Critical)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return result.Findings.Any(finding => finding.severity == FindingSeverity.High || finding.severity == FindingSeverity.Critical);
         }
 
         /// <summary>
@@ -223,15 +213,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the category is used.</returns>
         private static bool Used(List<KeyValuePair<string, string>> used, string category)
         {
-            foreach (KeyValuePair<string, string> entry in used)
-            {
-                if (string.Equals(entry.Key, category, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return used.Any(entry => string.Equals(entry.Key, category, StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -243,13 +225,10 @@ namespace AnointedAutomation.Compliance
             List<KeyValuePair<string, string>> used = new List<KeyValuePair<string, string>>();
             foreach (KeyValuePair<string, string[]> api in RequiredReasonApis)
             {
-                foreach (string token in api.Value)
+                string? token = api.Value.FirstOrDefault(token => Scan.CodeContains(token));
+                if (!ReferenceEquals(token, null))
                 {
-                    if (Scan.CodeContains(token))
-                    {
-                        used.Add(new KeyValuePair<string, string>(api.Key, token));
-                        break;
-                    }
+                    used.Add(new KeyValuePair<string, string>(api.Key, token));
                 }
             }
 
@@ -724,12 +703,9 @@ namespace AnointedAutomation.Compliance
                 }
 
                 bool hasKey = false;
-                foreach (string key in rule.Keys)
+                foreach (string key in rule.Keys.Where(key => Scan.HasPlistString(key)))
                 {
-                    if (Scan.HasPlistString(key))
-                    {
-                        hasKey = true;
-                    }
+                    hasKey = true;
                 }
 
                 if (!hasKey)
@@ -929,12 +905,9 @@ namespace AnointedAutomation.Compliance
                 PlistDocument? exceptions = ats.GetDictionary("NSExceptionDomains");
                 if (exceptions != null)
                 {
-                    foreach (string domain in exceptions.Keys)
+                    foreach (string domain in exceptions.Keys.Where(domain => !domains.Contains(domain)))
                     {
-                        if (!domains.Contains(domain))
-                        {
-                            domains.Add(domain);
-                        }
+                        domains.Add(domain);
                     }
                 }
             }

@@ -203,12 +203,10 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
                 }
             }
 
-            foreach (string field in fields)
+            string? field = fields.FirstOrDefault(field => !seen.Contains(field));
+            if (!ReferenceEquals(field, null))
             {
-                if (!seen.Contains(field))
-                {
-                    throw new InterpretationRejected(where + " is missing field '" + field + "'.", reply, null);
-                }
+                throw new InterpretationRejected(where + " is missing field '" + field + "'.", reply, null);
             }
         }
 

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using AnointedAutomation.Enums;
+using System.Linq;
 
 namespace AnointedAutomation.Concepts.Reasoning
 {
@@ -66,12 +67,9 @@ namespace AnointedAutomation.Concepts.Reasoning
                     order.Add(fact.Assertion);
                 }
 
-                foreach (ScriptureReference reference in fact.Scripture)
+                foreach (ScriptureReference reference in fact.Scripture.Where(reference => !references.Contains(reference)))
                 {
-                    if (!references.Contains(reference))
-                    {
-                        references.Add(reference);
-                    }
+                    references.Add(reference);
                 }
             }
 
