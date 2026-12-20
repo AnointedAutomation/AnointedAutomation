@@ -128,7 +128,7 @@ namespace AnointedAutomation.Search.Fuzzy
             }
 
             GetOrAllocate(new MultiState());
-            GetOrAllocate(nfa.InitialStates());
+            GetOrAllocate(LevenshteinNfa.InitialStates());
             int diameter = nfa.MultistateDiameter;
             int numChi = 1 << diameter;
             List<int> shapeIds = new List<int>();
@@ -222,9 +222,9 @@ namespace AnointedAutomation.Search.Fuzzy
                 Offset = offset;
             }
 
-            public int ShapeId { get; }
-            public int Offset { get; }
             public bool IsDeadEnd => ShapeId == 0;
+            public int Offset { get; }
+            public int ShapeId { get; }
         }
     }
 }
