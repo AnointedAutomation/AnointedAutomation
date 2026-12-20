@@ -28,12 +28,7 @@ namespace AnointedAutomation.Deliverability.Dkim
                 throw new ArgumentNullException(nameof(der));
             }
 
-            int offset = 0;
-            if (!TryReadTlv(der, ref offset, der.Length, out byte outerTag, out int outerStart, out int outerEnd))
-            {
-                return null;
-            }
-            if (outerTag != 0x30 || offset != der.Length)
+            if (!TryReadOuterSequence(der, out int outerStart, out int outerEnd))
             {
                 return null;
             }
@@ -52,70 +47,11 @@ namespace AnointedAutomation.Deliverability.Dkim
             {
                 return null;
             }
-
-            int algorithm = firstStart;
-            if (!TryReadTlv(der, ref algorithm, firstEnd, out byte oidTag, out int oidStart, out int oidEnd))
+            if (!ValidateAlgorithm(der, firstStart, firstEnd))
             {
                 return null;
             }
-            if (oidTag != 0x06 || !MatchesOid(der, oidStart, oidEnd))
-            {
-                return null;
-            }
-            if (algorithm < firstEnd)
-            {
-                if (!TryReadTlv(der, ref algorithm, firstEnd, out byte nullTag, out int nullStart, out int nullEnd))
-                {
-                    return null;
-                }
-                if (nullTag != 0x05 || nullEnd != nullStart || algorithm != firstEnd)
-                {
-                    return null;
-                }
-            }
-            if (firstEnd >= outerEnd)
-            {
-                return null;
-            }
-
-            int bitString = firstEnd;
-            if (!TryReadTlv(der, ref bitString, outerEnd, out byte bitTag, out int bitStart, out int bitEnd))
-            {
-                return null;
-            }
-            if (bitTag != 0x03 || bitEnd - bitStart < 2 || bitString != outerEnd)
-            {
-                return null;
-            }
-            if (der[bitStart] != 0)
-            {
-                return null;
-            }
-
-            int key = bitStart + 1;
-            if (!TryReadTlv(der, ref key, bitEnd, out byte keyTag, out int keyStart, out int keyEnd))
-            {
-                return null;
-            }
-            if (keyTag != 0x30 || key != bitEnd)
-            {
-                return null;
-            }
-
-            int rsa = keyStart;
-            if (!TryReadTlv(der, ref rsa, keyEnd, out byte modulusTag, out int modulusStart, out int modulusEnd))
-            {
-                return null;
-            }
-            if (modulusTag != 0x02)
-            {
-                return null;
-            }
-            if (!TryReadTlv(der, ref rsa, keyEnd, out byte exponentTag, out int exponentStart, out int exponentEnd))
-            {
-                return null;
-            }
-            if (exponentTag != 0x02 || exponentEnd <= exponentStart || rsa != keyEnd)
+            if (!TryReadPublicKey(der, firstEnd, outerEnd, out int modulusStart, out int modulusEnd))
             {
                 return null;
             }
@@ -168,6 +104,125 @@ namespace AnointedAutomation.Deliverability.Dkim
                 first = (byte)(first << 1);
             }
             return bits;
+        }
+
+        /// <summary>Reads a DER BIT STRING that must cover the rest of its parent and contain a whole key.</summary>
+        /// <param name="data">The DER bytes.</param>
+        /// <param name="offset">The first byte to read.</param>
+        /// <param name="end">The byte after the last readable byte.</param>
+        /// <param name="start">The first value byte.</param>
+        /// <param name="stop">The byte after the last value byte.</param>
+        /// <returns>True when a complete BIT STRING with zero unused bits was read.</returns>
+        private static bool TryReadBitString(byte[] data, int offset, int end, out int start, out int stop)
+        {
+            int position = offset;
+            if (!TryReadTlv(data, ref position, end, out byte tag, out start, out stop))
+            {
+                return false;
+            }
+            return tag == 0x03 && stop - start >= 2 && position == end && data[start] == 0;
+        }
+
+        /// <summary>Reads the optional DER NULL that follows rsaEncryption in a SubjectPublicKeyInfo algorithm.</summary>
+        /// <param name="data">The DER bytes.</param>
+        /// <param name="offset">The read position, moved past the value on success.</param>
+        /// <param name="end">The byte after the last readable byte.</param>
+        /// <returns>True when a complete empty NULL value was read to the end of the parent.</returns>
+        private static bool TryReadNull(byte[] data, ref int offset, int end)
+        {
+            if (!TryReadTlv(data, ref offset, end, out byte tag, out int start, out int stop))
+            {
+                return false;
+            }
+            return tag == 0x05 && stop == start && offset == end;
+        }
+
+        /// <summary>Reads and checks the rsaEncryption OBJECT IDENTIFIER of a SubjectPublicKeyInfo.</summary>
+        /// <param name="data">The DER bytes.</param>
+        /// <param name="offset">The read position, moved past the value on success.</param>
+        /// <param name="end">The byte after the last readable byte.</param>
+        /// <returns>True when the OID is rsaEncryption.</returns>
+        private static bool TryReadOid(byte[] data, ref int offset, int end)
+        {
+            if (!TryReadTlv(data, ref offset, end, out byte tag, out int start, out int stop))
+            {
+                return false;
+            }
+            return tag == 0x06 && MatchesOid(data, start, stop);
+        }
+
+        /// <summary>Reads and checks the outer DER SEQUENCE of a public key.</summary>
+        /// <param name="data">The DER bytes.</param>
+        /// <param name="start">The first value byte.</param>
+        /// <param name="end">The byte after the last value byte.</param>
+        /// <returns>True when one SEQUENCE covers all of the bytes.</returns>
+        private static bool TryReadOuterSequence(byte[] data, out int start, out int end)
+        {
+            int offset = 0;
+            if (!TryReadTlv(data, ref offset, data.Length, out byte tag, out start, out end))
+            {
+                return false;
+            }
+            return tag == 0x30 && offset == data.Length;
+        }
+
+        /// <summary>Reads the BIT STRING public key and returns the byte window of its RSAPublicKey sequence.</summary>
+        /// <param name="data">The DER bytes.</param>
+        /// <param name="offset">The first byte to read.</param>
+        /// <param name="end">The byte after the last readable byte.</param>
+        /// <param name="modulusStart">The first modulus value byte.</param>
+        /// <param name="modulusEnd">The byte after the last modulus value byte.</param>
+        /// <returns>True when the BIT STRING holds an RSAPublicKey sequence with a readable modulus.</returns>
+        private static bool TryReadPublicKey(byte[] data, int offset, int end, out int modulusStart, out int modulusEnd)
+        {
+            modulusStart = 0;
+            modulusEnd = 0;
+            if (offset >= end)
+            {
+                return false;
+            }
+            if (!TryReadBitString(data, offset, end, out int bitStart, out int bitEnd))
+            {
+                return false;
+            }
+
+            int key = bitStart + 1;
+            if (!TryReadTlv(data, ref key, bitEnd, out byte keyTag, out int keyStart, out int keyEnd))
+            {
+                return false;
+            }
+            if (keyTag != 0x30 || key != bitEnd)
+            {
+                return false;
+            }
+            return TryReadRsaModulus(data, keyStart, keyEnd, out modulusStart, out modulusEnd);
+        }
+
+        /// <summary>Reads the modulus and exponent INTEGER values of an RSAPublicKey sequence.</summary>
+        /// <param name="data">The DER bytes.</param>
+        /// <param name="offset">The first byte to read.</param>
+        /// <param name="end">The byte after the last readable byte.</param>
+        /// <param name="modulusStart">The first modulus value byte.</param>
+        /// <param name="modulusEnd">The byte after the last modulus value byte.</param>
+        /// <returns>True when the modulus and non-empty exponent are the complete sequence.</returns>
+        private static bool TryReadRsaModulus(byte[] data, int offset, int end, out int modulusStart, out int modulusEnd)
+        {
+            modulusStart = 0;
+            modulusEnd = 0;
+            int rsa = offset;
+            if (!TryReadTlv(data, ref rsa, end, out byte modulusTag, out modulusStart, out modulusEnd))
+            {
+                return false;
+            }
+            if (modulusTag != 0x02)
+            {
+                return false;
+            }
+            if (!TryReadTlv(data, ref rsa, end, out byte exponentTag, out int exponentStart, out int exponentEnd))
+            {
+                return false;
+            }
+            return exponentTag == 0x02 && exponentEnd > exponentStart && rsa == end;
         }
 
         /// <summary>Reads one DER tag, length and value window.</summary>
@@ -229,6 +284,25 @@ namespace AnointedAutomation.Deliverability.Dkim
             stop = offset + length;
             offset = stop;
             return true;
+        }
+
+        /// <summary>Reads the rsaEncryption OID and its optional NULL tag from an AlgorithmIdentifier.</summary>
+        /// <param name="data">The DER bytes.</param>
+        /// <param name="start">The first value byte of the AlgorithmIdentifier.</param>
+        /// <param name="end">The byte after the last value byte.</param>
+        /// <returns>True when the algorithm is rsaEncryption with no other parameters.</returns>
+        private static bool ValidateAlgorithm(byte[] data, int start, int end)
+        {
+            int algorithm = start;
+            if (!TryReadOid(data, ref algorithm, end))
+            {
+                return false;
+            }
+            if (algorithm == end)
+            {
+                return true;
+            }
+            return TryReadNull(data, ref algorithm, end);
         }
     }
 }
