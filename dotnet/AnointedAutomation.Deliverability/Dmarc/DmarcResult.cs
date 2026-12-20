@@ -53,9 +53,9 @@ namespace AnointedAutomation.Deliverability.Dmarc
     /// </summary>
     public sealed class DmarcResult
     {
+        private readonly IReadOnlyList<DeliverabilityFinding> _findings;
         private readonly IReadOnlyList<string> _rua;
         private readonly IReadOnlyList<string> _ruf;
-        private readonly IReadOnlyList<DeliverabilityFinding> _findings;
 
         /// <summary>Creates a result. The check is the only caller, so the constructor stays internal.</summary>
         /// <param name="domain">The domain that was checked.</param>
@@ -124,37 +124,47 @@ namespace AnointedAutomation.Deliverability.Dmarc
             _findings = new List<DeliverabilityFinding>(findings).AsReadOnly();
         }
 
+        /// <summary>The published <c>adkim</c> value, <c>r</c> or <c>s</c>, or null when absent or invalid.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public char? Adkim { get; }
+
+        /// <summary>The published <c>aspf</c> value, <c>r</c> or <c>s</c>, or null when absent or invalid.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public char? Aspf { get; }
+
         /// <summary>The domain that was checked.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Domain { get; }
-
-        /// <summary>The DMARC record that decided the policy, or null when no record was used.</summary>
-        public string? Record { get; }
-
-        /// <summary>Where the record was read: the domain itself or its organizational domain.</summary>
-        public DmarcRecordSource Source { get; }
 
         /// <summary>
         /// The policy that applies to the checked domain: <c>p</c> from its own record, or <c>sp</c> (else <c>p</c>)
         /// from the organizational record a subdomain falls back to.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public DmarcPolicy EffectivePolicy { get; }
 
+        /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
+
         /// <summary>The published <c>pct</c> value, or null when the record has none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public int? Pct { get; }
 
-        /// <summary>The published <c>adkim</c> value, <c>r</c> or <c>s</c>, or null when absent or invalid.</summary>
-        public char? Adkim { get; }
-
-        /// <summary>The published <c>aspf</c> value, <c>r</c> or <c>s</c>, or null when absent or invalid.</summary>
-        public char? Aspf { get; }
+        /// <summary>The DMARC record that decided the policy, or null when no record was used.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string? Record { get; }
 
         /// <summary>The aggregate report URIs, in record order, without a <c>!size</c> suffix.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public IReadOnlyList<string> Rua { get { return _rua; } }
 
         /// <summary>The forensic report URIs, in record order, without a <c>!size</c> suffix.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public IReadOnlyList<string> Ruf { get { return _ruf; } }
 
-        /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
-        public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
+        /// <summary>Where the record was read: the domain itself or its organizational domain.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public DmarcRecordSource Source { get; }
     }
 }

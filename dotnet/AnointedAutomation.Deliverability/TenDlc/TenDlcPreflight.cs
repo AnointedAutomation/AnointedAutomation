@@ -1161,23 +1161,29 @@ namespace AnointedAutomation.Deliverability.TenDlc
                 OptOutPattern = optOutPattern;
             }
 
+            /// <summary>The phrases that mark a marketing message.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+            public IReadOnlyList<string> MarketingKeywords { get; }
+
+            /// <summary>The most accepted sample messages before a warning.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+            public int MaxSamples { get; }
+
             /// <summary>The shortest accepted description, in characters.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public int MinDescriptionLength { get; }
 
             /// <summary>The fewest accepted sample messages.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public int MinSamples { get; }
 
-            /// <summary>The most accepted sample messages before a warning.</summary>
-            public int MaxSamples { get; }
+            /// <summary>The regular expression that opt-out wording matches.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+            public string OptOutPattern { get; }
 
             /// <summary>The public URL shortener hosts.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
             public IReadOnlyList<string> ShortenerHosts { get; }
-
-            /// <summary>The phrases that mark a marketing message.</summary>
-            public IReadOnlyList<string> MarketingKeywords { get; }
-
-            /// <summary>The regular expression that opt-out wording matches.</summary>
-            public string OptOutPattern { get; }
         }
 
         /// <summary>One enabled or disabled rule from the table.</summary>
@@ -1199,19 +1205,24 @@ namespace AnointedAutomation.Deliverability.TenDlc
             }
 
             /// <summary>The stable dotted finding code.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string Code { get; }
 
-            /// <summary>The severity the finding carries.</summary>
-            public DeliverabilitySeverity Severity { get; }
-
             /// <summary>True when the check runs.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
             public bool Enabled { get; }
 
-            /// <summary>The document that explains the rule.</summary>
-            public string Source { get; }
-
             /// <summary>The date a maintainer last checked the rule at its source.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
             public string LastVerified { get; }
+
+            /// <summary>The severity the finding carries.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+            public DeliverabilitySeverity Severity { get; }
+
+            /// <summary>The document that explains the rule.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+            public string Source { get; }
         }
 
         /// <summary>The table as JSON holds it: the parameters and the rules.</summary>
@@ -1227,42 +1238,53 @@ namespace AnointedAutomation.Deliverability.TenDlc
         /// <summary>The parameters as JSON holds them.</summary>
         private sealed class ParametersFile
         {
+            /// <summary>The phrases that mark a marketing message.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+            public List<string?>? MarketingKeywords { get; set; }
+
+            /// <summary>The most accepted sample messages before a warning.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+            public int? MaxSamples { get; set; }
+
             /// <summary>The shortest accepted description.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public int? MinDescriptionLength { get; set; }
 
             /// <summary>The fewest accepted sample messages.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public int? MinSamples { get; set; }
 
-            /// <summary>The most accepted sample messages before a warning.</summary>
-            public int? MaxSamples { get; set; }
+            /// <summary>The regular expression that opt-out wording matches.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+            public string? OptOutPattern { get; set; }
 
             /// <summary>The public URL shortener hosts.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
             public List<string?>? ShortenerHosts { get; set; }
-
-            /// <summary>The phrases that mark a marketing message.</summary>
-            public List<string?>? MarketingKeywords { get; set; }
-
-            /// <summary>The regular expression that opt-out wording matches.</summary>
-            public string? OptOutPattern { get; set; }
         }
 
         /// <summary>One rule as JSON holds it.</summary>
         private sealed class RuleFile
         {
             /// <summary>The stable dotted finding code.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string? Code { get; set; }
 
-            /// <summary><c>error</c>, <c>warning</c> or <c>info</c>.</summary>
-            public string? Severity { get; set; }
-
             /// <summary>True when the check runs.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
             public bool? Enabled { get; set; }
 
-            /// <summary>The document that explains the rule.</summary>
-            public string? Source { get; set; }
-
             /// <summary>The date a maintainer last checked the rule, as <c>yyyy-MM-dd</c>.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
             public string? LastVerified { get; set; }
+
+            /// <summary><c>error</c>, <c>warning</c> or <c>info</c>.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+            public string? Severity { get; set; }
+
+            /// <summary>The document that explains the rule.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+            public string? Source { get; set; }
         }
     }
 }

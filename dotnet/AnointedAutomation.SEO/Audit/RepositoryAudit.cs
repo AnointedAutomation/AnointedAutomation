@@ -31,17 +31,21 @@ namespace AnointedAutomation.SEO.Audit
             Framework = framework;
         }
 
-        /// <summary>The URL path.</summary>
-        public string Path { get; }
-
-        /// <summary>The kind: <c>page</c> or <c>api</c>.</summary>
-        public string Kind { get; }
-
         /// <summary>The repository-relative file that defines the endpoint.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string File { get; }
 
         /// <summary>The convention that matched.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string Framework { get; }
+
+        /// <summary>The kind: <c>page</c> or <c>api</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string Kind { get; }
+
+        /// <summary>The URL path.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Path { get; }
     }
 
     /// <summary>One agent-facing file the audit looked for in the repository.</summary>
@@ -56,17 +60,20 @@ namespace AnointedAutomation.SEO.Audit
             File = file;
         }
 
-        /// <summary>The URL path.</summary>
-        public string Path { get; }
-
         /// <summary>The repository-relative file, or an empty string when it is absent.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string File { get; }
 
         /// <summary>True when the file exists.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public bool Found
         {
             get { return File.Length > 0; }
         }
+
+        /// <summary>The URL path.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Path { get; }
     }
 
     /// <summary>Limits for the repository audit.</summary>
@@ -106,47 +113,21 @@ namespace AnointedAutomation.SEO.Audit
             Resources = resources;
         }
 
-        /// <summary>The audited repository root.</summary>
-        public string Root { get; }
-
         /// <summary>The public endpoints found.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<PublicEndpoint> Endpoints { get; }
 
         /// <summary>The findings, scored.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public SeoReport Report { get; }
 
         /// <summary>The agent-facing files the audit looked for.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<RepositoryResource> Resources { get; }
 
-        /// <summary>Renders the endpoints, findings and resources as readable text.</summary>
-        /// <returns>The report.</returns>
-        public string ToText()
-        {
-            StringBuilder text = new StringBuilder();
-            text.AppendLine("SEO code audit " + Root + ": " + Report.Score + "/100 (" + (Report.Passed ? "passed" : "failed") + ")");
-            text.AppendLine("Endpoints:");
-            for (int i = 0; i < Endpoints.Count; i++)
-            {
-                PublicEndpoint endpoint = Endpoints[i];
-                text.AppendLine("  " + endpoint.Kind.PadRight(5) + " " + endpoint.Path + "  " + endpoint.File + " (" + endpoint.Framework + ")");
-            }
-            if (Endpoints.Count == 0)
-            {
-                text.AppendLine("  (none found)");
-            }
-            text.AppendLine("Findings:");
-            for (int i = 0; i < Report.Findings.Count; i++)
-            {
-                text.AppendLine("  " + Report.Findings[i].ToString());
-            }
-            text.AppendLine("Resources:");
-            for (int i = 0; i < Resources.Count; i++)
-            {
-                RepositoryResource resource = Resources[i];
-                text.AppendLine("  " + resource.Path + " -> " + (resource.Found ? resource.File : "(missing)"));
-            }
-            return text.ToString();
-        }
+        /// <summary>The audited repository root.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Root { get; }
 
         /// <summary>Renders the audit as JSON: root, score, endpoints, findings and resources.</summary>
         /// <returns>The JSON document.</returns>
@@ -181,6 +162,36 @@ namespace AnointedAutomation.SEO.Audit
                 findings,
                 resources,
             }, new JsonSerializerOptions { WriteIndented = true });
+        }
+
+        /// <summary>Renders the endpoints, findings and resources as readable text.</summary>
+        /// <returns>The report.</returns>
+        public string ToText()
+        {
+            StringBuilder text = new StringBuilder();
+            text.AppendLine("SEO code audit " + Root + ": " + Report.Score + "/100 (" + (Report.Passed ? "passed" : "failed") + ")");
+            text.AppendLine("Endpoints:");
+            for (int i = 0; i < Endpoints.Count; i++)
+            {
+                PublicEndpoint endpoint = Endpoints[i];
+                text.AppendLine("  " + endpoint.Kind.PadRight(5) + " " + endpoint.Path + "  " + endpoint.File + " (" + endpoint.Framework + ")");
+            }
+            if (Endpoints.Count == 0)
+            {
+                text.AppendLine("  (none found)");
+            }
+            text.AppendLine("Findings:");
+            for (int i = 0; i < Report.Findings.Count; i++)
+            {
+                text.AppendLine("  " + Report.Findings[i].ToString());
+            }
+            text.AppendLine("Resources:");
+            for (int i = 0; i < Resources.Count; i++)
+            {
+                RepositoryResource resource = Resources[i];
+                text.AppendLine("  " + resource.Path + " -> " + (resource.Found ? resource.File : "(missing)"));
+            }
+            return text.ToString();
         }
     }
 

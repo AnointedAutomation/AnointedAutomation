@@ -27,102 +27,14 @@ namespace AnointedAutomation.Shopify.GraphQL
     /// <summary>Cursor pagination helpers.</summary>
     public static class ShopifyPager
     {
-        /// <summary>Shopify's maximum page size for a connection (first:).</summary>
-        public const int MaxPageSize = 250;
+        /// <summary>Variable name for the cursor.</summary>
+        public const string AfterVariable = "after";
 
         /// <summary>Variable name for the page size.</summary>
         public const string FirstVariable = "first";
 
-        /// <summary>Variable name for the cursor.</summary>
-        public const string AfterVariable = "after";
-
-        /// <summary>Throws unless 1 &lt;= <paramref name="pageSize"/> &lt;= <see cref="MaxPageSize"/>.</summary>
-        public static void ValidatePageSize(int pageSize)
-        {
-            if (pageSize < 1 || pageSize > MaxPageSize)
-            {
-                throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "Page size must be between 1 and " + MaxPageSize + ".");
-            }
-        }
-
-        /// <summary>Read pageInfo off a connection. Missing or malformed pageInfo throws <see cref="InvalidOperationException"/>
-        /// (a malformed page never silently ends a walk).</summary>
-        public static ShopifyPageInfo ReadPageInfo(JsonElement connection)
-        {
-            if (connection.ValueKind != JsonValueKind.Object
-                || !connection.TryGetProperty("pageInfo", out JsonElement pageInfo) || pageInfo.ValueKind != JsonValueKind.Object
-                || !pageInfo.TryGetProperty("hasNextPage", out JsonElement hasNext)
-                || (hasNext.ValueKind != JsonValueKind.True && hasNext.ValueKind != JsonValueKind.False))
-            {
-                throw new InvalidOperationException("The connection has no pageInfo { hasNextPage } object; select pageInfo { hasNextPage endCursor }.");
-            }
-            string? cursor = pageInfo.TryGetProperty("endCursor", out JsonElement ec) && ec.ValueKind == JsonValueKind.String
-                ? ec.GetString()
-                : null;
-            bool more = hasNext.ValueKind == JsonValueKind.True;
-            if (more && string.IsNullOrEmpty(cursor))
-            {
-                throw new InvalidOperationException("pageInfo.hasNextPage is true but endCursor is missing; select pageInfo { hasNextPage endCursor }.");
-            }
-            return new ShopifyPageInfo(more, cursor);
-        }
-
-        /// <summary>The items of one connection page: nodes[], else edges[].node.</summary>
-        public static IReadOnlyList<JsonElement> ReadNodes(JsonElement connection)
-        {
-            List<JsonElement> items = new List<JsonElement>();
-            if (connection.ValueKind != JsonValueKind.Object)
-            {
-                return items;
-            }
-            if (connection.TryGetProperty("nodes", out JsonElement nodes) && nodes.ValueKind == JsonValueKind.Array)
-            {
-                foreach (JsonElement n in nodes.EnumerateArray())
-                {
-                    items.Add(n);
-                }
-                return items;
-            }
-            if (connection.TryGetProperty("edges", out JsonElement edges) && edges.ValueKind == JsonValueKind.Array)
-            {
-                foreach (JsonElement e in edges.EnumerateArray())
-                {
-                    if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty("node", out JsonElement node))
-                    {
-                        items.Add(node);
-                    }
-                }
-            }
-            return items;
-        }
-
-        /// <summary>
-        /// Walk a connection: <paramref name="fetchPage"/> is called with a null cursor, then with each endCursor while
-        /// <see cref="ShopifyPageInfo.HasMore"/>, up to <paramref name="maxPages"/>. Returns the number of pages fetched.
-        /// </summary>
-        public static async Task<int> WalkAsync(Func<string?, Task<ShopifyPageInfo>> fetchPage, int maxPages)
-        {
-            if (fetchPage == null)
-            {
-                throw new ArgumentNullException(nameof(fetchPage));
-            }
-            if (maxPages < 1)
-            {
-                throw new ArgumentOutOfRangeException(nameof(maxPages), maxPages, "at least one page");
-            }
-            string? cursor = null;
-            int pages = 0;
-            while (true)
-            {
-                ShopifyPageInfo page = await fetchPage(cursor).ConfigureAwait(false);
-                pages++;
-                if (!page.HasMore || pages >= maxPages)
-                {
-                    return pages;
-                }
-                cursor = page.EndCursor;
-            }
-        }
+        /// <summary>Shopify's maximum page size for a connection (first:).</summary>
+        public const int MaxPageSize = 250;
 
         /// <summary>
         /// Every node of a connection, page by page, through <see cref="ShopifyGraphQlClient.QueryAsync"/>. The query must
@@ -169,6 +81,94 @@ namespace AnointedAutomation.Shopify.GraphQL
                 if (!page.HasMore)
                 {
                     yield break;
+                }
+                cursor = page.EndCursor;
+            }
+        }
+
+        /// <summary>The items of one connection page: nodes[], else edges[].node.</summary>
+        public static IReadOnlyList<JsonElement> ReadNodes(JsonElement connection)
+        {
+            List<JsonElement> items = new List<JsonElement>();
+            if (connection.ValueKind != JsonValueKind.Object)
+            {
+                return items;
+            }
+            if (connection.TryGetProperty("nodes", out JsonElement nodes) && nodes.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement n in nodes.EnumerateArray())
+                {
+                    items.Add(n);
+                }
+                return items;
+            }
+            if (connection.TryGetProperty("edges", out JsonElement edges) && edges.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement e in edges.EnumerateArray())
+                {
+                    if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty("node", out JsonElement node))
+                    {
+                        items.Add(node);
+                    }
+                }
+            }
+            return items;
+        }
+
+        /// <summary>Read pageInfo off a connection. Missing or malformed pageInfo throws <see cref="InvalidOperationException"/>
+        /// (a malformed page never silently ends a walk).</summary>
+        public static ShopifyPageInfo ReadPageInfo(JsonElement connection)
+        {
+            if (connection.ValueKind != JsonValueKind.Object
+                || !connection.TryGetProperty("pageInfo", out JsonElement pageInfo) || pageInfo.ValueKind != JsonValueKind.Object
+                || !pageInfo.TryGetProperty("hasNextPage", out JsonElement hasNext)
+                || (hasNext.ValueKind != JsonValueKind.True && hasNext.ValueKind != JsonValueKind.False))
+            {
+                throw new InvalidOperationException("The connection has no pageInfo { hasNextPage } object; select pageInfo { hasNextPage endCursor }.");
+            }
+            string? cursor = pageInfo.TryGetProperty("endCursor", out JsonElement ec) && ec.ValueKind == JsonValueKind.String
+                ? ec.GetString()
+                : null;
+            bool more = hasNext.ValueKind == JsonValueKind.True;
+            if (more && string.IsNullOrEmpty(cursor))
+            {
+                throw new InvalidOperationException("pageInfo.hasNextPage is true but endCursor is missing; select pageInfo { hasNextPage endCursor }.");
+            }
+            return new ShopifyPageInfo(more, cursor);
+        }
+
+        /// <summary>Throws unless 1 &lt;= <paramref name="pageSize"/> &lt;= <see cref="MaxPageSize"/>.</summary>
+        public static void ValidatePageSize(int pageSize)
+        {
+            if (pageSize < 1 || pageSize > MaxPageSize)
+            {
+                throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "Page size must be between 1 and " + MaxPageSize + ".");
+            }
+        }
+
+        /// <summary>
+        /// Walk a connection: <paramref name="fetchPage"/> is called with a null cursor, then with each endCursor while
+        /// <see cref="ShopifyPageInfo.HasMore"/>, up to <paramref name="maxPages"/>. Returns the number of pages fetched.
+        /// </summary>
+        public static async Task<int> WalkAsync(Func<string?, Task<ShopifyPageInfo>> fetchPage, int maxPages)
+        {
+            if (fetchPage == null)
+            {
+                throw new ArgumentNullException(nameof(fetchPage));
+            }
+            if (maxPages < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxPages), maxPages, "at least one page");
+            }
+            string? cursor = null;
+            int pages = 0;
+            while (true)
+            {
+                ShopifyPageInfo page = await fetchPage(cursor).ConfigureAwait(false);
+                pages++;
+                if (!page.HasMore || pages >= maxPages)
+                {
+                    return pages;
                 }
                 cursor = page.EndCursor;
             }

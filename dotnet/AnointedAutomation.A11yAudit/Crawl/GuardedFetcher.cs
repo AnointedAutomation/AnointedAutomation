@@ -37,17 +37,21 @@ namespace AnointedAutomation.A11yAudit.Crawl
             Location = location;
         }
 
-        /// <summary>The HTTP status.</summary>
-        public int statusCode { get; }
-
-        /// <summary>The content type, or null.</summary>
-        public string? ContentType { get; }
-
         /// <summary>The body bytes as the transport read them.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public byte[] Body { get; }
 
+        /// <summary>The content type, or null.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string? ContentType { get; }
+
         /// <summary>The redirect target, or null.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Location { get; }
+
+        /// <summary>The HTTP status.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public int statusCode { get; }
     }
 
     /// <summary>The transport the guarded fetcher reads through, so a test can answer without a network.</summary>
@@ -88,29 +92,37 @@ namespace AnointedAutomation.A11yAudit.Crawl
             Failure = failure;
         }
 
-        /// <summary>The URL asked for, normalized.</summary>
-        public string Url { get; }
-
-        /// <summary>The URL after the one hop, or null when no answer was read.</summary>
-        public string? FinalUrl { get; }
-
-        /// <summary>The HTTP status, or null when no answer was read.</summary>
-        public int? statusCode { get; }
-
-        /// <summary>The content type, or null.</summary>
-        public string? ContentType { get; }
-
         /// <summary>The body text, or an empty string when there is none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string Body { get; }
 
         /// <summary>The bytes read from the body.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public long bytesRead { get; }
 
-        /// <summary>True when the body was cut at the byte cap.</summary>
-        public bool truncated { get; }
+        /// <summary>The content type, or null.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string? ContentType { get; }
 
         /// <summary>Why the page could not be read, or null when it was read.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public string? Failure { get; }
+
+        /// <summary>The URL after the one hop, or null when no answer was read.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string? FinalUrl { get; }
+
+        /// <summary>The HTTP status, or null when no answer was read.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public int? statusCode { get; }
+
+        /// <summary>True when the body was cut at the byte cap.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public bool truncated { get; }
+
+        /// <summary>The URL asked for, normalized.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Url { get; }
 
         /// <summary>Tells whether the answer carries an HTML page a rule can read.</summary>
         /// <returns>True for a 2xx answer with an html or xhtml content type, an html body or no content type.</returns>

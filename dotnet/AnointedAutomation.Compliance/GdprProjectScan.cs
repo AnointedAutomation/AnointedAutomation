@@ -62,19 +62,22 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The canonical field name, for example <c>email</c>.
-        /// </summary>
-        public string Name { get; }
-
-        /// <summary>
         /// The repository relative path of the file it was first found in.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string FilePath { get; }
 
         /// <summary>
         /// The one based line it was first found on.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int line { get; }
+
+        /// <summary>
+        /// The canonical field name, for example <c>email</c>.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Name { get; }
     }
 
     /// <summary>

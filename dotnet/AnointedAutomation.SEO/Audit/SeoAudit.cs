@@ -31,20 +31,25 @@ namespace AnointedAutomation.SEO.Audit
             Failure = failure;
         }
 
-        /// <summary>The path or URL that was requested.</summary>
-        public string Path { get; }
-
-        /// <summary>The HTTP status code, or 0 when the request failed.</summary>
-        public int statusCode { get; }
-
         /// <summary>The response content type, when there was one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? ContentType { get; }
 
         /// <summary>Why the request failed or was refused (the transport or guard error), or null when it was answered.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Failure { get; }
 
         /// <summary>True when the response status is 200.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public bool Found { get { return statusCode == 200; } }
+
+        /// <summary>The path or URL that was requested.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Path { get; }
+
+        /// <summary>The HTTP status code, or 0 when the request failed.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public int statusCode { get; }
     }
 
     /// <summary>Which resources the audit asks for. The defaults are the conventional paths.</summary>
@@ -130,34 +135,17 @@ namespace AnointedAutomation.SEO.Audit
             Resources = resources;
         }
 
-        /// <summary>The page that was audited.</summary>
-        public string Url { get; }
-
         /// <summary>The findings, scored.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public SeoReport Report { get; }
 
         /// <summary>Every resource the audit requested, in the order it requested them.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReadOnlyList<AuditResource> Resources { get; }
 
-        /// <summary>Renders the findings and the resources as readable text.</summary>
-        /// <returns>One finding per line, then the resource table.</returns>
-        public string ToText()
-        {
-            StringBuilder text = new StringBuilder();
-            text.AppendLine("SEO audit " + Url + ": " + Report.Score + "/100 (" + (Report.Passed ? "passed" : "failed") + ")");
-            for (int i = 0; i < Report.Findings.Count; i++)
-            {
-                text.AppendLine(Report.Findings[i].ToString());
-            }
-            text.AppendLine("Resources:");
-            for (int i = 0; i < Resources.Count; i++)
-            {
-                text.AppendLine("  " + Resources[i].Path + " -> " + Resources[i].statusCode
-                    + (Resources[i].ContentType == null ? string.Empty : " (" + Resources[i].ContentType + ")")
-                    + (Resources[i].Failure == null ? string.Empty : " [" + Resources[i].Failure + "]"));
-            }
-            return text.ToString();
-        }
+        /// <summary>The page that was audited.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Url { get; }
 
         /// <summary>Renders the audit as JSON: url, passed, score, counts, findings and resources.</summary>
         /// <returns>The JSON document.</returns>
@@ -185,6 +173,26 @@ namespace AnointedAutomation.SEO.Audit
                 findings,
                 resources,
             }, new JsonSerializerOptions { WriteIndented = true });
+        }
+
+        /// <summary>Renders the findings and the resources as readable text.</summary>
+        /// <returns>One finding per line, then the resource table.</returns>
+        public string ToText()
+        {
+            StringBuilder text = new StringBuilder();
+            text.AppendLine("SEO audit " + Url + ": " + Report.Score + "/100 (" + (Report.Passed ? "passed" : "failed") + ")");
+            for (int i = 0; i < Report.Findings.Count; i++)
+            {
+                text.AppendLine(Report.Findings[i].ToString());
+            }
+            text.AppendLine("Resources:");
+            for (int i = 0; i < Resources.Count; i++)
+            {
+                text.AppendLine("  " + Resources[i].Path + " -> " + Resources[i].statusCode
+                    + (Resources[i].ContentType == null ? string.Empty : " (" + Resources[i].ContentType + ")")
+                    + (Resources[i].Failure == null ? string.Empty : " [" + Resources[i].Failure + "]"));
+            }
+            return text.ToString();
         }
     }
 

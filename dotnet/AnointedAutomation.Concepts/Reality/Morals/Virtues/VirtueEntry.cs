@@ -109,35 +109,44 @@ namespace AnointedAutomation.Concepts
             References = Array.AsReadOnly((ScriptureReference[])references.Clone());
         }
 
-        /// <summary>Stable id; persist this.</summary>
-        public VirtueId Id { get; }
-
-        /// <summary>Short label.</summary>
-        public string Name { get; }
-
         /// <summary>The category.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public VirtueCategory Category { get; }
 
         /// <summary>The Greek term with its transliteration, or empty when not applicable.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string GreekTerm { get; }
 
         /// <summary>The Hebrew term with its transliteration, or empty when not applicable.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string HebrewTerm { get; }
 
+        /// <summary>Stable id; persist this.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public VirtueId Id { get; }
+
+        /// <summary>Short label.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string Name { get; }
+
         /// <summary>A note, such as an Orthodox or deuterocanonical parallel, or empty.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string Note { get; }
 
+        /// <summary>The Scripture this virtue is grounded in.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        public IReadOnlyList<ScriptureReference> References { get; }
+
         /// <summary>How much this virtue restores broken order, from 0.0 (none) to 1.0 (full).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public double Restoration { get; }
 
         /// <summary>
         /// The facets of God's character this virtue upholds, as their <see cref="DivineAttribute"/>
         /// types. <see cref="CataloguedVirtue.Upholds(DivineAttribute)"/> answers from this list.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public IReadOnlyList<Type> UpholdsFacets { get; }
-
-        /// <summary>The Scripture this virtue is grounded in.</summary>
-        public IReadOnlyList<ScriptureReference> References { get; }
 
         /// <summary>
         /// Returns the label.

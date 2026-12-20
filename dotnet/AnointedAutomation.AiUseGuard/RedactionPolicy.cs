@@ -14,8 +14,8 @@ namespace AnointedAutomation.AiUseGuard
     /// </summary>
     public sealed class RedactionPolicy
     {
-        private readonly List<IDetector> _detectors;
         private readonly Dictionary<RedactionCategory, MaskingKind> _categoryStyles;
+        private readonly List<IDetector> _detectors;
 
         /// <summary>Creates a policy that masks every detection and gives every category the same style.</summary>
         /// <param name="detectors">The detectors to run, in order. Not null; at least one entry.</param>
@@ -126,20 +126,24 @@ namespace AnointedAutomation.AiUseGuard
             this.minConfidence = minConfidence;
         }
 
-        /// <summary>The detectors to run, in order.</summary>
-        public IReadOnlyList<IDetector> Detectors { get { return _detectors.AsReadOnly(); } }
-
-        /// <summary>The style of every category that has no entry of its own.</summary>
-        public MaskingKind maskStyle { get; }
-
-        /// <summary>The least confidence a detection needs to be masked, from 0 to 1.</summary>
-        public double minConfidence { get; }
-
         /// <summary>The categories whose style differs from <see cref="maskStyle"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyDictionary<RedactionCategory, MaskingKind> CategoryStyles
         {
             get { return new ReadOnlyDictionary<RedactionCategory, MaskingKind>(_categoryStyles); }
         }
+
+        /// <summary>The detectors to run, in order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public IReadOnlyList<IDetector> Detectors { get { return _detectors.AsReadOnly(); } }
+
+        /// <summary>The style of every category that has no entry of its own.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public MaskingKind maskStyle { get; }
+
+        /// <summary>The least confidence a detection needs to be masked, from 0 to 1.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public double minConfidence { get; }
 
         /// <summary>The style one category gets: its own entry, or the default.</summary>
         /// <param name="category">The category of a detection.</param>

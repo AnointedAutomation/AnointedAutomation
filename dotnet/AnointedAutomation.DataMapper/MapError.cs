@@ -12,10 +12,10 @@ namespace AnointedAutomation.DataMapper
     public sealed class MapError
     {
         private readonly int? _row;
-        private readonly string _sourcePath;
-        private readonly string _targetPath;
         private readonly string _code;
         private readonly string _message;
+        private readonly string _sourcePath;
+        private readonly string _targetPath;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="MapError"/> class.
@@ -73,32 +73,9 @@ namespace AnointedAutomation.DataMapper
         }
 
         /// <summary>
-        /// Gets the 0-based row index for batch operations, or null for single record mapping.
-        /// </summary>
-        public int? Row
-        {
-            get { return _row; }
-        }
-
-        /// <summary>
-        /// Gets the source path that caused the error.
-        /// </summary>
-        public string SourcePath
-        {
-            get { return _sourcePath; }
-        }
-
-        /// <summary>
-        /// Gets the target path that was being written.
-        /// </summary>
-        public string TargetPath
-        {
-            get { return _targetPath; }
-        }
-
-        /// <summary>
         /// Gets the error code: missing, null-required, conversion-failed, or shape-mismatch.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string Code
         {
             get { return _code; }
@@ -107,9 +84,37 @@ namespace AnointedAutomation.DataMapper
         /// <summary>
         /// Gets a human-readable error message.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string Message
         {
             get { return _message; }
+        }
+
+        /// <summary>
+        /// Gets the 0-based row index for batch operations, or null for single record mapping.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public int? Row
+        {
+            get { return _row; }
+        }
+
+        /// <summary>
+        /// Gets the source path that caused the error.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string SourcePath
+        {
+            get { return _sourcePath; }
+        }
+
+        /// <summary>
+        /// Gets the target path that was being written.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string TargetPath
+        {
+            get { return _targetPath; }
         }
     }
 }

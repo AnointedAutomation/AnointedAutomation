@@ -11,30 +11,6 @@ namespace AnointedAutomation.DataQuality
     /// </summary>
     public sealed class DuplicateReport
     {
-        /// <summary>Gets every duplicate group, each holding two or more rows.</summary>
-        public IReadOnlyList<DuplicateGroup> Groups { get; }
-
-        /// <summary>Gets the 0-based indexes of rows excluded because a key field was blank, in input order.</summary>
-        public IReadOnlyList<int> BlankKeyRows { get; }
-
-        /// <summary>Gets the total number of rows that were examined, including blank-key rows.</summary>
-        public int TotalRows { get; }
-
-        /// <summary>Gets the number of distinct composite keys among rows without a blank key.</summary>
-        public int DistinctKeyCount { get; }
-
-        /// <summary>Gets the number of groups that hold duplicates.</summary>
-        public int DuplicateGroupCount
-        {
-            get { return Groups.Count; }
-        }
-
-        /// <summary>Gets whether any duplicates were found.</summary>
-        public bool HasDuplicates
-        {
-            get { return Groups.Count > 0; }
-        }
-
         /// <summary>
         /// Creates a report.
         /// </summary>
@@ -99,5 +75,35 @@ namespace AnointedAutomation.DataQuality
             TotalRows = totalRows;
             DistinctKeyCount = distinctKeyCount;
         }
+
+        /// <summary>Gets the 0-based indexes of rows excluded because a key field was blank, in input order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public IReadOnlyList<int> BlankKeyRows { get; }
+
+        /// <summary>Gets the number of distinct composite keys among rows without a blank key.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public int DistinctKeyCount { get; }
+
+        /// <summary>Gets the number of groups that hold duplicates.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public int DuplicateGroupCount
+        {
+            get { return Groups.Count; }
+        }
+
+        /// <summary>Gets every duplicate group, each holding two or more rows.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public IReadOnlyList<DuplicateGroup> Groups { get; }
+
+        /// <summary>Gets whether any duplicates were found.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public bool HasDuplicates
+        {
+            get { return Groups.Count > 0; }
+        }
+
+        /// <summary>Gets the total number of rows that were examined, including blank-key rows.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public int TotalRows { get; }
     }
 }

@@ -43,22 +43,28 @@ namespace AnointedAutomation.SEO.Audit
             Findings = findings;
         }
 
-        /// <summary>The URL that was requested.</summary>
-        public string Url { get; }
-
         /// <summary>The URL that answered after any redirects.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string FinalUrl { get; }
 
-        /// <summary>The final HTTP status code, or null when the page could not be fetched.</summary>
-        public int? StatusCode { get; }
+        /// <summary>The findings for this page, in check order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public IReadOnlyList<SeoFinding> Findings { get; }
 
         /// <summary>How many redirects were followed.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public int RedirectCount { get; }
 
         /// <summary>The 0-100 score over this page's findings.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public int Score { get; }
 
-        /// <summary>The findings for this page, in check order.</summary>
-        public IReadOnlyList<SeoFinding> Findings { get; }
+        /// <summary>The final HTTP status code, or null when the page could not be fetched.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public int? StatusCode { get; }
+
+        /// <summary>The URL that was requested.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Url { get; }
     }
 }

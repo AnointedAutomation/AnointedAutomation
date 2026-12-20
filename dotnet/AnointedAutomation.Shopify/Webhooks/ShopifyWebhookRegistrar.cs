@@ -49,10 +49,6 @@ namespace AnointedAutomation.Shopify.Webhooks
     /// <summary>Lists, creates and deletes webhook subscriptions, and syncs them to a wanted set.</summary>
     public sealed class ShopifyWebhookRegistrar
     {
-        /// <summary>Lists subscriptions (paged by <see cref="ShopifyPager"/>).</summary>
-        public const string ListQuery =
-            "query WebhookSubscriptions($first: Int!, $after: String) { webhookSubscriptions(first: $first, after: $after) { nodes { id topic uri } pageInfo { hasNextPage endCursor } } }";
-
         /// <summary>Creates one subscription.</summary>
         public const string CreateMutation =
             "mutation WebhookSubscriptionCreate($topic: WebhookSubscriptionTopic!, $webhookSubscription: WebhookSubscriptionInput!) { webhookSubscriptionCreate(topic: $topic, webhookSubscription: $webhookSubscription) { webhookSubscription { id topic uri } userErrors { field message } } }";
@@ -61,24 +57,16 @@ namespace AnointedAutomation.Shopify.Webhooks
         public const string DeleteMutation =
             "mutation WebhookSubscriptionDelete($id: ID!) { webhookSubscriptionDelete(id: $id) { deletedWebhookSubscriptionId userErrors { field message } } }";
 
+        /// <summary>Lists subscriptions (paged by <see cref="ShopifyPager"/>).</summary>
+        public const string ListQuery =
+            "query WebhookSubscriptions($first: Int!, $after: String) { webhookSubscriptions(first: $first, after: $after) { nodes { id topic uri } pageInfo { hasNextPage endCursor } } }";
+
         private readonly ShopifyGraphQlClient _client;
 
         /// <summary>Create a registrar.</summary>
         public ShopifyWebhookRegistrar(ShopifyGraphQlClient client)
         {
             _client = client ?? throw new ArgumentNullException(nameof(client));
-        }
-
-        /// <summary>Every subscription on the shop.</summary>
-        public async Task<IReadOnlyList<ShopifyWebhookSubscription>> ListAsync(CancellationToken cancellationToken)
-        {
-            List<ShopifyWebhookSubscription> list = new List<ShopifyWebhookSubscription>();
-            await foreach (JsonElement node in ShopifyPager.EnumerateNodesAsync(_client, ListQuery, null,
-                data => data.GetProperty("webhookSubscriptions"), 100, cancellationToken).ConfigureAwait(false))
-            {
-                list.Add(new ShopifyWebhookSubscription(RequiredStr(node, "id"), RequiredStr(node, "topic"), RequiredStr(node, "uri")));
-            }
-            return list;
         }
 
         /// <summary>Create one subscription (JSON format). Returns its id; throws <see cref="ShopifyGraphQlException"/>
@@ -168,6 +156,18 @@ namespace AnointedAutomation.Shopify.Webhooks
             return new ShopifyWebhookPlan(keep, create, delete);
         }
 
+        /// <summary>Every subscription on the shop.</summary>
+        public async Task<IReadOnlyList<ShopifyWebhookSubscription>> ListAsync(CancellationToken cancellationToken)
+        {
+            List<ShopifyWebhookSubscription> list = new List<ShopifyWebhookSubscription>();
+            await foreach (JsonElement node in ShopifyPager.EnumerateNodesAsync(_client, ListQuery, null,
+                data => data.GetProperty("webhookSubscriptions"), 100, cancellationToken).ConfigureAwait(false))
+            {
+                list.Add(new ShopifyWebhookSubscription(RequiredStr(node, "id"), RequiredStr(node, "topic"), RequiredStr(node, "uri")));
+            }
+            return list;
+        }
+
         /// <summary>
         /// List, diff (<see cref="Diff"/>) and apply. A failed create or delete is logged and reported as
         /// <see cref="ShopifyWebhookChange.Failed"/>; the others still run. A failed list throws (nothing is changed
@@ -212,6 +212,16 @@ namespace AnointedAutomation.Shopify.Webhooks
             return outcomes;
         }
 
+        private static string Key(string topic, string uri) => topic + "|" + uri;
+
+        private static string RequiredStr(JsonElement obj, string name) =>
+            Str(obj, name) ?? throw new InvalidOperationException("A webhook subscription from Shopify has no " + name + ".");
+
+        private static string? Str(JsonElement obj, string name) =>
+            obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String
+                ? v.GetString()
+                : null;
+
         private static void Validate(ShopifyWebhookTarget target)
         {
             if (target == null)
@@ -227,15 +237,5 @@ namespace AnointedAutomation.Shopify.Webhooks
                 throw new ArgumentException("A webhook uri is required.", nameof(target));
             }
         }
-
-        private static string Key(string topic, string uri) => topic + "|" + uri;
-
-        private static string RequiredStr(JsonElement obj, string name) =>
-            Str(obj, name) ?? throw new InvalidOperationException("A webhook subscription from Shopify has no " + name + ".");
-
-        private static string? Str(JsonElement obj, string name) =>
-            obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String
-                ? v.GetString()
-                : null;
     }
 }

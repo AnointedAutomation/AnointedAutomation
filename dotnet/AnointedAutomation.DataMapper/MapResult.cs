@@ -12,8 +12,8 @@ namespace AnointedAutomation.DataMapper
     /// </summary>
     public sealed class MapResult
     {
-        private readonly JsonObject? _target;
         private readonly ImmutableArray<MapError> _errors;
+        private readonly JsonObject? _target;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="MapResult"/> class.
@@ -33,16 +33,9 @@ namespace AnointedAutomation.DataMapper
         }
 
         /// <summary>
-        /// Gets the mapped target object, or null if any errors occurred.
-        /// </summary>
-        public JsonObject? Target
-        {
-            get { return _target; }
-        }
-
-        /// <summary>
         /// Gets the list of errors that occurred during mapping.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<MapError> Errors
         {
             get { return _errors; }
@@ -51,9 +44,19 @@ namespace AnointedAutomation.DataMapper
         /// <summary>
         /// Gets a value indicating whether the mapping succeeded (no errors).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public bool Success
         {
             get { return _errors.Length == 0; }
+        }
+
+        /// <summary>
+        /// Gets the mapped target object, or null if any errors occurred.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public JsonObject? Target
+        {
+            get { return _target; }
         }
     }
 }

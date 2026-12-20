@@ -51,20 +51,25 @@ namespace AnointedAutomation.SEO.Sitemaps
             Loc = loc;
         }
 
-        /// <summary>Absolute image URL.</summary>
-        public string Loc { get; }
-
-        /// <summary>Image title, when there is one.</summary>
-        public string? Title { get; set; }
-
         /// <summary>Image caption, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Caption { get; set; }
 
         /// <summary>Geographic location of the image as <c>latitude,longitude</c>, when known.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? GeoLocation { get; set; }
 
         /// <summary>Absolute URL of a license the image is available under, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string? License { get; set; }
+
+        /// <summary>Absolute image URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Loc { get; }
+
+        /// <summary>Image title, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string? Title { get; set; }
     }
 
     /// <summary>One video of a URL entry (the video sitemap extension).</summary>
@@ -94,26 +99,33 @@ namespace AnointedAutomation.SEO.Sitemaps
             Description = description;
         }
 
+        /// <summary>Absolute URL of the video file, when the player does not stream it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string? ContentLoc { get; set; }
+
+        /// <summary>Video description.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string Description { get; }
+
+        /// <summary>Duration in seconds (1 to 28800), when known.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public int? durationSeconds { get; set; }
+
+        /// <summary>Absolute URL of the player page, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public string? PlayerLoc { get; set; }
+
+        /// <summary>Publication date, when known.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public DateTimeOffset? publicationDate { get; set; }
+
         /// <summary>Absolute thumbnail URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string ThumbnailLoc { get; }
 
         /// <summary>Video title.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Title { get; }
-
-        /// <summary>Video description.</summary>
-        public string Description { get; }
-
-        /// <summary>Absolute URL of the video file, when the player does not stream it.</summary>
-        public string? ContentLoc { get; set; }
-
-        /// <summary>Absolute URL of the player page, when there is one.</summary>
-        public string? PlayerLoc { get; set; }
-
-        /// <summary>Duration in seconds (1 to 28800), when known.</summary>
-        public int? durationSeconds { get; set; }
-
-        /// <summary>Publication date, when known.</summary>
-        public DateTimeOffset? publicationDate { get; set; }
     }
 
     /// <summary>One news entry of a URL entry (the news sitemap extension, valid for articles from the last 48 hours).</summary>
@@ -145,16 +157,20 @@ namespace AnointedAutomation.SEO.Sitemaps
             Title = title;
         }
 
-        /// <summary>Publication name.</summary>
-        public string Name { get; }
-
         /// <summary>Publication language tag.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Language { get; }
 
+        /// <summary>Publication name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Name { get; }
+
         /// <summary>Publication date.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public DateTimeOffset publicationDateUtc { get; }
 
         /// <summary>Article title.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string Title { get; }
     }
 
@@ -179,11 +195,13 @@ namespace AnointedAutomation.SEO.Sitemaps
             Href = href;
         }
 
-        /// <summary>Language and region tag, or <c>x-default</c>.</summary>
-        public string Hreflang { get; }
-
         /// <summary>Absolute URL of the alternate.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Href { get; }
+
+        /// <summary>Language and region tag, or <c>x-default</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Hreflang { get; }
     }
 
     /// <summary>

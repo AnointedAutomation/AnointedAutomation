@@ -28,8 +28,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 
         private sealed class FakeCrawlerVerifier : ICrawlerVerifier
         {
-            public bool Result;
             public int Calls;
+            public bool Result;
             public IReadOnlyList<string>? LastSuffixes;
 
             public Task<bool> VerifyAsync(IPAddress address, IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)

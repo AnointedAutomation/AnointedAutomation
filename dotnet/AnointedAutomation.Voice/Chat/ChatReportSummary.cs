@@ -23,31 +23,39 @@ namespace AnointedAutomation.Voice.Chat
             CreatedUtc = createdUtc;
         }
 
+        /// <summary>When the store accepted the report.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        public DateTimeOffset CreatedUtc { get; }
+
         /// <summary>The report id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Id { get; }
 
-        /// <summary>The authenticated reporting user id.</summary>
-        public string ReporterUserId { get; }
-
-        /// <summary>The sender user id.</summary>
-        public string SenderUserId { get; }
-
-        /// <summary>The sender device id.</summary>
-        public string SenderDeviceId { get; }
-
         /// <summary>The 16 byte message id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public ReadOnlyMemory<byte> MessageId
         {
             get { return _messageId; }
         }
 
+        /// <summary>The authenticated reporting user id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string ReporterUserId { get; }
+
+        /// <summary>The sender device id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string SenderDeviceId { get; }
+
+        /// <summary>The sender user id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string SenderUserId { get; }
+
         /// <summary>The relay receive time of the reported message.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public long ServerTimeMs { get; }
 
         /// <summary>The report state.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public ChatReportState State { get; }
-
-        /// <summary>When the store accepted the report.</summary>
-        public DateTimeOffset CreatedUtc { get; }
     }
 }

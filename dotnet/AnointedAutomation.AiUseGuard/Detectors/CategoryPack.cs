@@ -15,8 +15,8 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// </summary>
     public sealed class CategoryPack
     {
-        private readonly List<string> _phrases;
         private readonly List<Regex> _patterns;
+        private readonly List<string> _phrases;
 
         /// <summary>Creates a pack from values that the loader has already read and checked.</summary>
         /// <param name="category">
@@ -107,20 +107,25 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             _patterns = patternCopy;
         }
 
-        /// <summary>The category name, which becomes the detector id <c>category.&lt;category&gt;</c>.</summary>
-        public string Category { get; }
-
         /// <summary>What a match does: mask the sentence, mask the paragraph or refuse the prompt.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public CategoryAction action { get; }
 
-        /// <summary>The phrases that mark the category, trimmed.</summary>
-        public IReadOnlyList<string> Phrases { get { return _phrases.AsReadOnly(); } }
-
-        /// <summary>The regular expressions that mark the category.</summary>
-        public IReadOnlyList<Regex> Patterns { get { return _patterns.AsReadOnly(); } }
+        /// <summary>The category name, which becomes the detector id <c>category.&lt;category&gt;</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Category { get; }
 
         /// <summary>How many hits one sentence or paragraph needs before it is a match.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public int minHits { get; }
+
+        /// <summary>The regular expressions that mark the category.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public IReadOnlyList<Regex> Patterns { get { return _patterns.AsReadOnly(); } }
+
+        /// <summary>The phrases that mark the category, trimmed.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public IReadOnlyList<string> Phrases { get { return _phrases.AsReadOnly(); } }
 
         /// <summary>
         /// The category a detection reports: <see cref="RedactionCategory.PastoralNote"/> for <c>pastoral-care</c>,

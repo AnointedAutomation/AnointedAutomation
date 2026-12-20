@@ -117,41 +117,53 @@ namespace AnointedAutomation.A11yAudit
             HeadingText = string.IsNullOrWhiteSpace(headingText) ? null : headingText;
         }
 
-        /// <summary>Stable kebab-case rule id, for example <c>img-alt</c>.</summary>
-        public string RuleId { get; }
-
-        /// <summary>Whether the rule failed or needs review.</summary>
-        public A11yStatus status { get; }
-
-        /// <summary>How much the finding blocks a person.</summary>
-        public A11yImpact impact { get; }
-
-        /// <summary>The absolute URL of the page.</summary>
-        public string PageUrl { get; }
-
-        /// <summary>The selector path of the element, from <c>html</c> down.</summary>
-        public string Path { get; }
-
-        /// <summary>The escaped, length-capped HTML snippet of the element.</summary>
-        public string Snippet { get; }
-
-        /// <summary>Plain-language explanation and fix.</summary>
-        public string Message { get; }
-
-        /// <summary>The 1-based source line of the element's start tag.</summary>
-        public int line { get; }
-
         /// <summary>The 1-based source column of the element's start tag.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public int column { get; }
 
-        /// <summary>Where the finding came from.</summary>
-        public A11ySource source { get; }
-
         /// <summary>The element's own visible text, or null when it has none. The report reads it first for its place.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
         public string? ElementText { get; }
 
         /// <summary>The text of the nearest heading before the element, or null when there is none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
         public string? HeadingText { get; }
+
+        /// <summary>How much the finding blocks a person.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public A11yImpact impact { get; }
+
+        /// <summary>The 1-based source line of the element's start tag.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        public int line { get; }
+
+        /// <summary>Plain-language explanation and fix.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public string Message { get; }
+
+        /// <summary>The absolute URL of the page.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string PageUrl { get; }
+
+        /// <summary>The selector path of the element, from <c>html</c> down.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public string Path { get; }
+
+        /// <summary>Stable kebab-case rule id, for example <c>img-alt</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string RuleId { get; }
+
+        /// <summary>The escaped, length-capped HTML snippet of the element.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public string Snippet { get; }
+
+        /// <summary>Where the finding came from.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        public A11ySource source { get; }
+
+        /// <summary>Whether the rule failed or needs review.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public A11yStatus status { get; }
 
         /// <summary>Renders the finding as <c>[impact] ruleId: message (path)</c>.</summary>
         /// <returns>The readable line.</returns>

@@ -35,18 +35,18 @@ namespace AnointedAutomation.Shopify.Bulk
     /// <summary>stagedUploadsCreate request builder and target reader.</summary>
     public static class ShopifyStagedUploads
     {
+        /// <summary>Resource for a bulk mutation's JSONL variables file.</summary>
+        public const string BulkMutationVariables = "BULK_MUTATION_VARIABLES";
+
         /// <summary>The payload field.</summary>
         public const string Field = "stagedUploadsCreate";
+
+        /// <summary>MIME type of a JSONL file.</summary>
+        public const string JsonlMimeType = "text/jsonl";
 
         /// <summary>The mutation text.</summary>
         public const string Mutation =
             "mutation StagedUploadsCreate($input: [StagedUploadInput!]!) { stagedUploadsCreate(input: $input) { stagedTargets { url resourceUrl parameters { name value } } userErrors { field message } } }";
-
-        /// <summary>Resource for a bulk mutation's JSONL variables file.</summary>
-        public const string BulkMutationVariables = "BULK_MUTATION_VARIABLES";
-
-        /// <summary>MIME type of a JSONL file.</summary>
-        public const string JsonlMimeType = "text/jsonl";
 
         /// <summary>Build a request for one target. <paramref name="fileSize"/> is required by some resources (VIDEO,
         /// MODEL_3D) and may be null otherwise.</summary>

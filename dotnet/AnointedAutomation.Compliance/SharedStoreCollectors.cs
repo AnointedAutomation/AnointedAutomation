@@ -230,16 +230,13 @@ namespace AnointedAutomation.Compliance
             /// <summary>
             /// The name used in the finding.
             /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string Label { get; }
-
-            /// <summary>
-            /// The regular expression.
-            /// </summary>
-            public Regex Pattern { get; }
 
             /// <summary>
             /// The token used to locate the match's line.
             /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
             public string MatchToken => Label switch
             {
                 "a Google API key" => "AIza",
@@ -248,6 +245,12 @@ namespace AnointedAutomation.Compliance
                 "a private key" => "-----BEGIN",
                 _ => "client_secret"
             };
+
+            /// <summary>
+            /// The regular expression.
+            /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+            public Regex Pattern { get; }
         }
     }
 

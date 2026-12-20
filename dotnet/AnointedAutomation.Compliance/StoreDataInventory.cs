@@ -63,33 +63,39 @@ namespace AnointedAutomation.Compliance
     internal sealed class DetectedSdk
     {
         /// <summary>
+        /// True when the SDK serves or measures advertising.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public bool Advertising { get; set; }
+
+        /// <summary>
+        /// True when the SDK reports analytics.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public bool Analytics { get; set; }
+
+        /// <summary>
+        /// True when the SDK reports crashes.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public bool CrashReporting { get; set; }
+
+        /// <summary>
         /// The stable id of the SDK.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Id { get; set; } = string.Empty;
 
         /// <summary>
         /// The display name of the SDK.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Name { get; set; } = string.Empty;
-
-        /// <summary>
-        /// True when the SDK reports crashes.
-        /// </summary>
-        public bool CrashReporting { get; set; }
-
-        /// <summary>
-        /// True when the SDK reports analytics.
-        /// </summary>
-        public bool Analytics { get; set; }
-
-        /// <summary>
-        /// True when the SDK serves or measures advertising.
-        /// </summary>
-        public bool Advertising { get; set; }
 
         /// <summary>
         /// The data signals the SDK contributes.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public List<DataSignal> Signals { get; set; } = new List<DataSignal>();
     }
 
@@ -700,39 +706,46 @@ namespace AnointedAutomation.Compliance
             }
 
             /// <summary>
+            /// True when the SDK serves or measures advertising.
+            /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+            public bool Advertising { get; }
+
+            /// <summary>
+            /// True when the SDK reports analytics.
+            /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+            public bool Analytics { get; }
+
+            /// <summary>
+            /// True when the SDK reports crashes.
+            /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+            public bool CrashReporting { get; }
+
+            /// <summary>
             /// The stable id.
             /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string Id { get; }
 
             /// <summary>
             /// The display name.
             /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public string Name { get; }
-
-            /// <summary>
-            /// The tokens that identify the SDK.
-            /// </summary>
-            public string[] Tokens { get; }
-
-            /// <summary>
-            /// True when the SDK reports crashes.
-            /// </summary>
-            public bool CrashReporting { get; }
-
-            /// <summary>
-            /// True when the SDK reports analytics.
-            /// </summary>
-            public bool Analytics { get; }
-
-            /// <summary>
-            /// True when the SDK serves or measures advertising.
-            /// </summary>
-            public bool Advertising { get; }
 
             /// <summary>
             /// Builds the data signals of the SDK.
             /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(6)]
             public Func<List<DataSignal>> SignalFactory { get; }
+
+            /// <summary>
+            /// The tokens that identify the SDK.
+            /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+            public string[] Tokens { get; }
 
             /// <summary>
             /// Builds the data signals of the SDK.

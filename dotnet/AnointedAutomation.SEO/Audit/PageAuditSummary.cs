@@ -64,38 +64,49 @@ namespace AnointedAutomation.SEO.Audit
             CrossPageFindings = crossPageFindings;
         }
 
-        /// <summary>How many pages were audited.</summary>
-        public int PagesAudited { get; }
-
-        /// <summary>How many page URLs the page cap left out.</summary>
-        public int PagesSkippedByCap { get; }
-
-        /// <summary>How many pages did not end with a 200 answer.</summary>
-        public int PagesFailed { get; }
+        /// <summary>The duplicate and hreflang findings that concern several pages at once.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        public IReadOnlyList<SeoFinding> CrossPageFindings { get; }
 
         /// <summary>How many page findings are errors.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public int ErrorCount { get; }
 
-        /// <summary>How many page findings are warnings.</summary>
-        public int WarningCount { get; }
-
         /// <summary>How many page findings are info.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public int InfoCount { get; }
 
-        /// <summary>The most common page finding codes, at most 10, by count descending then code ordinal.</summary>
-        public IReadOnlyList<PageFindingCount> TopFindingCodes { get; }
-
-        /// <summary>The pages with the lowest scores, at most 5, by score ascending then URL ordinal.</summary>
-        public IReadOnlyList<PageScore> WorstPages { get; }
+        /// <summary>How many pages were audited.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public int PagesAudited { get; }
 
         /// <summary>The average page score rounded to 1 decimal, or null when no page was audited.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public double? PageScoreAverage { get; }
 
         /// <summary>The lowest page score, or null when no page was audited.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public int? PageScoreMin { get; }
 
-        /// <summary>The duplicate and hreflang findings that concern several pages at once.</summary>
-        public IReadOnlyList<SeoFinding> CrossPageFindings { get; }
+        /// <summary>How many pages did not end with a 200 answer.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public int PagesFailed { get; }
+
+        /// <summary>How many page URLs the page cap left out.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public int PagesSkippedByCap { get; }
+
+        /// <summary>The most common page finding codes, at most 10, by count descending then code ordinal.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public IReadOnlyList<PageFindingCount> TopFindingCodes { get; }
+
+        /// <summary>How many page findings are warnings.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public int WarningCount { get; }
+
+        /// <summary>The pages with the lowest scores, at most 5, by score ascending then URL ordinal.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        public IReadOnlyList<PageScore> WorstPages { get; }
     }
 
     /// <summary>One page finding code and how often it appeared.</summary>
@@ -129,10 +140,12 @@ namespace AnointedAutomation.SEO.Audit
             Score = score;
         }
 
-        /// <summary>The page URL.</summary>
-        public string Url { get; }
-
         /// <summary>The page score.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int Score { get; }
+
+        /// <summary>The page URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Url { get; }
     }
 }
