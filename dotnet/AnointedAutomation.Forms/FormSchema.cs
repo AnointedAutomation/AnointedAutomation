@@ -11,20 +11,22 @@ namespace AnointedAutomation.Forms
     /// </summary>
     public sealed class FormSchema
     {
-        /// <summary>
-        /// The form id.
-        /// </summary>
-        public string FormId { get; }
-        /// <summary>
-        /// The fields, in creation order.
-        /// </summary>
-        public IReadOnlyList<FormField> Fields { get; }
+        private const string FieldPrefix = "Field '";
 
         private FormSchema(string formId, IReadOnlyList<FormField> fields)
         {
             FormId = formId;
             Fields = fields;
         }
+
+        /// <summary>
+        /// The fields, in creation order.
+        /// </summary>
+        public IReadOnlyList<FormField> Fields { get; }
+        /// <summary>
+        /// The form id.
+        /// </summary>
+        public string FormId { get; }
 
         /// <summary>
         /// Creates a schema, rejecting every invalid definition at once.
@@ -72,6 +74,64 @@ namespace AnointedAutomation.Forms
             return new FormSchema(formId, fieldList);
         }
 
+        private static bool IsParentPath(string parent, string child)
+        {
+            return child.StartsWith(parent + ".", StringComparison.Ordinal);
+        }
+
+        private static void ValidateChoiceConstraints(FormField field, List<string> problems)
+        {
+            IReadOnlyList<string>? choices = field.Choices;
+
+            if (choices == null || choices.Count == 0)
+            {
+                problems.Add(FieldPrefix + field.Id + "' has an empty choice list.");
+                return;
+            }
+
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            List<string> duplicates = choices.Where(choice => !seen.Add(choice)).ToList();
+            if (duplicates.Count > 0)
+            {
+                problems.Add(FieldPrefix + field.Id + "' has duplicate choice '" + duplicates[0] + "'.");
+            }
+        }
+
+        private static void ValidateConstraints(List<FormField> fields, List<string> problems)
+        {
+            foreach (FormField field in fields)
+            {
+                ValidateFieldConstraints(field, problems);
+            }
+        }
+
+        private static void ValidateDateConstraints(FormField field, List<string> problems)
+        {
+            if (field.MinDate.HasValue && field.MaxDate.HasValue && field.MinDate.Value > field.MaxDate.Value)
+            {
+                problems.Add(FieldPrefix + field.Id + "' has min above max.");
+            }
+        }
+
+        private static void ValidateFieldConstraints(FormField field, List<string> problems)
+        {
+            switch (field.Kind)
+            {
+                case FieldKind.Text:
+                    ValidateTextConstraints(field, problems);
+                    break;
+                case FieldKind.Number:
+                    ValidateNumberConstraints(field, problems);
+                    break;
+                case FieldKind.Date:
+                    ValidateDateConstraints(field, problems);
+                    break;
+                case FieldKind.Choice:
+                    ValidateChoiceConstraints(field, problems);
+                    break;
+            }
+        }
+
         private static void ValidateIds(List<FormField> fields, List<string> problems)
         {
             for (int i = 0; i < fields.Count; i++)
@@ -104,81 +164,39 @@ namespace AnointedAutomation.Forms
                     }
                     else if (IsParentPath(id, other))
                     {
-                        problems.Add("Field id '" + id + "' is a parent path of field id '" + other + "'.");
+                        problems.Add(FieldPrefix + id + "' is a parent path of field id '" + other + "'.");
                     }
                     else if (IsParentPath(other, id))
                     {
-                        problems.Add("Field id '" + other + "' is a parent path of field id '" + id + "'.");
+                        problems.Add(FieldPrefix + other + "' is a parent path of field id '" + id + "'.");
                     }
                 }
             }
         }
 
-        private static bool IsParentPath(string parent, string child)
+        private static void ValidateNumberConstraints(FormField field, List<string> problems)
         {
-            return child.StartsWith(parent + ".", StringComparison.Ordinal);
+            if (field.Min.HasValue && field.Max.HasValue && field.Min.Value > field.Max.Value)
+            {
+                problems.Add(FieldPrefix + field.Id + "' has min above max.");
+            }
         }
 
-        private static void ValidateConstraints(List<FormField> fields, List<string> problems)
+        private static void ValidateTextConstraints(FormField field, List<string> problems)
         {
-            for (int i = 0; i < fields.Count; i++)
+            if (field.MinLength.HasValue && field.MinLength.Value < 0)
             {
-                FormField field = fields[i];
+                problems.Add(FieldPrefix + field.Id + "' has a negative minLength.");
+            }
 
-                if (field.Kind == FieldKind.Text)
-                {
-                    if (field.MinLength.HasValue && field.MinLength.Value < 0)
-                    {
-                        problems.Add("Field '" + field.Id + "' has a negative minLength.");
-                    }
+            if (field.MaxLength.HasValue && field.MaxLength.Value < 0)
+            {
+                problems.Add(FieldPrefix + field.Id + "' has a negative maxLength.");
+            }
 
-                    if (field.MaxLength.HasValue && field.MaxLength.Value < 0)
-                    {
-                        problems.Add("Field '" + field.Id + "' has a negative maxLength.");
-                    }
-
-                    if (field.MinLength.HasValue && field.MaxLength.HasValue && field.MinLength.Value > field.MaxLength.Value)
-                    {
-                        problems.Add("Field '" + field.Id + "' has minLength above maxLength.");
-                    }
-                }
-
-                if (field.Kind == FieldKind.Number)
-                {
-                    if (field.Min.HasValue && field.Max.HasValue && field.Min.Value > field.Max.Value)
-                    {
-                        problems.Add("Field '" + field.Id + "' has min above max.");
-                    }
-                }
-
-                if (field.Kind == FieldKind.Date)
-                {
-                    if (field.MinDate.HasValue && field.MaxDate.HasValue && field.MinDate.Value > field.MaxDate.Value)
-                    {
-                        problems.Add("Field '" + field.Id + "' has min above max.");
-                    }
-                }
-
-                if (field.Kind == FieldKind.Choice)
-                {
-                    IReadOnlyList<string>? choices = field.Choices;
-
-                    if (choices == null || choices.Count == 0)
-                    {
-                        problems.Add("Field '" + field.Id + "' has an empty choice list.");
-                        continue;
-                    }
-
-                    HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-                    foreach (string choice in choices)
-                    {
-                        if (!seen.Add(choice))
-                        {
-                            problems.Add("Field '" + field.Id + "' has duplicate choice '" + choice + "'.");
-                            break;
-                        }
-                    }
-                }
+            if (field.MinLength.HasValue && field.MaxLength.HasValue && field.MinLength.Value > field.MaxLength.Value)
+            {
+                problems.Add(FieldPrefix + field.Id + "' has minLength above maxLength.");
             }
         }
     }
