@@ -11,6 +11,11 @@ The parameterized constructor parameter is renamed too. Code that reads or sets 
 `ResponseData` and `ResponseData<T>` `Links` gain `Sponsor` (`https://github.com/sponsors/AnointedAutomation`), the GitHub
 Sponsors page for the project. Every existing link is unchanged.
 
+## 5.2.1 (breaking rename)
+
+Released from master on its own: the 5.3.1 `GoogleTokenInfo.expires_in` to `expiresIn` rename on top of 5.2.0,
+without the 5.3.0 change.
+
 ## 5.2.0 (breaking)
 
 The parameterized constructors of `Bill`, `Contact`, `User` (the legacy 14-parameter overload), `GoogleObjects` and
