@@ -67,7 +67,7 @@ namespace AnointedAutomation.Cryptography
                 }
 
                 byte[] key = SecretBuffer.Allocate(KeyLength);
-                if (keyring.TryGetKey(parsed.Epoch, key) == false)
+                if (!keyring.TryGetKey(parsed.Epoch, key))
                 {
                     CryptographicOperations.ZeroMemory(key);
                     return ChannelOpenResult.Failure(ChannelError.UnknownEpoch);
@@ -86,7 +86,7 @@ namespace AnointedAutomation.Cryptography
                         CryptographicOperations.ZeroMemory(signatureMessage);
                     }
 
-                    if (signatureValid == false)
+                    if (!signatureValid)
                     {
                         return ChannelOpenResult.Failure(ChannelError.SignatureInvalid);
                     }
@@ -98,7 +98,7 @@ namespace AnointedAutomation.Cryptography
                         byte[] aad = BuildAad(channelBytes, parsed.PrefixBeforeCiphertext);
                         try
                         {
-                            if (AesGcm256.TryOpen(key, parsed.Nonce, parsed.CiphertextAndTag, aad, content) == false)
+                            if (!AesGcm256.TryOpen(key, parsed.Nonce, parsed.CiphertextAndTag, aad, content))
                             {
                                 return ChannelOpenResult.Failure(ChannelError.ContentAuthFailed);
                             }
@@ -109,7 +109,7 @@ namespace AnointedAutomation.Cryptography
                         }
 
                         opened = ledger.Claim(channelId, parsed.SenderUserId, parsed.SenderDeviceId, parsed.MessageId, nowUnixSeconds);
-                        if (opened == false)
+                        if (!opened)
                         {
                             return ChannelOpenResult.Failure(ChannelError.Replay);
                         }
@@ -120,7 +120,7 @@ namespace AnointedAutomation.Cryptography
                     }
                     finally
                     {
-                        if (content.Length > 0 && opened == false)
+                        if (content.Length > 0 && !opened)
                         {
                             CryptographicOperations.ZeroMemory(content);
                         }
@@ -199,7 +199,7 @@ namespace AnointedAutomation.Cryptography
             }
 
             string? senderDeviceId = sender.DeviceId;
-            if (senderDeviceId == null || IdentityText.IsValidDeviceId(senderDeviceId) == false)
+            if (senderDeviceId == null || !IdentityText.IsValidDeviceId(senderDeviceId))
             {
                 throw new ArgumentException("A channel sender needs a device id of 1 to 128 printable ASCII bytes.", nameof(sender));
             }
@@ -214,7 +214,7 @@ namespace AnointedAutomation.Cryptography
             }
 
             byte[] key = SecretBuffer.Allocate(KeyLength);
-            if (keyring.TryGetKey(epoch, key) == false)
+            if (!keyring.TryGetKey(epoch, key))
             {
                 CryptographicOperations.ZeroMemory(key);
                 throw new InvalidOperationException("The channel keyring has no key for its newest epoch.");
@@ -268,7 +268,7 @@ namespace AnointedAutomation.Cryptography
             }
             finally
             {
-                if (sealedOk == false)
+                if (!sealedOk)
                 {
                     CryptographicOperations.ZeroMemory(wire);
                 }
@@ -360,7 +360,7 @@ namespace AnointedAutomation.Cryptography
             }
 
             ReadOnlySpan<byte> senderUserIdBytes = wire.Slice(offset, userIdLength);
-            if (Utf8.IsValid(senderUserIdBytes) == false)
+            if (!Utf8.IsValid(senderUserIdBytes))
             {
                 return null;
             }

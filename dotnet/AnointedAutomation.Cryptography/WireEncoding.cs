@@ -256,7 +256,7 @@ namespace AnointedAutomation.Cryptography
 
         internal bool TryWriteByteString(ReadOnlySpan<byte> value)
         {
-            if (value.Length > byte.MaxValue || TryWriteU8((byte)value.Length) == false)
+            if (value.Length > byte.MaxValue || !TryWriteU8((byte)value.Length))
             {
                 return false;
             }
@@ -266,7 +266,7 @@ namespace AnointedAutomation.Cryptography
 
         internal bool TryWriteLongByteString(ReadOnlySpan<byte> value)
         {
-            if (TryWriteU32((uint)value.Length) == false)
+            if (!TryWriteU32((uint)value.Length))
             {
                 return false;
             }
@@ -370,7 +370,7 @@ namespace AnointedAutomation.Cryptography
         internal bool TryReadByteString(out ReadOnlySpan<byte> value)
         {
             value = default;
-            if (TryReadU8(out byte length) == false)
+            if (!TryReadU8(out byte length))
             {
                 return false;
             }
@@ -381,7 +381,7 @@ namespace AnointedAutomation.Cryptography
         internal bool TryReadLongByteString(out ReadOnlySpan<byte> value)
         {
             value = default;
-            if (TryReadU32(out uint length) == false || length > int.MaxValue)
+            if (!TryReadU32(out uint length) || length > int.MaxValue)
             {
                 return false;
             }
