@@ -213,33 +213,20 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             int index = 0;
             while (index < text.Length)
             {
-                while (index < text.Length && char.IsWhiteSpace(text[index]))
-                {
-                    index++;
-                }
+                index = SkipWhitespace(text, index);
                 if (index >= text.Length)
                 {
                     break;
                 }
 
                 int start = index;
-                while (index < text.Length)
+                index = FindSentenceEnd(text, index);
+                if (index < 0)
                 {
-                    char current = text[index];
-                    index++;
-                    if ((current == '.' || current == '!' || current == '?')
-                        && (index >= text.Length || char.IsWhiteSpace(text[index])))
-                    {
-                        break;
-                    }
+                    break;
                 }
 
-                int end = index;
-                while (end > start && char.IsWhiteSpace(text[end - 1]))
-                {
-                    end--;
-                }
-
+                int end = AdjustTrailingWhitespace(text, start, index);
                 if (end > start)
                 {
                     units.Add(new UnitSpan(start, end - start));
@@ -247,6 +234,46 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             return units;
+        }
+
+        private static int SkipWhitespace(string text, int start)
+        {
+            int cursor = start;
+            while (cursor < text.Length && char.IsWhiteSpace(text[cursor]))
+            {
+                cursor++;
+            }
+
+            return cursor;
+        }
+
+        private static int FindSentenceEnd(string text, int start)
+        {
+            int index = start;
+            while (index < text.Length)
+            {
+                char current = text[index];
+                index++;
+                if (current == '.' || current == '!' || current == '?')
+                {
+                    if (index >= text.Length || char.IsWhiteSpace(text[index]))
+                    {
+                        return index;
+                    }
+                }
+            }
+
+            return -1;
+        }
+
+        private static int AdjustTrailingWhitespace(string text, int start, int end)
+        {
+            while (end > start && char.IsWhiteSpace(text[end - 1]))
+            {
+                end--;
+            }
+
+            return end;
         }
 
         /// <summary>

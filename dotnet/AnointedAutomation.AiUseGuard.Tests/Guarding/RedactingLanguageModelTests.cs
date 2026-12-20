@@ -117,7 +117,8 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
             RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
             RedactingLanguageModel model = Guard(inner, GuardOptions(MaskingKind.Placeholder, false, new InMemoryAuditSink(), Id));
 
-            await model.Complete("Mail " + Email + " about SSN " + Ssn + ".", CancellationToken.None);
+            using var cts = new CancellationTokenSource();
+            await model.Complete("Mail " + Email + " about SSN " + Ssn + ".", cts.Token);
 
             Assert.DoesNotContain(Email, inner.LastPrompt, StringComparison.Ordinal);
             Assert.DoesNotContain(Ssn, inner.LastPrompt, StringComparison.Ordinal);
