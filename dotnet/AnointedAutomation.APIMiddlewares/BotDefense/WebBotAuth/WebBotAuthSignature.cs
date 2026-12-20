@@ -162,10 +162,32 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             return uri.GetLeftPart(UriPartial.Authority);
         }
-        /// <summary>Parses a Signature-Input header into its labelled signatures.</summary>
-        /// <param name="header">The Signature-Input header value.</param>
-        /// <returns>The parsed inputs, in header order.</returns>
-        /// <exception cref="FormatException">The header is not a valid structured field of inner lists with parameters.</exception>
+        private static List<string> ParseSignatureInputComponents(string label, string inner)
+        {
+            List<string> components = new List<string>();
+            foreach (string component in SplitInnerList(inner))
+            {
+                string trimmed = component.Trim();
+                if (trimmed.Length == 0)
+                {
+                    continue;
+                }
+                int closeQuote = trimmed[0] == '"' ? FindClosingQuote(trimmed) : -1;
+                if (closeQuote < 1 || (closeQuote + 1 < trimmed.Length && trimmed[closeQuote + 1] != ';'))
+                {
+                    throw new FormatException("Signature-Input component '" + trimmed + "' is not a quoted string.");
+                }
+                // The identifier is kept exactly as written (quotes and parameters included), because the
+                // signature base must reproduce it byte for byte.
+                components.Add(trimmed);
+            }
+            return components;
+        }
+
+        /// <summary>Parses one Signature-Input item.</summary>
+        /// <param name="item">The Signature-Input item.</param>
+        /// <returns>The parsed input.</returns>
+        /// <exception cref="FormatException">The item is not a valid inner list with parameters.</exception>
         private static WebBotAuthSignatureInput ParseSignatureInputItem(string item)
         {
             int equals = item.IndexOf('=');
@@ -186,23 +208,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             string inner = value.Substring(1, close - 1);
             string parameters = value.Substring(close + 1);
-            List<string> components = new List<string>();
-            foreach (string component in SplitInnerList(inner))
-            {
-                string trimmed = component.Trim();
-                if (trimmed.Length == 0)
-                {
-                    continue;
-                }
-                int closeQuote = trimmed[0] == '"' ? FindClosingQuote(trimmed) : -1;
-                if (closeQuote < 1 || (closeQuote + 1 < trimmed.Length && trimmed[closeQuote + 1] != ';'))
-                {
-                    throw new FormatException("Signature-Input component '" + trimmed + "' is not a quoted string.");
-                }
-                // The identifier is kept exactly as written (quotes and parameters included), because the
-                // signature base must reproduce it byte for byte.
-                components.Add(trimmed);
-            }
+            List<string> components = ParseSignatureInputComponents(label, inner);
             if (components.Count == 0)
             {
                 throw new FormatException("Signature-Input item '" + label + "' covers no components.");
@@ -210,6 +216,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             return new WebBotAuthSignatureInput(label, components, ParseParameters(parameters), value);
         }
 
+        /// <summary>Parses a Signature-Input header into its labelled signatures.</summary>
+        /// <param name="header">The Signature-Input header value.</param>
+        /// <returns>The parsed inputs, in header order.</returns>
+        /// <exception cref="FormatException">The header is not a valid structured field of inner lists with parameters.</exception>
         public static IReadOnlyList<WebBotAuthSignatureInput> ParseSignatureInput(string header)
         {
             if (string.IsNullOrWhiteSpace(header))
@@ -309,6 +319,24 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             return agent.Trim();
         }
 
+        private static string PathValue(Uri target)
+        {
+            if (string.IsNullOrEmpty(target.AbsolutePath))
+            {
+                return "/";
+            }
+            return target.AbsolutePath;
+        }
+
+        private static string QueryValue(Uri target)
+        {
+            if (string.IsNullOrEmpty(target.Query))
+            {
+                return "?";
+            }
+            return target.Query;
+        }
+
         private static string Derived(WebBotAuthRequest request, Uri target, string name)
         {
             switch (name.ToLowerInvariant())
@@ -320,9 +348,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 case "@method":
                     return request.Method;
                 case "@path":
-                    return string.IsNullOrEmpty(target.AbsolutePath) ? "/" : target.AbsolutePath;
+                    return PathValue(target);
                 case "@query":
-                    return string.IsNullOrEmpty(target.Query) ? "?" : target.Query;
+                    return QueryValue(target);
                 case "@scheme":
                     return target.Scheme;
                 case "@signature-agent":

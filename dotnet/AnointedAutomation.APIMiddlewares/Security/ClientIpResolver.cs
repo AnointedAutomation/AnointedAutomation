@@ -116,20 +116,21 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 return peer;
             }
-            if (honorCfConnectingIp && cloudflareRanges != null && cloudflareRanges.Contains(peer))
+            IPAddress? cfAddress = TryResolveCloudflare(context, peer, honorCfConnectingIp, cloudflareRanges);
+            if (cfAddress != null)
             {
-                string cf = context.Request.Headers["CF-Connecting-IP"].ToString();
-                IPAddress? cfAddress;
-                if (TryParseEntry(cf, out cfAddress))
-                {
-                    return cfAddress;
-                }
+                return cfAddress;
             }
             string forwarded = context.Request.Headers["X-Forwarded-For"].ToString();
             if (string.IsNullOrWhiteSpace(forwarded))
             {
                 return peer;
             }
+            return ResolveForwarded(forwarded, trusted, peer);
+        }
+
+        private static IPAddress? ResolveForwarded(string forwarded, IpNetworkList trusted, IPAddress? peer)
+        {
             string[] entries = forwarded.Split(',');
             IPAddress? leftMost = null;
             for (int i = entries.Length - 1; i >= 0; i--)
@@ -147,6 +148,21 @@ namespace AnointedAutomation.APIMiddleware.Security
                 leftMost = parsed;
             }
             return leftMost != null ? leftMost : peer;
+        }
+
+        private static IPAddress? TryResolveCloudflare(HttpContext context, IPAddress? peer, bool honorCfConnectingIp, IpNetworkList? cloudflareRanges)
+        {
+            if (!honorCfConnectingIp || cloudflareRanges == null || peer == null || !cloudflareRanges.Contains(peer))
+            {
+                return null;
+            }
+            string cf = context.Request.Headers["CF-Connecting-IP"].ToString();
+            IPAddress? cfAddress;
+            if (TryParseEntry(cf, out cfAddress))
+            {
+                return cfAddress;
+            }
+            return null;
         }
 
         /// <summary>

@@ -311,52 +311,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 
         private WebBotAuthResult VerifyOne(WebBotAuthRequest request, WebBotAuthSignatureInput input, byte[] signature, WebBotAuthKeySet keySet, string agent)
         {
-            foreach (string required in RequiredComponents)
+            WebBotAuthResult? early = ValidateRequiredAndTiming(input, agent, out DateTimeOffset createdAt, out string? expiresValue);
+            if (early != null)
             {
-                if (!input.Covers(required))
-                {
-                    return WebBotAuthResult.Invalid("The signature does not cover " + required + ", so it could be replayed against another target.", null, agent);
-                }
+                return early;
             }
-            string? tag = input.Parameter("tag");
-            if (!string.Equals(tag, "web-bot-auth", StringComparison.OrdinalIgnoreCase))
-            {
-                return WebBotAuthResult.Invalid("The signature must carry tag=\"web-bot-auth\"; this request names another signature use.", null, agent);
-            }
-            string? createdValue = input.Parameter("created");
-            if (string.IsNullOrEmpty(createdValue))
-            {
-                return WebBotAuthResult.Invalid("The signature has no created parameter.", null, agent);
-            }
-            long created;
-            if (!long.TryParse(createdValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out created) || created < 0)
-            {
-                return WebBotAuthResult.Malformed("The created parameter is not a Unix time.", agent);
-            }
-            DateTimeOffset now = _clock();
-            DateTimeOffset createdAt = DateTimeOffset.FromUnixTimeSeconds(created);
-            if (createdAt > now + Options.ClockSkew)
-            {
-                return WebBotAuthResult.Invalid("The signature was created in the future.", null, agent);
-            }
-            if (Options.MaxSignatureAge > TimeSpan.Zero && now - createdAt > Options.MaxSignatureAge + Options.ClockSkew)
-            {
-                return WebBotAuthResult.Invalid("The signature is older than " + Options.MaxSignatureAge + ".", null, agent);
-            }
-            string? expiresValue = input.Parameter("expires");
-            if (!string.IsNullOrEmpty(expiresValue))
-            {
-                long expires;
-                if (!long.TryParse(expiresValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out expires) || expires < 0)
-                {
-                    return WebBotAuthResult.Malformed("The expires parameter is not a Unix time.", agent);
-                }
-                if (now - Options.ClockSkew > DateTimeOffset.FromUnixTimeSeconds(expires))
-                {
-                    return WebBotAuthResult.Invalid("The signature has expired.", null, agent);
-                }
-            }
-
             string? keyId = input.Parameter("keyid");
             WebBotAuthKey? key = SelectKey(keySet, keyId);
             if (key == null)
@@ -381,24 +340,109 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 LogMalformed("the signature base", agent, key.Kid, ex);
                 return WebBotAuthResult.Malformed(ex.Message, agent);
             }
+            return VerifyWithRegisteredVerifiers(request, input, signature, key, agent, algorithm, signatureBase, createdAt, expiresValue);
+        }
 
+        private WebBotAuthResult? CheckRequiredComponents(WebBotAuthSignatureInput input, string agent)
+        {
+            foreach (string required in RequiredComponents)
+            {
+                if (!input.Covers(required))
+                {
+                    return WebBotAuthResult.Invalid("The signature does not cover " + required + ", so it could be replayed against another target.", null, agent);
+                }
+            }
+            return null;
+        }
+
+        private WebBotAuthResult? ValidateExpires(string? expiresValue, DateTimeOffset now, string agent)
+        {
+            if (string.IsNullOrEmpty(expiresValue))
+            {
+                return null;
+            }
+            long expires;
+            if (!long.TryParse(expiresValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out expires) || expires < 0)
+            {
+                return WebBotAuthResult.Malformed("The expires parameter is not a Unix time.", agent);
+            }
+            if (now - Options.ClockSkew > DateTimeOffset.FromUnixTimeSeconds(expires))
+            {
+                return WebBotAuthResult.Invalid("The signature has expired.", null, agent);
+            }
+            return null;
+        }
+
+        private WebBotAuthResult? ValidateRequiredAndTiming(WebBotAuthSignatureInput input, string agent, out DateTimeOffset createdAt, out string? expiresValue)
+        {
+            createdAt = DateTimeOffset.MinValue;
+            expiresValue = null;
+            WebBotAuthResult? requiredCheck = CheckRequiredComponents(input, agent);
+            if (requiredCheck != null)
+            {
+                return requiredCheck;
+            }
+            string? tag = input.Parameter("tag");
+            if (!string.Equals(tag, "web-bot-auth", StringComparison.OrdinalIgnoreCase))
+            {
+                return WebBotAuthResult.Invalid("The signature must carry tag=\"web-bot-auth\"; this request names another signature use.", null, agent);
+            }
+            string? createdValue = input.Parameter("created");
+            if (string.IsNullOrEmpty(createdValue))
+            {
+                return WebBotAuthResult.Invalid("The signature has no created parameter.", null, agent);
+            }
+            long created;
+            if (!long.TryParse(createdValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out created) || created < 0)
+            {
+                return WebBotAuthResult.Malformed("The created parameter is not a Unix time.", agent);
+            }
+            DateTimeOffset now = _clock();
+            createdAt = DateTimeOffset.FromUnixTimeSeconds(created);
+            if (createdAt > now + Options.ClockSkew)
+            {
+                return WebBotAuthResult.Invalid("The signature was created in the future.", null, agent);
+            }
+            if (Options.MaxSignatureAge > TimeSpan.Zero && now - createdAt > Options.MaxSignatureAge + Options.ClockSkew)
+            {
+                return WebBotAuthResult.Invalid("The signature is older than " + Options.MaxSignatureAge + ".", null, agent);
+            }
+            expiresValue = input.Parameter("expires");
+            return ValidateExpires(expiresValue, now, agent);
+        }
+
+        private WebBotAuthResult? TryAcceptNonce(WebBotAuthSignatureInput input, WebBotAuthKey key, string agent, DateTimeOffset createdAt, string? expiresValue)
+        {
+            if (!Options.ReplayGuardEnabled || _nonces == null)
+            {
+                return null;
+            }
+            string? nonce = input.Parameter("nonce");
+            if (nonce == null || nonce.Length == 0)
+            {
+                return null;
+            }
+            DateTimeOffset now = _clock();
+            DateTimeOffset until = NonceRetention(now, createdAt, expiresValue);
+            if (!_nonces.TryAccept(agent, key.Kid, nonce, until))
+            {
+                return WebBotAuthResult.Invalid("The nonce was already used; this is a replayed request.", key.Kid, agent);
+            }
+            return null;
+        }
+
+        private WebBotAuthResult VerifyWithRegisteredVerifiers(WebBotAuthRequest request, WebBotAuthSignatureInput input, byte[] signature, WebBotAuthKey key, string agent, string algorithm, byte[] signatureBase, DateTimeOffset createdAt, string? expiresValue)
+        {
             bool sawInvalid = false;
             foreach (IWebBotAuthSignatureVerifier verifier in _signatures)
             {
                 WebBotAuthSignatureCheck check = verifier.Verify(algorithm, key, signatureBase, signature);
                 if (check == WebBotAuthSignatureCheck.Valid)
                 {
-                    if (Options.ReplayGuardEnabled && _nonces != null)
+                    WebBotAuthResult? replay = TryAcceptNonce(input, key, agent, createdAt, expiresValue);
+                    if (replay != null)
                     {
-                        string? nonce = input.Parameter("nonce");
-                        if (nonce != null && nonce.Length > 0)
-                        {
-                            DateTimeOffset until = NonceRetention(now, createdAt, expiresValue);
-                            if (!_nonces.TryAccept(agent, key.Kid, nonce, until))
-                            {
-                                return WebBotAuthResult.Invalid("The nonce was already used; this is a replayed request.", key.Kid, agent);
-                            }
-                        }
+                        return replay;
                     }
                     return WebBotAuthResult.Verified(key.Kid == null ? "unknown" : key.Kid, agent);
                 }
