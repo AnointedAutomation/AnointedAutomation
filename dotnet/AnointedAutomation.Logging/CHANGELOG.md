@@ -1,5 +1,9 @@
 # Changelog: AnointedAutomation.Logging
 
+## 4.0.0 (breaking)
+
+Recompile every consumer. Pass one tuple directly or group two to four tuples with `LogProps.Of(("id", id), ("key", key))` in LogMessage and LogSource calls. Replace named p1 through p4 arguments with properties. Scope calls are unchanged. Subscriber and formatter failures still produce warnings except for out-of-memory, stack overflow and access violation exceptions, which propagate.
+
 ## 3.0.0 (breaking)
 
 Reference-type members of `LogMessage` are PascalCase, following the Anointed hybrid casing rule (value types camelCase, reference types PascalCase). The serialized names follow the members and are NOT pinned (owner decision 2026-11-30): the wire and storage names change too, so every consumer that reads raw logs must switch to the new field names.

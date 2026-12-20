@@ -131,8 +131,8 @@ Found a bug or have a request? Open an issue at [https://github.com/AnointedAuto
 ## Structured logging (1.1.0)
 
 ```csharp
-// Up to four properties inline; they land in StructuredProperties and, as JSON, in Properties.
-LogMessage.Warning($"Refund failed for order {orderId}", ex, ("orderId", orderId), ("store", storeSlug));
+// Group two to four properties with LogProps.Of; they land in StructuredProperties and, as JSON, in Properties.
+LogMessage.Warning($"Refund failed for order {orderId}", ex, LogProps.Of(("orderId", orderId), ("store", storeSlug)));
 LogMessage.Debug($"cache miss {key}");          // MessageType.Debug = 7, Trace = 8 (appended, never renumbered)
 
 // Scopes flow through awaits and tasks (AsyncLocal); inner scopes and call-site values win on a repeated key.
