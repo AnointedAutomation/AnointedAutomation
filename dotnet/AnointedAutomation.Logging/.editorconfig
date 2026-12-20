@@ -1,0 +1,8 @@
+# Public factory overloads keep their p1..p4 and compiler caller-info parameters so the public API does not
+# change. Issue #1683 defers their S107 findings to the owner decision in #1692, so S107 is off for these two
+# files only until that decision lands.
+[LogMessage.Factories.cs]
+dotnet_diagnostic.S107.severity = none
+
+[LogSource.cs]
+dotnet_diagnostic.S107.severity = none
