@@ -528,26 +528,34 @@ namespace AnointedAutomation.Optimization.Logging
             return line > 0 ? $"{stem}.{member}:{line}" : $"{stem}.{member}";
         }
 
-        /// <summary>
-        /// Extracts the actual method name from async state machine types.
-        /// </summary>
-        /// <param name="declaringTypeName">The compiler-generated declaring type name.</param>
-        /// <returns>The formatted method name, or null.</returns>
-        private static string? TryResolveAsyncMethodName(string declaringTypeName)
+        private static string? TryResolveStackFrame(StackFrame frame)
         {
-            if (!declaringTypeName.Contains("+<") || !declaringTypeName.Contains(">d"))
+            System.Reflection.MethodBase? method = frame.GetMethod();
+            if (method == null) return null;
+
+            string declaringTypeName = DescribeDeclaringType(method);
+            string methodName = method.Name;
+
+            // Skip LogMessage constructors
+            if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal))
             {
                 return null;
             }
-            int startIndex = declaringTypeName.IndexOf("+<") + 2;
-            int endIndex = declaringTypeName.IndexOf(">d", startIndex);
-            if (startIndex <= 1 || endIndex <= startIndex)
+
+            // Check if this is an async state machine generated method
+            if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal) && declaringTypeName.Contains("+<") && declaringTypeName.Contains(">d"))
+            {
+                return TryResolveAsyncMethodName(declaringTypeName);
+            }
+
+            // Check if this is a lambda or anonymous method
+            if (methodName.Contains("<") && methodName.Contains(">"))
             {
                 return null;
             }
-            string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
-            string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
-            return $"{actualClassName}.{actualMethodName}";
+
+            // For regular methods, return the full name
+            return $"{declaringTypeName}.{methodName}";
         }
 
         private static string GetMethodNameFromStackTrace(StackTrace stackTrace)
@@ -558,34 +566,11 @@ namespace AnointedAutomation.Optimization.Logging
                 StackFrame? frame = stackTrace.GetFrame(i);
                 if (frame == null) continue;
 
-                System.Reflection.MethodBase? method = frame.GetMethod();
-                if (method == null) continue;
-
-                string declaringTypeName = DescribeDeclaringType(method);
-                string methodName = method.Name;
-
-                // Skip LogMessage constructors
-                if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal)) continue;
-
-                // Check if this is an async state machine generated method
-                if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal) && declaringTypeName.Contains("+<") && declaringTypeName.Contains(">d"))
+                string? resolved = TryResolveStackFrame(frame);
+                if (resolved != null)
                 {
-                    string? resolved = TryResolveAsyncMethodName(declaringTypeName);
-                    if (resolved != null)
-                    {
-                        return resolved;
-                    }
+                    return resolved;
                 }
-
-                // Check if this is a lambda or anonymous method  
-                if (methodName.Contains("<") && methodName.Contains(">"))
-                {
-                    // This is a lambda/anonymous method, keep looking up the stack
-                    continue;
-                }
-
-                // For regular methods, return the full name
-                return $"{declaringTypeName}.{methodName}";
             }
 
             // Fallback to the first frame method
@@ -612,6 +597,28 @@ namespace AnointedAutomation.Optimization.Logging
         {
             LogStoreCapture.Record(log);
             Dispatcher.Raise(log);
+        }
+
+        /// <summary>
+        /// Extracts the actual method name from async state machine types.
+        /// </summary>
+        /// <param name="declaringTypeName">The compiler-generated declaring type name.</param>
+        /// <returns>The formatted method name, or null.</returns>
+        private static string? TryResolveAsyncMethodName(string declaringTypeName)
+        {
+            if (!declaringTypeName.Contains("+<") || !declaringTypeName.Contains(">d"))
+            {
+                return null;
+            }
+            int startIndex = declaringTypeName.IndexOf("+<") + 2;
+            int endIndex = declaringTypeName.IndexOf(">d", startIndex);
+            if (startIndex <= 1 || endIndex <= startIndex)
+            {
+                return null;
+            }
+            string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
+            string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
+            return $"{actualClassName}.{actualMethodName}";
         }
 
         // Define the delegate and event
