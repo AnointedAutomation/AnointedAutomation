@@ -21,23 +21,23 @@ namespace AnointedAutomation.Cryptography
         /// <summary>Gets the new device identifier.</summary>
         public string DeviceId { get; }
 
-        /// <summary>Gets the 32 byte X25519 public key of the new device.</summary>
-        public byte[] PublicKey { get; }
+        /// <summary>Gets the expiry time in Unix seconds.</summary>
+        public long ExpiresAtUnixSeconds { get; }
 
         /// <summary>Gets the 16 byte link nonce.</summary>
         public byte[] LinkNonce { get; }
 
-        /// <summary>Gets the expiry time in Unix seconds.</summary>
-        public long ExpiresAtUnixSeconds { get; }
-
-        internal ReadOnlySpan<byte> PublicKeySpan
-        {
-            get { return PublicKey; }
-        }
+        /// <summary>Gets the 32 byte X25519 public key of the new device.</summary>
+        public byte[] PublicKey { get; }
 
         internal ReadOnlySpan<byte> LinkNonceSpan
         {
             get { return LinkNonce; }
+        }
+
+        internal ReadOnlySpan<byte> PublicKeySpan
+        {
+            get { return PublicKey; }
         }
     }
 }

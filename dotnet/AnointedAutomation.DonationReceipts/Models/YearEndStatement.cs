@@ -16,9 +16,9 @@ namespace AnointedAutomation.DonationReceipts
     /// </summary>
     public sealed class YearEndStatement
     {
-        private readonly IReadOnlyList<MemberTotals> _members;
-        private readonly IReadOnlyList<StatementLine> _lines;
         private readonly IReadOnlyList<ReceiptFinding> _findings;
+        private readonly IReadOnlyList<StatementLine> _lines;
+        private readonly IReadOnlyList<MemberTotals> _members;
 
         /// <summary>Creates a year-end statement. The builder constructs it; a caller reads it.</summary>
         /// <param name="householdId">The household that receives the statement.</param>
@@ -98,20 +98,38 @@ namespace AnointedAutomation.DonationReceipts
             _findings = new List<ReceiptFinding>(findings).AsReadOnly();
         }
 
+        /// <summary>The cash given by the whole household in integer minor units.</summary>
+        public long CashTotalMinor { get; }
+
+        /// <summary>The part of that cash the household may deduct, after any quid pro quo reductions.</summary>
+        public long DeductibleTotalMinor { get; }
+
+        /// <summary>How many of the household's gifts fall outside the year and were left out.</summary>
+        public int ExcludedGiftCount { get; }
+
+        /// <summary>The findings the rules produced, ordered by code.</summary>
+        public IReadOnlyList<ReceiptFinding> Findings { get { return _findings; } }
+
         /// <summary>The household that receives the statement.</summary>
         public string HouseholdId { get; }
-
-        /// <summary>The calendar year the statement covers.</summary>
-        public int Year { get; }
 
         /// <summary>The date the statement was issued, from the caller's clock.</summary>
         public DateOnly IssuedOn { get; }
 
-        /// <summary>The legal name of the charity.</summary>
-        public string OrganizationName { get; }
+        /// <summary>The gift lines, in date then gift id order.</summary>
+        public IReadOnlyList<StatementLine> Lines { get { return _lines; } }
+
+        /// <summary>The members and their totals, sorted by donor id.</summary>
+        public IReadOnlyList<MemberTotals> Members { get { return _members; } }
+
+        /// <summary>How many non-cash gifts the household gave in the year, which has no dollar total.</summary>
+        public int NonCashCount { get; }
 
         /// <summary>The charity's employer identification number, in <c>NN-NNNNNNN</c> form.</summary>
         public string OrganizationEin { get; }
+
+        /// <summary>The legal name of the charity.</summary>
+        public string OrganizationName { get; }
 
         /// <summary>The name of the person who signs the statement, when the organization has one.</summary>
         [JsonIgnore]
@@ -121,26 +139,8 @@ namespace AnointedAutomation.DonationReceipts
         [JsonIgnore]
         public string? SignerTitle { get; }
 
-        /// <summary>The members and their totals, sorted by donor id.</summary>
-        public IReadOnlyList<MemberTotals> Members { get { return _members; } }
-
-        /// <summary>The gift lines, in date then gift id order.</summary>
-        public IReadOnlyList<StatementLine> Lines { get { return _lines; } }
-
-        /// <summary>The cash given by the whole household in integer minor units.</summary>
-        public long CashTotalMinor { get; }
-
-        /// <summary>The part of that cash the household may deduct, after any quid pro quo reductions.</summary>
-        public long DeductibleTotalMinor { get; }
-
-        /// <summary>How many non-cash gifts the household gave in the year, which has no dollar total.</summary>
-        public int NonCashCount { get; }
-
-        /// <summary>How many of the household's gifts fall outside the year and were left out.</summary>
-        public int ExcludedGiftCount { get; }
-
-        /// <summary>The findings the rules produced, ordered by code.</summary>
-        public IReadOnlyList<ReceiptFinding> Findings { get { return _findings; } }
+        /// <summary>The calendar year the statement covers.</summary>
+        public int Year { get; }
 
         /// <summary>Serializes the statement as indented camelCase JSON, with dates as <c>yyyy-MM-dd</c>.</summary>
         /// <returns>The JSON text. The same statement always produces the same bytes.</returns>

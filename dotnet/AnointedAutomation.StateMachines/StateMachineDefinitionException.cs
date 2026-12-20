@@ -35,14 +35,14 @@ namespace AnointedAutomation.StateMachines
         public string Code { get; }
 
         /// <summary>
-        /// The transition id the problem belongs to, or an empty string when the problem is not tied to a transition.
-        /// </summary>
-        public string TransitionId { get; }
-
-        /// <summary>
         /// A plain-language description of the problem.
         /// </summary>
         public string Message { get; }
+
+        /// <summary>
+        /// The transition id the problem belongs to, or an empty string when the problem is not tied to a transition.
+        /// </summary>
+        public string TransitionId { get; }
     }
 
     /// <summary>

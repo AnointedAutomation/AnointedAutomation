@@ -168,11 +168,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The repository relative path of the plist.
-        /// </summary>
-        public string Path { get; }
-
-        /// <summary>
         /// The keys of the root dictionary, in document order.
         /// </summary>
         public IReadOnlyList<string> Keys
@@ -182,6 +177,124 @@ namespace AnointedAutomation.Compliance
                 List<string> keys = new List<string>(Entries.Keys);
                 return keys;
             }
+        }
+
+        /// <summary>
+        /// The repository relative path of the plist.
+        /// </summary>
+        public string Path { get; }
+
+        /// <summary>
+        /// Reads a boolean value.
+        /// </summary>
+        /// <param name="key">The key to read.</param>
+        /// <returns>The value, or null when the key is absent or is not a boolean.</returns>
+        public bool? GetBoolean(string key)
+        {
+            if (!Entries.TryGetValue(key, out XElement? element))
+            {
+                return null;
+            }
+
+            if (string.Equals(element.Name.LocalName, "true", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (string.Equals(element.Name.LocalName, "false", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Reads a nested dictionary.
+        /// </summary>
+        /// <param name="key">The key to read.</param>
+        /// <returns>The nested document, or null when the key is absent or is not a dictionary.</returns>
+        public PlistDocument? GetDictionary(string key)
+        {
+            if (Entries.TryGetValue(key, out XElement? element) && string.Equals(element.Name.LocalName, "dict", StringComparison.Ordinal))
+            {
+                return new PlistDocument(Path, ReadEntries(element));
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Reads an array of dictionaries.
+        /// </summary>
+        /// <param name="key">The key to read.</param>
+        /// <returns>The dictionaries, or an empty list when the key is absent or holds no dictionaries.</returns>
+        public IReadOnlyList<PlistDocument> GetDictionaryArray(string key)
+        {
+            List<PlistDocument> values = new List<PlistDocument>();
+            if (!Entries.TryGetValue(key, out XElement? element) || !string.Equals(element.Name.LocalName, "array", StringComparison.Ordinal))
+            {
+                return values;
+            }
+
+            foreach (XElement child in element.Elements())
+            {
+                if (string.Equals(child.Name.LocalName, "dict", StringComparison.Ordinal))
+                {
+                    values.Add(new PlistDocument(Path, ReadEntries(child)));
+                }
+            }
+
+            return values;
+        }
+
+        /// <summary>
+        /// Reads a string value.
+        /// </summary>
+        /// <param name="key">The key to read.</param>
+        /// <returns>The value, or null when the key is absent or is not a string.</returns>
+        public string? GetString(string key)
+        {
+            if (Entries.TryGetValue(key, out XElement? element) && string.Equals(element.Name.LocalName, "string", StringComparison.Ordinal))
+            {
+                return element.Value;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Reads a string array.
+        /// </summary>
+        /// <param name="key">The key to read.</param>
+        /// <returns>The strings, or an empty list when the key is absent or is not an array of strings.</returns>
+        public IReadOnlyList<string> GetStringArray(string key)
+        {
+            List<string> values = new List<string>();
+            if (!Entries.TryGetValue(key, out XElement? element) || !string.Equals(element.Name.LocalName, "array", StringComparison.Ordinal))
+            {
+                return values;
+            }
+
+            foreach (XElement child in element.Elements())
+            {
+                if (string.Equals(child.Name.LocalName, "string", StringComparison.Ordinal))
+                {
+                    values.Add(child.Value);
+                }
+            }
+
+            return values;
+        }
+
+        /// <summary>
+        /// Tells whether the root dictionary has a key.
+        /// </summary>
+        /// <param name="key">The key to look for.</param>
+        /// <returns>True when the key is present.</returns>
+        public bool HasKey(string key)
+        {
+            return Entries.ContainsKey(key);
         }
 
         /// <summary>
@@ -235,119 +348,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Tells whether the root dictionary has a key.
-        /// </summary>
-        /// <param name="key">The key to look for.</param>
-        /// <returns>True when the key is present.</returns>
-        public bool HasKey(string key)
-        {
-            return Entries.ContainsKey(key);
-        }
-
-        /// <summary>
-        /// Reads a string value.
-        /// </summary>
-        /// <param name="key">The key to read.</param>
-        /// <returns>The value, or null when the key is absent or is not a string.</returns>
-        public string? GetString(string key)
-        {
-            if (Entries.TryGetValue(key, out XElement? element) && string.Equals(element.Name.LocalName, "string", StringComparison.Ordinal))
-            {
-                return element.Value;
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Reads a boolean value.
-        /// </summary>
-        /// <param name="key">The key to read.</param>
-        /// <returns>The value, or null when the key is absent or is not a boolean.</returns>
-        public bool? GetBoolean(string key)
-        {
-            if (!Entries.TryGetValue(key, out XElement? element))
-            {
-                return null;
-            }
-
-            if (string.Equals(element.Name.LocalName, "true", StringComparison.Ordinal))
-            {
-                return true;
-            }
-
-            if (string.Equals(element.Name.LocalName, "false", StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Reads a nested dictionary.
-        /// </summary>
-        /// <param name="key">The key to read.</param>
-        /// <returns>The nested document, or null when the key is absent or is not a dictionary.</returns>
-        public PlistDocument? GetDictionary(string key)
-        {
-            if (Entries.TryGetValue(key, out XElement? element) && string.Equals(element.Name.LocalName, "dict", StringComparison.Ordinal))
-            {
-                return new PlistDocument(Path, ReadEntries(element));
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Reads a string array.
-        /// </summary>
-        /// <param name="key">The key to read.</param>
-        /// <returns>The strings, or an empty list when the key is absent or is not an array of strings.</returns>
-        public IReadOnlyList<string> GetStringArray(string key)
-        {
-            List<string> values = new List<string>();
-            if (!Entries.TryGetValue(key, out XElement? element) || !string.Equals(element.Name.LocalName, "array", StringComparison.Ordinal))
-            {
-                return values;
-            }
-
-            foreach (XElement child in element.Elements())
-            {
-                if (string.Equals(child.Name.LocalName, "string", StringComparison.Ordinal))
-                {
-                    values.Add(child.Value);
-                }
-            }
-
-            return values;
-        }
-
-        /// <summary>
-        /// Reads an array of dictionaries.
-        /// </summary>
-        /// <param name="key">The key to read.</param>
-        /// <returns>The dictionaries, or an empty list when the key is absent or holds no dictionaries.</returns>
-        public IReadOnlyList<PlistDocument> GetDictionaryArray(string key)
-        {
-            List<PlistDocument> values = new List<PlistDocument>();
-            if (!Entries.TryGetValue(key, out XElement? element) || !string.Equals(element.Name.LocalName, "array", StringComparison.Ordinal))
-            {
-                return values;
-            }
-
-            foreach (XElement child in element.Elements())
-            {
-                if (string.Equals(child.Name.LocalName, "dict", StringComparison.Ordinal))
-                {
-                    values.Add(new PlistDocument(Path, ReadEntries(child)));
-                }
-            }
-
-            return values;
-        }
-
-        /// <summary>
         /// Reads the key/value pairs of a dictionary element.
         /// </summary>
         /// <param name="dictionary">The dictionary element.</param>
@@ -390,14 +390,14 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The service name.
-        /// </summary>
-        public string Name { get; }
-
-        /// <summary>
         /// The declared foreground service type, or an empty string when the service declares none.
         /// </summary>
         public string ForegroundServiceType { get; }
+
+        /// <summary>
+        /// The service name.
+        /// </summary>
+        public string Name { get; }
     }
 
     /// <summary>
@@ -428,6 +428,11 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// The declared metadata entries, keyed by name.
+        /// </summary>
+        public IReadOnlyList<KeyValuePair<string, string>> MetaData { get; }
+
+        /// <summary>
         /// The repository relative path of the manifest.
         /// </summary>
         public string Path { get; }
@@ -446,11 +451,6 @@ namespace AnointedAutomation.Compliance
         /// The declared target SDK version, or null when the manifest does not declare one.
         /// </summary>
         public int? TargetSdkVersion { get; }
-
-        /// <summary>
-        /// The declared metadata entries, keyed by name.
-        /// </summary>
-        public IReadOnlyList<KeyValuePair<string, string>> MetaData { get; }
 
         /// <summary>
         /// Parses a manifest, tolerating a malformed file.

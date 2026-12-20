@@ -25,28 +25,28 @@ namespace AnointedAutomation.Compliance
         public string Detail { get; set; } = string.Empty;
 
         /// <summary>
-        /// The purposes the data is used for, for example <c>App Functionality</c> or <c>Analytics</c>.
-        /// </summary>
-        [JsonProperty("purposes")]
-        public List<string> Purposes { get; set; } = new List<string>();
-
-        /// <summary>
         /// True when the data is linked to the user's identity.
         /// </summary>
         [JsonProperty("linkedToUser")]
         public bool linkedToUser { get; set; }
 
         /// <summary>
-        /// True when the data is used for tracking across apps or websites.
+        /// The purposes the data is used for, for example <c>App Functionality</c> or <c>Analytics</c>.
         /// </summary>
-        [JsonProperty("usedForTracking")]
-        public bool usedForTracking { get; set; }
+        [JsonProperty("purposes")]
+        public List<string> Purposes { get; set; } = new List<string>();
 
         /// <summary>
         /// True when the data leaves the app through a third-party SDK, so Google's Data safety form must mark it shared.
         /// </summary>
         [JsonProperty("sharedWithThirdParties")]
         public bool sharedWithThirdParties { get; set; }
+
+        /// <summary>
+        /// True when the data is used for tracking across apps or websites.
+        /// </summary>
+        [JsonProperty("usedForTracking")]
+        public bool usedForTracking { get; set; }
     }
 
     /// <summary>

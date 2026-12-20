@@ -105,22 +105,22 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <summary>The stable id.</summary>
         public CharterFacetId Id { get; }
 
+        /// <summary>The name of the <see cref="Love"/> bool that models it, or null when no love flag fits.</summary>
+        public string? LoveMember { get; }
+
+        /// <summary>The plain question an agent answers about a proposed action.</summary>
+        public string Question { get; }
+
+        /// <summary>The sins it opposes.</summary>
+        public IReadOnlyList<SinId> Sins { get; }
+
         /// <summary>The tenet this facet serves.</summary>
         public Tenet Tenet { get; }
 
         /// <summary>The verse that states it.</summary>
         public ScriptureReference Verse { get; }
 
-        /// <summary>The plain question an agent answers about a proposed action.</summary>
-        public string Question { get; }
-
-        /// <summary>The name of the <see cref="Love"/> bool that models it, or null when no love flag fits.</summary>
-        public string? LoveMember { get; }
-
         /// <summary>The virtues it upholds.</summary>
         public IReadOnlyList<VirtueId> Virtues { get; }
-
-        /// <summary>The sins it opposes.</summary>
-        public IReadOnlyList<SinId> Sins { get; }
     }
 }

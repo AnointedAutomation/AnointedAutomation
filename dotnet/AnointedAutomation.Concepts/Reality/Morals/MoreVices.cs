@@ -12,11 +12,11 @@ namespace AnointedAutomation.Concepts
     public sealed class Idolatry : MoralConcept
     {
         /// <inheritdoc/>
+        public override Gravity Gravity => Gravity.Grave;
+        /// <inheritdoc/>
         public override string Name => "Idolatry";
         /// <inheritdoc/>
         public override string Scripture => "Exodus 20:3";
-        /// <inheritdoc/>
-        public override Gravity Gravity => Gravity.Grave;
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
     }
@@ -25,11 +25,11 @@ namespace AnointedAutomation.Concepts
     public sealed class Adultery : MoralConcept
     {
         /// <inheritdoc/>
+        public override Gravity Gravity => Gravity.Grave;
+        /// <inheritdoc/>
         public override string Name => "Adultery";
         /// <inheritdoc/>
         public override string Scripture => "Exodus 20:14";
-        /// <inheritdoc/>
-        public override Gravity Gravity => Gravity.Grave;
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) =>
             facet is LoveFacet || facet is Faithfulness || facet is Justice;
@@ -39,11 +39,11 @@ namespace AnointedAutomation.Concepts
     public sealed class Pride : MoralConcept
     {
         /// <inheritdoc/>
+        public override Gravity Gravity => Gravity.Serious;
+        /// <inheritdoc/>
         public override string Name => "Pride";
         /// <inheritdoc/>
         public override string Scripture => "Proverbs 16:18";
-        /// <inheritdoc/>
-        public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet || facet is Faithfulness;
     }
@@ -52,11 +52,11 @@ namespace AnointedAutomation.Concepts
     public sealed class Deceit : MoralConcept
     {
         /// <inheritdoc/>
+        public override Gravity Gravity => Gravity.Serious;
+        /// <inheritdoc/>
         public override string Name => "Deceit";
         /// <inheritdoc/>
         public override string Scripture => "Proverbs 12:22";
-        /// <inheritdoc/>
-        public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
 
@@ -79,11 +79,11 @@ namespace AnointedAutomation.Concepts
     public sealed class Blasphemy : MoralConcept
     {
         /// <inheritdoc/>
+        public override Gravity Gravity => Gravity.Grave;
+        /// <inheritdoc/>
         public override string Name => "Blasphemy";
         /// <inheritdoc/>
         public override string Scripture => "Leviticus 24:16";
-        /// <inheritdoc/>
-        public override Gravity Gravity => Gravity.Grave;
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
     }
@@ -92,11 +92,11 @@ namespace AnointedAutomation.Concepts
     public sealed class Greed : MoralConcept
     {
         /// <inheritdoc/>
+        public override Gravity Gravity => Gravity.Serious;
+        /// <inheritdoc/>
         public override string Name => "Greed";
         /// <inheritdoc/>
         public override string Scripture => "1 Timothy 6:10";
-        /// <inheritdoc/>
-        public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet || facet is Justice;
     }

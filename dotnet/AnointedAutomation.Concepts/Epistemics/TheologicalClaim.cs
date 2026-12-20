@@ -75,17 +75,9 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// The claim in plain words.
+        /// Propositions the claim asserts.
         /// </summary>
-        public string Statement
-        {
-            get;
-        }
-
-        /// <summary>
-        /// Tradition plus citation, e.g. "Genesis 1:1" or "materialist cosmology".
-        /// </summary>
-        public string Source
+        public System.Collections.Generic.IReadOnlyCollection<Proposition> Asserts
         {
             get;
         }
@@ -99,17 +91,25 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// Propositions the claim asserts.
+        /// Propositions the claim denies.
         /// </summary>
-        public System.Collections.Generic.IReadOnlyCollection<Proposition> Asserts
+        public System.Collections.Generic.IReadOnlyCollection<Proposition> Denies
         {
             get;
         }
 
         /// <summary>
-        /// Propositions the claim denies.
+        /// Tradition plus citation, e.g. "Genesis 1:1" or "materialist cosmology".
         /// </summary>
-        public System.Collections.Generic.IReadOnlyCollection<Proposition> Denies
+        public string Source
+        {
+            get;
+        }
+
+        /// <summary>
+        /// The claim in plain words.
+        /// </summary>
+        public string Statement
         {
             get;
         }

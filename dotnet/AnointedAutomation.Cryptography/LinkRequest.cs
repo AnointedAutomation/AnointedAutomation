@@ -26,14 +26,19 @@ namespace AnointedAutomation.Cryptography
         /// <summary>Gets the new device identifier.</summary>
         public string DeviceId { get; }
 
-        /// <summary>Gets the 32 byte X25519 public key.</summary>
-        public byte[] PublicKey { get; }
+        /// <summary>Gets the expiry time in Unix seconds.</summary>
+        public long ExpiresAtUnixSeconds { get; }
 
         /// <summary>Gets the 16 byte link nonce.</summary>
         public byte[] LinkNonce { get; }
 
-        /// <summary>Gets the expiry time in Unix seconds.</summary>
-        public long ExpiresAtUnixSeconds { get; }
+        /// <summary>Gets the 32 byte X25519 public key.</summary>
+        public byte[] PublicKey { get; }
+
+        internal ReadOnlySpan<byte> LinkNonceSpan
+        {
+            get { return LinkNonce; }
+        }
 
         internal ReadOnlySpan<byte> PrivateKeySpan
         {
@@ -44,27 +49,9 @@ namespace AnointedAutomation.Cryptography
             }
         }
 
-        internal void ThrowIfDisposed()
-        {
-            if (_disposed)
-            {
-                throw new ObjectDisposedException(nameof(LinkRequest));
-            }
-        }
-
         internal ReadOnlySpan<byte> PublicKeySpan
         {
             get { return PublicKey; }
-        }
-
-        internal ReadOnlySpan<byte> LinkNonceSpan
-        {
-            get { return LinkNonce; }
-        }
-
-        internal LinkRequestPublic ToPublic()
-        {
-            return new LinkRequestPublic(DeviceId, PublicKey, LinkNonce, ExpiresAtUnixSeconds);
         }
 
         /// <summary>Zeroes the private key.</summary>
@@ -77,6 +64,19 @@ namespace AnointedAutomation.Cryptography
 
             CryptographicOperations.ZeroMemory(_privateKey);
             _disposed = true;
+        }
+
+        internal void ThrowIfDisposed()
+        {
+            if (_disposed)
+            {
+                throw new ObjectDisposedException(nameof(LinkRequest));
+            }
+        }
+
+        internal LinkRequestPublic ToPublic()
+        {
+            return new LinkRequestPublic(DeviceId, PublicKey, LinkNonce, ExpiresAtUnixSeconds);
         }
     }
 }

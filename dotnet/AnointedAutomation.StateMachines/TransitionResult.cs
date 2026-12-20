@@ -45,6 +45,16 @@ namespace AnointedAutomation.StateMachines
         }
 
         /// <summary>
+        /// The exception a guard threw, or null when no guard threw.
+        /// </summary>
+        public Exception? GuardException { get; }
+
+        /// <summary>
+        /// What happened.
+        /// </summary>
+        public TransitionOutcome Outcome { get; }
+
+        /// <summary>
         /// The state supplied to <see cref="StateMachineDefinition{TState, TTrigger}.Fire"/>.
         /// </summary>
         public TState PreviousState { get; }
@@ -55,23 +65,13 @@ namespace AnointedAutomation.StateMachines
         public TState ResultingState { get; }
 
         /// <summary>
-        /// The trigger that was fired.
-        /// </summary>
-        public TTrigger Trigger { get; }
-
-        /// <summary>
-        /// What happened.
-        /// </summary>
-        public TransitionOutcome Outcome { get; }
-
-        /// <summary>
         /// The id of the matched transition, or null when no transition matched.
         /// </summary>
         public string? TransitionId { get; }
 
         /// <summary>
-        /// The exception a guard threw, or null when no guard threw.
+        /// The trigger that was fired.
         /// </summary>
-        public Exception? GuardException { get; }
+        public TTrigger Trigger { get; }
     }
 }

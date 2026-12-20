@@ -233,11 +233,6 @@ namespace AnointedAutomation.Compliance
             public string Label { get; }
 
             /// <summary>
-            /// The regular expression.
-            /// </summary>
-            public Regex Pattern { get; }
-
-            /// <summary>
             /// The token used to locate the match's line.
             /// </summary>
             public string MatchToken => Label switch
@@ -248,6 +243,11 @@ namespace AnointedAutomation.Compliance
                 "a private key" => "-----BEGIN",
                 _ => "client_secret"
             };
+
+            /// <summary>
+            /// The regular expression.
+            /// </summary>
+            public Regex Pattern { get; }
         }
     }
 

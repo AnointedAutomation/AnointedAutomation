@@ -56,17 +56,52 @@ namespace AnointedAutomation.DonationReceipts
             _findings = new List<ReceiptFinding>(findings).AsReadOnly();
         }
 
-        /// <summary>The receipt number from the caller's sequence.</summary>
-        public string ReceiptNumber { get; }
+        /// <summary>Whether the IRS requires this acknowledgment or only recommends it.</summary>
+        public AcknowledgmentLevel Acknowledgment { get; }
+
+        /// <summary>The cash amount in integer minor units, or null for a non-cash gift.</summary>
+        public long? AmountMinor { get; }
+
+        /// <summary>The caller's stable donor id.</summary>
+        public string DonorId { get; }
+
+        /// <summary>The donor name printed on the acknowledgment.</summary>
+        public string DonorName { get; }
+
+        /// <summary>The findings the rules produced, ordered by code.</summary>
+        public IReadOnlyList<ReceiptFinding> Findings { get { return _findings; } }
+
+        /// <summary>The calendar date the gift was given, with no time zone.</summary>
+        public DateOnly GiftDate { get; }
+
+        /// <summary>The caller's stable gift id.</summary>
+        public string GiftId { get; }
 
         /// <summary>The date the acknowledgment was issued, from the caller's clock.</summary>
         public DateOnly IssuedOn { get; }
 
-        /// <summary>The legal name of the charity that issued the acknowledgment.</summary>
-        public string OrganizationName { get; }
+        /// <summary>
+        /// The non-cash description as <c>{category}: {description}</c>, never a value, or null for a cash-type gift.
+        /// </summary>
+        public string? NonCashDescription { get; }
 
         /// <summary>The charity's employer identification number, in <c>NN-NNNNNNN</c> form.</summary>
         public string OrganizationEin { get; }
+
+        /// <summary>The legal name of the charity that issued the acknowledgment.</summary>
+        public string OrganizationName { get; }
+
+        /// <summary>Which rule path produced this receipt.</summary>
+        public ReceiptPath Path { get; }
+
+        /// <summary>
+        /// The quid pro quo split and disclosure, for a cash-type gift that came with goods or services; null on every
+        /// other path, where no disclosure applies.
+        /// </summary>
+        public QuidProQuoResult? QuidProQuoResult { get; }
+
+        /// <summary>The receipt number from the caller's sequence.</summary>
+        public string ReceiptNumber { get; }
 
         /// <summary>The name of the person who signs the acknowledgment, when the organization has one.</summary>
         [JsonIgnore]
@@ -76,43 +111,8 @@ namespace AnointedAutomation.DonationReceipts
         [JsonIgnore]
         public string? SignerTitle { get; }
 
-        /// <summary>The caller's stable donor id.</summary>
-        public string DonorId { get; }
-
-        /// <summary>The donor name printed on the acknowledgment.</summary>
-        public string DonorName { get; }
-
-        /// <summary>The caller's stable gift id.</summary>
-        public string GiftId { get; }
-
-        /// <summary>The calendar date the gift was given, with no time zone.</summary>
-        public DateOnly GiftDate { get; }
-
-        /// <summary>The cash amount in integer minor units, or null for a non-cash gift.</summary>
-        public long? AmountMinor { get; }
-
-        /// <summary>
-        /// The non-cash description as <c>{category}: {description}</c>, never a value, or null for a cash-type gift.
-        /// </summary>
-        public string? NonCashDescription { get; }
-
-        /// <summary>Whether the IRS requires this acknowledgment or only recommends it.</summary>
-        public AcknowledgmentLevel Acknowledgment { get; }
-
-        /// <summary>Which rule path produced this receipt.</summary>
-        public ReceiptPath Path { get; }
-
         /// <summary>The goods-or-services statement, filled from the caller's statement texts.</summary>
         public string Statement { get; }
-
-        /// <summary>
-        /// The quid pro quo split and disclosure, for a cash-type gift that came with goods or services; null on every
-        /// other path, where no disclosure applies.
-        /// </summary>
-        public QuidProQuoResult? QuidProQuoResult { get; }
-
-        /// <summary>The findings the rules produced, ordered by code.</summary>
-        public IReadOnlyList<ReceiptFinding> Findings { get { return _findings; } }
 
         /// <summary>Serializes the receipt as indented camelCase JSON, with dates as <c>yyyy-MM-dd</c>.</summary>
         /// <returns>The JSON text. The same receipt always produces the same bytes.</returns>

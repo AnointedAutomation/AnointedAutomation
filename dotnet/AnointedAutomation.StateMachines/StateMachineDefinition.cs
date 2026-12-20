@@ -161,10 +161,10 @@ namespace AnointedAutomation.StateMachines
             Guard = guard;
         }
 
+        public Func<TState, TTrigger, bool>? Guard { get; }
+
         public string Id { get; }
 
         public TState Target { get; }
-
-        public Func<TState, TTrigger, bool>? Guard { get; }
     }
 }

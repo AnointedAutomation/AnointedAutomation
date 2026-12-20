@@ -83,6 +83,22 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
+        /// What the proof concludes, in plain words.
+        /// </summary>
+        public string Conclusion
+        {
+            get;
+        }
+
+        /// <summary>
+        /// Decodes every token in the symbolic form.
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyList<ProofSymbol> Glossary
+        {
+            get;
+        }
+
+        /// <summary>
         /// Short name of the proof, e.g. "Agnosticism".
         /// </summary>
         public string Name
@@ -99,22 +115,6 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// The claim in first-order logic notation.
-        /// </summary>
-        public string SymbolicForm
-        {
-            get;
-        }
-
-        /// <summary>
-        /// Decodes every token in the symbolic form.
-        /// </summary>
-        public System.Collections.Generic.IReadOnlyList<ProofSymbol> Glossary
-        {
-            get;
-        }
-
-        /// <summary>
         /// The ordered derivation; empty for a bare assertion.
         /// </summary>
         public System.Collections.Generic.IReadOnlyList<ProofStep> Steps
@@ -123,9 +123,9 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// What the proof concludes, in plain words.
+        /// The claim in first-order logic notation.
         /// </summary>
-        public string Conclusion
+        public string SymbolicForm
         {
             get;
         }

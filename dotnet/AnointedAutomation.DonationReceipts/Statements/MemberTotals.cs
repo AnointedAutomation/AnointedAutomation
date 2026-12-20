@@ -21,14 +21,14 @@ namespace AnointedAutomation.DonationReceipts.Statements
             NonCashCount = nonCashCount;
         }
 
-        /// <summary>The donor these totals belong to.</summary>
-        public string DonorId { get; }
-
         /// <summary>The cash given in integer minor units.</summary>
         public long CashTotalMinor { get; }
 
         /// <summary>The part of the cash the donor may deduct in integer minor units.</summary>
         public long DeductibleTotalMinor { get; }
+
+        /// <summary>The donor these totals belong to.</summary>
+        public string DonorId { get; }
 
         /// <summary>How many non-cash gifts the donor made in the year.</summary>
         public int NonCashCount { get; }

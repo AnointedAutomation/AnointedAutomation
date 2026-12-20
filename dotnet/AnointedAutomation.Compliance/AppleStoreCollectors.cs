@@ -784,11 +784,6 @@ namespace AnointedAutomation.Compliance
             }
 
             /// <summary>
-            /// The tokens that show the API is used.
-            /// </summary>
-            public string[] Tokens { get; }
-
-            /// <summary>
             /// The purpose-string keys that cover the API.
             /// </summary>
             public string[] Keys { get; }
@@ -797,6 +792,11 @@ namespace AnointedAutomation.Compliance
             /// The permission name used in messages.
             /// </summary>
             public string Label { get; }
+
+            /// <summary>
+            /// The tokens that show the API is used.
+            /// </summary>
+            public string[] Tokens { get; }
         }
     }
 

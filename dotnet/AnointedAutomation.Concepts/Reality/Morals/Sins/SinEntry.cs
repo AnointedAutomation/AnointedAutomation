@@ -67,27 +67,35 @@ namespace AnointedAutomation.Concepts
             References = Array.AsReadOnly((ScriptureReference[])references.Clone());
         }
 
-        /// <summary>
-        /// Creates the placeholder for a number the source checklist skips.
-        /// </summary>
-        /// <param name="id">Stable id.</param>
-        /// <param name="documentNumber">The skipped number.</param>
-        /// <param name="note">Why it is a placeholder.</param>
-        /// <returns>An omitted entry with a null category, coarse sin or references.</returns>
-        public static SinEntry Omitted(SinId id, int documentNumber, string note) =>
-            new SinEntry(id, documentNumber, "(omitted)", null, null, note, true, new ScriptureReference[0]);
+        /// <summary>Category; null only for an omitted placeholder.</summary>
+        public SinCategory? Category { get; }
 
-        /// <summary>Stable id; persist this.</summary>
-        public SinId Id { get; }
+        /// <summary>The coarse moderation sin it falls under, or null when none fits.</summary>
+        public Sin? CoarseSin { get; }
 
         /// <summary>The entry's number in the source checklist (two entries share 566).</summary>
         public int DocumentNumber { get; }
 
+        /// <summary>Stable id; persist this.</summary>
+        public SinId Id { get; }
+
+        /// <summary>True for a placeholder of a number the source skips.</summary>
+        public bool IsOmitted { get; }
+
         /// <summary>Short label.</summary>
         public string Name { get; }
 
-        /// <summary>Category; null only for an omitted placeholder.</summary>
-        public SinCategory? Category { get; }
+        /// <summary>A note on a source quirk, or empty.</summary>
+        public string Note { get; }
+
+        /// <summary>
+        /// The virtues that oppose this sin: a closer set when the catalog names one for this id,
+        /// otherwise the defaults for its <see cref="SinCategory"/>. Added in 4.1.0.
+        /// </summary>
+        public IReadOnlyList<VirtueEntry> OpposingVirtues => SinVirtueMap.For(this);
+
+        /// <summary>The Scripture this sin is grounded in (empty only when omitted).</summary>
+        public IReadOnlyList<ScriptureReference> References { get; }
 
         /// <summary>The category of a witnessable (non-omitted) entry.</summary>
         /// <exception cref="InvalidOperationException">Thrown for an omitted placeholder, which has no category.</exception>
@@ -99,23 +107,15 @@ namespace AnointedAutomation.Concepts
             }
         }
 
-        /// <summary>The coarse moderation sin it falls under, or null when none fits.</summary>
-        public Sin? CoarseSin { get; }
-
-        /// <summary>A note on a source quirk, or empty.</summary>
-        public string Note { get; }
-
-        /// <summary>True for a placeholder of a number the source skips.</summary>
-        public bool IsOmitted { get; }
-
-        /// <summary>The Scripture this sin is grounded in (empty only when omitted).</summary>
-        public IReadOnlyList<ScriptureReference> References { get; }
-
         /// <summary>
-        /// The virtues that oppose this sin: a closer set when the catalog names one for this id,
-        /// otherwise the defaults for its <see cref="SinCategory"/>. Added in 4.1.0.
+        /// Creates the placeholder for a number the source checklist skips.
         /// </summary>
-        public IReadOnlyList<VirtueEntry> OpposingVirtues => SinVirtueMap.For(this);
+        /// <param name="id">Stable id.</param>
+        /// <param name="documentNumber">The skipped number.</param>
+        /// <param name="note">Why it is a placeholder.</param>
+        /// <returns>An omitted entry with a null category, coarse sin or references.</returns>
+        public static SinEntry Omitted(SinId id, int documentNumber, string note) =>
+            new SinEntry(id, documentNumber, "(omitted)", null, null, note, true, new ScriptureReference[0]);
 
         /// <summary>
         /// Returns the label.

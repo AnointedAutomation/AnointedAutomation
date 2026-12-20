@@ -35,11 +35,11 @@ namespace AnointedAutomation.Concepts
         /// <summary>The entry's label.</summary>
         public override string Name => Entry.Name;
 
-        /// <summary>The entry's first Scripture reference; all of them are on <see cref="VirtueEntry.References"/>.</summary>
-        public override string Scripture => Entry.References[0].ToString();
-
         /// <summary>The entry's restoration.</summary>
         public override double Restoration => Entry.Restoration;
+
+        /// <summary>The entry's first Scripture reference; all of them are on <see cref="VirtueEntry.References"/>.</summary>
+        public override string Scripture => Entry.References[0].ToString();
 
         /// <summary>
         /// Whether this virtue embodies a facet of God's character.

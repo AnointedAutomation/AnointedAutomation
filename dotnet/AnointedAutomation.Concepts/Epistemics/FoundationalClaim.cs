@@ -101,30 +101,6 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// Unique name of the foundational claim.
-        /// </summary>
-        public string Name
-        {
-            get;
-        }
-
-        /// <summary>
-        /// The claim in plain words.
-        /// </summary>
-        public string Statement
-        {
-            get;
-        }
-
-        /// <summary>
-        /// Where the claim has authority.
-        /// </summary>
-        public LawDomain Domain
-        {
-            get;
-        }
-
-        /// <summary>
         /// Propositions the claim asserts.
         /// </summary>
         public System.Collections.Generic.IReadOnlyCollection<Proposition> Asserts
@@ -136,6 +112,14 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// Propositions the claim denies.
         /// </summary>
         public System.Collections.Generic.IReadOnlyCollection<Proposition> Denies
+        {
+            get;
+        }
+
+        /// <summary>
+        /// Where the claim has authority.
+        /// </summary>
+        public LawDomain Domain
         {
             get;
         }
@@ -153,10 +137,17 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// How much falsification the claim has survived, 0.0 to 1.0. This weight, not type-level
-        /// specialness, is why it functions as bedrock.
+        /// Unique name of the foundational claim.
         /// </summary>
-        public double SurvivedFalsificationWeight
+        public string Name
+        {
+            get;
+        }
+
+        /// <summary>
+        /// The claim in plain words.
+        /// </summary>
+        public string Statement
         {
             get;
         }
@@ -165,6 +156,15 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// How settled this claim is: bedrock law, contested theory, or unproven conjecture.
         /// </summary>
         public EpistemicStatus Status
+        {
+            get;
+        }
+
+        /// <summary>
+        /// How much falsification the claim has survived, 0.0 to 1.0. This weight, not type-level
+        /// specialness, is why it functions as bedrock.
+        /// </summary>
+        public double SurvivedFalsificationWeight
         {
             get;
         }

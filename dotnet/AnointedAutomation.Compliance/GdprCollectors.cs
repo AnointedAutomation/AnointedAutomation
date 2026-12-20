@@ -1299,14 +1299,14 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The processor host, for example <c>api.sendgrid.com</c>.
-        /// </summary>
-        public string Host { get; }
-
-        /// <summary>
         /// The repository relative path of the file it was first found in.
         /// </summary>
         public string FilePath { get; }
+
+        /// <summary>
+        /// The processor host, for example <c>api.sendgrid.com</c>.
+        /// </summary>
+        public string Host { get; }
 
         /// <summary>
         /// The one based line it was first found on.

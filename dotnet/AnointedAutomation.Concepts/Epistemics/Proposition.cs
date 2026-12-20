@@ -53,6 +53,14 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
+        /// What the proposition asserts, in plain words.
+        /// </summary>
+        public string Description
+        {
+            get;
+        }
+
+        /// <summary>
         /// The vocabulary name. Propositions are equal when their names match ordinally, so two
         /// claims touch the same proposition by using the same name.
         /// </summary>
@@ -62,9 +70,10 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// What the proposition asserts, in plain words.
+        /// The three-valued standing: True (so far unfalsified), False (falsified), or Unknown
+        /// (untested or unknowable). Unknown is "not established", never False.
         /// </summary>
-        public string Description
+        public TruthValue Standing
         {
             get;
         }
@@ -73,15 +82,6 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// Whether the proposition can be tested from inside the universe.
         /// </summary>
         public Testability Testability
-        {
-            get;
-        }
-
-        /// <summary>
-        /// The three-valued standing: True (so far unfalsified), False (falsified), or Unknown
-        /// (untested or unknowable). Unknown is "not established", never False.
-        /// </summary>
-        public TruthValue Standing
         {
             get;
         }

@@ -14,6 +14,8 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class Act
     {
+
+        private Circumstance[] context = new Circumstance[0];
         /// <summary>
         /// Initializes a new instance of the <see cref="Act"/> class from the moral concepts it
         /// embodies.
@@ -29,16 +31,6 @@ namespace AnointedAutomation.Concepts
 
             Description = description;
             Concepts = concepts;
-        }
-
-        private Circumstance[] context = new Circumstance[0];
-
-        /// <summary>
-        /// A human-readable description of the deed.
-        /// </summary>
-        public string Description
-        {
-            get;
         }
 
         /// <summary>
@@ -61,6 +53,14 @@ namespace AnointedAutomation.Concepts
             {
                 return context;
             }
+        }
+
+        /// <summary>
+        /// A human-readable description of the deed.
+        /// </summary>
+        public string Description
+        {
+            get;
         }
 
         /// <summary>

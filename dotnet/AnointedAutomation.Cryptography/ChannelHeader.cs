@@ -21,13 +21,13 @@ namespace AnointedAutomation.Cryptography
         /// <summary>Gets the keyring epoch the message was encrypted with.</summary>
         public uint Epoch { get; }
 
-        /// <summary>Gets the sender user identifier.</summary>
-        public string SenderUserId { get; }
+        /// <summary>Gets the 16 byte message identifier.</summary>
+        public ReadOnlyMemory<byte> MessageId { get; }
 
         /// <summary>Gets the sender device identifier.</summary>
         public string SenderDeviceId { get; }
 
-        /// <summary>Gets the 16 byte message identifier.</summary>
-        public ReadOnlyMemory<byte> MessageId { get; }
+        /// <summary>Gets the sender user identifier.</summary>
+        public string SenderUserId { get; }
     }
 }

@@ -51,17 +51,17 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// The line in symbolic notation.
+        /// The line read out in plain words, or its justification.
         /// </summary>
-        public string SymbolicForm
+        public string Reading
         {
             get;
         }
 
         /// <summary>
-        /// The line read out in plain words, or its justification.
+        /// The line in symbolic notation.
         /// </summary>
-        public string Reading
+        public string SymbolicForm
         {
             get;
         }

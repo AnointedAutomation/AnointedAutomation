@@ -59,11 +59,11 @@ namespace AnointedAutomation.DonationReceipts
         /// <summary>Stable dotted code, for example <c>gift.amount.missing</c>.</summary>
         public string Code { get; }
 
-        /// <summary>How much the finding matters.</summary>
-        public ReceiptSeverity Severity { get; }
-
         /// <summary>Human readable explanation.</summary>
         public string Message { get; }
+
+        /// <summary>How much the finding matters.</summary>
+        public ReceiptSeverity Severity { get; }
 
         /// <summary>The gift or donor id the finding concerns, when there is one.</summary>
         public string? SubjectId { get; }

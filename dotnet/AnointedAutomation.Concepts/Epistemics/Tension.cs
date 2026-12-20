@@ -49,17 +49,17 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// The other disagreeing claim.
+        /// The proposition one claim asserts and the other denies.
         /// </summary>
-        public TheologicalClaim Second
+        public Proposition Proposition
         {
             get;
         }
 
         /// <summary>
-        /// The proposition one claim asserts and the other denies.
+        /// The other disagreeing claim.
         /// </summary>
-        public Proposition Proposition
+        public TheologicalClaim Second
         {
             get;
         }

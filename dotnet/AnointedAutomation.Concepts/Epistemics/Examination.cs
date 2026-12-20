@@ -59,9 +59,17 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// The verdict reached.
+        /// Minimum confidence along the derivation chain, 0.0 to 1.0.
         /// </summary>
-        public Verdict Verdict
+        public double Confidence
+        {
+            get;
+        }
+
+        /// <summary>
+        /// The ordered steps that produced the verdict, including recorded domain skips.
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyList<DerivationStep> Derivation
         {
             get;
         }
@@ -93,17 +101,9 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// Minimum confidence along the derivation chain, 0.0 to 1.0.
+        /// The verdict reached.
         /// </summary>
-        public double Confidence
-        {
-            get;
-        }
-
-        /// <summary>
-        /// The ordered steps that produced the verdict, including recorded domain skips.
-        /// </summary>
-        public System.Collections.Generic.IReadOnlyList<DerivationStep> Derivation
+        public Verdict Verdict
         {
             get;
         }

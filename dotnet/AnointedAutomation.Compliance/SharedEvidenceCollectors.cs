@@ -1256,6 +1256,11 @@ namespace AnointedAutomation.Compliance
             }
 
             /// <summary>
+            /// The one based line.
+            /// </summary>
+            public int line { get; }
+
+            /// <summary>
             /// The package name.
             /// </summary>
             public string Package { get; }
@@ -1264,11 +1269,6 @@ namespace AnointedAutomation.Compliance
             /// The declared version or range.
             /// </summary>
             public string Version { get; }
-
-            /// <summary>
-            /// The one based line.
-            /// </summary>
-            public int line { get; }
         }
     }
 

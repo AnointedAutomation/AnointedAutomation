@@ -21,10 +21,10 @@ namespace AnointedAutomation.Pipelines
             Items = new Dictionary<string, object>(StringComparer.Ordinal);
         }
 
-        /// <summary>Gets the run id, unique to this run.</summary>
-        public string RunId { get; }
-
         /// <summary>Gets the item dictionary the stages of this run share.</summary>
         public IDictionary<string, object> Items { get; }
+
+        /// <summary>Gets the run id, unique to this run.</summary>
+        public string RunId { get; }
     }
 }

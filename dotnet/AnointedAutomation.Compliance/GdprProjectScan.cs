@@ -62,11 +62,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The canonical field name, for example <c>email</c>.
-        /// </summary>
-        public string Name { get; }
-
-        /// <summary>
         /// The repository relative path of the file it was first found in.
         /// </summary>
         public string FilePath { get; }
@@ -75,6 +70,11 @@ namespace AnointedAutomation.Compliance
         /// The one based line it was first found on.
         /// </summary>
         public int line { get; }
+
+        /// <summary>
+        /// The canonical field name, for example <c>email</c>.
+        /// </summary>
+        public string Name { get; }
     }
 
     /// <summary>

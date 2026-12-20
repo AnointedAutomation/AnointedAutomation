@@ -234,9 +234,9 @@ namespace AnointedAutomation.StateMachines
                 IsTerminal = isTerminal;
             }
 
-            public TState State { get; }
-
             public bool IsTerminal { get; }
+
+            public TState State { get; }
         }
 
         private sealed class TransitionEntry
@@ -250,15 +250,15 @@ namespace AnointedAutomation.StateMachines
                 Guard = guard;
             }
 
-            public string TransitionId { get; }
+            public Func<TState, TTrigger, bool>? Guard { get; }
 
             public TState Source { get; }
 
-            public TTrigger Trigger { get; }
-
             public TState Target { get; }
 
-            public Func<TState, TTrigger, bool>? Guard { get; }
+            public string TransitionId { get; }
+
+            public TTrigger Trigger { get; }
         }
     }
 }

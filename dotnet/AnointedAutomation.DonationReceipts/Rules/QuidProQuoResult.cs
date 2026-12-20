@@ -38,15 +38,6 @@ namespace AnointedAutomation.DonationReceipts.Rules
             _findings = new List<ReceiptFinding>(findings).AsReadOnly();
         }
 
-        /// <summary>
-        /// True when IRS Publication 1771 requires the written quid pro quo disclosure: the payment is over 75.00 and
-        /// the donor received goods or services that are not insubstantial.
-        /// </summary>
-        public bool DisclosureRequired { get; }
-
-        /// <summary>The whole payment in integer minor units, which is the amount the 75.00 test uses.</summary>
-        public long PaymentMinor { get; }
-
         /// <summary>The summed good-faith value of the goods or services in integer minor units.</summary>
         public long BenefitValueMinor { get; }
 
@@ -54,12 +45,21 @@ namespace AnointedAutomation.DonationReceipts.Rules
         public long DeductibleMinor { get; }
 
         /// <summary>
+        /// True when IRS Publication 1771 requires the written quid pro quo disclosure: the payment is over 75.00 and
+        /// the donor received goods or services that are not insubstantial.
+        /// </summary>
+        public bool DisclosureRequired { get; }
+
+        /// <summary>The findings the rules produced, in rule order.</summary>
+        public IReadOnlyList<ReceiptFinding> Findings { get { return _findings; } }
+
+        /// <summary>The whole payment in integer minor units, which is the amount the 75.00 test uses.</summary>
+        public long PaymentMinor { get; }
+
+        /// <summary>
         /// The disclosure sentence with the payment and the benefit value filled in, or null when no disclosure is
         /// required.
         /// </summary>
         public string? Statement { get; }
-
-        /// <summary>The findings the rules produced, in rule order.</summary>
-        public IReadOnlyList<ReceiptFinding> Findings { get { return _findings; } }
     }
 }

@@ -61,14 +61,14 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The glob as normalised: forward slashes, no leading <c>./</c>, and a trailing slash for a folder-only glob.
-        /// </summary>
-        public string Pattern { get; }
-
-        /// <summary>
         /// Whether the glob matches folders only.
         /// </summary>
         public bool DirectoryOnly { get; }
+
+        /// <summary>
+        /// The glob as normalised: forward slashes, no leading <c>./</c>, and a trailing slash for a folder-only glob.
+        /// </summary>
+        public string Pattern { get; }
 
         /// <summary>
         /// Tells whether the glob matches a path.

@@ -109,12 +109,6 @@ namespace AnointedAutomation.Concepts
             References = Array.AsReadOnly((ScriptureReference[])references.Clone());
         }
 
-        /// <summary>Stable id; persist this.</summary>
-        public VirtueId Id { get; }
-
-        /// <summary>Short label.</summary>
-        public string Name { get; }
-
         /// <summary>The category.</summary>
         public VirtueCategory Category { get; }
 
@@ -124,8 +118,17 @@ namespace AnointedAutomation.Concepts
         /// <summary>The Hebrew term with its transliteration, or empty when not applicable.</summary>
         public string HebrewTerm { get; }
 
+        /// <summary>Stable id; persist this.</summary>
+        public VirtueId Id { get; }
+
+        /// <summary>Short label.</summary>
+        public string Name { get; }
+
         /// <summary>A note, such as an Orthodox or deuterocanonical parallel, or empty.</summary>
         public string Note { get; }
+
+        /// <summary>The Scripture this virtue is grounded in.</summary>
+        public IReadOnlyList<ScriptureReference> References { get; }
 
         /// <summary>How much this virtue restores broken order, from 0.0 (none) to 1.0 (full).</summary>
         public double Restoration { get; }
@@ -135,9 +138,6 @@ namespace AnointedAutomation.Concepts
         /// types. <see cref="CataloguedVirtue.Upholds(DivineAttribute)"/> answers from this list.
         /// </summary>
         public IReadOnlyList<Type> UpholdsFacets { get; }
-
-        /// <summary>The Scripture this virtue is grounded in.</summary>
-        public IReadOnlyList<ScriptureReference> References { get; }
 
         /// <summary>
         /// Returns the label.

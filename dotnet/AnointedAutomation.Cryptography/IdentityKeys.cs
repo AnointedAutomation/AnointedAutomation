@@ -357,6 +357,11 @@ namespace AnointedAutomation.Cryptography
         public ReadOnlyMemory<byte> IdentityPublicKey { get; }
 
         /// <summary>
+        /// Gets the published one-time prekeys.
+        /// </summary>
+        public IReadOnlyList<OneTimePrekeyPublic> OneTimePrekeys { get; }
+
+        /// <summary>
         /// Gets the registration identifier of the device.
         /// </summary>
         public uint RegistrationId { get; }
@@ -375,11 +380,6 @@ namespace AnointedAutomation.Cryptography
         /// Gets the 64 byte identity signature over the signed prekey.
         /// </summary>
         public ReadOnlyMemory<byte> SignedPrekeySignature { get; }
-
-        /// <summary>
-        /// Gets the published one-time prekeys.
-        /// </summary>
-        public IReadOnlyList<OneTimePrekeyPublic> OneTimePrekeys { get; }
     }
 
     /// <summary>

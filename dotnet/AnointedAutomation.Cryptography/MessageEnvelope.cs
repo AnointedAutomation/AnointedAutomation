@@ -75,6 +75,11 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
+        /// Gets the sender's device identifier, or null.
+        /// </summary>
+        public string? DeviceId { get; }
+
+        /// <summary>
         /// Gets the sender's identity keys.
         /// </summary>
         public IdentityKeys Identity { get; }
@@ -83,11 +88,6 @@ namespace AnointedAutomation.Cryptography
         /// Gets the sender's user identifier.
         /// </summary>
         public string UserId { get; }
-
-        /// <summary>
-        /// Gets the sender's device identifier, or null.
-        /// </summary>
-        public string? DeviceId { get; }
     }
 
     /// <summary>
@@ -127,6 +127,16 @@ namespace AnointedAutomation.Cryptography
         public byte[] IdentityPublicKey { get; }
 
         /// <summary>
+        /// Gets the one-time prekey identifier, or null.
+        /// </summary>
+        public uint? OneTimePrekeyId { get; }
+
+        /// <summary>
+        /// Gets the 32 byte one-time prekey public key, or null.
+        /// </summary>
+        public byte[]? OneTimePrekeyPublic { get; }
+
+        /// <summary>
         /// Gets the signed prekey identifier.
         /// </summary>
         public uint SignedPrekeyId { get; }
@@ -140,16 +150,6 @@ namespace AnointedAutomation.Cryptography
         /// Gets the 64 byte identity signature over the signed prekey.
         /// </summary>
         public byte[] SignedPrekeySignature { get; }
-
-        /// <summary>
-        /// Gets the one-time prekey identifier, or null.
-        /// </summary>
-        public uint? OneTimePrekeyId { get; }
-
-        /// <summary>
-        /// Gets the 32 byte one-time prekey public key, or null.
-        /// </summary>
-        public byte[]? OneTimePrekeyPublic { get; }
     }
 
     /// <summary>
@@ -170,14 +170,14 @@ namespace AnointedAutomation.Cryptography
         public byte[] Bytes { get; }
 
         /// <summary>
-        /// Gets the identifiers of the devices whose key was wrapped.
-        /// </summary>
-        public IReadOnlyList<string> WrappedDeviceIds { get; }
-
-        /// <summary>
         /// Gets the identifiers of the devices that were skipped.
         /// </summary>
         public IReadOnlyList<string> SkippedDeviceIds { get; }
+
+        /// <summary>
+        /// Gets the identifiers of the devices whose key was wrapped.
+        /// </summary>
+        public IReadOnlyList<string> WrappedDeviceIds { get; }
     }
 
     /// <summary>
@@ -195,6 +195,21 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
+        /// Gets the message content.
+        /// </summary>
+        public byte[] Content { get; }
+
+        /// <summary>
+        /// Gets the conversation identifier, or null.
+        /// </summary>
+        public string? ConversationId { get; }
+
+        /// <summary>
+        /// Gets the sender's device identifier, or null.
+        /// </summary>
+        public string? SenderDeviceId { get; }
+
+        /// <summary>
         /// Gets the 32 byte Ed25519 identity public key of the sender.
         /// </summary>
         public byte[] SenderIdentityKey { get; }
@@ -203,21 +218,6 @@ namespace AnointedAutomation.Cryptography
         /// Gets the sender's user identifier.
         /// </summary>
         public string SenderUserId { get; }
-
-        /// <summary>
-        /// Gets the sender's device identifier, or null.
-        /// </summary>
-        public string? SenderDeviceId { get; }
-
-        /// <summary>
-        /// Gets the conversation identifier, or null.
-        /// </summary>
-        public string? ConversationId { get; }
-
-        /// <summary>
-        /// Gets the message content.
-        /// </summary>
-        public byte[] Content { get; }
     }
 
     /// <summary>
