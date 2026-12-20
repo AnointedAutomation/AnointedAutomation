@@ -22,14 +22,17 @@ namespace AnointedAutomation.SEO.Meta
             Content = content == null ? string.Empty : content;
         }
 
+        /// <summary>The <c>content</c> attribute.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string Content { get; }
+
         /// <summary>The <c>name</c> attribute, when present.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string? Name { get; }
 
         /// <summary>The <c>property</c> attribute (Open Graph), when present.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Property { get; }
-
-        /// <summary>The <c>content</c> attribute.</summary>
-        public string Content { get; }
     }
 
     /// <summary>
@@ -55,11 +58,13 @@ namespace AnointedAutomation.SEO.Meta
             Href = href;
         }
 
-        /// <summary>The <c>hreflang</c> value, for example <c>en-US</c> or <c>x-default</c>.</summary>
-        public string Hreflang { get; }
-
         /// <summary>The target URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Href { get; }
+
+        /// <summary>The <c>hreflang</c> value, for example <c>en-US</c> or <c>x-default</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Hreflang { get; }
     }
 
     /// <summary>

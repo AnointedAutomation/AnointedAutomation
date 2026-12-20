@@ -38,17 +38,21 @@ namespace AnointedAutomation.SEO.Markdown
             HtmlProvider = htmlProvider;
         }
 
-        /// <summary>HTTP method, for example GET or HEAD.</summary>
-        public string Method { get; }
-
-        /// <summary>Request path, for example <c>/pricing</c> or <c>/pricing.md</c>.</summary>
-        public string Path { get; }
-
         /// <summary>The Accept header value, or null when the client sent none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? AcceptHeader { get; }
 
         /// <summary>Returns the page HTML for a path, or null when the page does not exist.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public Func<string, string?> HtmlProvider { get; }
+
+        /// <summary>HTTP method, for example GET or HEAD.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Method { get; }
+
+        /// <summary>Request path, for example <c>/pricing</c> or <c>/pricing.md</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string Path { get; }
     }
 
     /// <summary>
@@ -70,19 +74,24 @@ namespace AnointedAutomation.SEO.Markdown
             this.handled = handled;
         }
 
-        /// <summary>HTTP status code.</summary>
-        public int statusCode { get; }
-
         /// <summary>Response body.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Body { get; }
 
         /// <summary>Content-Type header value.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string ContentType { get; }
 
         /// <summary>True when this response replaces the HTML pipeline (the caller must not call next).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public bool handled { get; }
 
+        /// <summary>HTTP status code.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public int statusCode { get; }
+
         /// <summary>Vary header value; content negotiated on Accept, so it is always the header name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string Vary
         {
             get { return "Accept"; }
@@ -95,11 +104,11 @@ namespace AnointedAutomation.SEO.Markdown
     /// </summary>
     public static class MarkdownNegotiation
     {
-        /// <summary>The Markdown content type.</summary>
-        public const string MarkdownContentType = "text/markdown; charset=utf-8";
-
         /// <summary>The HTML content type.</summary>
         public const string HtmlContentType = "text/html; charset=utf-8";
+
+        /// <summary>The Markdown content type.</summary>
+        public const string MarkdownContentType = "text/markdown; charset=utf-8";
 
         /// <summary>
         /// True when the Accept header prefers Markdown over HTML. A bare <c>*/*</c> does not: any client that sends it

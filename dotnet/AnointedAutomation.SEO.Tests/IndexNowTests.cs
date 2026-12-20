@@ -309,11 +309,11 @@ namespace AnointedAutomation.SEO.Tests
         private sealed class RequestRecord
         {
             public int Requests;
-            public List<string> Uris = new List<string>();
+            public string? Body;
+            public string? ContentType;
             public string? Method;
             public string? RequestUri;
-            public string? ContentType;
-            public string? Body;
+            public List<string> Uris = new List<string>();
         }
 
         private sealed class StubHandler : HttpMessageHandler
