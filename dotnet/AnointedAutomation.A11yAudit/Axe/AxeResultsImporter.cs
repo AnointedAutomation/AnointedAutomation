@@ -257,8 +257,9 @@ namespace AnointedAutomation.A11yAudit.Axe
             List<A11yFinding> findings = new List<A11yFinding>();
             List<A11yRule> rules = new List<A11yRule>();
             Dictionary<string, A11yRule> rulesById = new Dictionary<string, A11yRule>(StringComparer.Ordinal);
-            ReadRules(violations, A11yStatus.Failed, url, index, sourceName, findings, rules, rulesById);
-            ReadRules(incomplete, A11yStatus.NeedsReview, url, index, sourceName, findings, rules, rulesById);
+            RuleContext context = new RuleContext(url, index, sourceName);
+            ReadRules(violations, A11yStatus.Failed, context, findings, rules, rulesById);
+            ReadRules(incomplete, A11yStatus.NeedsReview, context, findings, rules, rulesById);
 
             return new AxePageResults(url, findings.AsReadOnly(), rules.AsReadOnly());
         }
@@ -284,9 +285,7 @@ namespace AnointedAutomation.A11yAudit.Axe
         /// <summary>Reads every rule of one array and turns its nodes into findings.</summary>
         /// <param name="rules">The violations or incomplete array.</param>
         /// <param name="status">The status every finding of the array gets.</param>
-        /// <param name="url">The page URL axe ran on.</param>
-        /// <param name="index">The result position, for the messages.</param>
-        /// <param name="sourceName">The file name, for the messages.</param>
+        /// <param name="context">The page URL, result position and file name, for the findings and messages.</param>
         /// <param name="findings">Where the findings go.</param>
         /// <param name="importedRules">Where the registered rules go.</param>
         /// <param name="rulesById">The rules already registered by the other array of this result.</param>
@@ -294,9 +293,7 @@ namespace AnointedAutomation.A11yAudit.Axe
         private static void ReadRules(
             JsonElement rules,
             A11yStatus status,
-            string url,
-            int index,
-            string sourceName,
+            RuleContext context,
             List<A11yFinding> findings,
             List<A11yRule> importedRules,
             Dictionary<string, A11yRule> rulesById)
@@ -305,13 +302,13 @@ namespace AnointedAutomation.A11yAudit.Axe
             {
                 if (rule.ValueKind != JsonValueKind.Object)
                 {
-                    throw new AxeImportException(sourceName + ": result " + index + " holds a rule that is not a JSON object.");
+                    throw new AxeImportException(context.SourceName + ": result " + context.index + " holds a rule that is not a JSON object.");
                 }
 
                 string? id = ReadString(rule, "id");
                 if (string.IsNullOrWhiteSpace(id))
                 {
-                    throw new AxeImportException(sourceName + ": result " + index + " has a rule with no 'id' string.");
+                    throw new AxeImportException(context.SourceName + ": result " + context.index + " has a rule with no 'id' string.");
                 }
 
                 List<string> criteria = ReadCriteria(rule);
@@ -319,13 +316,10 @@ namespace AnointedAutomation.A11yAudit.Axe
                 A11yImpact impact;
                 bool noImpact = false;
                 string? impactText = ReadString(rule, "impact");
-                if (!TryParseImpact(impactText, out impact))
+                if (!TryParseImpact(impactText, out impact) && !AxeRuleTexts.TryGetImpact(id, out impact))
                 {
-                    if (!AxeRuleTexts.TryGetImpact(id, out impact))
-                    {
-                        impact = A11yImpact.Minor;
-                        noImpact = true;
-                    }
+                    impact = A11yImpact.Minor;
+                    noImpact = true;
                 }
 
                 string help;
@@ -367,21 +361,21 @@ namespace AnointedAutomation.A11yAudit.Axe
                 {
                     if (node.ValueKind != JsonValueKind.Object)
                     {
-                        throw new AxeImportException(sourceName + ": result " + index + " holds a node that is not a JSON object.");
+                        throw new AxeImportException(context.SourceName + ": result " + context.index + " holds a node that is not a JSON object.");
                     }
 
                     string? html = ReadString(node, "html");
                     if (string.IsNullOrWhiteSpace(html))
                     {
                         throw new AxeImportException(
-                            sourceName + ": the axe node of '" + id + "' in result " + index + " has no 'html' string.");
+                            context.SourceName + ": the axe node of '" + id + "' in result " + context.index + " has no 'html' string.");
                     }
 
                     string path = ReadTarget(node);
                     if (path.Length == 0)
                     {
                         throw new AxeImportException(
-                            sourceName + ": the axe node of '" + id + "' in result " + index + " has no 'target' selector.");
+                            context.SourceName + ": the axe node of '" + id + "' in result " + context.index + " has no 'target' selector.");
                     }
 
                     string summary = FirstLine(ReadString(node, "failureSummary"));
@@ -395,7 +389,7 @@ namespace AnointedAutomation.A11yAudit.Axe
                         ruleId,
                         status,
                         impact,
-                        url,
+                        context.Url,
                         path,
                         html,
                         message,
@@ -458,35 +452,52 @@ namespace AnointedAutomation.A11yAudit.Axe
             bool levelA = false;
             foreach (JsonElement tag in tags.EnumerateArray())
             {
-                if (tag.ValueKind != JsonValueKind.String)
-                {
-                    continue;
-                }
-
-                string? value = tag.GetString();
+                string? value = ReadTagText(tag);
                 if (value == null)
                 {
                     continue;
                 }
-
-                for (int i = 0; i < LevelAATags.Length; i++)
+                if (IsListed(value, LevelAATags))
                 {
-                    if (string.Equals(value, LevelAATags[i], StringComparison.Ordinal))
-                    {
-                        return A11yLevel.AA;
-                    }
+                    return A11yLevel.AA;
                 }
-
-                for (int i = 0; i < LevelATags.Length; i++)
+                if (IsListed(value, LevelATags))
                 {
-                    if (string.Equals(value, LevelATags[i], StringComparison.Ordinal))
-                    {
-                        levelA = true;
-                    }
+                    levelA = true;
                 }
             }
 
             return levelA ? A11yLevel.A : A11yLevel.None;
+        }
+
+        /// <summary>Reads a tag string, or null when the tag is not a string.</summary>
+        /// <param name="tag">The tag element.</param>
+        /// <returns>The tag text, or null.</returns>
+        private static string? ReadTagText(JsonElement tag)
+        {
+            if (tag.ValueKind != JsonValueKind.String)
+            {
+                return null;
+            }
+
+            return tag.GetString();
+        }
+
+        /// <summary>Tells whether a value equals one of the listed tags.</summary>
+        /// <param name="value">The tag value.</param>
+        /// <param name="tags">The listed tags.</param>
+        /// <returns>True when the value equals one of them.</returns>
+        private static bool IsListed(string value, string[] tags)
+        {
+            for (int i = 0; i < tags.Length; i++)
+            {
+                if (string.Equals(value, tags[i], StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>Builds the help URL of an imported rule: its first criterion, else the page axe gave.</summary>
@@ -525,43 +536,53 @@ namespace AnointedAutomation.A11yAudit.Axe
             List<string> selectors = new List<string>();
             foreach (JsonElement part in target.EnumerateArray())
             {
-                if (part.ValueKind == JsonValueKind.String)
-                {
-                    string? text = part.GetString();
-                    if (!string.IsNullOrWhiteSpace(text))
-                    {
-                        selectors.Add(text.Trim());
-                    }
-                    continue;
-                }
-
-                if (part.ValueKind != JsonValueKind.Array)
-                {
-                    continue;
-                }
-
-                List<string> inner = new List<string>();
-                foreach (JsonElement deep in part.EnumerateArray())
-                {
-                    if (deep.ValueKind != JsonValueKind.String)
-                    {
-                        continue;
-                    }
-
-                    string? text = deep.GetString();
-                    if (!string.IsNullOrWhiteSpace(text))
-                    {
-                        inner.Add(text.Trim());
-                    }
-                }
-
-                if (inner.Count > 0)
-                {
-                    selectors.Add(string.Join(" > ", inner));
-                }
+                AddTargetPart(part, selectors);
             }
 
             return string.Join(" >>> ", selectors);
+        }
+
+        /// <summary>Reads one target part, adding a selector or an iframe path.</summary>
+        /// <param name="part">The target part.</param>
+        /// <param name="selectors">Where the selector goes.</param>
+        private static void AddTargetPart(JsonElement part, List<string> selectors)
+        {
+            if (part.ValueKind == JsonValueKind.String)
+            {
+                AddTargetText(part, selectors);
+                return;
+            }
+
+            if (part.ValueKind != JsonValueKind.Array)
+            {
+                return;
+            }
+
+            List<string> inner = new List<string>();
+            foreach (JsonElement deep in part.EnumerateArray())
+            {
+                if (deep.ValueKind == JsonValueKind.String)
+                {
+                    AddTargetText(deep, inner);
+                }
+            }
+
+            if (inner.Count > 0)
+            {
+                selectors.Add(string.Join(" > ", inner));
+            }
+        }
+
+        /// <summary>Adds the trimmed text of a string element when it is not blank.</summary>
+        /// <param name="part">The string element.</param>
+        /// <param name="selectors">Where the text goes.</param>
+        private static void AddTargetText(JsonElement part, List<string> selectors)
+        {
+            string? text = part.GetString();
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                selectors.Add(text.Trim());
+            }
         }
 
         /// <summary>Finds the page an import belongs to.</summary>
@@ -797,6 +818,30 @@ namespace AnointedAutomation.A11yAudit.Axe
             }
 
             return value.GetString();
+        }
+
+        /// <summary>The page URL, result position and file name one result is read from.</summary>
+        private sealed class RuleContext
+        {
+            /// <summary>Creates a context for one result.</summary>
+            /// <param name="url">The page URL axe ran on.</param>
+            /// <param name="index">The result position, for the messages.</param>
+            /// <param name="sourceName">The file name, for the messages.</param>
+            internal RuleContext(string url, int index, string sourceName)
+            {
+                Url = url;
+                this.index = index;
+                SourceName = sourceName;
+            }
+
+            /// <summary>The result position, for the messages.</summary>
+            internal int index { get; }
+
+            /// <summary>The file name, for the messages.</summary>
+            internal string SourceName { get; }
+
+            /// <summary>The page URL axe ran on.</summary>
+            internal string Url { get; }
         }
     }
 }

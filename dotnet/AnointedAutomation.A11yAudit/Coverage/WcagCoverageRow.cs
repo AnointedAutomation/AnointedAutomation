@@ -28,48 +28,8 @@ namespace AnointedAutomation.A11yAudit
             IReadOnlyList<string> ruleIds,
             string reason)
         {
-            if (string.IsNullOrWhiteSpace(criterion))
-            {
-                throw new ArgumentException("A coverage row needs a success criterion.", nameof(criterion));
-            }
-            if (string.IsNullOrWhiteSpace(title))
-            {
-                throw new ArgumentException("A coverage row needs the title of the criterion.", nameof(title));
-            }
-            if (level == A11yLevel.None)
-            {
-                throw new ArgumentException("A coverage row needs a conformance level of A or AA.", nameof(level));
-            }
-            if (status == WcagCoverageStatus.None)
-            {
-                throw new ArgumentException("A coverage row needs a status.", nameof(status));
-            }
-            if (ruleIds == null)
-            {
-                throw new ArgumentNullException(nameof(ruleIds));
-            }
-            if (status == WcagCoverageStatus.NeedsManualReview && ruleIds.Count > 0)
-            {
-                throw new ArgumentException("A manual coverage row names no rule.", nameof(ruleIds));
-            }
-            if (status != WcagCoverageStatus.NeedsManualReview && ruleIds.Count == 0)
-            {
-                throw new ArgumentException("A checked or partly checked coverage row names at least one rule.", nameof(ruleIds));
-            }
-            if (string.IsNullOrWhiteSpace(reason))
-            {
-                throw new ArgumentException("A coverage row needs the reason for its status.", nameof(reason));
-            }
-
-            List<string> copy = new List<string>(ruleIds.Count);
-            for (int i = 0; i < ruleIds.Count; i++)
-            {
-                if (string.IsNullOrWhiteSpace(ruleIds[i]))
-                {
-                    throw new ArgumentException("A coverage row names a blank rule id.", nameof(ruleIds));
-                }
-                copy.Add(ruleIds[i]);
-            }
+            ValidateArguments(criterion, title, level, status, ruleIds, reason);
+            List<string> copy = CopyRuleIds(ruleIds);
 
             Criterion = criterion;
             Title = title;
@@ -124,6 +84,86 @@ namespace AnointedAutomation.A11yAudit
             }
 
             return "manual";
+        }
+
+        /// <summary>Copies the rule ids, rejecting a blank id.</summary>
+        /// <param name="ruleIds">The rule ids. Not null.</param>
+        /// <returns>The copy.</returns>
+        /// <exception cref="ArgumentException">A rule id is blank.</exception>
+        private static List<string> CopyRuleIds(IReadOnlyList<string> ruleIds)
+        {
+            List<string> copy = new List<string>(ruleIds.Count);
+            for (int i = 0; i < ruleIds.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(ruleIds[i]))
+                {
+                    throw new ArgumentException("A coverage row names a blank rule id.", nameof(ruleIds));
+                }
+                copy.Add(ruleIds[i]);
+            }
+
+            return copy;
+        }
+
+        /// <summary>Rejects a blank text argument.</summary>
+        /// <param name="value">The argument value.</param>
+        /// <param name="message">The exception message.</param>
+        /// <param name="paramName">The parameter name.</param>
+        /// <exception cref="ArgumentException">The value is blank.</exception>
+        private static void RequireText(string value, string message, string paramName)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new ArgumentException(message, paramName);
+            }
+        }
+
+        /// <summary>Validates the row arguments in the order the constructor checks them.</summary>
+        /// <param name="criterion">The success criterion.</param>
+        /// <param name="title">The W3C title.</param>
+        /// <param name="level">The conformance level.</param>
+        /// <param name="status">How far the kit checks it.</param>
+        /// <param name="ruleIds">The rules that test the criterion.</param>
+        /// <param name="reason">Why the row has that status.</param>
+        private static void ValidateArguments(
+            string criterion,
+            string title,
+            A11yLevel level,
+            WcagCoverageStatus status,
+            IReadOnlyList<string> ruleIds,
+            string reason)
+        {
+            RequireText(criterion, "A coverage row needs a success criterion.", nameof(criterion));
+            RequireText(title, "A coverage row needs the title of the criterion.", nameof(title));
+            if (level == A11yLevel.None)
+            {
+                throw new ArgumentException("A coverage row needs a conformance level of A or AA.", nameof(level));
+            }
+            if (status == WcagCoverageStatus.None)
+            {
+                throw new ArgumentException("A coverage row needs a status.", nameof(status));
+            }
+            ValidateRuleIds(status, ruleIds);
+            RequireText(reason, "A coverage row needs the reason for its status.", nameof(reason));
+        }
+
+        /// <summary>Validates that the status and the rule id list agree.</summary>
+        /// <param name="status">How far the kit checks it.</param>
+        /// <param name="ruleIds">The rules that test the criterion.</param>
+        private static void ValidateRuleIds(WcagCoverageStatus status, IReadOnlyList<string> ruleIds)
+        {
+            if (ruleIds == null)
+            {
+                throw new ArgumentNullException(nameof(ruleIds));
+            }
+            if (status == WcagCoverageStatus.NeedsManualReview && ruleIds.Count > 0)
+            {
+                throw new ArgumentException("A manual coverage row names no rule.", nameof(ruleIds));
+            }
+            if (status != WcagCoverageStatus.NeedsManualReview && ruleIds.Count == 0)
+            {
+                throw new ArgumentException("A checked or partly checked coverage row names at least one rule.", nameof(ruleIds));
+            }
         }
     }
 }
