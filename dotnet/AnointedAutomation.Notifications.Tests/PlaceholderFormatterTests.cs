@@ -9,7 +9,6 @@ namespace AnointedAutomation.Notifications.Tests
 {
     public class PlaceholderFormatterTests
     {
-
         /// <summary>
         /// Proves a template with an unclosed {{ makes the constructor throw.
         /// </summary>
@@ -18,6 +17,7 @@ namespace AnointedAutomation.Notifications.Tests
         {
             Assert.Throws<ArgumentException>(() => new PlaceholderFormatter("email", "Hi {{name"));
         }
+
         /// <summary>
         /// Proves email and sms formatters produce their own texts from the same message.
         /// </summary>
