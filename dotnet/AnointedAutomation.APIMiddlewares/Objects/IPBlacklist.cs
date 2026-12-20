@@ -156,7 +156,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
         {
             DateTimeOffset now = Time.GetUtcNow();
             ConcurrentDictionary<string, BanEntry> map = blacklistedIPs;
-            return map.Where(pair => !pair.Value.IsActive(now)).ToArray().Count(pair => map.TryRemove(pair));
+            return map.Where(pair => !pair.Value.IsActive(now)).Count(pair => map.TryRemove(pair));
         }
 
         /// <summary>

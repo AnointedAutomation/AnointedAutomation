@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AnointedAutomation.APIMiddleware.Security;
 using AnointedAutomation.Shared;
 
@@ -387,10 +388,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             foreach (RouteRateLimit route in RateLimit.Routes)
             {
                 PathExemptions.Validate(new string[] { route.PathPrefix });
-            }
-            foreach (RouteRateLimit route in RateLimit.Routes.Where(route => route.Limit <= 0 || route.Window <= TimeSpan.Zero))
-            {
-                throw new InvalidOperationException("BotDefense route limit for '" + route.PathPrefix + "' needs a positive Limit and Window.");
+                if (route.Limit <= 0 || route.Window <= TimeSpan.Zero)
+                {
+                    throw new InvalidOperationException("BotDefense route limit for '" + route.PathPrefix + "' needs a positive Limit and Window.");
+                }
             }
         }
 
@@ -400,7 +401,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 return;
             }
-            foreach (string origin in crawler.SignatureAgentOrigins.Where(origin => !IsValidSignatureAgentOrigin(origin)))
+            string? invalidOrigin = crawler.SignatureAgentOrigins.FirstOrDefault(origin => !IsValidSignatureAgentOrigin(origin));
+            if (invalidOrigin != null)
             {
                 throw new InvalidOperationException("BotDefense good crawler '" + crawler.Name + "' has an invalid SignatureAgentOrigins entry; use an https origin such as https://agent.example.");
             }
@@ -418,11 +420,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 throw new InvalidOperationException("BotDefense UnbanLinkPaths must not be null.");
             }
-            foreach (string linkPath in UnbanLinkPaths.Where(linkPath => string.IsNullOrWhiteSpace(linkPath) || !linkPath.StartsWith("/", StringComparison.Ordinal)))
+            string? invalidLinkPath = UnbanLinkPaths.FirstOrDefault(linkPath => string.IsNullOrWhiteSpace(linkPath) || !linkPath.StartsWith("/", StringComparison.Ordinal));
+            if (invalidLinkPath != null)
             {
                 throw new InvalidOperationException("BotDefense UnbanLinkPaths entries must start with \"/\".");
             }
-            foreach (string message in ResolveReturnMessages().Where(message => string.IsNullOrWhiteSpace(message)))
+            string? invalidMessage = ResolveReturnMessages().FirstOrDefault(message => string.IsNullOrWhiteSpace(message));
+            if (invalidMessage != null)
             {
                 throw new InvalidOperationException("BotDefense ReturnMessages must not contain a blank message.");
             }

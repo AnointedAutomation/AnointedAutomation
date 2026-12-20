@@ -30,7 +30,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <param name="n">The RSA modulus, base64url.</param>
         /// <param name="e">The RSA exponent, base64url.</param>
         /// <param name="kid">The key id, matched against the signature's keyid parameter.</param>
-        /// <param name="alg">The algorithm the directory says this key uses, when it says.</param>
         public WebBotAuthKey(string kty, string? crv, string? x, string? y, string? n, string? e, string? kid)
         {
             Kty = kty;

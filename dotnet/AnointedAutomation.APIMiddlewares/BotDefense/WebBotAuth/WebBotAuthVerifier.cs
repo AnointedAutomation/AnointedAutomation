@@ -326,7 +326,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 return false;
             }
             now = _clock();
-            DateTimeOffset createdAt = DateTimeOffset.FromUnixTimeSeconds(created);
+            createdAt = DateTimeOffset.FromUnixTimeSeconds(created);
             if (createdAt > now + Options.ClockSkew)
             {
                 failure = WebBotAuthResult.Invalid("The signature was created in the future.", null, agent);
@@ -340,7 +340,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             return true;
         }
 
-        private static WebBotAuthResult? ValidateExpires(WebBotAuthSignatureInput input, DateTimeOffset now, string agent)
+        private WebBotAuthResult? ValidateExpires(WebBotAuthSignatureInput input, DateTimeOffset now, string agent)
         {
             string? expiresValue = input.Parameter("expires");
             if (string.IsNullOrEmpty(expiresValue))
@@ -412,7 +412,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return failure;
             }
-            if (!TryReadCreated(input, agent, out DateTimeOffset now, out failure))
+            if (!TryReadCreated(input, agent, out DateTimeOffset now, out _, out failure))
             {
                 return failure!;
             }
@@ -439,7 +439,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return failure!;
             }
-            return VerifyWithVerifiers(input, signature, algorithm, key, signatureBase, agent, now, createdAt);
+            return VerifyWithVerifiers(input, signature, algorithm, key, signatureBase, agent, now);
         }
 
         private WebBotAuthResult VerifyWithVerifiers(WebBotAuthSignatureInput input, byte[] signature, string algorithm, WebBotAuthKey key, byte[] signatureBase, string agent, DateTimeOffset now)

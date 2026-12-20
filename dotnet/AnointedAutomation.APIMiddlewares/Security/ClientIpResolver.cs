@@ -27,18 +27,18 @@ namespace AnointedAutomation.APIMiddleware.Security
         internal static readonly WindowLogGate HeaderProblemThrottle = new WindowLogGate(TimeSpan.FromMinutes(5));
 
         /// <summary><see cref="NonPublicRanges"/> parsed for matching.</summary>
-        private static readonly IpNetworkList NonPublicNetworks;
-
-        /// <summary>
-        /// The ranges that are never a public client: unspecified, loopback, shared (the RFC 6598 100.64.0.0/10 CGNAT
-        /// space), private and link-local, IPv4 and IPv6. The only copy in the package: bot defense and the country
-        /// block read it from here through <see cref="IsNonPublic"/> and this list, so every rule agrees.
-        /// </summary>
-        internal static readonly IReadOnlyList<string> NonPublicRanges = new string[]
+        private static readonly IpNetworkList NonPublicNetworks = IpNetworkList.Parse(new string[]
         {
             "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
             "::", "::1", "fc00::/7", "fe80::/10"
-        };
+        });
+
+        /// <summary>
+        /// The ranges that are never a public client: unspecified, loopback, shared (the RFC 6598 100.64.0.0/10 CGNAT
+        /// space), private and link-local, IPv4 and IPv6. Exposed as strings (bot defense and the country block read
+        /// it from here), parsed once into <see cref="NonPublicNetworks"/> for matching, so every rule agrees.
+        /// </summary>
+        internal static readonly IReadOnlyList<string> NonPublicRanges = NonPublicNetworks.All.Select(n => n.Text).ToList();
 
         /// <summary>
         /// The filtered proxy list of each <see cref="ForwardedHeadersOptions"/> instance, parsed once instead of on
@@ -47,11 +47,6 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// </summary>
         private static readonly ConditionalWeakTable<ForwardedHeadersOptions, TrustedProxiesCache> TrustedProxiesByOptions =
             new ConditionalWeakTable<ForwardedHeadersOptions, TrustedProxiesCache>();
-
-        static ClientIpResolver()
-        {
-            NonPublicNetworks = IpNetworkList.Parse(NonPublicRanges);
-        }
 
         /// <summary>Gets Cloudflare's edge ranges as shipped with the package, the only peers whose CF-Connecting-IP is used by default.</summary>
         public static IpNetworkList CloudflareEdge { get; } = IpNetworkList.Parse(IpProviderPresets.GetShippedRanges(IpProviderPresets.Cloudflare));
