@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -374,12 +375,11 @@ namespace AnointedAutomation.Deliverability.Readiness
                 throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " is not a JSON object.");
             }
 
-            foreach (JsonProperty property in element.EnumerateObject())
+            string? unknown = element.EnumerateObject().Select(property => property.Name)
+                .FirstOrDefault(name => !IsKnownField(name));
+            if (unknown != null)
             {
-                if (!IsKnownField(property.Name))
-                {
-                    throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " has the unknown field " + property.Name + ".");
-                }
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " has the unknown field " + unknown + ".");
             }
 
             string id = RequiredString(element, "id", index);

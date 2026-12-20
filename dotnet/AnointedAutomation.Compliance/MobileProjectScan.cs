@@ -919,24 +919,24 @@ namespace AnointedAutomation.Compliance
         public int? TargetSdkVersion()
         {
             int? target = null;
-            foreach (AndroidManifestDocument manifest in AndroidManifests)
+            foreach (int? version in AndroidManifests.Select(manifest => manifest.TargetSdkVersion))
             {
-                if (manifest.TargetSdkVersion.HasValue && (!target.HasValue || manifest.TargetSdkVersion.Value > target.Value))
+                if (version.HasValue && (!target.HasValue || version.Value > target.Value))
                 {
-                    target = manifest.TargetSdkVersion;
+                    target = version;
                 }
             }
 
             Regex equals = new Regex(@"targetSdk(?:Version)?\s*=\s*[""']?(\d+)", RegexOptions.IgnoreCase, System.TimeSpan.FromSeconds(2));
             Regex spaced = new Regex(@"targetSdk(?:Version)?\s+(\d+)", RegexOptions.IgnoreCase, System.TimeSpan.FromSeconds(2));
-            foreach (ScannedFile file in DependencyFiles())
+            foreach (string content in DependencyFiles().Select(file => file.Text))
             {
-                foreach (Match match in equals.Matches(file.Text))
+                foreach (Match match in equals.Matches(content))
                 {
                     target = Higher(target, match);
                 }
 
-                foreach (Match match in spaced.Matches(file.Text))
+                foreach (Match match in spaced.Matches(content))
                 {
                     target = Higher(target, match);
                 }

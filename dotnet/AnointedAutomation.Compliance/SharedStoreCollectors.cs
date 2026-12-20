@@ -75,15 +75,8 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null when no privacy URL was found.</returns>
         private ScannedFile? FindPolicyUrl()
         {
-            foreach (ScannedFile file in Scan.Files)
-            {
-                if (UrlPattern.Matches(file.Text).Any(match => match.Value.IndexOf("privacy", StringComparison.OrdinalIgnoreCase) >= 0))
-                {
-                    return file;
-                }
-            }
-
-            return null;
+            return Scan.Files.FirstOrDefault(file => UrlPattern.Matches(file.Text)
+                .Any(match => match.Value.IndexOf("privacy", StringComparison.OrdinalIgnoreCase) >= 0));
         }
 
         /// <summary>

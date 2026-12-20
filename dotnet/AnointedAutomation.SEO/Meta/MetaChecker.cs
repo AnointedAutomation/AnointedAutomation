@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
@@ -256,19 +257,19 @@ namespace AnointedAutomation.SEO.Meta
 
         private static void AddDuplicates(SeoReport report, Dictionary<string, List<string>> groups, string code, string label)
         {
-            foreach (KeyValuePair<string, List<string>> group in groups)
+            foreach (List<string> urls in groups.Select(group => group.Value))
             {
-                if (group.Value.Count < 2)
+                if (urls.Count < 2)
                 {
                     continue;
                 }
-                for (int i = 0; i < group.Value.Count; i++)
+                for (int i = 0; i < urls.Count; i++)
                 {
                     report.Add(new SeoFinding(
                         code,
                         SeoSeverity.Warning,
-                        label + " is shared by " + group.Value.Count + " pages: " + string.Join(", ", group.Value) + ".",
-                        group.Value[i]));
+                        label + " is shared by " + urls.Count + " pages: " + string.Join(", ", urls) + ".",
+                        urls[i]));
                 }
             }
         }

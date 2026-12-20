@@ -967,25 +967,13 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
         {
-            foreach (ScannedFile file in Scan.Files)
+            string? manifestPath = Scan.Files.Select(file => file.Path).FirstOrDefault(path =>
+                ManifestNames.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
+                || path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase));
+            if (manifestPath != null)
             {
-                string name = Path.GetFileName(file.Path);
-                foreach (string manifest in ManifestNames)
-                {
-                    if (!string.Equals(name, manifest, StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-
-                    Pass(result, "A dependency manifest or lock file inventories the checkout's third parties.", file.Path, 1);
-                    return;
-                }
-
-                if (file.Path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
-                {
-                    Pass(result, "A dependency manifest or lock file inventories the checkout's third parties.", file.Path, 1);
-                    return;
-                }
+                Pass(result, "A dependency manifest or lock file inventories the checkout's third parties.", manifestPath, 1);
+                return;
             }
 
             Fail(result, AtFirstSource(

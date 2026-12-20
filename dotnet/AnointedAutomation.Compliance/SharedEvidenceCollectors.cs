@@ -825,15 +825,7 @@ namespace AnointedAutomation.Compliance
                 line = job.LineOfAny(DeletionTokens);
             }
 
-            bool scheduled = false;
-            foreach (string token in ScheduleTokens)
-            {
-                if (job.Contains(token))
-                {
-                    scheduled = true;
-                    break;
-                }
-            }
+            bool scheduled = ScheduleTokens.Any(token => job.Contains(token));
 
             if (!scheduled)
             {
@@ -1170,9 +1162,9 @@ namespace AnointedAutomation.Compliance
 
                 if (System.IO.Path.GetFileName(manifest.Path).Equals("package.json", StringComparison.OrdinalIgnoreCase))
                 {
-                    foreach (Match match in JsonDependency.Matches(line))
+                    foreach (GroupCollection groups in JsonDependency.Matches(line).Select(match => match.Groups))
                     {
-                        uses.Add(new DependencyUse(match.Groups["name"].Value, match.Groups["version"].Value, i + 1));
+                        uses.Add(new DependencyUse(groups["name"].Value, groups["version"].Value, i + 1));
                     }
 
                     continue;

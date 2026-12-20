@@ -131,16 +131,8 @@ namespace AnointedAutomation.Concepts
         /// <returns>The restoration it offers, from 0.0 to 1.0.</returns>
         private static double Restoration(Act act)
         {
-            double restoration = 0.0;
-            foreach (MoralConcept concept in act.Concepts)
-            {
-                if (concept.Restoration > restoration)
-                {
-                    restoration = concept.Restoration;
-                }
-            }
-
-            return restoration;
+            return act.Concepts.Select(concept => concept.Restoration)
+                .Aggregate(0.0, (highest, value) => value > highest ? value : highest);
         }
 
         /// <summary>

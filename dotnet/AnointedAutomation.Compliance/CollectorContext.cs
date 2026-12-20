@@ -673,13 +673,10 @@ namespace AnointedAutomation.Compliance
             string[] segments = relativePath.Split('/');
             for (int i = 0; i < segments.Length - 1; i++)
             {
-                foreach (string own in OwnProjectDirectoryNames)
+                if (OwnProjectDirectoryNames.Contains(segments[i], StringComparer.OrdinalIgnoreCase))
                 {
-                    if (string.Equals(segments[i], own, StringComparison.OrdinalIgnoreCase))
-                    {
-                        ownDirectory = string.Join("/", segments, 0, i + 1);
-                        return true;
-                    }
+                    ownDirectory = string.Join("/", segments, 0, i + 1);
+                    return true;
                 }
             }
 

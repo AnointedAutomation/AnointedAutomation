@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -416,13 +417,12 @@ namespace AnointedAutomation.SEO.Audit
 
         private static string? ChildValue(XElement parent, string name)
         {
-            foreach (XElement child in parent.Elements())
+            XElement? child = parent.Elements().FirstOrDefault(child =>
+                string.Equals(child.Name.LocalName, name, StringComparison.OrdinalIgnoreCase));
+            if (child != null)
             {
-                if (string.Equals(child.Name.LocalName, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    string value = child.Value.Trim();
-                    return value.Length == 0 ? null : value;
-                }
+                string value = child.Value.Trim();
+                return value.Length == 0 ? null : value;
             }
             return null;
         }

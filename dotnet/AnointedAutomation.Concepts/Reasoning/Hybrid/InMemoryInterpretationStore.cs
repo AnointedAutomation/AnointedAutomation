@@ -2,6 +2,7 @@
 
 // Edited by Takeria Thompson
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -66,13 +67,12 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
             {
                 if (byOwner.TryGetValue(owner.OwnerId, out List<InterpretationEntry>? list))
                 {
-                    foreach (InterpretationEntry entry in list)
+                    InterpretationEntry? entry = list.FirstOrDefault(entry =>
+                        string.Equals(entry.QueryKey, queryKey, StringComparison.Ordinal)
+                        && string.Equals(entry.Provenance.Model, model, StringComparison.Ordinal));
+                    if (entry != null)
                     {
-                        if (string.Equals(entry.QueryKey, queryKey, StringComparison.Ordinal)
-                            && string.Equals(entry.Provenance.Model, model, StringComparison.Ordinal))
-                        {
-                            return Task.FromResult<InterpretationEntry?>(entry);
-                        }
+                        return Task.FromResult<InterpretationEntry?>(entry);
                     }
                 }
 

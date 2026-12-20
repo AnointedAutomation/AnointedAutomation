@@ -5,6 +5,7 @@
 // The one stagedUploadsCreate builder: the request, the target reader and the multipart form an upload needs.
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
@@ -20,12 +21,11 @@ namespace AnointedAutomation.Shopify.Bulk
         {
             get
             {
-                foreach (KeyValuePair<string, string> p in Parameters)
+                string? key = Parameters.FirstOrDefault(p =>
+                    string.Equals(p.Key, "key", StringComparison.Ordinal) && !string.IsNullOrEmpty(p.Value)).Value;
+                if (key != null)
                 {
-                    if (string.Equals(p.Key, "key", StringComparison.Ordinal) && !string.IsNullOrEmpty(p.Value))
-                    {
-                        return p.Value;
-                    }
+                    return key;
                 }
                 throw new InvalidOperationException("The staged upload target has no 'key' parameter.");
             }
