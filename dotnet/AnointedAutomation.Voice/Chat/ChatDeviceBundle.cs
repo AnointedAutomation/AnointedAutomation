@@ -10,9 +10,9 @@ namespace AnointedAutomation.Voice.Chat
     public sealed class ChatDeviceBundle
     {
         private readonly byte[] _identityKey;
+        private readonly byte[]? _oneTimePrekeyPublic;
         private readonly byte[] _signedPrekey;
         private readonly byte[] _signedPrekeySignature;
-        private readonly byte[]? _oneTimePrekeyPublic;
 
         /// <summary>Creates a device bundle.</summary>
         /// <param name="deviceId">The device identifier.</param>
@@ -40,36 +40,22 @@ namespace AnointedAutomation.Voice.Chat
         }
 
         /// <summary>The device identifier.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string DeviceId { get; }
 
         /// <summary>The 32 byte Ed25519 identity public key.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public ReadOnlyMemory<byte> IdentityKey
         {
             get { return _identityKey; }
         }
 
-        /// <summary>The device registration id.</summary>
-        public uint RegistrationId { get; }
-
-        /// <summary>The signed prekey id.</summary>
-        public uint SignedPrekeyId { get; }
-
-        /// <summary>The 32 byte signed prekey public key.</summary>
-        public ReadOnlyMemory<byte> SignedPrekey
-        {
-            get { return _signedPrekey; }
-        }
-
-        /// <summary>The 64 byte identity signature over the signed prekey.</summary>
-        public ReadOnlyMemory<byte> SignedPrekeySignature
-        {
-            get { return _signedPrekeySignature; }
-        }
-
         /// <summary>The claimed one-time prekey id, or null.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public uint? OneTimePrekeyId { get; }
 
         /// <summary>The claimed 32 byte one-time prekey public key, or null.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public ReadOnlyMemory<byte>? OneTimePrekeyPublic
         {
             get
@@ -81,6 +67,28 @@ namespace AnointedAutomation.Voice.Chat
 
                 return _oneTimePrekeyPublic;
             }
+        }
+
+        /// <summary>The device registration id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public uint RegistrationId { get; }
+
+        /// <summary>The 32 byte signed prekey public key.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public ReadOnlyMemory<byte> SignedPrekey
+        {
+            get { return _signedPrekey; }
+        }
+
+        /// <summary>The signed prekey id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public uint SignedPrekeyId { get; }
+
+        /// <summary>The 64 byte identity signature over the signed prekey.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public ReadOnlyMemory<byte> SignedPrekeySignature
+        {
+            get { return _signedPrekeySignature; }
         }
     }
 }

@@ -27,35 +27,40 @@ namespace AnointedAutomation.Voice
             Remove = remove == null ? Empty : remove;
         }
 
+        /// <summary>Speakers to set (SetAllowed) or add (ChangeAllowed).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public IReadOnlyList<string> Add { get; }
+
         /// <summary>The operation.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public VoiceControlOp Op { get; }
 
+        /// <summary>Speakers to remove (ChangeAllowed).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public IReadOnlyList<string> Remove { get; }
+
         /// <summary>The room (empty for <see cref="VoiceControlOp.Invalidate"/>).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string RoomId { get; }
 
         /// <summary>The listener for allowed-set ops, otherwise the target user.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string UserId { get; }
 
-        /// <summary>Speakers to set (SetAllowed) or add (ChangeAllowed).</summary>
-        public IReadOnlyList<string> Add { get; }
-
-        /// <summary>Speakers to remove (ChangeAllowed).</summary>
-        public IReadOnlyList<string> Remove { get; }
-
-        /// <summary>Replace a listener's allowed set.</summary>
-        public static VoiceControlCommand SetAllowed(string roomId, string listenerId, IReadOnlyList<string> speakerIds) { return new VoiceControlCommand(VoiceControlOp.SetAllowed, roomId, listenerId, speakerIds, null); }
         /// <summary>Add and remove speakers.</summary>
         public static VoiceControlCommand ChangeAllowed(string roomId, string listenerId, IReadOnlyList<string>? add, IReadOnlyList<string>? remove) { return new VoiceControlCommand(VoiceControlOp.ChangeAllowed, roomId, listenerId, add, remove); }
-        /// <summary>Mute a user in a room.</summary>
-        public static VoiceControlCommand Mute(string roomId, string userId) { return new VoiceControlCommand(VoiceControlOp.Mute, roomId, userId, null, null); }
-        /// <summary>Unmute a user in a room.</summary>
-        public static VoiceControlCommand Unmute(string roomId, string userId) { return new VoiceControlCommand(VoiceControlOp.Unmute, roomId, userId, null, null); }
-        /// <summary>Kick a user from a room.</summary>
-        public static VoiceControlCommand Kick(string roomId, string userId) { return new VoiceControlCommand(VoiceControlOp.Kick, roomId, userId, null, null); }
-        /// <summary>Invalidate every session of a user.</summary>
-        public static VoiceControlCommand Invalidate(string userId) { return new VoiceControlCommand(VoiceControlOp.Invalidate, string.Empty, userId, null, null); }
         /// <summary>Close a room.</summary>
         public static VoiceControlCommand CloseRoom(string roomId) { return new VoiceControlCommand(VoiceControlOp.CloseRoom, roomId, string.Empty, null, null); }
+        /// <summary>Invalidate every session of a user.</summary>
+        public static VoiceControlCommand Invalidate(string userId) { return new VoiceControlCommand(VoiceControlOp.Invalidate, string.Empty, userId, null, null); }
+        /// <summary>Kick a user from a room.</summary>
+        public static VoiceControlCommand Kick(string roomId, string userId) { return new VoiceControlCommand(VoiceControlOp.Kick, roomId, userId, null, null); }
+        /// <summary>Mute a user in a room.</summary>
+        public static VoiceControlCommand Mute(string roomId, string userId) { return new VoiceControlCommand(VoiceControlOp.Mute, roomId, userId, null, null); }
+        /// <summary>Replace a listener's allowed set.</summary>
+        public static VoiceControlCommand SetAllowed(string roomId, string listenerId, IReadOnlyList<string> speakerIds) { return new VoiceControlCommand(VoiceControlOp.SetAllowed, roomId, listenerId, speakerIds, null); }
+        /// <summary>Unmute a user in a room.</summary>
+        public static VoiceControlCommand Unmute(string roomId, string userId) { return new VoiceControlCommand(VoiceControlOp.Unmute, roomId, userId, null, null); }
     }
 
     /// <summary>

@@ -434,14 +434,20 @@ namespace AnointedAutomation.Shopify.GraphQL
                 ParseError = parseError;
             }
 
-            public static Attempt Network(Exception ex) => new Attempt(0, null, null, null, ex, null);
-
-            public int Status { get; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public string? Body { get; }
-            public ShopifyGraphQlResponse? Response { get; }
-            public RetryConditionHeaderValue? RetryAfter { get; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
             public Exception? NetworkError { get; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(5)]
             public Exception? ParseError { get; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+            public ShopifyGraphQlResponse? Response { get; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+            public RetryConditionHeaderValue? RetryAfter { get; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public int Status { get; }
+            public static Attempt Network(Exception ex) => new Attempt(0, null, null, null, ex, null);
         }
     }
 }
