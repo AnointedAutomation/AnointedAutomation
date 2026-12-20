@@ -1128,6 +1128,72 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Finds the line of the first dependency declaration in a manifest.
+        /// </summary>
+        /// <param name="manifest">The manifest.</param>
+        /// <returns>The one based line, or 0 when none was found.</returns>
+        private static int FirstDependencyLine(ScannedFile manifest)
+        {
+            List<DependencyUse> uses = ReadDependencies(manifest);
+            return uses.Count == 0 ? 0 : uses[0].line;
+        }
+
+        /// <summary>
+        /// Tells whether a declared version is below a fixed version.
+        /// </summary>
+        /// <param name="actual">The declared version or range.</param>
+        /// <param name="below">The first fixed version.</param>
+        /// <returns>True when the lower bound of the declared version is below the fixed version.</returns>
+        private static bool IsBelow(string actual, string below)
+        {
+            Version? declared = ParseVersion(actual);
+            Version? fixedVersion = ParseVersion(below);
+            if (declared == null || fixedVersion == null)
+            {
+                return false;
+            }
+
+            return declared < fixedVersion;
+        }
+
+        /// <summary>
+        /// Maps an advisory severity to the finding severity.
+        /// </summary>
+        /// <param name="severity">The advisory severity.</param>
+        /// <returns>The finding severity.</returns>
+        private static FindingSeverity ParseSeverity(string severity)
+        {
+            switch (severity.ToLowerInvariant())
+            {
+                case "critical":
+                    return FindingSeverity.Critical;
+                case "medium":
+                    return FindingSeverity.Medium;
+                case "low":
+                    return FindingSeverity.Low;
+                default:
+                    return FindingSeverity.High;
+            }
+        }
+
+        /// <summary>
+        /// Parses the first numeric version in a range expression.
+        /// </summary>
+        /// <param name="text">The version or range.</param>
+        /// <returns>The version, or null when it cannot be parsed.</returns>
+        private static Version? ParseVersion(string text)
+        {
+            Match match = VersionNumber.Match(text);
+            if (!match.Success)
+            {
+                return null;
+            }
+
+            Version? version;
+            return Version.TryParse(match.Groups["value"].Value, out version) ? version : null;
+        }
+
+        /// <summary>
         /// Reads the packages and versions declared by one manifest.
         /// </summary>
         /// <param name="manifest">The manifest to read.</param>
@@ -1169,72 +1235,6 @@ namespace AnointedAutomation.Compliance
             }
 
             return uses;
-        }
-
-        /// <summary>
-        /// Finds the line of the first dependency declaration in a manifest.
-        /// </summary>
-        /// <param name="manifest">The manifest.</param>
-        /// <returns>The one based line, or 0 when none was found.</returns>
-        private static int FirstDependencyLine(ScannedFile manifest)
-        {
-            List<DependencyUse> uses = ReadDependencies(manifest);
-            return uses.Count == 0 ? 0 : uses[0].line;
-        }
-
-        /// <summary>
-        /// Tells whether a declared version is below a fixed version.
-        /// </summary>
-        /// <param name="actual">The declared version or range.</param>
-        /// <param name="below">The first fixed version.</param>
-        /// <returns>True when the lower bound of the declared version is below the fixed version.</returns>
-        private static bool IsBelow(string actual, string below)
-        {
-            Version? declared = ParseVersion(actual);
-            Version? fixedVersion = ParseVersion(below);
-            if (declared == null || fixedVersion == null)
-            {
-                return false;
-            }
-
-            return declared < fixedVersion;
-        }
-
-        /// <summary>
-        /// Parses the first numeric version in a range expression.
-        /// </summary>
-        /// <param name="text">The version or range.</param>
-        /// <returns>The version, or null when it cannot be parsed.</returns>
-        private static Version? ParseVersion(string text)
-        {
-            Match match = VersionNumber.Match(text);
-            if (!match.Success)
-            {
-                return null;
-            }
-
-            Version? version;
-            return Version.TryParse(match.Groups["value"].Value, out version) ? version : null;
-        }
-
-        /// <summary>
-        /// Maps an advisory severity to the finding severity.
-        /// </summary>
-        /// <param name="severity">The advisory severity.</param>
-        /// <returns>The finding severity.</returns>
-        private static FindingSeverity ParseSeverity(string severity)
-        {
-            switch (severity.ToLowerInvariant())
-            {
-                case "critical":
-                    return FindingSeverity.Critical;
-                case "medium":
-                    return FindingSeverity.Medium;
-                case "low":
-                    return FindingSeverity.Low;
-                default:
-                    return FindingSeverity.High;
-            }
         }
 
         /// <summary>

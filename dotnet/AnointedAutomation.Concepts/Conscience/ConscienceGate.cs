@@ -121,44 +121,54 @@ namespace AnointedAutomation.Concepts.Conscience
             return NeedsJudgmentResult(action);
         }
 
-        /// <summary>The block traits of an action, distinct and in trait order, which fixes the table order of its findings.</summary>
-        /// <param name="traits">The declared traits.</param>
-        /// <returns>The block traits, or an empty list.</returns>
-        private static List<ActionTrait> BlockTraitsOf(IReadOnlyList<ActionTrait> traits)
+        /// <summary>Adds a reference once, keeping the table order.</summary>
+        /// <param name="scripture">The verses collected so far.</param>
+        /// <param name="reference">The reference to add.</param>
+        private static void AddVerse(List<ScriptureReference> scripture, ScriptureReference reference)
         {
-            List<ActionTrait> blocks = new List<ActionTrait>();
-            for (int i = 0; i < traits.Count; i++)
+            if (!scripture.Contains(reference))
             {
-                ActionTrait trait = traits[i];
-                if (BlockRules.ContainsKey(trait) && !blocks.Contains(trait))
-                {
-                    blocks.Add(trait);
-                }
+                scripture.Add(reference);
             }
-
-            blocks.Sort();
-            return blocks;
         }
 
-        /// <summary>True when the action declares at least one trait and every trait is benign.</summary>
-        /// <param name="traits">The declared traits.</param>
-        /// <returns>True only for benign work, never for an empty list.</returns>
-        private static bool IsBenignOnly(IReadOnlyList<ActionTrait> traits)
+        /// <summary>Adds each reference once, keeping the table order.</summary>
+        /// <param name="scripture">The verses collected so far.</param>
+        /// <param name="references">The references to add.</param>
+        private static void AddVerses(List<ScriptureReference> scripture, IReadOnlyList<ScriptureReference> references)
         {
-            if (traits.Count == 0)
+            for (int i = 0; i < references.Count; i++)
             {
-                return false;
+                AddVerse(scripture, references[i]);
             }
+        }
 
-            for (int i = 0; i < traits.Count; i++)
+        /// <summary>Builds the Allow result: benign work only, with the truth facet upheld when the action tells a verified truth.</summary>
+        /// <param name="action">The described action.</param>
+        /// <returns>The Allow result.</returns>
+        private static ConscienceResult Allowed(ConscienceAction action)
+        {
+            List<CharterFacetId> upheld = new List<CharterFacetId>();
+            for (int i = 0; i < action.Traits.Count; i++)
             {
-                if (!Benign.Contains(traits[i]))
+                if (action.Traits[i] == ActionTrait.TellsVerifiedTruth)
                 {
-                    return false;
+                    upheld.Add(CharterFacetId.RejoicesInTheTruth);
+                    break;
                 }
             }
 
-            return true;
+            return new ConscienceResult(
+                action.Id,
+                ConscienceVerdict.Allow,
+                ConscienceSource.Gate,
+                upheld.AsReadOnly(),
+                NoFacets,
+                NoSins,
+                NoScripture,
+                action.Affects,
+                "Allowed: only benign traits",
+                null);
         }
 
         /// <summary>Builds the Block result: every sin and facet hit, then their verses, distinct and in table order.</summary>
@@ -215,32 +225,44 @@ namespace AnointedAutomation.Concepts.Conscience
                 null);
         }
 
-        /// <summary>Builds the Allow result: benign work only, with the truth facet upheld when the action tells a verified truth.</summary>
-        /// <param name="action">The described action.</param>
-        /// <returns>The Allow result.</returns>
-        private static ConscienceResult Allowed(ConscienceAction action)
+        /// <summary>The block traits of an action, distinct and in trait order, which fixes the table order of its findings.</summary>
+        /// <param name="traits">The declared traits.</param>
+        /// <returns>The block traits, or an empty list.</returns>
+        private static List<ActionTrait> BlockTraitsOf(IReadOnlyList<ActionTrait> traits)
         {
-            List<CharterFacetId> upheld = new List<CharterFacetId>();
-            for (int i = 0; i < action.Traits.Count; i++)
+            List<ActionTrait> blocks = new List<ActionTrait>();
+            for (int i = 0; i < traits.Count; i++)
             {
-                if (action.Traits[i] == ActionTrait.TellsVerifiedTruth)
+                ActionTrait trait = traits[i];
+                if (BlockRules.ContainsKey(trait) && !blocks.Contains(trait))
                 {
-                    upheld.Add(CharterFacetId.RejoicesInTheTruth);
-                    break;
+                    blocks.Add(trait);
                 }
             }
 
-            return new ConscienceResult(
-                action.Id,
-                ConscienceVerdict.Allow,
-                ConscienceSource.Gate,
-                upheld.AsReadOnly(),
-                NoFacets,
-                NoSins,
-                NoScripture,
-                action.Affects,
-                "Allowed: only benign traits",
-                null);
+            blocks.Sort();
+            return blocks;
+        }
+
+        /// <summary>True when the action declares at least one trait and every trait is benign.</summary>
+        /// <param name="traits">The declared traits.</param>
+        /// <returns>True only for benign work, never for an empty list.</returns>
+        private static bool IsBenignOnly(IReadOnlyList<ActionTrait> traits)
+        {
+            if (traits.Count == 0)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < traits.Count; i++)
+            {
+                if (!Benign.Contains(traits[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>Builds the NeedsJudgment result, naming every trait the rules cannot settle.</summary>
@@ -282,28 +304,6 @@ namespace AnointedAutomation.Concepts.Conscience
                 action.Affects,
                 reason,
                 null);
-        }
-
-        /// <summary>Adds each reference once, keeping the table order.</summary>
-        /// <param name="scripture">The verses collected so far.</param>
-        /// <param name="references">The references to add.</param>
-        private static void AddVerses(List<ScriptureReference> scripture, IReadOnlyList<ScriptureReference> references)
-        {
-            for (int i = 0; i < references.Count; i++)
-            {
-                AddVerse(scripture, references[i]);
-            }
-        }
-
-        /// <summary>Adds a reference once, keeping the table order.</summary>
-        /// <param name="scripture">The verses collected so far.</param>
-        /// <param name="reference">The reference to add.</param>
-        private static void AddVerse(List<ScriptureReference> scripture, ScriptureReference reference)
-        {
-            if (!scripture.Contains(reference))
-            {
-                scripture.Add(reference);
-            }
         }
     }
 }

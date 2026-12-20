@@ -48,17 +48,6 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Whether this concept offends the given facet of God's character. Indifferent by default;
-        /// concrete concepts declare the facets they violate.
-        /// </summary>
-        /// <param name="facet">A facet of God's character.</param>
-        /// <returns><c>true</c> if this concept offends that facet.</returns>
-        public virtual bool Violates(DivineAttribute facet)
-        {
-            return false;
-        }
-
-        /// <summary>
         /// Whether this concept embodies the given facet, read in the light of the deed's context. By
         /// default context is ignored and the plain reading stands; a context-sensitive concept
         /// overrides this to respond to war, divine command, or the defense of the innocent.
@@ -69,6 +58,17 @@ namespace AnointedAutomation.Concepts
         public virtual bool Upholds(DivineAttribute facet, Act act)
         {
             return Upholds(facet);
+        }
+
+        /// <summary>
+        /// Whether this concept offends the given facet of God's character. Indifferent by default;
+        /// concrete concepts declare the facets they violate.
+        /// </summary>
+        /// <param name="facet">A facet of God's character.</param>
+        /// <returns><c>true</c> if this concept offends that facet.</returns>
+        public virtual bool Violates(DivineAttribute facet)
+        {
+            return false;
         }
 
         /// <summary>

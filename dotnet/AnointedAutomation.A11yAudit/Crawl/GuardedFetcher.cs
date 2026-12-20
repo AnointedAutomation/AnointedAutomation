@@ -248,13 +248,16 @@ namespace AnointedAutomation.A11yAudit.Crawl
             _userAgent = userAgent;
         }
 
-        /// <summary>The timeout for one read.</summary>
-        public TimeSpan timeout { get { return _timeout; } }
-
         /// <summary>The byte cap for one body.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int maxBytes { get { return _maxBytes; } }
 
+        /// <summary>The timeout for one read.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public TimeSpan timeout { get { return _timeout; } }
+
         /// <summary>The agent every read names itself with.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string userAgent { get { return _userAgent; } }
 
         /// <summary>Reads one page.</summary>
@@ -373,23 +376,6 @@ namespace AnointedAutomation.A11yAudit.Crawl
                     : "The page answered HTTP " + answer.statusCode + ".");
         }
 
-        /// <summary>Tells whether a status is a redirect the crawler may follow once.</summary>
-        /// <param name="statusCode">The HTTP status.</param>
-        /// <returns>True for 301, 302, 303, 307 and 308.</returns>
-        private static bool IsRedirect(int statusCode)
-        {
-            return statusCode == 301 || statusCode == 302 || statusCode == 303 || statusCode == 307 || statusCode == 308;
-        }
-
-        /// <summary>Builds a typed failure with no answer.</summary>
-        /// <param name="url">The URL asked for.</param>
-        /// <param name="failure">Why the read failed.</param>
-        /// <returns>The failure result.</returns>
-        private static GuardedFetchResult Failed(string url, string failure)
-        {
-            return new GuardedFetchResult(url, null, null, null, string.Empty, 0, false, failure);
-        }
-
         /// <summary>Creates the client the default transport reads through.</summary>
         /// <returns>The client, with redirects off and a guard-friendly agent.</returns>
         private static HttpClient CreateClient()
@@ -404,6 +390,33 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 Timeout = System.Threading.Timeout.InfiniteTimeSpan
             };
             return client;
+        }
+
+        /// <summary>Builds a read that names this fetcher's user agent, so a site can allowlist it.</summary>
+        /// <param name="uri">The absolute URL to read.</param>
+        /// <returns>The request.</returns>
+        private HttpRequestMessage CreateRequest(Uri uri)
+        {
+            HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.TryAddWithoutValidation("User-Agent", _userAgent);
+            return request;
+        }
+
+        /// <summary>Builds a typed failure with no answer.</summary>
+        /// <param name="url">The URL asked for.</param>
+        /// <param name="failure">Why the read failed.</param>
+        /// <returns>The failure result.</returns>
+        private static GuardedFetchResult Failed(string url, string failure)
+        {
+            return new GuardedFetchResult(url, null, null, null, string.Empty, 0, false, failure);
+        }
+
+        /// <summary>Tells whether a status is a redirect the crawler may follow once.</summary>
+        /// <param name="statusCode">The HTTP status.</param>
+        /// <returns>True for 301, 302, 303, 307 and 308.</returns>
+        private static bool IsRedirect(int statusCode)
+        {
+            return statusCode == 301 || statusCode == 302 || statusCode == 303 || statusCode == 307 || statusCode == 308;
         }
 
         /// <summary>Reads one answer over HTTP with the guard's own cap, timeout and user agent.</summary>
@@ -448,16 +461,6 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
                 return new CrawlHttpResponse((int)response.StatusCode, contentType, body, location);
             }
-        }
-
-        /// <summary>Builds a read that names this fetcher's user agent, so a site can allowlist it.</summary>
-        /// <param name="uri">The absolute URL to read.</param>
-        /// <returns>The request.</returns>
-        private HttpRequestMessage CreateRequest(Uri uri)
-        {
-            HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, uri);
-            request.Headers.TryAddWithoutValidation("User-Agent", _userAgent);
-            return request;
         }
     }
 }
