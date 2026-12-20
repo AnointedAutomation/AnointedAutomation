@@ -19,7 +19,7 @@ namespace AnointedAutomation.A11yAudit
             RegexOptions.CultureInvariant);
 
         /// <summary>The W3C Understanding page every help URL must sit under.</summary>
-        private const string HelpUrlPrefix = "https://www.w3.org/WAI/WCAG22/Understanding/";
+        internal const string HelpUrlPrefix = "https://www.w3.org/WAI/WCAG22/Understanding/";
 
         private readonly List<string> _criteria;
 
