@@ -16,6 +16,7 @@ jobs:
   audit:
     name: Audit ${{ matrix.framework }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
