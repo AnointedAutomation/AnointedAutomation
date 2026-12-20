@@ -23,15 +23,6 @@ namespace AnointedAutomation.Optimization.Memory
         }
 
         /// <summary>
-        /// Finalizer for the GarbageCollection class.
-        /// Suppresses finalization to prevent redundant cleanup.
-        /// </summary>
-        ~GarbageCollection()
-        {
-            GC.SuppressFinalize(this);
-        }
-
-        /// <summary>
         /// Performs garbage collection and attempts to optimize memory usage.
         /// </summary>
         /// <param name="state">An optional state object (unused).</param>
