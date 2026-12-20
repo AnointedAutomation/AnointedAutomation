@@ -356,66 +356,14 @@ namespace AnointedAutomation.SEO.Meta
         private SeoReport CheckHead(MetaHead head, string? page)
         {
             SeoReport report = new SeoReport();
-
-            if (head.Title == null)
-            {
-                report.Add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The document has no <title>.", page));
-            }
-            else
-            {
-                if (head.Title.Length > Options.titleMaxLength)
-                {
-                    report.Add(new SeoFinding("meta.title.long", SeoSeverity.Warning, "Title is " + head.Title.Length + " characters; search results truncate around " + Options.titleMaxLength + ".", page));
-                }
-                else if (head.Title.Length < Options.titleMinLength)
-                {
-                    report.Add(new SeoFinding("meta.title.short", SeoSeverity.Warning, "Title is only " + head.Title.Length + " characters; it says little about the page.", page));
-                }
-            }
-
-            if (head.Description == null)
-            {
-                report.Add(new SeoFinding("meta.description.missing", SeoSeverity.Warning, "The document has no meta description.", page));
-            }
-            else
-            {
-                if (head.Description.Length > Options.descriptionMaxLength)
-                {
-                    report.Add(new SeoFinding("meta.description.long", SeoSeverity.Warning, "Description is " + head.Description.Length + " characters; snippets truncate around " + Options.descriptionMaxLength + ".", page));
-                }
-                else if (head.Description.Length < Options.descriptionMinLength)
-                {
-                    report.Add(new SeoFinding("meta.description.short", SeoSeverity.Warning, "Description is only " + head.Description.Length + " characters.", page));
-                }
-            }
-
+            CheckTitleAndDescription(report, head, page);
             CheckCanonical(report, head, page);
             CheckRobots(report, head, page);
             CheckOpenGraph(report, head, page);
             CheckDuplicateTags(report, head, page);
             CheckLanguage(report, head, page);
 
-            if (head.Alternates.Count > 0 && page != null)
-            {
-                string pageKey = NormalizePage(page);
-                bool selfReferenced = false;
-                for (int i = 0; i < head.Alternates.Count; i++)
-                {
-                    string href = head.Alternates[i].Href;
-                    if (!IsValidHreflang(head.Alternates[i].Hreflang))
-                    {
-                        report.Add(new SeoFinding("meta.hreflang.invalid", SeoSeverity.Warning, "hreflang \"" + head.Alternates[i].Hreflang + "\" is not a language tag.", page));
-                    }
-                    if (string.Equals(NormalizePage(href), pageKey, StringComparison.Ordinal))
-                    {
-                        selfReferenced = true;
-                    }
-                }
-                if (!selfReferenced)
-                {
-                    report.Add(new SeoFinding("meta.hreflang.no-self", SeoSeverity.Warning, "The hreflang set has no self-referencing entry for this page.", page));
-                }
-            }
+            CheckPageAlternates(report, head, page);
 
             return report;
         }
@@ -426,36 +374,7 @@ namespace AnointedAutomation.SEO.Meta
             {
                 string pageKey = NormalizePage(pages[i].Url);
                 MetaHead head = MetaHead.Parse(pages[i].Html);
-                for (int j = 0; j < head.Alternates.Count; j++)
-                {
-                    HreflangLink alternate = head.Alternates[j];
-                    if (string.Equals(alternate.Hreflang, "x-default", StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-                    string targetKey = NormalizePage(alternate.Href);
-                    if (!heads.TryGetValue(targetKey, out MetaHead? target) || string.Equals(targetKey, pageKey, StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-                    bool returns = false;
-                    for (int k = 0; k < target.Alternates.Count; k++)
-                    {
-                        if (string.Equals(NormalizePage(target.Alternates[k].Href), pageKey, StringComparison.Ordinal))
-                        {
-                            returns = true;
-                            break;
-                        }
-                    }
-                    if (!returns)
-                    {
-                        report.Add(new SeoFinding(
-                            "meta.hreflang.not-reciprocal",
-                            SeoSeverity.Warning,
-                            "hreflang " + alternate.Hreflang + " points at " + alternate.Href + ", which does not point back.",
-                            pages[i].Url));
-                    }
-                }
+                CheckReciprocalLinks(report, heads, pages[i].Url, pageKey, head);
             }
         }
 
@@ -497,6 +416,58 @@ namespace AnointedAutomation.SEO.Meta
             }
         }
 
+        private static void CheckPageAlternates(SeoReport report, MetaHead head, string? page)
+        {
+            if (head.Alternates.Count > 0 && page != null)
+            {
+                string pageKey = NormalizePage(page);
+                bool selfReferenced = false;
+                for (int i = 0; i < head.Alternates.Count; i++)
+                {
+                    string href = head.Alternates[i].Href;
+                    if (!IsValidHreflang(head.Alternates[i].Hreflang))
+                    {
+                        report.Add(new SeoFinding("meta.hreflang.invalid", SeoSeverity.Warning, "hreflang \"" + head.Alternates[i].Hreflang + "\" is not a language tag.", page));
+                    }
+                    if (string.Equals(NormalizePage(href), pageKey, StringComparison.Ordinal))
+                    {
+                        selfReferenced = true;
+                    }
+                }
+                if (!selfReferenced)
+                {
+                    report.Add(new SeoFinding("meta.hreflang.no-self", SeoSeverity.Warning, "The hreflang set has no self-referencing entry for this page.", page));
+                }
+            }
+        }
+
+        private static void CheckReciprocalLinks(SeoReport report, Dictionary<string, MetaHead> heads, string page, string pageKey, MetaHead head)
+        {
+            for (int j = 0; j < head.Alternates.Count; j++)
+            {
+                HreflangLink alternate = head.Alternates[j];
+                if (string.Equals(alternate.Hreflang, "x-default", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                string targetKey = NormalizePage(alternate.Href);
+                if (!heads.TryGetValue(targetKey, out MetaHead? target) || string.Equals(targetKey, pageKey, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                bool returns = target.Alternates.Any(link =>
+                    string.Equals(NormalizePage(link.Href), pageKey, StringComparison.Ordinal));
+                if (!returns)
+                {
+                    report.Add(new SeoFinding(
+                        "meta.hreflang.not-reciprocal",
+                        SeoSeverity.Warning,
+                        "hreflang " + alternate.Hreflang + " points at " + alternate.Href + ", which does not point back.",
+                        page));
+                }
+            }
+        }
+
         private static void CheckRobots(SeoReport report, MetaHead head, string? page)
         {
             if (head.Robots == null)
@@ -510,6 +481,41 @@ namespace AnointedAutomation.SEO.Meta
             if (head.Robots.IndexOf("nofollow", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 report.Add(new SeoFinding("meta.robots.nofollow", SeoSeverity.Warning, "robots tells crawlers not to follow this page's links.", page));
+            }
+        }
+
+        private void CheckTitleAndDescription(SeoReport report, MetaHead head, string? page)
+        {
+            if (head.Title == null)
+            {
+                report.Add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The document has no <title>.", page));
+            }
+            else
+            {
+                if (head.Title.Length > Options.titleMaxLength)
+                {
+                    report.Add(new SeoFinding("meta.title.long", SeoSeverity.Warning, "Title is " + head.Title.Length + " characters; search results truncate around " + Options.titleMaxLength + ".", page));
+                }
+                else if (head.Title.Length < Options.titleMinLength)
+                {
+                    report.Add(new SeoFinding("meta.title.short", SeoSeverity.Warning, "Title is only " + head.Title.Length + " characters; it says little about the page.", page));
+                }
+            }
+
+            if (head.Description == null)
+            {
+                report.Add(new SeoFinding("meta.description.missing", SeoSeverity.Warning, "The document has no meta description.", page));
+            }
+            else
+            {
+                if (head.Description.Length > Options.descriptionMaxLength)
+                {
+                    report.Add(new SeoFinding("meta.description.long", SeoSeverity.Warning, "Description is " + head.Description.Length + " characters; snippets truncate around " + Options.descriptionMaxLength + ".", page));
+                }
+                else if (head.Description.Length < Options.descriptionMinLength)
+                {
+                    report.Add(new SeoFinding("meta.description.short", SeoSeverity.Warning, "Description is only " + head.Description.Length + " characters.", page));
+                }
             }
         }
 

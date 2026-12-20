@@ -86,7 +86,6 @@ namespace AnointedAutomation.SEO.Meta
         private readonly List<string> _titles;
 
         private MetaHead(
-            string? title,
             List<string> titles,
             string? description,
             string? robots,
@@ -95,7 +94,7 @@ namespace AnointedAutomation.SEO.Meta
             List<MetaTag> tags,
             List<HreflangLink> alternates)
         {
-            Title = title;
+            Title = titles.Count == 0 ? null : titles[0];
             _titles = titles;
             Description = description;
             Robots = robots;
@@ -185,14 +184,13 @@ namespace AnointedAutomation.SEO.Meta
             List<string> titles = new List<string>();
             List<MetaTag> tags = new List<MetaTag>();
             List<HreflangLink> alternates = new List<HreflangLink>();
-            string? title = null;
             string? description = null;
             string? robots = null;
             string? lang = null;
 
             if (string.IsNullOrEmpty(html))
             {
-                return new MetaHead(null, titles, null, null, null, canonicals, tags, alternates);
+                return new MetaHead(titles, null, null, null, canonicals, tags, alternates);
             }
 
             foreach (Match titleMatch in TitlePattern.Matches(html))
@@ -203,7 +201,6 @@ namespace AnointedAutomation.SEO.Meta
                     titles.Add(text);
                 }
             }
-            title = titles.Count == 0 ? null : titles[0];
 
             Match langMatch = HtmlLangPattern.Match(html);
             if (langMatch.Success)
@@ -219,42 +216,11 @@ namespace AnointedAutomation.SEO.Meta
 
                 if (string.Equals(tagName, "meta", StringComparison.OrdinalIgnoreCase))
                 {
-                    string? name = Get(attributes, "name");
-                    string? property = Get(attributes, "property");
-                    string? rawContent = Get(attributes, "content");
-                    string content = rawContent == null ? string.Empty : rawContent;
-                    string decoded = Decode(content);
-                    tags.Add(new MetaTag(name, property, decoded));
-
-                    if (name != null && string.Equals(name, "description", StringComparison.OrdinalIgnoreCase) && description == null)
-                    {
-                        description = CollapseWhitespace(decoded);
-                    }
-                    else if (name != null && string.Equals(name, "robots", StringComparison.OrdinalIgnoreCase) && robots == null)
-                    {
-                        robots = decoded.Trim();
-                    }
+                    AddMetaTag(attributes, tags, ref description, ref robots);
                 }
                 else
                 {
-                    string? rel = Get(attributes, "rel");
-                    string? href = Get(attributes, "href");
-                    if (rel == null || href == null)
-                    {
-                        continue;
-                    }
-                    if (HasToken(rel, "canonical"))
-                    {
-                        canonicals.Add(Decode(href).Trim());
-                    }
-                    else if (HasToken(rel, "alternate"))
-                    {
-                        string? hreflang = Get(attributes, "hreflang");
-                        if (hreflang != null && hreflang.Trim().Length > 0)
-                        {
-                            alternates.Add(new HreflangLink(hreflang.Trim(), Decode(href).Trim()));
-                        }
-                    }
+                    AddLink(attributes, canonicals, alternates);
                 }
             }
 
@@ -263,7 +229,7 @@ namespace AnointedAutomation.SEO.Meta
                 description = null;
             }
 
-            return new MetaHead(title, titles, description, robots, lang, canonicals, tags, alternates);
+            return new MetaHead(titles, description, robots, lang, canonicals, tags, alternates);
         }
 
         /// <summary>
@@ -287,6 +253,47 @@ namespace AnointedAutomation.SEO.Meta
                 }
             }
             return null;
+        }
+
+        private static void AddLink(Dictionary<string, string> attributes, List<string> canonicals, List<HreflangLink> alternates)
+        {
+            string? rel = Get(attributes, "rel");
+            string? href = Get(attributes, "href");
+            if (rel == null || href == null)
+            {
+                return;
+            }
+            if (HasToken(rel, "canonical"))
+            {
+                canonicals.Add(Decode(href).Trim());
+            }
+            else if (HasToken(rel, "alternate"))
+            {
+                string? hreflang = Get(attributes, "hreflang");
+                if (hreflang != null && hreflang.Trim().Length > 0)
+                {
+                    alternates.Add(new HreflangLink(hreflang.Trim(), Decode(href).Trim()));
+                }
+            }
+        }
+
+        private static void AddMetaTag(Dictionary<string, string> attributes, List<MetaTag> tags, ref string? description, ref string? robots)
+        {
+            string? name = Get(attributes, "name");
+            string? property = Get(attributes, "property");
+            string? rawContent = Get(attributes, "content");
+            string content = rawContent == null ? string.Empty : rawContent;
+            string decoded = Decode(content);
+            tags.Add(new MetaTag(name, property, decoded));
+
+            if (name != null && string.Equals(name, "description", StringComparison.OrdinalIgnoreCase) && description == null)
+            {
+                description = CollapseWhitespace(decoded);
+            }
+            else if (name != null && string.Equals(name, "robots", StringComparison.OrdinalIgnoreCase) && robots == null)
+            {
+                robots = decoded.Trim();
+            }
         }
 
         private static string CollapseWhitespace(string value)
