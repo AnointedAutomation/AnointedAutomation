@@ -18,7 +18,7 @@ using Xunit;
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
 {
     [Collection("Sequential")]
-    public class IpAllowlistMiddlewareTests : IDisposable
+    public sealed class IpAllowlistMiddlewareTests
     {
         private readonly SecurityTestLogs.Window _logs = new SecurityTestLogs.Window();
 
@@ -80,10 +80,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             (int status, bool nextCalled) result = await Run(options, "198.51.100.1", "/x");
             Assert.True(result.nextCalled);
             Assert.Equal(200, result.status);
-        }
-
-        public void Dispose()
-        {
         }
 
         [Fact]
