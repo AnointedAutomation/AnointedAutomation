@@ -58,6 +58,34 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             }
         }
 
+        private sealed class StoreDownException : Exception
+        {
+            public StoreDownException(string message) : base(message)
+            {
+            }
+        }
+
+        /// <summary>
+        /// A store that throws a plain custom exception (not one of the historically expected store failure types) to
+        /// prove the middleware catches arbitrary store exceptions per the IBanStore contract instead of letting them
+        /// escape and 500 the request.
+        /// </summary>
+        private sealed class ThrowingCustomStore : IBanStore
+        {
+            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
+            {
+                throw new StoreDownException("store down");
+            }
+            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
+            {
+                throw new StoreDownException("store down");
+            }
+            public Task UnbanAsync(string ip, CancellationToken cancellationToken)
+            {
+                throw new StoreDownException("store down");
+            }
+        }
+
         private DateTimeOffset _now = new DateTimeOffset(2026, 11, 2, 12, 0, 0, TimeSpan.Zero);
         private readonly FakeCrawlerVerifier _crawlers = new FakeCrawlerVerifier();
 
@@ -174,6 +202,37 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             // Another IP is unaffected.
             await middleware.InvokeAsync(Request("198.51.100.2", "/api/products"));
             Assert.Equal(1, next);
+        }
+
+        /// <summary>
+        /// The honeypot block message names the outcome exactly: permanently when configured that way, for the
+        /// configured duration otherwise, and explicitly not banned when the store refused the write. These are
+        /// separate statements so the duration text is only built for an IP that was actually banned.
+        /// </summary>
+        [Fact]
+        public async Task HoneypotPath_BlockMessageNamesTheBanOutcome()
+        {
+            BotDefenseOptions permanent = On();
+            permanent.HoneypotPaths.Enabled = true;
+            permanent.HoneypotPaths.WordPress = true;
+            permanent.HoneypotPaths.Permanent = true;
+            await Build(permanent, NewStore(), () => { }).InvokeAsync(Request("198.51.100.80", "/wp-admin"));
+
+            BotDefenseOptions timed = On();
+            timed.HoneypotPaths.Enabled = true;
+            timed.HoneypotPaths.WordPress = true;
+            timed.HoneypotPaths.BanDuration = TimeSpan.FromMinutes(7);
+            await Build(timed, NewStore(), () => { }).InvokeAsync(Request("198.51.100.81", "/wp-admin"));
+
+            BotDefenseOptions failing = On();
+            failing.HoneypotPaths.Enabled = true;
+            failing.HoneypotPaths.WordPress = true;
+            await Build(failing, new ThrowingWriteStore(), () => { }).InvokeAsync(Request("198.51.100.82", "/wp-admin"));
+
+            List<LogMessage> logs = _logs.Get();
+            Assert.Contains(logs, log => log.Message != null && log.Message.Contains("198.51.100.80") && log.Message.Contains("IP banned permanently"));
+            Assert.Contains(logs, log => log.Message != null && log.Message.Contains("198.51.100.81") && log.Message.Contains("IP banned for 00:07:00"));
+            Assert.Contains(logs, log => log.Message != null && log.Message.Contains("198.51.100.82") && log.Message.Contains("IP not banned (ban store failed or no client address)"));
         }
 
         [Fact]
@@ -426,6 +485,43 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             ThrowingWriteStore store = new ThrowingWriteStore();
             DefaultHttpContext http = Request("198.51.100.1", "/wp-admin");
             await Build(options, store, () => { }).InvokeAsync(http);
+            Assert.Equal(403, http.Response.StatusCode);
+            List<LogMessage> logs = _logs.Get().ToList();
+            Assert.Contains(logs, l => l.messageType == MessageType.Error && l.Message != null && l.Message.Contains("not banned"));
+            Assert.Contains(logs, l => l.messageType == MessageType.Warning);
+        }
+
+        [Fact]
+        public async Task BanStoreCustomExceptionReadFailure_LogsErrorAndFollowsSetting()
+        {
+            BotDefenseOptions options = On();
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
+            int next = 0;
+            await Build(options, new ThrowingCustomStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/ok"));
+            Assert.Equal(1, next);
+            LogMessage log = _logs.Get().Single();
+            Assert.Equal(MessageType.Error, log.messageType);
+            Assert.Contains("StoreDownException", log.ExceptionType);
+
+            options.BlockWhenBanStoreFails = true;
+            DefaultHttpContext blocked = Request("198.51.100.1", "/ok");
+            await Build(options, new ThrowingCustomStore(), () => next++).InvokeAsync(blocked);
+            Assert.Equal(503, blocked.Response.StatusCode);
+            Assert.Equal(1, next);
+        }
+
+        [Fact]
+        public async Task BanStoreCustomExceptionWriteFailure_LogsErrorButStillAnswersHoneypot()
+        {
+            BotDefenseOptions options = On();
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
+            options.BlockWhenBanStoreFails = false;
+            DefaultHttpContext http = Request("198.51.100.1", "/wp-admin");
+            await Build(options, new ThrowingCustomStore(), () => { }).InvokeAsync(http);
             Assert.Equal(403, http.Response.StatusCode);
             List<LogMessage> logs = _logs.Get().ToList();
             Assert.Contains(logs, l => l.messageType == MessageType.Error && l.Message != null && l.Message.Contains("not banned"));
