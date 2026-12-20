@@ -84,6 +84,44 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="text">The address or CIDR text.</param>
         /// <param name="network">The parsed network, or null when parsing fails.</param>
         /// <returns>True when the text is a valid address or CIDR range.</returns>
+        private static bool TryNormalizeMapped(IPAddress address, ref int? prefix, out IPAddress normalized)
+        {
+            normalized = address;
+            if (!address.IsIPv4MappedToIPv6)
+            {
+                return true;
+            }
+            normalized = address.MapToIPv4();
+            if (prefix.HasValue)
+            {
+                if (prefix.Value < 96)
+                {
+                    return false;
+                }
+                prefix = prefix.Value - 96;
+            }
+            return true;
+        }
+
+        private static bool TryParsePrefix(string trimmed, out string addressPart, out int? prefix)
+        {
+            addressPart = trimmed;
+            prefix = null;
+            int slash = trimmed.IndexOf('/');
+            if (slash < 0)
+            {
+                return true;
+            }
+            addressPart = trimmed.Substring(0, slash);
+            int parsedPrefix;
+            if (!int.TryParse(trimmed.Substring(slash + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out parsedPrefix))
+            {
+                return false;
+            }
+            prefix = parsedPrefix;
+            return true;
+        }
+
         public static bool TryParse(string? text, [NotNullWhen(true)] out IpNetwork? network)
         {
             network = null;
@@ -92,18 +130,11 @@ namespace AnointedAutomation.APIMiddleware.Security
                 return false;
             }
             string trimmed = text.Trim();
-            string addressPart = trimmed;
-            int? prefix = null;
-            int slash = trimmed.IndexOf('/');
-            if (slash >= 0)
+            string addressPart;
+            int? prefix;
+            if (!TryParsePrefix(trimmed, out addressPart, out prefix))
             {
-                addressPart = trimmed.Substring(0, slash);
-                int parsedPrefix;
-                if (!int.TryParse(trimmed.Substring(slash + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out parsedPrefix))
-                {
-                    return false;
-                }
-                prefix = parsedPrefix;
+                return false;
             }
             // IPAddress.TryParse accepts legacy short IPv4 forms ("10" is 0.0.0.10, "10.1" is 10.0.0.1), which would turn a
             // config typo into a silently wrong rule. IPv4 must be a full dotted quad.
@@ -116,17 +147,9 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 return false;
             }
-            if (address.IsIPv4MappedToIPv6)
+            if (!TryNormalizeMapped(address, ref prefix, out address))
             {
-                address = address.MapToIPv4();
-                if (prefix.HasValue)
-                {
-                    if (prefix.Value < 96)
-                    {
-                        return false;
-                    }
-                    prefix = prefix.Value - 96;
-                }
+                return false;
             }
             byte[] bytes = address.GetAddressBytes();
             int maxBits = bytes.Length * 8;

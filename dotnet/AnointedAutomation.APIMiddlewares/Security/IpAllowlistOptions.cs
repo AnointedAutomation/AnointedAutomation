@@ -44,6 +44,18 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <exception cref="InvalidOperationException">Thrown when enabled with nothing allowed or a bad interval.</exception>
         /// <exception cref="FormatException">Thrown for an invalid IP or CIDR entry.</exception>
         /// <exception cref="ArgumentException">Thrown for an unknown provider or bad exempt path.</exception>
+        private void ValidateProviders()
+        {
+            if (Providers == null)
+            {
+                return;
+            }
+            foreach (string provider in Providers)
+            {
+                IpProviderPresets.GetSource(provider);
+            }
+        }
+
         public void Validate()
         {
             if (!Enabled)
@@ -55,14 +67,8 @@ namespace AnointedAutomation.APIMiddleware.Security
                 throw new InvalidOperationException("IpAllowlist is enabled but Allowlist and Providers are both empty; that would block every request. Add an entry or disable it.");
             }
             IpNetworkList.Parse(Allowlist);
-            if (Providers != null)
-            {
-                foreach (string provider in Providers)
-                {
-                    IpProviderPresets.GetSource(provider);
-                }
-            }
-            new PathExemptions(ExemptPaths);
+            ValidateProviders();
+            _ = new PathExemptions(ExemptPaths);
             if (ClientIp == null)
             {
                 throw new InvalidOperationException("IpAllowlist ClientIp options must not be null.");
