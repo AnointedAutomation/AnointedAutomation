@@ -19,6 +19,8 @@ namespace AnointedAutomation.Algorithms.Cli
     internal static class CliApp
     {
 
+        private const string AlgorithmPrefix = "The algorithm '";
+
         /// <summary>The exit code of a command whose algorithm threw.</summary>
         internal const int ExitAlgorithmFailed = 1;
         /// <summary>The exit code of a command that did its work.</summary>
@@ -115,6 +117,34 @@ namespace AnointedAutomation.Algorithms.Cli
             return Execute(args, stdout, stderr);
         }
 
+        private static void AddOutputs(string name, IReadOnlyList<ParameterInfo> parameters, object[] values, JsonObject payload)
+        {
+            bool hasOutputs = false;
+            JsonObject outputs = new JsonObject();
+            for (int i = 0; i < parameters.Count; i++)
+            {
+                if (!parameters[i].IsOut)
+                {
+                    continue;
+                }
+
+                string? parameterName = parameters[i].Name;
+                if (parameterName == null)
+                {
+                    throw new InvalidOperationException(
+                        AlgorithmPrefix + name + "' has an out parameter without a name, so its result cannot be reported.");
+                }
+
+                outputs[parameterName] = ToNode(values[i]);
+                hasOutputs = true;
+            }
+
+            if (hasOutputs)
+            {
+                payload["outputs"] = outputs;
+            }
+        }
+
         /// <summary>
         /// Writes one algorithm as a JSON card: its name, pattern, inputs, output, example and parameters.
         /// </summary>
@@ -150,7 +180,7 @@ namespace AnointedAutomation.Algorithms.Cli
                 if (parameterName == null)
                 {
                     throw new InvalidOperationException(
-                        "The algorithm '" + info.Name + "' has a parameter without a name, so the card cannot name it.");
+                        AlgorithmPrefix + info.Name + "' has a parameter without a name, so the card cannot name it.");
                 }
 
                 parameters.Add(new JsonObject
@@ -211,27 +241,7 @@ namespace AnointedAutomation.Algorithms.Cli
             object[] inputsValues = new object[inputCount];
             try
             {
-                int argument = 0;
-                for (int i = 0; i < parameters.Count; i++)
-                {
-                    ParameterInfo parameter = parameters[i];
-                    if (parameter.IsOut)
-                    {
-                        continue;
-                    }
-
-                    string? parameterName = parameter.Name;
-                    if (parameterName == null)
-                    {
-                        throw new InvalidOperationException(
-                            "The algorithm '" + name + "' has a parameter without a name, so its argument cannot be reported.");
-                    }
-
-                    object value = ArgumentConverter.Convert(args[argument + 1], parameter.ParameterType, parameterName);
-                    values[i] = value;
-                    inputsValues[argument] = value;
-                    argument++;
-                }
+                ParseInputs(args, parameters, values, inputsValues);
             }
             catch (FormatException exception)
             {
@@ -251,7 +261,7 @@ namespace AnointedAutomation.Algorithms.Cli
             if (result == null)
             {
                 throw new InvalidOperationException(
-                    "The algorithm '" + name + "' returned nothing, which cannot cross a command line.");
+                    AlgorithmPrefix + name + "' returned nothing, which cannot cross a command line.");
             }
 
             JsonArray inputs = new JsonArray();
@@ -267,30 +277,7 @@ namespace AnointedAutomation.Algorithms.Cli
                 ["result"] = ToNode(result),
             };
 
-            bool hasOutputs = false;
-            JsonObject outputs = new JsonObject();
-            for (int i = 0; i < parameters.Count; i++)
-            {
-                if (!parameters[i].IsOut)
-                {
-                    continue;
-                }
-
-                string? parameterName = parameters[i].Name;
-                if (parameterName == null)
-                {
-                    throw new InvalidOperationException(
-                        "The algorithm '" + name + "' has an out parameter without a name, so its result cannot be reported.");
-                }
-
-                outputs[parameterName] = ToNode(values[i]);
-                hasOutputs = true;
-            }
-
-            if (hasOutputs)
-            {
-                payload["outputs"] = outputs;
-            }
+            AddOutputs(name, parameters, values, payload);
 
             stdout.WriteLine(payload.ToJsonString(JsonOptions));
             return ExitSuccess;
@@ -343,6 +330,31 @@ namespace AnointedAutomation.Algorithms.Cli
         {
             stderr.WriteLine(exception.Message);
             return ExitUsage;
+        }
+
+        private static void ParseInputs(string[] args, IReadOnlyList<ParameterInfo> parameters, object[] values, object[] inputsValues)
+        {
+            int argument = 0;
+            for (int i = 0; i < parameters.Count; i++)
+            {
+                ParameterInfo parameter = parameters[i];
+                if (parameter.IsOut)
+                {
+                    continue;
+                }
+
+                string? parameterName = parameter.Name;
+                if (parameterName == null)
+                {
+                    throw new InvalidOperationException(
+                        AlgorithmPrefix + args[0] + "' has a parameter without a name, so its argument cannot be reported.");
+                }
+
+                object value = ArgumentConverter.Convert(args[argument + 1], parameter.ParameterType, parameterName);
+                values[i] = value;
+                inputsValues[argument] = value;
+                argument++;
+            }
         }
 
         /// <summary>
