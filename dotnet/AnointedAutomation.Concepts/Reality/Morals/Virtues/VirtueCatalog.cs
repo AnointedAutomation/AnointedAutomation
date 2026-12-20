@@ -18,9 +18,9 @@ namespace AnointedAutomation.Concepts
     public static partial class VirtueCatalog
     {
         private static readonly IReadOnlyList<VirtueEntry> AllEntries;
-        private static readonly Dictionary<VirtueId, VirtueEntry> ById;
         private static readonly Dictionary<VirtueCategory, IReadOnlyList<VirtueEntry>> ByCategory;
         private static readonly Dictionary<VirtueId, CataloguedVirtue> ByConcept;
+        private static readonly Dictionary<VirtueId, VirtueEntry> ById;
         private static readonly IReadOnlyList<VirtueEntry> Empty = Array.AsReadOnly(new VirtueEntry[0]);
 
         static VirtueCatalog()
@@ -69,22 +69,6 @@ namespace AnointedAutomation.Concepts
         public static IReadOnlyList<VirtueEntry> All => AllEntries;
 
         /// <summary>
-        /// Gets an entry by id.
-        /// </summary>
-        /// <param name="id">The id.</param>
-        /// <returns>The entry.</returns>
-        /// <exception cref="KeyNotFoundException">Thrown when the id is not catalogued (including default(VirtueId), which is 0 and not a member).</exception>
-        public static VirtueEntry Get(VirtueId id)
-        {
-            if (!ById.TryGetValue(id, out VirtueEntry? entry))
-            {
-                throw new KeyNotFoundException("No catalogued virtue has id " + (uint)id + ".");
-            }
-
-            return entry;
-        }
-
-        /// <summary>
         /// Gets a virtue as the <see cref="CataloguedVirtue"/> to put in an <see cref="Act"/> for
         /// <see cref="Reality.Witness(Act)"/>, e.g.
         /// <c>new Act("...", VirtueCatalog.Concept(VirtueId.Compassion))</c>. This replaces the
@@ -110,12 +94,20 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Tries to get an entry by id.
+        /// Gets an entry by id.
         /// </summary>
         /// <param name="id">The id.</param>
-        /// <param name="entry">The entry when found.</param>
-        /// <returns>True when found.</returns>
-        public static bool TryGet(VirtueId id, [NotNullWhen(true)] out VirtueEntry? entry) => ById.TryGetValue(id, out entry);
+        /// <returns>The entry.</returns>
+        /// <exception cref="KeyNotFoundException">Thrown when the id is not catalogued (including default(VirtueId), which is 0 and not a member).</exception>
+        public static VirtueEntry Get(VirtueId id)
+        {
+            if (!ById.TryGetValue(id, out VirtueEntry? entry))
+            {
+                throw new KeyNotFoundException("No catalogued virtue has id " + (uint)id + ".");
+            }
+
+            return entry;
+        }
 
         /// <summary>
         /// Gets the entries in a category.
@@ -124,5 +116,13 @@ namespace AnointedAutomation.Concepts
         /// <returns>The entries; empty when none.</returns>
         public static IReadOnlyList<VirtueEntry> InCategory(VirtueCategory category) =>
             ByCategory.TryGetValue(category, out IReadOnlyList<VirtueEntry>? list) ? list : Empty;
+
+        /// <summary>
+        /// Tries to get an entry by id.
+        /// </summary>
+        /// <param name="id">The id.</param>
+        /// <param name="entry">The entry when found.</param>
+        /// <returns>True when found.</returns>
+        public static bool TryGet(VirtueId id, [NotNullWhen(true)] out VirtueEntry? entry) => ById.TryGetValue(id, out entry);
     }
 }

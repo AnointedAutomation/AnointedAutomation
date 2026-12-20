@@ -911,26 +911,22 @@ namespace AnointedAutomation.Compliance
         private const int MaxFindings = 25;
 
         /// <summary>
+        /// Matches an identifier chain such as <c>user.Email</c>, <c>request?.RemoteIp</c> or <c>ex.GetType().FullName</c>.
+        /// </summary>
+        private static readonly Regex IdentifierChainPattern = new Regex(
+            @"[A-Za-z_][A-Za-z0-9_]*(?:\(\))?(?:\s*\??\.\s*[A-Za-z_][A-Za-z0-9_]*(?:\(\))?)*",
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
         /// Matches a logging call, built from the markers in the embedded <c>Resources/logging-markers.json</c> data file.
         /// </summary>
         private static readonly Regex LogCallPattern = LoggingMarkers.LogCallPattern;
 
         /// <summary>
-        /// The personal data names a logged value can end with, written as joined lower-case words. A value counts when the
-        /// last words of its last member spell one of them: <c>user.Email</c>, <c>customerEmail</c>, <c>RemoteIp</c>,
-        /// <c>ShippingAddress</c>; never <c>EmailSent</c>, <c>email.Length</c> or <c>Ship</c>.
+        /// Splits a member name into its words: camel-case humps, upper-case runs and digits.
         /// </summary>
-        private static readonly string[] PiiNames =
-        {
-            "email", "emailaddress", "phone", "phonenumber", "ssn", "socialsecuritynumber", "dateofbirth", "dob", "fullname",
-            "firstname", "lastname", "address", "ipaddress", "ip", "remoteip", "clientip", "passport", "iban", "nationalid"
-        };
-
-        /// <summary>
-        /// Matches an identifier chain such as <c>user.Email</c>, <c>request?.RemoteIp</c> or <c>ex.GetType().FullName</c>.
-        /// </summary>
-        private static readonly Regex IdentifierChainPattern = new Regex(
-            @"[A-Za-z_][A-Za-z0-9_]*(?:\(\))?(?:\s*\??\.\s*[A-Za-z_][A-Za-z0-9_]*(?:\(\))?)*",
+        private static readonly Regex NameWordPattern = new Regex(
+            @"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+",
             RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
@@ -944,11 +940,15 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// Splits a member name into its words: camel-case humps, upper-case runs and digits.
+        /// The personal data names a logged value can end with, written as joined lower-case words. A value counts when the
+        /// last words of its last member spell one of them: <c>user.Email</c>, <c>customerEmail</c>, <c>RemoteIp</c>,
+        /// <c>ShippingAddress</c>; never <c>EmailSent</c>, <c>email.Length</c> or <c>Ship</c>.
         /// </summary>
-        private static readonly Regex NameWordPattern = new Regex(
-            @"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+",
-            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+        private static readonly string[] PiiNames =
+        {
+            "email", "emailaddress", "phone", "phonenumber", "ssn", "socialsecuritynumber", "dateofbirth", "dob", "fullname",
+            "firstname", "lastname", "address", "ipaddress", "ip", "remoteip", "clientip", "passport", "iban", "nationalid"
+        };
 
         /// <summary>
         /// Matches a call that hides the value before it is written, which is the compliant pattern: a pseudonymising,
@@ -957,36 +957,6 @@ namespace AnointedAutomation.Compliance
         private static readonly Regex PseudonymisationPattern = new Regex(
             @"(pseudonym|redact|mask|hash|anonymi|tokeni|sha256|hmac|ForLog\b)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
-
-        /// <summary>
-        /// Tells whether a source line hands raw personal data to a log call. Only logged values count: the holes of an
-        /// interpolated or structured message (<c>{email}</c>, <c>${user.email}</c>) and the code outside string literals
-        /// from the log call to the end of the line (format arguments and concatenated values). A word inside the message
-        /// text, such as "the alert email was not sent", is prose and never counts.
-        /// </summary>
-        /// <param name="line">The source line.</param>
-        /// <returns>True when the line logs a personal data value without hiding it first.</returns>
-        internal static bool LogsPersonalData(string line)
-        {
-            Match call = LogCallPattern.Match(line);
-            if (!call.Success || PseudonymisationPattern.IsMatch(line))
-            {
-                return false;
-            }
-
-            string values = LoggedValues(line.Substring(call.Index));
-            foreach (Match chain in IdentifierChainPattern.Matches(values))
-            {
-                int next = chain.Index + chain.Length;
-                bool endsInCall = next < values.Length && values[next] == '(';
-                if (IsPiiValue(chain.Value, endsInCall))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
 
         /// <summary>
         /// Creates the collector.
@@ -1047,6 +1017,36 @@ namespace AnointedAutomation.Compliance
             }
 
             Pass(result, "No log call in the " + CountCodeFiles() + " source file(s) writes raw personal data.");
+        }
+
+        /// <summary>
+        /// Tells whether a source line hands raw personal data to a log call. Only logged values count: the holes of an
+        /// interpolated or structured message (<c>{email}</c>, <c>${user.email}</c>) and the code outside string literals
+        /// from the log call to the end of the line (format arguments and concatenated values). A word inside the message
+        /// text, such as "the alert email was not sent", is prose and never counts.
+        /// </summary>
+        /// <param name="line">The source line.</param>
+        /// <returns>True when the line logs a personal data value without hiding it first.</returns>
+        internal static bool LogsPersonalData(string line)
+        {
+            Match call = LogCallPattern.Match(line);
+            if (!call.Success || PseudonymisationPattern.IsMatch(line))
+            {
+                return false;
+            }
+
+            string values = LoggedValues(line.Substring(call.Index));
+            foreach (Match chain in IdentifierChainPattern.Matches(values))
+            {
+                int next = chain.Index + chain.Length;
+                bool endsInCall = next < values.Length && values[next] == '(';
+                if (IsPiiValue(chain.Value, endsInCall))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
