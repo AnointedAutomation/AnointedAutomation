@@ -528,36 +528,6 @@ namespace AnointedAutomation.Optimization.Logging
             return line > 0 ? $"{stem}.{member}:{line}" : $"{stem}.{member}";
         }
 
-        private static string? TryResolveStackFrame(StackFrame frame)
-        {
-            System.Reflection.MethodBase? method = frame.GetMethod();
-            if (method == null) return null;
-
-            string declaringTypeName = DescribeDeclaringType(method);
-            string methodName = method.Name;
-
-            // Skip LogMessage constructors
-            if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal))
-            {
-                return null;
-            }
-
-            // Check if this is an async state machine generated method
-            if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal) && declaringTypeName.Contains("+<") && declaringTypeName.Contains(">d"))
-            {
-                return TryResolveAsyncMethodName(declaringTypeName);
-            }
-
-            // Check if this is a lambda or anonymous method
-            if (methodName.Contains("<") && methodName.Contains(">"))
-            {
-                return null;
-            }
-
-            // For regular methods, return the full name
-            return $"{declaringTypeName}.{methodName}";
-        }
-
         private static string GetMethodNameFromStackTrace(StackTrace stackTrace)
         {
             // Walk up the stack to find the first non-framework method
@@ -619,6 +589,36 @@ namespace AnointedAutomation.Optimization.Logging
             string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
             string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
             return $"{actualClassName}.{actualMethodName}";
+        }
+
+        private static string? TryResolveStackFrame(StackFrame frame)
+        {
+            System.Reflection.MethodBase? method = frame.GetMethod();
+            if (method == null) return null;
+
+            string declaringTypeName = DescribeDeclaringType(method);
+            string methodName = method.Name;
+
+            // Skip LogMessage constructors
+            if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            // Check if this is an async state machine generated method
+            if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal) && declaringTypeName.Contains("+<") && declaringTypeName.Contains(">d"))
+            {
+                return TryResolveAsyncMethodName(declaringTypeName);
+            }
+
+            // Check if this is a lambda or anonymous method
+            if (methodName.Contains("<") && methodName.Contains(">"))
+            {
+                return null;
+            }
+
+            // For regular methods, return the full name
+            return $"{declaringTypeName}.{methodName}";
         }
 
         // Define the delegate and event
