@@ -63,13 +63,13 @@ public class Order : ShopifyObject
     [System.Text.Json.Serialization.JsonPropertyOrder(-994)]
     [JsonProperty("cart_token", Order = -994)]
     public string? CartToken { get; set; }
+
     /// <summary>
     /// ID of the checkout that's associated with the order.
     /// </summary>
     [System.Text.Json.Serialization.JsonPropertyOrder(-992)]
     [JsonProperty("checkout_id", Order = -992)]
     public long? CheckoutId { get; set; }
-
 
     /// <summary>
     /// A unique value when referencing the <see cref="AnointedAutomation.Shopify.Checkout"/> that's associated with the order.
@@ -91,6 +91,7 @@ public class Order : ShopifyObject
     [System.Text.Json.Serialization.JsonPropertyOrder(-990)]
     [JsonProperty("closed_at", Order = -990)]
     public DateTimeOffset? ClosedAt { get; set; }
+
     /// <summary>Gets or sets the company.</summary>
     [System.Text.Json.Serialization.JsonPropertyOrder(-919)]
     [JsonProperty("company", Order = -919)]
@@ -102,7 +103,6 @@ public class Order : ShopifyObject
     [System.Text.Json.Serialization.JsonPropertyOrder(-989)]
     [JsonProperty("confirmed", Order = -989)]
     public bool? Confirmed { get; set; }
-
 
     /// <summary>
     /// The date and time when the order was created in Shopify.
@@ -117,7 +117,6 @@ public class Order : ShopifyObject
     [System.Text.Json.Serialization.JsonPropertyOrder(-987)]
     [JsonProperty("currency", Order = -987)]
     public string? Currency { get; set; }
-
 
     /// <summary>
     /// The current subtotal price of the order in the shop currency. The value of this field reflects order edits, returns, and refunds.
@@ -140,7 +139,6 @@ public class Order : ShopifyObject
     [JsonProperty("current_total_additional_fees_set", Order = -923)]
     public PriceSet? CurrentTotalAdditionalFeesSet { get; set; }
 
-
     /// <summary>
     /// The current total discounts on the order in the shop currency. The value of this field reflects order edits, returns, and refunds.
     /// </summary>
@@ -162,7 +160,6 @@ public class Order : ShopifyObject
     [JsonProperty("current_total_duties_set", Order = -943)]
     public PriceSet? CurrentTotalDutiesSet { get; set; }
 
-
     /// <summary>
     /// The current total price of the order in the shop currency. The value of this field reflects order edits, returns, and refunds.
     /// </summary>
@@ -176,7 +173,6 @@ public class Order : ShopifyObject
     [System.Text.Json.Serialization.JsonPropertyOrder(-927)]
     [JsonProperty("current_total_price_set", Order = -927)]
     public PriceSet? CurrentTotalPriceSet { get; set; }
-
 
     /// <summary>
     /// The current total taxes charged on the order in the shop currency. The value of this field reflects order edits, returns, or refunds.
@@ -359,7 +355,6 @@ public class Order : ShopifyObject
     [JsonProperty("payment_gateway_names", Order = -966)]
     public IEnumerable<string>? PaymentGatewayNames { get; set; }
 
-
     /// <summary>
     /// The terms and conditions under which a payment should be processed.
     /// </summary>
@@ -452,18 +447,21 @@ public class Order : ShopifyObject
     [System.Text.Json.Serialization.JsonPropertyOrder(-937)]
     [JsonProperty("subtotal_price_set", Order = -937)]
     public PriceSet? SubtotalPriceSet { get; set; }
+
     /// <summary>
     /// Tags are additional short descriptors, commonly used for filtering and searching, formatted as a string of comma-separated values.
     /// </summary>
     [System.Text.Json.Serialization.JsonPropertyOrder(-976)]
     [JsonProperty("tags", Order = -976)]
     public string? Tags { get; set; }
+
     /// <summary>
     /// States whether or not taxes are included in the order subtotal.
     /// </summary>
     [System.Text.Json.Serialization.JsonPropertyOrder(-956)]
     [JsonProperty("taxes_included", Order = -956)]
     public bool? TaxesIncluded { get; set; }
+
     /// <summary>
     /// Whether this order was exempt from taxes.
     /// </summary>
@@ -477,6 +475,7 @@ public class Order : ShopifyObject
     [System.Text.Json.Serialization.JsonPropertyOrder(-957)]
     [JsonProperty("tax_lines", Order = -957)]
     public IEnumerable<TaxLine>? TaxLines { get; set; }
+
     /// <summary>
     /// States whether this is a test order.
     /// </summary>
@@ -519,13 +518,13 @@ public class Order : ShopifyObject
     [JsonProperty("total_line_items_price_set", Order = -940)]
     public PriceSet? TotalLineItemsPriceSet { get; set; }
 
-
     /// <summary>
     /// The total outstanding amount of the order in the shop currency.
     /// </summary>
     [System.Text.Json.Serialization.JsonPropertyOrder(-935)]
     [JsonProperty("total_outstanding", Order = -935)]
     public string? TotalOutstanding { get; set; }
+
     /// <summary>
     /// The sum of all the prices of all the items in the order, with taxes and discounts included (must be positive).
     /// </summary>
@@ -554,6 +553,7 @@ public class Order : ShopifyObject
     [System.Text.Json.Serialization.JsonPropertyOrder(-949)]
     [JsonProperty("total_tax", Order = -949)]
     public decimal? TotalTax { get; set; }
+
     /// <summary>
     /// The total tax applied to the order in shop and presentment currencies.
     /// </summary>
