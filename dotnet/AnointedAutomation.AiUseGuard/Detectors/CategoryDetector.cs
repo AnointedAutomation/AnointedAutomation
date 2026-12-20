@@ -263,7 +263,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 }
             }
 
-            return -1;
+            return text.Length;
         }
 
         private static int AdjustTrailingWhitespace(string text, int start, int end)

@@ -272,6 +272,11 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             int stateEnd = HandleStateAndZip(text, cityEnd);
+            if (stateEnd < 0)
+            {
+                return end;
+            }
+
             return stateEnd;
         }
 

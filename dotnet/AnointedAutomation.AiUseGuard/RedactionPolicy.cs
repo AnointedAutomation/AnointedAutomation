@@ -71,7 +71,7 @@ namespace AnointedAutomation.AiUseGuard
             HashSet<string> seenIds = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < detectors.Count; i++)
             {
-                IDetector detector = detectors[i];
+                IDetector? detector = detectors[i];
                 if (detector == null)
                 {
                     throw new ArgumentException("A detector entry is null.", nameof(detectors));
