@@ -29,10 +29,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <summary>The tokens of <see cref="MainPath"/>.</summary>
         public static List<Token> MainPathTokens(List<Token> tokens)
         {
-            if (tokens == null)
-            {
-                throw new ArgumentNullException(nameof(tokens));
-            }
+            ArgumentNullException.ThrowIfNull(tokens);
             SortedDictionary<int, List<Token>> byPos = new SortedDictionary<int, List<Token>>();
             foreach (Token t in tokens)
             {

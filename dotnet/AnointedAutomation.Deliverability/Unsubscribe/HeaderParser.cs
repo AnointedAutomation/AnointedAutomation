@@ -20,10 +20,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
         /// <exception cref="ArgumentException">A line is not a header, or the block starts with a continuation line.</exception>
         internal static IReadOnlyList<KeyValuePair<string, string>> Parse(string raw)
         {
-            if (raw == null)
-            {
-                throw new ArgumentNullException(nameof(raw));
-            }
+            ArgumentNullException.ThrowIfNull(raw);
 
             List<KeyValuePair<string, string>> headers = new List<KeyValuePair<string, string>>();
             string[] lines = raw.Split('\n');

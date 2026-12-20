@@ -67,14 +67,8 @@ namespace AnointedAutomation.GrantKit.Trimming
         /// <exception cref="ArgumentException">The text is blank.</exception>
         public static TrimResult Trim(string text, TrimOptions options)
         {
-            if (text == null)
-            {
-                throw new ArgumentNullException(nameof(text));
-            }
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+            ArgumentNullException.ThrowIfNull(text);
+            ArgumentNullException.ThrowIfNull(options);
             if (string.IsNullOrWhiteSpace(text))
             {
                 throw new ArgumentException("Trimming needs text that is not blank.", nameof(text));
@@ -218,10 +212,7 @@ namespace AnointedAutomation.GrantKit.Trimming
         /// <exception cref="ArgumentNullException"><paramref name="sentence"/> is null.</exception>
         internal static IReadOnlyList<TextSpan> SplitClauses(string sentence)
         {
-            if (sentence == null)
-            {
-                throw new ArgumentNullException(nameof(sentence));
-            }
+            ArgumentNullException.ThrowIfNull(sentence);
             List<TextSpan> spans = new List<TextSpan>();
             bool[] inLink = MarkLinks(sentence);
             int start = 0;
@@ -267,10 +258,7 @@ namespace AnointedAutomation.GrantKit.Trimming
         /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
         internal static IReadOnlyList<TextSpan> SplitSentences(string text)
         {
-            if (text == null)
-            {
-                throw new ArgumentNullException(nameof(text));
-            }
+            ArgumentNullException.ThrowIfNull(text);
             List<TextSpan> spans = new List<TextSpan>();
             bool[] inLink = MarkLinks(text);
             int start = 0;

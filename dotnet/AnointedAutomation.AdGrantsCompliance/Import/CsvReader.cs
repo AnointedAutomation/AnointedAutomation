@@ -22,10 +22,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
         /// <exception cref="AdGrantsCsvException">A quoted field is never closed, or text follows a closing quote.</exception>
         public static IReadOnlyList<CsvRow> Parse(TextReader reader)
         {
-            if (reader == null)
-            {
-                throw new ArgumentNullException(nameof(reader));
-            }
+            ArgumentNullException.ThrowIfNull(reader);
 
             List<CsvRow> rows = new List<CsvRow>();
             List<string> cells = new List<string>();

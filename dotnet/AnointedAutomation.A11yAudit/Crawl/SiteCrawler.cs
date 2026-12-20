@@ -143,10 +143,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <exception cref="ArgumentException">The start URL is blank or is not http or https.</exception>
         public async Task<CrawlOutcome> CrawlAsync(string startUrl, CrawlOptions options, CancellationToken cancellationToken)
         {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+            ArgumentNullException.ThrowIfNull(options);
 
             string start = UrlGuard.Normalize(startUrl);
             Uri startUri = new Uri(start, UriKind.Absolute);

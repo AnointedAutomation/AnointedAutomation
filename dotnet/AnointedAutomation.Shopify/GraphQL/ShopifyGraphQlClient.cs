@@ -146,10 +146,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         /// </summary>
         public async Task<ShopifyGraphQlFinalResult> SendFinalAsync(ShopifyGraphQlRequest request, CancellationToken cancellationToken)
         {
-            if (request == null)
-            {
-                throw new ArgumentNullException(nameof(request));
-            }
+            ArgumentNullException.ThrowIfNull(request);
             string url = ShopifyEndpoints.Graphql(_store.ShopDomain, _store.ApiVersion);
             int attempt = 0;
             int sends = 0;

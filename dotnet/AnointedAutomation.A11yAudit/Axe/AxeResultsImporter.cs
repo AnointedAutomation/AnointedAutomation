@@ -46,14 +46,8 @@ namespace AnointedAutomation.A11yAudit.Axe
         /// <exception cref="ArgumentNullException">The site or the imports are null.</exception>
         public static A11ySiteResult Merge(A11ySiteResult site, IReadOnlyList<AxePageResults> imports)
         {
-            if (site == null)
-            {
-                throw new ArgumentNullException(nameof(site));
-            }
-            if (imports == null)
-            {
-                throw new ArgumentNullException(nameof(imports));
-            }
+            ArgumentNullException.ThrowIfNull(site);
+            ArgumentNullException.ThrowIfNull(imports);
 
             Dictionary<string, IReadOnlyList<string>> nativeCriteria = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
             IReadOnlyList<A11yRule> known = RuleRegistry.AllRules();

@@ -49,10 +49,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
         /// </exception>
         public static UnsubscribeResult Check(IReadOnlyList<KeyValuePair<string, string>> headers, MessageKind kind)
         {
-            if (headers == null)
-            {
-                throw new ArgumentNullException(nameof(headers));
-            }
+            ArgumentNullException.ThrowIfNull(headers);
             if (kind == MessageKind.None)
             {
                 throw new ArgumentException("A message kind is required.", nameof(kind));

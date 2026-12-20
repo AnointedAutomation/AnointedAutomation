@@ -24,10 +24,7 @@ namespace AnointedAutomation.A11yAudit.Report
         /// <exception cref="ArgumentNullException"><paramref name="site"/> is null.</exception>
         public static string ToHtml(A11ySiteResult site)
         {
-            if (site == null)
-            {
-                throw new ArgumentNullException(nameof(site));
-            }
+            ArgumentNullException.ThrowIfNull(site);
 
             StringBuilder html = new StringBuilder();
             html.Append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n");
@@ -120,10 +117,7 @@ namespace AnointedAutomation.A11yAudit.Report
         /// <exception cref="ArgumentNullException"><paramref name="site"/> is null.</exception>
         public static string ToMarkdown(A11ySiteResult site)
         {
-            if (site == null)
-            {
-                throw new ArgumentNullException(nameof(site));
-            }
+            ArgumentNullException.ThrowIfNull(site);
 
             StringBuilder text = new StringBuilder();
             text.Append("# Accessibility report for ").Append(site.SiteUrl).Append('\n');

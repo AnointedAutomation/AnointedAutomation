@@ -29,10 +29,7 @@ namespace AnointedAutomation.SEO.Crawling
         /// </exception>
         public static IReadOnlyList<string> ReadUrls(string sitemapXml)
         {
-            if (sitemapXml == null)
-            {
-                throw new ArgumentNullException(nameof(sitemapXml));
-            }
+            ArgumentNullException.ThrowIfNull(sitemapXml);
             XDocument document = Parse(sitemapXml);
             XElement? root = document.Root;
             if (root == null)

@@ -28,22 +28,10 @@ namespace AnointedAutomation.DonationReceipts.Receipts
         /// </exception>
         public static Receipt Build(Organization organization, Donor donor, Gift gift, ReceiptOptions options)
         {
-            if (organization == null)
-            {
-                throw new ArgumentNullException(nameof(organization));
-            }
-            if (donor == null)
-            {
-                throw new ArgumentNullException(nameof(donor));
-            }
-            if (gift == null)
-            {
-                throw new ArgumentNullException(nameof(gift));
-            }
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+            ArgumentNullException.ThrowIfNull(organization);
+            ArgumentNullException.ThrowIfNull(donor);
+            ArgumentNullException.ThrowIfNull(gift);
+            ArgumentNullException.ThrowIfNull(options);
             if (!string.Equals(gift.DonorId, donor.Id, StringComparison.Ordinal))
             {
                 throw new ArgumentException("Gift " + gift.Id + " belongs to donor " + gift.DonorId + ", not " + donor.Id + ".");

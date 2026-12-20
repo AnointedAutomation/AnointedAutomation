@@ -128,10 +128,7 @@ namespace AnointedAutomation.SEO.Llms
         /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
         public static string Build(LlmsSiteModel model)
         {
-            if (model == null)
-            {
-                throw new ArgumentNullException(nameof(model));
-            }
+            ArgumentNullException.ThrowIfNull(model);
 
             StringBuilder builder = new StringBuilder(256);
             builder.Append("{\"title\":\"").Append(LlmsText.Json(LlmsText.Inline(model.Title))).Append('"');
@@ -199,10 +196,7 @@ namespace AnointedAutomation.SEO.Llms
         /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
         public static SeoReport Validate(LlmsSiteModel model)
         {
-            if (model == null)
-            {
-                throw new ArgumentNullException(nameof(model));
-            }
+            ArgumentNullException.ThrowIfNull(model);
 
             SeoReport report = new SeoReport();
             if (model.FullTextUrl != null && !IsAbsoluteUrl(model.FullTextUrl))
