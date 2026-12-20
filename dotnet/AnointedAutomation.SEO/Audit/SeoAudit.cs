@@ -297,10 +297,9 @@ namespace AnointedAutomation.SEO.Audit
                     target, options);
                 await CheckSiteAsync(
                     (target, accept, maxBytes) => fetcher.GetAsync(target, accept, maxBytes, cancellationToken),
-                    getOnce,
-                    getBlocked,
-                    getSitemap,
-                    options, report, resources, url, page.statusCode == null ? 0 : page.statusCode.Value, checkLinks: true, cancellationToken).ConfigureAwait(false);
+                    (getOnce, getBlocked, getSitemap),
+                    options, report, resources, (url, page.statusCode == null ? 0 : page.statusCode.Value, CheckLinks: true),
+                    cancellationToken).ConfigureAwait(false);
             }
 
             return new SeoAuditResult(url, report, resources);
@@ -352,35 +351,14 @@ namespace AnointedAutomation.SEO.Audit
                     GetChildSitemapAsync(fetch, child, options);
 
                 string? sitemapXml = await CheckSiteAsync(
-                    fetch, getOnce, getBlocked, getSitemap, options, siteReport, resources, siteUrl, 200, checkLinks: false,
+                    fetch, (getOnce, getBlocked, getSitemap), options, siteReport, resources, (siteUrl, 200, CheckLinks: false),
                     cancellationToken).ConfigureAwait(false);
 
                 List<string> collected = await PageUrlsAsync(pages, sitemapXml, getSitemap, siteReport).ConfigureAwait(false);
                 CrawlPlan plan = CrawlPlanner.Plan(siteUrl, collected, pages.MaxPages);
-                if (pages.Source == PageSource.List)
-                {
-                    for (int i = 0; i < plan.ForeignHostUrls.Count; i++)
-                    {
-                        string url = plan.ForeignHostUrls[i];
-                        siteReport.Add(new SeoFinding(
-                            "audit.page.foreign-host",
-                            SeoSeverity.Warning,
-                            "The page URL " + url + " is on another host, so the audit did not fetch it.",
-                            url));
-                    }
-                }
-
+                ReportCrawlPlan(pages, plan, siteReport);
                 int skipped = plan.skippedByCap;
                 int take = plan.Urls.Count;
-                if (skipped > 0)
-                {
-                    siteReport.Add(new SeoFinding(
-                        "audit.pages.capped",
-                        SeoSeverity.Info,
-                        "Audited " + take + " of " + (take + skipped) + " page URLs; " + skipped
-                            + " were skipped because MaxPages is " + pages.MaxPages + ".",
-                        null));
-                }
 
                 List<string> audited = new List<string>();
                 for (int i = 0; i < take; i++)
@@ -404,7 +382,7 @@ namespace AnointedAutomation.SEO.Audit
                     for (int i = 0; i < take; i++)
                     {
                         int index = i;
-                        workers[i] = FetchPageAsync(index, audited[index], fetch, options, gate, entries, bodies, cancellationToken);
+                        workers[i] = FetchPageAsync(index, audited[index], fetch, options, gate, (entries, bodies), cancellationToken);
                     }
                     await Task.WhenAll(workers).ConfigureAwait(false);
                 }
@@ -448,6 +426,34 @@ namespace AnointedAutomation.SEO.Audit
                 url);
         }
 
+        private static List<SeoFinding> BuildCrossPageFindings(List<PageAuditEntry> pages, string?[] bodies)
+        {
+            List<MetaPage> metaPages = new List<MetaPage>();
+            for (int i = 0; i < pages.Count; i++)
+            {
+                string? body = bodies[i];
+                if (body != null)
+                {
+                    metaPages.Add(new MetaPage(pages[i].Url, body));
+                }
+            }
+            SeoReport cross = new MetaChecker().CheckPages(metaPages);
+            List<SeoFinding> crossFindings = new List<SeoFinding>();
+            HashSet<string> crossKeys = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < cross.Findings.Count; i++)
+            {
+                SeoFinding finding = cross.Findings[i];
+                if ((string.Equals(finding.Code, "meta.title.duplicate", StringComparison.Ordinal)
+                        || string.Equals(finding.Code, "meta.description.duplicate", StringComparison.Ordinal)
+                        || string.Equals(finding.Code, "meta.hreflang.not-reciprocal", StringComparison.Ordinal))
+                    && crossKeys.Add(finding.Code + "\n" + finding.Message))
+                {
+                    crossFindings.Add(finding);
+                }
+            }
+            return crossFindings;
+        }
+
         private static PageAuditSummary BuildSummary(List<PageAuditEntry> pages, string?[] bodies, int skipped)
         {
             int errors = 0;
@@ -482,6 +488,17 @@ namespace AnointedAutomation.SEO.Audit
                 }
             }
 
+            List<PageFindingCount> top = BuildTopFindings(codes);
+            List<PageScore> worst = BuildWorstPages(pages);
+            (double? average, int? minimum) = CalculateScores(pages);
+            List<SeoFinding> crossFindings = BuildCrossPageFindings(pages, bodies);
+
+            return new PageAuditSummary(
+                pages.Count, skipped, failed, errors, warnings, info, top, worst, average, minimum, crossFindings);
+        }
+
+        private static List<PageFindingCount> BuildTopFindings(Dictionary<string, int> codes)
+        {
             List<PageFindingCount> top = new List<PageFindingCount>();
             foreach (KeyValuePair<string, int> entry in codes)
             {
@@ -496,7 +513,11 @@ namespace AnointedAutomation.SEO.Audit
             {
                 top.RemoveRange(10, top.Count - 10);
             }
+            return top;
+        }
 
+        private static List<PageScore> BuildWorstPages(List<PageAuditEntry> pages)
+        {
             List<PageScore> worst = new List<PageScore>();
             for (int i = 0; i < pages.Count; i++)
             {
@@ -511,7 +532,11 @@ namespace AnointedAutomation.SEO.Audit
             {
                 worst.RemoveRange(5, worst.Count - 5);
             }
+            return worst;
+        }
 
+        private static (double? Average, int? Minimum) CalculateScores(List<PageAuditEntry> pages)
+        {
             double? average = null;
             int? minimum = null;
             if (pages.Count > 0)
@@ -529,33 +554,7 @@ namespace AnointedAutomation.SEO.Audit
                 average = Math.Round((double)total / pages.Count, 1, MidpointRounding.AwayFromZero);
                 minimum = low;
             }
-
-            List<MetaPage> metaPages = new List<MetaPage>();
-            for (int i = 0; i < pages.Count; i++)
-            {
-                string? body = bodies[i];
-                if (body != null)
-                {
-                    metaPages.Add(new MetaPage(pages[i].Url, body));
-                }
-            }
-            SeoReport cross = new MetaChecker().CheckPages(metaPages);
-            List<SeoFinding> crossFindings = new List<SeoFinding>();
-            HashSet<string> crossKeys = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < cross.Findings.Count; i++)
-            {
-                SeoFinding finding = cross.Findings[i];
-                if ((string.Equals(finding.Code, "meta.title.duplicate", StringComparison.Ordinal)
-                        || string.Equals(finding.Code, "meta.description.duplicate", StringComparison.Ordinal)
-                        || string.Equals(finding.Code, "meta.hreflang.not-reciprocal", StringComparison.Ordinal))
-                    && crossKeys.Add(finding.Code + "\n" + finding.Message))
-                {
-                    crossFindings.Add(finding);
-                }
-            }
-
-            return new PageAuditSummary(
-                pages.Count, skipped, failed, errors, warnings, info, top, worst, average, minimum, crossFindings);
+            return (average, minimum);
         }
 
         /// <summary>
@@ -609,51 +608,13 @@ namespace AnointedAutomation.SEO.Audit
             return answer.Body;
         }
 
-        /// <summary>
-        /// Runs the site-wide checks once for a URL audit or a multi-page audit: robots, sitemap, link integrity, llms
-        /// files, product feeds and Markdown negotiation. Returns the sitemap body when it was read, so the page crawl
-        /// reads the sitemap once.
-        /// </summary>
-        private static async Task<string?> CheckSiteAsync(
+        private static async Task CheckFeedsAsync(
             Func<string, string?, int, Task<FetchAnswer>> fetch,
-            Func<string, Task<SingleHopAnswer>> getOnce,
-            Func<string, Task<SingleHopAnswer?>> getBlocked,
-            Func<string, Task<ChildSitemapAnswer>> getSitemap,
             SeoAuditOptions options,
             SeoReport report,
             List<AuditResource> resources,
-            string url,
-            int pageStatusCode,
-            bool checkLinks,
-            CancellationToken cancellationToken)
+            string origin)
         {
-            string origin = Origin(url);
-            await CheckAgentFileAsync(
-                fetch, report, resources, origin,
-                (options.RobotsPath, AgentFileKind.Robots, options.MaxFileBytes),
-                ("audit.robots.missing", "robots.txt is missing, so crawlers get no policy.", SeoSeverity.Warning),
-                text => AgentFileChecks.CheckRobots(text, options.RobotsPath, report)).ConfigureAwait(false);
-            string? sitemapXml = await CheckAgentFileAsync(
-                fetch, report, resources, origin,
-                (options.SitemapPath, AgentFileKind.Sitemap, options.MaxSitemapBytes),
-                ("audit.sitemap.missing", "No XML sitemap at the conventional path.", SeoSeverity.Warning),
-                text => AgentFileChecks.CheckSitemap(text, options.SitemapPath, report)).ConfigureAwait(false);
-            if (checkLinks && sitemapXml != null && options.CheckLinks && options.MaxUrls > 0)
-            {
-                await LinkIntegrityCheck.RunAsync(
-                    getOnce, getBlocked, getSitemap, origin, sitemapXml, options, report, cancellationToken).ConfigureAwait(false);
-            }
-            await CheckAgentFileAsync(
-                fetch, report, resources, origin,
-                (options.LlmsPath, AgentFileKind.Llms, options.MaxFileBytes),
-                ("audit.llms.missing", "No llms.txt, so agents get no curated index.", SeoSeverity.Info),
-                text => AgentFileChecks.CheckLlms(text, options.LlmsPath, report)).ConfigureAwait(false);
-            await CheckAgentFileAsync(
-                fetch, report, resources, origin,
-                (options.LlmsJsonPath, AgentFileKind.LlmsJson, options.MaxFileBytes),
-                ("audit.llms-json.missing", "No llms.json beside llms.txt.", SeoSeverity.Info),
-                text => AgentFileChecks.CheckLlmsJson(text, options.LlmsJsonPath, report)).ConfigureAwait(false);
-
             bool feedFound = false;
             for (int i = 0; i < options.FeedPaths.Length; i++)
             {
@@ -680,27 +641,80 @@ namespace AnointedAutomation.SEO.Audit
             {
                 report.Add(new SeoFinding("feed.missing", SeoSeverity.Info, "No agent product feed at the conventional paths.", null));
             }
+        }
 
-            if (options.CheckMarkdown && pageStatusCode == 200)
+        private static async Task CheckMarkdownAsync(
+            Func<string, string?, int, Task<FetchAnswer>> fetch,
+            SeoAuditOptions options,
+            SeoReport report,
+            string url)
+        {
+            FetchAnswer markdown = await fetch(url, "text/markdown", options.MaxPageBytes).ConfigureAwait(false);
+            bool served = markdown.ContentType != null && markdown.ContentType.IndexOf("text/markdown", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (markdown.BlockedUrl != null)
             {
-                FetchAnswer markdown = await fetch(url, "text/markdown", options.MaxPageBytes).ConfigureAwait(false);
-                bool served = markdown.ContentType != null && markdown.ContentType.IndexOf("text/markdown", StringComparison.OrdinalIgnoreCase) >= 0;
-                if (markdown.BlockedUrl != null)
-                {
-                    report.Add(BlockedFinding(markdown));
-                }
-                else if (markdown.Failure != null)
-                {
-                    report.Add(FetchFailedFinding(url + " (Accept: text/markdown)", markdown.Failure));
-                }
-                else if (!served)
-                {
-                    report.Add(new SeoFinding("markdown.negotiation.missing", SeoSeverity.Info, "Accept: text/markdown is not served a Markdown representation.", url));
-                }
-                else if (markdown.Vary == null || markdown.Vary.IndexOf("Accept", StringComparison.OrdinalIgnoreCase) < 0)
-                {
-                    report.Add(new SeoFinding("markdown.vary.missing", SeoSeverity.Warning, "The Markdown answer does not set Vary: Accept, so caches can mix the two representations.", url));
-                }
+                report.Add(BlockedFinding(markdown));
+            }
+            else if (markdown.Failure != null)
+            {
+                report.Add(FetchFailedFinding(url + " (Accept: text/markdown)", markdown.Failure));
+            }
+            else if (!served)
+            {
+                report.Add(new SeoFinding("markdown.negotiation.missing", SeoSeverity.Info, "Accept: text/markdown is not served a Markdown representation.", url));
+            }
+            else if (markdown.Vary == null || markdown.Vary.IndexOf("Accept", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                report.Add(new SeoFinding("markdown.vary.missing", SeoSeverity.Warning, "The Markdown answer does not set Vary: Accept, so caches can mix the two representations.", url));
+            }
+        }
+
+        /// <summary>
+        /// Runs the site-wide checks once for a URL audit or a multi-page audit: robots, sitemap, link integrity, llms
+        /// files, product feeds and Markdown negotiation. Returns the sitemap body when it was read, so the page crawl
+        /// reads the sitemap once.
+        /// </summary>
+        private static async Task<string?> CheckSiteAsync(
+            Func<string, string?, int, Task<FetchAnswer>> fetch,
+            (Func<string, Task<SingleHopAnswer>> GetOnce, Func<string, Task<SingleHopAnswer?>> GetBlocked,
+                Func<string, Task<ChildSitemapAnswer>> GetSitemap) links,
+            SeoAuditOptions options,
+            SeoReport report,
+            List<AuditResource> resources,
+            (string Url, int StatusCode, bool CheckLinks) page,
+            CancellationToken cancellationToken)
+        {
+            string origin = Origin(page.Url);
+            await CheckAgentFileAsync(
+                fetch, report, resources, origin,
+                (options.RobotsPath, AgentFileKind.Robots, options.MaxFileBytes),
+                ("audit.robots.missing", "robots.txt is missing, so crawlers get no policy.", SeoSeverity.Warning),
+                text => AgentFileChecks.CheckRobots(text, options.RobotsPath, report)).ConfigureAwait(false);
+            string? sitemapXml = await CheckAgentFileAsync(
+                fetch, report, resources, origin,
+                (options.SitemapPath, AgentFileKind.Sitemap, options.MaxSitemapBytes),
+                ("audit.sitemap.missing", "No XML sitemap at the conventional path.", SeoSeverity.Warning),
+                text => AgentFileChecks.CheckSitemap(text, options.SitemapPath, report)).ConfigureAwait(false);
+            if (page.CheckLinks && sitemapXml != null && options.CheckLinks && options.MaxUrls > 0)
+            {
+                await LinkIntegrityCheck.RunAsync(
+                    links.GetOnce, links.GetBlocked, links.GetSitemap, origin, sitemapXml, options, report, cancellationToken).ConfigureAwait(false);
+            }
+            await CheckAgentFileAsync(
+                fetch, report, resources, origin,
+                (options.LlmsPath, AgentFileKind.Llms, options.MaxFileBytes),
+                ("audit.llms.missing", "No llms.txt, so agents get no curated index.", SeoSeverity.Info),
+                text => AgentFileChecks.CheckLlms(text, options.LlmsPath, report)).ConfigureAwait(false);
+            await CheckAgentFileAsync(
+                fetch, report, resources, origin,
+                (options.LlmsJsonPath, AgentFileKind.LlmsJson, options.MaxFileBytes),
+                ("audit.llms-json.missing", "No llms.json beside llms.txt.", SeoSeverity.Info),
+                text => AgentFileChecks.CheckLlmsJson(text, options.LlmsJsonPath, report)).ConfigureAwait(false);
+
+            await CheckFeedsAsync(fetch, options, report, resources, origin).ConfigureAwait(false);
+            if (options.CheckMarkdown && page.StatusCode == 200)
+            {
+                await CheckMarkdownAsync(fetch, options, report, page.Url).ConfigureAwait(false);
             }
 
             return sitemapXml;
@@ -745,8 +759,7 @@ namespace AnointedAutomation.SEO.Audit
             Func<string, string?, int, Task<FetchAnswer>> fetch,
             SeoAuditOptions options,
             SemaphoreSlim gate,
-            PageAuditEntry?[] entries,
-            string?[] bodies,
+            (PageAuditEntry?[] Entries, string?[] Bodies) results,
             CancellationToken cancellationToken)
         {
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -791,11 +804,11 @@ namespace AnointedAutomation.SEO.Audit
                             MetaChecker.CheckXRibots(pageReport, new[] { answer.XRobotsTag }, url);
                         }
                         AgentFileChecks.CheckJsonLd(body, url, pageReport);
-                        bodies[index] = body;
+                        results.Bodies[index] = body;
                     }
                 }
 
-                entries[index] = new PageAuditEntry(url, finalUrl, statusCode, answer.redirectCount, pageReport.Score, pageReport.Findings);
+                results.Entries[index] = new PageAuditEntry(url, finalUrl, statusCode, answer.redirectCount, pageReport.Score, pageReport.Findings);
             }
             finally
             {
@@ -871,6 +884,34 @@ namespace AnointedAutomation.SEO.Audit
             return await LinkIntegrityCheck.ReadPageUrlsAsync(getSitemap, sitemapXml, report).ConfigureAwait(false);
         }
 
+        private static void ReportCrawlPlan(PageAuditOptions pages, CrawlPlan plan, SeoReport siteReport)
+        {
+            if (pages.Source == PageSource.List)
+            {
+                for (int i = 0; i < plan.ForeignHostUrls.Count; i++)
+                {
+                    string url = plan.ForeignHostUrls[i];
+                    siteReport.Add(new SeoFinding(
+                        "audit.page.foreign-host",
+                        SeoSeverity.Warning,
+                        "The page URL " + url + " is on another host, so the audit did not fetch it.",
+                        url));
+                }
+            }
+
+            int skipped = plan.skippedByCap;
+            int take = plan.Urls.Count;
+            if (skipped > 0)
+            {
+                siteReport.Add(new SeoFinding(
+                    "audit.pages.capped",
+                    SeoSeverity.Info,
+                    "Audited " + take + " of " + (take + skipped) + " page URLs; " + skipped
+                        + " were skipped because MaxPages is " + pages.MaxPages + ".",
+                    null));
+            }
+        }
+
         /// <summary>Turns a single-hop answer into the shape the link integrity step reads.</summary>
         /// <param name="answer">The single-hop answer.</param>
         /// <returns>The same answer in the link integrity step's shape.</returns>
@@ -924,16 +965,21 @@ namespace AnointedAutomation.SEO.Audit
             }
             if (pages.Source == PageSource.List)
             {
-                if (pages.Urls == null || pages.Urls.Count == 0)
+                ValidatePageUrls(pages);
+            }
+        }
+
+        private static void ValidatePageUrls(PageAuditOptions pages)
+        {
+            if (pages.Urls == null || pages.Urls.Count == 0)
+            {
+                throw new ArgumentException("List mode needs at least one absolute http or https URL.", nameof(pages));
+            }
+            for (int i = 0; i < pages.Urls.Count; i++)
+            {
+                if (!IsAbsoluteHttpUrl(pages.Urls[i]))
                 {
-                    throw new ArgumentException("List mode needs at least one absolute http or https URL.", nameof(pages));
-                }
-                for (int i = 0; i < pages.Urls.Count; i++)
-                {
-                    if (!IsAbsoluteHttpUrl(pages.Urls[i]))
-                    {
-                        throw new ArgumentException("Every page URL must be an absolute http or https URL: " + pages.Urls[i], nameof(pages));
-                    }
+                    throw new ArgumentException("Every page URL must be an absolute http or https URL: " + pages.Urls[i], nameof(pages));
                 }
             }
         }
