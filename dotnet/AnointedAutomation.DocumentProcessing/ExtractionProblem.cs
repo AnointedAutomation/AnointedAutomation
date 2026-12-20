@@ -23,14 +23,14 @@ namespace AnointedAutomation.DocumentProcessing
         }
 
         /// <summary>
-        /// The field name from the definition.
-        /// </summary>
-        public string FieldName { get; }
-
-        /// <summary>
         /// The problem code: <c>missing-required</c>, <c>duplicate-label</c> or <c>invalid-value</c>.
         /// </summary>
         public string Code { get; }
+
+        /// <summary>
+        /// The field name from the definition.
+        /// </summary>
+        public string FieldName { get; }
 
         /// <summary>
         /// The 1-based line numbers the problem concerns, in document order. Empty for <c>missing-required</c>.
