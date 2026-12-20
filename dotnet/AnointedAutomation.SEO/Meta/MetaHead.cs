@@ -195,7 +195,7 @@ namespace AnointedAutomation.SEO.Meta
 
             foreach (Match titleMatch in TitlePattern.Matches(html))
             {
-                string text = CollapseWhitespace(Decode(titleMatch.Groups["text"].Value));
+                string text = InlineText.Collapse(Decode(titleMatch.Groups["text"].Value));
                 if (text.Length > 0)
                 {
                     titles.Add(text);
@@ -288,17 +288,12 @@ namespace AnointedAutomation.SEO.Meta
 
             if (name != null && string.Equals(name, "description", StringComparison.OrdinalIgnoreCase) && description == null)
             {
-                description = CollapseWhitespace(decoded);
+                description = InlineText.Collapse(decoded);
             }
             else if (name != null && string.Equals(name, "robots", StringComparison.OrdinalIgnoreCase) && robots == null)
             {
                 robots = decoded.Trim();
             }
-        }
-
-        private static string CollapseWhitespace(string value)
-        {
-            return Regex.Replace(value, "\\s+", " ", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2)).Trim();
         }
 
         private static string Decode(string value)
