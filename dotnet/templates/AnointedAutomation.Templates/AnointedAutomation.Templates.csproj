@@ -3,6 +3,8 @@
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <PackageId>AnointedAutomation.Templates</PackageId>
     <Title>AnointedAutomation.Templates</Title>
     <Version>1.1.1</Version>
