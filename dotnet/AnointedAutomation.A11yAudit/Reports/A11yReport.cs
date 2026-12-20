@@ -26,7 +26,7 @@ namespace AnointedAutomation.A11yAudit
         /// <param name="counts">The failed counts by impact, most severe first. Not null; may be empty.</param>
         /// <param name="topFixes">Up to five fixes, best first. Not null; may be empty.</param>
         /// <param name="pages">The pages with findings, in crawl order. Not null; may be empty.</param>
-        /// <param name="rest">The URLs of the pages with no findings and what the tool cannot check, in that order.</param>
+        /// <param name="remainder">The pages with no findings and what the tool cannot check.</param>
         /// <exception cref="ArgumentException">
         /// The site URL or the verdict is blank, or a list is null.
         /// </exception>
@@ -37,7 +37,7 @@ namespace AnointedAutomation.A11yAudit
             IReadOnlyList<ImpactCount> counts,
             IReadOnlyList<TopFix> topFixes,
             IReadOnlyList<PageSection> pages,
-            params object?[] rest)
+            Remainder remainder)
         {
             if (string.IsNullOrWhiteSpace(siteUrl))
             {
@@ -60,15 +60,14 @@ namespace AnointedAutomation.A11yAudit
                 throw new ArgumentException("A report needs a page list; use an empty one for none.", nameof(pages));
             }
 
-            (IReadOnlyList<string> cleanPages, IReadOnlyList<CannotCheckItem> cannotCheck) = ParseRest(rest);
             SiteUrl = siteUrl;
             Verdict = verdict;
             this.generatedOn = generatedOn;
             _counts = new List<ImpactCount>(counts);
             _topFixes = new List<TopFix>(topFixes);
             _pages = new List<PageSection>(pages);
-            _cleanPages = new List<string>(cleanPages);
-            _cannotCheck = new List<CannotCheckItem>(cannotCheck);
+            _cleanPages = new List<string>(remainder.CleanPages);
+            _cannotCheck = new List<CannotCheckItem>(remainder.CannotCheck);
         }
 
         /// <summary>What the tool cannot check, in report order.</summary>
@@ -94,33 +93,6 @@ namespace AnointedAutomation.A11yAudit
 
         /// <summary>The one-paragraph verdict a person reads first.</summary>
         public string Verdict { get; }
-
-        private static IReadOnlyList<CannotCheckItem> ParseCannotCheck(object? cannotCheck)
-        {
-            if (cannotCheck is not IReadOnlyList<CannotCheckItem> list)
-            {
-                throw new ArgumentException("A report needs a cannot-check list; use an empty one for none.", nameof(cannotCheck));
-            }
-            return list;
-        }
-
-        private static IReadOnlyList<string> ParseCleanPages(object? cleanPages)
-        {
-            if (cleanPages is not IReadOnlyList<string> list)
-            {
-                throw new ArgumentException("A report needs a clean page list; use an empty one for none.", nameof(cleanPages));
-            }
-            return list;
-        }
-
-        private static (IReadOnlyList<string> CleanPages, IReadOnlyList<CannotCheckItem> CannotCheck) ParseRest(object?[] rest)
-        {
-            if (rest == null || rest.Length != 2)
-            {
-                throw new ArgumentException("A report needs its clean page list and cannot-check list.", nameof(rest));
-            }
-            return (ParseCleanPages(rest[0]), ParseCannotCheck(rest[1]));
-        }
 
         /// <summary>One thing the tool could not check, in a sentence a person can act on.</summary>
         public sealed class CannotCheckItem
@@ -204,6 +176,36 @@ namespace AnointedAutomation.A11yAudit
             /// <summary>The page URL.</summary>
             public string Url { get; }
         }
+
+
+        /// <summary>The pages with no findings and what the tool cannot check.</summary>
+        public readonly struct Remainder
+        {
+            /// <summary>Creates the remainder of a report.</summary>
+            /// <param name="cleanPages">The URLs of the pages with no findings. Not null; may be empty.</param>
+            /// <param name="cannotCheck">What the tool cannot check. Not null; may be empty.</param>
+            public Remainder(IReadOnlyList<string> cleanPages, IReadOnlyList<CannotCheckItem> cannotCheck)
+            {
+                if (cleanPages == null)
+                {
+                    throw new ArgumentException("A report needs a clean page list; use an empty one for none.", nameof(cleanPages));
+                }
+                if (cannotCheck == null)
+                {
+                    throw new ArgumentException("A report needs a cannot-check list; use an empty one for none.", nameof(cannotCheck));
+                }
+                CleanPages = cleanPages;
+                CannotCheck = cannotCheck;
+            }
+
+            /// <summary>What the tool cannot check, in report order.</summary>
+            public IReadOnlyList<CannotCheckItem> CannotCheck { get; }
+
+            /// <summary>The URLs of the pages with no findings at all, in crawl order.</summary>
+            public IReadOnlyList<string> CleanPages { get; }
+        }
+
+        /// <summary>One thing the tool could not check, in a sentence a person can act on.</summary>
 
         /// <summary>One problem on one page, in the words a content owner reads, then the line for the developer.</summary>
         public sealed class ReportItem

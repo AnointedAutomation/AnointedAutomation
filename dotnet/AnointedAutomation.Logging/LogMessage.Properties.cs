@@ -105,7 +105,6 @@ namespace AnointedAutomation.Optimization.Logging
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
         
-[System.Diagnostics.CodeAnalysis.SuppressMessage("Sonar Code Smell", "S107")]
         internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
         {
             return new LogMessage(0, messageType, message, exception, category, callProperties, (callerMemberName, callerFilePath, callerLineNumber));
