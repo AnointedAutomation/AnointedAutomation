@@ -39,7 +39,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Celebrate(string? message, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Celebrate, message, null, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Celebrate, message, null, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -57,7 +57,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Celebrate(string? message, Exception? exception, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Celebrate, message, exception, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Celebrate, message, exception, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -74,7 +74,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Critical(string? message, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Critical, message, null, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Critical, message, null, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -92,7 +92,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Critical(string? message, Exception? exception, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Critical, message, exception, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Critical, message, exception, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -150,7 +150,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Debug(string? message, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Debug, message, null, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Debug, message, null, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -168,7 +168,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Debug(string? message, Exception? exception, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Debug, message, exception, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Debug, message, exception, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -185,7 +185,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Error(string? message, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Error, message, null, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Error, message, null, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -203,7 +203,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Error(string? message, Exception? exception, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Error, message, exception, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Error, message, exception, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -234,7 +234,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage General(string? message, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Message, message, null, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Message, message, null, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -252,7 +252,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage General(string? message, Exception? exception, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Message, message, exception, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Message, message, exception, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -283,7 +283,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Info(string? message, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Informational, message, null, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Informational, message, null, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -301,7 +301,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Info(string? message, Exception? exception, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Informational, message, exception, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Informational, message, exception, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -332,7 +332,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Informational(string? message, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Informational, message, null, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Informational, message, null, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -350,7 +350,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Informational(string? message, Exception? exception, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Informational, message, exception, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Informational, message, exception, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -381,7 +381,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Success(string? message, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Success, message, null, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Success, message, null, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -399,7 +399,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Success(string? message, Exception? exception, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Success, message, exception, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Success, message, exception, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -457,7 +457,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Trace(string? message, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Trace, message, null, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Trace, message, null, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -475,7 +475,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Trace(string? message, Exception? exception, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Trace, message, exception, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Trace, message, exception, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -492,7 +492,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Warning(string? message, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Warning, message, null, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Warning, message, null, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -510,7 +510,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The message.</returns>
         public static LogMessage Warning(string? message, Exception? exception, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Warning, message, exception, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Warning, message, exception, null, Pack(p1, p2, p3, p4), (callerMemberName, callerFilePath, callerLineNumber));
         }
     }
 }

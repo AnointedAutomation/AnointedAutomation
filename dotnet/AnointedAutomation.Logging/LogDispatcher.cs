@@ -157,13 +157,14 @@ namespace AnointedAutomation.Optimization.Logging
         /// Runs one subscriber; a subscriber that throws is logged at Warning with the full exception and never
         /// propagates into the code that merely logged.
         /// </summary>
+
         private static void Invoke(LogMessage.LogAddedEventHandler handler, LogMessage log)
         {
             try
             {
                 handler(log, new LogMessageEventArgs(log));
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException))
             {
                 // Logged through LoggingFaults: it writes a Warning with the full exception, and falls back to the console
                 // only for a failure that happens while another one is being logged, so it cannot recurse without end.
