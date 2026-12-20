@@ -209,33 +209,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                 }
             }
 
-            string tag = element.TagName;
-            if (string.Equals(tag, "main", StringComparison.Ordinal))
-            {
-                return "main";
-            }
-            if (string.Equals(tag, "nav", StringComparison.Ordinal))
-            {
-                return "navigation";
-            }
-            if (string.Equals(tag, "header", StringComparison.Ordinal))
-            {
-                return "banner";
-            }
-            if (string.Equals(tag, "footer", StringComparison.Ordinal))
-            {
-                return "contentinfo";
-            }
-            if (string.Equals(tag, "aside", StringComparison.Ordinal))
-            {
-                return "complementary";
-            }
-            if (string.Equals(tag, "form", StringComparison.Ordinal) || string.Equals(tag, "section", StringComparison.Ordinal))
-            {
-                return HasName(element) ? (string.Equals(tag, "form", StringComparison.Ordinal) ? "form" : "region") : string.Empty;
-            }
-
-            return string.Empty;
+            return NativeLandmarkRole(element);
         }
 
         /// <summary>
@@ -322,6 +296,41 @@ namespace AnointedAutomation.A11yAudit.Rules
             string normalized = style.Replace(" ", string.Empty).ToLowerInvariant();
             return normalized.Contains("display:none", StringComparison.Ordinal)
                 || normalized.Contains("visibility:hidden", StringComparison.Ordinal);
+        }
+
+        private static string NativeLandmarkRole(HtmlElement element)
+        {
+            string tag = element.TagName;
+            if (string.Equals(tag, "main", StringComparison.Ordinal))
+            {
+                return "main";
+            }
+            if (string.Equals(tag, "nav", StringComparison.Ordinal))
+            {
+                return "navigation";
+            }
+            if (string.Equals(tag, "header", StringComparison.Ordinal))
+            {
+                return "banner";
+            }
+            if (string.Equals(tag, "footer", StringComparison.Ordinal))
+            {
+                return "contentinfo";
+            }
+            if (string.Equals(tag, "aside", StringComparison.Ordinal))
+            {
+                return "complementary";
+            }
+            if (string.Equals(tag, "form", StringComparison.Ordinal))
+            {
+                return HasName(element) ? "form" : string.Empty;
+            }
+            if (string.Equals(tag, "section", StringComparison.Ordinal))
+            {
+                return HasName(element) ? "region" : string.Empty;
+            }
+
+            return string.Empty;
         }
     }
 }
