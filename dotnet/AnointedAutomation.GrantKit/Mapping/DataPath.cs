@@ -74,18 +74,7 @@ namespace AnointedAutomation.GrantKit.Mapping
         /// <returns>The canonical text.</returns>
         public override string ToString()
         {
-            string text = string.Empty;
-            for (int i = 0; i < segments.Count; i++)
-            {
-                if (i > 0)
-                {
-                    text = text + ".";
-                }
-
-                text = text + segments[i].ToString();
-            }
-
-            return text;
+            return string.Join(".", segments);
         }
 
         /// <summary>Tells whether a text is a name: a letter or an underscore, then letters, digits, underscores and hyphens.</summary>
@@ -153,12 +142,10 @@ namespace AnointedAutomation.GrantKit.Mapping
                 int index = 0;
                 string? filterName = null;
                 string? filterValue = null;
-                if (position < text.Length && text[position] == '[')
+                if (position < text.Length && text[position] == '[' &&
+                    !TryReadSelector(text, ref position, out selector, out index, out filterName, out filterValue, out error))
                 {
-                    if (!TryReadSelector(text, ref position, out selector, out index, out filterName, out filterValue, out error))
-                    {
-                        return false;
-                    }
+                    return false;
                 }
 
                 segments.Add(new DataPathSegment(name, selector, index, filterName, filterValue));
