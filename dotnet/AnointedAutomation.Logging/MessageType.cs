@@ -10,7 +10,7 @@ namespace AnointedAutomation.Optimization.Logging
     /// <summary>
     /// Defines the severity levels for log messages.
     /// </summary>
-    public enum MessageType
+    public enum MessageType : int
     {
         /// <summary>
         /// Indicates an error condition that should be investigated.

@@ -21,6 +21,7 @@ namespace AnointedAutomation.APIMiddleware
     {
         private static readonly ConcurrentDictionary<string, DateTime> _lastAccessed = new ConcurrentDictionary<string, DateTime>();
         private readonly TimeSpan? _timeout;
+        private readonly GarbageCollection _garbageCollection;
         private readonly RequestDelegate _next;
         private readonly Timer? _timer;
 
@@ -35,6 +36,8 @@ namespace AnointedAutomation.APIMiddleware
             ArgumentNullException.ThrowIfNull(next);
             _next = next;
             _timeout = timeout;
+            _garbageCollection = new GarbageCollection();
+
             // Set up a timer to check for garbage collection only if memory cleaning is enabled
             if (cleanMem)
             {
@@ -131,7 +134,7 @@ namespace AnointedAutomation.APIMiddleware
             {
                 if (_timeout.HasValue && AreAllEndpointsIdle())
                 {
-                    GarbageCollection.PerformGarbageCollection(null);
+                    _garbageCollection.PerformGarbageCollection(null);
                 }
             }
             catch (Exception ex) when (!IsFatal(ex))

@@ -20,7 +20,7 @@ namespace AnointedAutomation.Shared
     /// </summary>
     internal static class HostGuard
     {
-        private const string HostPrefix = HostPrefix;
+        private const string HostPrefix = "The host ";
 
         /// <summary>
         /// Creates a handler that never follows redirects and whose connect callback calls

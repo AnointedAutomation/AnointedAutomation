@@ -13,15 +13,32 @@ namespace AnointedAutomation.Optimization.Memory
     /// <summary>
     /// Provides functionality for managing garbage collection and memory optimization.
     /// </summary>
-    public static class GarbageCollection
+    public class GarbageCollection
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="GarbageCollection"/> class.
+        /// </summary>
+        public GarbageCollection()
+        {
+        }
+
+        /// <summary>
+        /// Finalizer for the GarbageCollection class.
+        /// Suppresses finalization to prevent redundant cleanup.
+        /// </summary>
+        ~GarbageCollection()
+        {
+            GC.SuppressFinalize(this);
+        }
+
         /// <summary>
         /// Performs garbage collection and attempts to optimize memory usage.
         /// </summary>
         /// <param name="state">An optional state object (unused).</param>
-        public static void PerformGarbageCollection(object? state)
+        public void PerformGarbageCollection(object? state)
         {
-            // Let the runtime decide when to collect; forcing collection here is an anti-pattern.
+            // Perform garbage collection
+            GC.Collect();
             GC.WaitForPendingFinalizers();
 
             // Attempt to return memory to the OS
@@ -32,7 +49,7 @@ namespace AnointedAutomation.Optimization.Memory
         /// <summary>
         /// Attempts to return unused memory to the operating system by utilizing no GC regions.
         /// </summary>
-        private static void ReturnUnusedMemoryToOS()
+        private void ReturnUnusedMemoryToOS()
         {
             // Attempt to return unused memory to the OS
             // This can fail if memory is still in use
