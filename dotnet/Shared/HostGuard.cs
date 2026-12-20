@@ -20,6 +20,7 @@ namespace AnointedAutomation.Shared
     /// </summary>
     internal static class HostGuard
     {
+        private const string HostPrefix = HostPrefix;
 
         /// <summary>
         /// Creates a handler that never follows redirects and whose connect callback calls
@@ -196,13 +197,13 @@ namespace AnointedAutomation.Shared
             {
                 if (!allowPrivateHosts && IsBlockedAddress(literal))
                 {
-                    throw new HttpRequestException("The host " + host + " is not a public address.");
+                    throw new HttpRequestException(HostPrefix + host + " is not a public address.");
                 }
                 return new IPAddress[] { literal };
             }
             if (!allowPrivateHosts && IsBlockedHostName(host))
             {
-                throw new HttpRequestException("The host " + host + " is not a public host name.");
+                throw new HttpRequestException(HostPrefix + host + " is not a public host name.");
             }
             IReadOnlyList<IPAddress>? addresses;
             try
@@ -218,17 +219,17 @@ namespace AnointedAutomation.Shared
             }
             catch (SocketException ex)
             {
-                LogMessage.Warning("The host " + host + " could not be resolved.", ex);
-                throw new HttpRequestException("The host " + host + " could not be resolved.", ex);
+                LogMessage.Warning(HostPrefix + host + " could not be resolved.", ex);
+                throw new HttpRequestException(HostPrefix + host + " could not be resolved.", ex);
             }
             catch (ArgumentException ex)
             {
-                LogMessage.Warning("The host " + host + " could not be resolved: the name is not valid.", ex);
-                throw new HttpRequestException("The host " + host + " could not be resolved.", ex);
+                LogMessage.Warning(HostPrefix + host + " could not be resolved: the name is not valid.", ex);
+                throw new HttpRequestException(HostPrefix + host + " could not be resolved.", ex);
             }
             if (addresses == null || addresses.Count == 0)
             {
-                throw new HttpRequestException("The host " + host + " did not resolve to an address.");
+                throw new HttpRequestException(HostPrefix + host + " did not resolve to an address.");
             }
             if (!allowPrivateHosts)
             {
@@ -236,7 +237,7 @@ namespace AnointedAutomation.Shared
                 {
                     if (IsBlockedAddress(addresses[i]))
                     {
-                        throw new HttpRequestException("The host " + host + " resolves to a non-public address.");
+                        throw new HttpRequestException(HostPrefix + host + " resolves to a non-public address.");
                     }
                 }
             }
