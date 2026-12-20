@@ -36,18 +36,16 @@ namespace AnointedAutomation.Cryptography
             _commitment = (byte[])commitment.Clone();
         }
 
-        /// <summary>The 32 byte commitment the sender sends to the relay beside the envelope.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public byte[] Commitment
-        {
-            get { return (byte[])_commitment.Clone(); }
-        }
-
         /// <summary>The content the sender encrypts: the 32 byte franking key followed by the message.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public byte[] Content
         {
             get { return (byte[])_content.Clone(); }
+        }
+
+        /// <summary>The 32 byte commitment the sender sends to the relay beside the envelope.</summary>
+        public byte[] Commitment
+        {
+            get { return (byte[])_commitment.Clone(); }
         }
     }
 }

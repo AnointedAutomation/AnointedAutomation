@@ -56,7 +56,7 @@ namespace AnointedAutomation.Cryptography
         /// <exception cref="ArgumentException">The device id is invalid.</exception>
         public static LinkRequest CreateRequest(string newDeviceId, long nowUnixSeconds)
         {
-            if (!IdentityText.IsValidDeviceId(newDeviceId))
+            if (IdentityText.IsValidDeviceId(newDeviceId) == false)
             {
                 throw new ArgumentException("A link device id must be 1 to 128 printable ASCII bytes.", nameof(newDeviceId));
             }
@@ -76,7 +76,7 @@ namespace AnointedAutomation.Cryptography
             }
             finally
             {
-                if (!created)
+                if (created == false)
                 {
                     CryptographicOperations.ZeroMemory(privateKey);
                 }
@@ -88,7 +88,7 @@ namespace AnointedAutomation.Cryptography
         /// </summary>
         internal static LinkRequest CreateRequestWithKey(string newDeviceId, long nowUnixSeconds, ReadOnlySpan<byte> privateKey, ReadOnlySpan<byte> linkNonce)
         {
-            if (!IdentityText.IsValidDeviceId(newDeviceId))
+            if (IdentityText.IsValidDeviceId(newDeviceId) == false)
             {
                 throw new ArgumentException("A link device id must be 1 to 128 printable ASCII bytes.", nameof(newDeviceId));
             }
@@ -158,26 +158,26 @@ namespace AnointedAutomation.Cryptography
         public static bool TryParseUri(string? uri, out LinkRequestPublic? request)
         {
             request = null;
-            if (uri == null || uri.Length > MaximumUriLength || !uri.StartsWith(UriPrefix, StringComparison.Ordinal))
+            if (uri == null || uri.Length > MaximumUriLength || uri.StartsWith(UriPrefix, StringComparison.Ordinal) == false)
             {
                 return false;
             }
 
             ReadOnlySpan<char> payloadText = uri.AsSpan(UriPrefix.Length);
-            if (payloadText.Length == 0 || !Base64Url.IsValid(payloadText))
+            if (payloadText.Length == 0 || Base64Url.IsValid(payloadText) == false)
             {
                 return false;
             }
 
             byte[] decoded = new byte[Base64Url.GetMaxDecodedLength(payloadText.Length)];
-            if (!Base64Url.TryDecodeFromChars(payloadText, decoded, out int decodedLength))
+            if (Base64Url.TryDecodeFromChars(payloadText, decoded, out int decodedLength) == false)
             {
                 return false;
             }
 
             byte[] payload = decoded.AsSpan(0, decodedLength).ToArray();
 
-            if (!string.Equals(Base64Url.EncodeToString(payload), payloadText.ToString(), StringComparison.Ordinal))
+            if (string.Equals(Base64Url.EncodeToString(payload), payloadText.ToString(), StringComparison.Ordinal) == false)
             {
                 return false;
             }
@@ -309,7 +309,7 @@ namespace AnointedAutomation.Cryptography
             byte[] aad = new byte[LinkNonceLength + deviceBytes.Length];
             try
             {
-                if (!X25519.TryAgree(ephemeralPrivate, request.PublicKeySpan, sharedSecret))
+                if (X25519.TryAgree(ephemeralPrivate, request.PublicKeySpan, sharedSecret) == false)
                 {
                     throw new ArgumentException("The link request public key is not usable.", nameof(request));
                 }
@@ -330,7 +330,7 @@ namespace AnointedAutomation.Cryptography
                 }
                 finally
                 {
-                    if (!sealedOk)
+                    if (sealedOk == false)
                     {
                         CryptographicOperations.ZeroMemory(sealedGrant);
                     }
@@ -387,7 +387,7 @@ namespace AnointedAutomation.Cryptography
             bool opened = false;
             try
             {
-                if (!X25519.TryAgree(request.PrivateKeySpan, sealedGrant.Slice(0, KeyLength), sharedSecret))
+                if (X25519.TryAgree(request.PrivateKeySpan, sealedGrant.Slice(0, KeyLength), sharedSecret) == false)
                 {
                     return false;
                 }
@@ -396,7 +396,7 @@ namespace AnointedAutomation.Cryptography
                 request.LinkNonce.CopyTo(aad, 0);
                 deviceBytes.CopyTo(aad, LinkNonceLength);
                 ReadOnlySpan<byte> nonce = sealedGrant.Slice(KeyLength, NonceLength);
-                if (!AesGcm256.TryOpen(key, nonce, sealedGrant.Slice(KeyLength + NonceLength), aad, plaintext))
+                if (AesGcm256.TryOpen(key, nonce, sealedGrant.Slice(KeyLength + NonceLength), aad, plaintext) == false)
                 {
                     return false;
                 }
@@ -413,7 +413,7 @@ namespace AnointedAutomation.Cryptography
                 CryptographicOperations.ZeroMemory(info);
                 CryptographicOperations.ZeroMemory(deviceBytes);
                 CryptographicOperations.ZeroMemory(aad);
-                if (!opened)
+                if (opened == false)
                 {
                     CryptographicOperations.ZeroMemory(plaintext);
                 }

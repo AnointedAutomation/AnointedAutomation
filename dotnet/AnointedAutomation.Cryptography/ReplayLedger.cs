@@ -152,9 +152,9 @@ namespace AnointedAutomation.Cryptography
                 string? channelId;
                 string? senderUserId;
                 string? senderDeviceId;
-                if (!TryReadString(bytes, ref offset, out channelId)
-                    || !TryReadString(bytes, ref offset, out senderUserId)
-                    || !TryReadString(bytes, ref offset, out senderDeviceId))
+                if (TryReadString(bytes, ref offset, out channelId) == false
+                    || TryReadString(bytes, ref offset, out senderUserId) == false
+                    || TryReadString(bytes, ref offset, out senderDeviceId) == false)
                 {
                     return null;
                 }
@@ -208,7 +208,7 @@ namespace AnointedAutomation.Cryptography
             }
 
             ReadOnlySpan<byte> text = bytes.Slice(offset, (int)length);
-            if (!Utf8.IsValid(text))
+            if (Utf8.IsValid(text) == false)
             {
                 return false;
             }

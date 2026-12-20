@@ -75,22 +75,19 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Gets the sender's device identifier, or null.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string? DeviceId { get; }
-
-        /// <summary>
         /// Gets the sender's identity keys.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IdentityKeys Identity { get; }
 
         /// <summary>
         /// Gets the sender's user identifier.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string UserId { get; }
+
+        /// <summary>
+        /// Gets the sender's device identifier, or null.
+        /// </summary>
+        public string? DeviceId { get; }
     }
 
     /// <summary>
@@ -122,44 +119,37 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// Gets the device identifier.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string DeviceId { get; }
 
         /// <summary>
         /// Gets the 32 byte identity public key.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public byte[] IdentityPublicKey { get; }
-
-        /// <summary>
-        /// Gets the one-time prekey identifier, or null.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public uint? OneTimePrekeyId { get; }
-
-        /// <summary>
-        /// Gets the 32 byte one-time prekey public key, or null.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public byte[]? OneTimePrekeyPublic { get; }
 
         /// <summary>
         /// Gets the signed prekey identifier.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public uint SignedPrekeyId { get; }
 
         /// <summary>
         /// Gets the 32 byte signed prekey public key.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public byte[] SignedPrekeyPublic { get; }
 
         /// <summary>
         /// Gets the 64 byte identity signature over the signed prekey.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public byte[] SignedPrekeySignature { get; }
+
+        /// <summary>
+        /// Gets the one-time prekey identifier, or null.
+        /// </summary>
+        public uint? OneTimePrekeyId { get; }
+
+        /// <summary>
+        /// Gets the 32 byte one-time prekey public key, or null.
+        /// </summary>
+        public byte[]? OneTimePrekeyPublic { get; }
     }
 
     /// <summary>
@@ -177,20 +167,17 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// Gets the envelope bytes.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public byte[] Bytes { get; }
-
-        /// <summary>
-        /// Gets the identifiers of the devices that were skipped.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public IReadOnlyList<string> SkippedDeviceIds { get; }
 
         /// <summary>
         /// Gets the identifiers of the devices whose key was wrapped.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<string> WrappedDeviceIds { get; }
+
+        /// <summary>
+        /// Gets the identifiers of the devices that were skipped.
+        /// </summary>
+        public IReadOnlyList<string> SkippedDeviceIds { get; }
     }
 
     /// <summary>
@@ -208,34 +195,29 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Gets the message content.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public byte[] Content { get; }
-
-        /// <summary>
-        /// Gets the conversation identifier, or null.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public string? ConversationId { get; }
-
-        /// <summary>
-        /// Gets the sender's device identifier, or null.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string? SenderDeviceId { get; }
-
-        /// <summary>
         /// Gets the 32 byte Ed25519 identity public key of the sender.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public byte[] SenderIdentityKey { get; }
 
         /// <summary>
         /// Gets the sender's user identifier.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string SenderUserId { get; }
+
+        /// <summary>
+        /// Gets the sender's device identifier, or null.
+        /// </summary>
+        public string? SenderDeviceId { get; }
+
+        /// <summary>
+        /// Gets the conversation identifier, or null.
+        /// </summary>
+        public string? ConversationId { get; }
+
+        /// <summary>
+        /// Gets the message content.
+        /// </summary>
+        public byte[] Content { get; }
     }
 
     /// <summary>
@@ -355,7 +337,7 @@ namespace AnointedAutomation.Cryptography
             byte[] ephemeralPublic = new byte[EphemeralKeyLength];
             X25519.PublicKeyFromPrivate(randomness.EphemeralPrivateKey, ephemeralPublic);
             Span<byte> userBytes = stackalloc byte[256];
-            if (!IdentityText.TryEncode(sender.UserId, 1, 255, userBytes, out int userLength))
+            if (IdentityText.TryEncode(sender.UserId, 1, 255, userBytes, out int userLength) == false)
             {
                 throw new ArgumentException("A sender user identifier must be 1 to 255 UTF-8 bytes.", nameof(sender));
             }
@@ -364,7 +346,7 @@ namespace AnointedAutomation.Cryptography
             int senderDeviceLength = 0;
             if (sender.DeviceId != null)
             {
-                if (!IdentityText.TryEncodeDeviceId(sender.DeviceId, senderDeviceBytes, out senderDeviceLength))
+                if (IdentityText.TryEncodeDeviceId(sender.DeviceId, senderDeviceBytes, out senderDeviceLength) == false)
                 {
                     throw new ArgumentException("A sender device identifier must be 1 to 128 printable ASCII bytes.", nameof(sender));
                 }
@@ -372,7 +354,7 @@ namespace AnointedAutomation.Cryptography
 
             Span<byte> conversationBytes = stackalloc byte[256];
             int conversationLength = 0;
-            if (conversationId != null && !IdentityText.TryEncode(conversationId, 0, 255, conversationBytes, out conversationLength))
+            if (conversationId != null && IdentityText.TryEncode(conversationId, 0, 255, conversationBytes, out conversationLength) == false)
             {
                 throw new ArgumentException("A conversation identifier must be at most 255 UTF-8 bytes.", nameof(conversationId));
             }
@@ -383,7 +365,7 @@ namespace AnointedAutomation.Cryptography
             for (int index = 0; index < devices.Count; index++)
             {
                 RecipientDevice device = devices[index];
-                if (device == null || !IdentityText.IsValidDeviceId(device.DeviceId))
+                if (device == null || IdentityText.IsValidDeviceId(device.DeviceId) == false)
                 {
                     if (device != null)
                     {
@@ -393,7 +375,7 @@ namespace AnointedAutomation.Cryptography
                     continue;
                 }
 
-                if (!seen.Add(device.DeviceId))
+                if (seen.Add(device.DeviceId) == false)
                 {
                     throw new ArgumentException("Every recipient device identifier must be unique.", nameof(devices));
                 }
@@ -404,7 +386,7 @@ namespace AnointedAutomation.Cryptography
                     continue;
                 }
 
-                if (!KeyBundles.VerifySignedPrekey(device.IdentityPublicKey, device.SignedPrekeyId, device.SignedPrekeyPublic, device.SignedPrekeySignature))
+                if (KeyBundles.VerifySignedPrekey(device.IdentityPublicKey, device.SignedPrekeyId, device.SignedPrekeyPublic, device.SignedPrekeySignature) == false)
                 {
                     skipped.Add(device.DeviceId);
                     continue;
@@ -427,7 +409,7 @@ namespace AnointedAutomation.Cryptography
                         agreed = X25519.TryAgree(randomness.EphemeralPrivateKey, device.OneTimePrekeyPublic!, ikm.AsSpan(32, 32));
                     }
 
-                    if (!agreed)
+                    if (agreed == false)
                     {
                         skipped.Add(device.DeviceId);
                         continue;
@@ -602,7 +584,7 @@ namespace AnointedAutomation.Cryptography
                     }
                     finally
                     {
-                        if (!built)
+                        if (built == false)
                         {
                             CryptographicOperations.ZeroMemory(envelope);
                         }
@@ -718,7 +700,7 @@ namespace AnointedAutomation.Cryptography
                     throw new EnvelopeException(EnvelopeError.Malformed);
                 }
 
-                if (!found && MatchesDeviceId(idBytes, myDeviceId))
+                if (found == false && MatchesDeviceId(idBytes, myDeviceId))
                 {
                     found = true;
                     hasOneTime = entryOneTime;
@@ -731,7 +713,7 @@ namespace AnointedAutomation.Cryptography
                 offset += NonceLength + WrappedKeyLength;
             }
 
-            if (!found)
+            if (found == false)
             {
                 throw new EnvelopeException(EnvelopeError.NoRecipientEntry);
             }
@@ -762,7 +744,7 @@ namespace AnointedAutomation.Cryptography
             byte[] wrapper = SecretBuffer.Allocate(ciphertextLength - TagLength);
             try
             {
-                if (!X25519.TryAgree(signedPrekeyPrivate, ephemeralPublic, ikm.AsSpan(0, 32)))
+                if (X25519.TryAgree(signedPrekeyPrivate, ephemeralPublic, ikm.AsSpan(0, 32)) == false)
                 {
                     throw new EnvelopeException(EnvelopeError.LowOrderPoint);
                 }
@@ -777,7 +759,7 @@ namespace AnointedAutomation.Cryptography
                     }
 
                     bool agreed = oneTimePrivate.Length == EphemeralKeyLength && X25519.TryAgree(oneTimePrivate, ephemeralPublic, ikm.AsSpan(32, 32));
-                    if (!agreed)
+                    if (agreed == false)
                     {
                         throw new EnvelopeException(EnvelopeError.LowOrderPoint);
                     }
@@ -807,12 +789,12 @@ namespace AnointedAutomation.Cryptography
                 byte[] wrapAad = new byte[EphemeralKeyLength + deviceBytes.Length];
                 ephemeralPublic.CopyTo(wrapAad, 0);
                 deviceBytes.CopyTo(wrapAad.AsSpan(EphemeralKeyLength));
-                if (!AesGcm256.TryOpen(wrapKey, wrapNonce, wrappedKey, wrapAad, contentKey))
+                if (AesGcm256.TryOpen(wrapKey, wrapNonce, wrappedKey, wrapAad, contentKey) == false)
                 {
                     throw new EnvelopeException(EnvelopeError.WrapAuthFailed);
                 }
 
-                if (!AesGcm256.TryOpen(contentKey, contentNonce, ciphertext, header, wrapper))
+                if (AesGcm256.TryOpen(contentKey, contentNonce, ciphertext, header, wrapper) == false)
                 {
                     throw new EnvelopeException(EnvelopeError.ContentAuthFailed);
                 }
@@ -882,7 +864,7 @@ namespace AnointedAutomation.Cryptography
                         SignatureLabel.CopyTo(signatureMessageSpan);
                         signatureMessageSpan[SignatureLabel.Length] = 0;
                         envelope.Slice(0, offset + ciphertextLength).CopyTo(signatureMessageSpan.Slice(SignatureLabel.Length + 1));
-                        if (!Ed25519.VerifyStrict(senderIdentityKey, signatureMessageSpan, signature))
+                        if (Ed25519.VerifyStrict(senderIdentityKey, signatureMessageSpan, signature) == false)
                         {
                             throw new EnvelopeException(EnvelopeError.SignatureInvalid);
                         }
@@ -897,7 +879,7 @@ namespace AnointedAutomation.Cryptography
                 }
                 finally
                 {
-                    if (!handedOff)
+                    if (handedOff == false)
                     {
                         CryptographicOperations.ZeroMemory(content);
                     }

@@ -326,7 +326,7 @@ namespace AnointedAutomation.Cryptography
                 {
                     int nextLength = ReadBlock(plaintext, next, 0, next.Length);
                     bool last = nextLength == 0;
-                    if (index == uint.MaxValue && !last)
+                    if (index == uint.MaxValue && last == false)
                     {
                         throw new InvalidOperationException("The backup reached its maximum segment count.");
                     }
@@ -364,7 +364,7 @@ namespace AnointedAutomation.Cryptography
                 return BackupOpenError.Malformed;
             }
 
-            if (!header.AsSpan(0, MagicBytes.Length).SequenceEqual(MagicBytes))
+            if (header.AsSpan(0, MagicBytes.Length).SequenceEqual(MagicBytes) == false)
             {
                 return BackupOpenError.Malformed;
             }
@@ -431,14 +431,14 @@ namespace AnointedAutomation.Cryptography
                     {
                         authenticated = TryOpenSegment(key, noncePrefix, index, false, cipherBuffer, filled, header, plainBuffer);
                         last = false;
-                        if (!authenticated)
+                        if (authenticated == false)
                         {
                             authenticated = TryOpenSegment(key, noncePrefix, index, true, cipherBuffer, filled, header, plainBuffer);
                             last = authenticated;
                         }
                     }
 
-                    if (!authenticated)
+                    if (authenticated == false)
                     {
                         return BackupOpenError.AuthFailed;
                     }

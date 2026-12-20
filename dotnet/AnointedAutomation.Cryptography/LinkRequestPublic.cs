@@ -19,29 +19,25 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>Gets the new device identifier.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string DeviceId { get; }
 
-        /// <summary>Gets the expiry time in Unix seconds.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public long ExpiresAtUnixSeconds { get; }
-
-        /// <summary>Gets the 16 byte link nonce.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public byte[] LinkNonce { get; }
-
         /// <summary>Gets the 32 byte X25519 public key of the new device.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public byte[] PublicKey { get; }
 
-        internal ReadOnlySpan<byte> LinkNonceSpan
-        {
-            get { return LinkNonce; }
-        }
+        /// <summary>Gets the 16 byte link nonce.</summary>
+        public byte[] LinkNonce { get; }
+
+        /// <summary>Gets the expiry time in Unix seconds.</summary>
+        public long ExpiresAtUnixSeconds { get; }
 
         internal ReadOnlySpan<byte> PublicKeySpan
         {
             get { return PublicKey; }
+        }
+
+        internal ReadOnlySpan<byte> LinkNonceSpan
+        {
+            get { return LinkNonce; }
         }
     }
 }

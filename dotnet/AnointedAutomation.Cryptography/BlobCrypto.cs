@@ -46,7 +46,7 @@ namespace AnointedAutomation.Cryptography
             finally
             {
                 // Zero the key when generation failed; the exception itself propagates to the caller, which owns its report.
-                if (!generated)
+                if (generated == false)
                 {
                     CryptographicOperations.ZeroMemory(key);
                 }
@@ -101,7 +101,7 @@ namespace AnointedAutomation.Cryptography
             finally
             {
                 // Zero the partial blob when sealing failed; the exception propagates to the caller.
-                if (!sealedOk)
+                if (sealedOk == false)
                 {
                     CryptographicOperations.ZeroMemory(sealedBlob);
                 }
@@ -130,7 +130,7 @@ namespace AnointedAutomation.Cryptography
             try
             {
                 ReadOnlySpan<byte> nonce = sealedBlob.Slice(0, NonceLength);
-                if (!AesGcm256.TryOpen(key, nonce, sealedBlob.Slice(NonceLength), aad, buffer.AsSpan(0, plaintextLength)))
+                if (AesGcm256.TryOpen(key, nonce, sealedBlob.Slice(NonceLength), aad, buffer.AsSpan(0, plaintextLength)) == false)
                 {
                     return false;
                 }
@@ -141,7 +141,7 @@ namespace AnointedAutomation.Cryptography
             }
             finally
             {
-                if (!opened)
+                if (opened == false)
                 {
                     CryptographicOperations.ZeroMemory(buffer);
                 }
@@ -298,7 +298,7 @@ namespace AnointedAutomation.Cryptography
             finally
             {
                 CryptographicOperations.ZeroMemory(key);
-                if (!sealedOk)
+                if (sealedOk == false)
                 {
                     CryptographicOperations.ZeroMemory(sealedBackup);
                 }
@@ -368,7 +368,7 @@ namespace AnointedAutomation.Cryptography
             try
             {
                 Pbkdf2.DeriveSha512(password, salt, Pbkdf2.RecoveryIterations, key);
-                if (!AesGcm256.TryOpen(key, nonce, sealedBackup.Slice(HeaderLength), aad, buffer.AsSpan(0, plaintextLength)))
+                if (AesGcm256.TryOpen(key, nonce, sealedBackup.Slice(HeaderLength), aad, buffer.AsSpan(0, plaintextLength)) == false)
                 {
                     return false;
                 }
@@ -385,7 +385,7 @@ namespace AnointedAutomation.Cryptography
             finally
             {
                 CryptographicOperations.ZeroMemory(key);
-                if (!opened)
+                if (opened == false)
                 {
                     CryptographicOperations.ZeroMemory(buffer);
                 }

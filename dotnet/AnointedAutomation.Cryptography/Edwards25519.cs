@@ -64,7 +64,7 @@ namespace AnointedAutomation.Cryptography
             IdentityPoint.Y = one;
             IdentityPoint.Z = one;
             IdentityPoint.T = zero;
-            if (!TryDecode(BasePointEncoding, out EdwardsPoint decoded))
+            if (TryDecode(BasePointEncoding, out EdwardsPoint decoded) == false)
             {
                 throw new InvalidOperationException("The edwards25519 base point encoding did not decode.");
             }
@@ -207,7 +207,7 @@ namespace AnointedAutomation.Cryptography
         internal static bool TryDecode(ReadOnlySpan<byte> encoded, out EdwardsPoint point)
         {
             point = default;
-            if (encoded.Length != Field25519.Length || !Field25519.IsCanonical(encoded))
+            if (encoded.Length != Field25519.Length || Field25519.IsCanonical(encoded) == false)
             {
                 return false;
             }
@@ -227,12 +227,12 @@ namespace AnointedAutomation.Cryptography
             Field25519.PowSqrtExponent(out FieldElement x, ratio);
             Field25519.Square(out FieldElement xSquared, x);
             Field25519.Mul(out FieldElement check, v, xSquared);
-            if (!Field25519.Equal(in check, in u))
+            if (Field25519.Equal(in check, in u) == false)
             {
                 Field25519.Mul(out x, x, SqrtMinusOne);
                 Field25519.Square(out xSquared, x);
                 Field25519.Mul(out check, v, xSquared);
-                if (!Field25519.Equal(in check, in u))
+                if (Field25519.Equal(in check, in u) == false)
                 {
                     return false;
                 }

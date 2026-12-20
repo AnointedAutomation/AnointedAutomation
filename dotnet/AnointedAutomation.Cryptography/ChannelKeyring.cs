@@ -112,7 +112,7 @@ namespace AnointedAutomation.Cryptography
                 }
 
                 KeyEntry? entry;
-                if (!_entries.TryGetValue(epoch, out entry))
+                if (_entries.TryGetValue(epoch, out entry) == false)
                 {
                     return false;
                 }
@@ -265,7 +265,7 @@ namespace AnointedAutomation.Cryptography
                 offset += 4;
                 long created = BinaryPrimitives.ReadInt64BigEndian(bytes.Slice(offset, 8));
                 offset += 8;
-                if (epoch == 0 || epoch > MaxEpoch || !seen.Add(epoch))
+                if (epoch == 0 || epoch > MaxEpoch || seen.Add(epoch) == false)
                 {
                     keyring.Dispose();
                     return null;
