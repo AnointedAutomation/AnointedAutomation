@@ -54,11 +54,13 @@ namespace AnointedAutomation.SEO.Meta
             Html = html == null ? string.Empty : html;
         }
 
-        /// <summary>The page URL.</summary>
-        public string Url { get; }
-
         /// <summary>The page markup.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Html { get; }
+
+        /// <summary>The page URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Url { get; }
     }
 
     /// <summary>
@@ -652,13 +654,17 @@ namespace AnointedAutomation.SEO.Meta
                 Key = key;
             }
 
-            public string Code { get; }
-
-            public string Label { get; }
-
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
             public string Attribute { get; }
 
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public string Code { get; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
             public string Key { get; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+            public string Label { get; }
         }
     }
 }

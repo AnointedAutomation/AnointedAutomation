@@ -13,14 +13,14 @@ namespace AnointedAutomation.SEO.AspNetCore
     /// <summary>Options for <see cref="MarkdownNegotiationMiddleware"/>.</summary>
     public sealed class MarkdownNegotiationOptions
     {
+        /// <summary>The documented default for <see cref="MaxBufferBytes"/>: 4 MB.</summary>
+        public const long DefaultMaxBufferBytes = 4L * 1024L * 1024L;
+
         /// <summary>
         /// When true (the default), a request for <c>/pricing.md</c> is rewritten to <c>/pricing</c> and answered with
         /// that page's Markdown, so agents can ask for a Markdown URL as well as through the Accept header.
         /// </summary>
         public bool AllowMarkdownPath { get; set; } = true;
-
-        /// <summary>The documented default for <see cref="MaxBufferBytes"/>: 4 MB.</summary>
-        public const long DefaultMaxBufferBytes = 4L * 1024L * 1024L;
 
         /// <summary>
         /// The largest response body buffered for conversion. A body that grows past it is streamed through unchanged as
