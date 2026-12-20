@@ -281,20 +281,11 @@ namespace AnointedAutomation.Logging.Tests
 
         private sealed class OrderService
         {
-            public override string ToString()
-            {
-                return nameof(OrderService);
-            }
         }
 
         private sealed class ThrowingToString
         {
             public override string ToString()
-            {
-                return Fail();
-            }
-
-            private static string Fail()
             {
                 throw new InvalidOperationException("bad ToString");
             }
