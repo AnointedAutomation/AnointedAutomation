@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using AnointedAutomation.Search.Index;
 
 namespace AnointedAutomation.Search.Query
 {
@@ -52,5 +53,34 @@ namespace AnointedAutomation.Search.Query
         /// <summary>When non empty, results order by these fields, then score, instead of score (Lucene Sort).</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public List<SortField> Sort { get; } = new List<SortField>();
+
+        internal static bool[]? BuildAllowed(IndexSnapshot<TDocument> snapshot, SearchRequest<TDocument> request)
+        {
+            if (request.Filters.Count == 0)
+            {
+                return null;
+            }
+            List<Func<int, bool>> tests = new List<Func<int, bool>>();
+            foreach (FastFieldFilter filter in request.Filters)
+            {
+                if (filter == null)
+                {
+                    throw new ArgumentException("A filter is null.", nameof(request));
+                }
+                tests.Add(filter.Compile(snapshot.Column(filter.Field)));
+            }
+            int n = snapshot.Documents.Count;
+            bool[] allowed = new bool[n];
+            for (int doc = 0; doc < n; doc++)
+            {
+                bool ok = true;
+                for (int t = 0; t < tests.Count && ok; t++)
+                {
+                    ok = tests[t](doc);
+                }
+                allowed[doc] = ok;
+            }
+            return allowed;
+        }
     }
 }
