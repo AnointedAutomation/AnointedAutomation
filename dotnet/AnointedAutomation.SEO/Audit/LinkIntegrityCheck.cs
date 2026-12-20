@@ -324,8 +324,7 @@ namespace AnointedAutomation.SEO.Audit
             SingleHopAnswer page,
             string? loopSource,
             Func<string, Task<SingleHopAnswer>> fetch,
-            List<PendingFinding> findings,
-            CancellationToken cancellationToken)
+            List<PendingFinding> findings)
         {
             string? canonical = FirstCanonical(page.Body);
             if (canonical == null)
@@ -428,8 +427,7 @@ namespace AnointedAutomation.SEO.Audit
             string origin,
             SeoAuditOptions options,
             Func<string, Task<SingleHopAnswer>> fetch,
-            Func<string, Task<SingleHopAnswer?>> getBlocked,
-            CancellationToken cancellationToken)
+            Func<string, Task<SingleHopAnswer?>> getBlocked)
         {
             List<PendingFinding> findings = new List<PendingFinding>();
             if (!IsHttpUrl(url))
@@ -489,12 +487,12 @@ namespace AnointedAutomation.SEO.Audit
                     SeoSeverity.Warning,
                     SitemapUrlPrefix + url + Answered + answer.StatusCode + " with a redirect to " + answer.Location + ".",
                     url);
-                await FollowRedirectAsync(url, answer.Location, options, fetch, findings, cancellationToken).ConfigureAwait(false);
+                await FollowRedirectAsync(url, answer.Location, options, fetch, findings).ConfigureAwait(false);
                 return findings;
             }
             if (answer.StatusCode == 200)
             {
-                await CheckCanonicalAsync(url, answer, null, fetch, findings, cancellationToken).ConfigureAwait(false);
+                await CheckCanonicalAsync(url, answer, null, fetch, findings).ConfigureAwait(false);
                 return findings;
             }
             // Any other 4xx or 5xx answer is reported with its status, so a broken URL names what the server said.
@@ -522,7 +520,7 @@ namespace AnointedAutomation.SEO.Audit
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                results[index] = await CheckUrlAsync(url, origin, options, fetch, getBlocked, cancellationToken).ConfigureAwait(false);
+                results[index] = await CheckUrlAsync(url, origin, options, fetch, getBlocked).ConfigureAwait(false);
             }
             finally
             {
@@ -545,8 +543,7 @@ namespace AnointedAutomation.SEO.Audit
             string location,
             SeoAuditOptions options,
             Func<string, Task<SingleHopAnswer>> fetch,
-            List<PendingFinding> findings,
-            CancellationToken cancellationToken)
+            List<PendingFinding> findings)
         {
             string current = location;
             HashSet<string> visited = new HashSet<string>(StringComparer.Ordinal);
@@ -591,7 +588,7 @@ namespace AnointedAutomation.SEO.Audit
                 }
                 if (answer.StatusCode == 200)
                 {
-                    await CheckCanonicalAsync(current, answer, source, fetch, findings, cancellationToken).ConfigureAwait(false);
+                    await CheckCanonicalAsync(current, answer, source, fetch, findings).ConfigureAwait(false);
                 }
                 return;
             }

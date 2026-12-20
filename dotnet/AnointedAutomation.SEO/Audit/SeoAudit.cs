@@ -294,7 +294,7 @@ namespace AnointedAutomation.SEO.Audit
                 Func<string, Task<SingleHopAnswer?>> getBlocked = target => BlockedAsync(fetcher, target, cancellationToken);
                 Func<string, Task<ChildSitemapAnswer>> getSitemap = target => GetChildSitemapAsync(
                     (sitemap, sitemapAccept, sitemapBytes) => fetcher.GetAsync(sitemap, sitemapAccept, sitemapBytes, cancellationToken),
-                    target, options, cancellationToken);
+                    target, options);
                 await CheckSiteAsync(
                     (target, accept, maxBytes) => fetcher.GetAsync(target, accept, maxBytes, cancellationToken),
                     getOnce,
@@ -349,7 +349,7 @@ namespace AnointedAutomation.SEO.Audit
                     async target => ToSingleHop(await fetcher.GetOnceAsync(target, null, options.MaxPageBytes, cancellationToken).ConfigureAwait(false));
                 Func<string, Task<SingleHopAnswer?>> getBlocked = target => BlockedAsync(fetcher, target, cancellationToken);
                 Func<string, Task<ChildSitemapAnswer>> getSitemap = child =>
-                    GetChildSitemapAsync(fetch, child, options, cancellationToken);
+                    GetChildSitemapAsync(fetch, child, options);
 
                 string? sitemapXml = await CheckSiteAsync(
                     fetch, getOnce, getBlocked, getSitemap, options, siteReport, resources, siteUrl, 200, checkLinks: false,
@@ -563,8 +563,16 @@ namespace AnointedAutomation.SEO.Audit
         /// later step (link integrity) reuses the same body instead of fetching the file twice. Every other outcome
         /// returns null.
         /// </summary>
-        private static async Task<string?> CheckAgentFileAsync(Func<string, string?, int, Task<FetchAnswer>> fetch, SeoAuditOptions options, SeoReport report, List<AuditResource> resources, string origin, string path, AgentFileKind kind, int maxBytes, string missingCode, string missingMessage, SeoSeverity missingSeverity, Action<string> check, CancellationToken cancellationToken)
+        private static async Task<string?> CheckAgentFileAsync(
+            Func<string, string?, int, Task<FetchAnswer>> fetch,
+            SeoReport report,
+            List<AuditResource> resources,
+            string origin,
+            (string Path, AgentFileKind Kind, int MaxBytes) file,
+            (string Code, string Message, SeoSeverity Severity) missing,
+            Action<string> check)
         {
+            (string path, AgentFileKind kind, int maxBytes) = file;
             FetchAnswer answer = await fetch(Combine(origin, path), null, maxBytes).ConfigureAwait(false);
             resources.Add(new AuditResource(path, answer.statusCode == null ? 0 : answer.statusCode.Value, answer.ContentType, answer.Failure));
             if (answer.BlockedUrl != null)
@@ -579,7 +587,7 @@ namespace AnointedAutomation.SEO.Audit
             }
             if (answer.statusCode != 200)
             {
-                report.Add(new SeoFinding(missingCode, missingSeverity, missingMessage, path));
+                report.Add(new SeoFinding(missing.Code, missing.Severity, missing.Message, path));
                 return null;
             }
             if (answer.Body == null)
@@ -621,26 +629,30 @@ namespace AnointedAutomation.SEO.Audit
         {
             string origin = Origin(url);
             await CheckAgentFileAsync(
-                fetch, options, report, resources, origin, options.RobotsPath, AgentFileKind.Robots, options.MaxFileBytes,
-                "audit.robots.missing", "robots.txt is missing, so crawlers get no policy.", SeoSeverity.Warning,
-                text => AgentFileChecks.CheckRobots(text, options.RobotsPath, report), cancellationToken).ConfigureAwait(false);
+                fetch, report, resources, origin,
+                (options.RobotsPath, AgentFileKind.Robots, options.MaxFileBytes),
+                ("audit.robots.missing", "robots.txt is missing, so crawlers get no policy.", SeoSeverity.Warning),
+                text => AgentFileChecks.CheckRobots(text, options.RobotsPath, report)).ConfigureAwait(false);
             string? sitemapXml = await CheckAgentFileAsync(
-                fetch, options, report, resources, origin, options.SitemapPath, AgentFileKind.Sitemap, options.MaxSitemapBytes,
-                "audit.sitemap.missing", "No XML sitemap at the conventional path.", SeoSeverity.Warning,
-                text => AgentFileChecks.CheckSitemap(text, options.SitemapPath, report), cancellationToken).ConfigureAwait(false);
+                fetch, report, resources, origin,
+                (options.SitemapPath, AgentFileKind.Sitemap, options.MaxSitemapBytes),
+                ("audit.sitemap.missing", "No XML sitemap at the conventional path.", SeoSeverity.Warning),
+                text => AgentFileChecks.CheckSitemap(text, options.SitemapPath, report)).ConfigureAwait(false);
             if (checkLinks && sitemapXml != null && options.CheckLinks && options.MaxUrls > 0)
             {
                 await LinkIntegrityCheck.RunAsync(
                     getOnce, getBlocked, getSitemap, origin, sitemapXml, options, report, cancellationToken).ConfigureAwait(false);
             }
             await CheckAgentFileAsync(
-                fetch, options, report, resources, origin, options.LlmsPath, AgentFileKind.Llms, options.MaxFileBytes,
-                "audit.llms.missing", "No llms.txt, so agents get no curated index.", SeoSeverity.Info,
-                text => AgentFileChecks.CheckLlms(text, options.LlmsPath, report), cancellationToken).ConfigureAwait(false);
+                fetch, report, resources, origin,
+                (options.LlmsPath, AgentFileKind.Llms, options.MaxFileBytes),
+                ("audit.llms.missing", "No llms.txt, so agents get no curated index.", SeoSeverity.Info),
+                text => AgentFileChecks.CheckLlms(text, options.LlmsPath, report)).ConfigureAwait(false);
             await CheckAgentFileAsync(
-                fetch, options, report, resources, origin, options.LlmsJsonPath, AgentFileKind.LlmsJson, options.MaxFileBytes,
-                "audit.llms-json.missing", "No llms.json beside llms.txt.", SeoSeverity.Info,
-                text => AgentFileChecks.CheckLlmsJson(text, options.LlmsJsonPath, report), cancellationToken).ConfigureAwait(false);
+                fetch, report, resources, origin,
+                (options.LlmsJsonPath, AgentFileKind.LlmsJson, options.MaxFileBytes),
+                ("audit.llms-json.missing", "No llms.json beside llms.txt.", SeoSeverity.Info),
+                text => AgentFileChecks.CheckLlmsJson(text, options.LlmsJsonPath, report)).ConfigureAwait(false);
 
             bool feedFound = false;
             for (int i = 0; i < options.FeedPaths.Length; i++)
@@ -795,7 +807,7 @@ namespace AnointedAutomation.SEO.Audit
         /// Fetches a child sitemap of a sitemap index and returns its body, or why it could not be read, so the link
         /// integrity step can report the cause instead of dropping the child's URLs silently.
         /// </summary>
-        private static async Task<ChildSitemapAnswer> GetChildSitemapAsync(Func<string, string?, int, Task<FetchAnswer>> fetch, string url, SeoAuditOptions options, CancellationToken cancellationToken)
+        private static async Task<ChildSitemapAnswer> GetChildSitemapAsync(Func<string, string?, int, Task<FetchAnswer>> fetch, string url, SeoAuditOptions options)
         {
             FetchAnswer answer = await fetch(url, null, options.MaxSitemapBytes).ConfigureAwait(false);
             if (answer.BlockedUrl != null)
