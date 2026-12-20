@@ -13,18 +13,18 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class Grounding
     {
+        /// <summary>
+        /// How little life the foundation can give, from 0.0 (the living God) to 1.0 (an utterly
+        /// dead idol). This is how far a deed standing on it drifts toward non-being.
+        /// </summary>
+        private readonly double lifelessness;
+
         private Grounding(string name, bool isInGod, double lifelessness)
         {
             Name = name;
             IsInGod = isInGod;
             this.lifelessness = lifelessness;
         }
-
-        /// <summary>
-        /// How little life the foundation can give, from 0.0 (the living God) to 1.0 (an utterly
-        /// dead idol). This is how far a deed standing on it drifts toward non-being.
-        /// </summary>
-        private readonly double lifelessness;
 
         /// <summary>
         /// Gets whether the agent is grounded in the living God, the source of being.
@@ -46,6 +46,15 @@ namespace AnointedAutomation.Concepts
             {
                 return 1.0 - lifelessness;
             }
+        }
+
+        /// <summary>
+        /// Gets the name of what the agent is grounded in.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Name
+        {
+            get;
         }
 
         /// <summary>
@@ -97,15 +106,6 @@ namespace AnointedAutomation.Concepts
         public static Grounding Groundless()
         {
             return new Grounding("nothing", false, 1.0);
-        }
-
-        /// <summary>
-        /// Gets the name of what the agent is grounded in.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Name
-        {
-            get;
         }
 
         /// <summary>

@@ -377,14 +377,14 @@ namespace AnointedAutomation.Compliance
     internal sealed class GdprLawfulBasisCollector : GdprCollector
     {
         /// <summary>
-        /// The tokens that prove a consent record stores the policy version.
-        /// </summary>
-        private static readonly string[] VersionTokens = { "version", "policyversion", "policy-version" };
-
-        /// <summary>
         /// The tokens that prove a consent record stores when consent was given.
         /// </summary>
         private static readonly string[] TimeTokens = { "timestamp", "grantedat", "granted-at", "capturedat", "recordedat", "createdat", "consentedat" };
+
+        /// <summary>
+        /// The tokens that prove a consent record stores the policy version.
+        /// </summary>
+        private static readonly string[] VersionTokens = { "version", "policyversion", "policy-version" };
 
         /// <summary>
         /// Creates the collector.
@@ -512,6 +512,49 @@ namespace AnointedAutomation.Compliance
     internal sealed class GdprDataSubjectRightCollector : GdprCollector
     {
         /// <summary>
+        /// Splits a PascalCase or separated name into lower-case words, so <c>UserController</c> gives <c>user</c> and
+        /// <c>controller</c>, and <c>api/user</c> gives <c>api</c> and <c>user</c>.
+        /// </summary>
+        private static readonly Regex CamelCaseBoundary = new Regex(
+            "(?<=[a-z0-9])(?=[A-Z])",
+            RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Matches a class declaration, capturing its name, so a handler class can prove the right.
+        /// </summary>
+        private static readonly Regex ClassPattern = new Regex(
+            @"\bclass\s+(?<name>\w+)",
+            RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Matches a class route attribute, capturing its route, so a route that names the account scopes the routes in it.
+        /// </summary>
+        private static readonly Regex ClassRoutePattern = new Regex(
+            @"\[\s*Route\s*\(\s*""(?<route>[^""]*)""",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Matches an export handler class, for example <c>GdprExportService</c> or <c>DataExport</c>. The name must end at
+        /// the export word or continue with a PascalCase word, so an unrelated <c>DataExporter</c> class does not count.
+        /// </summary>
+        private static readonly Regex ExportHandlerClassPattern = new Regex(
+            @"\bclass\s+\w*(?:GdprExport|DataExport)(?:[A-Z]\w*)?\b",
+            RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Matches a route attribute, capturing its verb and its route.
+        /// </summary>
+        private static readonly Regex RoutePattern = new Regex(
+            @"\[\s*Http(?<verb>Get|Post|Put|Patch|Delete)\s*\(\s*""(?<route>[^""]*)""",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// The words that show a class serves the signed-in person's own record, which is the scope a rectification route
+        /// must write to.
+        /// </summary>
+        private static readonly string[] UserScopeWords = { "user", "users", "account", "accounts", "me" };
+
+        /// <summary>
         /// The id of the control.
         /// </summary>
         private readonly string controlId;
@@ -525,49 +568,6 @@ namespace AnointedAutomation.Compliance
         /// The tokens that prove an endpoint or handler for the right exists.
         /// </summary>
         private readonly string[] tokens;
-
-        /// <summary>
-        /// Matches a route attribute, capturing its verb and its route.
-        /// </summary>
-        private static readonly Regex RoutePattern = new Regex(
-            @"\[\s*Http(?<verb>Get|Post|Put|Patch|Delete)\s*\(\s*""(?<route>[^""]*)""",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// Matches a class declaration, capturing its name, so a handler class can prove the right.
-        /// </summary>
-        private static readonly Regex ClassPattern = new Regex(
-            @"\bclass\s+(?<name>\w+)",
-            RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// Matches an export handler class, for example <c>GdprExportService</c> or <c>DataExport</c>. The name must end at
-        /// the export word or continue with a PascalCase word, so an unrelated <c>DataExporter</c> class does not count.
-        /// </summary>
-        private static readonly Regex ExportHandlerClassPattern = new Regex(
-            @"\bclass\s+\w*(?:GdprExport|DataExport)(?:[A-Z]\w*)?\b",
-            RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// Matches a class route attribute, capturing its route, so a route that names the account scopes the routes in it.
-        /// </summary>
-        private static readonly Regex ClassRoutePattern = new Regex(
-            @"\[\s*Route\s*\(\s*""(?<route>[^""]*)""",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// The words that show a class serves the signed-in person's own record, which is the scope a rectification route
-        /// must write to.
-        /// </summary>
-        private static readonly string[] UserScopeWords = { "user", "users", "account", "accounts", "me" };
-
-        /// <summary>
-        /// Splits a PascalCase or separated name into lower-case words, so <c>UserController</c> gives <c>user</c> and
-        /// <c>controller</c>, and <c>api/user</c> gives <c>api</c> and <c>user</c>.
-        /// </summary>
-        private static readonly Regex CamelCaseBoundary = new Regex(
-            "(?<=[a-z0-9])(?=[A-Z])",
-            RegexOptions.CultureInvariant);
 
         /// <summary>
         /// Creates a collector for one data-subject right.
@@ -1324,6 +1324,14 @@ namespace AnointedAutomation.Compliance
     internal static class GdprTransferScan
     {
         /// <summary>
+        /// The phrases that show a document records a transfer mechanism.
+        /// </summary>
+        private static readonly string[] MechanismTokens =
+        {
+            "standard contractual clauses", "adequacy decision", "binding corporate rules", "data privacy framework"
+        };
+
+        /// <summary>
         /// The processor hosts the audit recognises.
         /// </summary>
         private static readonly string[] ProcessorHosts =
@@ -1332,14 +1340,6 @@ namespace AnointedAutomation.Compliance
             "amazonaws.com", "sentry.io", "api.segment.io", "cdn.segment.com", "auth0.com",
             "api.mailchimp.com", "api.hubspot.com", "salesforce.com", "datadoghq.com", "api.mixpanel.com",
             "api.braze.com", "api.iterable.com", "api.postmarkapp.com", "api.mailgun.net"
-        };
-
-        /// <summary>
-        /// The phrases that show a document records a transfer mechanism.
-        /// </summary>
-        private static readonly string[] MechanismTokens =
-        {
-            "standard contractual clauses", "adequacy decision", "binding corporate rules", "data privacy framework"
         };
 
         /// <summary>
@@ -1500,14 +1500,14 @@ namespace AnointedAutomation.Compliance
     internal sealed class GdprBreachNotificationCollector : GdprCollector
     {
         /// <summary>
-        /// The words that show a breach is reported.
-        /// </summary>
-        private static readonly string[] NotifyTokens = { "notify", "notification", "report", "supervisory", "inform" };
-
-        /// <summary>
         /// The words that show the deadline is enforced.
         /// </summary>
         private static readonly string[] DeadlineTokens = { "72", "hour", "deadline", "supervisory" };
+
+        /// <summary>
+        /// The words that show a breach is reported.
+        /// </summary>
+        private static readonly string[] NotifyTokens = { "notify", "notification", "report", "supervisory", "inform" };
 
         /// <summary>
         /// Creates the collector.
@@ -1631,29 +1631,11 @@ namespace AnointedAutomation.Compliance
         private static readonly string[] NamedArgumentExtensions = { ".cs", ".swift", ".kt", ".kts" };
 
         /// <summary>
-        /// Matches the text before an assignment when it is a member or index access on an existing object
-        /// (<c>settings.Flag</c>, <c>flags["X"]</c>), which sets state at run time. A member of <c>this</c>, <c>self</c> or
-        /// <c>base</c> is the object declaring its own default, so it is not matched. A bare name, a typed declaration and
-        /// an initializer entry such as <c>["X"] = true</c> inside an object creation are not matched either.
+        /// The opt-out markers that are written as two adjacent segments of a setting name.
         /// </summary>
-        private static readonly Regex RuntimeAssignmentTargetPattern = new Regex(
-            @"^\s*(?!(?:this|self|base)\b)[A-Za-z_@$][A-Za-z0-9_@$]*(?:\.[A-Za-z_@$][A-Za-z0-9_@$]*|\[[^\]]*\])+\s*$",
-            RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// The privacy toggles a setting name can carry, matched only as a whole segment of the name.
-        /// </summary>
-        private static readonly HashSet<string> PrivacySegments = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> OptOutSegmentPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "marketing", "tracking", "advertising", "profiling", "newsletter", "consent"
-        };
-
-        /// <summary>
-        /// The privacy toggles that are written as two adjacent segments of a setting name.
-        /// </summary>
-        private static readonly HashSet<string> PrivacySegmentPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "sharedata", "analyticsconsent"
+            "optout", "optedout"
         };
 
         /// <summary>
@@ -1666,12 +1648,30 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// The opt-out markers that are written as two adjacent segments of a setting name.
+        /// The privacy toggles that are written as two adjacent segments of a setting name.
         /// </summary>
-        private static readonly HashSet<string> OptOutSegmentPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> PrivacySegmentPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "optout", "optedout"
+            "sharedata", "analyticsconsent"
         };
+
+        /// <summary>
+        /// The privacy toggles a setting name can carry, matched only as a whole segment of the name.
+        /// </summary>
+        private static readonly HashSet<string> PrivacySegments = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "marketing", "tracking", "advertising", "profiling", "newsletter", "consent"
+        };
+
+        /// <summary>
+        /// Matches the text before an assignment when it is a member or index access on an existing object
+        /// (<c>settings.Flag</c>, <c>flags["X"]</c>), which sets state at run time. A member of <c>this</c>, <c>self</c> or
+        /// <c>base</c> is the object declaring its own default, so it is not matched. A bare name, a typed declaration and
+        /// an initializer entry such as <c>["X"] = true</c> inside an object creation are not matched either.
+        /// </summary>
+        private static readonly Regex RuntimeAssignmentTargetPattern = new Regex(
+            @"^\s*(?!(?:this|self|base)\b)[A-Za-z_@$][A-Za-z0-9_@$]*(?:\.[A-Za-z_@$][A-Za-z0-9_@$]*|\[[^\]]*\])+\s*$",
+            RegexOptions.CultureInvariant);
 
         /// <summary>
         /// Creates the collector.
@@ -1741,30 +1741,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Adds the segment being read to the list and starts a new one.
-        /// </summary>
-        /// <param name="segments">The segments read so far.</param>
-        /// <param name="current">The segment being read.</param>
-        private static void Flush(List<string> segments, StringBuilder current)
-        {
-            if (current.Length > 0)
-            {
-                segments.Add(current.ToString());
-                current.Clear();
-            }
-        }
-
-        /// <summary>
-        /// Tells whether a character can be part of a setting name: a letter, a digit or the punctuation a name may hold.
-        /// </summary>
-        /// <param name="value">The character to read.</param>
-        /// <returns>True when the character can be part of a name.</returns>
-        private static bool IsNameCharacter(char value)
-        {
-            return char.IsLetterOrDigit(value) || value == '_' || value == '.' || value == '$' || value == '@';
-        }
-
-        /// <summary>
         /// Tells whether a setting name carries a privacy toggle as a whole segment. A name that also carries an opt-out
         /// marker (<c>marketingOptOut</c>) is an opt-out flag: true turns the processing off, so it is not reported.
         /// </summary>
@@ -1804,6 +1780,30 @@ namespace AnointedAutomation.Compliance
             }
 
             return hasPrivacySegment && !hasOptOutMarker;
+        }
+
+        /// <summary>
+        /// Adds the segment being read to the list and starts a new one.
+        /// </summary>
+        /// <param name="segments">The segments read so far.</param>
+        /// <param name="current">The segment being read.</param>
+        private static void Flush(List<string> segments, StringBuilder current)
+        {
+            if (current.Length > 0)
+            {
+                segments.Add(current.ToString());
+                current.Clear();
+            }
+        }
+
+        /// <summary>
+        /// Tells whether a character can be part of a setting name: a letter, a digit or the punctuation a name may hold.
+        /// </summary>
+        /// <param name="value">The character to read.</param>
+        /// <returns>True when the character can be part of a name.</returns>
+        private static bool IsNameCharacter(char value)
+        {
+            return char.IsLetterOrDigit(value) || value == '_' || value == '.' || value == '$' || value == '@';
         }
 
         /// <summary>

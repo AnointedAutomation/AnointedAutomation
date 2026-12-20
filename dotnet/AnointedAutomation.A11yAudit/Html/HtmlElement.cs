@@ -14,11 +14,11 @@ namespace AnointedAutomation.A11yAudit.Html
     /// </summary>
     public sealed class HtmlElement
     {
-        private readonly List<HtmlElement> _children = new List<HtmlElement>();
         private readonly List<KeyValuePair<string, string>> _attributes = new List<KeyValuePair<string, string>>();
-        private readonly StringBuilder _ownText = new StringBuilder();
-        private readonly ReadOnlyCollection<HtmlElement> _childrenView;
         private readonly ReadOnlyCollection<KeyValuePair<string, string>> _attributesView;
+        private readonly List<HtmlElement> _children = new List<HtmlElement>();
+        private readonly ReadOnlyCollection<HtmlElement> _childrenView;
+        private readonly StringBuilder _ownText = new StringBuilder();
 
         /// <summary>Creates an element; only the parser calls this.</summary>
         /// <param name="tagName">The lower-case tag name.</param>

@@ -11,39 +11,6 @@ namespace AnointedAutomation.Compliance
     internal static class HipaaPracticeMarkers
     {
         /// <summary>
-        /// The fields that identify protected health information in a schema, a model or a log call.
-        /// </summary>
-        public static readonly string[] PhiFieldTokens =
-        {
-            "ssn", "socialsecuritynumber", "dateofbirth", "dob", "diagnosis", "medicalrecordnumber", "mrn",
-            "insuranceid", "prescription", "healthrecord"
-        };
-
-        /// <summary>
-        /// The markers that show a schema declares its PHI fields as sensitive and protects them.
-        /// </summary>
-        public static readonly string[] FieldProtectionTokens =
-        {
-            "protectedpersonaldata", "personaldata", "sensitive", "encrypt", "confidential", "mask", "redact",
-            "skip logging", "nolog"
-        };
-
-        /// <summary>
-        /// Matches a PHI field name as a word, so a comment or a method such as <c>MaskSsn</c> is not a declaration.
-        /// </summary>
-        public static readonly Regex PhiField = new Regex(
-            @"\b(?:ssn|socialsecuritynumber|dateofbirth|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// Matches a log, print or trace call that passes a PHI value, either as a structured-logging placeholder or as
-        /// a member of a record. A message that only says "patient" without a field value is not a leak.
-        /// </summary>
-        public static readonly Regex PhiValueInLog = new Regex(
-            @"\b(?:log|logger|console|trace|debug|print|audit)[\w.]*\s*\([^;\r\n]*(?:\{\s*(?:ssn|socialsecuritynumber|dateofbirth|dob|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b|\.\s*(?:ssn|socialsecuritynumber|dateofbirth|dob|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b)",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-        /// <summary>
         /// The markers that show the checkout authenticates a person or a service at all.
         /// </summary>
         public static readonly string[] AuthenticationTokens =
@@ -62,28 +29,29 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
+        /// The markers that show the checkout keeps data in a store whose integrity and access must be protected.
+        /// </summary>
+        public static readonly string[] DataStoreTokens =
+        {
+            "dbcontext", "mongoclient", "entityframework", "connectionstring", "dbconnection", "sequelize", "prisma",
+            "jdbc", "database"
+        };
+
+        /// <summary>
+        /// The markers that show a schema declares its PHI fields as sensitive and protects them.
+        /// </summary>
+        public static readonly string[] FieldProtectionTokens =
+        {
+            "protectedpersonaldata", "personaldata", "sensitive", "encrypt", "confidential", "mask", "redact",
+            "skip logging", "nolog"
+        };
+
+        /// <summary>
         /// The markers that show an individual identity, rather than a shared account.
         /// </summary>
         public static readonly string[] IdentityTokens =
         {
             "userid", "user id", "username", "useridentity", "claimsidentity", "claimstypes", "sub", "subject"
-        };
-
-        /// <summary>
-        /// Matches a connection string or configuration that authenticates as a shared or default account, so no
-        /// activity can be attributed to one person.
-        /// </summary>
-        public static readonly Regex SharedAccount = new Regex(
-            @"\b(?:user\s*id|uid|user)\s*=\s*(?:sa|root|admin|administrator)\b",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// The markers that show an idle timeout, a session lifetime or a token lifetime exists.
-        /// </summary>
-        public static readonly string[] SessionExpiryTokens =
-        {
-            "idletimeout", "idle timeout", "sessiontimeout", "session timeout", "expiretimespan", "slidingexpiration",
-            "maxage", "expiresin", "expiration", "token lifetime", "timeout"
         };
 
         /// <summary>
@@ -96,12 +64,19 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// The markers that show the checkout keeps data in a store whose integrity and access must be protected.
+        /// Matches a PHI field name as a word, so a comment or a method such as <c>MaskSsn</c> is not a declaration.
         /// </summary>
-        public static readonly string[] DataStoreTokens =
+        public static readonly Regex PhiField = new Regex(
+            @"\b(?:ssn|socialsecuritynumber|dateofbirth|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// The fields that identify protected health information in a schema, a model or a log call.
+        /// </summary>
+        public static readonly string[] PhiFieldTokens =
         {
-            "dbcontext", "mongoclient", "entityframework", "connectionstring", "dbconnection", "sequelize", "prisma",
-            "jdbc", "database"
+            "ssn", "socialsecuritynumber", "dateofbirth", "dob", "diagnosis", "medicalrecordnumber", "mrn",
+            "insuranceid", "prescription", "healthrecord"
         };
 
         /// <summary>
@@ -112,10 +87,11 @@ namespace AnointedAutomation.Compliance
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// Matches a query that reads every column of a PHI table, which is more than the minimum necessary.
+        /// Matches a log, print or trace call that passes a PHI value, either as a structured-logging placeholder or as
+        /// a member of a record. A message that only says "patient" without a field value is not a leak.
         /// </summary>
-        public static readonly Regex SelectAllFromPhi = new Regex(
-            @"\bselect\s+\*\s+from\s+[`""\w.]*(?:patient|medical|health|phi|clinical)",
+        public static readonly Regex PhiValueInLog = new Regex(
+            @"\b(?:log|logger|console|trace|debug|print|audit)[\w.]*\s*\([^;\r\n]*(?:\{\s*(?:ssn|socialsecuritynumber|dateofbirth|dob|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b|\.\s*(?:ssn|socialsecuritynumber|dateofbirth|dob|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>
@@ -123,6 +99,30 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         public static readonly Regex QueryFromPhi = new Regex(
             @"\bfrom\s+[`""\w.]*(?:patient|medical|health|phi|clinical)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Matches a query that reads every column of a PHI table, which is more than the minimum necessary.
+        /// </summary>
+        public static readonly Regex SelectAllFromPhi = new Regex(
+            @"\bselect\s+\*\s+from\s+[`""\w.]*(?:patient|medical|health|phi|clinical)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// The markers that show an idle timeout, a session lifetime or a token lifetime exists.
+        /// </summary>
+        public static readonly string[] SessionExpiryTokens =
+        {
+            "idletimeout", "idle timeout", "sessiontimeout", "session timeout", "expiretimespan", "slidingexpiration",
+            "maxage", "expiresin", "expiration", "token lifetime", "timeout"
+        };
+
+        /// <summary>
+        /// Matches a connection string or configuration that authenticates as a shared or default account, so no
+        /// activity can be attributed to one person.
+        /// </summary>
+        public static readonly Regex SharedAccount = new Regex(
+            @"\b(?:user\s*id|uid|user)\s*=\s*(?:sa|root|admin|administrator)\b",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>

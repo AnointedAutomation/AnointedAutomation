@@ -186,19 +186,26 @@ namespace AnointedAutomation.Compliance
     internal sealed class Soc2ExceptionLoggingCollector : Soc2Collector
     {
         /// <summary>
-        /// The maximum number of findings one control reports.
-        /// </summary>
-        private const int MaxFindings = 20;
-
-        /// <summary>
         /// The catch keyword.
         /// </summary>
         private const string CatchKeyword = "catch";
 
         /// <summary>
+        /// The maximum number of findings one control reports.
+        /// </summary>
+        private const int MaxFindings = 20;
+
+        /// <summary>
         /// The C# exception filter keyword that may follow a catch clause.
         /// </summary>
         private const string WhenKeyword = "when";
+
+        /// <summary>
+        /// Matches the start of a member access that is not <c>ToString()</c>: <c>.Message</c>, <c>?.StackTrace</c>.
+        /// </summary>
+        private static readonly Regex OtherMemberAccessPattern = new Regex(
+            @"^\s*\??\.(?!\s*ToString\s*\(\s*\))",
+            RegexOptions.CultureInvariant);
 
         /// <summary>
         /// The exception types that report shutdown cancellation, the one case that is expected to be quiet: a service
@@ -215,13 +222,6 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex TypedCatchClausePattern = new Regex(
             @"^\s*(?:[A-Za-z_][\w.]*(?:<[^<>]*>)?(?:\s+[A-Za-z_]\w*)?|[A-Za-z_]\w*\s*:\s*[A-Za-z_][\w.]*\??)\s*$",
-            RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// Matches the start of a member access that is not <c>ToString()</c>: <c>.Message</c>, <c>?.StackTrace</c>.
-        /// </summary>
-        private static readonly Regex OtherMemberAccessPattern = new Regex(
-            @"^\s*\??\.(?!\s*ToString\s*\(\s*\))",
             RegexOptions.CultureInvariant);
 
         /// <summary>
@@ -344,6 +344,61 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Reads the name a catch clause gives the caught exception: <c>ex</c> in <c>(Exception ex)</c>, <c>e</c> in
+        /// <c>(e: Exception)</c> and <c>err</c> in <c>.catch(err =&gt; ...)</c>. A clause that names only a type has no name,
+        /// because nothing holds the exception to pass on.
+        /// </summary>
+        /// <param name="clause">The catch clause without its parentheses, or null.</param>
+        /// <returns>The variable name, or null when the clause declares none.</returns>
+        internal static string? CaughtVariable(string? clause)
+        {
+            if (clause == null)
+            {
+                return null;
+            }
+
+            string declared = clause;
+            int arrow = declared.IndexOf("=>", StringComparison.Ordinal);
+            if (arrow >= 0)
+            {
+                declared = declared.Substring(0, arrow);
+            }
+
+            declared = declared.Trim();
+            if (declared.StartsWith("(", StringComparison.Ordinal))
+            {
+                int close = MatchingClose(declared, 0, '(', ')');
+                declared = close > 0 ? declared.Substring(1, close - 1) : declared.Substring(1);
+            }
+
+            int colon = declared.IndexOf(':', StringComparison.Ordinal);
+            if (colon >= 0)
+            {
+                declared = declared.Substring(0, colon);
+            }
+
+            string[] parts = declared.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0)
+            {
+                return null;
+            }
+
+            string name = parts[parts.Length - 1].TrimEnd('?');
+            if (name.Length == 0 || !char.IsLetter(name[0]))
+            {
+                return null;
+            }
+
+            // A clause that names only a type, as catch (Exception) does, holds no variable to pass on.
+            if (parts.Length == 1 && !char.IsLower(name[0]))
+            {
+                return null;
+            }
+
+            return name;
+        }
+
+        /// <summary>
         /// Reads the body of the catch block whose keyword ends at a position: the text between the block braces, or the
         /// handler of a promise style <c>.catch(handler)</c>. The catch clause itself (the caught type and variable name)
         /// is never part of the body, so a name such as <c>error</c> cannot pass as logging.
@@ -452,61 +507,6 @@ namespace AnointedAutomation.Compliance
             }
 
             return indent + index;
-        }
-
-        /// <summary>
-        /// Reads the name a catch clause gives the caught exception: <c>ex</c> in <c>(Exception ex)</c>, <c>e</c> in
-        /// <c>(e: Exception)</c> and <c>err</c> in <c>.catch(err =&gt; ...)</c>. A clause that names only a type has no name,
-        /// because nothing holds the exception to pass on.
-        /// </summary>
-        /// <param name="clause">The catch clause without its parentheses, or null.</param>
-        /// <returns>The variable name, or null when the clause declares none.</returns>
-        internal static string? CaughtVariable(string? clause)
-        {
-            if (clause == null)
-            {
-                return null;
-            }
-
-            string declared = clause;
-            int arrow = declared.IndexOf("=>", StringComparison.Ordinal);
-            if (arrow >= 0)
-            {
-                declared = declared.Substring(0, arrow);
-            }
-
-            declared = declared.Trim();
-            if (declared.StartsWith("(", StringComparison.Ordinal))
-            {
-                int close = MatchingClose(declared, 0, '(', ')');
-                declared = close > 0 ? declared.Substring(1, close - 1) : declared.Substring(1);
-            }
-
-            int colon = declared.IndexOf(':', StringComparison.Ordinal);
-            if (colon >= 0)
-            {
-                declared = declared.Substring(0, colon);
-            }
-
-            string[] parts = declared.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0)
-            {
-                return null;
-            }
-
-            string name = parts[parts.Length - 1].TrimEnd('?');
-            if (name.Length == 0 || !char.IsLetter(name[0]))
-            {
-                return null;
-            }
-
-            // A clause that names only a type, as catch (Exception) does, holds no variable to pass on.
-            if (parts.Length == 1 && !char.IsLower(name[0]))
-            {
-                return null;
-            }
-
-            return name;
         }
 
         /// <summary>
@@ -774,14 +774,14 @@ namespace AnointedAutomation.Compliance
     internal sealed class Soc2ContinuousIntegrationCollector : Soc2Collector
     {
         /// <summary>
-        /// The markers that show changes trigger the pipeline.
-        /// </summary>
-        private static readonly string[] TriggerTokens = { "pull_request", "merge_request", "on: push", "push:" };
-
-        /// <summary>
         /// The markers that show the pipeline tests or builds the change.
         /// </summary>
         private static readonly string[] JobTokens = { "test", "build", "dotnet", "npm", "pytest", "mvn", "gradle" };
+
+        /// <summary>
+        /// The markers that show changes trigger the pipeline.
+        /// </summary>
+        private static readonly string[] TriggerTokens = { "pull_request", "merge_request", "on: push", "push:" };
 
         /// <summary>
         /// Creates the collector.

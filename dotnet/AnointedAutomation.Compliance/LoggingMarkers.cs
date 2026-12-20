@@ -16,28 +16,36 @@ namespace AnointedAutomation.Compliance
     internal sealed class LoggingMarkerSet
     {
         /// <summary>
-        /// The version of the marker data.
-        /// </summary>
-        [JsonPropertyName("version")]
-        public int Version { get; set; }
-
-        /// <summary>
         /// What the markers are for, written for a person reading the data file.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         [JsonPropertyName("description")]
         public string Description { get; set; } = string.Empty;
 
         /// <summary>
+        /// The methods that write a log line.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [Newtonsoft.Json.JsonProperty(Order = 3)]
+        [JsonPropertyName("log-methods")]
+        public List<string> LogMethods { get; set; } = new List<string>();
+
+        /// <summary>
         /// The qualifiers a log call goes through, including the logging-library and abstraction names.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
         [JsonPropertyName("log-prefixes")]
         public List<string> LogPrefixes { get; set; } = new List<string>();
 
         /// <summary>
-        /// The methods that write a log line.
+        /// The version of the marker data.
         /// </summary>
-        [JsonPropertyName("log-methods")]
-        public List<string> LogMethods { get; set; } = new List<string>();
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
+        [JsonPropertyName("version")]
+        public int Version { get; set; }
     }
 
     /// <summary>
@@ -53,20 +61,14 @@ namespace AnointedAutomation.Compliance
         private const string ResourceSuffix = "logging-markers.json";
 
         /// <summary>
-        /// The marker data, read once on first use.
-        /// </summary>
-        private static readonly Lazy<LoggingMarkerSet> LoadedMarkers = new Lazy<LoggingMarkerSet>(Load);
-
-        /// <summary>
         /// The log call matcher, built once on first use.
         /// </summary>
         private static readonly Lazy<Regex> LoadedLogCallPattern = new Lazy<Regex>(BuildLogCallPattern);
 
         /// <summary>
-        /// Matches a log call such as <c>logger.LogError(</c> or <c>console.error(</c>, built from the marker data. Every
-        /// auditor that asks "does this code write a log line" uses this one matcher.
+        /// The marker data, read once on first use.
         /// </summary>
-        public static Regex LogCallPattern => LoadedLogCallPattern.Value;
+        private static readonly Lazy<LoggingMarkerSet> LoadedMarkers = new Lazy<LoggingMarkerSet>(Load);
 
         /// <summary>
         /// Matches a call to a project log helper, whose name starts with or carries <c>Log</c> as a word segment:
@@ -84,9 +86,15 @@ namespace AnointedAutomation.Compliance
             RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// The qualifiers a log call goes through.
+        /// What the marker data says it is for.
         /// </summary>
-        public static IReadOnlyList<string> LogPrefixes => LoadedMarkers.Value.LogPrefixes;
+        public static string Description => LoadedMarkers.Value.Description;
+
+        /// <summary>
+        /// Matches a log call such as <c>logger.LogError(</c> or <c>console.error(</c>, built from the marker data. Every
+        /// auditor that asks "does this code write a log line" uses this one matcher.
+        /// </summary>
+        public static Regex LogCallPattern => LoadedLogCallPattern.Value;
 
         /// <summary>
         /// The methods that write a log line.
@@ -94,49 +102,9 @@ namespace AnointedAutomation.Compliance
         public static IReadOnlyList<string> LogMethods => LoadedMarkers.Value.LogMethods;
 
         /// <summary>
-        /// What the marker data says it is for.
+        /// The qualifiers a log call goes through.
         /// </summary>
-        public static string Description => LoadedMarkers.Value.Description;
-
-        /// <summary>
-        /// Reads the embedded marker data.
-        /// </summary>
-        /// <returns>The markers.</returns>
-        /// <exception cref="InvalidOperationException">The embedded data is missing, unreadable or empty.</exception>
-        private static LoggingMarkerSet Load()
-        {
-            Assembly assembly = typeof(LoggingMarkers).Assembly;
-            string? resourceName = null;
-            foreach (string candidate in assembly.GetManifestResourceNames())
-            {
-                if (candidate.EndsWith(ResourceSuffix, StringComparison.Ordinal))
-                {
-                    resourceName = candidate;
-                    break;
-                }
-            }
-
-            if (resourceName == null)
-            {
-                throw new InvalidOperationException(
-                    "The embedded logging marker data '" + ResourceSuffix + "' is missing from " + assembly.GetName().Name + ".");
-            }
-
-            using Stream? stream = assembly.GetManifestResourceStream(resourceName);
-            if (stream == null)
-            {
-                throw new InvalidOperationException("The embedded logging marker data '" + resourceName + "' could not be opened.");
-            }
-
-            using StreamReader reader = new StreamReader(stream);
-            LoggingMarkerSet? markers = JsonSerializer.Deserialize<LoggingMarkerSet>(reader.ReadToEnd());
-            if (markers == null)
-            {
-                throw new InvalidOperationException("The embedded logging marker data '" + resourceName + "' holds no markers.");
-            }
-
-            return markers;
-        }
+        public static IReadOnlyList<string> LogPrefixes => LoadedMarkers.Value.LogPrefixes;
 
         /// <summary>
         /// Tells whether the name that a line calls is a log call, so a name that only starts with a log word, such as
@@ -232,6 +200,46 @@ namespace AnointedAutomation.Compliance
             }
 
             return escaped;
+        }
+
+        /// <summary>
+        /// Reads the embedded marker data.
+        /// </summary>
+        /// <returns>The markers.</returns>
+        /// <exception cref="InvalidOperationException">The embedded data is missing, unreadable or empty.</exception>
+        private static LoggingMarkerSet Load()
+        {
+            Assembly assembly = typeof(LoggingMarkers).Assembly;
+            string? resourceName = null;
+            foreach (string candidate in assembly.GetManifestResourceNames())
+            {
+                if (candidate.EndsWith(ResourceSuffix, StringComparison.Ordinal))
+                {
+                    resourceName = candidate;
+                    break;
+                }
+            }
+
+            if (resourceName == null)
+            {
+                throw new InvalidOperationException(
+                    "The embedded logging marker data '" + ResourceSuffix + "' is missing from " + assembly.GetName().Name + ".");
+            }
+
+            using Stream? stream = assembly.GetManifestResourceStream(resourceName);
+            if (stream == null)
+            {
+                throw new InvalidOperationException("The embedded logging marker data '" + resourceName + "' could not be opened.");
+            }
+
+            using StreamReader reader = new StreamReader(stream);
+            LoggingMarkerSet? markers = JsonSerializer.Deserialize<LoggingMarkerSet>(reader.ReadToEnd());
+            if (markers == null)
+            {
+                throw new InvalidOperationException("The embedded logging marker data '" + resourceName + "' holds no markers.");
+            }
+
+            return markers;
         }
     }
 }

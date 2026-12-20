@@ -887,11 +887,14 @@ namespace AnointedAutomation.Deliverability.Dmarc
         /// <summary>One <c>tag=value</c> pair of a record.</summary>
         private sealed class DmarcTag
         {
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string Name { get; set; } = string.Empty;
 
-            public string Value { get; set; } = string.Empty;
-
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
             public string Raw { get; set; } = string.Empty;
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+            public string Value { get; set; } = string.Empty;
         }
     }
 }

@@ -536,21 +536,21 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// The markers that prove TLS is enforced or used.
-        /// </summary>
-        private static readonly string[] TlsTokens =
-        {
-            "https://", "useredirection", "usehttpsredirection", "requirehttps", "sslmode", "ssl=true", "tls",
-            "certificate", "httpsredirection", "hsts"
-        };
-
-        /// <summary>
         /// The markers that show the checkout makes network calls.
         /// </summary>
         private static readonly string[] NetworkTokens =
         {
             "httpclient", "fetch(", "axios", "requests.", "webclient", "urllib", "grpc", "okhttp", "resttemplate",
             "socket", "http://", "https://"
+        };
+
+        /// <summary>
+        /// The markers that prove TLS is enforced or used.
+        /// </summary>
+        private static readonly string[] TlsTokens =
+        {
+            "https://", "useredirection", "usehttpsredirection", "requirehttps", "sslmode", "ssl=true", "tls",
+            "certificate", "httpsredirection", "hsts"
         };
 
         /// <summary>
@@ -655,16 +655,6 @@ namespace AnointedAutomation.Compliance
     internal sealed class SharedAccessControlCollector : SharedCollector
     {
         /// <summary>
-        /// The markers that show an endpoint or route exists.
-        /// </summary>
-        private static readonly string[] EndpointTokens =
-        {
-            "[HttpGet", "[HttpPost", "[HttpPut", "[HttpDelete", "MapGet(", "MapPost(", "MapPut(", "MapDelete(",
-            "app.get(", "app.post(", "router.get(", "router.post(", "@app.route", "@get(", "@post(", "@requestmapping",
-            "httpTrigger", "[route(", "httplistener"
-        };
-
-        /// <summary>
         /// The markers that show an authentication or authorization control exists.
         /// </summary>
         private static readonly string[] AuthTokens =
@@ -672,6 +662,16 @@ namespace AnointedAutomation.Compliance
             "[authorize", "addauthentication", "addauthorization", "requireauthenticateduser", "useauthentication",
             "useauthorization", "authenticationmiddleware", "jwt", "oauth", "openidconnect", "passport", "@login_required",
             "isauthenticated", "verifytoken", "requirerole", "requirepermission", "authguard", "authorizationheader"
+        };
+
+        /// <summary>
+        /// The markers that show an endpoint or route exists.
+        /// </summary>
+        private static readonly string[] EndpointTokens =
+        {
+            "[HttpGet", "[HttpPost", "[HttpPut", "[HttpDelete", "MapGet(", "MapPost(", "MapPut(", "MapDelete(",
+            "app.get(", "app.post(", "router.get(", "router.post(", "@app.route", "@get(", "@post(", "@requestmapping",
+            "httpTrigger", "[route(", "httplistener"
         };
 
         /// <summary>
@@ -972,6 +972,11 @@ namespace AnointedAutomation.Compliance
         private const int MaxFindings = 25;
 
         /// <summary>
+        /// Matches an Include attribute in a package file.
+        /// </summary>
+        private static readonly Regex IncludeAttribute = new Regex(@"Include=""(?<value>[^""]+)""", RegexOptions.CultureInvariant);
+
+        /// <summary>
         /// Matches a package.json dependency entry.
         /// </summary>
         private static readonly Regex JsonDependency = new Regex(
@@ -979,9 +984,13 @@ namespace AnointedAutomation.Compliance
             RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// Matches an Include attribute in a package file.
+        /// The markers that show a dependency scanner is configured.
         /// </summary>
-        private static readonly Regex IncludeAttribute = new Regex(@"Include=""(?<value>[^""]+)""", RegexOptions.CultureInvariant);
+        private static readonly string[] ScannerTokens =
+        {
+            "npm audit", "dotnet list package --vulnerable", "osv-scanner", "trivy", "snyk", "safety", "pip-audit",
+            "composer audit", "bundle audit", "govulncheck", "dependabot", "renovate", "cargo audit", "nuget audit"
+        };
 
         /// <summary>
         /// Matches a Version attribute in a package file.
@@ -992,15 +1001,6 @@ namespace AnointedAutomation.Compliance
         /// Matches the first numeric version in a range expression.
         /// </summary>
         private static readonly Regex VersionNumber = new Regex(@"(?<value>\d+(\.\d+){0,3})", RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// The markers that show a dependency scanner is configured.
-        /// </summary>
-        private static readonly string[] ScannerTokens =
-        {
-            "npm audit", "dotnet list package --vulnerable", "osv-scanner", "trivy", "snyk", "safety", "pip-audit",
-            "composer audit", "bundle audit", "govulncheck", "dependabot", "renovate", "cargo audit", "nuget audit"
-        };
 
         /// <summary>
         /// Creates the collector.

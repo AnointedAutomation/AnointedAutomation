@@ -33,19 +33,24 @@ namespace AnointedAutomation.Search.Query
             Offset = offset;
         }
 
-        /// <summary>The maximum number of hits to return.</summary>
-        public int Limit { get; }
-
-        /// <summary>The number of leading hits to skip.</summary>
-        public int Offset { get; }
-
         /// <summary>The clauses of the boolean query (Lucene BooleanClause list).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public List<QueryClause> Clauses { get; } = new List<QueryClause>();
 
         /// <summary>Fast field filters (all must pass; Lucene FILTER clauses).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public List<FastFieldFilter> Filters { get; } = new List<FastFieldFilter>();
 
+        /// <summary>The maximum number of hits to return.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public int Limit { get; }
+
+        /// <summary>The number of leading hits to skip.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public int Offset { get; }
+
         /// <summary>When non empty, results order by these fields, then score, instead of score (Lucene Sort).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public List<SortField> Sort { get; } = new List<SortField>();
     }
 }

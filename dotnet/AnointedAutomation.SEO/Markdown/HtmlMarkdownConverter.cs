@@ -223,11 +223,11 @@ namespace AnointedAutomation.SEO.Markdown
 
         private sealed class Renderer
         {
-            private readonly StringBuilder _out = new StringBuilder();
             private readonly StringBuilder _cell = new StringBuilder();
             private readonly List<string> _cells = new List<string>();
-            private readonly List<ListState> _lists = new List<ListState>();
             private readonly List<string> _links = new List<string>();
+            private readonly List<ListState> _lists = new List<ListState>();
+            private readonly StringBuilder _out = new StringBuilder();
             private bool _inCell;
             private bool _inPre;
             private int _tableRows;

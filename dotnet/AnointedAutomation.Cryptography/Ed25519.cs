@@ -12,10 +12,7 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     public static unsafe class Ed25519
     {
-        /// <summary>
-        /// The length, in bytes, of the seed that forms a private key.
-        /// </summary>
-        public const int SeedLength = 32;
+        private const int HashLength = 64;
 
         /// <summary>
         /// The length, in bytes, of a public key.
@@ -23,11 +20,14 @@ namespace AnointedAutomation.Cryptography
         public const int PublicKeyLength = 32;
 
         /// <summary>
+        /// The length, in bytes, of the seed that forms a private key.
+        /// </summary>
+        public const int SeedLength = 32;
+
+        /// <summary>
         /// The length, in bytes, of a signature.
         /// </summary>
         public const int SignatureLength = 64;
-
-        private const int HashLength = 64;
 
         /// <summary>
         /// Derives the public key of a seed.

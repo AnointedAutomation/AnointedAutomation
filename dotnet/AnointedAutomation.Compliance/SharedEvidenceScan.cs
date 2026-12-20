@@ -13,15 +13,10 @@ namespace AnointedAutomation.Compliance
     internal sealed class SharedEvidenceScan
     {
         /// <summary>
-        /// The extensions read from the checkout.
+        /// The suffix a sample C# source file carries in this repository, so a fixture never sits in a checkout as a
+        /// real <c>.cs</c> file that the library logging guard would read.
         /// </summary>
-        private static readonly string[] ScannedExtensions =
-        {
-            ".cs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".java", ".kt", ".kts", ".go", ".rb", ".php",
-            ".swift", ".m", ".rs", ".scala", ".vue", ".svelte", ".sql", ".yaml", ".yml", ".json", ".toml", ".xml", ".md",
-            ".txt", ".properties", ".config", ".gradle", ".html", ".cshtml", ".env", ".sh", ".ps1", ".bat", ".csproj",
-            ".props", ".targets", ".lock", ".mod", ".sum", ".plist", ".gradle.kts"
-        };
+        private const string CsTextSuffix = ".cs.txt";
 
         /// <summary>
         /// The extensions counted as source code, so a document is never mistaken for an implementation.
@@ -42,10 +37,15 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// The suffix a sample C# source file carries in this repository, so a fixture never sits in a checkout as a
-        /// real <c>.cs</c> file that the library logging guard would read.
+        /// The extensions read from the checkout.
         /// </summary>
-        private const string CsTextSuffix = ".cs.txt";
+        private static readonly string[] ScannedExtensions =
+        {
+            ".cs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".java", ".kt", ".kts", ".go", ".rb", ".php",
+            ".swift", ".m", ".rs", ".scala", ".vue", ".svelte", ".sql", ".yaml", ".yml", ".json", ".toml", ".xml", ".md",
+            ".txt", ".properties", ".config", ".gradle", ".html", ".cshtml", ".env", ".sh", ".ps1", ".bat", ".csproj",
+            ".props", ".targets", ".lock", ".mod", ".sum", ".plist", ".gradle.kts"
+        };
 
         /// <summary>
         /// Creates a scan.

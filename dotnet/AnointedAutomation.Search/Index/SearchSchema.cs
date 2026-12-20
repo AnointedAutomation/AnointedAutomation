@@ -48,8 +48,8 @@ namespace AnointedAutomation.Search.Index
     /// <summary>A fast field: one value per document read by filters and sorts.</summary>
     public sealed class FastFieldDefinition<TDocument>
     {
-        private readonly Func<TDocument, long?>? _integer;
         private readonly Func<TDocument, decimal?>? _decimal;
+        private readonly Func<TDocument, long?>? _integer;
         private readonly Func<TDocument, IEnumerable<string?>?>? _keywords;
 
         internal FastFieldDefinition(string name, FastFieldKind kind, Func<TDocument, long?>? integer, Func<TDocument, decimal?>? decimalValue, Func<TDocument, IEnumerable<string?>?>? keywords)
@@ -87,9 +87,9 @@ namespace AnointedAutomation.Search.Index
         /// <summary>Gap between the values of a multi valued text field, so a phrase never spans two values (Lucene positionIncrementGap).</summary>
         public const int MultiValuePositionGap = 100;
 
-        private readonly List<TextFieldDefinition<TDocument>> _text = new List<TextFieldDefinition<TDocument>>();
         private readonly List<FastFieldDefinition<TDocument>> _fast = new List<FastFieldDefinition<TDocument>>();
         private readonly HashSet<string> _names = new HashSet<string>(StringComparer.Ordinal);
+        private readonly List<TextFieldDefinition<TDocument>> _text = new List<TextFieldDefinition<TDocument>>();
 
         /// <param name="analyzer">Analyzer for indexed text and query text (stemming, if any, is a filter in it).</param>
         public SearchSchema(TextAnalyzer analyzer)

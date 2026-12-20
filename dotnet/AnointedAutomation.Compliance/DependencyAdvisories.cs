@@ -14,32 +14,42 @@ namespace AnointedAutomation.Compliance
     internal sealed class DependencyAdvisory
     {
         /// <summary>
+        /// The first fixed version: every version below it is affected.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
+        [JsonPropertyName("below")]
+        public string Below { get; set; } = string.Empty;
+
+        /// <summary>
         /// The advisory id, for example a CVE number.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
         [JsonPropertyName("id")]
         public string Id { get; set; } = string.Empty;
 
         /// <summary>
         /// The package the advisory applies to.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         [JsonPropertyName("package")]
         public string Package { get; set; } = string.Empty;
 
         /// <summary>
-        /// The first fixed version: every version below it is affected.
-        /// </summary>
-        [JsonPropertyName("below")]
-        public string Below { get; set; } = string.Empty;
-
-        /// <summary>
         /// How serious an affected dependency is.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [Newtonsoft.Json.JsonProperty(Order = 3)]
         [JsonPropertyName("severity")]
         public string Severity { get; set; } = string.Empty;
 
         /// <summary>
         /// What the advisory is, in one sentence.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [Newtonsoft.Json.JsonProperty(Order = 4)]
         [JsonPropertyName("summary")]
         public string Summary { get; set; } = string.Empty;
     }
@@ -50,22 +60,28 @@ namespace AnointedAutomation.Compliance
     internal sealed class DependencyAdvisorySet
     {
         /// <summary>
-        /// The version of the advisory data.
+        /// The advisory ranges.
         /// </summary>
-        [JsonPropertyName("version")]
-        public int Version { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
+        [JsonPropertyName("advisories")]
+        public List<DependencyAdvisory> Advisories { get; set; } = new List<DependencyAdvisory>();
 
         /// <summary>
         /// What the data is for, written for a person reading the file.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         [JsonPropertyName("description")]
         public string Description { get; set; } = string.Empty;
 
         /// <summary>
-        /// The advisory ranges.
+        /// The version of the advisory data.
         /// </summary>
-        [JsonPropertyName("advisories")]
-        public List<DependencyAdvisory> Advisories { get; set; } = new List<DependencyAdvisory>();
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
+        [JsonPropertyName("version")]
+        public int Version { get; set; }
     }
 
     /// <summary>

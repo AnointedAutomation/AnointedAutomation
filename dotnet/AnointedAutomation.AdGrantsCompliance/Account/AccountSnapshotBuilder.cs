@@ -14,23 +14,26 @@ namespace AnointedAutomation.AdGrantsCompliance
     /// </summary>
     public sealed class AccountSnapshotBuilder
     {
-        private const string CampaignsExport = "campaigns";
+        private const string AdGroupIdColumn = "Ad group ID";
         private const string AdGroupsExport = "ad-groups";
+        private const string CampaignIdColumn = "Campaign ID";
+        private const string CampaignNameColumn = "Campaign";
+        private const string CampaignsExport = "campaigns";
         private const string KeywordsExport = "keywords";
         private const string LocationsExport = "locations";
         private const string PerformanceExport = "performance";
         private const string SitelinksExport = "sitelinks";
-        private const string CampaignIdColumn = "Campaign ID";
-        private const string CampaignNameColumn = "Campaign";
-        private const string AdGroupIdColumn = "Ad group ID";
 
-        private readonly List<CampaignDraft> _campaigns = new List<CampaignDraft>();
-        private readonly Dictionary<string, CampaignDraft> _campaignsById = new Dictionary<string, CampaignDraft>(StringComparer.Ordinal);
         private readonly Dictionary<string, AdGroupDraft> _adGroupsById = new Dictionary<string, AdGroupDraft>(StringComparer.Ordinal);
         private readonly HashSet<string> _adIds = new HashSet<string>(StringComparer.Ordinal);
-        private readonly List<MonthlyPerformance> _months = new List<MonthlyPerformance>();
+        private readonly List<CampaignDraft> _campaigns = new List<CampaignDraft>();
+        private readonly Dictionary<string, CampaignDraft> _campaignsById = new Dictionary<string, CampaignDraft>(StringComparer.Ordinal);
         private readonly HashSet<DateOnly> _monthKeys = new HashSet<DateOnly>();
+        private readonly List<MonthlyPerformance> _months = new List<MonthlyPerformance>();
         private readonly List<SitelinkAsset> _sitelinks = new List<SitelinkAsset>();
+
+        /// <summary>The conversion tracking setup read from the performance export, or null before it is read.</summary>
+        public ConversionTracking? Conversion { get; private set; }
 
         /// <summary>Reads the ad group export.</summary>
         /// <param name="csv">Columns <c>Campaign ID</c>, <c>Ad group ID</c> and <c>Ad group</c>. Not null.</param>
@@ -274,9 +277,6 @@ namespace AnointedAutomation.AdGrantsCompliance
 
             return this;
         }
-
-        /// <summary>The conversion tracking setup read from the performance export, or null before it is read.</summary>
-        public ConversionTracking? Conversion { get; private set; }
 
         /// <summary>Builds the snapshot.</summary>
         /// <returns>The snapshot, with the months oldest first.</returns>
@@ -633,27 +633,6 @@ namespace AnointedAutomation.AdGrantsCompliance
             return value;
         }
 
-        private sealed class CampaignDraft
-        {
-            internal CampaignDraft(string id, string name)
-            {
-                this.Id = id;
-                this.Name = name;
-            }
-
-            internal string Id { get; }
-
-            internal string Name { get; }
-
-            internal bool HasSetting { get; set; }
-
-            internal GeoSetting Setting { get; set; }
-
-            internal List<GeoTarget> GeoTargets { get; } = new List<GeoTarget>();
-
-            internal List<AdGroupDraft> AdGroups { get; } = new List<AdGroupDraft>();
-        }
-
         private sealed class AdGroupDraft
         {
             internal AdGroupDraft(string id, string name, CampaignDraft campaign)
@@ -672,6 +651,27 @@ namespace AnointedAutomation.AdGrantsCompliance
             internal List<KeywordData> Keywords { get; } = new List<KeywordData>();
 
             internal string Name { get; }
+        }
+
+        private sealed class CampaignDraft
+        {
+            internal CampaignDraft(string id, string name)
+            {
+                this.Id = id;
+                this.Name = name;
+            }
+
+            internal List<AdGroupDraft> AdGroups { get; } = new List<AdGroupDraft>();
+
+            internal List<GeoTarget> GeoTargets { get; } = new List<GeoTarget>();
+
+            internal bool HasSetting { get; set; }
+
+            internal string Id { get; }
+
+            internal string Name { get; }
+
+            internal GeoSetting Setting { get; set; }
         }
     }
 }

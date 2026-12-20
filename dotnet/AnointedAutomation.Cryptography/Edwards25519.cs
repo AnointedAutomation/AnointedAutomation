@@ -22,23 +22,7 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     internal static unsafe class Edwards25519
     {
-        private static readonly byte[] DEncoding =
-        {
-            0xa3, 0x78, 0x59, 0x13, 0xca, 0x4d, 0xeb, 0x75, 0xab, 0xd8, 0x41, 0x41, 0x4d, 0x0a, 0x70, 0x00,
-            0x98, 0xe8, 0x79, 0x77, 0x79, 0x40, 0xc7, 0x8c, 0x73, 0xfe, 0x6f, 0x2b, 0xee, 0x6c, 0x03, 0x52,
-        };
-
-        private static readonly byte[] D2Encoding =
-        {
-            0x59, 0xf1, 0xb2, 0x26, 0x94, 0x9b, 0xd6, 0xeb, 0x56, 0xb1, 0x83, 0x82, 0x9a, 0x14, 0xe0, 0x00,
-            0x30, 0xd1, 0xf3, 0xee, 0xf2, 0x80, 0x8e, 0x19, 0xe7, 0xfc, 0xdf, 0x56, 0xdc, 0xd9, 0x06, 0x24,
-        };
-
-        private static readonly byte[] SqrtMinusOneEncoding =
-        {
-            0xb0, 0xa0, 0x0e, 0x4a, 0x27, 0x1b, 0xee, 0xc4, 0x78, 0xe4, 0x2f, 0xad, 0x06, 0x18, 0x43, 0x2f,
-            0xa7, 0xd7, 0xfb, 0x3d, 0x99, 0x00, 0x4d, 0x2b, 0x0b, 0xdf, 0xc1, 0x4f, 0x80, 0x24, 0x83, 0x2b,
-        };
+        private static readonly EdwardsPoint BasePoint;
 
         private static readonly byte[] BasePointEncoding =
         {
@@ -47,10 +31,26 @@ namespace AnointedAutomation.Cryptography
         };
 
         private static readonly FieldElement D;
+
         private static readonly FieldElement D2;
-        private static readonly FieldElement SqrtMinusOne;
-        private static readonly EdwardsPoint BasePoint;
+
+        private static readonly byte[] D2Encoding =
+        {
+            0x59, 0xf1, 0xb2, 0x26, 0x94, 0x9b, 0xd6, 0xeb, 0x56, 0xb1, 0x83, 0x82, 0x9a, 0x14, 0xe0, 0x00,
+            0x30, 0xd1, 0xf3, 0xee, 0xf2, 0x80, 0x8e, 0x19, 0xe7, 0xfc, 0xdf, 0x56, 0xdc, 0xd9, 0x06, 0x24,
+        };
+        private static readonly byte[] DEncoding =
+        {
+            0xa3, 0x78, 0x59, 0x13, 0xca, 0x4d, 0xeb, 0x75, 0xab, 0xd8, 0x41, 0x41, 0x4d, 0x0a, 0x70, 0x00,
+            0x98, 0xe8, 0x79, 0x77, 0x79, 0x40, 0xc7, 0x8c, 0x73, 0xfe, 0x6f, 0x2b, 0xee, 0x6c, 0x03, 0x52,
+        };
         private static readonly EdwardsPoint IdentityPoint;
+        private static readonly FieldElement SqrtMinusOne;
+        private static readonly byte[] SqrtMinusOneEncoding =
+        {
+            0xb0, 0xa0, 0x0e, 0x4a, 0x27, 0x1b, 0xee, 0xc4, 0x78, 0xe4, 0x2f, 0xad, 0x06, 0x18, 0x43, 0x2f,
+            0xa7, 0xd7, 0xfb, 0x3d, 0x99, 0x00, 0x4d, 0x2b, 0x0b, 0xdf, 0xc1, 0x4f, 0x80, 0x24, 0x83, 0x2b,
+        };
 
         static Edwards25519()
         {
@@ -132,31 +132,44 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Selects one of two points without branching.
+        /// Encodes a point as 32 bytes: the y coordinate in little-endian order with the least significant bit of x in
+        /// the top bit.
         /// </summary>
-        /// <param name="r">The selected point.</param>
-        /// <param name="first">The point chosen by a one bit.</param>
-        /// <param name="second">The point chosen by a zero bit.</param>
-        /// <param name="chooseFirst">One or zero.</param>
-        [SecretDependent]
-        internal static void Select(out EdwardsPoint r, in EdwardsPoint first, in EdwardsPoint second, ulong chooseFirst)
+        /// <param name="p">The point to encode.</param>
+        /// <param name="encoded">The destination, 32 bytes long.</param>
+        internal static void Encode(in EdwardsPoint p, Span<byte> encoded)
         {
-            r = default;
-            Field25519.Select(out r.X, first.X, second.X, chooseFirst);
-            Field25519.Select(out r.Y, first.Y, second.Y, chooseFirst);
-            Field25519.Select(out r.Z, first.Z, second.Z, chooseFirst);
-            Field25519.Select(out r.T, first.T, second.T, chooseFirst);
+            Field25519.Invert(out FieldElement zInverse, p.Z);
+            Field25519.Mul(out FieldElement x, p.X, zInverse);
+            Field25519.Mul(out FieldElement y, p.Y, zInverse);
+            Field25519.ToBytes(in y, encoded);
+            Span<byte> xBytes = stackalloc byte[Field25519.Length];
+            Field25519.ToBytes(in x, xBytes);
+            encoded[31] = (byte)(encoded[31] | ((xBytes[0] & 1) << 7));
         }
 
         /// <summary>
-        /// Multiplies the base point by a scalar with a fixed 255 step double-and-add loop.
+        /// Tells whether a point is the neutral element (0 : 1 : 1 : 0).
         /// </summary>
-        /// <param name="scalar">The 32 byte little-endian scalar.</param>
-        /// <param name="r">The resulting point.</param>
-        [SecretDependent]
-        internal static void MultiplyBase(ReadOnlySpan<byte> scalar, out EdwardsPoint r)
+        /// <param name="p">The point to test.</param>
+        /// <returns>True when the point is the identity.</returns>
+        internal static bool IsIdentity(in EdwardsPoint p)
         {
-            Multiply(scalar, BasePoint, out r);
+            Field25519.Zero(out FieldElement zero);
+            return Field25519.Equal(in p.X, in zero) && Field25519.Equal(in p.Y, in p.Z);
+        }
+
+        /// <summary>
+        /// Tells whether a point has small order, meaning multiplying it by eight gives the identity.
+        /// </summary>
+        /// <param name="p">The point to test.</param>
+        /// <returns>True when the point is in the small order subgroup.</returns>
+        internal static bool IsSmallOrder(in EdwardsPoint p)
+        {
+            Double(out EdwardsPoint doubled, p);
+            Double(out doubled, doubled);
+            Double(out doubled, doubled);
+            return IsIdentity(in doubled);
         }
 
         /// <summary>
@@ -182,20 +195,31 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Encodes a point as 32 bytes: the y coordinate in little-endian order with the least significant bit of x in
-        /// the top bit.
+        /// Multiplies the base point by a scalar with a fixed 255 step double-and-add loop.
         /// </summary>
-        /// <param name="p">The point to encode.</param>
-        /// <param name="encoded">The destination, 32 bytes long.</param>
-        internal static void Encode(in EdwardsPoint p, Span<byte> encoded)
+        /// <param name="scalar">The 32 byte little-endian scalar.</param>
+        /// <param name="r">The resulting point.</param>
+        [SecretDependent]
+        internal static void MultiplyBase(ReadOnlySpan<byte> scalar, out EdwardsPoint r)
         {
-            Field25519.Invert(out FieldElement zInverse, p.Z);
-            Field25519.Mul(out FieldElement x, p.X, zInverse);
-            Field25519.Mul(out FieldElement y, p.Y, zInverse);
-            Field25519.ToBytes(in y, encoded);
-            Span<byte> xBytes = stackalloc byte[Field25519.Length];
-            Field25519.ToBytes(in x, xBytes);
-            encoded[31] = (byte)(encoded[31] | ((xBytes[0] & 1) << 7));
+            Multiply(scalar, BasePoint, out r);
+        }
+
+        /// <summary>
+        /// Selects one of two points without branching.
+        /// </summary>
+        /// <param name="r">The selected point.</param>
+        /// <param name="first">The point chosen by a one bit.</param>
+        /// <param name="second">The point chosen by a zero bit.</param>
+        /// <param name="chooseFirst">One or zero.</param>
+        [SecretDependent]
+        internal static void Select(out EdwardsPoint r, in EdwardsPoint first, in EdwardsPoint second, ulong chooseFirst)
+        {
+            r = default;
+            Field25519.Select(out r.X, first.X, second.X, chooseFirst);
+            Field25519.Select(out r.Y, first.Y, second.Y, chooseFirst);
+            Field25519.Select(out r.Z, first.Z, second.Z, chooseFirst);
+            Field25519.Select(out r.T, first.T, second.T, chooseFirst);
         }
 
         /// <summary>
@@ -257,30 +281,6 @@ namespace AnointedAutomation.Cryptography
             Field25519.One(out point.Z);
             Field25519.Mul(out point.T, x, y);
             return true;
-        }
-
-        /// <summary>
-        /// Tells whether a point is the neutral element (0 : 1 : 1 : 0).
-        /// </summary>
-        /// <param name="p">The point to test.</param>
-        /// <returns>True when the point is the identity.</returns>
-        internal static bool IsIdentity(in EdwardsPoint p)
-        {
-            Field25519.Zero(out FieldElement zero);
-            return Field25519.Equal(in p.X, in zero) && Field25519.Equal(in p.Y, in p.Z);
-        }
-
-        /// <summary>
-        /// Tells whether a point has small order, meaning multiplying it by eight gives the identity.
-        /// </summary>
-        /// <param name="p">The point to test.</param>
-        /// <returns>True when the point is in the small order subgroup.</returns>
-        internal static bool IsSmallOrder(in EdwardsPoint p)
-        {
-            Double(out EdwardsPoint doubled, p);
-            Double(out doubled, doubled);
-            Double(out doubled, doubled);
-            return IsIdentity(in doubled);
         }
     }
 }

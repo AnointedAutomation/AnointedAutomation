@@ -20,8 +20,6 @@ namespace AnointedAutomation.DonationReceipts.Templates
     /// </summary>
     public sealed class HtmlReceiptTemplate : IReceiptTemplate
     {
-        private static readonly Regex LanguagePattern = new Regex("^[a-z]{2}(-[A-Z]{2})?$", RegexOptions.CultureInvariant);
-
         private const string Style = "<style>\n"
             + "body { font-family: Georgia, serif; margin: 2rem; }\n"
             + "header { border-bottom: 1px solid black; margin-bottom: 1rem; }\n"
@@ -32,6 +30,8 @@ namespace AnointedAutomation.DonationReceipts.Templates
             + "footer { border-top: 1px solid black; margin-top: 1rem; padding-top: 0.5rem; }\n"
             + "@media print { body { margin: 0; } header, footer { border: 0; } }\n"
             + "</style>\n";
+
+        private static readonly Regex LanguagePattern = new Regex("^[a-z]{2}(-[A-Z]{2})?$", RegexOptions.CultureInvariant);
 
         private readonly TemplateSections _sections;
 
@@ -59,11 +59,13 @@ namespace AnointedAutomation.DonationReceipts.Templates
             Language = language;
         }
 
-        /// <summary>The header and footer around the legal body.</summary>
-        public TemplateSections Sections { get { return _sections; } }
-
         /// <summary>The language code printed on the document.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Language { get; }
+
+        /// <summary>The header and footer around the legal body.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public TemplateSections Sections { get { return _sections; } }
 
         /// <summary>Renders one receipt as a complete HTML document.</summary>
         /// <param name="receipt">The acknowledgment to render. Not null.</param>

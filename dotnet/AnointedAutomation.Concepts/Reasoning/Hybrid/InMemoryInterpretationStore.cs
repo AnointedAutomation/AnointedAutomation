@@ -14,8 +14,8 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
     /// </summary>
     public sealed class InMemoryInterpretationStore : IInterpretationStore
     {
-        private readonly object gate = new object();
         private readonly Dictionary<string, List<InterpretationEntry>> byOwner = new Dictionary<string, List<InterpretationEntry>>(StringComparer.Ordinal);
+        private readonly object gate = new object();
         private readonly Dictionary<string, string> ownerById = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <inheritdoc/>

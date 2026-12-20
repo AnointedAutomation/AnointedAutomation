@@ -8,37 +8,42 @@ using Newtonsoft.Json;
 namespace AnointedAutomation.Shopify;
 
 /// <summary>Represents a Shopify applied discount.</summary>
-public class AppliedDiscount 
+public class AppliedDiscount
 {
     /// <summary>
-    /// Title of the discount.
+    /// The applied amount of the discount, based on the setting of value_type.
+    /// When ValueType is set to fixed_amount discount amount = quantity * value
+    /// When ValueType is set to percentage discount amount = floor(price * quantity * value) / 100
     /// </summary>
-    [JsonProperty("title")]
-    public string? Title { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+    [JsonProperty("amount", Order = 4)]
+    public decimal? Amount { get; set; }
 
     /// <summary>
     /// Reason for the discount.
     /// </summary>
-    [JsonProperty("description")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("description", Order = 1)]
     public string? Description { get; set; }
+
+    /// <summary>
+    /// Title of the discount.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("title", Order = 0)]
+    public string? Title { get; set; }
 
     /// <summary>
     /// he value of the discount. If the type of the discount is fixed_amount, then this is a fixed dollar amount. If the type is percentage, then this is the percentage.
     /// </summary>
-    [JsonProperty("value")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+    [JsonProperty("value", Order = 2)]
     public string? Value { get; set; }
 
     /// <summary>
     /// The type of discount. Known values are "percentage" and "fixed_amount".
     /// </summary>
-    [JsonProperty("value_type")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+    [JsonProperty("value_type", Order = 3)]
     public string? ValueType { get; set; }
-
-    /// <summary>
-    /// The applied amount of the discount, based on the setting of value_type. 
-    /// When ValueType is set to fixed_amount discount amount = quantity * value
-    /// When ValueType is set to percentage discount amount = floor(price * quantity * value) / 100
-    /// </summary>      
-    [JsonProperty("amount")]
-    public decimal? Amount { get; set; }
 }

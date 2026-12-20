@@ -15,32 +15,44 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// The field the entry describes, for example <c>customer.email</c>.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
         public string Field { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The repository relative path of the inventory file.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [Newtonsoft.Json.JsonProperty(Order = 4)]
+        public string FilePath { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The lawful basis the entry declares.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [Newtonsoft.Json.JsonProperty(Order = 3)]
+        public string LawfulBasis { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The one based line the entry starts on.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [Newtonsoft.Json.JsonProperty(Order = 5)]
+        public int line { get; set; }
 
         /// <summary>
         /// Why the field is processed.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         public string Purpose { get; set; } = string.Empty;
 
         /// <summary>
         /// How long the field is kept.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
         public string Retention { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The lawful basis the entry declares.
-        /// </summary>
-        public string LawfulBasis { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The repository relative path of the inventory file.
-        /// </summary>
-        public string FilePath { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The one based line the entry starts on.
-        /// </summary>
-        public int line { get; set; }
     }
 
     /// <summary>
@@ -87,14 +99,10 @@ namespace AnointedAutomation.Compliance
     internal sealed class GdprProjectScan
     {
         /// <summary>
-        /// The extensions read from the checkout.
+        /// The suffix a sample C# source file carries in this repository, so a fixture never sits in a checkout as a
+        /// real <c>.cs</c> file that the library logging guard would read.
         /// </summary>
-        private static readonly string[] ScannedExtensions =
-        {
-            ".cs", ".ts", ".tsx", ".js", ".jsx", ".py", ".java", ".kt", ".kts", ".go", ".rb", ".php", ".swift", ".m",
-            ".rs", ".scala", ".vue", ".svelte", ".sql", ".yaml", ".yml", ".json", ".toml", ".xml", ".md", ".txt",
-            ".properties", ".config", ".gradle", ".html", ".cshtml", ".env"
-        };
+        private const string CsTextSuffix = ".cs.txt";
 
         /// <summary>
         /// The extensions counted as source files, so a document cannot be mistaken for a logging or retention
@@ -104,14 +112,6 @@ namespace AnointedAutomation.Compliance
         {
             ".cs", ".ts", ".tsx", ".js", ".jsx", ".py", ".java", ".kt", ".kts", ".go", ".rb", ".php", ".swift", ".m",
             ".rs", ".scala", ".vue", ".svelte"
-        };
-
-        /// <summary>
-        /// The file names the audit reads as the data inventory.
-        /// </summary>
-        private static readonly string[] InventoryFileNames =
-        {
-            "data-inventory.yaml", "data-inventory.yml", "personal-data-inventory.yaml", "personal-data-inventory.yml"
         };
 
         /// <summary>
@@ -133,10 +133,22 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// The suffix a sample C# source file carries in this repository, so a fixture never sits in a checkout as a
-        /// real <c>.cs</c> file that the library logging guard would read.
+        /// The file names the audit reads as the data inventory.
         /// </summary>
-        private const string CsTextSuffix = ".cs.txt";
+        private static readonly string[] InventoryFileNames =
+        {
+            "data-inventory.yaml", "data-inventory.yml", "personal-data-inventory.yaml", "personal-data-inventory.yml"
+        };
+
+        /// <summary>
+        /// The extensions read from the checkout.
+        /// </summary>
+        private static readonly string[] ScannedExtensions =
+        {
+            ".cs", ".ts", ".tsx", ".js", ".jsx", ".py", ".java", ".kt", ".kts", ".go", ".rb", ".php", ".swift", ".m",
+            ".rs", ".scala", ".vue", ".svelte", ".sql", ".yaml", ".yml", ".json", ".toml", ".xml", ".md", ".txt",
+            ".properties", ".config", ".gradle", ".html", ".cshtml", ".env"
+        };
 
         /// <summary>
         /// Creates a scan.

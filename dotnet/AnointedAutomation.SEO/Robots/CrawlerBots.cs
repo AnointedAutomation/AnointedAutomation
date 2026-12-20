@@ -31,8 +31,14 @@ namespace AnointedAutomation.SEO.Robots
     /// </summary>
     public sealed class CrawlerBot
     {
-        private readonly List<string> _userAgentFragments = new List<string>();
         private readonly List<string> _hostSuffixes = new List<string>();
+        private readonly List<string> _userAgentFragments = new List<string>();
+
+        internal CrawlerBot(CrawlerEntry entry)
+            : this(entry.Name, ToCategory(entry.Kind), entry.UserAgentToken)
+        {
+            _hostSuffixes.AddRange(entry.HostSuffixes);
+        }
 
         /// <summary>Creates a crawler entry.</summary>
         /// <param name="name">The robots.txt token, for example <c>GPTBot</c>. Not null or empty.</param>
@@ -68,12 +74,6 @@ namespace AnointedAutomation.SEO.Robots
                 }
                 _userAgentFragments.Add(fragment.Trim());
             }
-        }
-
-        internal CrawlerBot(CrawlerEntry entry)
-            : this(entry.Name, ToCategory(entry.Kind), entry.UserAgentToken)
-        {
-            _hostSuffixes.AddRange(entry.HostSuffixes);
         }
 
         /// <summary>What the crawler does with a page.</summary>
