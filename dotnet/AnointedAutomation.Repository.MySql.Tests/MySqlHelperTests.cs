@@ -748,7 +748,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         /// <summary>
         /// Creates an InMemory DbContext that can be used with MySqlHelper.
         /// </summary>
-        private DbContext CreateInMemoryContext()
+        private static DbContext CreateInMemoryContext()
         {
             DbContextOptions<TestDbContext> options = new DbContextOptionsBuilder<TestDbContext>()
                 .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
@@ -1716,10 +1716,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         [Fact]
         public void LogCleared_WithNoHandlers_DoesNotThrow()
         {
-            // Arrange - Ensure no handlers are attached
-            System.Reflection.EventInfo? eventInfo = typeof(MySqlHelper).GetEvent("LogCleared",
-                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
-            // Event handlers could be attached from other tests, so we verify the behavior doesn't throw
+            // Arrange - Event handlers could be attached from other tests, so we verify the behavior doesn't throw
 
             // Act
             Exception ex = Record.Exception(() => MySqlHelper.ClearLogs());

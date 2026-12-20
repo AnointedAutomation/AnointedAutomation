@@ -294,7 +294,7 @@ namespace AnointedAutomation.SEO.AspNetCore.Tests
             public override async Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
             {
                 await _owner.StartAsync(cancellationToken);
-                _owner.Wire.Write(buffer, offset, count);
+                await _owner.Wire.WriteAsync(buffer, offset, count, cancellationToken);
             }
 
             public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
