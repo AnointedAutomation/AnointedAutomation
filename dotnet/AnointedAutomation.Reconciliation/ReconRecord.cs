@@ -23,25 +23,16 @@ namespace AnointedAutomation.Reconciliation
         /// <exception cref="ArgumentException"><paramref name="id"/> is empty, <paramref name="currency"/> is not three upper-case ASCII letters, or a key field name is null or empty or a key value is null.</exception>
         public ReconRecord(string id, IReadOnlyDictionary<string, string> keys, string currency, decimal amount)
         {
-            if (id == null)
-            {
-                throw new ArgumentNullException(nameof(id));
-            }
+            ArgumentNullException.ThrowIfNull(id);
 
             if (id.Length == 0)
             {
                 throw new ArgumentException("A record id cannot be empty.", nameof(id));
             }
 
-            if (keys == null)
-            {
-                throw new ArgumentNullException(nameof(keys));
-            }
+            ArgumentNullException.ThrowIfNull(keys);
 
-            if (currency == null)
-            {
-                throw new ArgumentNullException(nameof(currency));
-            }
+            ArgumentNullException.ThrowIfNull(currency);
 
             if (currency.Length != 3 || !IsUpperAscii(currency))
             {
