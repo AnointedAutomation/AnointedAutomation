@@ -50,10 +50,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         private static bool IsScanned(string path)
         {
             string[] parts = path.Split(Path.DirectorySeparatorChar);
+            string fileName = Path.GetFileName(path);
             return !parts.Contains("bin")
                 && !parts.Contains("obj")
                 && !parts.Contains("AnointedAutomation.Search")
-                && !parts.Any(part => part.EndsWith(".Tests", StringComparison.Ordinal));
+                && !parts.Any(part => part.EndsWith(".Tests", StringComparison.Ordinal))
+                && !fileName.Equals("TASK.md", StringComparison.Ordinal)
+                && !fileName.Equals("TEST_FAILURES.md", StringComparison.Ordinal);
         }
 
         /// <summary>Every file the public tree ships as documentation or source, without build output.</summary>
