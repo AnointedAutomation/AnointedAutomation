@@ -27,45 +27,11 @@ namespace AnointedAutomation.A11yAudit
             _keys = keys;
         }
 
-        /// <summary>How many findings the baseline accepts.</summary>
-        public int Count { get { return _keys.Count; } }
-
         /// <summary>A baseline that accepts nothing, so every finding counts as new.</summary>
         public static A11yBaseline Empty { get { return new A11yBaseline(new SortedSet<string>(StringComparer.Ordinal)); } }
 
-        /// <summary>Tells whether the baseline accepts a finding.</summary>
-        /// <param name="finding">The finding from the current run.</param>
-        /// <returns>True when the rule, page and path are all in the baseline.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="finding"/> is null.</exception>
-        public bool Contains(A11yFinding finding)
-        {
-            if (finding == null)
-            {
-                throw new ArgumentNullException(nameof(finding));
-            }
-
-            return _keys.Contains(Key(finding.RuleId, finding.PageUrl, finding.Path));
-        }
-
-        /// <summary>Builds a baseline from the findings of a run that a team has accepted.</summary>
-        /// <param name="findings">The accepted findings. Not null.</param>
-        /// <returns>The baseline, in a stable order.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="findings"/> is null.</exception>
-        public static A11yBaseline FromFindings(IEnumerable<A11yFinding> findings)
-        {
-            if (findings == null)
-            {
-                throw new ArgumentNullException(nameof(findings));
-            }
-
-            SortedSet<string> keys = new SortedSet<string>(StringComparer.Ordinal);
-            foreach (A11yFinding finding in findings)
-            {
-                keys.Add(Key(finding.RuleId, finding.PageUrl, finding.Path));
-            }
-
-            return new A11yBaseline(keys);
-        }
+        /// <summary>How many findings the baseline accepts.</summary>
+        public int Count { get { return _keys.Count; } }
 
         /// <summary>Reads a baseline file.</summary>
         /// <param name="json">The file text.</param>
@@ -125,6 +91,40 @@ namespace AnointedAutomation.A11yAudit
 
                 return new A11yBaseline(keys);
             }
+        }
+
+        /// <summary>Builds a baseline from the findings of a run that a team has accepted.</summary>
+        /// <param name="findings">The accepted findings. Not null.</param>
+        /// <returns>The baseline, in a stable order.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="findings"/> is null.</exception>
+        public static A11yBaseline FromFindings(IEnumerable<A11yFinding> findings)
+        {
+            if (findings == null)
+            {
+                throw new ArgumentNullException(nameof(findings));
+            }
+
+            SortedSet<string> keys = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (A11yFinding finding in findings)
+            {
+                keys.Add(Key(finding.RuleId, finding.PageUrl, finding.Path));
+            }
+
+            return new A11yBaseline(keys);
+        }
+
+        /// <summary>Tells whether the baseline accepts a finding.</summary>
+        /// <param name="finding">The finding from the current run.</param>
+        /// <returns>True when the rule, page and path are all in the baseline.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="finding"/> is null.</exception>
+        public bool Contains(A11yFinding finding)
+        {
+            if (finding == null)
+            {
+                throw new ArgumentNullException(nameof(finding));
+            }
+
+            return _keys.Contains(Key(finding.RuleId, finding.PageUrl, finding.Path));
         }
 
         /// <summary>Writes the baseline as JSON, in a stable order, so a commit diff shows only a real change.</summary>

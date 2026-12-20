@@ -56,16 +56,46 @@ namespace AnointedAutomation.A11yAudit
             string? elementText = null,
             string? headingText = null)
         {
-            ValidateRuleId(ruleId);
-            ValidateStatus(status);
-            ValidateImpact(impact);
-            ValidatePageUrl(pageUrl);
-            ValidatePath(path);
-            ValidateSnippet(snippet);
-            ValidateMessage(message);
-            ValidateLine(line);
-            ValidateColumn(column);
-            ValidateSource(source);
+            if (string.IsNullOrWhiteSpace(ruleId))
+            {
+                throw new ArgumentException("A finding needs a rule id.", nameof(ruleId));
+            }
+            if (status == A11yStatus.None)
+            {
+                throw new ArgumentException("A finding needs a status of Failed or NeedsReview.", nameof(status));
+            }
+            if (impact == A11yImpact.None)
+            {
+                throw new ArgumentException("A finding needs an impact.", nameof(impact));
+            }
+            if (string.IsNullOrWhiteSpace(pageUrl))
+            {
+                throw new ArgumentException("A finding needs a page URL.", nameof(pageUrl));
+            }
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                throw new ArgumentException("A finding needs the selector path of the element.", nameof(path));
+            }
+            if (string.IsNullOrWhiteSpace(snippet))
+            {
+                throw new ArgumentException("A finding needs an HTML snippet.", nameof(snippet));
+            }
+            if (string.IsNullOrWhiteSpace(message))
+            {
+                throw new ArgumentException("A finding needs a message.", nameof(message));
+            }
+            if (line < 1)
+            {
+                throw new ArgumentException("A finding line is 1-based.", nameof(line));
+            }
+            if (column < 1)
+            {
+                throw new ArgumentException("A finding column is 1-based.", nameof(column));
+            }
+            if (source == A11ySource.None)
+            {
+                throw new ArgumentException("A finding needs a source.", nameof(source));
+            }
 
             string escaped = WebUtility.HtmlEncode(snippet);
             if (escaped.Length > MaxSnippetLength)
@@ -85,106 +115,6 @@ namespace AnointedAutomation.A11yAudit
             this.source = source;
             ElementText = string.IsNullOrWhiteSpace(elementText) ? null : elementText;
             HeadingText = string.IsNullOrWhiteSpace(headingText) ? null : headingText;
-        }
-
-        /// <summary>Throws when the rule id is blank.</summary>
-        /// <param name="ruleId">The rule id to validate.</param>
-        private static void ValidateRuleId(string ruleId)
-        {
-            if (string.IsNullOrWhiteSpace(ruleId))
-            {
-                throw new ArgumentException("A finding needs a rule id.", nameof(ruleId));
-            }
-        }
-
-        /// <summary>Throws when the status is <see cref="A11yStatus.None"/>.</summary>
-        /// <param name="status">The status to validate.</param>
-        private static void ValidateStatus(A11yStatus status)
-        {
-            if (status == A11yStatus.None)
-            {
-                throw new ArgumentException("A finding needs a status of Failed or NeedsReview.", nameof(status));
-            }
-        }
-
-        /// <summary>Throws when the impact is <see cref="A11yImpact.None"/>.</summary>
-        /// <param name="impact">The impact to validate.</param>
-        private static void ValidateImpact(A11yImpact impact)
-        {
-            if (impact == A11yImpact.None)
-            {
-                throw new ArgumentException("A finding needs an impact.", nameof(impact));
-            }
-        }
-
-        /// <summary>Throws when the page URL is blank.</summary>
-        /// <param name="pageUrl">The page URL to validate.</param>
-        private static void ValidatePageUrl(string pageUrl)
-        {
-            if (string.IsNullOrWhiteSpace(pageUrl))
-            {
-                throw new ArgumentException("A finding needs a page URL.", nameof(pageUrl));
-            }
-        }
-
-        /// <summary>Throws when the selector path is blank.</summary>
-        /// <param name="path">The selector path to validate.</param>
-        private static void ValidatePath(string path)
-        {
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                throw new ArgumentException("A finding needs the selector path of the element.", nameof(path));
-            }
-        }
-
-        /// <summary>Throws when the HTML snippet is blank.</summary>
-        /// <param name="snippet">The snippet to validate.</param>
-        private static void ValidateSnippet(string snippet)
-        {
-            if (string.IsNullOrWhiteSpace(snippet))
-            {
-                throw new ArgumentException("A finding needs an HTML snippet.", nameof(snippet));
-            }
-        }
-
-        /// <summary>Throws when the message is blank.</summary>
-        /// <param name="message">The message to validate.</param>
-        private static void ValidateMessage(string message)
-        {
-            if (string.IsNullOrWhiteSpace(message))
-            {
-                throw new ArgumentException("A finding needs a message.", nameof(message));
-            }
-        }
-
-        /// <summary>Throws when the source line is below 1.</summary>
-        /// <param name="line">The line to validate.</param>
-        private static void ValidateLine(int line)
-        {
-            if (line < 1)
-            {
-                throw new ArgumentException("A finding line is 1-based.", nameof(line));
-            }
-        }
-
-        /// <summary>Throws when the source column is below 1.</summary>
-        /// <param name="column">The column to validate.</param>
-        private static void ValidateColumn(int column)
-        {
-            if (column < 1)
-            {
-                throw new ArgumentException("A finding column is 1-based.", nameof(column));
-            }
-        }
-
-        /// <summary>Throws when the source is <see cref="A11ySource.None"/>.</summary>
-        /// <param name="source">The source to validate.</param>
-        private static void ValidateSource(A11ySource source)
-        {
-            if (source == A11ySource.None)
-            {
-                throw new ArgumentException("A finding needs a source.", nameof(source));
-            }
         }
 
         /// <summary>Stable kebab-case rule id, for example <c>img-alt</c>.</summary>
