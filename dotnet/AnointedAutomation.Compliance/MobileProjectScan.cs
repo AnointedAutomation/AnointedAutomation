@@ -965,8 +965,8 @@ namespace AnointedAutomation.Compliance
                 }
             }
 
-            Regex equals = new Regex(@"targetSdk(?:Version)?\s*=\s*[""']?(\d+)", RegexOptions.IgnoreCase);
-            Regex spaced = new Regex(@"targetSdk(?:Version)?\s+(\d+)", RegexOptions.IgnoreCase);
+            Regex equals = new Regex(@"targetSdk(?:Version)?\s*=\s*[""']?(\d+)", RegexOptions.IgnoreCase, System.TimeSpan.FromSeconds(2));
+            Regex spaced = new Regex(@"targetSdk(?:Version)?\s+(\d+)", RegexOptions.IgnoreCase, System.TimeSpan.FromSeconds(2));
             foreach (ScannedFile file in DependencyFiles())
             {
                 foreach (Match match in equals.Matches(file.Text))

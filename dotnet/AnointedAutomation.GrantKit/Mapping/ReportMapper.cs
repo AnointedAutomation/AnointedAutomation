@@ -17,6 +17,8 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public sealed partial class ReportMapper
     {
+        private const string FieldPrefix = "Field '";
+
         private const string ProfilePrefix = "profile.";
 
         private const string ProfileRoot = "profile";
@@ -150,7 +152,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             findings.Add(new MappingFinding(
                 FindingCodes.OverLimit,
                 FindingSeverity.Warning,
-                "Field '" + field.Id + "' is " + count + " " + unit + ", over the limit of "
+                FieldPrefix + field.Id + "' is " + count + " " + unit + ", over the limit of "
                     + limit.max + " " + unit + ".",
                 field.Id,
                 null));
@@ -270,7 +272,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                     findings.Add(new MappingFinding(
                         FindingCodes.MissingRequired,
                         FindingSeverity.Error,
-                        "Field '" + field.Id + "' is required and no answer has the tag '" + tag + "'.",
+                        FieldPrefix + field.Id + "' is required and no answer has the tag '" + tag + "'.",
                         field.Id,
                         null));
                 }
@@ -323,7 +325,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                     findings.Add(new MappingFinding(
                         FindingCodes.SensitiveExcluded,
                         FindingSeverity.Warning,
-                        "Field '" + field.Id + "' names the sensitive profile path '" + path + "', so the report leaves "
+                        FieldPrefix + field.Id + "' names the sensitive profile path '" + path + "', so the report leaves "
                             + "it out; name one value inside it to include that value.",
                         field.Id,
                         path));
@@ -332,7 +334,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 if (profile == null)
                 {
                     throw new ArgumentException(
-                        "Field '" + field.Id + "' names the profile path '" + path
+                        FieldPrefix + field.Id + "' names the profile path '" + path
                             + "' but the map has no organization profile.",
                         nameof(profile));
                 }
@@ -400,7 +402,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                     findings.Add(new MappingFinding(
                         FindingCodes.MissingRequired,
                         FindingSeverity.Error,
-                        "Field '" + field.Id + "' is required and has no value at path '" + path + "'.",
+                        FieldPrefix + field.Id + "' is required and has no value at path '" + path + "'.",
                         field.Id,
                         path));
                 }
@@ -454,7 +456,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                     if (field.SourcePath != null && IsProfilePath(field.SourcePath))
                     {
                         throw new ArgumentException(
-                            "Field '" + field.Id + "' names the profile path '" + field.SourcePath
+                            FieldPrefix + field.Id + "' names the profile path '" + field.SourcePath
                                 + "' but the map has no organization profile.",
                             "profile");
                     }

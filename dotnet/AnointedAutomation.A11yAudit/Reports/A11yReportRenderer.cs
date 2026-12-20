@@ -23,6 +23,8 @@ namespace AnointedAutomation.A11yAudit
 
         /// <summary>The label before a finding's fix steps.</summary>
         internal const string HowToFixLabel = "How to fix: ";
+        private const string ListItemEnd = "</li>";
+
         /// <summary>The title of the report in every format.</summary>
         internal const string Title = "Accessibility report";
 
@@ -75,7 +77,7 @@ namespace AnointedAutomation.A11yAudit
             Line(html, "<ul>");
             for (int i = 0; i < report.Counts.Count; i++)
             {
-                Line(html, "<li>" + Encode(report.Counts[i].Word) + ": " + report.Counts[i].count + "</li>");
+                Line(html, "<li>" + Encode(report.Counts[i].Word) + ": " + report.Counts[i].count + ListItemEnd);
             }
             Line(html, "</ul>");
 
@@ -87,7 +89,7 @@ namespace AnointedAutomation.A11yAudit
                 {
                     A11yReport.TopFix fix = report.TopFixes[i];
                     Line(html, "<li><strong>" + Encode(fix.WhatIsWrong) + "</strong> " + Places(fix.occurrences)
-                        + ". " + Encode(fix.HowToFix) + "</li>");
+                        + ". " + Encode(fix.HowToFix) + ListItemEnd);
                 }
                 Line(html, "</ol>");
             }
@@ -115,7 +117,7 @@ namespace AnointedAutomation.A11yAudit
                         Line(html, "<p>" + Encode(WhoLabel + entry.WhoItAffects) + "</p>");
                         Line(html, "<p>" + Encode(HowToFixLabel + entry.HowToFix) + "</p>");
                         Line(html, "<p class=\"dev\">" + Encode(DeveloperLabel + entry.DeveloperLine) + "</p>");
-                        Line(html, "</li>");
+                        Line(html, ListItemEnd);
                     }
                     Line(html, "</ul>");
                 }
@@ -133,7 +135,7 @@ namespace AnointedAutomation.A11yAudit
                 Line(html, "<ul>");
                 for (int i = 0; i < report.CannotCheck.Count; i++)
                 {
-                    Line(html, "<li>" + Encode(report.CannotCheck[i].Text) + "</li>");
+                    Line(html, "<li>" + Encode(report.CannotCheck[i].Text) + ListItemEnd);
                 }
                 Line(html, "</ul>");
             }

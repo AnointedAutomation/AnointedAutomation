@@ -261,7 +261,7 @@ namespace AnointedAutomation.SEO.Llms
     /// <summary>Formatting helpers shared by the llms builders.</summary>
     internal static class LlmsText
     {
-        private static readonly Regex Whitespace = new Regex("\\s+", RegexOptions.CultureInvariant);
+        private static readonly Regex Whitespace = new Regex("\\s+", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         internal static string Block(string value)
         {

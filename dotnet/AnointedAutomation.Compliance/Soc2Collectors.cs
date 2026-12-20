@@ -205,7 +205,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex OtherMemberAccessPattern = new Regex(
             @"^\s*\??\.(?!\s*ToString\s*\(\s*\))",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// The exception types that report shutdown cancellation, the one case that is expected to be quiet: a service
@@ -222,7 +222,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex TypedCatchClausePattern = new Regex(
             @"^\s*(?:[A-Za-z_][\w.]*(?:<[^<>]*>)?(?:\s+[A-Za-z_]\w*)?|[A-Za-z_]\w*\s*:\s*[A-Za-z_][\w.]*\??)\s*$",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Creates the collector.
@@ -574,7 +574,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (string type in QuietCatchTypes)
             {
-                if (Regex.IsMatch(clause, "\\b" + type + "\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                if (Regex.IsMatch(clause, "\\b" + type + "\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)))
                 {
                     return true;
                 }

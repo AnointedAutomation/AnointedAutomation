@@ -61,7 +61,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         public static readonly Regex PlaintextCredentialComparison = new Regex(
             @"\b(?:password|passwd|pwd|secret)\b\s*(?:==|===|!=|!==)\s*(?!null\b|true\b|false\b)[A-Za-z_][\w.]*",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// The insecure defaults that a hardened baseline would not ship, in a configuration file or in code alike:
@@ -78,7 +78,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         public static readonly Regex InsecureConfigurationDefault = new Regex(
             InsecureDefaultPattern + @"|\bhttponly\b""?\s*:\s*false",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Matches an insecure default in code. A named argument such as <c>httpOnly: false</c> is a call argument and
@@ -87,7 +87,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         public static readonly Regex InsecureCodeDefault = new Regex(
             InsecureDefaultPattern,
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// The configuration file extensions and names that count as a configuration baseline.
@@ -101,7 +101,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         public static readonly Regex SecretArgument = new Regex(
             @"\b(?<secret>password|passwd|secret|apikey|accesstoken|refreshtoken|privatekey|ssn|creditcard|cardnumber)\s*[,)]",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Matches a method or record declaration, so a secret in a parameter list is a helper signature and not a value
@@ -112,7 +112,7 @@ namespace AnointedAutomation.Compliance
                 + @"(?:(?:public|private|protected|internal|static|virtual|override|abstract|sealed|async|partial|extern|unsafe|new|readonly)\s+)+[\w<>\[\],\.\?]+\s+\w+\s*\((?<parameters>[^)]*)\)"
                 + @"|(?:record|class|struct|interface)\s+\w+\s*\((?<parameters>[^)]*)\)"
                 + @")",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Tells whether a line holds only a comment, so text that is prose is not mistaken for code.
@@ -421,13 +421,13 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         public static readonly Regex[] DangerousPatterns =
         {
-            new Regex(@"\beval\s*\(", RegexOptions.CultureInvariant),
-            new Regex(@"dangerouslySetInnerHTML", RegexOptions.CultureInvariant),
-            new Regex(@"\.innerHTML\s*=", RegexOptions.CultureInvariant),
-            new Regex(@"pickle\.loads\s*\(", RegexOptions.CultureInvariant),
-            new Regex(@"os\.system\s*\(", RegexOptions.CultureInvariant),
-            new Regex(QueryShapeConcatenationPattern, RegexOptions.CultureInvariant),
-            new Regex(QuerySinkConcatenationPattern, RegexOptions.CultureInvariant)
+            new Regex(@"\beval\s*\(", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"dangerouslySetInnerHTML", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"\.innerHTML\s*=", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"pickle\.loads\s*\(", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"os\.system\s*\(", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(QueryShapeConcatenationPattern, RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(QuerySinkConcatenationPattern, RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2))
         };
 
         /// <summary>

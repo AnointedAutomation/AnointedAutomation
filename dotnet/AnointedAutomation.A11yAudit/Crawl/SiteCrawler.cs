@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -207,7 +208,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
                 if (pages.Count > 0 && options.delayMs > 0)
                 {
-                    await Task.Delay(options.delayMs, cancellationToken).ConfigureAwait(false);
+                    await WaitBetweenPagesAsync(options.delayMs, cancellationToken).ConfigureAwait(false);
                 }
 
                 GuardedFetchResult page = await _fetcher.FetchAsync(url, cancellationToken).ConfigureAwait(false);
@@ -335,6 +336,19 @@ namespace AnointedAutomation.A11yAudit.Crawl
             }
 
             return pages;
+        }
+
+        private static async Task WaitBetweenPagesAsync(int delayMs, CancellationToken cancellationToken)
+        {
+            // A timer may fire before the requested interval has elapsed.
+            long start = Stopwatch.GetTimestamp();
+            int remaining = delayMs;
+            do
+            {
+                await Task.Delay(remaining, cancellationToken).ConfigureAwait(false);
+                remaining = delayMs - (int)Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            }
+            while (remaining > 0);
         }
     }
 

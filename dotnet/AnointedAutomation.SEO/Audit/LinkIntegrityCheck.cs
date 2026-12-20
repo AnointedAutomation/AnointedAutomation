@@ -22,8 +22,12 @@ namespace AnointedAutomation.SEO.Audit
     /// </summary>
     internal static class LinkIntegrityCheck
     {
+        private const string Answered = " answered ";
+
         /// <summary>How many child sitemaps of a sitemap index are read, at most.</summary>
         internal const int MaxChildSitemaps = 5;
+        private const string SitemapUrlPrefix = "The sitemap URL ";
+
 
         /// <summary>
         /// Reads the page URLs of a sitemap: a urlset's entries, or up to <see cref="MaxChildSitemaps"/> child sitemaps
@@ -367,7 +371,7 @@ namespace AnointedAutomation.SEO.Audit
                         target,
                         "audit.redirect-canonical-loop",
                         SeoSeverity.Error,
-                        "The sitemap URL " + loopSource + " redirects to " + target + ", whose canonical points back to "
+                        SitemapUrlPrefix + loopSource + " redirects to " + target + ", whose canonical points back to "
                             + loopSource + ".",
                         loopSource);
                     return;
@@ -396,7 +400,7 @@ namespace AnointedAutomation.SEO.Audit
                     findings,
                     "audit.canonical.redirect",
                     SeoSeverity.Warning,
-                    "The canonical target " + target + " of " + pageUrl + " answered " + answer.StatusCode
+                    "The canonical target " + target + " of " + pageUrl + Answered + answer.StatusCode
                         + " with a redirect.",
                     pageUrl);
                 return;
@@ -407,7 +411,7 @@ namespace AnointedAutomation.SEO.Audit
                     findings,
                     "audit.canonical.status",
                     SeoSeverity.Error,
-                    "The canonical target " + target + " of " + pageUrl + " answered " + answer.StatusCode + ".",
+                    "The canonical target " + target + " of " + pageUrl + Answered + answer.StatusCode + ".",
                     pageUrl);
                 return;
             }
@@ -461,7 +465,7 @@ namespace AnointedAutomation.SEO.Audit
                     findings,
                     "audit.sitemap-url.foreign-host",
                     SeoSeverity.Warning,
-                    "The sitemap URL " + url + " is on another host, so the audit did not fetch it.",
+                    SitemapUrlPrefix + url + " is on another host, so the audit did not fetch it.",
                     url);
                 return findings;
             }
@@ -478,7 +482,7 @@ namespace AnointedAutomation.SEO.Audit
                     findings,
                     "audit.sitemap-url.unreachable",
                     SeoSeverity.Error,
-                    "The sitemap URL " + url + " could not be fetched: " + answer.Failure,
+                    SitemapUrlPrefix + url + " could not be fetched: " + answer.Failure,
                     url);
                 return findings;
             }
@@ -490,7 +494,7 @@ namespace AnointedAutomation.SEO.Audit
                         findings,
                         "audit.sitemap-url.redirect",
                         SeoSeverity.Warning,
-                        "The sitemap URL " + url + " answered " + answer.StatusCode + " with a redirect.",
+                        SitemapUrlPrefix + url + Answered + answer.StatusCode + " with a redirect.",
                         url);
                     return findings;
                 }
@@ -498,7 +502,7 @@ namespace AnointedAutomation.SEO.Audit
                     findings,
                     "audit.sitemap-url.redirect",
                     SeoSeverity.Warning,
-                    "The sitemap URL " + url + " answered " + answer.StatusCode + " with a redirect to " + answer.Location + ".",
+                    SitemapUrlPrefix + url + Answered + answer.StatusCode + " with a redirect to " + answer.Location + ".",
                     url);
                 await FollowRedirectAsync(url, answer.Location, options, fetch, findings, cancellationToken).ConfigureAwait(false);
                 return findings;
@@ -513,7 +517,7 @@ namespace AnointedAutomation.SEO.Audit
                 findings,
                 "audit.sitemap-url.status",
                 SeoSeverity.Error,
-                "The sitemap URL " + url + " answered " + answer.StatusCode + ".",
+                SitemapUrlPrefix + url + Answered + answer.StatusCode + ".",
                 url);
             return findings;
         }

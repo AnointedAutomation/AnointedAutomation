@@ -8,6 +8,8 @@ namespace AnointedAutomation.Concepts
 {
     public static partial class VirtueCatalog
     {
+        private const string FruitOfSpiritReference = "Galatians 5:22";
+
         /// <summary>
         /// Builds every catalogued virtue: the nine fruits of the Spirit first, in the order of
         /// Galatians 5:22-23, then the other virtues by category. Typed references stay within the
@@ -21,12 +23,12 @@ namespace AnointedAutomation.Concepts
 
             // The fruit of the Spirit (Galatians 5:22-23).
             entries.Add(Fruit(VirtueId.Love, "Love", "ἀγάπη (agapē)", "אַהֲבָה (ʾahavah)", "The first fruit in Galatians 5:22. Wisdom 3:9 joins love to the mercy God shows his holy ones.", new[] { typeof(LoveFacet) }, Ref("1 Corinthians 13:4-8"), Ref("1 John 4:8")));
-            entries.Add(Fruit(VirtueId.Joy, "Joy", "χαρά (chara)", "שִׂמְחָה (śimḥah)", "Sirach 30:22 calls a joyful heart life itself and says rejoicing lengthens one's life span.", new[] { typeof(LoveFacet) }, Ref("Galatians 5:22"), Ref("Psalm 16:11")));
-            entries.Add(Fruit(VirtueId.Peace, "Peace", "εἰρήνη (eirēnē)", "שָׁלוֹם (šalom)", "Wisdom 3:1-3 says the righteous are in God's hand and at peace.", new[] { typeof(Faithfulness), typeof(LoveFacet) }, Ref("Galatians 5:22"), Ref("John 14:27")));
-            entries.Add(Fruit(VirtueId.Patience, "Patience", "μακροθυμία (makrothymia)", "אֶרֶךְ אַפַּיִם (ʾerek ʾappayim)", "Sirach 2:4 calls the faithful to wait patiently in humiliation.", new[] { typeof(LoveFacet) }, Ref("1 Corinthians 13:4"), Ref("Galatians 5:22"), Ref("Psalm 86:15")));
-            entries.Add(Fruit(VirtueId.Kindness, "Kindness", "χρηστότης (chrēstotēs)", "חֶסֶד (ḥesed)", "Tobit 4:7-11 commands almsgiving and forbids turning away from the poor.", new[] { typeof(LoveFacet) }, Ref("1 Corinthians 13:4"), Ref("Galatians 5:22")));
-            entries.Add(Fruit(VirtueId.Goodness, "Goodness", "ἀγαθωσύνη (agathōsynē)", "טוֹב (ṭov)", "Wisdom 7:26 calls wisdom an image of God's goodness.", new[] { typeof(LoveFacet), typeof(Justice) }, Ref("Galatians 5:22"), Ref("Psalm 34:8")));
-            entries.Add(Fruit(VirtueId.Fidelity, "Fidelity", "πίστις (pistis)", "אֱמוּנָה (ʾemunah)", "The fruit of the Spirit named faithfulness; the engine's type is Fidelity. Sirach 2:6-8 calls the faithful to trust God, make their ways straight and hope in him.", new[] { typeof(Faithfulness) }, Ref("Galatians 5:22"), Ref("Lamentations 3:23")));
+            entries.Add(Fruit(VirtueId.Joy, "Joy", "χαρά (chara)", "שִׂמְחָה (śimḥah)", "Sirach 30:22 calls a joyful heart life itself and says rejoicing lengthens one's life span.", new[] { typeof(LoveFacet) }, Ref(FruitOfSpiritReference), Ref("Psalm 16:11")));
+            entries.Add(Fruit(VirtueId.Peace, "Peace", "εἰρήνη (eirēnē)", "שָׁלוֹם (šalom)", "Wisdom 3:1-3 says the righteous are in God's hand and at peace.", new[] { typeof(Faithfulness), typeof(LoveFacet) }, Ref(FruitOfSpiritReference), Ref("John 14:27")));
+            entries.Add(Fruit(VirtueId.Patience, "Patience", "μακροθυμία (makrothymia)", "אֶרֶךְ אַפַּיִם (ʾerek ʾappayim)", "Sirach 2:4 calls the faithful to wait patiently in humiliation.", new[] { typeof(LoveFacet) }, Ref("1 Corinthians 13:4"), Ref(FruitOfSpiritReference), Ref("Psalm 86:15")));
+            entries.Add(Fruit(VirtueId.Kindness, "Kindness", "χρηστότης (chrēstotēs)", "חֶסֶד (ḥesed)", "Tobit 4:7-11 commands almsgiving and forbids turning away from the poor.", new[] { typeof(LoveFacet) }, Ref("1 Corinthians 13:4"), Ref(FruitOfSpiritReference)));
+            entries.Add(Fruit(VirtueId.Goodness, "Goodness", "ἀγαθωσύνη (agathōsynē)", "טוֹב (ṭov)", "Wisdom 7:26 calls wisdom an image of God's goodness.", new[] { typeof(LoveFacet), typeof(Justice) }, Ref(FruitOfSpiritReference), Ref("Psalm 34:8")));
+            entries.Add(Fruit(VirtueId.Fidelity, "Fidelity", "πίστις (pistis)", "אֱמוּנָה (ʾemunah)", "The fruit of the Spirit named faithfulness; the engine's type is Fidelity. Sirach 2:6-8 calls the faithful to trust God, make their ways straight and hope in him.", new[] { typeof(Faithfulness) }, Ref(FruitOfSpiritReference), Ref("Lamentations 3:23")));
             entries.Add(Fruit(VirtueId.Gentleness, "Gentleness", "πραΰτης (prautēs)", "עֲנָוָה (ʿanavah)", "Sirach 3:17-20 praises the gentle and humble heart.", new[] { typeof(LoveFacet), typeof(Mercy) }, Ref("Galatians 5:23"), Ref("Numbers 12:3")));
             entries.Add(Fruit(VirtueId.SelfControl, "SelfControl", "ἐγκράτεια (enkrateia)", "מֹשֵׁל בְּרוּחוֹ (mošel bəruḥo)", "Sirach 18:30-33 warns against following base desire and commends self-restraint.", new[] { typeof(Faithfulness) }, Ref("Galatians 5:23"), Ref("Proverbs 25:28")));
 

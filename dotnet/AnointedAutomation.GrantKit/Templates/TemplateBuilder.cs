@@ -13,6 +13,8 @@ namespace AnointedAutomation.GrantKit.Templates
     /// </summary>
     internal sealed class TemplateBuilder
     {
+        private const string FieldPrefix = "Field '";
+
         private static readonly string[] FieldKeys =
         {
             "id",
@@ -115,27 +117,27 @@ namespace AnointedAutomation.GrantKit.Templates
                 throw Fail(idNode, "Template field id '" + id + "' appears in more than one place.");
             }
 
-            TemplateNode labelNode = Require(node, "label", "Field '" + id + "' needs a label.");
+            TemplateNode labelNode = Require(node, "label", FieldPrefix + id + "' needs a label.");
             string label = Text(labelNode, "The label of field '" + id + "'");
 
-            TemplateNode typeNode = Require(node, "type", "Field '" + id + "' needs a type.");
+            TemplateNode typeNode = Require(node, "type", FieldPrefix + id + "' needs a type.");
             FieldType type = FieldTypeOf(typeNode, id);
 
-            TemplateNode requiredNode = Require(node, "required", "Field '" + id + "' needs required; write true or false.");
-            bool required = Boolean(requiredNode, "Field '" + id + "' required");
+            TemplateNode requiredNode = Require(node, "required", FieldPrefix + id + "' needs required; write true or false.");
+            bool required = Boolean(requiredNode, FieldPrefix + id + "' required");
 
             string? sourcePath = null;
             TemplateNode? sourceNode = Present(node, "source");
             if (sourceNode != null)
             {
-                sourcePath = Text(sourceNode, "Field '" + id + "' source");
+                sourcePath = Text(sourceNode, FieldPrefix + id + "' source");
                 DataPath? path;
                 string? pathError;
                 if (!DataPath.TryParse(sourcePath, out path, out pathError))
                 {
                     throw Fail(
                         sourceNode,
-                        "Field '" + id + "' source '" + sourcePath + "' is not a program data path: "
+                        FieldPrefix + id + "' source '" + sourcePath + "' is not a program data path: "
                             + pathError);
                 }
             }
@@ -144,30 +146,30 @@ namespace AnointedAutomation.GrantKit.Templates
             TemplateNode? tagNode = Present(node, "bankTag");
             if (tagNode != null)
             {
-                bankTag = Text(tagNode, "Field '" + id + "' bankTag");
+                bankTag = Text(tagNode, FieldPrefix + id + "' bankTag");
             }
 
             bool hasSource = sourcePath != null;
             bool hasTag = bankTag != null;
             if (hasSource && hasTag)
             {
-                throw Fail(node, "Field '" + id + "' has both source and bankTag; keep exactly one.");
+                throw Fail(node, FieldPrefix + id + "' has both source and bankTag; keep exactly one.");
             }
             if (!hasSource && !hasTag)
             {
-                throw Fail(node, "Field '" + id + "' has neither source nor bankTag; keep exactly one.");
+                throw Fail(node, FieldPrefix + id + "' has neither source nor bankTag; keep exactly one.");
             }
 
             string? transform = null;
             TemplateNode? transformNode = Present(node, "transform");
             if (transformNode != null)
             {
-                transform = Text(transformNode, "Field '" + id + "' transform");
+                transform = Text(transformNode, FieldPrefix + id + "' transform");
                 if (hasTag)
                 {
                     throw Fail(
                         transformNode,
-                        "Field '" + id + "' has a transform with bankTag; a transform needs a source.");
+                        FieldPrefix + id + "' has a transform with bankTag; a transform needs a source.");
                 }
                 TransformSpec? spec;
                 string? transformError;
@@ -175,7 +177,7 @@ namespace AnointedAutomation.GrantKit.Templates
                 {
                     throw Fail(
                         transformNode,
-                        "Field '" + id + "' has transform '" + transform + "': " + transformError);
+                        FieldPrefix + id + "' has transform '" + transform + "': " + transformError);
                 }
             }
 
@@ -193,7 +195,7 @@ namespace AnointedAutomation.GrantKit.Templates
             RequireKind(node, TemplateNodeKind.Mapping, "The limit of field '" + fieldId + "'");
             RequireKnownKeys(node, LimitKeys, "limit key");
 
-            TemplateNode maxNode = Require(node, "max", "Field '" + fieldId + "' limit needs max.");
+            TemplateNode maxNode = Require(node, "max", FieldPrefix + fieldId + "' limit needs max.");
             int max = Integer(maxNode, "The limit max");
             if (max < 1)
             {
@@ -202,7 +204,7 @@ namespace AnointedAutomation.GrantKit.Templates
                     "The limit max must be 1 or more, not " + max.ToString(CultureInfo.InvariantCulture) + ".");
             }
 
-            TemplateNode unitNode = Require(node, "unit", "Field '" + fieldId + "' limit needs unit.");
+            TemplateNode unitNode = Require(node, "unit", FieldPrefix + fieldId + "' limit needs unit.");
             LimitUnit unit = UnitOf(unitNode, fieldId);
             return new Limit(max, unit);
         }

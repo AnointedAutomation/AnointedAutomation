@@ -15,6 +15,8 @@ namespace AnointedAutomation.GrantKit.Bank
     /// </summary>
     public static class AnswerBankJson
     {
+        private const string PropertyPrefix = "The property at ";
+
         private static readonly string[] AnswerProperties = { "id", "title", "tags", "latestVersion", "retired", "versions" };
 
         private static readonly string[] RootProperties = { "schemaVersion", "answers" };
@@ -222,19 +224,19 @@ namespace AnointedAutomation.GrantKit.Bank
             {
                 return false;
             }
-            throw Error("The property at " + path + " must be true or false.", path, spots);
+            throw Error(PropertyPrefix + path + " must be true or false.", path, spots);
         }
 
         private static int ReadInt(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
         {
             if (element.ValueKind != JsonValueKind.Number)
             {
-                throw Error("The property at " + path + " must be a whole number.", path, spots);
+                throw Error(PropertyPrefix + path + " must be a whole number.", path, spots);
             }
             int value;
             if (!element.TryGetInt32(out value))
             {
-                throw Error("The property at " + path + " must be a whole number that fits an int.", path, spots);
+                throw Error(PropertyPrefix + path + " must be a whole number that fits an int.", path, spots);
             }
             return value;
         }
@@ -252,12 +254,12 @@ namespace AnointedAutomation.GrantKit.Bank
         {
             if (element.ValueKind != JsonValueKind.String)
             {
-                throw Error("The property at " + path + " must be a string.", path, spots);
+                throw Error(PropertyPrefix + path + " must be a string.", path, spots);
             }
             string? value = element.GetString();
             if (value == null)
             {
-                throw Error("The property at " + path + " must be a string.", path, spots);
+                throw Error(PropertyPrefix + path + " must be a string.", path, spots);
             }
             return value;
         }
@@ -269,7 +271,7 @@ namespace AnointedAutomation.GrantKit.Bank
         {
             if (element.ValueKind != JsonValueKind.Array)
             {
-                throw Error("The property at " + path + " must be an array of strings.", path, spots);
+                throw Error(PropertyPrefix + path + " must be an array of strings.", path, spots);
             }
             List<string> values = new List<string>();
             int index = 0;

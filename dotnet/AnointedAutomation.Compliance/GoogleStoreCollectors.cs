@@ -64,6 +64,8 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class GoogleTargetApiCollector : AppStoreCollector
     {
+        private const string TargetSdkKey = "targetSdk";
+
         /// <summary>
         /// Creates the collector.
         /// </summary>
@@ -98,7 +100,7 @@ namespace AnointedAutomation.Compliance
                 result.Findings.Add(At(
                     FindingSeverity.High,
                     "The target API level could not be read from AndroidManifest.xml or the Gradle files.",
-                    "targetSdk"));
+                    TargetSdkKey));
                 return;
             }
 
@@ -108,18 +110,18 @@ namespace AnointedAutomation.Compliance
                 result.Findings.Add(At(
                     FindingSeverity.High,
                     "targetSdkVersion is " + target.Value + " but Google Play requires at least " + AppStoreAuditor.RequiredTargetApiLevel + ".",
-                    "targetSdk"));
+                    TargetSdkKey));
                 return;
             }
 
             result.status = ControlStatus.Pass;
-            ScannedFile? source = Scan.FirstFileContaining("targetSdk");
+            ScannedFile? source = Scan.FirstFileContaining(TargetSdkKey);
             result.Evidence.Add(new EvidenceItem
             {
                 Kind = "build",
                 Description = "The app targets API level " + target.Value + ".",
                 FilePath = source == null ? null : source.Path,
-                line = source == null ? 0 : source.LineOf("targetSdk")
+                line = source == null ? 0 : source.LineOf(TargetSdkKey)
             });
         }
     }
@@ -130,6 +132,9 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class GooglePermissionsCollector : AppStoreCollector
     {
+        private const string SmsManagerName = "SmsManager";
+        private const string TelephonySmsName = "Telephony.Sms";
+
         /// <summary>
         /// The permissions that grant broad file access and need Play's all-files declaration.
         /// </summary>
@@ -148,10 +153,10 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Dictionary<string, string[]> SensitivePermissions = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["READ_SMS"] = new[] { "SmsManager", "Telephony.Sms", "content://sms" },
-            ["SEND_SMS"] = new[] { "SmsManager", "Telephony.Sms", "sendTextMessage" },
-            ["RECEIVE_SMS"] = new[] { "SmsManager", "Telephony.Sms", "SMS_RECEIVED" },
-            ["RECEIVE_MMS"] = new[] { "SmsManager", "Telephony.Sms" },
+            ["READ_SMS"] = new[] { SmsManagerName, TelephonySmsName, "content://sms" },
+            ["SEND_SMS"] = new[] { SmsManagerName, TelephonySmsName, "sendTextMessage" },
+            ["RECEIVE_SMS"] = new[] { SmsManagerName, TelephonySmsName, "SMS_RECEIVED" },
+            ["RECEIVE_MMS"] = new[] { SmsManagerName, TelephonySmsName },
             ["READ_CALL_LOG"] = new[] { "CallLog" },
             ["WRITE_CALL_LOG"] = new[] { "CallLog" },
             ["PROCESS_OUTGOING_CALLS"] = new[] { "CallLog", "NEW_OUTGOING_CALL" },
@@ -692,14 +697,14 @@ namespace AnointedAutomation.Compliance
                 Kind = "source",
                 Description = "In-app account deletion is present.",
                 FilePath = inApp!.Path,
-                line = inApp!.LineOfAny(DeletionTokens)
+                line = inApp.LineOfAny(DeletionTokens)
             });
             result.Evidence.Add(new EvidenceItem
             {
                 Kind = "url",
                 Description = "A public deletion page is referenced by the project.",
                 FilePath = web!.Path,
-                line = web!.LineOf("https://")
+                line = web.LineOf("https://")
             });
         }
 
@@ -709,7 +714,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file holding the URL, or null.</returns>
         private ScannedFile? FindDeletionUrl()
         {
-            Regex url = new Regex(@"https?://[^\s""'<>)\(\]]+", RegexOptions.IgnoreCase);
+            Regex url = new Regex(@"https?://[^\s""'<>)\(\]]+", RegexOptions.IgnoreCase, System.TimeSpan.FromSeconds(2));
             foreach (ScannedFile file in Scan.Files)
             {
                 foreach (Match match in url.Matches(file.Text))

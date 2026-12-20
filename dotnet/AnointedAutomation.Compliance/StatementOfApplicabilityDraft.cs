@@ -14,6 +14,8 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     public sealed class StatementOfApplicabilityEntry
     {
+        private const string ApplicabilityEntryPrefix = "The statement of applicability entry ";
+
         /// <summary>
         /// True when the control applies to this checkout. A control reported <see cref="ControlStatus.NotApplicable"/>
         /// is an exclusion a person must justify.
@@ -78,33 +80,33 @@ namespace AnointedAutomation.Compliance
 
             if (string.IsNullOrWhiteSpace(Requirement))
             {
-                throw new InvalidOperationException("The statement of applicability entry " + ControlId + " has no requirement.");
+                throw new InvalidOperationException(ApplicabilityEntryPrefix + ControlId + " has no requirement.");
             }
 
             if (string.IsNullOrWhiteSpace(Title))
             {
-                throw new InvalidOperationException("The statement of applicability entry " + ControlId + " has no title.");
+                throw new InvalidOperationException(ApplicabilityEntryPrefix + ControlId + " has no title.");
             }
 
             if (string.IsNullOrWhiteSpace(Status))
             {
-                throw new InvalidOperationException("The statement of applicability entry " + ControlId + " has no status.");
+                throw new InvalidOperationException(ApplicabilityEntryPrefix + ControlId + " has no status.");
             }
 
             if (string.IsNullOrWhiteSpace(Justification))
             {
-                throw new InvalidOperationException("The statement of applicability entry " + ControlId + " has no justification.");
+                throw new InvalidOperationException(ApplicabilityEntryPrefix + ControlId + " has no justification.");
             }
 
             if (Evidence == null)
             {
-                throw new InvalidOperationException("The statement of applicability entry " + ControlId + " has no evidence list.");
+                throw new InvalidOperationException(ApplicabilityEntryPrefix + ControlId + " has no evidence list.");
             }
 
             if (!applicable && !string.Equals(Status, ControlStatus.NotApplicable.ToString(), StringComparison.Ordinal))
             {
                 throw new InvalidOperationException(
-                    "The statement of applicability entry " + ControlId + " is excluded but the run reported " + Status + ".");
+                    ApplicabilityEntryPrefix + ControlId + " is excluded but the run reported " + Status + ".");
             }
         }
     }

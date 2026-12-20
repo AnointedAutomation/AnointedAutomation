@@ -28,6 +28,9 @@ namespace AnointedAutomation.Deliverability.TenDlc
     {
         /// <summary>The resource name the rules table is embedded under.</summary>
         internal const string ResourceName = "AnointedAutomation.Deliverability.tendlc-rules.json";
+        private const string SampleMessagePrefix = "Sample message ";
+        private const string TenDlcRulePrefix = "The 10DLC rule ";
+
 
         private static readonly RegexOptions MatchOptions = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
         private static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(100);
@@ -144,18 +147,18 @@ namespace AnointedAutomation.Deliverability.TenDlc
                 }
                 if (!file.Enabled.HasValue)
                 {
-                    throw new InvalidDataException("The 10DLC rule " + code + " must say whether it is enabled.");
+                    throw new InvalidDataException(TenDlcRulePrefix + code + " must say whether it is enabled.");
                 }
                 if (string.IsNullOrWhiteSpace(file.Source))
                 {
-                    throw new InvalidDataException("The 10DLC rule " + code + " must name its source.");
+                    throw new InvalidDataException(TenDlcRulePrefix + code + " must name its source.");
                 }
 
                 DateTime verified;
                 string lastVerified = file.LastVerified == null ? string.Empty : file.LastVerified.Trim();
                 if (!DateTime.TryParseExact(lastVerified, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out verified))
                 {
-                    throw new InvalidDataException("The 10DLC rule " + code + " must carry lastVerified as yyyy-MM-dd.");
+                    throw new InvalidDataException(TenDlcRulePrefix + code + " must carry lastVerified as yyyy-MM-dd.");
                 }
 
                 rules.Add(new TenDlcRule(code, ParseSeverity(file.Severity, code), file.Enabled.Value, file.Source.Trim(), lastVerified));
@@ -518,7 +521,7 @@ namespace AnointedAutomation.Deliverability.TenDlc
                     return DeliverabilitySeverity.Info;
                 }
             }
-            throw new InvalidDataException("The 10DLC rule " + code + " must name the severity error, warning or info.");
+            throw new InvalidDataException(TenDlcRulePrefix + code + " must name the severity error, warning or info.");
         }
 
         /// <summary>Compiles a table pattern with the shared options and timeout.</summary>
@@ -692,7 +695,7 @@ namespace AnointedAutomation.Deliverability.TenDlc
                 Add(
                     report,
                     rule,
-                    "Sample message "
+                    SampleMessagePrefix
                     + i.ToString(CultureInfo.InvariantCulture)
                     + " never names the brand "
                     + BrandText(registration.BrandLegalName)
@@ -744,7 +747,7 @@ namespace AnointedAutomation.Deliverability.TenDlc
                     Add(
                         report,
                         rule,
-                        "Sample message "
+                        SampleMessagePrefix
                         + i.ToString(CultureInfo.InvariantCulture)
                         + " links through the public URL shortener "
                         + host
@@ -778,7 +781,7 @@ namespace AnointedAutomation.Deliverability.TenDlc
                 Add(
                     report,
                     rule,
-                    "Sample message "
+                    SampleMessagePrefix
                     + i.ToString(CultureInfo.InvariantCulture)
                     + " contains the marketing phrase \""
                     + keyword
@@ -810,7 +813,7 @@ namespace AnointedAutomation.Deliverability.TenDlc
                 Add(
                     report,
                     rule,
-                    "Sample message "
+                    SampleMessagePrefix
                     + i.ToString(CultureInfo.InvariantCulture)
                     + " contains the URL "
                     + urls[0]

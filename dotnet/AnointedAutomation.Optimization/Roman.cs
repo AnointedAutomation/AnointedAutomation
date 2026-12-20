@@ -34,7 +34,7 @@ namespace AnointedAutomation.Optimization
 
             const string romanChars = "IVXLCDM";
 
-            IEnumerable<string> words = Regex.Split(input.ToUpperInvariant(), @"[^A-Z]+")
+            IEnumerable<string> words = Regex.Split(input.ToUpperInvariant(), @"[^A-Z]+", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2))
                 .Where(w => !string.IsNullOrEmpty(w));
 
             foreach (string word in words)

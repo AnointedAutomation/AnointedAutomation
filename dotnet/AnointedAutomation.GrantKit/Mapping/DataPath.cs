@@ -21,6 +21,8 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public sealed class DataPath
     {
+        private const string AtIndex = "' at index ";
+
         private readonly IReadOnlyList<DataPathSegment> segments;
 
         private DataPath(IReadOnlyList<DataPathSegment> segments)
@@ -141,7 +143,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 {
                     error = "The path has the character '"
                         + CharAt(text, position)
-                        + "' at index "
+                        + AtIndex
                         + position.ToString(CultureInfo.InvariantCulture)
                         + " where a segment name starts with a letter or an underscore.";
                     return false;
@@ -168,7 +170,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 {
                     error = "The path has the character '"
                         + text[position]
-                        + "' at index "
+                        + AtIndex
                         + position.ToString(CultureInfo.InvariantCulture)
                         + " where a dot or a selector belongs.";
                     return false;
@@ -225,7 +227,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             {
                 error = "The selector has the character '"
                     + text[position]
-                    + "' at index "
+                    + AtIndex
                     + position.ToString(CultureInfo.InvariantCulture)
                     + " where ']' belongs.";
                 return false;
@@ -301,7 +303,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 int number;
                 if (!int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out number))
                 {
-                    error = "The index '" + digits + "' at index "
+                    error = "The index '" + digits + AtIndex
                         + start.ToString(CultureInfo.InvariantCulture) + " is too large.";
                     return false;
                 }
@@ -325,7 +327,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
             if (position == text.Length || text[position] != '=')
             {
-                error = "The filter name '" + name + "' at index "
+                error = "The filter name '" + name + AtIndex
                     + position.ToString(CultureInfo.InvariantCulture) + " needs '=' after it.";
                 return false;
             }

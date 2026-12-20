@@ -74,10 +74,10 @@ namespace AnointedAutomation.SEO.Meta
     /// </summary>
     public sealed class MetaHead
     {
-        private static readonly Regex AttributePattern = new Regex("(?<name>[A-Za-z_:][-A-Za-z0-9_:.]*)\\s*=\\s*(?:\"(?<value>[^\"]*)\"|'(?<value>[^']*)'|(?<value>[^\\s\"'>]+))", RegexOptions.CultureInvariant);
-        private static readonly Regex HtmlLangPattern = new Regex("<html\\b[^>]*\\blang\\s*=\\s*(?:\"(?<lang>[^\"]*)\"|'(?<lang>[^']*)')", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        private static readonly Regex TagPattern = new Regex("<\\s*(?<tag>meta|link)\\b(?<attrs>[^>]*)>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        private static readonly Regex TitlePattern = new Regex("<title\\b[^>]*>(?<text>.*?)</title\\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
+        private static readonly Regex AttributePattern = new Regex("(?<name>[A-Za-z_:][-A-Za-z0-9_:.]*)\\s*=\\s*(?:\"(?<value>[^\"]*)\"|'(?<value>[^']*)'|(?<value>[^\\s\"'>]+))", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+        private static readonly Regex HtmlLangPattern = new Regex("<html\\b[^>]*\\blang\\s*=\\s*(?:\"(?<lang>[^\"]*)\"|'(?<lang>[^']*)')", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+        private static readonly Regex TagPattern = new Regex("<\\s*(?<tag>meta|link)\\b(?<attrs>[^>]*)>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+        private static readonly Regex TitlePattern = new Regex("<title\\b[^>]*>(?<text>.*?)</title\\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         private readonly List<HreflangLink> _alternates;
         private readonly List<string> _canonicals;
@@ -290,7 +290,7 @@ namespace AnointedAutomation.SEO.Meta
 
         private static string CollapseWhitespace(string value)
         {
-            return Regex.Replace(value, "\\s+", " ").Trim();
+            return Regex.Replace(value, "\\s+", " ", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2)).Trim();
         }
 
         private static string Decode(string value)

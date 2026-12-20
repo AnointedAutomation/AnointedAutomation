@@ -12,6 +12,8 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public sealed class MappedField
     {
+        private const string MappedFieldPrefix = "Mapped field '";
+
         /// <summary>Creates one mapped field.</summary>
         /// <param name="FieldId">The template field id, matching <c>^[a-z0-9][a-z0-9-]{0,63}$</c>.</param>
         /// <param name="SectionId">The template section id, matching <c>^[a-z0-9][a-z0-9-]{0,63}$</c>.</param>
@@ -56,12 +58,12 @@ namespace AnointedAutomation.GrantKit.Mapping
             if (Text != null && string.IsNullOrWhiteSpace(Text))
             {
                 throw new ArgumentException(
-                    "Mapped field '" + FieldId + "' must have text or null, not blank text.", nameof(Text));
+                    MappedFieldPrefix + FieldId + "' must have text or null, not blank text.", nameof(Text));
             }
             if (SourcePath != null && string.IsNullOrWhiteSpace(SourcePath))
             {
                 throw new ArgumentException(
-                    "Mapped field '" + FieldId + "' must have a source path or null, not a blank one.",
+                    MappedFieldPrefix + FieldId + "' must have a source path or null, not a blank one.",
                     nameof(SourcePath));
             }
             if (AnswerId != null && !IdRules.IsValid(AnswerId))
@@ -72,23 +74,23 @@ namespace AnointedAutomation.GrantKit.Mapping
             if (answerVersion != null && answerVersion.Value < 1)
             {
                 throw new ArgumentException(
-                    "Mapped field '" + FieldId + "' needs an answer version of 1 or more, not " + answerVersion.Value + ".",
+                    MappedFieldPrefix + FieldId + "' needs an answer version of 1 or more, not " + answerVersion.Value + ".",
                     nameof(answerVersion));
             }
             if (AnswerId == null && answerVersion != null)
             {
                 throw new ArgumentException(
-                    "Mapped field '" + FieldId + "' has an answer version without an answer id.", nameof(answerVersion));
+                    MappedFieldPrefix + FieldId + "' has an answer version without an answer id.", nameof(answerVersion));
             }
             if (AnswerId != null && answerVersion == null)
             {
                 throw new ArgumentException(
-                    "Mapped field '" + FieldId + "' has an answer id without an answer version.", nameof(answerVersion));
+                    MappedFieldPrefix + FieldId + "' has an answer id without an answer version.", nameof(answerVersion));
             }
             if (count != null && count.Value < 0)
             {
                 throw new ArgumentException(
-                    "Mapped field '" + FieldId + "' needs a count of 0 or more, not " + count.Value + ".",
+                    MappedFieldPrefix + FieldId + "' needs a count of 0 or more, not " + count.Value + ".",
                     nameof(count));
             }
 

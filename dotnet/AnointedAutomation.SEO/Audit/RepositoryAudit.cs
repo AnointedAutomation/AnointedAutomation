@@ -211,7 +211,7 @@ namespace AnointedAutomation.SEO.Audit
 
         private static readonly Regex CanonicalOriginPattern = new Regex(
             "<link[^>]*rel\\s*=\\s*[\"']canonical[\"'][^>]*href\\s*=\\s*[\"'](?<href>https?://[^/\"']+)",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         private static readonly string[] StaticRoots = { "", "public", "static", "www", "dist", "build", "out" };
 

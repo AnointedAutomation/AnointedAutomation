@@ -11,6 +11,10 @@ namespace AnointedAutomation.SEO.Audit
     /// <summary>Maps source files to the public routes they expose, using framework conventions.</summary>
     internal static class RepositoryRouteScanner
     {
+        private const string IndexName = "index";
+        private const string RouteReadFailurePrefix = "The route scanner could not read ";
+        private const string UnreadableRouteCode = "repository.routes.unreadable";
+
         private static readonly HashSet<string> HtmlRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "public", "static", "www", "dist", "build", "out",
@@ -18,11 +22,11 @@ namespace AnointedAutomation.SEO.Audit
 
         private static readonly Regex JsxRoutePattern = new Regex(
             "<Route\\b[^>]*\\bpath\\s*=\\s*[\"'](?<path>[^\"']+)[\"']",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         private static readonly Regex ObjectRoutePattern = new Regex(
             "\\bpath\\s*:\\s*[\"'](?<path>[^\"']+)[\"']",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         private static readonly HashSet<string> PageExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -31,11 +35,11 @@ namespace AnointedAutomation.SEO.Audit
 
         private static readonly Regex RouteCallPattern = new Regex(
             "\\b(?:route|createFileRoute)\\s*\\(\\s*[\"'](?<path>[^\"']+)[\"']",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         private static readonly Regex RouterObjectContext = new Regex(
             "createBrowserRouter|createRouter|createMemoryRouter|RouterProvider|useRoutes|\\broutes\\s*=",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>Scans the files and returns the routes they expose, deduplicated and sorted.</summary>
         /// <param name="files">The full paths of the files to inspect.</param>
@@ -146,7 +150,7 @@ namespace AnointedAutomation.SEO.Audit
                 parts.Add(converted);
             }
 
-            if (file != null && !(dropIndex && string.Equals(file, "index", StringComparison.OrdinalIgnoreCase)))
+            if (file != null && !(dropIndex && string.Equals(file, IndexName, StringComparison.OrdinalIgnoreCase)))
             {
                 string? converted = ConvertSegment(file);
                 if (converted == null)
@@ -235,13 +239,13 @@ namespace AnointedAutomation.SEO.Audit
                     }
                     catch (IOException ex)
                     {
-                        LogMessage.Warning("The route scanner could not read " + relative + ".", ex);
-                        report.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
+                        LogMessage.Warning(RouteReadFailurePrefix + relative + ".", ex);
+                        report.Add(new SeoFinding(UnreadableRouteCode, SeoSeverity.Warning, RouteReadFailurePrefix + relative + ": " + ex.Message, null));
                     }
                     catch (UnauthorizedAccessException ex)
                     {
-                        LogMessage.Warning("The route scanner could not read " + relative + ": access denied.", ex);
-                        report.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
+                        LogMessage.Warning(RouteReadFailurePrefix + relative + ": access denied.", ex);
+                        report.Add(new SeoFinding(UnreadableRouteCode, SeoSeverity.Warning, RouteReadFailurePrefix + relative + ": " + ex.Message, null));
                     }
                 }
             }
@@ -389,7 +393,7 @@ namespace AnointedAutomation.SEO.Audit
             {
                 directories.Add(segments[i]);
             }
-            string? path = BuildPath(directories, string.Equals(name, "index", StringComparison.OrdinalIgnoreCase) ? null : file, false);
+            string? path = BuildPath(directories, string.Equals(name, IndexName, StringComparison.OrdinalIgnoreCase) ? null : file, false);
             return path == null ? null : new PublicEndpoint(path, "page", Relative(segments), "html");
         }
 
@@ -518,7 +522,7 @@ namespace AnointedAutomation.SEO.Audit
             {
                 string part = routeParts[i];
                 if (string.Equals(part, "_index", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(part, "index", StringComparison.OrdinalIgnoreCase))
+                    || string.Equals(part, IndexName, StringComparison.OrdinalIgnoreCase))
                 {
                     index = true;
                     continue;
@@ -603,7 +607,7 @@ namespace AnointedAutomation.SEO.Audit
             {
                 directories.Add(parts[i]);
             }
-            string? path = BuildPath(directories, string.Equals(name, "index", StringComparison.OrdinalIgnoreCase) ? null : parts[parts.Length - 1], false);
+            string? path = BuildPath(directories, string.Equals(name, IndexName, StringComparison.OrdinalIgnoreCase) ? null : parts[parts.Length - 1], false);
             return path == null ? null : new PublicEndpoint(path, "page", relative, "vite");
         }
 
@@ -635,14 +639,14 @@ namespace AnointedAutomation.SEO.Audit
             }
             catch (IOException ex)
             {
-                LogMessage.Warning("The route scanner could not read " + relative + ".", ex);
-                report.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
+                LogMessage.Warning(RouteReadFailurePrefix + relative + ".", ex);
+                report.Add(new SeoFinding(UnreadableRouteCode, SeoSeverity.Warning, RouteReadFailurePrefix + relative + ": " + ex.Message, null));
                 return endpoints;
             }
             catch (UnauthorizedAccessException ex)
             {
-                LogMessage.Warning("The route scanner could not read " + relative + ": access denied.", ex);
-                report.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
+                LogMessage.Warning(RouteReadFailurePrefix + relative + ": access denied.", ex);
+                report.Add(new SeoFinding(UnreadableRouteCode, SeoSeverity.Warning, RouteReadFailurePrefix + relative + ": " + ex.Message, null));
                 return endpoints;
             }
 

@@ -135,7 +135,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
             if (!string.IsNullOrWhiteSpace(ContentType))
             {
-                string type = ContentType!.ToLowerInvariant();
+                string type = ContentType.ToLowerInvariant();
                 return type.Contains("html", StringComparison.Ordinal) || type.Contains("xml", StringComparison.Ordinal);
             }
 
