@@ -3,8 +3,8 @@
 // Edited by Takeria Thompson
 //
 // Proves NamingRules reproduces, byte for byte, the three private copies it replaced (Objects.API JsonCasingConvention,
-// Repository.Mongo HybridElementNameConvention, Repository.Mongo SnakeCaseElementNameConvention). The "Legacy*" methods
-// helpers retain the old casing formulas. Snake case expectations were captured from develop at 830357a6.
+// Repository.Mongo HybridElementNameConvention, Repository.Mongo SnakeCaseElementNameConvention).
+// The legacy helpers retain the old casing formulas. Snake case expectations came from develop at 830357a6.
 
 using System;
 using System.Collections.Generic;
