@@ -376,33 +376,57 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         private bool TryValidateAgent(string agent, [NotNullWhen(true)] out Uri? origin)
         {
             origin = null;
-            Uri? parsed;
-            if (!Uri.TryCreate(agent, UriKind.Absolute, out parsed))
+            if (!Uri.TryCreate(agent, UriKind.Absolute, out Uri? parsed))
             {
                 return false;
             }
-            bool https = string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);
-            bool http = string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal);
-            if (!https && (!http || _options.RequireHttps))
+            if (!IsAllowedScheme(parsed))
             {
                 return false;
             }
-            if (parsed.UserInfo.Length != 0 || parsed.Query.Length != 0 || parsed.Fragment.Length != 0 || !string.Equals(parsed.AbsolutePath, "/", StringComparison.Ordinal))
+            if (HasInvalidUriComponents(parsed))
             {
                 return false;
             }
-            string host = parsed.DnsSafeHost.Trim('[', ']');
-            if (host.Length == 0 || (!_options.AllowPrivateHosts && HostGuard.IsBlockedHostName(host)))
-            {
-                return false;
-            }
-            IPAddress? literal;
-            if (IPAddress.TryParse(host, out literal) && !_options.AllowPrivateHosts && HostGuard.IsBlockedAddress(literal))
+            if (IsBlockedHost(parsed))
             {
                 return false;
             }
             origin = parsed;
             return true;
+        }
+
+        private bool IsAllowedScheme(Uri parsed)
+        {
+            bool https = string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);
+            bool http = string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal);
+            return https || (http && !_options.RequireHttps);
+        }
+
+        private static bool HasInvalidUriComponents(Uri parsed)
+        {
+            return parsed.UserInfo.Length != 0
+                || parsed.Query.Length != 0
+                || parsed.Fragment.Length != 0
+                || !string.Equals(parsed.AbsolutePath, "/", StringComparison.Ordinal);
+        }
+
+        private bool IsBlockedHost(Uri parsed)
+        {
+            string host = parsed.DnsSafeHost.Trim('[', ']');
+            if (host.Length == 0)
+            {
+                return true;
+            }
+            if (!_options.AllowPrivateHosts && HostGuard.IsBlockedHostName(host))
+            {
+                return true;
+            }
+            if (IPAddress.TryParse(host, out IPAddress? literal) && !_options.AllowPrivateHosts && HostGuard.IsBlockedAddress(literal))
+            {
+                return true;
+            }
+            return false;
         }
 
         private static bool SameOriginAndPath(Uri finalUri, Uri origin, string path)

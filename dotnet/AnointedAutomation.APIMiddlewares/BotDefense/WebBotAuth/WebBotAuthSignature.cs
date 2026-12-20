@@ -166,6 +166,50 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <param name="header">The Signature-Input header value.</param>
         /// <returns>The parsed inputs, in header order.</returns>
         /// <exception cref="FormatException">The header is not a valid structured field of inner lists with parameters.</exception>
+        private static WebBotAuthSignatureInput ParseSignatureInputItem(string item)
+        {
+            int equals = item.IndexOf('=');
+            if (equals <= 0)
+            {
+                throw new FormatException("Signature-Input item has no label.");
+            }
+            string label = item.Substring(0, equals).Trim();
+            string value = item.Substring(equals + 1).Trim();
+            if (label.Length == 0 || value.Length == 0 || value[0] != '(')
+            {
+                throw new FormatException("Signature-Input item '" + label + "' has no inner list.");
+            }
+            int close = FindClosingParenthesis(value);
+            if (close < 0)
+            {
+                throw new FormatException("Signature-Input item '" + label + "' has an unterminated inner list.");
+            }
+            string inner = value.Substring(1, close - 1);
+            string parameters = value.Substring(close + 1);
+            List<string> components = new List<string>();
+            foreach (string component in SplitInnerList(inner))
+            {
+                string trimmed = component.Trim();
+                if (trimmed.Length == 0)
+                {
+                    continue;
+                }
+                int closeQuote = trimmed[0] == '"' ? FindClosingQuote(trimmed) : -1;
+                if (closeQuote < 1 || (closeQuote + 1 < trimmed.Length && trimmed[closeQuote + 1] != ';'))
+                {
+                    throw new FormatException("Signature-Input component '" + trimmed + "' is not a quoted string.");
+                }
+                // The identifier is kept exactly as written (quotes and parameters included), because the
+                // signature base must reproduce it byte for byte.
+                components.Add(trimmed);
+            }
+            if (components.Count == 0)
+            {
+                throw new FormatException("Signature-Input item '" + label + "' covers no components.");
+            }
+            return new WebBotAuthSignatureInput(label, components, ParseParameters(parameters), value);
+        }
+
         public static IReadOnlyList<WebBotAuthSignatureInput> ParseSignatureInput(string header)
         {
             if (string.IsNullOrWhiteSpace(header))
@@ -175,46 +219,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             List<WebBotAuthSignatureInput> inputs = new List<WebBotAuthSignatureInput>();
             foreach (string item in SplitTopLevel(header))
             {
-                int equals = item.IndexOf('=');
-                if (equals <= 0)
-                {
-                    throw new FormatException("Signature-Input item has no label.");
-                }
-                string label = item.Substring(0, equals).Trim();
-                string value = item.Substring(equals + 1).Trim();
-                if (label.Length == 0 || value.Length == 0 || value[0] != '(')
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' has no inner list.");
-                }
-                int close = FindClosingParenthesis(value);
-                if (close < 0)
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' has an unterminated inner list.");
-                }
-                string inner = value.Substring(1, close - 1);
-                string parameters = value.Substring(close + 1);
-                List<string> components = new List<string>();
-                foreach (string component in SplitInnerList(inner))
-                {
-                    string trimmed = component.Trim();
-                    if (trimmed.Length == 0)
-                    {
-                        continue;
-                    }
-                    int closeQuote = trimmed[0] == '"' ? FindClosingQuote(trimmed) : -1;
-                    if (closeQuote < 1 || (closeQuote + 1 < trimmed.Length && trimmed[closeQuote + 1] != ';'))
-                    {
-                        throw new FormatException("Signature-Input component '" + trimmed + "' is not a quoted string.");
-                    }
-                    // The identifier is kept exactly as written (quotes and parameters included), because the
-                    // signature base must reproduce it byte for byte.
-                    components.Add(trimmed);
-                }
-                if (components.Count == 0)
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' covers no components.");
-                }
-                inputs.Add(new WebBotAuthSignatureInput(label, components, ParseParameters(parameters), value));
+                inputs.Add(ParseSignatureInputItem(item));
             }
             if (inputs.Count == 0)
             {
@@ -294,6 +299,16 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             return defaultPort ? host : host + ":" + target.Port.ToString(CultureInfo.InvariantCulture);
         }
 
+        private static string SignatureAgent(WebBotAuthRequest request)
+        {
+            string? agent = request.Header("Signature-Agent");
+            if (agent == null)
+            {
+                throw new FormatException("@signature-agent is covered but Signature-Agent is absent.");
+            }
+            return agent.Trim();
+        }
+
         private static string Derived(WebBotAuthRequest request, Uri target, string name)
         {
             switch (name.ToLowerInvariant())
@@ -311,12 +326,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 case "@scheme":
                     return target.Scheme;
                 case "@signature-agent":
-                    string? agent = request.Header("Signature-Agent");
-                    if (agent == null)
-                    {
-                        throw new FormatException("@signature-agent is covered but Signature-Agent is absent.");
-                    }
-                    return agent.Trim();
+                    return SignatureAgent(request);
                 default:
                     throw new FormatException("Unsupported derived component " + name + ".");
             }

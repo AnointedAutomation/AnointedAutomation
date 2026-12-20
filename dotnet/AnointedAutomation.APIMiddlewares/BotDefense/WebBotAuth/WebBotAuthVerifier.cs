@@ -107,40 +107,17 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 throw new ArgumentNullException(nameof(request));
             }
-            string? signatureInput = request.Header("Signature-Input");
-            string? signatureHeader = request.Header("Signature");
-            if (string.IsNullOrWhiteSpace(signatureInput) && string.IsNullOrWhiteSpace(signatureHeader))
+            WebBotAuthResult? early = TryParseHeadersAndAgent(request, out string? signatureInput, out string? signatureHeader, out string? agent);
+            if (early != null)
             {
-                return WebBotAuthResult.Unsigned("The request carries no Signature-Input and no Signature header.");
-            }
-            if (string.IsNullOrWhiteSpace(signatureInput) || string.IsNullOrWhiteSpace(signatureHeader))
-            {
-                return WebBotAuthResult.Malformed("Signature-Input and Signature must be sent together.");
-            }
-            string? agent;
-            try
-            {
-                agent = WebBotAuthSignatureParser.ParseSignatureAgent(request.Header("Signature-Agent"));
-            }
-            catch (FormatException ex)
-            {
-                LogMalformed("Signature-Agent", null, null, ex);
-                return WebBotAuthResult.Malformed(ex.Message);
-            }
-            if (agent == null)
-            {
-                return WebBotAuthResult.Malformed("Signature-Agent is required and names the agent's key directory.");
-            }
-            if (Options.RequireHttps && agent.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
-            {
-                return WebBotAuthResult.Malformed("Signature-Agent must be an https origin.", agent);
+                return early;
             }
             IReadOnlyList<WebBotAuthSignatureInput> inputs;
             IReadOnlyDictionary<string, byte[]> signatures;
             try
             {
-                inputs = WebBotAuthSignatureParser.ParseSignatureInput(signatureInput);
-                signatures = WebBotAuthSignatureParser.ParseSignatures(signatureHeader);
+                inputs = WebBotAuthSignatureParser.ParseSignatureInput(signatureInput!);
+                signatures = WebBotAuthSignatureParser.ParseSignatures(signatureHeader!);
             }
             catch (FormatException ex)
             {
@@ -151,7 +128,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             WebBotAuthKeySet? keySet;
             try
             {
-                keySet = await _directories.GetAsync(agent, cancellationToken).ConfigureAwait(false);
+                keySet = await _directories.GetAsync(agent!, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -167,6 +144,46 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 return WebBotAuthResult.DirectoryUnavailable("The key directory at " + agent + " is unavailable or empty.", agent);
             }
 
+            return VerifyInputs(request, inputs, signatures, keySet, agent!);
+        }
+
+        private WebBotAuthResult? TryParseHeadersAndAgent(WebBotAuthRequest request, out string? signatureInput, out string? signatureHeader, out string? agent)
+        {
+            signatureInput = request.Header("Signature-Input");
+            signatureHeader = request.Header("Signature");
+            if (string.IsNullOrWhiteSpace(signatureInput) && string.IsNullOrWhiteSpace(signatureHeader))
+            {
+                agent = null;
+                return WebBotAuthResult.Unsigned("The request carries no Signature-Input and no Signature header.");
+            }
+            if (string.IsNullOrWhiteSpace(signatureInput) || string.IsNullOrWhiteSpace(signatureHeader))
+            {
+                agent = null;
+                return WebBotAuthResult.Malformed("Signature-Input and Signature must be sent together.");
+            }
+            try
+            {
+                agent = WebBotAuthSignatureParser.ParseSignatureAgent(request.Header("Signature-Agent"));
+            }
+            catch (FormatException ex)
+            {
+                agent = null;
+                LogMalformed("Signature-Agent", null, null, ex);
+                return WebBotAuthResult.Malformed(ex.Message);
+            }
+            if (agent == null)
+            {
+                return WebBotAuthResult.Malformed("Signature-Agent is required and names the agent's key directory.");
+            }
+            if (Options.RequireHttps && agent.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            {
+                return WebBotAuthResult.Malformed("Signature-Agent must be an https origin.", agent);
+            }
+            return null;
+        }
+
+        private WebBotAuthResult VerifyInputs(WebBotAuthRequest request, IReadOnlyList<WebBotAuthSignatureInput> inputs, IReadOnlyDictionary<string, byte[]> signatures, WebBotAuthKeySet keySet, string agent)
+        {
             WebBotAuthResult? failure = null;
             foreach (WebBotAuthSignatureInput input in inputs)
             {
@@ -234,6 +251,19 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             return until;
         }
 
+        private static string? ResolveEcAlgorithm(string? crv)
+        {
+            if (string.Equals(crv, "P-256", StringComparison.OrdinalIgnoreCase))
+            {
+                return "ecdsa-p256-sha256";
+            }
+            if (string.Equals(crv, "P-384", StringComparison.OrdinalIgnoreCase))
+            {
+                return "ecdsa-p384-sha384";
+            }
+            return null;
+        }
+
         private static string ResolveAlgorithm(string? declared, WebBotAuthKey key)
         {
             if (declared != null && BclWebBotAuthSignatureVerifier.Normalize(declared).Length > 0)
@@ -246,13 +276,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             if (string.Equals(key.Kty, "EC", StringComparison.OrdinalIgnoreCase))
             {
-                if (string.Equals(key.Crv, "P-256", StringComparison.OrdinalIgnoreCase))
+                string? ec = ResolveEcAlgorithm(key.Crv);
+                if (ec != null)
                 {
-                    return "ecdsa-p256-sha256";
-                }
-                if (string.Equals(key.Crv, "P-384", StringComparison.OrdinalIgnoreCase))
-                {
-                    return "ecdsa-p384-sha384";
+                    return ec;
                 }
             }
             if (string.Equals(key.Kty, "RSA", StringComparison.OrdinalIgnoreCase))

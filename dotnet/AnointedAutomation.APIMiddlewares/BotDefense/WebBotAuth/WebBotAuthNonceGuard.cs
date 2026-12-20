@@ -99,46 +99,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             DateTimeOffset now = _clock();
             lock (_gate)
             {
-                Partition? partition;
-                if (!_partitions.TryGetValue(signer, out partition))
+                if (!TryGetOrCreatePartition(signer, now, out Partition? partition))
                 {
-                    if (_partitions.Count >= _maxSigners)
-                    {
-                        DropExpiredSigners(now);
-                        if (_partitions.Count >= _maxSigners)
-                        {
-                            return false;
-                        }
-                    }
-                    partition = new Partition();
-                    _partitions[signer] = partition;
+                    return false;
                 }
-                DateTimeOffset existing;
-                if (partition.Seen.TryGetValue(nonce, out existing))
-                {
-                    if (existing > now)
-                    {
-                        return false;
-                    }
-                    partition.Seen.Remove(nonce);
-                    _count--;
-                }
-                if (partition.Seen.Count >= _capacity)
-                {
-                    Sweep(partition, now);
-                    if (partition.Seen.Count >= _capacity)
-                    {
-                        return false;
-                    }
-                }
-                DateTimeOffset until = expiresAt > now ? expiresAt : now;
-                partition.Seen[nonce] = until;
-                _count++;
-                if (until < partition.earliestExpiry)
-                {
-                    partition.earliestExpiry = until;
-                }
-                return true;
+                return RecordNonce(partition!, nonce, now, expiresAt);
             }
         }
 
@@ -157,6 +122,36 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 _partitions.Remove(signer);
             }
+        }
+
+        private bool RecordNonce(Partition partition, string nonce, DateTimeOffset now, DateTimeOffset expiresAt)
+        {
+            DateTimeOffset existing;
+            if (partition.Seen.TryGetValue(nonce, out existing))
+            {
+                if (existing > now)
+                {
+                    return false;
+                }
+                partition.Seen.Remove(nonce);
+                _count--;
+            }
+            if (partition.Seen.Count >= _capacity)
+            {
+                Sweep(partition, now);
+                if (partition.Seen.Count >= _capacity)
+                {
+                    return false;
+                }
+            }
+            DateTimeOffset until = expiresAt > now ? expiresAt : now;
+            partition.Seen[nonce] = until;
+            _count++;
+            if (until < partition.earliestExpiry)
+            {
+                partition.earliestExpiry = until;
+            }
+            return true;
         }
 
         /// <summary>Removes the expired nonces of one signer; skipped until its earliest nonce has expired.</summary>
@@ -187,11 +182,33 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             partition.earliestExpiry = earliest;
         }
 
+        private bool TryGetOrCreatePartition(string signer, DateTimeOffset now, out Partition? partition)
+        {
+            if (_partitions.TryGetValue(signer, out partition))
+            {
+                return true;
+            }
+            if (_partitions.Count >= _maxSigners)
+            {
+                DropExpiredSigners(now);
+                if (_partitions.Count >= _maxSigners)
+                {
+                    partition = null;
+                    return false;
+                }
+            }
+            partition = new Partition();
+            _partitions[signer] = partition;
+            return true;
+        }
+
+
+
         private sealed class Partition
         {
-            public Dictionary<string, DateTimeOffset> Seen { get; } = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
-
             public DateTimeOffset earliestExpiry { get; set; } = DateTimeOffset.MaxValue;
+
+            public Dictionary<string, DateTimeOffset> Seen { get; } = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
         }
     }
 }
