@@ -104,9 +104,9 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
-        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
+        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, (string callerMemberName, string callerFilePath, int callerLineNumber) caller)
         {
-            return new LogMessage(0, messageType, message, exception, category, callProperties, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, messageType, message, exception, category, callProperties, caller);
         }
 
         /// <summary>
@@ -160,7 +160,7 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (LoggingFaults.CanRecover(ex))
             {
                 string? typeName = value.GetType().FullName;
                 // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while
