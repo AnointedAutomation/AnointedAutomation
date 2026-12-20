@@ -1942,7 +1942,7 @@
     },
     {
       "id": "AnointedAutomation.Templates",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "targetFramework": "net10.0",
       "description": "dotnet new templates: anointed-razor (Razor Pages) and anointed-blazor (Blazor Web App, interactive server), wired to AnointedAutomation.SSO and AnointedAutomation.SSO.UI with the client id and secret in user-secrets.",
       "notes": "Changed in 1.1.0: new apps start with nullable reference types enabled (Nullable is enable in the generated project); existing apps are not touched.",
