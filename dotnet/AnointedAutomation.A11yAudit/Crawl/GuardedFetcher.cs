@@ -71,7 +71,6 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <param name="body">The body text as it was read.</param>
         /// <param name="bytesRead">The bytes read.</param>
         /// <param name="failure">Why the page could not be read, or null.</param>
-        /// <param name="truncated">True when the body was cut at the byte cap.</param>
         internal GuardedFetchResult(
             string url,
             string? finalUrl,
@@ -79,8 +78,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
             string? contentType,
             string body,
             long bytesRead,
-            string? failure,
-            bool truncated = false)
+            string? failure)
         {
             Url = url;
             FinalUrl = finalUrl;
@@ -89,7 +87,6 @@ namespace AnointedAutomation.A11yAudit.Crawl
             Body = body;
             this.bytesRead = bytesRead;
             Failure = failure;
-            this.truncated = truncated;
         }
 
         /// <summary>The body text, or an empty string when there is none.</summary>
@@ -118,7 +115,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
         /// <summary>True when the body was cut at the byte cap.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public bool truncated { get; }
+        public bool truncated { get; init; }
 
         /// <summary>The URL asked for, normalized.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(0)]
@@ -322,8 +319,10 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 length,
                 answer.statusCode >= 200 && answer.statusCode <= 299
                     ? null
-                    : "The page answered HTTP " + answer.statusCode + ".",
-                truncated);
+                    : "The page answered HTTP " + answer.statusCode + ".")
+            {
+                truncated = truncated
+            };
             return result;
         }
 
