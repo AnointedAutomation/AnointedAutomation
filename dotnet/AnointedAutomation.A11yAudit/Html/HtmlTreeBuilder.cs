@@ -13,17 +13,17 @@ namespace AnointedAutomation.A11yAudit.Html
     /// </summary>
     internal sealed class HtmlTreeBuilder
     {
-        /// <summary>The elements that never take children.</summary>
-        private static readonly HashSet<string> VoidTags = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"
-        };
-
         /// <summary>The start tags that close an open paragraph.</summary>
         private static readonly HashSet<string> BlockTags = new HashSet<string>(StringComparer.Ordinal)
         {
             "address", "article", "aside", "blockquote", "div", "dl", "fieldset", "footer", "form", "h1", "h2", "h3",
             "h4", "h5", "h6", "header", "hr", "main", "nav", "ol", "p", "pre", "section", "table", "ul"
+        };
+
+        /// <summary>The head-only elements a synthesized head adopts from the top level.</summary>
+        private static readonly HashSet<string> HeadTags = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "base", "link", "meta", "style", "title"
         };
 
         /// <summary>The elements that close an open sibling of their own group when a start tag repeats the group.</summary>
@@ -38,17 +38,17 @@ namespace AnointedAutomation.A11yAudit.Html
             { "dd", "term" }
         };
 
-        /// <summary>The head-only elements a synthesized head adopts from the top level.</summary>
-        private static readonly HashSet<string> HeadTags = new HashSet<string>(StringComparer.Ordinal)
+        /// <summary>The elements that never take children.</summary>
+        private static readonly HashSet<string> VoidTags = new HashSet<string>(StringComparer.Ordinal)
         {
-            "base", "link", "meta", "style", "title"
+            "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"
         };
 
         private readonly List<HtmlElement> _allElements = new List<HtmlElement>();
         private readonly List<HtmlElement> _openElements = new List<HtmlElement>();
-        private HtmlElement _root;
         private bool _rootFromSource;
         private int _templateDepth;
+        private HtmlElement _root;
 
         /// <summary>Creates a builder with a synthesized root that the source's own <c>&lt;html&gt;</c> may replace.</summary>
         internal HtmlTreeBuilder()

@@ -18,9 +18,9 @@ namespace AnointedAutomation.Cryptography
     public static class BackupContainer
     {
         /// <summary>
-        /// The four magic bytes at the start of a backup.
+        /// The default plaintext segment size in bytes.
         /// </summary>
-        public const string Magic = "AABK";
+        public const uint DefaultSegmentSize = 65536;
 
         /// <summary>
         /// The only format byte this library writes.
@@ -28,29 +28,21 @@ namespace AnointedAutomation.Cryptography
         public const byte Format = 0x01;
 
         /// <summary>
+        /// The header length in bytes: magic, format, flags, salt, nonce prefix and segment size.
+        /// </summary>
+        public const int HeaderLength = 33;
+
+        /// <summary>
         /// The flag bit that says the key was given directly instead of derived from a password.
         /// </summary>
         public const byte KeyGivenFlag = 0x01;
 
-        /// <summary>
-        /// The salt length in bytes; it is zero when the key was given directly.
-        /// </summary>
-        public const int SaltLength = 16;
+        private const int KeyLength = AesGcm256.KeyLength;
 
         /// <summary>
-        /// The nonce prefix length in bytes.
+        /// The four magic bytes at the start of a backup.
         /// </summary>
-        public const int NoncePrefixLength = 7;
-
-        /// <summary>
-        /// The default plaintext segment size in bytes.
-        /// </summary>
-        public const uint DefaultSegmentSize = 65536;
-
-        /// <summary>
-        /// The smallest segment size a reader accepts.
-        /// </summary>
-        public const uint MinimumSegmentSize = 4096;
+        public const string Magic = "AABK";
 
         /// <summary>
         /// The largest segment size a reader accepts.
@@ -58,18 +50,36 @@ namespace AnointedAutomation.Cryptography
         public const uint MaximumSegmentSize = 1048576;
 
         /// <summary>
-        /// The header length in bytes: magic, format, flags, salt, nonce prefix and segment size.
+        /// The smallest segment size a reader accepts.
         /// </summary>
-        public const int HeaderLength = 33;
+        public const uint MinimumSegmentSize = 4096;
 
+        private const int NonceLength = AesGcm256.NonceLength;
+
+        /// <summary>
+        /// The nonce prefix length in bytes.
+        /// </summary>
+        public const int NoncePrefixLength = 7;
+
+        /// <summary>
+        /// The salt length in bytes; it is zero when the key was given directly.
+        /// </summary>
+        public const int SaltLength = 16;
         /// <summary>
         /// The GCM tag length in bytes.
         /// </summary>
         public const int TagLength = AesGcm256.TagLength;
-
-        private const int KeyLength = AesGcm256.KeyLength;
-        private const int NonceLength = AesGcm256.NonceLength;
         private static readonly byte[] MagicBytes = Encoding.ASCII.GetBytes(Magic);
+
+        /// <summary>
+        /// Says whether the first four bytes are the backup magic.
+        /// </summary>
+        /// <param name="first4">The first bytes of a file, which may be shorter than four.</param>
+        /// <returns>True when the bytes start with the backup magic.</returns>
+        public static bool LooksLikeBackup(ReadOnlySpan<byte> first4)
+        {
+            return first4.Length >= MagicBytes.Length && first4.Slice(0, MagicBytes.Length).SequenceEqual(MagicBytes);
+        }
 
         /// <summary>
         /// Seals a plaintext stream into a backup stream with a key derived from the password by PBKDF2-HMAC-SHA-512.
@@ -266,16 +276,6 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Says whether the first four bytes are the backup magic.
-        /// </summary>
-        /// <param name="first4">The first bytes of a file, which may be shorter than four.</param>
-        /// <returns>True when the bytes start with the backup magic.</returns>
-        public static bool LooksLikeBackup(ReadOnlySpan<byte> first4)
-        {
-            return first4.Length >= MagicBytes.Length && first4.Slice(0, MagicBytes.Length).SequenceEqual(MagicBytes);
-        }
-
-        /// <summary>
         /// Seals with caller chosen salt and nonce prefix, so a vector can reproduce the bytes.
         /// </summary>
         internal static byte[] SealWithRandomness(string password, ReadOnlySpan<byte> plaintext, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> noncePrefix, uint segmentSize)
@@ -305,55 +305,23 @@ namespace AnointedAutomation.Cryptography
             }
         }
 
-        private static void SealCore(Stream plaintext, Stream destination, byte[] key, byte flags, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> noncePrefix, uint segmentSize)
+        private static byte[] BuildHeader(byte flags, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> noncePrefix, uint segmentSize)
         {
-            if (segmentSize < MinimumSegmentSize || segmentSize > MaximumSegmentSize)
-            {
-                throw new ArgumentOutOfRangeException(nameof(segmentSize), "A backup segment size is 4096 to 1048576 bytes.");
-            }
+            byte[] header = new byte[HeaderLength];
+            MagicBytes.CopyTo(header, 0);
+            header[4] = Format;
+            header[5] = flags;
+            salt.CopyTo(header.AsSpan(6));
+            noncePrefix.CopyTo(header.AsSpan(6 + SaltLength));
+            BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(6 + SaltLength + NoncePrefixLength, 4), segmentSize);
+            return header;
+        }
 
-            byte[] header = BuildHeader(flags, salt, noncePrefix, segmentSize);
-            destination.Write(header, 0, header.Length);
-            byte[] current = SecretBuffer.Allocate((int)segmentSize);
-            byte[] next = SecretBuffer.Allocate((int)segmentSize);
-            byte[] sealedSegment = SecretBuffer.Allocate((int)segmentSize + TagLength);
-            Span<byte> nonce = stackalloc byte[NonceLength];
-            try
-            {
-                int currentLength = ReadBlock(plaintext, current, 0, current.Length);
-                uint index = 0;
-                while (true)
-                {
-                    int nextLength = ReadBlock(plaintext, next, 0, next.Length);
-                    bool last = nextLength == 0;
-                    if (index == uint.MaxValue && !last)
-                    {
-                        throw new InvalidOperationException("The backup reached its maximum segment count.");
-                    }
-
-                    BuildNonce(noncePrefix, index, last, nonce);
-                    int sealedLength = currentLength + TagLength;
-                    AesGcm256.Seal(key, nonce, current.AsSpan(0, currentLength), header, sealedSegment.AsSpan(0, sealedLength));
-                    destination.Write(sealedSegment, 0, sealedLength);
-                    if (last)
-                    {
-                        break;
-                    }
-
-                    byte[] swap = current;
-                    current = next;
-                    next = swap;
-                    currentLength = nextLength;
-                    index++;
-                }
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(current);
-                CryptographicOperations.ZeroMemory(next);
-                CryptographicOperations.ZeroMemory(sealedSegment);
-                CryptographicOperations.ZeroMemory(header);
-            }
+        private static void BuildNonce(ReadOnlySpan<byte> noncePrefix, uint index, bool last, Span<byte> nonce)
+        {
+            noncePrefix.CopyTo(nonce);
+            BinaryPrimitives.WriteUInt32BigEndian(nonce.Slice(NoncePrefixLength, 4), index);
+            nonce[NoncePrefixLength + 4] = last ? (byte)1 : (byte)0;
         }
 
         private static BackupOpenError OpenCore(Stream source, Stream destination, bool hasPassword, ReadOnlySpan<byte> password, ReadOnlySpan<byte> directKey, byte expectedFlags)
@@ -477,32 +445,6 @@ namespace AnointedAutomation.Cryptography
             }
         }
 
-        private static bool TryOpenSegment(byte[] key, ReadOnlySpan<byte> noncePrefix, uint index, bool last, byte[] cipherBuffer, int filled, byte[] header, byte[] plainBuffer)
-        {
-            Span<byte> nonce = stackalloc byte[NonceLength];
-            BuildNonce(noncePrefix, index, last, nonce);
-            return AesGcm256.TryOpen(key, nonce, cipherBuffer.AsSpan(0, filled), header, plainBuffer.AsSpan(0, filled - TagLength));
-        }
-
-        private static byte[] BuildHeader(byte flags, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> noncePrefix, uint segmentSize)
-        {
-            byte[] header = new byte[HeaderLength];
-            MagicBytes.CopyTo(header, 0);
-            header[4] = Format;
-            header[5] = flags;
-            salt.CopyTo(header.AsSpan(6));
-            noncePrefix.CopyTo(header.AsSpan(6 + SaltLength));
-            BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(6 + SaltLength + NoncePrefixLength, 4), segmentSize);
-            return header;
-        }
-
-        private static void BuildNonce(ReadOnlySpan<byte> noncePrefix, uint index, bool last, Span<byte> nonce)
-        {
-            noncePrefix.CopyTo(nonce);
-            BinaryPrimitives.WriteUInt32BigEndian(nonce.Slice(NoncePrefixLength, 4), index);
-            nonce[NoncePrefixLength + 4] = last ? (byte)1 : (byte)0;
-        }
-
         private static int ReadBlock(Stream stream, byte[] buffer, int offset, int count)
         {
             int read = 0;
@@ -518,6 +460,64 @@ namespace AnointedAutomation.Cryptography
             }
 
             return read;
+        }
+
+        private static void SealCore(Stream plaintext, Stream destination, byte[] key, byte flags, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> noncePrefix, uint segmentSize)
+        {
+            if (segmentSize < MinimumSegmentSize || segmentSize > MaximumSegmentSize)
+            {
+                throw new ArgumentOutOfRangeException(nameof(segmentSize), "A backup segment size is 4096 to 1048576 bytes.");
+            }
+
+            byte[] header = BuildHeader(flags, salt, noncePrefix, segmentSize);
+            destination.Write(header, 0, header.Length);
+            byte[] current = SecretBuffer.Allocate((int)segmentSize);
+            byte[] next = SecretBuffer.Allocate((int)segmentSize);
+            byte[] sealedSegment = SecretBuffer.Allocate((int)segmentSize + TagLength);
+            Span<byte> nonce = stackalloc byte[NonceLength];
+            try
+            {
+                int currentLength = ReadBlock(plaintext, current, 0, current.Length);
+                uint index = 0;
+                while (true)
+                {
+                    int nextLength = ReadBlock(plaintext, next, 0, next.Length);
+                    bool last = nextLength == 0;
+                    if (index == uint.MaxValue && !last)
+                    {
+                        throw new InvalidOperationException("The backup reached its maximum segment count.");
+                    }
+
+                    BuildNonce(noncePrefix, index, last, nonce);
+                    int sealedLength = currentLength + TagLength;
+                    AesGcm256.Seal(key, nonce, current.AsSpan(0, currentLength), header, sealedSegment.AsSpan(0, sealedLength));
+                    destination.Write(sealedSegment, 0, sealedLength);
+                    if (last)
+                    {
+                        break;
+                    }
+
+                    byte[] swap = current;
+                    current = next;
+                    next = swap;
+                    currentLength = nextLength;
+                    index++;
+                }
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(current);
+                CryptographicOperations.ZeroMemory(next);
+                CryptographicOperations.ZeroMemory(sealedSegment);
+                CryptographicOperations.ZeroMemory(header);
+            }
+        }
+
+        private static bool TryOpenSegment(byte[] key, ReadOnlySpan<byte> noncePrefix, uint index, bool last, byte[] cipherBuffer, int filled, byte[] header, byte[] plainBuffer)
+        {
+            Span<byte> nonce = stackalloc byte[NonceLength];
+            BuildNonce(noncePrefix, index, last, nonce);
+            return AesGcm256.TryOpen(key, nonce, cipherBuffer.AsSpan(0, filled), header, plainBuffer.AsSpan(0, filled - TagLength));
         }
     }
 }

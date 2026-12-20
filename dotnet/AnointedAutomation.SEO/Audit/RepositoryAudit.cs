@@ -79,7 +79,12 @@ namespace AnointedAutomation.SEO.Audit
     /// <summary>Limits for the repository audit.</summary>
     public sealed class RepositoryAuditOptions
     {
+        /// <summary>The site origin used to resolve canonical and hreflang checks, for example <c>https://example.com</c>. When null, the page's canonical origin is used.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string? BaseUrl { get; set; }
+
         /// <summary>Directories to skip. The default is dependency, build, VCS and tool output.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string[] ExcludeDirectories { get; set; } = new[]
         {
             ".git", ".hg", ".svn", ".next", ".nuxt", ".output", ".svelte-kit", ".astro", ".turbo", ".cache",
@@ -87,14 +92,13 @@ namespace AnointedAutomation.SEO.Audit
             "target", ".venv", "venv", "__pycache__", "Pods",
         };
 
-        /// <summary>The site origin used to resolve canonical and hreflang checks, for example <c>https://example.com</c>. When null, the page's canonical origin is used.</summary>
-        public string? BaseUrl { get; set; }
+        /// <summary>Candidate agent feed files, relative to the repository or a static root.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string[] FeedPaths { get; set; } = new[] { "openai.json", "feed.json", "products.jsonl" };
 
         /// <summary>The most files to inspect. Reaching it adds a warning. Default 50,000.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int MaxFiles { get; set; } = 50000;
-
-        /// <summary>Candidate agent feed files, relative to the repository or a static root.</summary>
-        public string[] FeedPaths { get; set; } = new[] { "openai.json", "feed.json", "products.jsonl" };
     }
 
     /// <summary>The offline audit's answer: the routes found, the scored report and the files it looked for.</summary>
@@ -205,11 +209,11 @@ namespace AnointedAutomation.SEO.Audit
         /// <summary>The largest robots, llms or HTML file the offline audit reads.</summary>
         internal const long MaxFileBytes = 4000000;
 
-        private static readonly string[] StaticRoots = { "", "public", "static", "www", "dist", "build", "out" };
-
         private static readonly Regex CanonicalOriginPattern = new Regex(
             "<link[^>]*rel\\s*=\\s*[\"']canonical[\"'][^>]*href\\s*=\\s*[\"'](?<href>https?://[^/\"']+)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private static readonly string[] StaticRoots = { "", "public", "static", "www", "dist", "build", "out" };
 
         /// <summary>Audits a repository directory.</summary>
         /// <param name="root">The repository root.</param>
@@ -359,6 +363,50 @@ namespace AnointedAutomation.SEO.Audit
             }
 
             return new RepositoryAuditResult(fullRoot, endpoints, report, resources);
+        }
+
+        /// <summary>
+        /// Reads a whole file when it is within the cap. A file over the cap gets an over-cap Warning and is not read,
+        /// so it is never misreported as invalid; an unreadable file gets a Warning carrying the error, matching how
+        /// the route scanner reports unreadable paths.
+        /// </summary>
+        /// <param name="fullPath">The file on disk.</param>
+        /// <param name="reportPath">The path the findings name.</param>
+        /// <param name="maxBytes">The largest file that is read.</param>
+        /// <param name="report">The report the findings go to.</param>
+        /// <param name="text">The file text, when it was read.</param>
+        /// <returns>True when the text was read in full.</returns>
+        internal static bool TryReadFile(string fullPath, string reportPath, long maxBytes, SeoReport report, [NotNullWhen(true)] out string? text)
+        {
+            text = null;
+            try
+            {
+                using (FileStream stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    if (stream.Length > maxBytes)
+                    {
+                        report.Add(AgentFileChecks.OverCap(reportPath, maxBytes));
+                        return false;
+                    }
+                    using (StreamReader reader = new StreamReader(stream, Encoding.UTF8, true, 8192))
+                    {
+                        text = reader.ReadToEnd();
+                        return true;
+                    }
+                }
+            }
+            catch (IOException exception)
+            {
+                LogMessage.Warning("The repository audit could not read the file " + reportPath + ".", exception);
+                report.Add(UnreadableFinding(reportPath, exception));
+                return false;
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                LogMessage.Warning("The repository audit could not read the file " + reportPath + ": access denied.", exception);
+                report.Add(UnreadableFinding(reportPath, exception));
+                return false;
+            }
         }
 
         private static string? ChildValue(XElement parent, string name)
@@ -583,50 +631,6 @@ namespace AnointedAutomation.SEO.Audit
                 }
             }
             return null;
-        }
-
-        /// <summary>
-        /// Reads a whole file when it is within the cap. A file over the cap gets an over-cap Warning and is not read,
-        /// so it is never misreported as invalid; an unreadable file gets a Warning carrying the error, matching how
-        /// the route scanner reports unreadable paths.
-        /// </summary>
-        /// <param name="fullPath">The file on disk.</param>
-        /// <param name="reportPath">The path the findings name.</param>
-        /// <param name="maxBytes">The largest file that is read.</param>
-        /// <param name="report">The report the findings go to.</param>
-        /// <param name="text">The file text, when it was read.</param>
-        /// <returns>True when the text was read in full.</returns>
-        internal static bool TryReadFile(string fullPath, string reportPath, long maxBytes, SeoReport report, [NotNullWhen(true)] out string? text)
-        {
-            text = null;
-            try
-            {
-                using (FileStream stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-                {
-                    if (stream.Length > maxBytes)
-                    {
-                        report.Add(AgentFileChecks.OverCap(reportPath, maxBytes));
-                        return false;
-                    }
-                    using (StreamReader reader = new StreamReader(stream, Encoding.UTF8, true, 8192))
-                    {
-                        text = reader.ReadToEnd();
-                        return true;
-                    }
-                }
-            }
-            catch (IOException exception)
-            {
-                LogMessage.Warning("The repository audit could not read the file " + reportPath + ".", exception);
-                report.Add(UnreadableFinding(reportPath, exception));
-                return false;
-            }
-            catch (UnauthorizedAccessException exception)
-            {
-                LogMessage.Warning("The repository audit could not read the file " + reportPath + ": access denied.", exception);
-                report.Add(UnreadableFinding(reportPath, exception));
-                return false;
-            }
         }
 
         private static SeoFinding UnreadableFinding(string reportPath, Exception exception)

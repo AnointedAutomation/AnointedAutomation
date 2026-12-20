@@ -29,6 +29,20 @@ namespace AnointedAutomation.Concepts
     public abstract class Love
     {
         /// <summary>
+        /// The reason recorded when a love is constructed: a concrete love is built as a choice already
+        /// made, so existing loves keep acting exactly as before (added in 1.1.0).
+        /// </summary>
+        public const string ConstructedCommitment = "Chosen when this love was made: we love because he first loved us (1 John 4:19).";
+
+        /// <summary>
+        /// The maximum value <see cref="Completeness"/> can return — the count of Biblical
+        /// attributes that define perfect love.
+        /// </summary>
+        public const int MaxCompleteness = 17;
+
+        private BehaviorNode? behavior;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="Love"/> class. Virtues default to their
         /// unformed state; concrete loves (such as <see cref="Agape"/>) establish their own
         /// character.
@@ -52,18 +66,236 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// The reason recorded when a love is constructed: a concrete love is built as a choice already
-        /// made, so existing loves keep acting exactly as before (added in 1.1.0).
+        /// Gets or sets the one (or thing) who is loved (Matthew 22:39).
         /// </summary>
-        public const string ConstructedCommitment = "Chosen when this love was made: we love because he first loved us (1 John 4:19).";
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string? Beloved
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets whether this love boasts. Agape "does not boast" (1 Corinthians 13:4),
+        /// so this is <c>false</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public bool boastful
+        {
+            get; set;
+        }
 
         /// <summary>
         /// Gets the bond: love itself, the third member of the triad lover x beloved x love
         /// (Augustine, De Trinitate VIII-IX), carrying the commitment gate (added in 1.1.0).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public Bond Bond
         {
             get;
+        }
+
+        /// <summary>
+        /// Gets or sets whether this love delights in evil. Agape "does not delight in evil"
+        /// (1 Corinthians 13:6), so this is <c>false</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public bool delightsInEvil
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets whether this love is easily angered. Agape "is not easily angered"
+        /// (1 Corinthians 13:5), so this is <c>false</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public bool easilyAngered
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets whether this love envies. Agape "does not envy" (1 Corinthians 13:4),
+        /// so this is <c>false</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public bool envious
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets the two Great Commandments on which all the Law and the Prophets hang
+        /// (Matthew 22:37-40).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public string[] GreatestCommandment { get; set; } = new[]
+        {
+            "Love the Lord your God with all your heart and with all your soul and with all your mind.",
+            "Love your neighbor as yourself."
+        };
+
+        /// <summary>
+        /// Gets or sets whether this love always hopes (1 Corinthians 13:7), so this is
+        /// <c>true</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        public bool hopeful
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets whether this love keeps a record of wrongs. Agape "keeps no record of
+        /// wrongs" (1 Corinthians 13:5), so this is <c>false</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        public bool keepsRecordOfWrongs
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets whether this love is kind. "Love is kind" (1 Corinthians 13:4), so this
+        /// is <c>true</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        public bool kind
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets the one who loves (Matthew 22:37-39).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        public string? Lover
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets whether this love never fails. "Love never fails" (1 Corinthians 13:8),
+        /// so this is <c>true</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
+        public bool neverFails
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets whether this love is patient. "Love is patient" (1 Corinthians 13:4), so
+        /// this is <c>true</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(12)]
+        public bool patient
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets whether this love always perseveres (1 Corinthians 13:7), so this is
+        /// <c>true</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(13)]
+        public bool perseveres
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets whether this love always protects (1 Corinthians 13:7), so this is
+        /// <c>true</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(14)]
+        public bool protects
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets whether this love is proud. Agape "is not proud" (1 Corinthians 13:4),
+        /// so this is <c>false</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(15)]
+        public bool proud
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets the Scripture reference describing this love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(16)]
+        public string Reference { get; set; } = "1 Corinthians 13:4-8";
+
+        /// <summary>
+        /// Gets or sets whether this love rejoices with the truth. Agape "rejoices with the truth"
+        /// (1 Corinthians 13:6), so this is <c>true</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(17)]
+        public bool rejoicesWithTruth
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets whether this love dishonors others (is rude). Agape "does not dishonor
+        /// others" (1 Corinthians 13:5), so this is <c>false</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(18)]
+        public bool rude
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets whether this love is sacrificial — willing to lay down its life. "Greater
+        /// love has no one than this: to lay down one's life for one's friends." (John 15:13; cf.
+        /// John 3:16). This is <c>true</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(19)]
+        public bool sacrificial
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets the full text of the love described in this entity (1 Corinthians 13:4-8).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(20)]
+        public string Scripture { get; set; } =
+            "Love is patient, love is kind. It does not envy, it does not boast, it is not proud. " +
+            "It does not dishonor others, it is not self-seeking, it is not easily angered, it keeps " +
+            "no record of wrongs. Love does not delight in evil but rejoices with the truth. It always " +
+            "protects, always trusts, always hopes, always perseveres. Love never fails.";
+
+        /// <summary>
+        /// Gets or sets whether this love is self-seeking. Agape "is not self-seeking"
+        /// (1 Corinthians 13:5), so this is <c>false</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(21)]
+        public bool selfSeeking
+        {
+            get; set;
+        }
+
+        /// <summary>
+        /// Gets or sets the source of this love. "We love because he first loved us." (1 John 4:19);
+        /// "God is love." (1 John 4:8). Defaults to God.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(22)]
+        public string Source { get; set; } = "God";
+
+        /// <summary>
+        /// Gets or sets whether this love always trusts (1 Corinthians 13:7), so this is
+        /// <c>true</c> in perfect love.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(23)]
+        public bool trusts
+        {
+            get; set;
         }
 
         /// <summary>
@@ -108,208 +340,6 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Gets or sets the one (or thing) who is loved (Matthew 22:39).
-        /// </summary>
-        public string? Beloved
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets whether this love boasts. Agape "does not boast" (1 Corinthians 13:4),
-        /// so this is <c>false</c> in perfect love.
-        /// </summary>
-        public bool boastful
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets whether this love delights in evil. Agape "does not delight in evil"
-        /// (1 Corinthians 13:6), so this is <c>false</c> in perfect love.
-        /// </summary>
-        public bool delightsInEvil
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets whether this love is easily angered. Agape "is not easily angered"
-        /// (1 Corinthians 13:5), so this is <c>false</c> in perfect love.
-        /// </summary>
-        public bool easilyAngered
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets whether this love envies. Agape "does not envy" (1 Corinthians 13:4),
-        /// so this is <c>false</c> in perfect love.
-        /// </summary>
-        public bool envious
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the two Great Commandments on which all the Law and the Prophets hang
-        /// (Matthew 22:37-40).
-        /// </summary>
-        public string[] GreatestCommandment { get; set; } = new[]
-        {
-            "Love the Lord your God with all your heart and with all your soul and with all your mind.",
-            "Love your neighbor as yourself."
-        };
-
-        /// <summary>
-        /// Gets or sets whether this love always hopes (1 Corinthians 13:7), so this is
-        /// <c>true</c> in perfect love.
-        /// </summary>
-        public bool hopeful
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets whether this love keeps a record of wrongs. Agape "keeps no record of
-        /// wrongs" (1 Corinthians 13:5), so this is <c>false</c> in perfect love.
-        /// </summary>
-        public bool keepsRecordOfWrongs
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets whether this love is kind. "Love is kind" (1 Corinthians 13:4), so this
-        /// is <c>true</c> in perfect love.
-        /// </summary>
-        public bool kind
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the one who loves (Matthew 22:37-39).
-        /// </summary>
-        public string? Lover
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets whether this love never fails. "Love never fails" (1 Corinthians 13:8),
-        /// so this is <c>true</c> in perfect love.
-        /// </summary>
-        public bool neverFails
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets whether this love is patient. "Love is patient" (1 Corinthians 13:4), so
-        /// this is <c>true</c> in perfect love.
-        /// </summary>
-        public bool patient
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets whether this love always perseveres (1 Corinthians 13:7), so this is
-        /// <c>true</c> in perfect love.
-        /// </summary>
-        public bool perseveres
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets whether this love always protects (1 Corinthians 13:7), so this is
-        /// <c>true</c> in perfect love.
-        /// </summary>
-        public bool protects
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets whether this love is proud. Agape "is not proud" (1 Corinthians 13:4),
-        /// so this is <c>false</c> in perfect love.
-        /// </summary>
-        public bool proud
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the Scripture reference describing this love.
-        /// </summary>
-        public string Reference { get; set; } = "1 Corinthians 13:4-8";
-
-        /// <summary>
-        /// Gets or sets whether this love rejoices with the truth. Agape "rejoices with the truth"
-        /// (1 Corinthians 13:6), so this is <c>true</c> in perfect love.
-        /// </summary>
-        public bool rejoicesWithTruth
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets whether this love dishonors others (is rude). Agape "does not dishonor
-        /// others" (1 Corinthians 13:5), so this is <c>false</c> in perfect love.
-        /// </summary>
-        public bool rude
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets whether this love is sacrificial — willing to lay down its life. "Greater
-        /// love has no one than this: to lay down one's life for one's friends." (John 15:13; cf.
-        /// John 3:16). This is <c>true</c> in perfect love.
-        /// </summary>
-        public bool sacrificial
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the full text of the love described in this entity (1 Corinthians 13:4-8).
-        /// </summary>
-        public string Scripture { get; set; } =
-            "Love is patient, love is kind. It does not envy, it does not boast, it is not proud. " +
-            "It does not dishonor others, it is not self-seeking, it is not easily angered, it keeps " +
-            "no record of wrongs. Love does not delight in evil but rejoices with the truth. It always " +
-            "protects, always trusts, always hopes, always perseveres. Love never fails.";
-
-        /// <summary>
-        /// Gets or sets whether this love is self-seeking. Agape "is not self-seeking"
-        /// (1 Corinthians 13:5), so this is <c>false</c> in perfect love.
-        /// </summary>
-        public bool selfSeeking
-        {
-            get; set;
-        }
-
-        /// <summary>
-        /// Gets or sets the source of this love. "We love because he first loved us." (1 John 4:19);
-        /// "God is love." (1 John 4:8). Defaults to God.
-        /// </summary>
-        public string Source { get; set; } = "God";
-
-        /// <summary>
-        /// Gets or sets whether this love always trusts (1 Corinthians 13:7), so this is
-        /// <c>true</c> in perfect love.
-        /// </summary>
-        public bool trusts
-        {
-            get; set;
-        }
-
-        private BehaviorNode? behavior;
-
-        /// <summary>
         /// Commits the will to this love (Deuteronomy 30:19; Joshua 24:15). Added in 1.1.0.
         /// </summary>
         /// <param name="reason">Why the will chooses.</param>
@@ -319,14 +349,6 @@ namespace AnointedAutomation.Concepts
             Bond.Commit(reason);
             return this;
         }
-
-        /// <summary>
-        /// Builds this love's behavior tree — its built-in repertoire of responses, in priority
-        /// order (normally a <see cref="Selector"/> of <see cref="Sequence"/>s ending in a fallback
-        /// <see cref="Deed"/>). Called once, lazily, on the first <see cref="Decide(Situation)"/>.
-        /// </summary>
-        /// <returns>The root <see cref="BehaviorNode"/> of this love's decision tree.</returns>
-        protected abstract BehaviorNode BuildBehavior();
 
         /// <summary>
         /// Counts how many of the seventeen Biblical attributes this love embodies — a measure of
@@ -425,12 +447,6 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// The maximum value <see cref="Completeness"/> can return — the count of Biblical
-        /// attributes that define perfect love.
-        /// </summary>
-        public const int MaxCompleteness = 17;
-
-        /// <summary>
         /// Whether this love "endures all things" (1 Corinthians 13:7, KJV) — it always perseveres.
         /// </summary>
         /// <returns><c>true</c> if this love perseveres.</returns>
@@ -519,5 +535,13 @@ namespace AnointedAutomation.Concepts
             Bond.Withdraw(reason);
             return this;
         }
+
+        /// <summary>
+        /// Builds this love's behavior tree — its built-in repertoire of responses, in priority
+        /// order (normally a <see cref="Selector"/> of <see cref="Sequence"/>s ending in a fallback
+        /// <see cref="Deed"/>). Called once, lazily, on the first <see cref="Decide(Situation)"/>.
+        /// </summary>
+        /// <returns>The root <see cref="BehaviorNode"/> of this love's decision tree.</returns>
+        protected abstract BehaviorNode BuildBehavior();
     }
 }

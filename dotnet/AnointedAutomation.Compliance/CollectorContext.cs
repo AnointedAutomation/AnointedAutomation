@@ -14,6 +14,23 @@ namespace AnointedAutomation.Compliance
     public sealed class CollectorContext
     {
         /// <summary>
+        /// The largest file the text reader will load, in bytes. Larger files are reported as unreadable rather than
+        /// pulled into memory, so an audit of a checkout holding a generated bundle does not exhaust the machine.
+        /// </summary>
+        internal const long MaxTextFileBytes = 4L * 1024L * 1024L;
+
+        /// <summary>
+        /// The directory names of the compliance tool itself: the auditor package, its command-line front end and its
+        /// tests. A walk never reports a file under one of them, so the tool does not flag its own detector pattern
+        /// strings or the fixtures it uses to test those detectors. Matching a whole path segment means the exclusion
+        /// still holds when the audit is pointed at a subdirectory of the repository.
+        /// </summary>
+        private static readonly string[] OwnProjectDirectoryNames =
+        {
+            "AnointedAutomation.Compliance", "AnointedAutomation.Compliance.Cli", "AnointedAutomation.Compliance.Tests"
+        };
+
+        /// <summary>
         /// The paths a walk skipped because a glob matched, folders ending in a slash.
         /// </summary>
         private readonly SortedSet<string> excludedPaths = new SortedSet<string>(StringComparer.Ordinal);
@@ -29,14 +46,14 @@ namespace AnointedAutomation.Compliance
         private readonly object scopeGate = new object();
 
         /// <summary>
-        /// The admitted files whose text could not be read.
-        /// </summary>
-        private readonly SortedSet<string> unreadableFiles = new SortedSet<string>(StringComparer.Ordinal);
-
-        /// <summary>
         /// The bounded cache scanned file text is read through.
         /// </summary>
         private readonly ScannedTextCache textCache;
+
+        /// <summary>
+        /// The admitted files whose text could not be read.
+        /// </summary>
+        private readonly SortedSet<string> unreadableFiles = new SortedSet<string>(StringComparer.Ordinal);
 
         /// <summary>
         /// Creates a context over one checkout with the default <see cref="ScanOptions"/>.
@@ -47,17 +64,6 @@ namespace AnointedAutomation.Compliance
             : this(rootPath, ScanOptions.Default)
         {
         }
-
-        /// <summary>
-        /// The directory names of the compliance tool itself: the auditor package, its command-line front end and its
-        /// tests. A walk never reports a file under one of them, so the tool does not flag its own detector pattern
-        /// strings or the fixtures it uses to test those detectors. Matching a whole path segment means the exclusion
-        /// still holds when the audit is pointed at a subdirectory of the repository.
-        /// </summary>
-        private static readonly string[] OwnProjectDirectoryNames =
-        {
-            "AnointedAutomation.Compliance", "AnointedAutomation.Compliance.Cli", "AnointedAutomation.Compliance.Tests"
-        };
 
         /// <summary>
         /// Creates a context over one checkout.
@@ -105,6 +111,17 @@ namespace AnointedAutomation.Compliance
         public ScanOptions Options { get; }
 
         /// <summary>
+        /// The repository root, with forward slashes and no trailing slash.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string RootPath { get; }
+
+        /// <summary>
+        /// The bounded text cache. For tests.
+        /// </summary>
+        internal ScannedTextCache TextCache => textCache;
+
+        /// <summary>
         /// Tells whether a file exists under the root, matching the file name ignoring case; a path outside the root is
         /// never found.
         /// </summary>
@@ -117,12 +134,6 @@ namespace AnointedAutomation.Compliance
         {
             return TryFindFile(relativePath, out _);
         }
-
-        /// <summary>
-        /// The repository root, with forward slashes and no trailing slash.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string RootPath { get; }
 
         /// <summary>
         /// Finds every file at or under the root whose name matches any of the given names, ignoring case.
@@ -141,6 +152,82 @@ namespace AnointedAutomation.Compliance
         public IReadOnlyList<string> FindFiles(params string[] fileNames)
         {
             return FindFilesCore(fileNames, null);
+        }
+
+        /// <summary>
+        /// Captures what the walks so far skipped, for a run report.
+        /// </summary>
+        /// <returns>A new scope.</returns>
+        public ScanScope SnapshotScope()
+        {
+            lock (scopeGate)
+            {
+                return new ScanScope
+                {
+                    ExcludePatterns = new List<string>(Options.ExcludePatterns),
+                    ExcludedPaths = new List<string>(excludedPaths),
+                    OversizedFiles = new List<string>(oversizedFiles),
+                    UnreadableFiles = new List<string>(unreadableFiles),
+                    maxScannedFiles = Options.MaxScannedFiles
+                };
+            }
+        }
+
+        /// <summary>
+        /// Tells whether a file exists under the root, matching the file name ignoring case; a path outside the root is
+        /// never found.
+        /// </summary>
+        /// <param name="relativePath">The path of the file relative to <see cref="RootPath"/>.</param>
+        /// <param name="actualPath">
+        /// The repository relative path of the file as it is on disk, with forward slashes, or an empty string when the
+        /// file was not found.
+        /// </param>
+        /// <returns>
+        /// True when the file exists under the root; false for a null or blank path, a missing file, or a path that
+        /// resolves outside the root.
+        /// </returns>
+        public bool TryFindFile(string? relativePath, out string actualPath)
+        {
+            actualPath = string.Empty;
+            if (string.IsNullOrWhiteSpace(relativePath))
+            {
+                return false;
+            }
+
+            string fullPath;
+            try
+            {
+                string rootFullPath = Path.GetFullPath(RootPath);
+                fullPath = Path.GetFullPath(Path.Combine(rootFullPath, relativePath.Replace('\\', '/')));
+                if (!IsUnderRoot(rootFullPath, fullPath))
+                {
+                    return false;
+                }
+            }
+            catch (ArgumentException ex)
+            {
+                LogMessage.Warning("CollectorContext.FileExists: the path '" + relativePath + "' is not valid.", ex);
+                return false;
+            }
+            catch (IOException ex)
+            {
+                LogMessage.Warning("CollectorContext.FileExists: the path '" + relativePath + "' could not be resolved.", ex);
+                return false;
+            }
+            catch (NotSupportedException ex)
+            {
+                LogMessage.Warning("CollectorContext.FileExists: the path '" + relativePath + "' is not supported.", ex);
+                return false;
+            }
+
+            string actualFullPath;
+            if (TryMatchFileName(fullPath, out actualFullPath))
+            {
+                actualPath = RelativeTo(actualFullPath);
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -299,9 +386,52 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The bounded text cache. For tests.
+        /// Reads a text file under the root.
         /// </summary>
-        internal ScannedTextCache TextCache => textCache;
+        /// <param name="relativePath">The path of the file relative to <see cref="RootPath"/>.</param>
+        /// <param name="text">
+        /// The contents of the file, or an empty string when the file was not found or could not be read.
+        /// </param>
+        /// <returns>
+        /// True when the file was found, sits under the root, is a regular file no larger than
+        /// <see cref="MaxTextFileBytes"/>, and was read; otherwise false.
+        /// </returns>
+        internal bool TryReadTextFile(string relativePath, out string text)
+        {
+            text = string.Empty;
+            string actualPath;
+            if (!TryFindFile(relativePath, out actualPath))
+            {
+                return false;
+            }
+
+            try
+            {
+                FileInfo info = new FileInfo(Path.Combine(Path.GetFullPath(RootPath), actualPath));
+                if (!info.Exists || info.Length > MaxTextFileBytes)
+                {
+                    return false;
+                }
+
+                text = File.ReadAllText(info.FullName);
+                return true;
+            }
+            catch (IOException ex)
+            {
+                LogMessage.Warning("CollectorContext.TryReadTextFile: the file '" + relativePath + "' could not be read.", ex);
+                return false;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                LogMessage.Warning("CollectorContext.TryReadTextFile: the file '" + relativePath + "' could not be read.", ex);
+                return false;
+            }
+            catch (ArgumentException ex)
+            {
+                LogMessage.Warning("CollectorContext.TryReadTextFile: the path '" + relativePath + "' is not valid.", ex);
+                return false;
+            }
+        }
 
         /// <summary>
         /// Finds files at or under the root by exact name, by extension, or both.
@@ -474,12 +604,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The largest file the text reader will load, in bytes. Larger files are reported as unreadable rather than
-        /// pulled into memory, so an audit of a checkout holding a generated bundle does not exhaust the machine.
-        /// </summary>
-        internal const long MaxTextFileBytes = 4L * 1024L * 1024L;
-
-        /// <summary>
         /// Reads one file for the text cache, listing it as unreadable and throwing when the read fails, so a file is
         /// never scanned as empty text and the collector that needed it fails instead of passing.
         /// </summary>
@@ -499,82 +623,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Captures what the walks so far skipped, for a run report.
-        /// </summary>
-        /// <returns>A new scope.</returns>
-        public ScanScope SnapshotScope()
-        {
-            lock (scopeGate)
-            {
-                return new ScanScope
-                {
-                    ExcludePatterns = new List<string>(Options.ExcludePatterns),
-                    ExcludedPaths = new List<string>(excludedPaths),
-                    OversizedFiles = new List<string>(oversizedFiles),
-                    UnreadableFiles = new List<string>(unreadableFiles),
-                    maxScannedFiles = Options.MaxScannedFiles
-                };
-            }
-        }
-
-        /// <summary>
-        /// Tells whether a file exists under the root, matching the file name ignoring case; a path outside the root is
-        /// never found.
-        /// </summary>
-        /// <param name="relativePath">The path of the file relative to <see cref="RootPath"/>.</param>
-        /// <param name="actualPath">
-        /// The repository relative path of the file as it is on disk, with forward slashes, or an empty string when the
-        /// file was not found.
-        /// </param>
-        /// <returns>
-        /// True when the file exists under the root; false for a null or blank path, a missing file, or a path that
-        /// resolves outside the root.
-        /// </returns>
-        public bool TryFindFile(string? relativePath, out string actualPath)
-        {
-            actualPath = string.Empty;
-            if (string.IsNullOrWhiteSpace(relativePath))
-            {
-                return false;
-            }
-
-            string fullPath;
-            try
-            {
-                string rootFullPath = Path.GetFullPath(RootPath);
-                fullPath = Path.GetFullPath(Path.Combine(rootFullPath, relativePath.Replace('\\', '/')));
-                if (!IsUnderRoot(rootFullPath, fullPath))
-                {
-                    return false;
-                }
-            }
-            catch (ArgumentException ex)
-            {
-                LogMessage.Warning("CollectorContext.FileExists: the path '" + relativePath + "' is not valid.", ex);
-                return false;
-            }
-            catch (IOException ex)
-            {
-                LogMessage.Warning("CollectorContext.FileExists: the path '" + relativePath + "' could not be resolved.", ex);
-                return false;
-            }
-            catch (NotSupportedException ex)
-            {
-                LogMessage.Warning("CollectorContext.FileExists: the path '" + relativePath + "' is not supported.", ex);
-                return false;
-            }
-
-            string actualFullPath;
-            if (TryMatchFileName(fullPath, out actualFullPath))
-            {
-                actualPath = RelativeTo(actualFullPath);
-                return true;
-            }
-
-            return false;
-        }
-
-        /// <summary>
         /// Records a path skipped by an exclude glob.
         /// </summary>
         /// <param name="relativePath">The repository relative path.</param>
@@ -584,54 +632,6 @@ namespace AnointedAutomation.Compliance
             lock (scopeGate)
             {
                 excludedPaths.Add(isDirectory ? relativePath + "/" : relativePath);
-            }
-        }
-
-        /// <summary>
-        /// Reads a text file under the root.
-        /// </summary>
-        /// <param name="relativePath">The path of the file relative to <see cref="RootPath"/>.</param>
-        /// <param name="text">
-        /// The contents of the file, or an empty string when the file was not found or could not be read.
-        /// </param>
-        /// <returns>
-        /// True when the file was found, sits under the root, is a regular file no larger than
-        /// <see cref="MaxTextFileBytes"/>, and was read; otherwise false.
-        /// </returns>
-        internal bool TryReadTextFile(string relativePath, out string text)
-        {
-            text = string.Empty;
-            string actualPath;
-            if (!TryFindFile(relativePath, out actualPath))
-            {
-                return false;
-            }
-
-            try
-            {
-                FileInfo info = new FileInfo(Path.Combine(Path.GetFullPath(RootPath), actualPath));
-                if (!info.Exists || info.Length > MaxTextFileBytes)
-                {
-                    return false;
-                }
-
-                text = File.ReadAllText(info.FullName);
-                return true;
-            }
-            catch (IOException ex)
-            {
-                LogMessage.Warning("CollectorContext.TryReadTextFile: the file '" + relativePath + "' could not be read.", ex);
-                return false;
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                LogMessage.Warning("CollectorContext.TryReadTextFile: the file '" + relativePath + "' could not be read.", ex);
-                return false;
-            }
-            catch (ArgumentException ex)
-            {
-                LogMessage.Warning("CollectorContext.TryReadTextFile: the path '" + relativePath + "' is not valid.", ex);
-                return false;
             }
         }
 

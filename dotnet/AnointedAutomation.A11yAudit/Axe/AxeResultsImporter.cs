@@ -21,14 +21,14 @@ namespace AnointedAutomation.A11yAudit.Axe
         /// <summary>The W3C Understanding prefix a criterion help URL sits under.</summary>
         private const string HelpUrlPrefix = "https://www.w3.org/WAI/WCAG22/Understanding/";
 
-        /// <summary>The tag shape of a WCAG criterion, for example <c>wcag143</c> or <c>wcag1410</c>.</summary>
-        private static readonly Regex WcagTag = new Regex("^wcag\\d{3,4}$", RegexOptions.CultureInvariant);
+        /// <summary>The tags that name level AA.</summary>
+        private static readonly string[] LevelAATags = new string[] { "wcag2aa", "wcag21aa", "wcag22aa" };
 
         /// <summary>The tags that name level A.</summary>
         private static readonly string[] LevelATags = new string[] { "wcag2a", "wcag21a", "wcag22a" };
 
-        /// <summary>The tags that name level AA.</summary>
-        private static readonly string[] LevelAATags = new string[] { "wcag2aa", "wcag21aa", "wcag22aa" };
+        /// <summary>The tag shape of a WCAG criterion, for example <c>wcag143</c> or <c>wcag1410</c>.</summary>
+        private static readonly Regex WcagTag = new Regex("^wcag\\d{3,4}$", RegexOptions.CultureInvariant);
 
         /// <summary>
         /// Merges imported axe findings into a site result, so one report holds both. A page is matched by its URL, after

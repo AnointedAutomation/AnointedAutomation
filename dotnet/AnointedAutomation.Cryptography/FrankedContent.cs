@@ -10,8 +10,8 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     public sealed class FrankedContent
     {
-        private readonly byte[] _content;
         private readonly byte[] _commitment;
+        private readonly byte[] _content;
 
         /// <summary>Creates franked content from the sealed bytes and the sender commitment.</summary>
         /// <param name="content">The franking key followed by the message.</param>

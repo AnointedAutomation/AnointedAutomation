@@ -55,62 +55,28 @@ namespace AnointedAutomation.SEO.Audit
     /// <summary>Which resources the audit asks for. The defaults are the conventional paths.</summary>
     public sealed class SeoAuditOptions
     {
-        /// <summary>Path of the robots policy.</summary>
-        public string RobotsPath { get; set; } = "/robots.txt";
-
-        /// <summary>Path of the llms.txt file.</summary>
-        public string LlmsPath { get; set; } = "/llms.txt";
-
-        /// <summary>Path of the machine readable llms.json file.</summary>
-        public string LlmsJsonPath { get; set; } = "/llms.json";
-
-        /// <summary>Path of the XML sitemap.</summary>
-        public string SitemapPath { get; set; } = "/sitemap.xml";
-
-        /// <summary>Candidate product feed paths; the first one that answers 200 is reported as present.</summary>
-        public string[] FeedPaths { get; set; } = new[] { "/openai.json", "/feed.json", "/products.jsonl" };
-
-        /// <summary>When true, sends <c>Accept: text/markdown</c> and checks the negotiated answer.</summary>
-        public bool CheckMarkdown { get; set; } = true;
-
-        /// <summary>Maximum bytes read from the audited page; a longer body is cut at the limit.</summary>
-        public int MaxPageBytes { get; set; } = 400000;
-
-        /// <summary>
-        /// Maximum bytes read from each agent file or feed other than the sitemap. A longer file is reported as over the
-        /// cap and is not validated.
-        /// </summary>
-        public int MaxFileBytes { get; set; } = 4000000;
-
-        /// <summary>
-        /// Maximum bytes read from the sitemap: the sitemaps.org protocol limit of 50 MB
-        /// (<see cref="SitemapBuilder.ProtocolMaxBytes"/>). A longer sitemap is reported as over the cap and is not validated.
-        /// </summary>
-        public int MaxSitemapBytes { get; set; } = SitemapBuilder.ProtocolMaxBytes;
-
-        /// <summary>Maximum redirects followed; every hop is re-checked against the host guard.</summary>
-        public int MaxRedirects { get; set; } = 5;
-
-        /// <summary>
-        /// How many sitemap URLs the link integrity step checks, in sitemap order. <c>0</c> turns the step off; a
-        /// negative value is refused. Redirect and canonical targets are fetched in addition, each URL at most once.
-        /// </summary>
-        public int MaxUrls { get; set; } = 50;
-
-        /// <summary>How many link integrity requests may be in flight at once (1 to 16).</summary>
-        public int Concurrency { get; set; } = 4;
-
-        /// <summary>When true, checks every sitemap URL and canonical target for status, redirects and loops.</summary>
-        public bool CheckLinks { get; set; } = true;
-
         /// <summary>
         /// When true, loopback and private network targets are fetched. Off by default, so a URL from an untrusted
         /// source cannot make the audit read the local network or a cloud metadata service.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(13)]
         public bool AllowPrivateHosts { get; set; }
 
-        /// <summary>Resolves a host name for the host guard. Defaults to the system resolver; tests replace it.</summary>
-        public Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? ResolveHost { get; set; }
+        /// <summary>When true, checks every sitemap URL and canonical target for status, redirects and loops.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(12)]
+        public bool CheckLinks { get; set; } = true;
+
+        /// <summary>When true, sends <c>Accept: text/markdown</c> and checks the negotiated answer.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public bool CheckMarkdown { get; set; } = true;
+
+        /// <summary>How many link integrity requests may be in flight at once (1 to 16).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
+        public int Concurrency { get; set; } = 4;
+
+        /// <summary>Candidate product feed paths; the first one that answers 200 is reported as present.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public string[] FeedPaths { get; set; } = new[] { "/openai.json", "/feed.json", "/products.jsonl" };
 
         /// <summary>
         /// The handler every request goes through. It must not follow redirects itself, because the audit follows
@@ -118,7 +84,57 @@ namespace AnointedAutomation.SEO.Audit
         /// its own handler, which also resolves once in a connect callback, refuses a non-public answer there and
         /// connects to the address it validated. A supplied handler owns that connect-time guard.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(15)]
         public HttpMessageHandler? Handler { get; set; }
+
+        /// <summary>Path of the machine readable llms.json file.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string LlmsJsonPath { get; set; } = "/llms.json";
+
+        /// <summary>Path of the llms.txt file.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string LlmsPath { get; set; } = "/llms.txt";
+
+        /// <summary>
+        /// Maximum bytes read from each agent file or feed other than the sitemap. A longer file is reported as over the
+        /// cap and is not validated.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        public int MaxFileBytes { get; set; } = 4000000;
+
+        /// <summary>Maximum bytes read from the audited page; a longer body is cut at the limit.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public int MaxPageBytes { get; set; } = 400000;
+
+        /// <summary>Maximum redirects followed; every hop is re-checked against the host guard.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        public int MaxRedirects { get; set; } = 5;
+
+        /// <summary>
+        /// Maximum bytes read from the sitemap: the sitemaps.org protocol limit of 50 MB
+        /// (<see cref="SitemapBuilder.ProtocolMaxBytes"/>). A longer sitemap is reported as over the cap and is not validated.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        public int MaxSitemapBytes { get; set; } = SitemapBuilder.ProtocolMaxBytes;
+
+        /// <summary>
+        /// How many sitemap URLs the link integrity step checks, in sitemap order. <c>0</c> turns the step off; a
+        /// negative value is refused. Redirect and canonical targets are fetched in addition, each URL at most once.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        public int MaxUrls { get; set; } = 50;
+
+        /// <summary>Resolves a host name for the host guard. Defaults to the system resolver; tests replace it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(14)]
+        public Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? ResolveHost { get; set; }
+
+        /// <summary>Path of the robots policy.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string RobotsPath { get; set; } = "/robots.txt";
+
+        /// <summary>Path of the XML sitemap.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string SitemapPath { get; set; } = "/sitemap.xml";
     }
 
     /// <summary>The audit's answer: the scored report, the resources it read, and readable or JSON output.</summary>

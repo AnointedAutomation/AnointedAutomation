@@ -16,42 +16,49 @@ public class OrderEdit : ShopifyObject
     /// <summary>
     /// Unique identifier of the app who created the order edit.
     /// </summary>
-    [JsonProperty("app_id")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+    [JsonProperty("app_id", Order = -1000)]
     public long? AppId { get; set; }
 
     /// <summary>
     /// The date and time when the order was edited in Shopify.
     /// </summary>
-    [JsonProperty("created_at")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+    [JsonProperty("created_at", Order = -999)]
     public DateTimeOffset? CreatedAt { get; set; }
+
+    /// <summary>
+    /// Changes to line items
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-994)]
+    [JsonProperty("line_items", Order = -994)]
+    public OrderEditLineItems? LineItems { get; set; }
 
     /// <summary>
     /// A flag indicating whether the customer should be notified.
     /// </summary>
-    [JsonProperty("notify_customer")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+    [JsonProperty("notify_customer", Order = -998)]
     public bool? NotifyCustomer { get; set; }
 
     /// <summary>
     /// The unique numeric identifier for the order associated to this edit
     /// </summary>
-    [JsonProperty("order_id")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
+    [JsonProperty("order_id", Order = -997)]
     public long? OrderId { get; set; }
 
     /// <summary>
     /// The text of an optional note that a shop owner can attach to the order.
     /// </summary>
-    [JsonProperty("staff_note")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
+    [JsonProperty("staff_note", Order = -996)]
     public string? StaffNote { get; set; }
 
     /// <summary>
     /// The unique numerical identifier of the user that made this edit
     /// </summary>
-    [JsonProperty("user_id")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-995)]
+    [JsonProperty("user_id", Order = -995)]
     public long? UserId { get; set; }
-
-    /// <summary>
-    /// Changes to line items
-    /// </summary>
-    [JsonProperty("line_items")]
-    public OrderEditLineItems? LineItems { get; set; }
 }

@@ -37,35 +37,45 @@ namespace AnointedAutomation.SEO.JsonLd
             Offers = list;
         }
 
-        /// <summary>The product name.</summary>
-        public string Name { get; }
-
-        /// <summary>The product's offers, one per variant or seller.</summary>
-        public IReadOnlyList<JsonLdOffer> Offers { get; }
-
-        /// <summary>The product description.</summary>
-        public string? Description { get; init; }
-
-        /// <summary>The product images; Google asks for at least one.</summary>
-        public IReadOnlyList<string>? Images { get; init; }
+        /// <summary>The product's aggregate rating.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-991)]
+        public JsonLdAggregateRating? AggregateRating { get; init; }
 
         /// <summary>The brand name, written as a <c>Brand</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
         public string? Brand { get; init; }
 
-        /// <summary>The stock keeping unit.</summary>
-        public string? Sku { get; init; }
+        /// <summary>The product description.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+        public string? Description { get; init; }
 
         /// <summary>The GTIN, GTIN-8, UPC, EAN or ISBN value.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-994)]
         public string? Gtin { get; init; }
 
         /// <summary>The GTIN property to write the value under; <c>gtin13</c> when omitted.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-993)]
         public string? GtinType { get; init; }
 
-        /// <summary>The canonical product URL.</summary>
-        public string? Url { get; init; }
+        /// <summary>The product images; Google asks for at least one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
+        public IReadOnlyList<string>? Images { get; init; }
 
-        /// <summary>The product's aggregate rating.</summary>
-        public JsonLdAggregateRating? AggregateRating { get; init; }
+        /// <summary>The product name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+        public string Name { get; }
+
+        /// <summary>The product's offers, one per variant or seller.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+        public IReadOnlyList<JsonLdOffer> Offers { get; }
+
+        /// <summary>The stock keeping unit.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-995)]
+        public string? Sku { get; init; }
+
+        /// <summary>The canonical product URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-992)]
+        public string? Url { get; init; }
 
         /// <summary>Validates the product against the Google product snippet requirements.</summary>
         /// <param name="report">The report to fill.</param>
@@ -173,20 +183,25 @@ namespace AnointedAutomation.SEO.JsonLd
             Url = url;
         }
 
-        /// <summary>The organization name.</summary>
-        public string Name { get; }
-
-        /// <summary>The organization's site URL.</summary>
-        public string Url { get; }
-
-        /// <summary>The logo URL; Google requires one for the logo rich result.</summary>
-        public string? Logo { get; init; }
-
         /// <summary>A short description.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
         public string? Description { get; init; }
 
+        /// <summary>The logo URL; Google requires one for the logo rich result.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+        public string? Logo { get; init; }
+
+        /// <summary>The organization name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+        public string Name { get; }
+
         /// <summary>Profile URLs (social accounts, directories).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
         public IReadOnlyList<string>? SameAs { get; init; }
+
+        /// <summary>The organization's site URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+        public string Url { get; }
 
         /// <summary>Validates the URLs and the recommended logo.</summary>
         /// <param name="report">The report to fill.</param>
@@ -248,13 +263,16 @@ namespace AnointedAutomation.SEO.JsonLd
         }
 
         /// <summary>The site name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
         public string Name { get; }
 
-        /// <summary>The site URL.</summary>
-        public string Url { get; }
-
         /// <summary>The sitelinks search box action.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
         public JsonLdSearchAction? SearchAction { get; init; }
+
+        /// <summary>The site URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+        public string Url { get; }
 
         /// <summary>Validates the URL and the sitelinks action.</summary>
         /// <param name="report">The report to fill.</param>
@@ -438,32 +456,41 @@ namespace AnointedAutomation.SEO.JsonLd
             Image = image;
         }
 
-        /// <summary>The article headline.</summary>
-        public string Headline { get; }
-
         /// <summary>The author.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
         public JsonLdPerson Author { get; }
 
-        /// <summary>When the article was published.</summary>
-        public DateTimeOffset DatePublished { get; }
-
-        /// <summary>The lead image URL.</summary>
-        public string Image { get; }
-
         /// <summary>When the article was last modified.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
         public DateTimeOffset? DateModified { get; init; }
 
+        /// <summary>When the article was published.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+        public DateTimeOffset DatePublished { get; }
+
         /// <summary>The article description.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-995)]
         public string? Description { get; init; }
 
-        /// <summary>The canonical article URL.</summary>
-        public string? Url { get; init; }
+        /// <summary>The article headline.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+        public string Headline { get; }
 
-        /// <summary>The section or category.</summary>
-        public string? Section { get; init; }
+        /// <summary>The lead image URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
+        public string Image { get; }
 
         /// <summary>The publisher; Google recommends one with a logo.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-992)]
         public JsonLdOrganization? Publisher { get; init; }
+
+        /// <summary>The section or category.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-993)]
+        public string? Section { get; init; }
+
+        /// <summary>The canonical article URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-994)]
+        public string? Url { get; init; }
 
         /// <summary>Validates the headline length, dates, URLs and the recommended publisher.</summary>
         /// <param name="report">The report to fill.</param>
@@ -550,29 +577,37 @@ namespace AnointedAutomation.SEO.JsonLd
             Address = address;
         }
 
-        /// <summary>The business name.</summary>
-        public string Name { get; }
-
         /// <summary>The postal address.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
         public JsonLdPostalAddress Address { get; }
 
-        /// <summary>The phone number, preferably in international form.</summary>
-        public string? Telephone { get; init; }
-
-        /// <summary>A price range hint, for example <c>$$</c>.</summary>
-        public string? PriceRange { get; init; }
-
-        /// <summary>The business site URL.</summary>
-        public string? Url { get; init; }
+        /// <summary>The business coordinates.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-993)]
+        public JsonLdGeo? Geo { get; init; }
 
         /// <summary>The business image URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-995)]
         public string? Image { get; init; }
 
+        /// <summary>The business name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+        public string Name { get; }
+
         /// <summary>Opening hours in schema.org short form, for example <c>Mo-Fr 09:00-17:00</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-994)]
         public IReadOnlyList<string>? OpeningHours { get; init; }
 
-        /// <summary>The business coordinates.</summary>
-        public JsonLdGeo? Geo { get; init; }
+        /// <summary>A price range hint, for example <c>$$</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
+        public string? PriceRange { get; init; }
+
+        /// <summary>The phone number, preferably in international form.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+        public string? Telephone { get; init; }
+
+        /// <summary>The business site URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
+        public string? Url { get; init; }
 
         /// <summary>Validates the address, URLs and the recommended contact and hours properties.</summary>
         /// <param name="report">The report to fill.</param>

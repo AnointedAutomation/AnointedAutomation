@@ -131,6 +131,19 @@ namespace AnointedAutomation.Compliance
     internal sealed class GooglePermissionsCollector : AppStoreCollector
     {
         /// <summary>
+        /// The permissions that grant broad file access and need Play's all-files declaration.
+        /// </summary>
+        private static readonly string[] AllFilesPermissions = { "MANAGE_EXTERNAL_STORAGE" };
+
+        /// <summary>
+        /// The permissions Play restricts to exceptional use.
+        /// </summary>
+        private static readonly string[] RestrictedPermissions =
+        {
+            "READ_SMS", "SEND_SMS", "RECEIVE_SMS", "RECEIVE_MMS", "READ_CALL_LOG", "WRITE_CALL_LOG", "PROCESS_OUTGOING_CALLS"
+        };
+
+        /// <summary>
         /// The permissions that need a code use, with the tokens that show it.
         /// </summary>
         private static readonly Dictionary<string, string[]> SensitivePermissions = new Dictionary<string, string[]>(StringComparer.Ordinal)
@@ -158,19 +171,6 @@ namespace AnointedAutomation.Compliance
             ["WRITE_EXTERNAL_STORAGE"] = new[] { "Environment.getExternalStorage", "MediaStore" },
             ["POST_NOTIFICATIONS"] = new[] { "POST_NOTIFICATIONS", "NotificationManagerCompat" }
         };
-
-        /// <summary>
-        /// The permissions Play restricts to exceptional use.
-        /// </summary>
-        private static readonly string[] RestrictedPermissions =
-        {
-            "READ_SMS", "SEND_SMS", "RECEIVE_SMS", "RECEIVE_MMS", "READ_CALL_LOG", "WRITE_CALL_LOG", "PROCESS_OUTGOING_CALLS"
-        };
-
-        /// <summary>
-        /// The permissions that grant broad file access and need Play's all-files declaration.
-        /// </summary>
-        private static readonly string[] AllFilesPermissions = { "MANAGE_EXTERNAL_STORAGE" };
 
         /// <summary>
         /// Creates the collector.
@@ -612,20 +612,20 @@ namespace AnointedAutomation.Compliance
     internal sealed class GoogleAccountDeletionCollector : AppStoreCollector
     {
         /// <summary>
+        /// The tokens that show the app lets a person delete their account.
+        /// </summary>
+        private static readonly string[] DeletionTokens =
+        {
+            "deleteAccount", "deleteUser", "delete-account", "DeleteAccount", "accountDeletion"
+        };
+
+        /// <summary>
         /// The tokens that show the app lets a person create an account or sign in.
         /// </summary>
         private static readonly string[] SignUpTokens =
         {
             "FirebaseAuth", "createUser", "createUserWithEmailAndPassword", "signUp", "SignUp", "registerUser",
             "GoogleSignIn", "Auth0", "com.google.android.gms.auth"
-        };
-
-        /// <summary>
-        /// The tokens that show the app lets a person delete their account.
-        /// </summary>
-        private static readonly string[] DeletionTokens =
-        {
-            "deleteAccount", "deleteUser", "delete-account", "DeleteAccount", "accountDeletion"
         };
 
         /// <summary>
@@ -732,19 +732,19 @@ namespace AnointedAutomation.Compliance
     internal sealed class GooglePlayBillingCollector : AppStoreCollector
     {
         /// <summary>
-        /// The tokens that show digital goods are sold.
-        /// </summary>
-        private static readonly string[] DigitalGoodsTokens =
-        {
-            "subscription", "subscribe", "premium", "in-app", "consumable", "BillingClient", "com.android.billingclient"
-        };
-
-        /// <summary>
         /// The tokens that show Play Billing is used.
         /// </summary>
         private static readonly string[] BillingTokens =
         {
             "com.android.billingclient", "BillingClient", "billing-ktx"
+        };
+
+        /// <summary>
+        /// The tokens that show digital goods are sold.
+        /// </summary>
+        private static readonly string[] DigitalGoodsTokens =
+        {
+            "subscription", "subscribe", "premium", "in-app", "consumable", "BillingClient", "com.android.billingclient"
         };
 
         /// <summary>
@@ -830,20 +830,20 @@ namespace AnointedAutomation.Compliance
     internal sealed class GoogleFamiliesCollector : AppStoreCollector
     {
         /// <summary>
+        /// The tokens that show the child-directed ad flag is set.
+        /// </summary>
+        private static readonly string[] ChildDirectedTokens =
+        {
+            "tagForChildDirectedTreatment", "setTagForChildDirectedTreatment", "ALLOW_KIDS_APPS"
+        };
+
+        /// <summary>
         /// The tokens that suggest the app may be used by children.
         /// </summary>
         private static readonly string[] ChildSignals =
         {
             "kids", "children", "childDirected", "tagForChildDirectedTreatment", "setTagForUnderAgeOfConsent",
             "targetAudience", "ALLOW_KIDS_APPS", "isChildDirected"
-        };
-
-        /// <summary>
-        /// The tokens that show the child-directed ad flag is set.
-        /// </summary>
-        private static readonly string[] ChildDirectedTokens =
-        {
-            "tagForChildDirectedTreatment", "setTagForChildDirectedTreatment", "ALLOW_KIDS_APPS"
         };
 
         /// <summary>

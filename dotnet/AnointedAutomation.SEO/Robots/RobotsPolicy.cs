@@ -25,9 +25,9 @@ namespace AnointedAutomation.SEO.Robots
     /// </summary>
     public sealed class RobotsGroup
     {
-        private readonly List<string> _userAgents = new List<string>();
         private readonly List<string> _allows = new List<string>();
         private readonly List<string> _disallows = new List<string>();
+        private readonly List<string> _userAgents = new List<string>();
 
         /// <summary>Creates a group.</summary>
         /// <param name="userAgents">The user agent tokens. At least one, none null or empty.</param>
@@ -113,9 +113,9 @@ namespace AnointedAutomation.SEO.Robots
     /// </summary>
     public sealed class RobotsPolicy
     {
+        private readonly List<string> _comments = new List<string>();
         private readonly List<RobotsGroup> _groups = new List<RobotsGroup>();
         private readonly List<string> _sitemaps = new List<string>();
-        private readonly List<string> _comments = new List<string>();
 
         /// <summary>Creates an empty policy.</summary>
         public RobotsPolicy()

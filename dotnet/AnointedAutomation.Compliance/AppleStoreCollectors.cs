@@ -12,6 +12,18 @@ namespace AnointedAutomation.Compliance
     internal sealed class ApplePrivacyManifestCollector : AppStoreCollector
     {
         /// <summary>
+        /// The reason codes Apple allows for each category.
+        /// </summary>
+        private static readonly Dictionary<string, string[]> AllowedReasons = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["NSPrivacyAccessedAPICategoryUserDefaults"] = new[] { "CA92.1", "1C8F.1", "AC6B.1" },
+            ["NSPrivacyAccessedAPICategoryFileTimestamp"] = new[] { "C617.1", "3B52.1", "DDA9.1" },
+            ["NSPrivacyAccessedAPICategorySystemBootTime"] = new[] { "35F9.1", "8FFB.1" },
+            ["NSPrivacyAccessedAPICategoryDiskSpace"] = new[] { "E174.1", "85F4.1" },
+            ["NSPrivacyAccessedAPICategoryActiveKeyboard"] = new[] { "3B52.1", "54BD.1" }
+        };
+
+        /// <summary>
         /// The required-reason API categories and the tokens that show each one is used.
         /// </summary>
         private static readonly KeyValuePair<string, string[]>[] RequiredReasonApis =
@@ -31,18 +43,6 @@ namespace AnointedAutomation.Compliance
             new KeyValuePair<string, string[]>(
                 "NSPrivacyAccessedAPICategoryActiveKeyboard",
                 new[] { "activeInputModes" })
-        };
-
-        /// <summary>
-        /// The reason codes Apple allows for each category.
-        /// </summary>
-        private static readonly Dictionary<string, string[]> AllowedReasons = new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["NSPrivacyAccessedAPICategoryUserDefaults"] = new[] { "CA92.1", "1C8F.1", "AC6B.1" },
-            ["NSPrivacyAccessedAPICategoryFileTimestamp"] = new[] { "C617.1", "3B52.1", "DDA9.1" },
-            ["NSPrivacyAccessedAPICategorySystemBootTime"] = new[] { "35F9.1", "8FFB.1" },
-            ["NSPrivacyAccessedAPICategoryDiskSpace"] = new[] { "E174.1", "85F4.1" },
-            ["NSPrivacyAccessedAPICategoryActiveKeyboard"] = new[] { "3B52.1", "54BD.1" }
         };
 
         /// <summary>
@@ -414,20 +414,20 @@ namespace AnointedAutomation.Compliance
     internal sealed class AppleAccountDeletionCollector : AppStoreCollector
     {
         /// <summary>
+        /// The tokens that show the app lets a person delete their account.
+        /// </summary>
+        private static readonly string[] DeletionTokens =
+        {
+            "deleteAccount", "deleteUser", "delete-account", "accountDeletion", "AccountDeletion", "deleteProfile"
+        };
+
+        /// <summary>
         /// The tokens that show the app lets a person create an account or sign in.
         /// </summary>
         private static readonly string[] SignUpTokens =
         {
             "createUser", "createUserWithEmailAndPassword", "signUp", "SignUp", "registerUser",
             "ASAuthorizationAppleIDProvider", "GoogleSignIn", "FBSDKLogin", "Auth0", "FirebaseAuth"
-        };
-
-        /// <summary>
-        /// The tokens that show the app lets a person delete their account.
-        /// </summary>
-        private static readonly string[] DeletionTokens =
-        {
-            "deleteAccount", "deleteUser", "delete-account", "accountDeletion", "AccountDeletion", "deleteProfile"
         };
 
         /// <summary>
@@ -493,20 +493,20 @@ namespace AnointedAutomation.Compliance
     internal sealed class AppleSignInCollector : AppStoreCollector
     {
         /// <summary>
+        /// The tokens that show Sign in with Apple is offered.
+        /// </summary>
+        private static readonly string[] AppleTokens =
+        {
+            "ASAuthorizationAppleIDProvider", "SignInWithAppleButton", "ASAuthorizationAppleIDButton", "ASAuthorizationController"
+        };
+
+        /// <summary>
         /// The tokens that show another third-party login is offered.
         /// </summary>
         private static readonly string[] SocialTokens =
         {
             "GoogleSignIn", "GIDSignIn", "FBSDKLogin", "FacebookLogin", "FacebookLoginButton",
             "Auth0", "MSAL", "Twitter", "LinkedIn"
-        };
-
-        /// <summary>
-        /// The tokens that show Sign in with Apple is offered.
-        /// </summary>
-        private static readonly string[] AppleTokens =
-        {
-            "ASAuthorizationAppleIDProvider", "SignInWithAppleButton", "ASAuthorizationAppleIDButton", "ASAuthorizationController"
         };
 
         /// <summary>
@@ -580,19 +580,19 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// The tokens that show an in-app purchase implementation.
-        /// </summary>
-        private static readonly string[] StoreKitTokens =
-        {
-            "StoreKit", "SKPaymentQueue", "SKProduct", "SKProductsRequest", "com.revenuecat"
-        };
-
-        /// <summary>
         /// The tokens that show an outside payment implementation.
         /// </summary>
         private static readonly string[] ExternalPaymentTokens =
         {
             "STPAPIClient", "com.stripe", "StripeAPI", "Braintree", "PayPal", "Paddle", "checkout.stripe.com", "buy.stripe.com"
+        };
+
+        /// <summary>
+        /// The tokens that show an in-app purchase implementation.
+        /// </summary>
+        private static readonly string[] StoreKitTokens =
+        {
+            "StoreKit", "SKPaymentQueue", "SKProduct", "SKProductsRequest", "com.revenuecat"
         };
 
         /// <summary>

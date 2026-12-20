@@ -15,23 +15,29 @@ namespace AnointedAutomation.SEO.Meta
     /// </summary>
     public sealed class MetaCheckOptions
     {
-        /// <summary>Longest recommended title. Default 60.</summary>
-        public int titleMaxLength { get; set; } = 60;
-
-        /// <summary>Shortest recommended title. Default 30.</summary>
-        public int titleMinLength { get; set; } = 30;
-
         /// <summary>Longest recommended description. Default 155.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int descriptionMaxLength { get; set; } = 155;
 
         /// <summary>Shortest recommended description. Default 70.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public int descriptionMinLength { get; set; } = 70;
 
         /// <summary>Require <c>og:title</c>, <c>og:description</c> and <c>og:image</c>. Default true.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public bool requireOpenGraph { get; set; } = true;
 
         /// <summary>Report a missing Twitter card as a warning instead of info. Default false.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public bool requireTwitterCard { get; set; }
+
+        /// <summary>Longest recommended title. Default 60.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public int titleMaxLength { get; set; } = 60;
+
+        /// <summary>Shortest recommended title. Default 30.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public int titleMinLength { get; set; } = 30;
     }
 
     /// <summary>

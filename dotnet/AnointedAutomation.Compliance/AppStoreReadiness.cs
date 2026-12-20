@@ -13,26 +13,36 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// The Apple App Store run.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
         public ComplianceRun Apple { get; set; } = new ComplianceRun();
-
-        /// <summary>
-        /// The Google Play run.
-        /// </summary>
-        public ComplianceRun Google { get; set; } = new ComplianceRun();
 
         /// <summary>
         /// The App Privacy nutrition label draft generated from the scan.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
         public ApplePrivacyLabelDraft ApplePrivacyLabel { get; set; } = new ApplePrivacyLabelDraft();
+
+        /// <summary>
+        /// The Google Play run.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
+        public ComplianceRun Google { get; set; } = new ComplianceRun();
 
         /// <summary>
         /// The Play Data safety form draft generated from the scan.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [Newtonsoft.Json.JsonProperty(Order = 3)]
         public GoogleDataSafetyDraft GoogleDataSafety { get; set; } = new GoogleDataSafetyDraft();
 
         /// <summary>
         /// True when either store run has at least one failing control, which means the app is not ready to submit.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [Newtonsoft.Json.JsonProperty(Order = 4)]
         public bool HasFailures
         {
             get

@@ -16,24 +16,40 @@ namespace AnointedAutomation.Concepts
     public abstract class MoralConcept : Concept
     {
         /// <summary>
-        /// The Scripture this concept answers to.
-        /// </summary>
-        public abstract string Scripture
-        {
-            get;
-        }
-
-        /// <summary>
         /// How heinous this concept is, and so how much disorder it unleashes into reality when it is
         /// committed. A virtue has <see cref="Gravity.None"/>; each sin declares its weight, from a
         /// minor wrong to a capital one (Scripture grades sin, Matthew 23:23; John 19:11).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
         public virtual Gravity Gravity
         {
             get
             {
                 return Gravity.None;
             }
+        }
+
+        /// <summary>
+        /// How much this concept restores the order that sin has broken, from 0.0 (none) to 1.0 (full).
+        /// Most concepts restore nothing; repentance, atonement, forgiveness, and grace heal the
+        /// record (2 Chronicles 7:14; 1 John 1:9; Romans 5:20).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+        public virtual double Restoration
+        {
+            get
+            {
+                return 0.0;
+            }
+        }
+
+        /// <summary>
+        /// The Scripture this concept answers to.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+        public abstract string Scripture
+        {
+            get;
         }
 
         /// <summary>
@@ -83,19 +99,6 @@ namespace AnointedAutomation.Concepts
         public virtual bool Violates(DivineAttribute facet, Act act)
         {
             return Violates(facet);
-        }
-
-        /// <summary>
-        /// How much this concept restores the order that sin has broken, from 0.0 (none) to 1.0 (full).
-        /// Most concepts restore nothing; repentance, atonement, forgiveness, and grace heal the
-        /// record (2 Chronicles 7:14; 1 John 1:9; Romans 5:20).
-        /// </summary>
-        public virtual double Restoration
-        {
-            get
-            {
-                return 0.0;
-            }
         }
     }
 }

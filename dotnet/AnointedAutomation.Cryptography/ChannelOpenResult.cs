@@ -15,11 +15,6 @@ namespace AnointedAutomation.Cryptography
             Content = content;
         }
 
-        internal static ChannelOpenResult Failure(ChannelError error)
-        {
-            return new ChannelOpenResult(error, Array.Empty<byte>());
-        }
-
         /// <summary>Gets the authenticated content, or an empty array on failure.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public byte[] Content { get; }
@@ -27,5 +22,10 @@ namespace AnointedAutomation.Cryptography
         /// <summary>Gets the error value; <see cref="ChannelError.None"/> means the message opened.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public ChannelError Error { get; }
+
+        internal static ChannelOpenResult Failure(ChannelError error)
+        {
+            return new ChannelOpenResult(error, Array.Empty<byte>());
+        }
     }
 }

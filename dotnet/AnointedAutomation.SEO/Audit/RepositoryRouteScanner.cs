@@ -11,11 +11,6 @@ namespace AnointedAutomation.SEO.Audit
     /// <summary>Maps source files to the public routes they expose, using framework conventions.</summary>
     internal static class RepositoryRouteScanner
     {
-        private static readonly HashSet<string> PageExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ".js", ".jsx", ".ts", ".tsx", ".mdx", ".md",
-        };
-
         private static readonly HashSet<string> HtmlRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "public", "static", "www", "dist", "build", "out",
@@ -28,6 +23,11 @@ namespace AnointedAutomation.SEO.Audit
         private static readonly Regex ObjectRoutePattern = new Regex(
             "\\bpath\\s*:\\s*[\"'](?<path>[^\"']+)[\"']",
             RegexOptions.CultureInvariant);
+
+        private static readonly HashSet<string> PageExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".js", ".jsx", ".ts", ".tsx", ".mdx", ".md",
+        };
 
         private static readonly Regex RouteCallPattern = new Regex(
             "\\b(?:route|createFileRoute)\\s*\\(\\s*[\"'](?<path>[^\"']+)[\"']",

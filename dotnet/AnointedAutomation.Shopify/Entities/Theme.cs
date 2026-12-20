@@ -16,42 +16,49 @@ public class Theme : ShopifyObject
     /// <summary>
     /// The date and time when the theme was created.
     /// </summary>
-    [JsonProperty("created_at")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+    [JsonProperty("created_at", Order = -1000)]
     public DateTimeOffset? CreatedAt { get; set; }
 
     /// <summary>
     /// The name of the theme.
     /// </summary>
-    [JsonProperty("name")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+    [JsonProperty("name", Order = -999)]
     public string? Name { get; set; }
-        
-    /// <summary>
-    /// Specifies how the theme is being used within the shop. Known values are 'main', 'mobile' and 'unpublished'.
-    /// </summary>
-    [JsonProperty("role")]
-    public string? Role { get; set; }
-
-    /// <summary>
-    /// The date and time when the theme was last updated.
-    /// </summary>
-    [JsonProperty("updated_at")]
-    public DateTimeOffset? UpdatedAt { get; set; }
-
     /// <summary>
     /// Indicates if the theme can currently be previewed.
     /// </summary>
-    [JsonProperty("previewable")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
+    [JsonProperty("previewable", Order = -996)]
     public bool? Previewable { get; set; }
 
     /// <summary>
     /// Indicates if files are still being copied into place for this theme.
     /// </summary>
-    [JsonProperty("processing")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-995)]
+    [JsonProperty("processing", Order = -995)]
     public bool? Processing { get; set; }
+
+
+    /// <summary>
+    /// Specifies how the theme is being used within the shop. Known values are 'main', 'mobile' and 'unpublished'.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+    [JsonProperty("role", Order = -998)]
+    public string? Role { get; set; }
 
     /// <summary>
     /// The theme's store id. Can be null if not published in the store.
     /// </summary>
-    [JsonProperty("theme_store_id")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-994)]
+    [JsonProperty("theme_store_id", Order = -994)]
     public long? ThemeStoreId { get; set; }
+
+    /// <summary>
+    /// The date and time when the theme was last updated.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
+    [JsonProperty("updated_at", Order = -997)]
+    public DateTimeOffset? UpdatedAt { get; set; }
 }

@@ -562,6 +562,20 @@ namespace AnointedAutomation.Compliance
     internal sealed class MobileProjectScan
     {
         /// <summary>
+        /// The extensions counted as source files, so a manifest or a document cannot be mistaken for a permission use.
+        /// </summary>
+        private static readonly string[] CodeExtensions = { ".swift", ".m", ".mm", ".h", ".kt", ".java", ".dart", ".ts", ".tsx", ".js", ".jsx", ".cs" };
+
+        /// <summary>
+        /// The names of files that declare dependencies, including ones whose extension is also source.
+        /// </summary>
+        private static readonly string[] DependencyNames =
+        {
+            "Podfile", "Podfile.lock", "Package.swift", "Package.resolved", "Cartfile", "build.gradle", "build.gradle.kts",
+            "pubspec.yaml", "pubspec.lock", "libs.versions.toml", "gradle.properties"
+        };
+
+        /// <summary>
         /// The extensions read from the checkout.
         /// </summary>
         private static readonly string[] ScannedExtensions =
@@ -576,20 +590,6 @@ namespace AnointedAutomation.Compliance
         /// useful extension.
         /// </summary>
         private static readonly string[] ScannedNames = { "Podfile", "Package.resolved", "Cartfile" };
-
-        /// <summary>
-        /// The extensions counted as source files, so a manifest or a document cannot be mistaken for a permission use.
-        /// </summary>
-        private static readonly string[] CodeExtensions = { ".swift", ".m", ".mm", ".h", ".kt", ".java", ".dart", ".ts", ".tsx", ".js", ".jsx", ".cs" };
-
-        /// <summary>
-        /// The names of files that declare dependencies, including ones whose extension is also source.
-        /// </summary>
-        private static readonly string[] DependencyNames =
-        {
-            "Podfile", "Podfile.lock", "Package.swift", "Package.resolved", "Cartfile", "build.gradle", "build.gradle.kts",
-            "pubspec.yaml", "pubspec.lock", "libs.versions.toml", "gradle.properties"
-        };
 
         /// <summary>
         /// Creates a scan.
@@ -871,23 +871,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Returns the larger of the current target and a captured version.
-        /// </summary>
-        /// <param name="current">The current target, or null.</param>
-        /// <param name="match">The match whose first group is the version.</param>
-        /// <returns>The larger target.</returns>
-        private static int? Higher(int? current, Match match)
-        {
-            int value;
-            if (!int.TryParse(match.Groups[1].Value, out value))
-            {
-                return current;
-            }
-
-            return !current.HasValue || value > current.Value ? value : current;
-        }
-
-        /// <summary>
         /// Loads and parses the checkout once.
         /// </summary>
         /// <param name="context">The checkout to scan.</param>
@@ -998,6 +981,23 @@ namespace AnointedAutomation.Compliance
             }
 
             return target;
+        }
+
+        /// <summary>
+        /// Returns the larger of the current target and a captured version.
+        /// </summary>
+        /// <param name="current">The current target, or null.</param>
+        /// <param name="match">The match whose first group is the version.</param>
+        /// <returns>The larger target.</returns>
+        private static int? Higher(int? current, Match match)
+        {
+            int value;
+            if (!int.TryParse(match.Groups[1].Value, out value))
+            {
+                return current;
+            }
+
+            return !current.HasValue || value > current.Value ? value : current;
         }
     }
 }
