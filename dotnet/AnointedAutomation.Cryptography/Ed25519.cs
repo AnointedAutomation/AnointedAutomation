@@ -75,17 +75,17 @@ namespace AnointedAutomation.Cryptography
 
             ReadOnlySpan<byte> rBytes = signature.Slice(0, 32);
             ReadOnlySpan<byte> sBytes = signature.Slice(32, 32);
-            if (Scalar25519.IsBelowGroupOrder(sBytes) == false)
+            if (!Scalar25519.IsBelowGroupOrder(sBytes))
             {
                 return false;
             }
 
-            if (Edwards25519.TryDecode(publicKey, out EdwardsPoint publicPoint) == false)
+            if (!Edwards25519.TryDecode(publicKey, out EdwardsPoint publicPoint))
             {
                 return false;
             }
 
-            if (Edwards25519.TryDecode(rBytes, out EdwardsPoint rPoint) == false)
+            if (!Edwards25519.TryDecode(rBytes, out EdwardsPoint rPoint))
             {
                 return false;
             }
@@ -125,6 +125,13 @@ namespace AnointedAutomation.Cryptography
             CryptographicOperations.ZeroMemory(digest);
             CryptographicOperations.ZeroMemory(kBytes);
             return CryptographicOperations.FixedTimeEquals(leftEncoded, rightEncoded);
+        }
+
+        private static void Clamp(Span<byte> scalar)
+        {
+            scalar[0] = (byte)(scalar[0] & 248);
+            scalar[31] = (byte)(scalar[31] & 127);
+            scalar[31] = (byte)(scalar[31] | 64);
         }
 
         [SecretDependent]
@@ -210,11 +217,12 @@ namespace AnointedAutomation.Cryptography
             }
         }
 
-        private static void Clamp(Span<byte> scalar)
+        private static void ValidateLength(Span<byte> span, int length, string parameterName)
         {
-            scalar[0] = (byte)(scalar[0] & 248);
-            scalar[31] = (byte)(scalar[31] & 127);
-            scalar[31] = (byte)(scalar[31] | 64);
+            if (span.Length != length)
+            {
+                throw new ArgumentException("The destination must be " + length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.", parameterName);
+            }
         }
 
         private static void ValidateSeed(ReadOnlySpan<byte> seed, string parameterName)
@@ -222,14 +230,6 @@ namespace AnointedAutomation.Cryptography
             if (seed.Length != SeedLength)
             {
                 throw new ArgumentException("An Ed25519 seed must be " + SeedLength.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.", parameterName);
-            }
-        }
-
-        private static void ValidateLength(Span<byte> span, int length, string parameterName)
-        {
-            if (span.Length != length)
-            {
-                throw new ArgumentException("The destination must be " + length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.", parameterName);
             }
         }
     }

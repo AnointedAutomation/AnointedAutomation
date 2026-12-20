@@ -127,19 +127,19 @@ namespace AnointedAutomation.Cryptography
                 return false;
             }
 
-            if (senderUserId == null || senderDeviceId == null || IdentityText.IsValidDeviceId(senderDeviceId) == false)
+            if (senderUserId == null || senderDeviceId == null || !IdentityText.IsValidDeviceId(senderDeviceId))
             {
                 return false;
             }
 
             Span<byte> userBuffer = stackalloc byte[255];
-            if (IdentityText.TryEncode(senderUserId, 1, 255, userBuffer, out _) == false)
+            if (!IdentityText.TryEncode(senderUserId, 1, 255, userBuffer, out _))
             {
                 return false;
             }
 
             byte[] expectedCommitment = ComputeCommitment(frankingKey, message);
-            if (CryptographicOperations.FixedTimeEquals(expectedCommitment, commitment) == false)
+            if (!CryptographicOperations.FixedTimeEquals(expectedCommitment, commitment))
             {
                 CryptographicOperations.ZeroMemory(expectedCommitment);
                 return false;
@@ -183,13 +183,13 @@ namespace AnointedAutomation.Cryptography
 
         private static byte[] BuildStampMessage(ReadOnlySpan<byte> commitment, string senderUserId, string senderDeviceId, ReadOnlySpan<byte> messageId, long serverTimeMs)
         {
-            if (IdentityText.IsValidDeviceId(senderDeviceId) == false)
+            if (!IdentityText.IsValidDeviceId(senderDeviceId))
             {
                 throw new ArgumentException("A sender device identifier must be 1 to 128 printable ASCII bytes.", nameof(senderDeviceId));
             }
 
             Span<byte> userBuffer = stackalloc byte[255];
-            if (IdentityText.TryEncode(senderUserId, 1, 255, userBuffer, out int userLength) == false)
+            if (!IdentityText.TryEncode(senderUserId, 1, 255, userBuffer, out int userLength))
             {
                 throw new ArgumentException("A sender user identifier must be 1 to 255 UTF-8 bytes.", nameof(senderUserId));
             }
@@ -222,7 +222,7 @@ namespace AnointedAutomation.Cryptography
             }
             finally
             {
-                if (built == false)
+                if (!built)
                 {
                     CryptographicOperations.ZeroMemory(message);
                 }

@@ -160,7 +160,7 @@ namespace AnointedAutomation.Cryptography
             }
             finally
             {
-                if (complete == false)
+                if (!complete)
                 {
                     CryptographicOperations.ZeroMemory(encoded);
                 }
