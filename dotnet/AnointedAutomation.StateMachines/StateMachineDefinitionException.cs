@@ -32,17 +32,20 @@ namespace AnointedAutomation.StateMachines
         /// The problem code: <c>duplicate-state</c>, <c>duplicate-transition-id</c>, <c>unknown-source</c>,
         /// <c>unknown-target</c>, <c>ambiguous-transition</c>, <c>terminal-source</c> or <c>no-states</c>.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Code { get; }
-
-        /// <summary>
-        /// The transition id the problem belongs to, or an empty string when the problem is not tied to a transition.
-        /// </summary>
-        public string TransitionId { get; }
 
         /// <summary>
         /// A plain-language description of the problem.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string Message { get; }
+
+        /// <summary>
+        /// The transition id the problem belongs to, or an empty string when the problem is not tied to a transition.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string TransitionId { get; }
     }
 
     /// <summary>

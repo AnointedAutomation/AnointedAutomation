@@ -784,19 +784,22 @@ namespace AnointedAutomation.Compliance
             }
 
             /// <summary>
-            /// The tokens that show the API is used.
-            /// </summary>
-            public string[] Tokens { get; }
-
-            /// <summary>
             /// The purpose-string keys that cover the API.
             /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public string[] Keys { get; }
 
             /// <summary>
             /// The permission name used in messages.
             /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
             public string Label { get; }
+
+            /// <summary>
+            /// The tokens that show the API is used.
+            /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public string[] Tokens { get; }
         }
     }
 

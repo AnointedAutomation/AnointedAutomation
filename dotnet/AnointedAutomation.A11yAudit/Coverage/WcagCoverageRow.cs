@@ -80,22 +80,35 @@ namespace AnointedAutomation.A11yAudit
         }
 
         /// <summary>The WCAG 2.2 success criterion, for example <c>1.1.1</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Criterion { get; }
 
-        /// <summary>The W3C title of the criterion, for example <c>Non-text Content</c>.</summary>
-        public string Title { get; }
-
         /// <summary>The conformance level, A or AA.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public A11yLevel level { get; }
 
-        /// <summary>How far the kit checks the criterion from static HTML.</summary>
-        public WcagCoverageStatus status { get; }
+        /// <summary>Why the criterion has that status, in one sentence.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public string Reason { get; }
 
         /// <summary>The rule ids that test the criterion, in registry order; empty for a manual row.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IReadOnlyList<string> RuleIds { get; }
 
-        /// <summary>Why the criterion has that status, in one sentence.</summary>
-        public string Reason { get; }
+        /// <summary>How far the kit checks the criterion from static HTML.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public WcagCoverageStatus status { get; }
+
+        /// <summary>The W3C title of the criterion, for example <c>Non-text Content</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string Title { get; }
+
+        /// <summary>Renders the level as <c>A</c> or <c>AA</c>.</summary>
+        /// <returns>The level word.</returns>
+        public string LevelText()
+        {
+            return level == A11yLevel.A ? "A" : "AA";
+        }
 
         /// <summary>Renders the status as the wording of the README table: <c>checked</c>, <c>partly</c> or <c>manual</c>.</summary>
         /// <returns>The short status word.</returns>
@@ -111,13 +124,6 @@ namespace AnointedAutomation.A11yAudit
             }
 
             return "manual";
-        }
-
-        /// <summary>Renders the level as <c>A</c> or <c>AA</c>.</summary>
-        /// <returns>The level word.</returns>
-        public string LevelText()
-        {
-            return level == A11yLevel.A ? "A" : "AA";
         }
     }
 }

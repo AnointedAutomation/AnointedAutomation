@@ -12,8 +12,8 @@ namespace AnointedAutomation.A11yAudit.Crawl
     /// <summary>How much of a site a crawl reads, and from where.</summary>
     public sealed class CrawlOptions
     {
-        /// <summary>The largest page cap a crawl accepts, so a mistake cannot read a whole site.</summary>
-        public const int MaxPageCeiling = 500;
+        /// <summary>The default wait between two page reads, in milliseconds: the politeness floor of #860.</summary>
+        public const int DefaultDelayMs = 250;
 
         /// <summary>The default page cap.</summary>
         public const int DefaultMaxPages = 50;
@@ -21,8 +21,8 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <summary>The longest wait between two page reads, in milliseconds.</summary>
         public const int MaxDelayMs = 600000;
 
-        /// <summary>The default wait between two page reads, in milliseconds: the politeness floor of #860.</summary>
-        public const int DefaultDelayMs = 250;
+        /// <summary>The largest page cap a crawl accepts, so a mistake cannot read a whole site.</summary>
+        public const int MaxPageCeiling = 500;
 
         private readonly List<string> _pageUrls;
 
@@ -65,20 +65,25 @@ namespace AnointedAutomation.A11yAudit.Crawl
             _pageUrls = new List<string>(pageUrls);
         }
 
+        /// <summary>Milliseconds to wait between two page reads; 0 reads without a pause.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public int delayMs { get; }
+
         /// <summary>How many pages to audit at most.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int maxPages { get; }
 
+        /// <summary>Extra pages to audit, in the order given.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public IReadOnlyList<string> PageUrls { get { return _pageUrls.AsReadOnly(); } }
+
         /// <summary>True to keep out the paths robots.txt disallows.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool respectRobots { get; }
 
         /// <summary>True to add the pages of <c>/sitemap.xml</c> to the crawl.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public bool useSitemap { get; }
-
-        /// <summary>Extra pages to audit, in the order given.</summary>
-        public IReadOnlyList<string> PageUrls { get { return _pageUrls.AsReadOnly(); } }
-
-        /// <summary>Milliseconds to wait between two page reads; 0 reads without a pause.</summary>
-        public int delayMs { get; }
     }
 
     /// <summary>What a crawl read: the pages in crawl order and why it stopped before more.</summary>

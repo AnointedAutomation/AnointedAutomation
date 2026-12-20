@@ -20,14 +20,14 @@ namespace AnointedAutomation.Compliance.Cli
         public const int FindingsExitCode = 1;
 
         /// <summary>
-        /// The exit code of a usage error.
-        /// </summary>
-        public const int UsageExitCode = 2;
-
-        /// <summary>
         /// The version the tool reports in every run.
         /// </summary>
         public const string ToolVersion = "1.0.0";
+
+        /// <summary>
+        /// The exit code of a usage error.
+        /// </summary>
+        public const int UsageExitCode = 2;
 
         /// <summary>
         /// Runs the command.
@@ -176,42 +176,6 @@ namespace AnointedAutomation.Compliance.Cli
         }
 
         /// <summary>
-        /// Logs and reports a baseline that could not be read, and returns the usage exit code.
-        /// </summary>
-        private static int BaselineUnreadable(ComplianceCommand command, TextWriter error, Exception ex)
-        {
-            LogMessage.Error("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' could not be read.", ex);
-            error.WriteLine("The baseline could not be read: " + ex.Message);
-            return UsageExitCode;
-        }
-
-        /// <summary>
-        /// Logs and reports an audit that did not complete, and returns the usage exit code.
-        /// </summary>
-        private static int AuditFailed(ComplianceCommand command, TextWriter error, Exception ex)
-        {
-            LogMessage.Error(
-                "ComplianceCli.Run: the " + command.Framework + " audit of '" + command.Path + "' did not complete.",
-                ex);
-            error.WriteLine("The audit did not complete: " + ex.Message);
-            return UsageExitCode;
-        }
-
-        /// <summary>
-        /// Logs and reports a report or baseline file that could not be written, and returns the usage exit code.
-        /// </summary>
-        private static int WriteFailed(ComplianceCommand command, TextWriter error, Exception ex)
-        {
-            LogMessage.Error(
-                "ComplianceCli.Run: a report or baseline file of the " + command.Framework + " audit could not be written (json '"
-                    + command.JsonPath + "', sarif '" + command.SarifPath + "', soa '" + command.SoaPath + "', baseline '"
-                    + command.BaselinePath + "').",
-                ex);
-            error.WriteLine("A report or baseline file could not be written: " + ex.Message);
-            return UsageExitCode;
-        }
-
-        /// <summary>
         /// Runs the framework's auditor.
         /// </summary>
         /// <param name="command">The parsed command.</param>
@@ -234,6 +198,60 @@ namespace AnointedAutomation.Compliance.Cli
                 default:
                     throw new InvalidOperationException("The framework " + command.Framework + " is not supported.");
             }
+        }
+
+        /// <summary>
+        /// Logs and reports an audit that did not complete, and returns the usage exit code.
+        /// </summary>
+        private static int AuditFailed(ComplianceCommand command, TextWriter error, Exception ex)
+        {
+            LogMessage.Error(
+                "ComplianceCli.Run: the " + command.Framework + " audit of '" + command.Path + "' did not complete.",
+                ex);
+            error.WriteLine("The audit did not complete: " + ex.Message);
+            return UsageExitCode;
+        }
+
+        /// <summary>
+        /// Logs and reports a baseline that could not be read, and returns the usage exit code.
+        /// </summary>
+        private static int BaselineUnreadable(ComplianceCommand command, TextWriter error, Exception ex)
+        {
+            LogMessage.Error("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' could not be read.", ex);
+            error.WriteLine("The baseline could not be read: " + ex.Message);
+            return UsageExitCode;
+        }
+
+        /// <summary>
+        /// The usage text.
+        /// </summary>
+        /// <returns>The help text.</returns>
+        private static string Usage()
+        {
+            return "anointed-compliance run --framework <soc2|iso27001|hipaa|gdpr> --path <directory> "
+                + "[--json <file>] [--sarif <file>] [--soa <file>] [--baseline <file>] [--update-baseline] "
+                + "[--fail-on <new|any|none>] [--exclude <glob>]... [--max-files <n>]"
+                + Environment.NewLine
+                + "--exclude may repeat and adds to the default excludes (generated and vendored folders such as node_modules, bin, obj, vendor). "
+                + "--max-files defaults to " + ScanOptions.DefaultMaxScannedFiles + ". Excluded paths are listed in the JSON and SARIF reports."
+                + Environment.NewLine
+                + "--soa writes the ISO/IEC 27001 Statement of Applicability draft and needs --framework iso27001."
+                + Environment.NewLine
+                + "Readiness only, not a certification. Every check is static and local; no data leaves the machine.";
+        }
+
+        /// <summary>
+        /// Logs and reports a report or baseline file that could not be written, and returns the usage exit code.
+        /// </summary>
+        private static int WriteFailed(ComplianceCommand command, TextWriter error, Exception ex)
+        {
+            LogMessage.Error(
+                "ComplianceCli.Run: a report or baseline file of the " + command.Framework + " audit could not be written (json '"
+                    + command.JsonPath + "', sarif '" + command.SarifPath + "', soa '" + command.SoaPath + "', baseline '"
+                    + command.BaselinePath + "').",
+                ex);
+            error.WriteLine("A report or baseline file could not be written: " + ex.Message);
+            return UsageExitCode;
         }
 
         /// <summary>
@@ -296,24 +314,6 @@ namespace AnointedAutomation.Compliance.Cli
             }
 
             output.WriteLine(ComplianceRun.DisclaimerText);
-        }
-
-        /// <summary>
-        /// The usage text.
-        /// </summary>
-        /// <returns>The help text.</returns>
-        private static string Usage()
-        {
-            return "anointed-compliance run --framework <soc2|iso27001|hipaa|gdpr> --path <directory> "
-                + "[--json <file>] [--sarif <file>] [--soa <file>] [--baseline <file>] [--update-baseline] "
-                + "[--fail-on <new|any|none>] [--exclude <glob>]... [--max-files <n>]"
-                + Environment.NewLine
-                + "--exclude may repeat and adds to the default excludes (generated and vendored folders such as node_modules, bin, obj, vendor). "
-                + "--max-files defaults to " + ScanOptions.DefaultMaxScannedFiles + ". Excluded paths are listed in the JSON and SARIF reports."
-                + Environment.NewLine
-                + "--soa writes the ISO/IEC 27001 Statement of Applicability draft and needs --framework iso27001."
-                + Environment.NewLine
-                + "Readiness only, not a certification. Every check is static and local; no data leaves the machine.";
         }
     }
 }
