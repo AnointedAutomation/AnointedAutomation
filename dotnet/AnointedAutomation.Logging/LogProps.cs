@@ -12,11 +12,11 @@ namespace AnointedAutomation.Optimization.Logging
 
         internal (string Key, object? Value)[]? Values { get; }
 
-        /// <summary>Groups up to four properties. Later values override earlier keys.</summary>
-        public static LogProps Of((string Key, object? Value) first, (string Key, object? Value) second = default,
-            (string Key, object? Value) third = default, (string Key, object? Value) fourth = default)
+        /// <summary>Groups properties in order. Later values override earlier keys when logged.</summary>
+        public static LogProps Of(params (string Key, object? Value)[] items)
         {
-            return new LogProps(LogMessage.Pack(first, second, third, fourth));
+            if (items == null) throw new System.ArgumentNullException(nameof(items));
+            return new LogProps(System.Array.FindAll(items, item => !string.IsNullOrEmpty(item.Key)));
         }
 
         /// <summary>Accepts a single inline property without an explicit group.</summary>
