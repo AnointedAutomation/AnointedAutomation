@@ -10,6 +10,7 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// <summary>WCAG 2.2.1: a page must not reload itself on a timer short of twenty hours.</summary>
     internal sealed class MetaRefreshRule : PageRuleBase
     {
+
         /// <summary>The longest delay, in seconds, that WCAG allows before a page may move by itself.</summary>
         private const int LongestAutomaticDelay = 72000;
 
@@ -94,11 +95,12 @@ namespace AnointedAutomation.A11yAudit.Rules
                 CultureInfo.InvariantCulture,
                 out seconds);
         }
-    }
+}
 
     /// <summary>WCAG 1.4.4: the viewport must let a person zoom the text.</summary>
     internal sealed class MetaViewportRule : PageRuleBase
     {
+
         /// <summary>The smallest maximum-scale WCAG accepts.</summary>
         private const double SmallestMaximumScale = 2;
 
@@ -134,65 +136,87 @@ namespace AnointedAutomation.A11yAudit.Rules
                 {
                     continue;
                 }
-
-                string[] parts = content.Split(',');
-                for (int i = 0; i < parts.Length; i++)
-                {
-                    string[] pair = parts[i].Split('=');
-                    if (pair.Length < 2)
-                    {
-                        continue;
-                    }
-
-                    string key = pair[0].Trim().ToLowerInvariant();
-                    string value = pair[1].Trim();
-                    if (string.Equals(key, "user-scalable", StringComparison.Ordinal))
-                    {
-                        if (string.Equals(value, "no", StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(value, "0", StringComparison.Ordinal))
-                        {
-                            findings.Add(RuleSupport.Failed(
-                                Rule,
-                                document,
-                                context,
-                                meta,
-                                "The viewport tag blocks zoom with user-scalable=" + value
-                                + ", so a person who needs larger text cannot enlarge it. Remove user-scalable."));
-                        }
-                        continue;
-                    }
-
-                    if (!string.Equals(key, "maximum-scale", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    double scale;
-                    if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out scale))
-                    {
-                        continue;
-                    }
-
-                    if (scale < SmallestMaximumScale)
-                    {
-                        findings.Add(RuleSupport.Failed(
-                            Rule,
-                            document,
-                            context,
-                            meta,
-                            "The viewport tag caps zoom at maximum-scale=" + value
-                            + ", below the 2 WCAG requires. Remove maximum-scale or raise it to 2 or more."));
-                    }
-                }
+                CheckViewportPairs(meta, content, document, context, findings);
             }
-
             return findings;
         }
-    }
+
+        private void CheckMaximumScale(
+            HtmlElement meta,
+            string value,
+            HtmlDocument document,
+            PageContext context,
+            List<A11yFinding> findings)
+        {
+            double scale;
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out scale)
+                || scale >= SmallestMaximumScale)
+            {
+                return;
+            }
+            findings.Add(RuleSupport.Failed(
+                Rule,
+                document,
+                context,
+                meta,
+                "The viewport tag caps zoom at maximum-scale=" + value
+                + ", below the 2 WCAG requires. Remove maximum-scale or raise it to 2 or more."));
+        }
+
+        private void CheckUserScalable(
+            HtmlElement meta,
+            string value,
+            HtmlDocument document,
+            PageContext context,
+            List<A11yFinding> findings)
+        {
+            if (!string.Equals(value, "no", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(value, "0", StringComparison.Ordinal))
+            {
+                return;
+            }
+            findings.Add(RuleSupport.Failed(
+                Rule,
+                document,
+                context,
+                meta,
+                "The viewport tag blocks zoom with user-scalable=" + value
+                + ", so a person who needs larger text cannot enlarge it. Remove user-scalable."));
+        }
+
+        private void CheckViewportPairs(
+            HtmlElement meta,
+            string content,
+            HtmlDocument document,
+            PageContext context,
+            List<A11yFinding> findings)
+        {
+            string[] parts = content.Split(',');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string[] pair = parts[i].Split('=');
+                if (pair.Length < 2)
+                {
+                    continue;
+                }
+                string key = pair[0].Trim().ToLowerInvariant();
+                string value = pair[1].Trim();
+                if (string.Equals(key, "user-scalable", StringComparison.Ordinal))
+                {
+                    CheckUserScalable(meta, value, document, context, findings);
+                }
+                else if (string.Equals(key, "maximum-scale", StringComparison.Ordinal))
+                {
+                    CheckMaximumScale(meta, value, document, context, findings);
+                }
+            }
+        }
+}
 
     /// <summary>WCAG 2.2.2: content must not blink, because a person can control a blink no more than a camera can.</summary>
     internal sealed class BlinkRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal BlinkRule()
             : base(
@@ -224,11 +248,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>WCAG 2.2.2: content must not scroll by itself without a way to stop it.</summary>
     internal sealed class MarqueeRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal MarqueeRule()
             : base(
@@ -260,11 +285,12 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>WCAG 2.4.3: a positive tabindex breaks the order of the keyboard, so a person loses their place.</summary>
     internal sealed class TabindexRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal TabindexRule()
             : base(
@@ -310,7 +336,7 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>
     /// WCAG 1.4.1: a link inside a block of text must not rely on color alone. HTML cannot see the rendered contrast of
@@ -318,6 +344,7 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal sealed class LinkInTextBlockRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal LinkInTextBlockRule()
             : base(
@@ -368,7 +395,7 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>
     /// WCAG 2.5.8: a target must be at least 24 by 24 CSS pixels. Only an inline size can be read, so a failure needs
@@ -379,8 +406,15 @@ namespace AnointedAutomation.A11yAudit.Rules
 
         /// <summary>How many links side by side make a row of links a person must hit.</summary>
         private const int AdjacentLinkCount = 3;
+
         /// <summary>The smallest target WCAG accepts, in CSS pixels.</summary>
         private const int SmallestTarget = 24;
+
+        /// <summary>The tags a person always has to hit, whatever their attributes.</summary>
+        private static readonly HashSet<string> TargetTags = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "button", "select", "textarea", "summary"
+        };
 
         /// <summary>Creates the rule.</summary>
         internal TargetSizeRule()
@@ -408,63 +442,77 @@ namespace AnointedAutomation.A11yAudit.Rules
                 {
                     continue;
                 }
-
-                string? style = element.GetAttribute("style");
-                string? width = InlineStyle.Value(style, "width");
-                string? height = InlineStyle.Value(style, "height");
-                int? widthPixels = InlineStyle.PixelValue(width);
-                int? heightPixels = InlineStyle.PixelValue(height);
-
-                if (widthPixels != null && widthPixels < SmallestTarget)
-                {
-                    findings.Add(RuleSupport.Failed(
-                        Rule,
-                        document,
-                        context,
-                        element,
-                        "This target is " + widthPixels
-                        + " pixels wide, below the 24 WCAG requires. Make it at least 24 by 24 pixels."));
-                    continue;
-                }
-
-                if (heightPixels != null && heightPixels < SmallestTarget)
-                {
-                    findings.Add(RuleSupport.Failed(
-                        Rule,
-                        document,
-                        context,
-                        element,
-                        "This target is " + heightPixels
-                        + " pixels tall, below the 24 WCAG requires. Make it at least 24 by 24 pixels."));
-                    continue;
-                }
-
-                if (InlineStyle.HasOtherUnit(width) || InlineStyle.HasOtherUnit(height))
-                {
-                    findings.Add(RuleSupport.Review(
-                        Rule,
-                        context,
-                        element,
-                        "This target is sized in a unit HTML cannot measure here. Check that it is at least 24 by 24 CSS pixels once the stylesheet applies."));
-                    continue;
-                }
-
-                if (widthPixels != null || heightPixels != null)
-                {
-                    continue;
-                }
-
-                if (IsInLinkRow(element))
-                {
-                    findings.Add(RuleSupport.Review(
-                        Rule,
-                        context,
-                        element,
-                        "This link sits in a row of links with no inline size. Check that each one is at least 24 by 24 CSS pixels."));
-                }
+                EvaluateTarget(element, document, context, findings);
             }
 
             return findings;
+        }
+
+        private void EvaluateTarget(
+            HtmlElement element,
+            HtmlDocument document,
+            PageContext context,
+            List<A11yFinding> findings)
+        {
+            string? style = element.GetAttribute("style");
+            string? width = InlineStyle.Value(style, "width");
+            string? height = InlineStyle.Value(style, "height");
+            int? widthPixels = InlineStyle.PixelValue(width);
+            int? heightPixels = InlineStyle.PixelValue(height);
+
+            if (widthPixels != null && widthPixels < SmallestTarget)
+            {
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    element,
+                    "This target is " + widthPixels
+                    + " pixels wide, below the 24 WCAG requires. Make it at least 24 by 24 pixels."));
+                return;
+            }
+            if (heightPixels != null && heightPixels < SmallestTarget)
+            {
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    element,
+                    "This target is " + heightPixels
+                    + " pixels tall, below the 24 WCAG requires. Make it at least 24 by 24 pixels."));
+                return;
+            }
+            if (InlineStyle.HasOtherUnit(width) || InlineStyle.HasOtherUnit(height))
+            {
+                findings.Add(RuleSupport.Review(
+                    Rule,
+                    context,
+                    element,
+                    "This target is sized in a unit HTML cannot measure here. Check that it is at least 24 by 24 CSS pixels once the stylesheet applies."));
+                return;
+            }
+            if (widthPixels != null || heightPixels != null
+                || !IsInLinkRow(element))
+            {
+                return;
+            }
+            findings.Add(RuleSupport.Review(
+                Rule,
+                context,
+                element,
+                "This link sits in a row of links with no inline size. Check that each one is at least 24 by 24 CSS pixels."));
+        }
+
+        private static bool HasTargetRole(HtmlElement element)
+        {
+            string? role = element.GetAttribute("role");
+            if (role == null)
+            {
+                return false;
+            }
+            string trimmed = role.Trim();
+            return string.Equals(trimmed, "button", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(trimmed, "link", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Tells whether a link is one of three or more links side by side in a list.</summary>
@@ -514,32 +562,25 @@ namespace AnointedAutomation.A11yAudit.Rules
             string tag = element.TagName;
             if (string.Equals(tag, "a", StringComparison.Ordinal) || string.Equals(tag, "area", StringComparison.Ordinal))
             {
-                if (element.HasAttribute("href"))
-                {
-                    return true;
-                }
+                return element.HasAttribute("href");
             }
-
-            if (string.Equals(tag, "button", StringComparison.Ordinal)
-                || string.Equals(tag, "select", StringComparison.Ordinal)
-                || string.Equals(tag, "textarea", StringComparison.Ordinal)
-                || string.Equals(tag, "summary", StringComparison.Ordinal))
+            if (string.Equals(tag, "input", StringComparison.Ordinal))
+            {
+                return IsVisibleInput(element);
+            }
+            if (TargetTags.Contains(tag))
             {
                 return true;
             }
-
-            if (string.Equals(tag, "input", StringComparison.Ordinal))
-            {
-                string? type = element.GetAttribute("type");
-                return type == null || !string.Equals(type.Trim(), "hidden", StringComparison.OrdinalIgnoreCase);
-            }
-
-            string? role = element.GetAttribute("role");
-            return role != null
-                && (string.Equals(role.Trim(), "button", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(role.Trim(), "link", StringComparison.OrdinalIgnoreCase));
+            return HasTargetRole(element);
         }
-    }
+
+        private static bool IsVisibleInput(HtmlElement element)
+        {
+            string? type = element.GetAttribute("type");
+            return type == null || !string.Equals(type.Trim(), "hidden", StringComparison.OrdinalIgnoreCase);
+        }
+}
 
     /// <summary>
     /// WCAG 3.3.7: information a person already gave must not be asked for again. A static audit can only point at two
@@ -547,6 +588,7 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal sealed class RedundantEntryRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal RedundantEntryRule()
             : base(
@@ -622,7 +664,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                 || string.Equals(element.TagName, "select", StringComparison.Ordinal)
                 || string.Equals(element.TagName, "textarea", StringComparison.Ordinal);
         }
-    }
+}
 
     /// <summary>
     /// WCAG 3.3.8: a person must be able to use a password manager or paste a code. The rule fails a field that blocks
@@ -630,6 +672,7 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal sealed class AccessibleAuthenticationRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal AccessibleAuthenticationRule()
             : base(
@@ -651,54 +694,8 @@ namespace AnointedAutomation.A11yAudit.Rules
             List<A11yFinding> findings = new List<A11yFinding>();
             foreach (HtmlElement input in Elements(document, "input"))
             {
-                string? type = input.GetAttribute("type");
-                bool isPasswordInput = type != null && string.Equals(type.Trim(), "password", StringComparison.OrdinalIgnoreCase);
-                bool oneTimeCode = IsOneTimeCodeField(input);
-                if (!isPasswordInput && !oneTimeCode)
-                {
-                    continue;
-                }
-
-                string? onPaste = input.GetAttribute("onpaste");
-                if (onPaste != null && BlocksPaste(onPaste))
-                {
-                    findings.Add(RuleSupport.Failed(
-                        Rule,
-                        document,
-                        context,
-                        input,
-                        "This field blocks paste, so a person who uses a password manager or a one-time code cannot fill it in. Remove the onpaste handler."));
-                    continue;
-                }
-
-                if (!isPasswordInput)
-                {
-                    continue;
-                }
-
-                string? autocomplete = input.GetAttribute("autocomplete");
-                string value = autocomplete == null ? string.Empty : autocomplete.Trim();
-                if (string.Equals(value, "off", StringComparison.OrdinalIgnoreCase))
-                {
-                    findings.Add(RuleSupport.Failed(
-                        Rule,
-                        document,
-                        context,
-                        input,
-                        "This password field turns autofill off, so a password manager cannot fill it in. Use autocomplete=\"current-password\" or \"new-password\"."));
-                    continue;
-                }
-
-                if (value.Length == 0)
-                {
-                    findings.Add(RuleSupport.Review(
-                        Rule,
-                        context,
-                        input,
-                        "This password field has no autocomplete token, so a password manager may not fill it. Use autocomplete=\"current-password\" or \"new-password\"."));
-                }
+                EvaluateInput(input, document, context, findings);
             }
-
             return findings;
         }
 
@@ -710,6 +707,64 @@ namespace AnointedAutomation.A11yAudit.Rules
             string lowered = onPaste.ToLowerInvariant();
             return lowered.Contains("return false", StringComparison.Ordinal)
                 || lowered.Contains("preventdefault", StringComparison.Ordinal);
+        }
+
+        private void CheckPasswordAutocomplete(
+            HtmlElement input,
+            HtmlDocument document,
+            PageContext context,
+            List<A11yFinding> findings)
+        {
+            string? autocomplete = input.GetAttribute("autocomplete");
+            string value = autocomplete == null ? string.Empty : autocomplete.Trim();
+            if (string.Equals(value, "off", StringComparison.OrdinalIgnoreCase))
+            {
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    input,
+                    "This password field turns autofill off, so a password manager cannot fill it in. Use autocomplete=\"current-password\" or \"new-password\"."));
+                return;
+            }
+            if (value.Length == 0)
+            {
+                findings.Add(RuleSupport.Review(
+                    Rule,
+                    context,
+                    input,
+                    "This password field has no autocomplete token, so a password manager may not fill it. Use autocomplete=\"current-password\" or \"new-password\"."));
+            }
+        }
+
+        private void EvaluateInput(
+            HtmlElement input,
+            HtmlDocument document,
+            PageContext context,
+            List<A11yFinding> findings)
+        {
+            string? type = input.GetAttribute("type");
+            bool isPasswordInput = type != null && string.Equals(type.Trim(), "password", StringComparison.OrdinalIgnoreCase);
+            bool oneTimeCode = IsOneTimeCodeField(input);
+            if (!isPasswordInput && !oneTimeCode)
+            {
+                return;
+            }
+            string? onPaste = input.GetAttribute("onpaste");
+            if (onPaste != null && BlocksPaste(onPaste))
+            {
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    input,
+                    "This field blocks paste, so a person who uses a password manager or a one-time code cannot fill it in. Remove the onpaste handler."));
+                return;
+            }
+            if (isPasswordInput)
+            {
+                CheckPasswordAutocomplete(input, document, context, findings);
+            }
         }
 
         /// <summary>Tells whether a field calls itself a one-time code field.</summary>
@@ -734,7 +789,7 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return false;
         }
-    }
+}
 
     /// <summary>
     /// WCAG 2.4.11: a focused element must not be hidden behind other content. A static audit sees only a fixed or
@@ -742,6 +797,7 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal sealed class FocusNotObscuredRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal FocusNotObscuredRule()
             : base(
@@ -790,7 +846,7 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 
     /// <summary>
     /// WCAG 2.5.7: a drag action needs a single-pointer alternative. A static audit sees the draggable element, never
@@ -798,6 +854,7 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal sealed class DraggingMovementsRule : PageRuleBase
     {
+
         /// <summary>Creates the rule.</summary>
         internal DraggingMovementsRule()
             : base(
@@ -841,5 +898,5 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-    }
+}
 }
