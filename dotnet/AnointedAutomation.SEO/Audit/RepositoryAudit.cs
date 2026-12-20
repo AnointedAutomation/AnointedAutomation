@@ -259,117 +259,6 @@ namespace AnointedAutomation.SEO.Audit
             return new RepositoryAuditResult(fullRoot, endpoints, report, resources);
         }
 
-        private static void CheckRobotsResource(string fullRoot, RepositoryResource robots, SeoReport report)
-        {
-            if (!robots.Found)
-            {
-                report.Add(new SeoFinding("repository.robots.missing", SeoSeverity.Warning, "No robots.txt in the repository or a static root.", robots.Path));
-                return;
-            }
-            if (TryReadFile(Path.Combine(fullRoot, robots.File), robots.Path, MaxFileBytes, report, out string? robotsText))
-            {
-                AgentFileChecks.CheckRobots(robotsText, robots.Path, report);
-            }
-        }
-
-        private static bool CheckSitemapResource(string fullRoot, RepositoryResource sitemap, HashSet<string> locations, SeoReport report)
-        {
-            if (!sitemap.Found)
-            {
-                report.Add(new SeoFinding("repository.sitemap.missing", SeoSeverity.Warning, "No sitemap.xml in the repository or a static root.", sitemap.Path));
-                return false;
-            }
-            bool sitemapRead = ReadSitemap(Path.Combine(fullRoot, sitemap.File), fullRoot, locations, report, sitemap.Path, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
-            if (sitemapRead && locations.Count == 0)
-            {
-                report.Add(new SeoFinding("repository.sitemap.empty", SeoSeverity.Warning, "The sitemap lists no URLs.", sitemap.Path));
-            }
-            return sitemapRead;
-        }
-
-        private static void CheckLlmsResource(string fullRoot, RepositoryResource llms, SeoReport report)
-        {
-            if (!llms.Found)
-            {
-                report.Add(new SeoFinding("repository.llms.missing", SeoSeverity.Info, "No llms.txt in the repository or a static root.", llms.Path));
-                return;
-            }
-            if (TryReadFile(Path.Combine(fullRoot, llms.File), llms.Path, MaxFileBytes, report, out string? llmsText))
-            {
-                AgentFileChecks.CheckLlms(llmsText, llms.Path, report);
-            }
-        }
-
-        private static void CheckLlmsJsonResource(string fullRoot, RepositoryResource llmsJson, SeoReport report)
-        {
-            if (!llmsJson.Found)
-            {
-                report.Add(new SeoFinding("repository.llms-json.missing", SeoSeverity.Info, "No llms.json beside llms.txt.", llmsJson.Path));
-                return;
-            }
-            if (TryReadFile(Path.Combine(fullRoot, llmsJson.File), llmsJson.Path, MaxFileBytes, report, out string? llmsJsonText))
-            {
-                AgentFileChecks.CheckLlmsJson(llmsJsonText, llmsJson.Path, report);
-            }
-        }
-
-        private static void CheckFeed(string fullRoot, RepositoryAuditOptions options, List<RepositoryResource> resources, SeoReport report)
-        {
-            bool feedFound = options.FeedPaths.Any(path => FindResource(fullRoot, path, resources).Found);
-            if (!feedFound)
-            {
-                report.Add(new SeoFinding("repository.feed.missing", SeoSeverity.Info, "No agent product feed in the repository or a static root.", null));
-            }
-        }
-
-        private static void CheckSitemapRoutes(IReadOnlyList<PublicEndpoint> endpoints, HashSet<string> locations, bool sitemapRead, SeoReport report)
-        {
-            if (!sitemapRead)
-            {
-                return;
-            }
-            for (int i = 0; i < endpoints.Count; i++)
-            {
-                PublicEndpoint endpoint = endpoints[i];
-                if (IsStaticPageEndpoint(endpoint) && !locations.Contains(NormalizePath(endpoint.Path)))
-                {
-                    report.Add(new SeoFinding("sitemap.route.missing", SeoSeverity.Warning, "The sitemap does not list " + endpoint.Path + " (" + endpoint.File + ").", endpoint.Path));
-                }
-            }
-        }
-
-        private static bool IsStaticPageEndpoint(PublicEndpoint endpoint)
-        {
-            return string.Equals(endpoint.Kind, "page", StringComparison.Ordinal)
-                && endpoint.Path.IndexOf(':') < 0
-                && endpoint.Path.IndexOf('*') < 0;
-        }
-
-        private static void CheckHtmlEndpoints(string fullRoot, IReadOnlyList<PublicEndpoint> endpoints, RepositoryAuditOptions options, SeoReport report)
-        {
-            for (int i = 0; i < endpoints.Count; i++)
-            {
-                PublicEndpoint endpoint = endpoints[i];
-                if (!IsHtmlEndpoint(endpoint))
-                {
-                    continue;
-                }
-                if (!TryReadFile(Path.Combine(fullRoot, endpoint.File.Replace('/', Path.DirectorySeparatorChar)), endpoint.File, MaxFileBytes, report, out string? html))
-                {
-                    continue;
-                }
-                string page = PageUrl(html, endpoint.Path, options.BaseUrl);
-                report.AddRange(new MetaChecker().Check(html, page));
-                AgentFileChecks.CheckJsonLd(html, page, report);
-            }
-        }
-
-        private static bool IsHtmlEndpoint(PublicEndpoint endpoint)
-        {
-            return string.Equals(endpoint.Framework, "html", StringComparison.Ordinal)
-                || string.Equals(endpoint.Framework, "vite", StringComparison.Ordinal);
-        }
-
         /// <summary>
         /// Reads a whole file when it is within the cap. A file over the cap gets an over-cap Warning and is not read,
         /// so it is never misreported as invalid; an unreadable file gets a Warning carrying the error, matching how
@@ -411,6 +300,104 @@ namespace AnointedAutomation.SEO.Audit
                 LogMessage.Warning("The repository audit could not read the file " + reportPath + ": access denied.", exception);
                 report.Add(UnreadableFinding(reportPath, exception));
                 return false;
+            }
+        }
+
+        private static void CheckFeed(string fullRoot, RepositoryAuditOptions options, List<RepositoryResource> resources, SeoReport report)
+        {
+            bool feedFound = options.FeedPaths.Any(path => FindResource(fullRoot, path, resources).Found);
+            if (!feedFound)
+            {
+                report.Add(new SeoFinding("repository.feed.missing", SeoSeverity.Info, "No agent product feed in the repository or a static root.", null));
+            }
+        }
+
+        private static void CheckHtmlEndpoints(string fullRoot, IReadOnlyList<PublicEndpoint> endpoints, RepositoryAuditOptions options, SeoReport report)
+        {
+            for (int i = 0; i < endpoints.Count; i++)
+            {
+                PublicEndpoint endpoint = endpoints[i];
+                if (!IsHtmlEndpoint(endpoint))
+                {
+                    continue;
+                }
+                if (!TryReadFile(Path.Combine(fullRoot, endpoint.File.Replace('/', Path.DirectorySeparatorChar)), endpoint.File, MaxFileBytes, report, out string? html))
+                {
+                    continue;
+                }
+                string page = PageUrl(html, endpoint.Path, options.BaseUrl);
+                report.AddRange(new MetaChecker().Check(html, page));
+                AgentFileChecks.CheckJsonLd(html, page, report);
+            }
+        }
+
+        private static void CheckLlmsJsonResource(string fullRoot, RepositoryResource llmsJson, SeoReport report)
+        {
+            if (!llmsJson.Found)
+            {
+                report.Add(new SeoFinding("repository.llms-json.missing", SeoSeverity.Info, "No llms.json beside llms.txt.", llmsJson.Path));
+                return;
+            }
+            if (TryReadFile(Path.Combine(fullRoot, llmsJson.File), llmsJson.Path, MaxFileBytes, report, out string? llmsJsonText))
+            {
+                AgentFileChecks.CheckLlmsJson(llmsJsonText, llmsJson.Path, report);
+            }
+        }
+
+        private static void CheckLlmsResource(string fullRoot, RepositoryResource llms, SeoReport report)
+        {
+            if (!llms.Found)
+            {
+                report.Add(new SeoFinding("repository.llms.missing", SeoSeverity.Info, "No llms.txt in the repository or a static root.", llms.Path));
+                return;
+            }
+            if (TryReadFile(Path.Combine(fullRoot, llms.File), llms.Path, MaxFileBytes, report, out string? llmsText))
+            {
+                AgentFileChecks.CheckLlms(llmsText, llms.Path, report);
+            }
+        }
+
+        private static void CheckRobotsResource(string fullRoot, RepositoryResource robots, SeoReport report)
+        {
+            if (!robots.Found)
+            {
+                report.Add(new SeoFinding("repository.robots.missing", SeoSeverity.Warning, "No robots.txt in the repository or a static root.", robots.Path));
+                return;
+            }
+            if (TryReadFile(Path.Combine(fullRoot, robots.File), robots.Path, MaxFileBytes, report, out string? robotsText))
+            {
+                AgentFileChecks.CheckRobots(robotsText, robots.Path, report);
+            }
+        }
+
+        private static bool CheckSitemapResource(string fullRoot, RepositoryResource sitemap, HashSet<string> locations, SeoReport report)
+        {
+            if (!sitemap.Found)
+            {
+                report.Add(new SeoFinding("repository.sitemap.missing", SeoSeverity.Warning, "No sitemap.xml in the repository or a static root.", sitemap.Path));
+                return false;
+            }
+            bool sitemapRead = ReadSitemap(Path.Combine(fullRoot, sitemap.File), fullRoot, locations, report, sitemap.Path, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+            if (sitemapRead && locations.Count == 0)
+            {
+                report.Add(new SeoFinding("repository.sitemap.empty", SeoSeverity.Warning, "The sitemap lists no URLs.", sitemap.Path));
+            }
+            return sitemapRead;
+        }
+
+        private static void CheckSitemapRoutes(IReadOnlyList<PublicEndpoint> endpoints, HashSet<string> locations, bool sitemapRead, SeoReport report)
+        {
+            if (!sitemapRead)
+            {
+                return;
+            }
+            for (int i = 0; i < endpoints.Count; i++)
+            {
+                PublicEndpoint endpoint = endpoints[i];
+                if (IsStaticPageEndpoint(endpoint) && !locations.Contains(NormalizePath(endpoint.Path)))
+                {
+                    report.Add(new SeoFinding("sitemap.route.missing", SeoSeverity.Warning, "The sitemap does not list " + endpoint.Path + " (" + endpoint.File + ").", endpoint.Path));
+                }
             }
         }
 
@@ -488,9 +475,17 @@ namespace AnointedAutomation.SEO.Audit
             return missing;
         }
 
-        private static string UrlPath(string relative)
+        private static bool IsHtmlEndpoint(PublicEndpoint endpoint)
         {
-            return Path.AltDirectorySeparatorChar.ToString() + relative;
+            return string.Equals(endpoint.Framework, "html", StringComparison.Ordinal)
+                || string.Equals(endpoint.Framework, "vite", StringComparison.Ordinal);
+        }
+
+        private static bool IsStaticPageEndpoint(PublicEndpoint endpoint)
+        {
+            return string.Equals(endpoint.Kind, "page", StringComparison.Ordinal)
+                && endpoint.Path.IndexOf(':') < 0
+                && endpoint.Path.IndexOf('*') < 0;
         }
 
         private static bool IsWithinRoot(string root, string candidate)
@@ -499,6 +494,15 @@ namespace AnointedAutomation.SEO.Audit
                 ? root
                 : root + Path.DirectorySeparatorChar;
             return candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string LocationPath(string location)
+        {
+            if (Uri.TryCreate(location, UriKind.Absolute, out Uri? uri))
+            {
+                return uri.AbsolutePath;
+            }
+            return location;
         }
 
         private static string NormalizePath(string path)
@@ -532,6 +536,17 @@ namespace AnointedAutomation.SEO.Audit
                 }
             }
             return origin.Length == 0 ? path : origin + path;
+        }
+
+        private static void ReadChildSitemap(string location, string root, HashSet<string> locations, SeoReport report, string reportPath, HashSet<string> visited)
+        {
+            string? local = ResolveSitemapFile(root, location);
+            if (local == null)
+            {
+                report.Add(new SeoFinding("repository.sitemap.child-missing", SeoSeverity.Info, "A child sitemap is not in the repository: " + location + ".", reportPath));
+                return;
+            }
+            ReadSitemap(local, root, locations, report, reportPath, visited);
         }
 
         private static bool ReadSitemap(string path, string root, HashSet<string> locations, SeoReport report, string reportPath, HashSet<string> visited)
@@ -592,17 +607,6 @@ namespace AnointedAutomation.SEO.Audit
             return any || locations.Count > 0;
         }
 
-        private static void ReadChildSitemap(string location, string root, HashSet<string> locations, SeoReport report, string reportPath, HashSet<string> visited)
-        {
-            string? local = ResolveSitemapFile(root, location);
-            if (local == null)
-            {
-                report.Add(new SeoFinding("repository.sitemap.child-missing", SeoSeverity.Info, "A child sitemap is not in the repository: " + location + ".", reportPath));
-                return;
-            }
-            ReadSitemap(local, root, locations, report, reportPath, visited);
-        }
-
         private static void ReadSitemapUrls(XElement rootElement, HashSet<string> locations)
         {
             foreach (XElement url in rootElement.Elements())
@@ -617,15 +621,6 @@ namespace AnointedAutomation.SEO.Audit
                     locations.Add(NormalizePath(LocationPath(location)));
                 }
             }
-        }
-
-        private static string LocationPath(string location)
-        {
-            if (Uri.TryCreate(location, UriKind.Absolute, out Uri? uri))
-            {
-                return uri.AbsolutePath;
-            }
-            return location;
         }
 
         private static string? ResolveSitemapFile(string root, string location)
@@ -654,6 +649,11 @@ namespace AnointedAutomation.SEO.Audit
         private static SeoFinding UnreadableFinding(string reportPath, Exception exception)
         {
             return new SeoFinding("repository.file.unreadable", SeoSeverity.Warning, "The audit could not read " + reportPath + ": " + exception.Message, reportPath);
+        }
+
+        private static string UrlPath(string relative)
+        {
+            return Path.AltDirectorySeparatorChar.ToString() + relative;
         }
     }
 }

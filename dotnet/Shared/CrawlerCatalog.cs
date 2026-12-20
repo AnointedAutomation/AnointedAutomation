@@ -73,32 +73,34 @@ namespace AnointedAutomation.Shared
     /// </summary>
     internal static class CrawlerCatalog
     {
-        private static readonly string[] None = Array.Empty<string>();
 
         private static readonly CrawlerEntry[] Entries =
         {
-                new CrawlerEntry("Googlebot", "Googlebot", CrawlerKind.SearchEngine, new[] { ".googlebot.com", ".google.com" }, None),
-                new CrawlerEntry("Bingbot", "bingbot", CrawlerKind.SearchEngine, new[] { ".search.msn.com" }, None),
-                new CrawlerEntry("Applebot", "Applebot", CrawlerKind.SearchEngine, new[] { ".applebot.apple.com" }, None),
-                new CrawlerEntry("YandexBot", "YandexBot", CrawlerKind.SearchEngine, new[] { ".yandex.ru", ".yandex.net", ".yandex.com" }, None),
-                new CrawlerEntry("Baiduspider", "Baiduspider", CrawlerKind.SearchEngine, new[] { ".baidu.com", ".baidu.jp" }, None),
-                new CrawlerEntry("GPTBot", "GPTBot", CrawlerKind.AiTraining, None, None),
-                new CrawlerEntry("ClaudeBot", "ClaudeBot", CrawlerKind.AiTraining, None, None),
-                new CrawlerEntry("Google-Extended", "Google-Extended", CrawlerKind.AiTraining, None, None),
-                new CrawlerEntry("Applebot-Extended", "Applebot-Extended", CrawlerKind.AiTraining, None, None),
-                new CrawlerEntry("CCBot", "CCBot", CrawlerKind.AiTraining, None, None),
-                new CrawlerEntry("Bytespider", "Bytespider", CrawlerKind.AiTraining, None, None),
-                new CrawlerEntry("Meta-ExternalAgent", "meta-externalagent", CrawlerKind.AiTraining, None, None),
-                new CrawlerEntry("OAI-SearchBot", "OAI-SearchBot", CrawlerKind.AiSearch, None, None),
-                new CrawlerEntry("Claude-SearchBot", "Claude-SearchBot", CrawlerKind.AiSearch, None, None),
-                new CrawlerEntry("PerplexityBot", "PerplexityBot", CrawlerKind.AiSearch, None, None),
-                new CrawlerEntry("ChatGPT-User", "ChatGPT-User", CrawlerKind.AiUserFetcher, None, None),
-                new CrawlerEntry("Claude-User", "Claude-User", CrawlerKind.AiUserFetcher, None, None),
-                new CrawlerEntry("Perplexity-User", "Perplexity-User", CrawlerKind.AiUserFetcher, None, None),
+            new CrawlerEntry("Googlebot", "Googlebot", CrawlerKind.SearchEngine, new[] { ".googlebot.com", ".google.com" }, None),
+            new CrawlerEntry("Bingbot", "bingbot", CrawlerKind.SearchEngine, new[] { ".search.msn.com" }, None),
+            new CrawlerEntry("Applebot", "Applebot", CrawlerKind.SearchEngine, new[] { ".applebot.apple.com" }, None),
+            new CrawlerEntry("YandexBot", "YandexBot", CrawlerKind.SearchEngine, new[] { ".yandex.ru", ".yandex.net", ".yandex.com" }, None),
+            new CrawlerEntry("Baiduspider", "Baiduspider", CrawlerKind.SearchEngine, new[] { ".baidu.com", ".baidu.jp" }, None),
+            new CrawlerEntry("GPTBot", "GPTBot", CrawlerKind.AiTraining, None, None),
+            new CrawlerEntry("ClaudeBot", "ClaudeBot", CrawlerKind.AiTraining, None, None),
+            new CrawlerEntry("Google-Extended", "Google-Extended", CrawlerKind.AiTraining, None, None),
+            new CrawlerEntry("Applebot-Extended", "Applebot-Extended", CrawlerKind.AiTraining, None, None),
+            new CrawlerEntry("CCBot", "CCBot", CrawlerKind.AiTraining, None, None),
+            new CrawlerEntry("Bytespider", "Bytespider", CrawlerKind.AiTraining, None, None),
+            new CrawlerEntry("Meta-ExternalAgent", "meta-externalagent", CrawlerKind.AiTraining, None, None),
+            new CrawlerEntry("OAI-SearchBot", "OAI-SearchBot", CrawlerKind.AiSearch, None, None),
+            new CrawlerEntry("Claude-SearchBot", "Claude-SearchBot", CrawlerKind.AiSearch, None, None),
+            new CrawlerEntry("PerplexityBot", "PerplexityBot", CrawlerKind.AiSearch, None, None),
+            new CrawlerEntry("ChatGPT-User", "ChatGPT-User", CrawlerKind.AiUserFetcher, None, None),
+            new CrawlerEntry("Claude-User", "Claude-User", CrawlerKind.AiUserFetcher, None, None),
+            new CrawlerEntry("Perplexity-User", "Perplexity-User", CrawlerKind.AiUserFetcher, None, None),
         };
 
         /// <summary>Every catalogued crawler, search engines first, in catalog order.</summary>
         internal static IReadOnlyList<CrawlerEntry> All { get { return Entries; } }
+
+        /// <summary>The empty suffix list shared by catalog entries without host suffixes.</summary>
+        internal static string[] None { get { return Array.Empty<string>(); } }
 
         /// <summary>Every AI crawler and fetcher, in catalog order.</summary>
         /// <returns>A new array.</returns>

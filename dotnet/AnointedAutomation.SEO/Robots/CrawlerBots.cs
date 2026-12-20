@@ -148,30 +148,25 @@ namespace AnointedAutomation.SEO.Robots
     /// </summary>
     public static class CrawlerBots
     {
-        private static readonly CrawlerBot[] AiBots = FilterAi();
         private static readonly CrawlerBot[] Catalog = Build();
-        private static readonly CrawlerBot[] SearchBots = Filter(CrawlerCategory.AiSearch);
-        private static readonly CrawlerBot[] SearchEngineBots = Filter(CrawlerCategory.SearchEngine);
-        private static readonly CrawlerBot[] TrainingBots = Filter(CrawlerCategory.AiTraining);
-        private static readonly CrawlerBot[] UserFetcherBots = Filter(CrawlerCategory.AiUserFetcher);
 
         /// <summary>Every AI crawler and fetcher: <see cref="Training"/>, <see cref="Search"/> and <see cref="UserFetchers"/>.</summary>
-        public static IReadOnlyList<CrawlerBot> Ai { get { return AiBots; } }
+        public static IReadOnlyList<CrawlerBot> Ai { get { return Derived.AiList; } }
 
         /// <summary>Every catalogued crawler, search engines first.</summary>
         public static IReadOnlyList<CrawlerBot> All { get { return Catalog; } }
 
         /// <summary>The AI crawlers that answer queries and cite pages (OAI-SearchBot, Claude-SearchBot, PerplexityBot).</summary>
-        public static IReadOnlyList<CrawlerBot> Search { get { return SearchBots; } }
+        public static IReadOnlyList<CrawlerBot> Search { get { return Derived.SearchList; } }
 
         /// <summary>The search engine crawlers (Googlebot, Bingbot, Applebot, YandexBot, Baiduspider).</summary>
-        public static IReadOnlyList<CrawlerBot> SearchEngines { get { return SearchEngineBots; } }
+        public static IReadOnlyList<CrawlerBot> SearchEngines { get { return Derived.SearchEnginesList; } }
 
         /// <summary>The AI crawlers that train models (GPTBot, ClaudeBot, Google-Extended, CCBot and others).</summary>
-        public static IReadOnlyList<CrawlerBot> Training { get { return TrainingBots; } }
+        public static IReadOnlyList<CrawlerBot> Training { get { return Derived.TrainingList; } }
 
         /// <summary>The AI fetchers that load a page when a person asks (ChatGPT-User, Claude-User, Perplexity-User).</summary>
-        public static IReadOnlyList<CrawlerBot> UserFetchers { get { return UserFetcherBots; } }
+        public static IReadOnlyList<CrawlerBot> UserFetchers { get { return Derived.UserFetchersList; } }
 
         /// <summary>
         /// Finds the crawler a User-Agent header belongs to. When several fragments match, the longest wins, so
@@ -206,30 +201,39 @@ namespace AnointedAutomation.SEO.Robots
             return bots;
         }
 
-        private static CrawlerBot[] Filter(CrawlerCategory category)
+        private static class Derived
         {
-            List<CrawlerBot> bots = new List<CrawlerBot>();
-            for (int i = 0; i < Catalog.Length; i++)
-            {
-                if (Catalog[i].Category == category)
-                {
-                    bots.Add(Catalog[i]);
-                }
-            }
-            return bots.ToArray();
-        }
+            internal static readonly CrawlerBot[] AiList = FilterAi();
+            internal static readonly CrawlerBot[] SearchEnginesList = Filter(CrawlerCategory.SearchEngine);
+            internal static readonly CrawlerBot[] SearchList = Filter(CrawlerCategory.AiSearch);
+            internal static readonly CrawlerBot[] TrainingList = Filter(CrawlerCategory.AiTraining);
+            internal static readonly CrawlerBot[] UserFetchersList = Filter(CrawlerCategory.AiUserFetcher);
 
-        private static CrawlerBot[] FilterAi()
-        {
-            List<CrawlerBot> bots = new List<CrawlerBot>();
-            for (int i = 0; i < Catalog.Length; i++)
+            private static CrawlerBot[] Filter(CrawlerCategory category)
             {
-                if (Catalog[i].IsAi)
+                List<CrawlerBot> bots = new List<CrawlerBot>();
+                for (int i = 0; i < Catalog.Length; i++)
                 {
-                    bots.Add(Catalog[i]);
+                    if (Catalog[i].Category == category)
+                    {
+                        bots.Add(Catalog[i]);
+                    }
                 }
+                return bots.ToArray();
             }
-            return bots.ToArray();
+
+            private static CrawlerBot[] FilterAi()
+            {
+                List<CrawlerBot> bots = new List<CrawlerBot>();
+                for (int i = 0; i < Catalog.Length; i++)
+                {
+                    if (Catalog[i].IsAi)
+                    {
+                        bots.Add(Catalog[i]);
+                    }
+                }
+                return bots.ToArray();
+            }
         }
     }
 }

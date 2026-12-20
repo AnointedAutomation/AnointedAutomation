@@ -274,20 +274,6 @@ namespace AnointedAutomation.SEO.Sitemaps
             return UniqueInOrder(urls);
         }
 
-        private static List<string> UniqueInOrder(List<string> urls)
-        {
-            List<string> unique = new List<string>();
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < urls.Count; i++)
-            {
-                if (seen.Add(urls[i]))
-                {
-                    unique.Add(urls[i]);
-                }
-            }
-            return unique;
-        }
-
         private string AbsoluteFrom(string value)
         {
             if (Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
@@ -300,6 +286,20 @@ namespace AnointedAutomation.SEO.Sitemaps
                 throw new ArgumentException("An agent resource needs a path or an absolute URL.", nameof(value));
             }
             return value.StartsWith("/", StringComparison.Ordinal) ? Origin + value : Origin + "/" + value;
+        }
+
+        private static List<string> UniqueInOrder(List<string> urls)
+        {
+            List<string> unique = new List<string>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < urls.Count; i++)
+            {
+                if (seen.Add(urls[i]))
+                {
+                    unique.Add(urls[i]);
+                }
+            }
+            return unique;
         }
     }
 

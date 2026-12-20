@@ -158,6 +158,25 @@ namespace AnointedAutomation.SEO.Llms
             }
         }
 
+        private static void AppendLinks(StringBuilder builder, IReadOnlyList<LlmsLink> links)
+        {
+            for (int j = 0; j < links.Count; j++)
+            {
+                if (j > 0)
+                {
+                    builder.Append(',');
+                }
+                LlmsLink link = links[j];
+                builder.Append("{\"name\":\"").Append(LlmsText.Json(LlmsText.Inline(link.Name))).Append('"');
+                builder.Append(",\"url\":\"").Append(LlmsText.Json(link.Url)).Append('"');
+                if (link.Description != null)
+                {
+                    builder.Append(",\"description\":\"").Append(LlmsText.Json(LlmsText.Inline(link.Description))).Append('"');
+                }
+                builder.Append('}');
+            }
+        }
+
         private static void AppendSections(StringBuilder builder, IReadOnlyList<LlmsSection> sections)
         {
             for (int i = 0; i < sections.Count; i++)
@@ -175,25 +194,6 @@ namespace AnointedAutomation.SEO.Llms
                 builder.Append(",\"links\":[");
                 AppendLinks(builder, section.Links);
                 builder.Append("]}");
-            }
-        }
-
-        private static void AppendLinks(StringBuilder builder, IReadOnlyList<LlmsLink> links)
-        {
-            for (int j = 0; j < links.Count; j++)
-            {
-                if (j > 0)
-                {
-                    builder.Append(',');
-                }
-                LlmsLink link = links[j];
-                builder.Append("{\"name\":\"").Append(LlmsText.Json(LlmsText.Inline(link.Name))).Append('"');
-                builder.Append(",\"url\":\"").Append(LlmsText.Json(link.Url)).Append('"');
-                if (link.Description != null)
-                {
-                    builder.Append(",\"description\":\"").Append(LlmsText.Json(LlmsText.Inline(link.Description))).Append('"');
-                }
-                builder.Append('}');
             }
         }
     }
@@ -240,6 +240,24 @@ namespace AnointedAutomation.SEO.Llms
             return report;
         }
 
+        private static bool IsAbsoluteUrl(string value)
+        {
+            return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
+                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
+        }
+
+        private static void ValidateLink(SeoReport report, LlmsLink link)
+        {
+            if (!IsAbsoluteUrl(link.Url))
+            {
+                report.Add(new SeoFinding("llms.link.url", SeoSeverity.Error, "Link \"" + link.Name + "\" points at \"" + link.Url + "\", which is not an absolute http(s) URL.", link.Url));
+            }
+            if (link.Description == null)
+            {
+                report.Add(new SeoFinding("llms.link.description", SeoSeverity.Info, "Link \"" + link.Name + "\" has no description.", link.Url));
+            }
+        }
+
         private static int ValidateSections(SeoReport report, IReadOnlyList<LlmsSection> sections)
         {
             int linkCount = 0;
@@ -258,24 +276,6 @@ namespace AnointedAutomation.SEO.Llms
                 }
             }
             return linkCount;
-        }
-
-        private static void ValidateLink(SeoReport report, LlmsLink link)
-        {
-            if (!IsAbsoluteUrl(link.Url))
-            {
-                report.Add(new SeoFinding("llms.link.url", SeoSeverity.Error, "Link \"" + link.Name + "\" points at \"" + link.Url + "\", which is not an absolute http(s) URL.", link.Url));
-            }
-            if (link.Description == null)
-            {
-                report.Add(new SeoFinding("llms.link.description", SeoSeverity.Info, "Link \"" + link.Name + "\" has no description.", link.Url));
-            }
-        }
-
-        private static bool IsAbsoluteUrl(string value)
-        {
-            return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
     }
 

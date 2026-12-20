@@ -110,6 +110,15 @@ namespace AnointedAutomation.SEO.IndexNow
             return builder.ToString();
         }
 
+        /// <summary>Disposes the HTTP client when this instance owns it.</summary>
+        public void Dispose()
+        {
+            if (_ownsClient)
+            {
+                _client.Dispose();
+            }
+        }
+
         /// <summary>True when a string is a usable IndexNow key: 8 to 128 letters, digits or dashes.</summary>
         /// <param name="key">The candidate key.</param>
         /// <returns>True when the key can be published and submitted.</returns>
@@ -131,13 +140,6 @@ namespace AnointedAutomation.SEO.IndexNow
                 }
             }
             return true;
-        }
-
-        private static bool IsKeyCharacter(char character)
-        {
-            bool letter = (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z');
-            bool digit = character >= '0' && character <= '9';
-            return letter || digit || character == '-';
         }
 
         /// <summary>Maps an HTTP status to the typed answer.</summary>
@@ -260,13 +262,11 @@ namespace AnointedAutomation.SEO.IndexNow
             return answers;
         }
 
-        /// <summary>Disposes the HTTP client when this instance owns it.</summary>
-        public void Dispose()
+        private static bool IsKeyCharacter(char character)
         {
-            if (_ownsClient)
-            {
-                _client.Dispose();
-            }
+            bool letter = (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z');
+            bool digit = character >= '0' && character <= '9';
+            return letter || digit || character == '-';
         }
 
         private static string JsonEscape(string value)

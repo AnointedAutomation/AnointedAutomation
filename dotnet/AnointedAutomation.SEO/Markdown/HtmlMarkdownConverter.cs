@@ -81,6 +81,20 @@ namespace AnointedAutomation.SEO.Markdown
             return markdown;
         }
 
+        private static void AddJsonLdBlock(string html, int start, int openEnd, int contentEnd, List<string> blocks)
+        {
+            string openTag = html.Substring(start, openEnd - start + 1);
+            if (openTag.IndexOf("application/ld+json", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                return;
+            }
+            string content = html.Substring(openEnd + 1, contentEnd - openEnd - 1).Trim();
+            if (content.Length > 0)
+            {
+                blocks.Add(content);
+            }
+        }
+
         private static List<string> ExtractJsonLd(string html)
         {
             List<string> blocks = new List<string>();
@@ -109,23 +123,19 @@ namespace AnointedAutomation.SEO.Markdown
             return blocks;
         }
 
-        private static void AddJsonLdBlock(string html, int start, int openEnd, int contentEnd, List<string> blocks)
-        {
-            string openTag = html.Substring(start, openEnd - start + 1);
-            if (openTag.IndexOf("application/ld+json", StringComparison.OrdinalIgnoreCase) < 0)
-            {
-                return;
-            }
-            string content = html.Substring(openEnd + 1, contentEnd - openEnd - 1).Trim();
-            if (content.Length > 0)
-            {
-                blocks.Add(content);
-            }
-        }
-
         private static int IndexOfIgnoreCase(string text, string value, int start)
         {
             return text.IndexOf(value, start, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsTagBoundary(string html, int after)
+        {
+            if (after >= html.Length)
+            {
+                return true;
+            }
+            char next = html[after];
+            return next == '>' || next == '/' || next == ' ' || next == '\t' || next == '\r' || next == '\n';
         }
 
         private static string Normalize(string markdown)
@@ -172,16 +182,6 @@ namespace AnointedAutomation.SEO.Markdown
                 index = end < 0 ? html.Length : end + 3;
             }
             return builder.ToString();
-        }
-
-        private static bool IsTagBoundary(string html, int after)
-        {
-            if (after >= html.Length)
-            {
-                return true;
-            }
-            char next = html[after];
-            return next == '>' || next == '/' || next == ' ' || next == '\t' || next == '\r' || next == '\n';
         }
 
         private static string RemoveElement(string html, string tag)
@@ -342,50 +342,6 @@ namespace AnointedAutomation.SEO.Markdown
                 return null;
             }
 
-            private static bool IsAttributeNameBoundary(char next)
-            {
-                return next == '=' || next == ' ' || next == '\t' || next == '\r' || next == '\n';
-            }
-
-            private static string? ReadAttributeValue(string attributes, int after)
-            {
-                int equals = attributes.IndexOf('=', after);
-                if (equals < 0)
-                {
-                    return null;
-                }
-                int valueStart = equals + 1;
-                while (valueStart < attributes.Length && char.IsWhiteSpace(attributes[valueStart]))
-                {
-                    valueStart++;
-                }
-                if (valueStart >= attributes.Length)
-                {
-                    return null;
-                }
-                char quote = attributes[valueStart];
-                if (quote == '"' || quote == '\'')
-                {
-                    return ReadQuotedValue(attributes, valueStart, quote);
-                }
-                int valueEnd = valueStart;
-                while (valueEnd < attributes.Length && !char.IsWhiteSpace(attributes[valueEnd]) && attributes[valueEnd] != '>')
-                {
-                    valueEnd++;
-                }
-                return attributes.Substring(valueStart, valueEnd - valueStart);
-            }
-
-            private static string? ReadQuotedValue(string attributes, int valueStart, char quote)
-            {
-                int end = attributes.IndexOf(quote, valueStart + 1);
-                if (end < 0)
-                {
-                    return null;
-                }
-                return attributes.Substring(valueStart + 1, end - valueStart - 1);
-            }
-
             private static string Collapse(string text)
             {
                 StringBuilder builder = new StringBuilder(text.Length);
@@ -526,6 +482,50 @@ namespace AnointedAutomation.SEO.Markdown
                 }
             }
 
+            private void HandleAnchor(string attributes, bool closing)
+            {
+                if (closing)
+                {
+                    HandleAnchorClose();
+                    return;
+                }
+                string? href = Attribute(attributes, "href");
+                _links.Add(href == null ? string.Empty : href);
+                AppendInline("[");
+            }
+
+            private void HandleAnchorClose()
+            {
+                string href = _links.Count > 0 ? _links[_links.Count - 1] : string.Empty;
+                if (_links.Count > 0)
+                {
+                    _links.RemoveAt(_links.Count - 1);
+                }
+                AppendInline(string.IsNullOrWhiteSpace(href) ? "]" : "](" + href + ")");
+            }
+
+            private void HandleBlockquote(bool closing)
+            {
+                EnsureBreak(2);
+                if (!closing)
+                {
+                    AppendInline("> ");
+                }
+            }
+
+            private void HandleCell(bool closing)
+            {
+                if (closing)
+                {
+                    _cells.Add(_cell.ToString().Trim());
+                    _cell.Clear();
+                    _inCell = false;
+                    return;
+                }
+                _cell.Clear();
+                _inCell = true;
+            }
+
             private void HandleHeading(string name, bool closing)
             {
                 if (closing)
@@ -536,6 +536,45 @@ namespace AnointedAutomation.SEO.Markdown
                 int level = name[1] - '0';
                 EnsureBreak(2);
                 AppendInline(new string('#', level) + " ");
+            }
+
+            private void HandleImage(string attributes)
+            {
+                string? alt = Attribute(attributes, "alt");
+                string? src = Attribute(attributes, "src");
+                if (!string.IsNullOrWhiteSpace(src))
+                {
+                    string altText = alt == null ? string.Empty : alt;
+                    AppendInline("![" + altText + "](" + src + ")");
+                }
+            }
+
+            private bool HandleInlineTag(string name, string attributes, bool closing)
+            {
+                if (string.Equals(name, "strong", StringComparison.Ordinal) || string.Equals(name, "b", StringComparison.Ordinal))
+                {
+                    AppendInline("**");
+                    return true;
+                }
+                if (string.Equals(name, "em", StringComparison.Ordinal) || string.Equals(name, "i", StringComparison.Ordinal))
+                {
+                    AppendInline("*");
+                    return true;
+                }
+                if (string.Equals(name, "code", StringComparison.Ordinal))
+                {
+                    if (!_inPre)
+                    {
+                        AppendInline("`");
+                    }
+                    return true;
+                }
+                if (string.Equals(name, "a", StringComparison.Ordinal))
+                {
+                    HandleAnchor(attributes, closing);
+                    return true;
+                }
+                return false;
             }
 
             private void HandleListItem(bool closing)
@@ -557,28 +596,98 @@ namespace AnointedAutomation.SEO.Markdown
                 AppendInline(new string(' ', indent) + marker);
             }
 
-            private static bool IsHeading(string name)
+            private void HandleListTag(string name, bool closing)
             {
-                return name.Length == 2 && name[0] == 'h' && name[1] >= '1' && name[1] <= '6';
+                if (closing)
+                {
+                    if (_lists.Count > 0)
+                    {
+                        _lists.RemoveAt(_lists.Count - 1);
+                    }
+                    EnsureBreak(2);
+                    return;
+                }
+                EnsureBreak(_lists.Count == 0 ? 2 : 1);
+                _lists.Add(new ListState(string.Equals(name, "ol", StringComparison.Ordinal)));
             }
 
-            private static bool IsBlockTag(string name)
+            private void HandlePre(bool closing)
             {
-                return string.Equals(name, "p", StringComparison.Ordinal)
-                    || string.Equals(name, "div", StringComparison.Ordinal)
-                    || string.Equals(name, "section", StringComparison.Ordinal)
-                    || string.Equals(name, "article", StringComparison.Ordinal)
-                    || string.Equals(name, "main", StringComparison.Ordinal);
+                if (closing)
+                {
+                    EnsureBreak(1);
+                    AppendLine("```");
+                    EnsureBreak(2);
+                    _inPre = false;
+                    return;
+                }
+                EnsureBreak(2);
+                AppendLine("```");
+                _inPre = true;
             }
 
-            private static bool IsListTag(string name)
+            private bool HandleStructuralTag(string name, bool closing)
             {
-                return string.Equals(name, "ul", StringComparison.Ordinal) || string.Equals(name, "ol", StringComparison.Ordinal);
+                if (IsHeading(name))
+                {
+                    HandleHeading(name, closing);
+                    return true;
+                }
+                if (IsBlockTag(name))
+                {
+                    EnsureBreak(2);
+                    return true;
+                }
+                if (string.Equals(name, "pre", StringComparison.Ordinal))
+                {
+                    HandlePre(closing);
+                    return true;
+                }
+                if (string.Equals(name, "blockquote", StringComparison.Ordinal))
+                {
+                    HandleBlockquote(closing);
+                    return true;
+                }
+                if (IsListTag(name))
+                {
+                    HandleListTag(name, closing);
+                    return true;
+                }
+                if (string.Equals(name, "li", StringComparison.Ordinal))
+                {
+                    HandleListItem(closing);
+                    return true;
+                }
+                return false;
             }
 
-            private static bool IsCellTag(string name)
+            private void HandleTableTag(string name, bool closing)
             {
-                return string.Equals(name, "td", StringComparison.Ordinal) || string.Equals(name, "th", StringComparison.Ordinal);
+                if (string.Equals(name, "table", StringComparison.Ordinal))
+                {
+                    EnsureBreak(2);
+                    if (!closing)
+                    {
+                        _tableRows = 0;
+                    }
+                    return;
+                }
+                if (string.Equals(name, "tr", StringComparison.Ordinal))
+                {
+                    if (closing)
+                    {
+                        EndRow();
+                    }
+                    else
+                    {
+                        _cells.Clear();
+                    }
+                    return;
+                }
+                if (IsCellTag(name))
+                {
+                    HandleCell(closing);
+                }
             }
 
             private void HandleTag(string raw)
@@ -639,181 +748,72 @@ namespace AnointedAutomation.SEO.Markdown
                 return false;
             }
 
-            private void HandleImage(string attributes)
+            private static bool IsAttributeNameBoundary(char next)
             {
-                string? alt = Attribute(attributes, "alt");
-                string? src = Attribute(attributes, "src");
-                if (!string.IsNullOrWhiteSpace(src))
-                {
-                    string altText = alt == null ? string.Empty : alt;
-                    AppendInline("![" + altText + "](" + src + ")");
-                }
+                return next == '=' || next == ' ' || next == '\t' || next == '\r' || next == '\n';
             }
 
-            private bool HandleInlineTag(string name, string attributes, bool closing)
+            private static bool IsBlockTag(string name)
             {
-                if (string.Equals(name, "strong", StringComparison.Ordinal) || string.Equals(name, "b", StringComparison.Ordinal))
-                {
-                    AppendInline("**");
-                    return true;
-                }
-                if (string.Equals(name, "em", StringComparison.Ordinal) || string.Equals(name, "i", StringComparison.Ordinal))
-                {
-                    AppendInline("*");
-                    return true;
-                }
-                if (string.Equals(name, "code", StringComparison.Ordinal))
-                {
-                    if (!_inPre)
-                    {
-                        AppendInline("`");
-                    }
-                    return true;
-                }
-                if (string.Equals(name, "a", StringComparison.Ordinal))
-                {
-                    HandleAnchor(attributes, closing);
-                    return true;
-                }
-                return false;
+                return string.Equals(name, "p", StringComparison.Ordinal)
+                    || string.Equals(name, "div", StringComparison.Ordinal)
+                    || string.Equals(name, "section", StringComparison.Ordinal)
+                    || string.Equals(name, "article", StringComparison.Ordinal)
+                    || string.Equals(name, "main", StringComparison.Ordinal);
             }
 
-            private void HandleAnchor(string attributes, bool closing)
+            private static bool IsCellTag(string name)
             {
-                if (closing)
-                {
-                    HandleAnchorClose();
-                    return;
-                }
-                string? href = Attribute(attributes, "href");
-                _links.Add(href == null ? string.Empty : href);
-                AppendInline("[");
+                return string.Equals(name, "td", StringComparison.Ordinal) || string.Equals(name, "th", StringComparison.Ordinal);
             }
 
-            private void HandleAnchorClose()
+            private static bool IsHeading(string name)
             {
-                string href = _links.Count > 0 ? _links[_links.Count - 1] : string.Empty;
-                if (_links.Count > 0)
-                {
-                    _links.RemoveAt(_links.Count - 1);
-                }
-                AppendInline(string.IsNullOrWhiteSpace(href) ? "]" : "](" + href + ")");
+                return name.Length == 2 && name[0] == 'h' && name[1] >= '1' && name[1] <= '6';
             }
 
-            private bool HandleStructuralTag(string name, bool closing)
+            private static bool IsListTag(string name)
             {
-                if (IsHeading(name))
-                {
-                    HandleHeading(name, closing);
-                    return true;
-                }
-                if (IsBlockTag(name))
-                {
-                    EnsureBreak(2);
-                    return true;
-                }
-                if (string.Equals(name, "pre", StringComparison.Ordinal))
-                {
-                    HandlePre(closing);
-                    return true;
-                }
-                if (string.Equals(name, "blockquote", StringComparison.Ordinal))
-                {
-                    HandleBlockquote(closing);
-                    return true;
-                }
-                if (IsListTag(name))
-                {
-                    HandleListTag(name, closing);
-                    return true;
-                }
-                if (string.Equals(name, "li", StringComparison.Ordinal))
-                {
-                    HandleListItem(closing);
-                    return true;
-                }
-                return false;
+                return string.Equals(name, "ul", StringComparison.Ordinal) || string.Equals(name, "ol", StringComparison.Ordinal);
             }
 
-            private void HandlePre(bool closing)
+            private static string? ReadAttributeValue(string attributes, int after)
             {
-                if (closing)
+                int equals = attributes.IndexOf('=', after);
+                if (equals < 0)
                 {
-                    EnsureBreak(1);
-                    AppendLine("```");
-                    EnsureBreak(2);
-                    _inPre = false;
-                    return;
+                    return null;
                 }
-                EnsureBreak(2);
-                AppendLine("```");
-                _inPre = true;
+                int valueStart = equals + 1;
+                while (valueStart < attributes.Length && char.IsWhiteSpace(attributes[valueStart]))
+                {
+                    valueStart++;
+                }
+                if (valueStart >= attributes.Length)
+                {
+                    return null;
+                }
+                char quote = attributes[valueStart];
+                if (quote == '"' || quote == '\'')
+                {
+                    return ReadQuotedValue(attributes, valueStart, quote);
+                }
+                int valueEnd = valueStart;
+                while (valueEnd < attributes.Length && !char.IsWhiteSpace(attributes[valueEnd]) && attributes[valueEnd] != '>')
+                {
+                    valueEnd++;
+                }
+                return attributes.Substring(valueStart, valueEnd - valueStart);
             }
 
-            private void HandleBlockquote(bool closing)
+            private static string? ReadQuotedValue(string attributes, int valueStart, char quote)
             {
-                EnsureBreak(2);
-                if (!closing)
+                int end = attributes.IndexOf(quote, valueStart + 1);
+                if (end < 0)
                 {
-                    AppendInline("> ");
+                    return null;
                 }
-            }
-
-            private void HandleListTag(string name, bool closing)
-            {
-                if (closing)
-                {
-                    if (_lists.Count > 0)
-                    {
-                        _lists.RemoveAt(_lists.Count - 1);
-                    }
-                    EnsureBreak(2);
-                    return;
-                }
-                EnsureBreak(_lists.Count == 0 ? 2 : 1);
-                _lists.Add(new ListState(string.Equals(name, "ol", StringComparison.Ordinal)));
-            }
-
-            private void HandleTableTag(string name, bool closing)
-            {
-                if (string.Equals(name, "table", StringComparison.Ordinal))
-                {
-                    EnsureBreak(2);
-                    if (!closing)
-                    {
-                        _tableRows = 0;
-                    }
-                    return;
-                }
-                if (string.Equals(name, "tr", StringComparison.Ordinal))
-                {
-                    if (closing)
-                    {
-                        EndRow();
-                    }
-                    else
-                    {
-                        _cells.Clear();
-                    }
-                    return;
-                }
-                if (IsCellTag(name))
-                {
-                    HandleCell(closing);
-                }
-            }
-
-            private void HandleCell(bool closing)
-            {
-                if (closing)
-                {
-                    _cells.Add(_cell.ToString().Trim());
-                    _cell.Clear();
-                    _inCell = false;
-                    return;
-                }
-                _cell.Clear();
-                _inCell = true;
+                return attributes.Substring(valueStart + 1, end - valueStart - 1);
             }
 
             private sealed class ListState

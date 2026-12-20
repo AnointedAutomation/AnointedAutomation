@@ -208,15 +208,6 @@ namespace AnointedAutomation.Shared
             return IsPrivate172Or192(octets);
         }
 
-        private static bool IsPrivate172Or192(byte[] octets)
-        {
-            if (octets[0] == 172 && (octets[1] & 0xF0) == 16)
-            {
-                return true;
-            }
-            return octets[0] == 192 && octets[1] == 168;
-        }
-
         private static bool IsBlockedIPv4Reserved(byte[] octets)
         {
             if (IsReserved192(octets))
@@ -228,28 +219,6 @@ namespace AnointedAutomation.Shared
                 return true;
             }
             return IsDocumentationIPv4(octets);
-        }
-
-        private static bool IsReserved192(byte[] octets)
-        {
-            if (octets[0] != 192)
-            {
-                return false;
-            }
-            if (octets[1] == 0)
-            {
-                return octets[2] == 0 || octets[2] == 2;
-            }
-            return octets[1] == 88 && octets[2] == 99;
-        }
-
-        private static bool IsDocumentationIPv4(byte[] octets)
-        {
-            if (octets[0] == 198 && octets[1] == 51 && octets[2] == 100)
-            {
-                return true;
-            }
-            return octets[0] == 203 && octets[1] == 0 && octets[2] == 113;
         }
 
         private static bool IsBlockedIPv6(byte[] groups)
@@ -285,17 +254,35 @@ namespace AnointedAutomation.Shared
             return groups[0] == 0x01 && OnlyZeros(groups, 1, 8);
         }
 
-        private static bool IsTeredoOrDocumentation(byte[] groups)
+        private static bool IsDocumentationIPv4(byte[] octets)
         {
-            if (groups[0] != 0x20 || groups[1] != 0x01)
-            {
-                return false;
-            }
-            if (groups[2] == 0 && groups[3] == 0)
+            if (octets[0] == 198 && octets[1] == 51 && octets[2] == 100)
             {
                 return true;
             }
-            return groups[2] == 0x0D && groups[3] == 0xB8;
+            return octets[0] == 203 && octets[1] == 0 && octets[2] == 113;
+        }
+
+        private static bool IsPrivate172Or192(byte[] octets)
+        {
+            if (octets[0] == 172 && (octets[1] & 0xF0) == 16)
+            {
+                return true;
+            }
+            return octets[0] == 192 && octets[1] == 168;
+        }
+
+        private static bool IsReserved192(byte[] octets)
+        {
+            if (octets[0] != 192)
+            {
+                return false;
+            }
+            if (octets[1] == 0)
+            {
+                return octets[2] == 0 || octets[2] == 2;
+            }
+            return octets[1] == 88 && octets[2] == 99;
         }
 
         private static bool IsReservedHostName(string name)
@@ -315,6 +302,31 @@ namespace AnointedAutomation.Shared
                 || name.EndsWith(".internal", StringComparison.Ordinal)
                 || name.EndsWith(".home.arpa", StringComparison.Ordinal)
                 || name.EndsWith(".lan", StringComparison.Ordinal);
+        }
+
+        private static bool IsTeredoOrDocumentation(byte[] groups)
+        {
+            if (groups[0] != 0x20 || groups[1] != 0x01)
+            {
+                return false;
+            }
+            if (groups[2] == 0 && groups[3] == 0)
+            {
+                return true;
+            }
+            return groups[2] == 0x0D && groups[3] == 0xB8;
+        }
+
+        private static bool OnlyZeros(byte[] bytes, int start, int end)
+        {
+            for (int i = start; i < end; i++)
+            {
+                if (bytes[i] != 0)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private static async Task<IReadOnlyList<IPAddress>?> ResolveHostAsync(string host, Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveHost, CancellationToken cancellationToken)
@@ -337,18 +349,6 @@ namespace AnointedAutomation.Shared
                 LogMessage.Warning(HostPrefix + host + " could not be resolved: the name is not valid.", ex);
                 throw new HttpRequestException(HostPrefix + host + " could not be resolved.", ex);
             }
-        }
-
-        private static bool OnlyZeros(byte[] bytes, int start, int end)
-        {
-            for (int i = start; i < end; i++)
-            {
-                if (bytes[i] != 0)
-                {
-                    return false;
-                }
-            }
-            return true;
         }
     }
 }

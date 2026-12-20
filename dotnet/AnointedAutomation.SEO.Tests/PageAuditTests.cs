@@ -104,8 +104,7 @@ namespace AnointedAutomation.SEO.Tests
                 options.CheckLinks = false;
                 options.CheckMarkdown = false;
             }));
-            string expected = string.Join(Environment.NewLine, new[]
-            {
+            string expected = string.Join(Environment.NewLine,
                 "SEO audit https://example.com/: 100/100 (passed)",
                 "Resources:",
                 "  https://example.com/ -> 200 (text/html)",
@@ -113,8 +112,7 @@ namespace AnointedAutomation.SEO.Tests
                 "  /sitemap.xml -> 200 (application/xml)",
                 "  /llms.txt -> 200 (text/plain)",
                 "  /llms.json -> 200 (application/json)",
-                "  /openai.json -> 200 (application/json)",
-            }) + Environment.NewLine;
+                "  /openai.json -> 200 (application/json)") + Environment.NewLine;
 
             Assert.Equal(expected, result.ToText());
         }
@@ -637,9 +635,9 @@ namespace AnointedAutomation.SEO.Tests
                 }
             }
 
-            internal Handler Add(string url, string body, string contentType = "text/html", HttpStatusCode status = HttpStatusCode.OK)
+            internal void Add(string url, string body, string contentType = "text/html", HttpStatusCode status = HttpStatusCode.OK)
             {
-                return AddRaw(url, request =>
+                AddRaw(url, request =>
                 {
                     HttpResponseMessage answer = new HttpResponseMessage(status)
                     {
@@ -651,18 +649,17 @@ namespace AnointedAutomation.SEO.Tests
                 });
             }
 
-            internal Handler AddRaw(string url, Func<HttpRequestMessage, HttpResponseMessage> respond)
+            internal void AddRaw(string url, Func<HttpRequestMessage, HttpResponseMessage> respond)
             {
                 lock (_lock)
                 {
                     _routes[url] = respond;
                 }
-                return this;
             }
 
-            internal Handler AddRedirect(string url, string location)
+            internal void AddRedirect(string url, string location)
             {
-                return AddRaw(url, request =>
+                AddRaw(url, request =>
                 {
                     HttpResponseMessage answer = new HttpResponseMessage(HttpStatusCode.MovedPermanently)
                     {
@@ -673,9 +670,9 @@ namespace AnointedAutomation.SEO.Tests
                 });
             }
 
-            internal Handler AddSitemap(string xml)
+            internal void AddSitemap(string xml)
             {
-                return Add(Origin + "/sitemap.xml", xml, "application/xml");
+                Add(Origin + "/sitemap.xml", xml, "application/xml");
             }
         }
     }
