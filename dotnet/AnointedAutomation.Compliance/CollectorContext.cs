@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Enumeration;
 using AnointedAutomation.Optimization.Logging;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -452,12 +453,9 @@ namespace AnointedAutomation.Compliance
             List<string> wanted = new List<string>();
             if (fileNames != null)
             {
-                foreach (string fileName in fileNames)
+                foreach (string fileName in fileNames.Where(fileName => !string.IsNullOrWhiteSpace(fileName)))
                 {
-                    if (!string.IsNullOrWhiteSpace(fileName))
-                    {
-                        wanted.Add(fileName);
-                    }
+                    wanted.Add(fileName);
                 }
             }
 

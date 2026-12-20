@@ -3,6 +3,8 @@
 // Edited by Takeria Thompson
 // Stewarded by Alexander Fields
 
+using System.Linq;
+
 namespace AnointedAutomation.Concepts.Epistemics
 {
     /// <summary>
@@ -107,12 +109,9 @@ namespace AnointedAutomation.Concepts.Epistemics
 
             System.Collections.Generic.List<TheologicalClaim> matches =
                 new System.Collections.Generic.List<TheologicalClaim>();
-            foreach (TheologicalClaim claim in admitted)
+            foreach (TheologicalClaim claim in admitted.Where(claim => claim.AssertsProposition(proposition) || claim.DeniesProposition(proposition)))
             {
-                if (claim.AssertsProposition(proposition) || claim.DeniesProposition(proposition))
-                {
-                    matches.Add(claim);
-                }
+                matches.Add(claim);
             }
 
             return matches;
@@ -132,12 +131,9 @@ namespace AnointedAutomation.Concepts.Epistemics
 
             System.Collections.Generic.List<TheologicalClaim> matches =
                 new System.Collections.Generic.List<TheologicalClaim>();
-            foreach (TheologicalClaim claim in admitted)
+            foreach (TheologicalClaim claim in admitted.Where(claim => claim.Source.Equals(source, System.StringComparison.Ordinal)))
             {
-                if (claim.Source.Equals(source, System.StringComparison.Ordinal))
-                {
-                    matches.Add(claim);
-                }
+                matches.Add(claim);
             }
 
             return matches;

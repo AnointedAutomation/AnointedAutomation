@@ -49,7 +49,7 @@ namespace AnointedAutomation.Optimization.Memory
         /// <summary>
         /// Attempts to return unused memory to the operating system by utilizing no GC regions.
         /// </summary>
-        private void ReturnUnusedMemoryToOS()
+        private static void ReturnUnusedMemoryToOS()
         {
             // Attempt to return unused memory to the OS
             // This can fail if memory is still in use

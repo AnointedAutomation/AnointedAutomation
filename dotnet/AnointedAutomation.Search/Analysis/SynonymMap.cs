@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Search.Analysis
 {
@@ -65,12 +66,9 @@ namespace AnointedAutomation.Search.Analysis
                 }
                 foreach (string[] input in phrases)
                 {
-                    foreach (string[] output in phrases)
+                    foreach (string[] output in phrases.Where(output => !ReferenceEquals(input, output)))
                     {
-                        if (!ReferenceEquals(input, output))
-                        {
-                            maxInput = Math.Max(maxInput, Add(map, seen, input, output));
-                        }
+                        maxInput = Math.Max(maxInput, Add(map, seen, input, output));
                     }
                 }
             }

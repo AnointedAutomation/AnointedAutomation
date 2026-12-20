@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -71,15 +72,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The definition, or null when no control carries that id.</returns>
         public static AppStoreControlDefinition? Find(string controlId)
         {
-            foreach (AppStoreControlDefinition definition in All)
-            {
-                if (string.Equals(definition.Id, controlId, StringComparison.Ordinal))
-                {
-                    return definition;
-                }
-            }
-
-            return null;
+            return All.FirstOrDefault(definition => string.Equals(definition.Id, controlId, StringComparison.Ordinal));
         }
 
         /// <summary>

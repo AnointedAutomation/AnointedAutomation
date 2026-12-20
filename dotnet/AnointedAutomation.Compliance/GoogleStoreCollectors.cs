@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.Compliance
@@ -307,12 +308,9 @@ namespace AnointedAutomation.Compliance
             List<string> permissions = new List<string>();
             foreach (AndroidManifestDocument manifest in Scan.AndroidManifests)
             {
-                foreach (string permission in manifest.Permissions)
+                foreach (string permission in manifest.Permissions.Where(permission => !permissions.Contains(permission)))
                 {
-                    if (!permissions.Contains(permission))
-                    {
-                        permissions.Add(permission);
-                    }
+                    permissions.Add(permission);
                 }
             }
 
@@ -364,14 +362,11 @@ namespace AnointedAutomation.Compliance
             string? serviceName = null;
             foreach (AndroidManifestDocument manifest in Scan.AndroidManifests)
             {
-                foreach (AndroidService service in manifest.Services)
+                AndroidService? service = manifest.Services.FirstOrDefault(service => HasType(service.ForegroundServiceType, "location"));
+                if (service != null)
                 {
-                    if (HasType(service.ForegroundServiceType, "location"))
-                    {
-                        hasLocationService = true;
-                        serviceName = service.Name;
-                        break;
-                    }
+                    hasLocationService = true;
+                    serviceName = service.Name;
                 }
             }
 
@@ -421,12 +416,9 @@ namespace AnointedAutomation.Compliance
             List<string> permissions = new List<string>();
             foreach (AndroidManifestDocument manifest in Scan.AndroidManifests)
             {
-                foreach (string permission in manifest.Permissions)
+                foreach (string permission in manifest.Permissions.Where(permission => !permissions.Contains(permission)))
                 {
-                    if (!permissions.Contains(permission))
-                    {
-                        permissions.Add(permission);
-                    }
+                    permissions.Add(permission);
                 }
             }
 
@@ -446,15 +438,7 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-            foreach (string type in types.Split(','))
-            {
-                if (string.Equals(type.Trim(), wanted, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return types.Split(',').Any(type => string.Equals(type.Trim(), wanted, StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -499,12 +483,9 @@ namespace AnointedAutomation.Compliance
                     services.Add(new KeyValuePair<AndroidService, string>(service, manifest.Path));
                 }
 
-                foreach (string permission in manifest.Permissions)
+                foreach (string permission in manifest.Permissions.Where(permission => !permissions.Contains(permission)))
                 {
-                    if (!permissions.Contains(permission))
-                    {
-                        permissions.Add(permission);
-                    }
+                    permissions.Add(permission);
                 }
             }
 
@@ -599,15 +580,7 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-            foreach (string type in types.Split(','))
-            {
-                if (string.Equals(type.Trim(), wanted, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return types.Split(',').Any(type => string.Equals(type.Trim(), wanted, StringComparison.OrdinalIgnoreCase));
         }
     }
 

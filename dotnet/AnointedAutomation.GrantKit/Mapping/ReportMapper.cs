@@ -306,7 +306,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             AddLimitFinding(field, text, findings);
         }
 
-        private void MapFromData(
+        private static void MapFromData(
             TemplateField field,
             string sectionId,
             string path,

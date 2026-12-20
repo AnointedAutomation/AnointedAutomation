@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -163,7 +164,7 @@ namespace AnointedAutomation.Compliance
         /// Marks a control as needing a document or attestation a person must supply.
         /// </summary>
         /// <param name="result">The result to fill.</param>
-        protected void NeedsHuman(ControlResult result)
+        protected static void NeedsHuman(ControlResult result)
         {
             result.status = ControlStatus.NeedsHumanEvidence;
         }
@@ -173,7 +174,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="reason">Why the control does not apply.</param>
-        protected void NotApplicable(ControlResult result, string reason)
+        protected static void NotApplicable(ControlResult result, string reason)
         {
             result.status = ControlStatus.NotApplicable;
             result.Evidence.Add(new EvidenceItem
@@ -190,7 +191,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="description">What the evidence shows.</param>
-        protected void Pass(ControlResult result, string description)
+        protected static void Pass(ControlResult result, string description)
         {
             result.status = ControlStatus.Pass;
             result.Evidence.Add(new EvidenceItem
@@ -209,7 +210,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="description">What the evidence shows.</param>
         /// <param name="filePath">The repository relative path of the file.</param>
         /// <param name="line">The one based line, or 0 for the whole file.</param>
-        protected void Pass(ControlResult result, string description, string filePath, int line)
+        protected static void Pass(ControlResult result, string description, string filePath, int line)
         {
             result.status = ControlStatus.Pass;
             result.Evidence.Add(new EvidenceItem
@@ -233,12 +234,9 @@ namespace AnointedAutomation.Compliance
             for (int i = 0; i < segments.Length - 1; i++)
             {
                 string name = segments[i].ToLowerInvariant();
-                foreach (string test in TestDirectoryNames)
+                if (TestDirectoryNames.Any(test => string.Equals(name, test, StringComparison.Ordinal)))
                 {
-                    if (string.Equals(name, test, StringComparison.Ordinal))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
 
                 if (name.EndsWith(".tests", StringComparison.Ordinal) || name.EndsWith(".test", StringComparison.Ordinal))
@@ -358,15 +356,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when an entry names the field.</returns>
         private bool Covered(string name)
         {
-            foreach (PersonalDataEntry entry in Scan.Inventory)
-            {
-                if (entry.Field.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return Scan.Inventory.Any(entry => entry.Field.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0);
         }
     }
 
@@ -493,12 +483,9 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                foreach (string token in TimeTokens)
+                if (TimeTokens.Any(token => file.Contains(token)))
                 {
-                    if (file.Contains(token))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
             }
 
@@ -639,15 +626,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when a candidate occurs.</returns>
         private static bool HasAnyWord(string[] words, string[] candidates)
         {
-            foreach (string candidate in candidates)
-            {
-                if (HasWord(words, candidate))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return candidates.Any(candidate => HasWord(words, candidate));
         }
 
         /// <summary>
@@ -658,15 +637,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the word occurs.</returns>
         private static bool HasWord(string[] words, string word)
         {
-            foreach (string candidate in words)
-            {
-                if (string.Equals(candidate, word, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return words.Any(candidate => string.Equals(candidate, word, StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -919,12 +890,9 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                foreach (string token in DeletionTokens)
+                if (DeletionTokens.Any(token => file.Contains(token)))
                 {
-                    if (file.Contains(token))
-                    {
-                        return file;
-                    }
+                    return file;
                 }
             }
 
@@ -1171,12 +1139,9 @@ namespace AnointedAutomation.Compliance
 
             foreach (string ownerWord in ownerWords)
             {
-                foreach (string person in PersonOwnerWords)
+                if (PersonOwnerWords.Any(person => string.Equals(ownerWord, person, StringComparison.Ordinal)))
                 {
-                    if (string.Equals(ownerWord, person, StringComparison.Ordinal))
-                    {
-                        return false;
-                    }
+                    return false;
                 }
             }
 
@@ -1202,12 +1167,9 @@ namespace AnointedAutomation.Compliance
             for (int i = words.Count - 1; i >= 0; i--)
             {
                 suffix = words[i] + suffix;
-                foreach (string name in PiiNames)
+                if (PiiNames.Any(name => string.Equals(suffix, name, StringComparison.Ordinal)))
                 {
-                    if (string.Equals(suffix, name, StringComparison.Ordinal))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
             }
 
@@ -1379,12 +1341,9 @@ namespace AnointedAutomation.Compliance
 
             foreach (ScannedFile file in scan.Files)
             {
-                foreach (string token in MechanismTokens)
+                if (MechanismTokens.Any(token => file.Contains(token)))
                 {
-                    if (file.Contains(token))
-                    {
-                        return file;
-                    }
+                    return file;
                 }
             }
 
@@ -1590,15 +1549,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when one token occurs.</returns>
         private static bool HasAny(ScannedFile file, string[] tokens)
         {
-            foreach (string token in tokens)
-            {
-                if (file.Contains(token))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return tokens.Any(token => file.Contains(token));
         }
     }
 
@@ -1814,15 +1765,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the colon names an argument.</returns>
         private static bool IsNamedArgumentLanguage(string path)
         {
-            foreach (string extension in NamedArgumentExtensions)
-            {
-                if (path.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return NamedArgumentExtensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
@@ -1837,12 +1780,9 @@ namespace AnointedAutomation.Compliance
         private static bool IsPrivacySettingDefaultOn(string line, string path)
         {
             string trimmed = line.TrimStart();
-            foreach (string prefix in CommentPrefixes)
+            if (CommentPrefixes.Any(prefix => trimmed.StartsWith(prefix, StringComparison.Ordinal)))
             {
-                if (trimmed.StartsWith(prefix, StringComparison.Ordinal))
-                {
-                    return false;
-                }
+                return false;
             }
 
             bool colonIsNamedArgument = IsNamedArgumentLanguage(path);

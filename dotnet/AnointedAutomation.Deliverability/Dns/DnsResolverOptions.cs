@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 
@@ -106,12 +107,9 @@ namespace AnointedAutomation.Deliverability.Dns
                 }
 
                 IPInterfaceProperties properties = networkInterface.GetIPProperties();
-                foreach (IPAddress address in properties.DnsAddresses)
+                foreach (IPAddress address in properties.DnsAddresses.Where(address => !addresses.Contains(address)))
                 {
-                    if (!addresses.Contains(address))
-                    {
-                        addresses.Add(address);
-                    }
+                    addresses.Add(address);
                 }
             }
 

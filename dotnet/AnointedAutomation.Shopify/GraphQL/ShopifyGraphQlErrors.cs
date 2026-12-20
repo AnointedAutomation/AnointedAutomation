@@ -8,6 +8,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -83,14 +84,7 @@ namespace AnointedAutomation.Shopify.GraphQL
             {
                 return false;
             }
-            foreach (JsonElement e in errors.EnumerateArray())
-            {
-                if (string.Equals(ErrorCode(e), code, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-            return false;
+            return errors.EnumerateArray().Any(e => string.Equals(ErrorCode(e), code, StringComparison.Ordinal));
         }
 
         /// <summary>True when the answer is a THROTTLED error.</summary>

@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.Compliance
@@ -76,12 +77,9 @@ namespace AnointedAutomation.Compliance
         {
             foreach (ScannedFile file in Scan.Files)
             {
-                foreach (Match match in UrlPattern.Matches(file.Text))
+                if (UrlPattern.Matches(file.Text).Any(match => match.Value.IndexOf("privacy", StringComparison.OrdinalIgnoreCase) >= 0))
                 {
-                    if (match.Value.IndexOf("privacy", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        return file;
-                    }
+                    return file;
                 }
             }
 

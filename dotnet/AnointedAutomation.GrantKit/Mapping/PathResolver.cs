@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 
 namespace AnointedAutomation.GrantKit.Mapping
@@ -139,12 +140,9 @@ namespace AnointedAutomation.GrantKit.Mapping
 
             if (segment.selector == SelectorKind.Filter)
             {
-                foreach (JsonElement item in value.EnumerateArray())
+                foreach (JsonElement item in value.EnumerateArray().Where(item => Matches(item, segment)))
                 {
-                    if (Matches(item, segment))
-                    {
-                        output.Add(item);
-                    }
+                    output.Add(item);
                 }
             }
         }

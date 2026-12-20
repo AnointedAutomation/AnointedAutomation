@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -311,15 +312,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The definition, or null when no control carries that id.</returns>
         public static FrameworkControlDefinition? Find(IReadOnlyList<FrameworkControlDefinition> catalog, string controlId)
         {
-            foreach (FrameworkControlDefinition definition in catalog)
-            {
-                if (string.Equals(definition.Id, controlId, StringComparison.Ordinal))
-                {
-                    return definition;
-                }
-            }
-
-            return null;
+            return catalog.FirstOrDefault(definition => string.Equals(definition.Id, controlId, StringComparison.Ordinal));
         }
     }
 }

@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.Compliance
@@ -102,7 +103,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="finding">The finding that explains the failure.</param>
-        protected void Fail(ControlResult result, Finding finding)
+        protected static void Fail(ControlResult result, Finding finding)
         {
             result.status = ControlStatus.Fail;
             result.Findings.Add(finding);
@@ -183,12 +184,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null when the checkout holds no source file.</returns>
         protected ScannedFile? FirstSourceFile()
         {
-            foreach (ScannedFile file in Scan.CodeFiles())
-            {
-                return file;
-            }
-
-            return null;
+            return Scan.CodeFiles().FirstOrDefault();
         }
 
         /// <summary>
@@ -199,15 +195,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The token, or null when none occurs.</returns>
         protected static string? FirstTokenIn(ScannedFile file, string[] tokens)
         {
-            foreach (string token in tokens)
-            {
-                if (file.Contains(token))
-                {
-                    return token;
-                }
-            }
-
-            return null;
+            return tokens.FirstOrDefault(token => file.Contains(token));
         }
 
         /// <summary>
@@ -249,7 +237,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         /// <param name="reason">What the checkout did or did not show.</param>
         /// <param name="checklist">What a person must supply.</param>
-        protected void NeedsHuman(ControlResult result, string reason, params string[] checklist)
+        protected static void NeedsHuman(ControlResult result, string reason, params string[] checklist)
         {
             result.status = ControlStatus.NeedsHumanEvidence;
             result.Evidence.Add(new EvidenceItem
@@ -271,7 +259,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="reason">Why the control does not apply.</param>
-        protected void NotApplicable(ControlResult result, string reason)
+        protected static void NotApplicable(ControlResult result, string reason)
         {
             result.status = ControlStatus.NotApplicable;
             result.Evidence.Add(new EvidenceItem
@@ -288,7 +276,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="finding">The finding that explains the gap.</param>
-        protected void Partial(ControlResult result, Finding finding)
+        protected static void Partial(ControlResult result, Finding finding)
         {
             result.status = ControlStatus.Partial;
             result.Findings.Add(finding);
@@ -299,7 +287,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="description">What the evidence shows.</param>
-        protected void Pass(ControlResult result, string description)
+        protected static void Pass(ControlResult result, string description)
         {
             result.status = ControlStatus.Pass;
             result.Evidence.Add(new EvidenceItem
@@ -318,7 +306,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="description">What the evidence shows.</param>
         /// <param name="filePath">The repository relative path of the file.</param>
         /// <param name="line">The one based line, or 0 for the whole file.</param>
-        protected void Pass(ControlResult result, string description, string filePath, int line)
+        protected static void Pass(ControlResult result, string description, string filePath, int line)
         {
             result.status = ControlStatus.Pass;
             result.Evidence.Add(new EvidenceItem
@@ -433,15 +421,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the value is not a real secret.</returns>
         private static bool IsSafe(string value)
         {
-            foreach (Regex pattern in SafeValuePatterns)
-            {
-                if (pattern.IsMatch(value))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return SafeValuePatterns.Any(pattern => pattern.IsMatch(value));
         }
     }
 
@@ -636,15 +616,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line is exempt.</returns>
         private static bool IsExempt(string line)
         {
-            foreach (string marker in InsecureExemptions)
-            {
-                if (line.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return InsecureExemptions.Any(marker => line.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0);
         }
     }
 
@@ -802,15 +774,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The token, or null when none occurs.</returns>
         private static string? FirstPresent(ScannedFile file, string[] tokens)
         {
-            foreach (string token in tokens)
-            {
-                if (file.Contains(token))
-                {
-                    return token;
-                }
-            }
-
-            return null;
+            return tokens.FirstOrDefault(token => file.Contains(token));
         }
     }
 
@@ -897,12 +861,9 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                foreach (string token in DeletionTokens)
+                if (DeletionTokens.Any(token => file.Contains(token)))
                 {
-                    if (file.Contains(token))
-                    {
-                        return file;
-                    }
+                    return file;
                 }
             }
 
@@ -1115,12 +1076,9 @@ namespace AnointedAutomation.Compliance
                     return file;
                 }
 
-                foreach (string token in ScannerTokens)
+                if (ScannerTokens.Any(token => file.Contains(token)))
                 {
-                    if (file.Contains(token))
-                    {
-                        return file;
-                    }
+                    return file;
                 }
             }
 
@@ -1376,12 +1334,9 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                foreach (string token in DataTokens)
+                if (DataTokens.Any(token => file.Contains(token)))
                 {
-                    if (file.Contains(token))
-                    {
-                        return file;
-                    }
+                    return file;
                 }
             }
 

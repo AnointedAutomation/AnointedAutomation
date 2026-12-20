@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -47,12 +48,9 @@ namespace AnointedAutomation.Compliance
                 throw new ArgumentException("The exclude glob '" + pattern + "' would exclude the whole checkout.", nameof(pattern));
             }
 
-            foreach (string segment in normalized.Split('/'))
+            if (normalized.Split('/').Any(segment => string.Equals(segment, "..", StringComparison.Ordinal)))
             {
-                if (string.Equals(segment, "..", StringComparison.Ordinal))
-                {
-                    throw new ArgumentException("The exclude glob '" + pattern + "' reaches outside the checkout.", nameof(pattern));
-                }
+                throw new ArgumentException("The exclude glob '" + pattern + "' reaches outside the checkout.", nameof(pattern));
             }
 
             Pattern = DirectoryOnly ? normalized + "/" : normalized;

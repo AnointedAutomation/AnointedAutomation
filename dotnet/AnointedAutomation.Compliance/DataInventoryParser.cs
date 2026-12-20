@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -29,15 +30,7 @@ namespace AnointedAutomation.Compliance
         public static bool IsInventoryFile(string path)
         {
             string name = Path.GetFileName(path);
-            foreach (string candidate in InventoryFileNames)
-            {
-                if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return InventoryFileNames.Any(candidate => string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>

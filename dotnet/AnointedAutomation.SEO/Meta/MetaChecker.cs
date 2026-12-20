@@ -276,7 +276,7 @@ namespace AnointedAutomation.SEO.Meta
             urls.Add(url);
         }
 
-        private void CheckCanonical(SeoReport report, MetaHead head, string? page)
+        private static void CheckCanonical(SeoReport report, MetaHead head, string? page)
         {
             if (head.Canonicals.Count == 0)
             {
@@ -489,7 +489,7 @@ namespace AnointedAutomation.SEO.Meta
             }
         }
 
-        private void CheckRobots(SeoReport report, MetaHead head, string? page)
+        private static void CheckRobots(SeoReport report, MetaHead head, string? page)
         {
             if (head.Robots == null)
             {

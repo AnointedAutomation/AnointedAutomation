@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -121,20 +122,14 @@ namespace AnointedAutomation.Compliance
             }
 
             string lowered = name.Trim().ToLowerInvariant();
-            foreach (string prefix in LogPrefixes)
+            if (LogPrefixes.Any(prefix => string.Equals(lowered, prefix.Trim(), StringComparison.OrdinalIgnoreCase)))
             {
-                if (string.Equals(lowered, prefix.Trim(), StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
+                return true;
             }
 
-            foreach (string method in LogMethods)
+            if (LogMethods.Any(method => string.Equals(lowered, method.Trim(), StringComparison.OrdinalIgnoreCase)))
             {
-                if (string.Equals(lowered, method.Trim(), StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
+                return true;
             }
 
             // A qualified log method carries the log prefix in its own name, as LogError and LogInformation do.
@@ -191,12 +186,9 @@ namespace AnointedAutomation.Compliance
         private static List<string> Escaped(IReadOnlyList<string> markers)
         {
             List<string> escaped = new List<string>();
-            foreach (string marker in markers)
+            foreach (string marker in markers.Where(marker => !string.IsNullOrWhiteSpace(marker)))
             {
-                if (!string.IsNullOrWhiteSpace(marker))
-                {
-                    escaped.Add(Regex.Escape(marker.Trim()));
-                }
+                escaped.Add(Regex.Escape(marker.Trim()));
             }
 
             return escaped;
@@ -210,15 +202,7 @@ namespace AnointedAutomation.Compliance
         private static LoggingMarkerSet Load()
         {
             Assembly assembly = typeof(LoggingMarkers).Assembly;
-            string? resourceName = null;
-            foreach (string candidate in assembly.GetManifestResourceNames())
-            {
-                if (candidate.EndsWith(ResourceSuffix, StringComparison.Ordinal))
-                {
-                    resourceName = candidate;
-                    break;
-                }
-            }
+            string? resourceName = assembly.GetManifestResourceNames().FirstOrDefault(candidate => candidate.EndsWith(ResourceSuffix, StringComparison.Ordinal));
 
             if (resourceName == null)
             {

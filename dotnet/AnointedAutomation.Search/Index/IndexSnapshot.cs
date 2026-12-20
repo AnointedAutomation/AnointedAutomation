@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using AnointedAutomation.Search.Analysis;
+using System.Linq;
 
 namespace AnointedAutomation.Search.Index
 {
@@ -82,12 +83,9 @@ namespace AnointedAutomation.Search.Index
                     IEnumerable<string?>? raw = textFields[f].Values(doc);
                     if (raw != null)
                     {
-                        foreach (string? v in raw)
+                        foreach (string v in raw.OfType<string>().Where(v => !string.IsNullOrWhiteSpace(v)))
                         {
-                            if (!string.IsNullOrWhiteSpace(v))
-                            {
-                                values.Add(v);
-                            }
+                            values.Add(v);
                         }
                     }
                     perField[f] = values;
