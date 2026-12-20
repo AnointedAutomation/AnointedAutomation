@@ -36,9 +36,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         private sealed class Window
         {
             public readonly object Gate = new object();
-            public DateTimeOffset Start;
-            public TimeSpan Length;
             public int Count;
+            public TimeSpan Length;
+            public DateTimeOffset Start;
         }
 
         /// <summary>Initializes a limiter that uses the system clock.</summary>

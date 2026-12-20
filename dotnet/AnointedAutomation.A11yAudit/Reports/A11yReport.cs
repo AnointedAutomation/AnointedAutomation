@@ -13,11 +13,11 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public sealed class A11yReport
     {
-        private readonly List<ImpactCount> _counts;
-        private readonly List<TopFix> _topFixes;
-        private readonly List<PageSection> _pages;
-        private readonly List<string> _cleanPages;
         private readonly List<CannotCheckItem> _cannotCheck;
+        private readonly List<string> _cleanPages;
+        private readonly List<ImpactCount> _counts;
+        private readonly List<PageSection> _pages;
+        private readonly List<TopFix> _topFixes;
 
         /// <summary>Creates a report.</summary>
         /// <param name="siteUrl">The site the report is about. Not null or blank.</param>
@@ -80,29 +80,57 @@ namespace AnointedAutomation.A11yAudit
             _cannotCheck = new List<CannotCheckItem>(cannotCheck);
         }
 
-        /// <summary>The site the report is about.</summary>
-        public string SiteUrl { get; }
-
-        /// <summary>The one-paragraph verdict a person reads first.</summary>
-        public string Verdict { get; }
-
-        /// <summary>The date the report says it was checked on, as the caller injected it.</summary>
-        public DateOnly generatedOn { get; }
-
-        /// <summary>The failed counts by impact, most severe first, each with its plain word.</summary>
-        public IReadOnlyList<ImpactCount> Counts { get { return _counts.AsReadOnly(); } }
-
-        /// <summary>Up to five fixes, best first, ranked by how many people are hit and how easy the fix is.</summary>
-        public IReadOnlyList<TopFix> TopFixes { get { return _topFixes.AsReadOnly(); } }
-
-        /// <summary>The pages with findings, in crawl order.</summary>
-        public IReadOnlyList<PageSection> Pages { get { return _pages.AsReadOnly(); } }
+        /// <summary>What the tool cannot check, in report order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        public IReadOnlyList<CannotCheckItem> CannotCheck { get { return _cannotCheck.AsReadOnly(); } }
 
         /// <summary>The URLs of the pages with no findings at all, in crawl order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public IReadOnlyList<string> CleanPages { get { return _cleanPages.AsReadOnly(); } }
 
-        /// <summary>What the tool cannot check, in report order.</summary>
-        public IReadOnlyList<CannotCheckItem> CannotCheck { get { return _cannotCheck.AsReadOnly(); } }
+        /// <summary>The failed counts by impact, most severe first, each with its plain word.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public IReadOnlyList<ImpactCount> Counts { get { return _counts.AsReadOnly(); } }
+
+        /// <summary>The date the report says it was checked on, as the caller injected it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public DateOnly generatedOn { get; }
+
+        /// <summary>The pages with findings, in crawl order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public IReadOnlyList<PageSection> Pages { get { return _pages.AsReadOnly(); } }
+
+        /// <summary>The site the report is about.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string SiteUrl { get; }
+
+        /// <summary>Up to five fixes, best first, ranked by how many people are hit and how easy the fix is.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public IReadOnlyList<TopFix> TopFixes { get { return _topFixes.AsReadOnly(); } }
+
+        /// <summary>The one-paragraph verdict a person reads first.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string Verdict { get; }
+
+        /// <summary>One thing the tool could not check, in a sentence a person can act on.</summary>
+        public sealed class CannotCheckItem
+        {
+            /// <summary>Creates a cannot-check item.</summary>
+            /// <param name="text">The one sentence. Not null or blank.</param>
+            /// <exception cref="ArgumentException">The text is blank.</exception>
+            public CannotCheckItem(string text)
+            {
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    throw new ArgumentException("A cannot-check item needs its sentence.", nameof(text));
+                }
+
+                Text = text;
+            }
+
+            /// <summary>The one sentence that says what was not checked.</summary>
+            public string Text { get; }
+        }
 
         /// <summary>One impact and its count, with the word the report shows, for example <c>Urgent</c> and <c>3</c>.</summary>
         public sealed class ImpactCount
@@ -126,58 +154,13 @@ namespace AnointedAutomation.A11yAudit
                 this.count = count;
             }
 
-            /// <summary>The plain word for the impact, for example <c>Urgent</c>.</summary>
-            public string Word { get; }
-
             /// <summary>How many failed findings have that impact.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public int count { get; }
-        }
 
-        /// <summary>One of the top five fixes: the rule, what is wrong, how many places and how to fix it.</summary>
-        public sealed class TopFix
-        {
-            /// <summary>Creates a top fix.</summary>
-            /// <param name="ruleId">The rule id the group of findings shares. Not null or blank.</param>
-            /// <param name="whatIsWrong">The plain-language statement of the problem. Not null or blank.</param>
-            /// <param name="occurrences">How many places have it. At least 1.</param>
-            /// <param name="howToFix">The plain-language fix steps. Not null or blank.</param>
-            /// <exception cref="ArgumentException">A string is blank or the count is below 1.</exception>
-            public TopFix(string ruleId, string whatIsWrong, int occurrences, string howToFix)
-            {
-                if (string.IsNullOrWhiteSpace(ruleId))
-                {
-                    throw new ArgumentException("A top fix needs its rule id.", nameof(ruleId));
-                }
-                if (string.IsNullOrWhiteSpace(whatIsWrong))
-                {
-                    throw new ArgumentException("A top fix needs the statement of the problem.", nameof(whatIsWrong));
-                }
-                if (occurrences < 1)
-                {
-                    throw new ArgumentException("A top fix covers at least one place.", nameof(occurrences));
-                }
-                if (string.IsNullOrWhiteSpace(howToFix))
-                {
-                    throw new ArgumentException("A top fix needs the fix steps.", nameof(howToFix));
-                }
-
-                RuleId = ruleId;
-                WhatIsWrong = whatIsWrong;
-                this.occurrences = occurrences;
-                HowToFix = howToFix;
-            }
-
-            /// <summary>The rule id the grouped findings share.</summary>
-            public string RuleId { get; }
-
-            /// <summary>The plain-language statement of the problem.</summary>
-            public string WhatIsWrong { get; }
-
-            /// <summary>How many places on the site have it.</summary>
-            public int occurrences { get; }
-
-            /// <summary>The plain-language fix steps.</summary>
-            public string HowToFix { get; }
+            /// <summary>The plain word for the impact, for example <c>Urgent</c>.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public string Word { get; }
         }
 
         /// <summary>One page of the report and the problems on it.</summary>
@@ -207,11 +190,13 @@ namespace AnointedAutomation.A11yAudit
                 _items = new List<ReportItem>(items);
             }
 
-            /// <summary>The page URL.</summary>
-            public string Url { get; }
-
             /// <summary>The failed findings on the page, in document order.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public IReadOnlyList<ReportItem> Items { get { return _items.AsReadOnly(); } }
+
+            /// <summary>The page URL.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public string Url { get; }
         }
 
         /// <summary>One problem on one page, in the words a content owner reads, then the line for the developer.</summary>
@@ -259,40 +244,76 @@ namespace AnointedAutomation.A11yAudit
                 DeveloperLine = developerLine;
             }
 
+            /// <summary>The rule id, WCAG criterion and selector for a developer.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+            public string DeveloperLine { get; }
+
+            /// <summary>The fix steps for a common CMS.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+            public string HowToFix { get; }
+
             /// <summary>What is wrong, in everyday language.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string WhatIsWrong { get; }
 
             /// <summary>The exact place on the page.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public string Where { get; }
 
             /// <summary>The one person the problem hurts.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
             public string WhoItAffects { get; }
-
-            /// <summary>The fix steps for a common CMS.</summary>
-            public string HowToFix { get; }
-
-            /// <summary>The rule id, WCAG criterion and selector for a developer.</summary>
-            public string DeveloperLine { get; }
         }
 
-        /// <summary>One thing the tool could not check, in a sentence a person can act on.</summary>
-        public sealed class CannotCheckItem
+        /// <summary>One of the top five fixes: the rule, what is wrong, how many places and how to fix it.</summary>
+        public sealed class TopFix
         {
-            /// <summary>Creates a cannot-check item.</summary>
-            /// <param name="text">The one sentence. Not null or blank.</param>
-            /// <exception cref="ArgumentException">The text is blank.</exception>
-            public CannotCheckItem(string text)
+            /// <summary>Creates a top fix.</summary>
+            /// <param name="ruleId">The rule id the group of findings shares. Not null or blank.</param>
+            /// <param name="whatIsWrong">The plain-language statement of the problem. Not null or blank.</param>
+            /// <param name="occurrences">How many places have it. At least 1.</param>
+            /// <param name="howToFix">The plain-language fix steps. Not null or blank.</param>
+            /// <exception cref="ArgumentException">A string is blank or the count is below 1.</exception>
+            public TopFix(string ruleId, string whatIsWrong, int occurrences, string howToFix)
             {
-                if (string.IsNullOrWhiteSpace(text))
+                if (string.IsNullOrWhiteSpace(ruleId))
                 {
-                    throw new ArgumentException("A cannot-check item needs its sentence.", nameof(text));
+                    throw new ArgumentException("A top fix needs its rule id.", nameof(ruleId));
+                }
+                if (string.IsNullOrWhiteSpace(whatIsWrong))
+                {
+                    throw new ArgumentException("A top fix needs the statement of the problem.", nameof(whatIsWrong));
+                }
+                if (occurrences < 1)
+                {
+                    throw new ArgumentException("A top fix covers at least one place.", nameof(occurrences));
+                }
+                if (string.IsNullOrWhiteSpace(howToFix))
+                {
+                    throw new ArgumentException("A top fix needs the fix steps.", nameof(howToFix));
                 }
 
-                Text = text;
+                RuleId = ruleId;
+                WhatIsWrong = whatIsWrong;
+                this.occurrences = occurrences;
+                HowToFix = howToFix;
             }
 
-            /// <summary>The one sentence that says what was not checked.</summary>
-            public string Text { get; }
+            /// <summary>The plain-language fix steps.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+            public string HowToFix { get; }
+
+            /// <summary>How many places on the site have it.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+            public int occurrences { get; }
+
+            /// <summary>The rule id the grouped findings share.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public string RuleId { get; }
+
+            /// <summary>The plain-language statement of the problem.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+            public string WhatIsWrong { get; }
         }
     }
 }

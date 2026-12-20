@@ -1256,19 +1256,22 @@ namespace AnointedAutomation.Compliance
             }
 
             /// <summary>
+            /// The one based line.
+            /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+            public int line { get; }
+
+            /// <summary>
             /// The package name.
             /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string Package { get; }
 
             /// <summary>
             /// The declared version or range.
             /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public string Version { get; }
-
-            /// <summary>
-            /// The one based line.
-            /// </summary>
-            public int line { get; }
         }
     }
 

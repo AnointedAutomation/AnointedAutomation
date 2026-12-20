@@ -234,9 +234,11 @@ namespace AnointedAutomation.StateMachines
                 IsTerminal = isTerminal;
             }
 
-            public TState State { get; }
-
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public bool IsTerminal { get; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public TState State { get; }
         }
 
         private sealed class TransitionEntry
@@ -250,15 +252,20 @@ namespace AnointedAutomation.StateMachines
                 Guard = guard;
             }
 
-            public string TransitionId { get; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+            public Func<TState, TTrigger, bool>? Guard { get; }
 
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public TState Source { get; }
 
-            public TTrigger Trigger { get; }
-
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
             public TState Target { get; }
 
-            public Func<TState, TTrigger, bool>? Guard { get; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public string TransitionId { get; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+            public TTrigger Trigger { get; }
         }
     }
 }

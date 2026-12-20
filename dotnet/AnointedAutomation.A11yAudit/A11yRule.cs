@@ -13,13 +13,13 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public sealed class A11yRule
     {
+        /// <summary>The W3C Understanding page every help URL must sit under.</summary>
+        internal const string HelpUrlPrefix = "https://www.w3.org/WAI/WCAG22/Understanding/";
+
         /// <summary>The one criterion format a rule may name: major.minor.sub, for example <c>1.1.1</c>.</summary>
         private static readonly Regex CriterionPattern = new Regex(
             "^\\d\\.\\d{1,2}\\.\\d{1,2}$",
             RegexOptions.CultureInvariant);
-
-        /// <summary>The W3C Understanding page every help URL must sit under.</summary>
-        internal const string HelpUrlPrefix = "https://www.w3.org/WAI/WCAG22/Understanding/";
 
         private readonly List<string> _criteria;
 
@@ -148,23 +148,29 @@ namespace AnointedAutomation.A11yAudit
             HelpUrl = helpUrl;
         }
 
-        /// <summary>Stable kebab-case id, for example <c>img-alt</c>.</summary>
-        public string Id { get; }
-
         /// <summary>The WCAG 2.2 success criteria the rule tests, in the order the rule named them.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<string> Criteria { get { return _criteria.AsReadOnly(); } }
 
-        /// <summary>The WCAG conformance level.</summary>
-        public A11yLevel level { get; }
-
-        /// <summary>How much a failure blocks a person.</summary>
-        public A11yImpact impact { get; }
-
         /// <summary>Plain-language explanation and fix.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string Help { get; }
 
         /// <summary>The W3C Understanding page for the criterion.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string HelpUrl { get; }
+
+        /// <summary>Stable kebab-case id, for example <c>img-alt</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Id { get; }
+
+        /// <summary>How much a failure blocks a person.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public A11yImpact impact { get; }
+
+        /// <summary>The WCAG conformance level.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public A11yLevel level { get; }
 
         /// <summary>Renders the rule as <c>id (criteria, level)</c>.</summary>
         /// <returns>The readable label.</returns>
