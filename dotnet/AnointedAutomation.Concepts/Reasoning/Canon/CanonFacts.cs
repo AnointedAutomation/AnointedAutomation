@@ -338,12 +338,9 @@ namespace AnointedAutomation.Concepts.Reasoning
                 concepts.Add(created);
             }
 
-            foreach (VirtueEntry entry in VirtueCatalog.All)
+            foreach (VirtueId id in VirtueCatalog.All.Select(entry => entry.Id).Where(id => id != VirtueId.Love))
             {
-                if (entry.Id != VirtueId.Love)
-                {
-                    concepts.Add(VirtueCatalog.Concept(entry.Id));
-                }
+                concepts.Add(VirtueCatalog.Concept(id));
             }
 
             return concepts;

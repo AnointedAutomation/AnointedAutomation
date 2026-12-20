@@ -120,15 +120,7 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                bool allowed = false;
-                foreach (string reason in reasons)
-                {
-                    if (Array.IndexOf(AllowedReasons[category.Key], reason) >= 0)
-                    {
-                        allowed = true;
-                        break;
-                    }
-                }
+                bool allowed = reasons.Any(reason => Array.IndexOf(AllowedReasons[category.Key], reason) >= 0);
 
                 if (!allowed)
                 {

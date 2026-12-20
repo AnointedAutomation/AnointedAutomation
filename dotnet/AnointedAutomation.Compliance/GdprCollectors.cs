@@ -99,20 +99,18 @@ namespace AnointedAutomation.Compliance
         /// <returns>The finding.</returns>
         protected Finding AtFirstPersonalData(FindingSeverity severity, string message)
         {
-            foreach (DetectedField field in Scan.DetectedFields)
+            DetectedField? field = Scan.DetectedFields.FirstOrDefault(field =>
+                !IsTestSource(field.FilePath));
+            if (field != null)
             {
-                if (!IsTestSource(field.FilePath))
-                {
-                    return InFile(field.FilePath, field.line, severity, message);
-                }
+                return InFile(field.FilePath, field.line, severity, message);
             }
 
-            foreach (ScannedFile file in Scan.CodeFiles())
+            ScannedFile? file = Scan.CodeFiles().FirstOrDefault(file =>
+                !IsTestSource(file.Path));
+            if (file != null)
             {
-                if (!IsTestSource(file.Path))
-                {
-                    return InFile(file.Path, 1, severity, message);
-                }
+                return InFile(file.Path, 1, severity, message);
             }
 
             return At(severity, message, null);
@@ -468,15 +466,7 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                bool hasVersion = false;
-                foreach (string token in VersionTokens)
-                {
-                    if (file.Contains(token))
-                    {
-                        hasVersion = true;
-                        break;
-                    }
-                }
+                bool hasVersion = VersionTokens.Any(token => file.Contains(token));
 
                 if (!hasVersion)
                 {
@@ -853,15 +843,7 @@ namespace AnointedAutomation.Compliance
                 line = job.LineOfAny(DeletionTokens);
             }
 
-            bool scheduled = false;
-            foreach (string token in ScheduleTokens)
-            {
-                if (job.Contains(token))
-                {
-                    scheduled = true;
-                    break;
-                }
-            }
+            bool scheduled = ScheduleTokens.Any(token => job.Contains(token));
 
             if (!scheduled)
             {
@@ -1137,15 +1119,8 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-            foreach (string ownerWord in ownerWords)
-            {
-                if (PersonOwnerWords.Any(person => string.Equals(ownerWord, person, StringComparison.Ordinal)))
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            return ownerWords.All(ownerWord =>
+                !PersonOwnerWords.Any(person => string.Equals(ownerWord, person, StringComparison.Ordinal)));
         }
 
         /// <summary>
@@ -1331,23 +1306,14 @@ namespace AnointedAutomation.Compliance
         /// <returns>The document, or null when none was found.</returns>
         public static ScannedFile? Record(GdprProjectScan scan)
         {
-            foreach (ScannedFile file in scan.Files)
+            ScannedFile? transfer = scan.Files.FirstOrDefault(file =>
+                file.Path.IndexOf("transfer", StringComparison.OrdinalIgnoreCase) >= 0);
+            if (transfer != null)
             {
-                if (file.Path.IndexOf("transfer", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return file;
-                }
+                return transfer;
             }
 
-            foreach (ScannedFile file in scan.Files)
-            {
-                if (MechanismTokens.Any(token => file.Contains(token)))
-                {
-                    return file;
-                }
-            }
-
-            return null;
+            return scan.Files.FirstOrDefault(file => MechanismTokens.Any(token => file.Contains(token)));
         }
 
         /// <summary>
@@ -1786,19 +1752,19 @@ namespace AnointedAutomation.Compliance
             }
 
             bool colonIsNamedArgument = IsNamedArgumentLanguage(path);
-            foreach (Match match in AssignedTruePattern.Matches(line))
+            foreach (int index in AssignedTruePattern.Matches(line).Select(match => match.Index))
             {
-                if (colonIsNamedArgument && line[match.Index] == ':')
+                if (colonIsNamedArgument && line[index] == ':')
                 {
                     continue;
                 }
 
-                if (RuntimeAssignmentTargetPattern.IsMatch(line.Substring(0, match.Index)))
+                if (RuntimeAssignmentTargetPattern.IsMatch(line.Substring(0, index)))
                 {
                     continue;
                 }
 
-                if (IsPrivacyName(NameBeforeAssignment(line, match.Index)))
+                if (IsPrivacyName(NameBeforeAssignment(line, index)))
                 {
                     return true;
                 }
@@ -1943,9 +1909,9 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
         {
-            foreach (ScannedFile file in Scan.Files)
+            foreach (string filePath in Scan.Files.Select(file => file.Path))
             {
-                string path = file.Path.ToLowerInvariant();
+                string path = filePath.ToLowerInvariant();
                 if (path.IndexOf("privacy", StringComparison.Ordinal) < 0
                     || (path.IndexOf("notice", StringComparison.Ordinal) < 0 && path.IndexOf("policy", StringComparison.Ordinal) < 0))
                 {
@@ -1957,7 +1923,7 @@ namespace AnointedAutomation.Compliance
                 {
                     Kind = "document",
                     Description = "A privacy notice is held in the repository; a person must confirm its wording.",
-                    FilePath = file.Path,
+                    FilePath = filePath,
                     line = 0
                 });
                 AddChecklist(result);

@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using AnointedAutomation.Concepts.Conscience;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 
 namespace AnointedAutomation.Concepts
@@ -89,12 +90,9 @@ namespace AnointedAutomation.Concepts
         public static IReadOnlyList<MoralConcept> MoralConcepts()
         {
             List<MoralConcept> concepts = Instances<MoralConcept>();
-            foreach (VirtueEntry entry in VirtueCatalog.All)
+            foreach (VirtueId id in VirtueCatalog.All.Select(entry => entry.Id).Where(id => id != VirtueId.Love))
             {
-                if (entry.Id != VirtueId.Love)
-                {
-                    concepts.Add(VirtueCatalog.Concept(entry.Id));
-                }
+                concepts.Add(VirtueCatalog.Concept(id));
             }
 
             concepts.Sort((MoralConcept a, MoralConcept b) => string.CompareOrdinal(a.Name, b.Name));

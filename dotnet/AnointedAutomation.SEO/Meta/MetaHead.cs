@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
@@ -211,10 +212,10 @@ namespace AnointedAutomation.SEO.Meta
                 lang = value.Length == 0 ? null : value;
             }
 
-            foreach (Match match in TagPattern.Matches(html))
+            foreach (GroupCollection groups in TagPattern.Matches(html).Select(match => match.Groups))
             {
-                Dictionary<string, string> attributes = ParseAttributes(match.Groups["attrs"].Value);
-                string tagName = match.Groups["tag"].Value;
+                Dictionary<string, string> attributes = ParseAttributes(groups["attrs"].Value);
+                string tagName = groups["tag"].Value;
 
                 if (string.Equals(tagName, "meta", StringComparison.OrdinalIgnoreCase))
                 {
@@ -325,12 +326,12 @@ namespace AnointedAutomation.SEO.Meta
         private static Dictionary<string, string> ParseAttributes(string text)
         {
             Dictionary<string, string> attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (Match match in AttributePattern.Matches(text))
+            foreach (GroupCollection groups in AttributePattern.Matches(text).Select(match => match.Groups))
             {
-                string name = match.Groups["name"].Value;
+                string name = groups["name"].Value;
                 if (!attributes.ContainsKey(name))
                 {
-                    attributes.Add(name, match.Groups["value"].Value);
+                    attributes.Add(name, groups["value"].Value);
                 }
             }
             return attributes;

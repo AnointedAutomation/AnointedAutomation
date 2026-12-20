@@ -532,15 +532,7 @@ namespace AnointedAutomation.Compliance
                 }
 
                 string type = permission.Substring(TypePrefix.Length);
-                bool found = false;
-                foreach (KeyValuePair<AndroidService, string> entry in services)
-                {
-                    if (HasType(entry.Key.ForegroundServiceType, type))
-                    {
-                        found = true;
-                        break;
-                    }
-                }
+                bool found = services.Any(entry => HasType(entry.Key.ForegroundServiceType, type));
 
                 if (!found)
                 {

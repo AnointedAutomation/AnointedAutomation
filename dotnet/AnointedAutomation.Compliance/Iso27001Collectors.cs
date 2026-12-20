@@ -1145,12 +1145,10 @@ namespace AnointedAutomation.Compliance
         /// <returns>The marker or file path found, or null.</returns>
         private string? FindReview()
         {
-            foreach (string candidate in IsoPracticeMarkers.ReviewFileNames)
+            string? candidate = IsoPracticeMarkers.ReviewFileNames.FirstOrDefault(path => Scan.Context.FileExists(path));
+            if (candidate != null)
             {
-                if (Scan.Context.FileExists(candidate))
-                {
-                    return candidate;
-                }
+                return candidate;
             }
 
             ScannedFile? review = FirstCodeOrConfigWith(IsoPracticeMarkers.ReviewTokens, out string? token);

@@ -190,16 +190,16 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
 
             HashSet<string> allowed = new HashSet<string>(fields, StringComparer.Ordinal);
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (JsonProperty property in element.EnumerateObject())
+            foreach (string propertyName in element.EnumerateObject().Select(property => property.Name))
             {
-                if (!allowed.Contains(property.Name))
+                if (!allowed.Contains(propertyName))
                 {
-                    throw new InterpretationRejected(where + " has unknown field '" + property.Name + "'.", reply, null);
+                    throw new InterpretationRejected(where + " has unknown field '" + propertyName + "'.", reply, null);
                 }
 
-                if (!seen.Add(property.Name))
+                if (!seen.Add(propertyName))
                 {
-                    throw new InterpretationRejected(where + " repeats field '" + property.Name + "'.", reply, null);
+                    throw new InterpretationRejected(where + " repeats field '" + propertyName + "'.", reply, null);
                 }
             }
 

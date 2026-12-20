@@ -337,21 +337,20 @@ namespace AnointedAutomation.Compliance
             bool usedForTracking,
             bool shared)
         {
-            foreach (DataCategoryDraft existing in items)
+            DataCategoryDraft? existing = items.FirstOrDefault(existing =>
+                string.Equals(existing.Category, category, StringComparison.Ordinal)
+                && string.Equals(existing.Detail, detail, StringComparison.Ordinal));
+            if (existing != null)
             {
-                if (string.Equals(existing.Category, category, StringComparison.Ordinal)
-                    && string.Equals(existing.Detail, detail, StringComparison.Ordinal))
+                if (!existing.Purposes.Contains(purpose))
                 {
-                    if (!existing.Purposes.Contains(purpose))
-                    {
-                        existing.Purposes.Add(purpose);
-                    }
-
-                    existing.linkedToUser = existing.linkedToUser || linkedToUser;
-                    existing.usedForTracking = existing.usedForTracking || usedForTracking;
-                    existing.sharedWithThirdParties = existing.sharedWithThirdParties || shared;
-                    return;
+                    existing.Purposes.Add(purpose);
                 }
+
+                existing.linkedToUser = existing.linkedToUser || linkedToUser;
+                existing.usedForTracking = existing.usedForTracking || usedForTracking;
+                existing.sharedWithThirdParties = existing.sharedWithThirdParties || shared;
+                return;
             }
 
             DataCategoryDraft item = new DataCategoryDraft

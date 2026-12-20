@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
@@ -358,22 +359,12 @@ namespace AnointedAutomation.GrantKit.Bank
             string[] allowed,
             Dictionary<string, JsonSpot> spots)
         {
-            foreach (JsonProperty property in element.EnumerateObject())
+            string? unknown = element.EnumerateObject().Select(property => property.Name)
+                .FirstOrDefault(name => !allowed.Contains(name, StringComparer.Ordinal));
+            if (unknown != null)
             {
-                bool known = false;
-                for (int i = 0; i < allowed.Length; i++)
-                {
-                    if (string.Equals(allowed[i], property.Name, StringComparison.Ordinal))
-                    {
-                        known = true;
-                        break;
-                    }
-                }
-                if (!known)
-                {
-                    string propertyPath = path + "." + property.Name;
-                    throw Error("Unknown property '" + property.Name + "' at " + propertyPath + ".", propertyPath, spots);
-                }
+                string propertyPath = path + "." + unknown;
+                throw Error("Unknown property '" + unknown + "' at " + propertyPath + ".", propertyPath, spots);
             }
         }
     }
