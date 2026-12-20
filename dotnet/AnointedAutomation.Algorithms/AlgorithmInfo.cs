@@ -27,25 +27,25 @@ namespace AnointedAutomation.Algorithms
             Parameters = parameters;
         }
 
-        /// <summary>Gets the kebab-case name, for example <c>wrap-add</c>.</summary>
-        public string Name { get; }
-
-        /// <summary>Gets the real-world pattern the algorithm solves, in plain words.</summary>
-        public string Pattern { get; }
+        /// <summary>Gets one worked example.</summary>
+        public string Example { get; }
 
         /// <summary>Gets the parameters, with their types and limits, in plain words.</summary>
         public string Inputs { get; }
 
-        /// <summary>Gets the result and its range, in plain words.</summary>
-        public string Output { get; }
-
-        /// <summary>Gets one worked example.</summary>
-        public string Example { get; }
-
         /// <summary>Gets the public static method that runs the algorithm.</summary>
         public MethodInfo Method { get; }
 
+        /// <summary>Gets the kebab-case name, for example <c>wrap-add</c>.</summary>
+        public string Name { get; }
+
+        /// <summary>Gets the result and its range, in plain words.</summary>
+        public string Output { get; }
+
         /// <summary>Gets the parameters of <see cref="Method"/>, in declaration order.</summary>
         public IReadOnlyList<ParameterInfo> Parameters { get; }
+
+        /// <summary>Gets the real-world pattern the algorithm solves, in plain words.</summary>
+        public string Pattern { get; }
     }
 }
