@@ -219,6 +219,13 @@ namespace AnointedAutomation.Analyzers
 
         private static bool ImplementsInterface(ISymbol member)
         {
+            // An explicit implementation (bool IFoo.IsDirty) carries the qualified name, so the lookup by name below
+            // never finds it; its name is fixed by the interface and cannot be renamed.
+            if (member is IPropertySymbol property && property.ExplicitInterfaceImplementations.Length > 0)
+            {
+                return true;
+            }
+
             INamedTypeSymbol containing = member.ContainingType;
             foreach (INamedTypeSymbol iface in containing.AllInterfaces)
             {
