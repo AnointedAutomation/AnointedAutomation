@@ -60,7 +60,7 @@ namespace AnointedAutomation.SEO.Audit
                 {
                     candidates.Add(endpoint);
                 }
-                PublicEndpoint? vite = MatchViteHtml(relative, segments, siteRoots);
+                PublicEndpoint? vite = MatchViteHtml(relative, siteRoots);
                 if (vite != null)
                 {
                     candidates.Add(vite);
@@ -568,7 +568,7 @@ namespace AnointedAutomation.SEO.Audit
             return path == null ? null : new PublicEndpoint(path, api ? "api" : "page", Relative(segments), "sveltekit");
         }
 
-        private static PublicEndpoint? MatchViteHtml(string relative, string[] segments, HashSet<string> siteRoots)
+        private static PublicEndpoint? MatchViteHtml(string relative, HashSet<string> siteRoots)
         {
             if (!string.Equals(Path.GetExtension(relative), ".html", StringComparison.OrdinalIgnoreCase) || siteRoots.Count == 0)
             {
