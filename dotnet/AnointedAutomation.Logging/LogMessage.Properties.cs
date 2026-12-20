@@ -3,7 +3,6 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -104,40 +103,6 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Captures the first non-logging stack frame as caller information for factories that take structured properties.
-        /// </summary>
-        /// <returns>The calling member, source file and line.</returns>
-        internal static (string Member, string File, int Line) CaptureCaller()
-        {
-            StackTrace trace = new StackTrace(true);
-            for (int index = 0; index < trace.FrameCount; index++)
-            {
-                StackFrame? frame = trace.GetFrame(index);
-                System.Reflection.MethodBase? method = frame == null ? null : frame.GetMethod();
-                if (frame == null || method == null)
-                {
-                    continue;
-                }
-
-                Type? declaringType = method.DeclaringType;
-                if (declaringType != null
-                    && (string.Equals(declaringType.Name, "LogMessage", StringComparison.Ordinal)
-                        || string.Equals(declaringType.Name, "LogSource", StringComparison.Ordinal)))
-                {
-                    continue;
-                }
-
-                string? fileName = frame.GetFileName();
-                if (fileName != null)
-                {
-                    return (method.Name, fileName, frame.GetFileLineNumber());
-                }
-            }
-
-            return (string.Empty, string.Empty, 0);
-        }
-
-        /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
         internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, (string Member, string File, int Line) caller)
@@ -191,7 +156,7 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
             }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
+            catch (Exception ex)
             {
                 string? typeName = value.GetType().FullName;
                 // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while
