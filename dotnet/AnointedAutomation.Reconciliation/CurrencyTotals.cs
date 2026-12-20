@@ -43,9 +43,6 @@ namespace AnointedAutomation.Reconciliation
         /// <summary>Gets the sum of every left record amount in <see cref="Currency"/>.</summary>
         public decimal LeftTotal { get; }
 
-        /// <summary>Gets the sum of every right record amount in <see cref="Currency"/>.</summary>
-        public decimal RightTotal { get; }
-
         /// <summary>Gets the sum of the left amounts in matched pairs.</summary>
         public decimal MatchedLeft { get; }
 
@@ -57,5 +54,8 @@ namespace AnointedAutomation.Reconciliation
 
         /// <summary>Gets <see cref="RightTotal"/> less <see cref="MatchedRight"/>: every right amount that is not matched.</summary>
         public decimal RemainingRight { get; }
+
+        /// <summary>Gets the sum of every right record amount in <see cref="Currency"/>.</summary>
+        public decimal RightTotal { get; }
     }
 }

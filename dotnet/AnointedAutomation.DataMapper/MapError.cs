@@ -12,10 +12,10 @@ namespace AnointedAutomation.DataMapper
     public sealed class MapError
     {
         private readonly int? _row;
-        private readonly string _sourcePath;
-        private readonly string _targetPath;
         private readonly string _code;
         private readonly string _message;
+        private readonly string _sourcePath;
+        private readonly string _targetPath;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="MapError"/> class.
@@ -73,6 +73,22 @@ namespace AnointedAutomation.DataMapper
         }
 
         /// <summary>
+        /// Gets the error code: missing, null-required, conversion-failed, or shape-mismatch.
+        /// </summary>
+        public string Code
+        {
+            get { return _code; }
+        }
+
+        /// <summary>
+        /// Gets a human-readable error message.
+        /// </summary>
+        public string Message
+        {
+            get { return _message; }
+        }
+
+        /// <summary>
         /// Gets the 0-based row index for batch operations, or null for single record mapping.
         /// </summary>
         public int? Row
@@ -94,22 +110,6 @@ namespace AnointedAutomation.DataMapper
         public string TargetPath
         {
             get { return _targetPath; }
-        }
-
-        /// <summary>
-        /// Gets the error code: missing, null-required, conversion-failed, or shape-mismatch.
-        /// </summary>
-        public string Code
-        {
-            get { return _code; }
-        }
-
-        /// <summary>
-        /// Gets a human-readable error message.
-        /// </summary>
-        public string Message
-        {
-            get { return _message; }
         }
     }
 }

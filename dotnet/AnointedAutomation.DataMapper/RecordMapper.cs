@@ -571,9 +571,9 @@ namespace AnointedAutomation.DataMapper
 
         private readonly struct MappingCursor
         {
-            public readonly DataMap.ParsedMapping Mapping;
             public readonly int SourceIndex;
             public readonly int TargetIndex;
+            public readonly DataMap.ParsedMapping Mapping;
 
             public MappingCursor(DataMap.ParsedMapping mapping, int sourceIndex, int targetIndex)
             {
@@ -586,9 +586,9 @@ namespace AnointedAutomation.DataMapper
         private readonly struct PathLookup
         {
             public readonly bool Found;
-            public readonly JsonNode? Value;
             public readonly string ErrorCode;
             public readonly string ErrorMessage;
+            public readonly JsonNode? Value;
 
             private PathLookup(bool found, JsonNode? value, string errorCode, string errorMessage)
             {
@@ -603,14 +603,14 @@ namespace AnointedAutomation.DataMapper
                 return new PathLookup(false, null, "", "");
             }
 
-            public static PathLookup FoundValue(JsonNode? value)
-            {
-                return new PathLookup(true, value, "", "");
-            }
-
             public static PathLookup Error(string code, string message)
             {
                 return new PathLookup(false, null, code, message);
+            }
+
+            public static PathLookup FoundValue(JsonNode? value)
+            {
+                return new PathLookup(true, value, "", "");
             }
         }
     }

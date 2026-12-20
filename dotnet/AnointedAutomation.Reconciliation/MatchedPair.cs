@@ -20,13 +20,13 @@ namespace AnointedAutomation.Reconciliation
             Difference = difference;
         }
 
+        /// <summary>Gets the right amount minus the left amount; zero for an exact match.</summary>
+        public decimal Difference { get; }
+
         /// <summary>Gets the id of the matched record on the left side.</summary>
         public string LeftId { get; }
 
         /// <summary>Gets the id of the matched record on the right side.</summary>
         public string RightId { get; }
-
-        /// <summary>Gets the right amount minus the left amount; zero for an exact match.</summary>
-        public decimal Difference { get; }
     }
 }
