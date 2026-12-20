@@ -54,6 +54,9 @@ namespace AnointedAutomation.DonationReceipts
             _doNotMerge = Array.AsReadOnly(copy);
         }
 
+        /// <summary>Pairs of donor ids that must stay in separate households.</summary>
+        public IReadOnlyList<(string, string)> DoNotMerge { get { return _doNotMerge; } }
+
         /// <summary>True to group donors with the same normalized postal address and the same family name.</summary>
         public bool GroupByAddress { get; }
 
@@ -62,8 +65,5 @@ namespace AnointedAutomation.DonationReceipts
 
         /// <summary>True to ignore a plus tag in the local part of an email address.</summary>
         public bool StripPlusTag { get; }
-
-        /// <summary>Pairs of donor ids that must stay in separate households.</summary>
-        public IReadOnlyList<(string, string)> DoNotMerge { get { return _doNotMerge; } }
     }
 }

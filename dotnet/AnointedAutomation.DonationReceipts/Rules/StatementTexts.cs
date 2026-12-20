@@ -58,17 +58,17 @@ namespace AnointedAutomation.DonationReceipts.Rules
             QuidProQuo = quidProQuo;
         }
 
-        /// <summary>The default table, quoted from IRS Publication 1771.</summary>
-        public static StatementTexts Pub1771 { get { return Pub1771Texts; } }
-
-        /// <summary>The statement for a gift that received nothing in return.</summary>
-        public string NoGoodsOrServices { get; }
+        /// <summary>The goods-or-services statement, with <c>{description}</c> and <c>{value}</c> tokens.</summary>
+        public string GoodsOrServicesProvided { get; }
 
         /// <summary>The statement used when a religious organization gave only intangible religious benefits.</summary>
         public string IntangibleReligiousBenefits { get; }
 
-        /// <summary>The goods-or-services statement, with <c>{description}</c> and <c>{value}</c> tokens.</summary>
-        public string GoodsOrServicesProvided { get; }
+        /// <summary>The statement for a gift that received nothing in return.</summary>
+        public string NoGoodsOrServices { get; }
+
+        /// <summary>The default table, quoted from IRS Publication 1771.</summary>
+        public static StatementTexts Pub1771 { get { return Pub1771Texts; } }
 
         /// <summary>The quid pro quo disclosure, with <c>{payment}</c> and <c>{value}</c> tokens.</summary>
         public string QuidProQuo { get; }

@@ -29,17 +29,17 @@ namespace AnointedAutomation.DonationReceipts
             ModelValidator.Validate(this);
         }
 
-        /// <summary>The legal name printed on the acknowledgment.</summary>
-        public string LegalName { get; }
+        /// <summary>The organization's postal address.</summary>
+        public PostalAddress Address { get; }
 
         /// <summary>Employer identification number in <c>NN-NNNNNNN</c> form.</summary>
         public string Ein { get; }
 
-        /// <summary>The organization's postal address.</summary>
-        public PostalAddress Address { get; }
-
         /// <summary>True for a church or other religious organization.</summary>
         public bool IsReligiousOrg { get; }
+
+        /// <summary>The legal name printed on the acknowledgment.</summary>
+        public string LegalName { get; }
 
         /// <summary>Name of the person who signs the acknowledgment, when there is one.</summary>
         public string? SignerName { get; }
