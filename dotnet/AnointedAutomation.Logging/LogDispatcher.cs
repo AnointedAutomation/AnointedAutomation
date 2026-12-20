@@ -164,7 +164,7 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 handler(log, new LogMessageEventArgs(log));
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException))
             {
                 // Logged through LoggingFaults: it writes a Warning with the full exception, and falls back to the console
                 // only for a failure that happens while another one is being logged, so it cannot recurse without end.

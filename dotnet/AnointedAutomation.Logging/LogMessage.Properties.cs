@@ -147,6 +147,14 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
+        /// Packs the structured properties of a factory, skipping unused (null-key) slots.
+        /// </summary>
+        internal static (string Key, object? Value)[] Pack(LogProps props)
+        {
+            return Pack(props.Items);
+        }
+
+        /// <summary>
         /// Invariant text of a property value. Its ToString is caller code: if it throws, the failure is
         /// logged at Warning with the full exception and the value's type name is used, so logging never throws. Returns null when the value's ToString returns null.
         /// </summary>
@@ -157,7 +165,7 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException))
             {
                 string? typeName = value.GetType().FullName;
                 // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while

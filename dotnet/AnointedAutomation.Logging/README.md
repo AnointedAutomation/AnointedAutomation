@@ -131,8 +131,8 @@ Found a bug or have a request? Open an issue at [https://github.com/AnointedAuto
 ## Structured logging (1.1.0)
 
 ```csharp
-// Up to four properties inline; they land in StructuredProperties and, as JSON, in Properties.
-LogMessage.Warning($"Refund failed for order {orderId}", ex, ("orderId", orderId), ("store", storeSlug));
+// One property converts implicitly; several use LogProps.Of. They land in StructuredProperties and, as JSON, in Properties.
+LogMessage.Warning($"Refund failed for order {orderId}", ex, LogProps.Of(("orderId", orderId), ("store", storeSlug)));
 LogMessage.Debug($"cache miss {key}");          // MessageType.Debug = 7, Trace = 8 (appended, never renumbered)
 
 // Scopes flow through awaits and tasks (AsyncLocal); inner scopes and call-site values win on a repeated key.
@@ -174,7 +174,7 @@ The package is compiled with nullable reference types enabled. API nullability c
 
 - `LogMessage` properties `localOperationName`, `message`, `messageSource`, `exceptionType`, `callerMemberName`, `callerFilePath`, `category`, `storeSlug` and `properties` are now `string?`, and `structuredProperties` is `IReadOnlyDictionary<string, object?>?`. A message from the default constructor or an object initializer stamps nothing, and the exception, caller and category fields are null when not supplied.
 - Every factory and `LogSource` method takes `string? message` (a null message is logged as null, as before) and `Exception? exception` (null logs the message alone).
-- Structured property tuples are `(string Key, object? Value)`: a null value is written as JSON null. `LogMessage.Scope(params (string Key, object? Value)[])` follows.
+- Structured properties are `(string Key, object? Value)` tuples: one tuple converts implicitly to `LogProps`, and several pass `LogProps.Of(...)`; a null value is written as JSON null. `LogMessage.Scope(params (string Key, object? Value)[])` follows.
 - `LogMessageLogger.Log` matches `ILogger`: `Exception? exception` and `Func<TState, Exception?, string> formatter`.
 - `LogStoreThrottle.TryPass(string category, MessageType level, string? template, string rendered)`: `template` is nullable; a null `category` now throws `ArgumentNullException` (previously it was accepted).
 - `LogMessageEventArgs(LogMessage logMessage)` now throws `ArgumentNullException` for null (previously it stored null).

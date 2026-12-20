@@ -45,11 +45,11 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public void For_StampsTypeCategory_AndRejectsEmptyName()
         {
-            LogSource log = LogMessage.For<OrderService>();
+            LogSource log = LogMessage.For<LogStructuredTests>();
 
             LogMessage message = log.Warning("late", new TimeoutException("t"), ("orderId", 5));
 
-            Assert.Equal(typeof(OrderService).FullName, message.Category);
+            Assert.Equal(typeof(LogStructuredTests).FullName, message.Category);
             Assert.Equal(MessageType.Warning, message.messageType);
             Assert.Equal(typeof(TimeoutException).FullName, message.ExceptionType);
             Assert.Equal(5, Props(message)["orderId"]);
@@ -179,7 +179,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             DateTime when = new DateTime(2026, 11, 12, 1, 2, 3, DateTimeKind.Utc);
 
-            LogMessage log = LogMessage.Error("kinds", ("nan", double.NaN), ("when", when), ("level", MessageType.Debug), ("none", null));
+            LogMessage log = LogMessage.Error("kinds", LogProps.Of(("nan", double.NaN), ("when", when), ("level", MessageType.Debug), ("none", null)));
 
             Assert.Equal("{\"nan\":\"NaN\",\"when\":\"2026-11-12T01:02:03.0000000Z\",\"level\":\"Debug\",\"none\":null}", log.Properties);
         }
@@ -255,7 +255,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             InvalidOperationException ex = new InvalidOperationException("boom");
 
-            LogMessage log = LogMessage.Warning("Refund failed", ex, ("orderId", 42L), ("store", "aaa"));
+            LogMessage log = LogMessage.Warning("Refund failed", ex, LogProps.Of(("orderId", 42L), ("store", "aaa")));
 
             Assert.Equal(MessageType.Warning, log.messageType);
             Assert.Equal(typeof(InvalidOperationException).FullName, log.ExceptionType);
@@ -279,15 +279,16 @@ namespace AnointedAutomation.Logging.Tests
             return log.StructuredProperties;
         }
 
-        private sealed class OrderService
+        private sealed class ThrowingToString : IFormattable
         {
-        }
-
-        private sealed class ThrowingToString
-        {
-            public override string ToString()
+            public string ToString(string? format, IFormatProvider? formatProvider)
             {
                 throw new InvalidOperationException("bad ToString");
+            }
+
+            public override string ToString()
+            {
+                return "ThrowingToString";
             }
         }
     }
