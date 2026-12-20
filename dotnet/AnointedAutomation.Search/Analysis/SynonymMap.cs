@@ -46,15 +46,7 @@ namespace AnointedAutomation.Search.Analysis
             int maxInput = 0;
             foreach (IReadOnlyList<string> group in groups)
             {
-                List<string[]> phrases = new List<string[]>();
-                foreach (string phrase in group)
-                {
-                    string[] words = Words(analyzer, phrase);
-                    if (words.Length > 0)
-                    {
-                        phrases.Add(words);
-                    }
-                }
+                List<string[]> phrases = AnalyzeGroup(analyzer, group);
                 foreach (string[] input in phrases)
                 {
                     foreach (string[] output in phrases.Where(output => !ReferenceEquals(input, output)))
@@ -114,6 +106,20 @@ namespace AnointedAutomation.Search.Analysis
                 map[key].Add(output);
             }
             return input.Length;
+        }
+
+        private static List<string[]> AnalyzeGroup(TextAnalyzer analyzer, IReadOnlyList<string> group)
+        {
+            List<string[]> phrases = new List<string[]>();
+            foreach (string phrase in group)
+            {
+                string[] words = Words(analyzer, phrase);
+                if (words.Length > 0)
+                {
+                    phrases.Add(words);
+                }
+            }
+            return phrases;
         }
 
         private static string Key(IReadOnlyList<string> words, int start, int count)
