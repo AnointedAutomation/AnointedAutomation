@@ -698,7 +698,7 @@ namespace AnointedAutomation.SEO.Audit
             if (page.CheckLinks && sitemapXml != null && options.CheckLinks && options.MaxUrls > 0)
             {
                 await LinkIntegrityCheck.RunAsync(
-                    links.GetOnce, links.GetBlocked, links.GetSitemap, origin, sitemapXml, options, report, cancellationToken).ConfigureAwait(false);
+                    links, origin, sitemapXml, options, report, cancellationToken).ConfigureAwait(false);
             }
             await CheckAgentFileAsync(
                 fetch, report, resources, origin,
