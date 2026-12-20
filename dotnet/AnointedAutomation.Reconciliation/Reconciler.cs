@@ -1,7 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
-using System.Linq;
 using System.Collections.Generic;
 
 namespace AnointedAutomation.Reconciliation
@@ -32,11 +31,20 @@ namespace AnointedAutomation.Reconciliation
             IReadOnlyList<ReconRecord> right,
             ReconciliationOptions options)
         {
-            ArgumentNullException.ThrowIfNull(left);
+            if (left == null)
+            {
+                throw new ArgumentNullException(nameof(left));
+            }
 
-            ArgumentNullException.ThrowIfNull(right);
+            if (right == null)
+            {
+                throw new ArgumentNullException(nameof(right));
+            }
 
-            ArgumentNullException.ThrowIfNull(options);
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
 
             Dictionary<BucketKey, List<ReconRecord>> leftBuckets = Bucket(left, options, nameof(left));
             Dictionary<BucketKey, List<ReconRecord>> rightBuckets = Bucket(right, options, nameof(right));
@@ -64,9 +72,12 @@ namespace AnointedAutomation.Reconciliation
                 ProcessBucket(entry.Value[0].Currency, entry.Value, bucketRight, options.Tolerance, builder);
             }
 
-            foreach (List<ReconRecord> records in rightBuckets.Where(pair => !leftBuckets.ContainsKey(pair.Key)).Select(pair => pair.Value))
+            foreach (KeyValuePair<BucketKey, List<ReconRecord>> entry in rightBuckets)
             {
-                ProcessBucket(records[0].Currency, noRecords, records, options.Tolerance, builder);
+                if (!leftBuckets.ContainsKey(entry.Key))
+                {
+                    ProcessBucket(entry.Value[0].Currency, noRecords, entry.Value, options.Tolerance, builder);
+                }
             }
 
             List<string> currencies = new List<string>(builder.totals.Keys);
@@ -160,53 +171,6 @@ namespace AnointedAutomation.Reconciliation
             }
 
             return buckets;
-        }
-
-        private static Dictionary<int, Component> BuildComponents(List<ReconRecord> lefts,
-            List<ReconRecord> rights, decimal tolerance, bool[] touched)
-        {
-            int leftCount = lefts.Count;
-            int rightCount = rights.Count;
-            int[] parent = new int[leftCount + rightCount];
-            for (int i = 0; i < parent.Length; i++)
-            {
-                parent[i] = i;
-            }
-
-            for (int leftIndex = 0; leftIndex < leftCount; leftIndex++)
-            {
-                decimal low = lefts[leftIndex].Amount - tolerance;
-                decimal high = lefts[leftIndex].Amount + tolerance;
-                int start = LowerBound(rights, low);
-                for (int rightIndex = start; rightIndex < rightCount && rights[rightIndex].Amount <= high; rightIndex++)
-                {
-                    Union(parent, leftIndex, leftCount + rightIndex);
-                    touched[leftIndex] = true;
-                    touched[leftCount + rightIndex] = true;
-                }
-            }
-
-            Dictionary<int, Component> components = new Dictionary<int, Component>();
-            for (int leftIndex = 0; leftIndex < leftCount; leftIndex++)
-            {
-                if (touched[leftIndex])
-                {
-                    Component component = ComponentOf(components, Find(parent, leftIndex));
-                    component.leftIndexes.Add(leftIndex);
-                }
-            }
-
-            for (int rightIndex = 0; rightIndex < rightCount; rightIndex++)
-            {
-                int node = leftCount + rightIndex;
-                if (touched[node])
-                {
-                    Component component = ComponentOf(components, Find(parent, node));
-                    component.rightIndexes.Add(rightIndex);
-                }
-            }
-
-            return components;
         }
 
         /// <summary>
@@ -411,9 +375,65 @@ namespace AnointedAutomation.Reconciliation
 
             int leftCount = lefts.Count;
             int rightCount = rights.Count;
+            int[] parent = new int[leftCount + rightCount];
             bool[] touched = new bool[leftCount + rightCount];
-            Dictionary<int, Component> components = BuildComponents(lefts, rights, tolerance, touched);
-            RecordComponents(components, currency, lefts, rights, builder);
+            for (int i = 0; i < parent.Length; i++)
+            {
+                parent[i] = i;
+            }
+
+            for (int leftIndex = 0; leftIndex < leftCount; leftIndex++)
+            {
+                decimal low = lefts[leftIndex].Amount - tolerance;
+                decimal high = lefts[leftIndex].Amount + tolerance;
+                int start = LowerBound(rights, low);
+                for (int rightIndex = start; rightIndex < rightCount && rights[rightIndex].Amount <= high; rightIndex++)
+                {
+                    Union(parent, leftIndex, leftCount + rightIndex);
+                    touched[leftIndex] = true;
+                    touched[leftCount + rightIndex] = true;
+                }
+            }
+
+            Dictionary<int, Component> components = new Dictionary<int, Component>();
+            for (int leftIndex = 0; leftIndex < leftCount; leftIndex++)
+            {
+                if (touched[leftIndex])
+                {
+                    Component component = ComponentOf(components, Find(parent, leftIndex));
+                    component.leftIndexes.Add(leftIndex);
+                }
+            }
+
+            for (int rightIndex = 0; rightIndex < rightCount; rightIndex++)
+            {
+                int node = leftCount + rightIndex;
+                if (touched[node])
+                {
+                    Component component = ComponentOf(components, Find(parent, node));
+                    component.rightIndexes.Add(rightIndex);
+                }
+            }
+
+            foreach (KeyValuePair<int, Component> entry in components)
+            {
+                Component component = entry.Value;
+                if (component.leftIndexes.Count == 1 && component.rightIndexes.Count == 1)
+                {
+                    ReconRecord leftRecord = lefts[component.leftIndexes[0]];
+                    ReconRecord rightRecord = rights[component.rightIndexes[0]];
+                    builder.matched.Add(new MatchedPair(leftRecord.Id, rightRecord.Id, rightRecord.Amount - leftRecord.Amount));
+                    CurrencyAccumulator accumulator = builder.TotalsFor(currency);
+                    accumulator.MatchedLeft += leftRecord.Amount;
+                    accumulator.MatchedRight += rightRecord.Amount;
+                }
+                else
+                {
+                    builder.ambiguous.Add(new AmbiguousSet(
+                        SortedIds(lefts, component.leftIndexes),
+                        SortedIds(rights, component.rightIndexes)));
+                }
+            }
 
             List<ReconRecord> isolatedLefts = new List<ReconRecord>();
             for (int leftIndex = 0; leftIndex < leftCount; leftIndex++)
@@ -450,29 +470,6 @@ namespace AnointedAutomation.Reconciliation
                 foreach (ReconRecord record in isolatedRights)
                 {
                     builder.unmatchedRight.Add(record.Id);
-                }
-            }
-        }
-
-        private static void RecordComponents(Dictionary<int, Component> components, string currency,
-            List<ReconRecord> lefts, List<ReconRecord> rights, ResultBuilder builder)
-        {
-            foreach (Component component in components.Values)
-            {
-                if (component.leftIndexes.Count == 1 && component.rightIndexes.Count == 1)
-                {
-                    ReconRecord leftRecord = lefts[component.leftIndexes[0]];
-                    ReconRecord rightRecord = rights[component.rightIndexes[0]];
-                    builder.matched.Add(new MatchedPair(leftRecord.Id, rightRecord.Id, rightRecord.Amount - leftRecord.Amount));
-                    CurrencyAccumulator accumulator = builder.TotalsFor(currency);
-                    accumulator.MatchedLeft += leftRecord.Amount;
-                    accumulator.MatchedRight += rightRecord.Amount;
-                }
-                else
-                {
-                    builder.ambiguous.Add(new AmbiguousSet(
-                        SortedIds(lefts, component.leftIndexes),
-                        SortedIds(rights, component.rightIndexes)));
                 }
             }
         }
@@ -567,11 +564,11 @@ namespace AnointedAutomation.Reconciliation
         /// </summary>
         private readonly struct BucketKey : IEquatable<BucketKey>
         {
-            /// <summary>The ISO 4217 currency code of the bucket.</summary>
-            private readonly string currency;
-
             /// <summary>The key field values in options order.</summary>
             private readonly string[] values;
+
+            /// <summary>The ISO 4217 currency code of the bucket.</summary>
+            private readonly string currency;
 
             /// <summary>
             /// Creates a bucket key.
@@ -619,8 +616,12 @@ namespace AnointedAutomation.Reconciliation
             /// <returns>True when the object is a <see cref="BucketKey"/> with the same values.</returns>
             public override bool Equals(object? obj)
             {
-                BucketKey? other = obj as BucketKey?;
-                return other.HasValue && Equals(other.Value);
+                if (obj == null || obj.GetType() != typeof(BucketKey))
+                {
+                    return false;
+                }
+
+                return Equals((BucketKey)obj);
             }
 
             /// <summary>
@@ -677,24 +678,24 @@ namespace AnointedAutomation.Reconciliation
         /// </summary>
         private sealed class ResultBuilder
         {
-            /// <summary>The ambiguous sets: components with more than one possible pair.</summary>
-            internal readonly List<AmbiguousSet> ambiguous = new List<AmbiguousSet>();
-
-            /// <summary>The conflicts: one per bucket whose leftovers could pair with none.</summary>
-            internal readonly List<ReconConflict> conflicts = new List<ReconConflict>();
-
             /// <summary>The matched pairs.</summary>
             internal readonly List<MatchedPair> matched = new List<MatchedPair>();
-
-            /// <summary>The running totals per currency.</summary>
-            internal readonly Dictionary<string, CurrencyAccumulator> totals =
-                new Dictionary<string, CurrencyAccumulator>(StringComparer.Ordinal);
 
             /// <summary>The left ids that reached no right record.</summary>
             internal readonly List<string> unmatchedLeft = new List<string>();
 
             /// <summary>The right ids that reached no left record.</summary>
             internal readonly List<string> unmatchedRight = new List<string>();
+
+            /// <summary>The conflicts: one per bucket whose leftovers could pair with none.</summary>
+            internal readonly List<ReconConflict> conflicts = new List<ReconConflict>();
+
+            /// <summary>The ambiguous sets: components with more than one possible pair.</summary>
+            internal readonly List<AmbiguousSet> ambiguous = new List<AmbiguousSet>();
+
+            /// <summary>The running totals per currency.</summary>
+            internal readonly Dictionary<string, CurrencyAccumulator> totals =
+                new Dictionary<string, CurrencyAccumulator>(StringComparer.Ordinal);
 
             /// <summary>
             /// Gets the accumulator of a currency, creating it the first time the currency is seen.

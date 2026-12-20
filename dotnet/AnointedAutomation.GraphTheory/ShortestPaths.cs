@@ -27,7 +27,50 @@ namespace AnointedAutomation.GraphTheory
             TVertex target)
             where TVertex : notnull
         {
-            ValidateGraph(graph, source, target);
+            if (graph == null)
+            {
+                throw new ArgumentNullException(nameof(graph));
+            }
+
+            if (source == null)
+            {
+                throw new ArgumentNullException(nameof(source));
+            }
+
+            if (target == null)
+            {
+                throw new ArgumentNullException(nameof(target));
+            }
+
+            if (!graph.ContainsVertex(source))
+            {
+                throw new ArgumentException(
+                    "The source vertex '" + source + "' is not in the graph, so no path can start there.",
+                    nameof(source));
+            }
+
+            if (!graph.ContainsVertex(target))
+            {
+                throw new ArgumentException(
+                    "The target vertex '" + target + "' is not in the graph, so no path can end there.",
+                    nameof(target));
+            }
+
+            IReadOnlyList<TVertex> vertices = graph.Vertices;
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                IReadOnlyList<Edge<TVertex>> edges = graph.OutEdges(vertices[i]);
+                for (int e = 0; e < edges.Count; e++)
+                {
+                    if (edges[e].Weight < 0)
+                    {
+                        throw new ArgumentException(
+                            "The graph has a negative edge weight " + edges[e].Weight + " from '" + edges[e].From
+                            + "' to '" + edges[e].To + "', so Dijkstra cannot find a shortest path.",
+                            nameof(graph));
+                    }
+                }
+            }
 
             Dictionary<TVertex, double> distances = new Dictionary<TVertex, double>(graph.Comparer);
             Dictionary<TVertex, TVertex> previous = new Dictionary<TVertex, TVertex>(graph.Comparer);
@@ -77,46 +120,6 @@ namespace AnointedAutomation.GraphTheory
 
             path.Reverse();
             return new ShortestPathResult<TVertex>(reached, path.AsReadOnly());
-        }
-
-        private static void ValidateGraph<TVertex>(DirectedGraph<TVertex> graph, TVertex source, TVertex target)
-            where TVertex : notnull
-        {
-            ArgumentNullException.ThrowIfNull(graph);
-
-            ArgumentNullException.ThrowIfNull(source);
-
-            ArgumentNullException.ThrowIfNull(target);
-
-            if (!graph.ContainsVertex(source))
-            {
-                throw new ArgumentException(
-                    "The source vertex '" + source + "' is not in the graph, so no path can start there.",
-                    nameof(source));
-            }
-
-            if (!graph.ContainsVertex(target))
-            {
-                throw new ArgumentException(
-                    "The target vertex '" + target + "' is not in the graph, so no path can end there.",
-                    nameof(target));
-            }
-
-            IReadOnlyList<TVertex> vertices = graph.Vertices;
-            for (int i = 0; i < vertices.Count; i++)
-            {
-                IReadOnlyList<Edge<TVertex>> edges = graph.OutEdges(vertices[i]);
-                for (int e = 0; e < edges.Count; e++)
-                {
-                    if (edges[e].Weight < 0)
-                    {
-                        throw new ArgumentException(
-                            "The graph has a negative edge weight " + edges[e].Weight + " from '" + edges[e].From
-                            + "' to '" + edges[e].To + "', so Dijkstra cannot find a shortest path.",
-                            nameof(graph));
-                    }
-                }
-            }
         }
     }
 }
