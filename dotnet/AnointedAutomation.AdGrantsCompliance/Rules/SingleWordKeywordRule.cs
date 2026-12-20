@@ -68,32 +68,44 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 CampaignData campaign = snapshot.Campaigns[i];
                 for (int j = 0; j < campaign.AdGroups.Count; j++)
                 {
-                    AdGroupData adGroup = campaign.AdGroups[j];
-                    for (int k = 0; k < adGroup.Keywords.Count; k++)
-                    {
-                        KeywordData keyword = adGroup.Keywords[k];
-                        if (!keyword.isEnabled || keyword.IsNegativeMatchType)
-                        {
-                            continue;
-                        }
-
-                        string normalized = KeywordText.Normalize(keyword.Text);
-                        if (KeywordText.TokenCount(normalized) != 1 || _allowed.Contains(normalized))
-                        {
-                            continue;
-                        }
-
-                        string message = "The single-word keyword '" + normalized + "' in campaign '" + campaign.Name
-                            + "', ad group '" + adGroup.Name + "' is not on the policy exception list or your configured"
-                            + " brand or medical terms. Replace it with a specific phrase of two or more words, or add it"
-                            + " to BrandTerms or ApprovedMedicalTerms if it is your organization's brand or an approved"
-                            + " medical condition.";
-                        findings.Add(Finding(AdGrantSeverity.Error, message, keyword.Text));
-                    }
+                    AddAdGroupFindings(campaign, campaign.AdGroups[j], findings);
                 }
             }
 
             return findings.AsReadOnly();
+        }
+
+        private void AddAdGroupFindings(CampaignData campaign, AdGroupData adGroup, List<AdGrantsFinding> findings)
+        {
+            for (int i = 0; i < adGroup.Keywords.Count; i++)
+            {
+                AddKeywordFinding(campaign, adGroup, adGroup.Keywords[i], findings);
+            }
+        }
+
+        private void AddKeywordFinding(
+            CampaignData campaign,
+            AdGroupData adGroup,
+            KeywordData keyword,
+            List<AdGrantsFinding> findings)
+        {
+            if (!keyword.isEnabled || keyword.IsNegativeMatchType)
+            {
+                return;
+            }
+
+            string normalized = KeywordText.Normalize(keyword.Text);
+            if (KeywordText.TokenCount(normalized) != 1 || _allowed.Contains(normalized))
+            {
+                return;
+            }
+
+            string message = "The single-word keyword '" + normalized + "' in campaign '" + campaign.Name
+                + "', ad group '" + adGroup.Name + "' is not on the policy exception list or your configured"
+                + " brand or medical terms. Replace it with a specific phrase of two or more words, or add it"
+                + " to BrandTerms or ApprovedMedicalTerms if it is your organization's brand or an approved"
+                + " medical condition.";
+            findings.Add(Finding(AdGrantSeverity.Error, message, keyword.Text));
         }
 
         private void AddTerms(IReadOnlyList<string> terms, string what)
