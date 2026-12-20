@@ -209,6 +209,31 @@ namespace AnointedAutomation.Optimization.Logging
             return new LogStoreThrottleSummary(state.Category, state.Level, state.Suppressed, text.ToString());
         }
 
+        private bool TrySummarizeState(State state, DateTime now, bool force, bool retireAll)
+        {
+            if (state.Retired)
+            {
+                return false;
+            }
+            bool windowOver = now - state.WindowStart >= _window;
+            if (!windowOver && !force)
+            {
+                return false;
+            }
+            if (state.Suppressed > 0)
+            {
+                _ready.Enqueue(Summarize(state, now));
+            }
+            state.Suppressed = 0;
+            state.Samples.Clear();
+            if (windowOver || retireAll)
+            {
+                state.Retired = true;
+                return true;
+            }
+            return false;
+        }
+
         // A State leaves the table only after it is marked Retired inside its own lock, with its pending count already
         // summarized. Pass() re-fetches when it locks a retired State, so a concurrent entry is counted on the fresh State
         // and never on one that is being dropped.
@@ -222,25 +247,8 @@ namespace AnointedAutomation.Optimization.Logging
                     State state = pair.Value;
                     lock (state)
                     {
-                        if (state.Retired)
+                        if (TrySummarizeState(state, now, force, retireAll))
                         {
-                            continue;
-                        }
-                        bool windowOver = now - state.WindowStart >= _window;
-                        if (!windowOver && !force)
-                        {
-                            continue;
-                        }
-                        if (state.Suppressed > 0)
-                        {
-                            _ready.Enqueue(Summarize(state, now));
-                        }
-                        state.Suppressed = 0;
-                        state.Samples.Clear();
-                        if (windowOver || retireAll)
-                        {
-                            // Every pending count of this key was just summarized, so dropping it loses nothing.
-                            state.Retired = true;
                             finished.Add(pair.Key);
                         }
                     }

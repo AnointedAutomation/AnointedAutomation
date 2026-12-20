@@ -533,6 +533,23 @@ namespace AnointedAutomation.Optimization.Logging
         /// </summary>
         /// <param name="stackTrace">The stack trace to analyze</param>
         /// <returns>The formatted method name</returns>
+        private static string? TryResolveAsyncMethodName(string declaringTypeName)
+        {
+            if (!declaringTypeName.Contains("+<") || !declaringTypeName.Contains(">d"))
+            {
+                return null;
+            }
+            int startIndex = declaringTypeName.IndexOf("+<") + 2;
+            int endIndex = declaringTypeName.IndexOf(">d", startIndex);
+            if (startIndex <= 1 || endIndex <= startIndex)
+            {
+                return null;
+            }
+            string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
+            string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
+            return $"{actualClassName}.{actualMethodName}";
+        }
+
         private static string GetMethodNameFromStackTrace(StackTrace stackTrace)
         {
             // Walk up the stack to find the first non-framework method
@@ -553,17 +570,10 @@ namespace AnointedAutomation.Optimization.Logging
                 // Check if this is an async state machine generated method
                 if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal) && declaringTypeName.Contains("+<") && declaringTypeName.Contains(">d"))
                 {
-                    // Extract the actual method name from the compiler-generated type name
-                    // Format: Namespace.Class+<MethodName>d__XX
-                    int startIndex = declaringTypeName.IndexOf("+<") + 2;
-                    int endIndex = declaringTypeName.IndexOf(">d", startIndex);
-                    
-                    if (startIndex > 1 && endIndex > startIndex)
+                    string? resolved = TryResolveAsyncMethodName(declaringTypeName);
+                    if (resolved != null)
                     {
-                        string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
-                        // Get the actual class name (before the +)
-                        string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
-                        return $"{actualClassName}.{actualMethodName}";
+                        return resolved;
                     }
                 }
 
