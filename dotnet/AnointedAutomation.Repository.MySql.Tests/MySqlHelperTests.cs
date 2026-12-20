@@ -603,9 +603,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
         }
 
         [Fact]
-        public void MySqlHelperConnector_LogsError_WhenExceptionThrown()
+        public void MySqlHelperConnector_PropagatesExceptionTypeNotHandled()
         {
-            // Arrange
+            // Arrange - a plain Exception is not one of the handled recoverable types, so it propagates.
             Mock<IMySqlHelper> mockHelper = new Mock<IMySqlHelper>();
             Mock<DbContext> mockContext = new Mock<DbContext>();
 
@@ -618,12 +618,34 @@ namespace AnointedAutomation.Repository.MySql.Tests
 
             MySqlHelper.ClearLogs();
 
+            // Act & Assert - the unhandled exception type propagates to the caller and is not logged.
+            Assert.Throws<Exception>(() => MySqlHelper.MySqlHelperConnector(mockHelper.Object, "error-connection"));
+            Assert.Empty(MySqlHelper.GetLogs());
+        }
+
+        [Fact]
+        public void MySqlHelperConnector_LogsError_WhenHandledExceptionThrown()
+        {
+            // Arrange - a handled exception type is logged and swallowed per the catch contract.
+            Mock<IMySqlHelper> mockHelper = new Mock<IMySqlHelper>();
+            Mock<DbContext> mockContext = new Mock<DbContext>();
+
+            mockHelper.Setup(x => x.CreateDbContext(It.IsAny<string>()))
+                .Returns(mockContext.Object);
+            mockHelper.SetupProperty(x => x.Database);
+            mockHelper.SetupProperty(x => x.ConnectionString);
+            mockHelper.Setup(x => x.TestConnection())
+                .Throws(new InvalidOperationException("Connection error"));
+
+            MySqlHelper.ClearLogs();
+
             // Act
             IMySqlHelper result = MySqlHelper.MySqlHelperConnector(mockHelper.Object, "error-connection");
 
             // Assert
+            Assert.NotNull(result);
             IList<LogMessage> logs = MySqlHelper.GetLogs();
-            Assert.True(logs.Count > 0, "Error should be logged when exception is thrown");
+            Assert.True(logs.Count > 0, "Error should be logged when a handled exception is thrown");
         }
 
         [Fact]
