@@ -4,11 +4,10 @@
 //
 // Proves NamingRules reproduces, byte for byte, the three private copies it replaced (Objects.API JsonCasingConvention,
 // Repository.Mongo HybridElementNameConvention, Repository.Mongo SnakeCaseElementNameConvention). The "Legacy*" methods
-// below are verbatim copies of the removed code.
+// helpers retain the old casing formulas. Snake case expectations were captured from develop at 830357a6.
 
 using System;
 using System.Collections.Generic;
-using System.Text;
 using System.Text.Json;
 using AnointedAutomation.Serialization.Naming;
 using Xunit;
@@ -25,6 +24,70 @@ namespace AnointedAutomation.Serialization.Tests
             "camelCase", "PascalCase", "SKU", "SkuId", "SKUId", "MyID", "MyIDs", "IDs", "iPhone", "IPhone", "eBay",
             "Order.Name", "a.B", "ÄpfelSaft", "élan", "X", "x", "XY", "xY", "Xy", "V2Api", "ApiV2", "GoogleTokenInfo",
             "IsPrivateEmail", "has Space", "Has-Dash", "Δelta", "ÉCOLE", "TaxID2023Value",
+        };
+
+        private static readonly Dictionary<string, string> SnakeCases = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [""] = "",
+            ["a"] = "a",
+            ["A"] = "a",
+            ["_"] = "_",
+            ["_id"] = "_id",
+            ["Id"] = "id",
+            ["id"] = "id",
+            ["ID"] = "id",
+            ["URL"] = "url",
+            ["URLValue"] = "url_value",
+            ["UrlValue"] = "url_value",
+            ["urlValue"] = "url_value",
+            ["IOStream"] = "io_stream",
+            ["HTTPServerURL"] = "http_server_url",
+            ["XMLHttpRequest"] = "xml_http_request",
+            ["ABC123Def"] = "abc123_def",
+            ["Line2"] = "line2",
+            ["Address1"] = "address1",
+            ["address1"] = "address1",
+            ["A1"] = "a1",
+            ["a1"] = "a1",
+            ["1st"] = "1st",
+            ["123"] = "123",
+            ["LineItems"] = "line_items",
+            ["lineItems"] = "line_items",
+            ["line_items"] = "line_items",
+            ["Line_Items"] = "line_items",
+            ["_Private"] = "_Private",
+            ["__Double"] = "__Double",
+            ["Already_snake_Case"] = "already_snake_case",
+            ["snake_case"] = "snake_case",
+            ["camelCase"] = "camel_case",
+            ["PascalCase"] = "pascal_case",
+            ["SKU"] = "sku",
+            ["SkuId"] = "sku_id",
+            ["SKUId"] = "sku_id",
+            ["MyID"] = "my_id",
+            ["MyIDs"] = "my_i_ds",
+            ["IDs"] = "i_ds",
+            ["iPhone"] = "i_phone",
+            ["IPhone"] = "i_phone",
+            ["eBay"] = "e_bay",
+            ["Order.Name"] = "Order.Name",
+            ["a.B"] = "a.B",
+            ["ÄpfelSaft"] = "äpfel_saft",
+            ["élan"] = "élan",
+            ["X"] = "x",
+            ["x"] = "x",
+            ["XY"] = "xy",
+            ["xY"] = "x_y",
+            ["Xy"] = "xy",
+            ["V2Api"] = "v2_api",
+            ["ApiV2"] = "api_v2",
+            ["GoogleTokenInfo"] = "google_token_info",
+            ["IsPrivateEmail"] = "is_private_email",
+            ["has Space"] = "has _space",
+            ["Has-Dash"] = "has-_dash",
+            ["Δelta"] = "δelta",
+            ["ÉCOLE"] = "école",
+            ["TaxID2023Value"] = "tax_id2023_value",
         };
 
         [Theory]
@@ -64,7 +127,7 @@ namespace AnointedAutomation.Serialization.Tests
                 return;
             }
 
-            foreach (string candidate in new[] { name, LegacyMongoCamel(name), LegacyPascal(name), LegacySnake(name), name + "x", "_id" })
+            foreach (string candidate in new[] { name, LegacyMongoCamel(name), LegacyPascal(name), SnakeCases[name], name + "x", "_id" })
             {
                 bool legacy = string.Equals(candidate, name, StringComparison.Ordinal)
                     || string.Equals(candidate, LegacyMongoCamel(name), StringComparison.Ordinal)
@@ -133,12 +196,7 @@ namespace AnointedAutomation.Serialization.Tests
         public void ToSnake_MatchesLegacy(string name) =>
             Assert.Equal(LegacySnake(name), NamingRules.ToSnake(name));
 
-        // ---- verbatim legacy copies ----
-        private static bool LegacyBoundary(string s, int i) =>
-            i > 0 &&
-            (char.IsLower(s[i - 1]) || char.IsDigit(s[i - 1]) ||
-             (i + 1 < s.Length && char.IsLower(s[i + 1])));
-
+        // Reference formulas and captured snake case values
         private static string LegacyJsonToCamel(string name) =>
             string.IsNullOrEmpty(name) ? name : JsonNamingPolicy.CamelCase.ConvertName(name);
 
@@ -148,23 +206,7 @@ namespace AnointedAutomation.Serialization.Tests
         private static string LegacyPascal(string name) =>
             string.IsNullOrEmpty(name) || char.IsUpper(name[0]) ? name : char.ToUpperInvariant(name[0]) + name.Substring(1);
 
-        private static string LegacySnake(string s)
-        {
-            if (string.IsNullOrEmpty(s) || s[0] == '_' || s.IndexOf('.') >= 0) return s;
-            if (!System.Linq.Enumerable.Any(s, char.IsUpper)) return s;
-            StringBuilder sb = new StringBuilder(s.Length + 4);
-            for (int i = 0; i < s.Length; i++)
-            {
-                char c = s[i];
-                if (char.IsUpper(c))
-                {
-                    if (LegacyBoundary(s, i) && sb.Length > 0 && sb[sb.Length - 1] != '_') sb.Append('_');
-                    sb.Append(char.ToLowerInvariant(c));
-                }
-                else sb.Append(c);
-            }
-            return sb.ToString();
-        }
+        private static string? LegacySnake(string? name) => name == null ? null : SnakeCases[name];
 
         private enum SampleStatus
         {
