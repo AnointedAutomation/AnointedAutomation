@@ -28,7 +28,15 @@ namespace AnointedAutomation.Deliverability.Spf
         private const int MaxRecordBytes = 450;
         private const int MaxTraversalLookups = 50;
         private const int MaxVoidLookups = 2;
+        private const string RecordPrefix = "The SPF record at ";
+        private const string SectionLookupLimit = "4.6.4";
         private const string SpfVersion = "v=spf1";
+        private const string TreePrefix = "The SPF tree for ";
+
+        private static readonly string RfcDocument = new UriBuilder(Uri.UriSchemeHttps, "www.rfc-editor.org")
+        {
+            Path = "/rfc/rfc7208"
+        }.Uri.AbsoluteUri;
 
         /// <summary>Checks the SPF record of a domain.</summary>
         /// <param name="domain">The domain, for example <c>example.com</c>.</param>
@@ -118,7 +126,7 @@ namespace AnointedAutomation.Deliverability.Spf
         /// <returns>The finding.</returns>
         private static DeliverabilityFinding Finding(string code, DeliverabilitySeverity severity, string message, string evidence, string section)
         {
-            return new DeliverabilityFinding(code, severity, message, evidence, "https://www.rfc-editor.org/rfc/rfc7208#section-" + section);
+            return new DeliverabilityFinding(code, severity, message, evidence, RfcDocument + "#section-" + section);
         }
 
         /// <summary>Builds the finding for a domain that publishes no SPF record.</summary>
@@ -214,7 +222,7 @@ namespace AnointedAutomation.Deliverability.Spf
                         _findings.Add(Finding(
                             "spf.ranges-truncated",
                             DeliverabilitySeverity.Info,
-                            "The SPF tree for " + domain + " authorizes more than " + MaxRanges.ToString(CultureInfo.InvariantCulture)
+                            TreePrefix + domain + " authorizes more than " + MaxRanges.ToString(CultureInfo.InvariantCulture)
                             + " address ranges, so the list stops at " + MaxRanges.ToString(CultureInfo.InvariantCulture) + ".",
                             MaxRanges.ToString(CultureInfo.InvariantCulture) + " ranges",
                             "5.6"));
@@ -228,30 +236,30 @@ namespace AnointedAutomation.Deliverability.Spf
                     _findings.Add(Finding(
                         "spf.too-many-lookups",
                         DeliverabilitySeverity.Error,
-                        "The SPF tree for " + domain + " needs " + _lookupCount.ToString(CultureInfo.InvariantCulture)
+                        TreePrefix + domain + " needs " + _lookupCount.ToString(CultureInfo.InvariantCulture)
                         + " DNS lookups, over the RFC 7208 limit of " + MaxLookups.ToString(CultureInfo.InvariantCulture) + ", so receivers return permerror.",
                         _lookupCount.ToString(CultureInfo.InvariantCulture) + " lookups: " + string.Join(", ", _lookupPath),
-                        "4.6.4"));
+                        SectionLookupLimit));
                 }
                 if (_voidCount > MaxVoidLookups)
                 {
                     _findings.Add(Finding(
                         "spf.too-many-void-lookups",
                         DeliverabilitySeverity.Error,
-                        "The SPF tree for " + domain + " has " + _voidCount.ToString(CultureInfo.InvariantCulture)
+                        TreePrefix + domain + " has " + _voidCount.ToString(CultureInfo.InvariantCulture)
                         + " void lookups, over the RFC 7208 limit of " + MaxVoidLookups.ToString(CultureInfo.InvariantCulture) + ".",
                         _voidCount.ToString(CultureInfo.InvariantCulture) + " void lookups",
-                        "4.6.4"));
+                        SectionLookupLimit));
                 }
                 if (_capped)
                 {
                     _findings.Add(Finding(
                         "spf.lookup-traversal-capped",
                         DeliverabilitySeverity.Info,
-                        "The SPF tree for " + domain + " was not followed past " + MaxTraversalLookups.ToString(CultureInfo.InvariantCulture)
+                        TreePrefix + domain + " was not followed past " + MaxTraversalLookups.ToString(CultureInfo.InvariantCulture)
                         + " lookups, so the counts and the ranges are a lower bound.",
                         MaxTraversalLookups.ToString(CultureInfo.InvariantCulture) + " lookups",
-                        "4.6.4"));
+                        SectionLookupLimit));
                 }
 
                 return new SpfResult(domain, record, _lookupCount, _voidCount, _lookupPath, ranges, _findings.Findings);
@@ -269,127 +277,16 @@ namespace AnointedAutomation.Deliverability.Spf
             /// <returns>A task that ends when the branch is walked.</returns>
             internal async Task WalkAsync(string domain, string record, IReadOnlyList<string> path, bool isPolicyRecord, CancellationToken ct)
             {
-                if (record.Length > MaxRecordBytes)
-                {
-                    _findings.Add(Finding(
-                        "spf.record-large",
-                        DeliverabilitySeverity.Info,
-                        "The SPF record at " + domain + " is " + record.Length.ToString(CultureInfo.InvariantCulture)
-                        + " bytes, over 450, so it can exceed a UDP answer and need a TCP retry.",
-                        record,
-                        "3.4"));
-                }
-
+                ReportRecordLength(domain, record);
                 SpfParsed parsed = SpfRecordParser.Parse(record);
-                for (int i = 0; i < parsed.SyntaxErrors.Count; i++)
+                ReportParsed(domain, record, parsed);
+                TermState state = new TermState();
+                if (!await WalkTermsAsync(domain, parsed, path, isPolicyRecord, state, ct))
                 {
-                    string token = parsed.SyntaxErrors[i];
-                    _findings.Add(Finding(
-                        "spf.syntax",
-                        DeliverabilitySeverity.Error,
-                        "The SPF record at " + domain + " has a token that is not valid SPF: " + token + ".",
-                        token,
-                        "4.6"));
-                }
-                if (parsed.HasMacro)
-                {
-                    _findings.Add(Finding(
-                        "spf.macros-not-evaluated",
-                        DeliverabilitySeverity.Info,
-                        "The SPF record at " + domain + " uses a macro, which is checked for syntax only, so the terms that use it are not followed.",
-                        record,
-                        "7"));
+                    return;
                 }
 
-                bool hasAll = false;
-                char allQualifier = '+';
-                for (int i = 0; i < parsed.Terms.Count; i++)
-                {
-                    SpfTerm term = parsed.Terms[i];
-                    if (string.Equals(term.Name, "all", StringComparison.Ordinal))
-                    {
-                        hasAll = true;
-                        allQualifier = term.Qualifier;
-                        continue;
-                    }
-                    if (string.Equals(term.Name, "ip4", StringComparison.Ordinal) || string.Equals(term.Name, "ip6", StringComparison.Ordinal))
-                    {
-                        AddNetwork(term);
-                        continue;
-                    }
-                    if (string.Equals(term.Name, "ptr", StringComparison.Ordinal))
-                    {
-                        string ptrTarget = NormalizeName(EffectiveDomain(term, domain));
-                        if (!TakeLookup("ptr:" + ptrTarget))
-                        {
-                            return;
-                        }
-                        _findings.Add(Finding(
-                            "spf.ptr-used",
-                            DeliverabilitySeverity.Warning,
-                            "The SPF record at " + domain + " uses ptr, which RFC 7208 discourages because the lookup is slow and easy to fool.",
-                            term.Raw,
-                            "5.5"));
-                        continue;
-                    }
-                    if (string.Equals(term.Name, "include", StringComparison.Ordinal))
-                    {
-                        string includeTarget = NormalizeName(RequiredDomain(term));
-                        if (!TakeLookup("include:" + includeTarget))
-                        {
-                            return;
-                        }
-                        if (term.HasMacro)
-                        {
-                            continue;
-                        }
-                        await FollowAsync(includeTarget, path, false, isPolicyRecord, ct);
-                        continue;
-                    }
-                    if (string.Equals(term.Name, "exists", StringComparison.Ordinal))
-                    {
-                        string existsTarget = NormalizeName(RequiredDomain(term));
-                        if (!TakeLookup("exists:" + existsTarget))
-                        {
-                            return;
-                        }
-                        if (term.HasMacro)
-                        {
-                            continue;
-                        }
-                        await FollowExistsAsync(existsTarget, ct);
-                        continue;
-                    }
-                    if (string.Equals(term.Name, "a", StringComparison.Ordinal))
-                    {
-                        string addressTarget = NormalizeName(EffectiveDomain(term, domain));
-                        if (!TakeLookup("a:" + addressTarget))
-                        {
-                            return;
-                        }
-                        if (term.HasMacro)
-                        {
-                            continue;
-                        }
-                        await FollowAddressAsync(addressTarget, ct);
-                        continue;
-                    }
-                    if (string.Equals(term.Name, "mx", StringComparison.Ordinal))
-                    {
-                        string mxTarget = NormalizeName(EffectiveDomain(term, domain));
-                        if (!TakeLookup("mx:" + mxTarget))
-                        {
-                            return;
-                        }
-                        if (term.HasMacro)
-                        {
-                            continue;
-                        }
-                        await FollowMxAsync(mxTarget, ct);
-                    }
-                }
-
-                if (hasAll)
+                if (state.HasAll)
                 {
                     string? ignoredRedirect = parsed.Redirect;
                     if (ignoredRedirect != null)
@@ -397,13 +294,13 @@ namespace AnointedAutomation.Deliverability.Spf
                         _findings.Add(Finding(
                             "spf.redirect-ignored",
                             DeliverabilitySeverity.Info,
-                            "The SPF record at " + domain + " has both all and redirect, so redirect is ignored (RFC 7208 section 6.1).",
+                            RecordPrefix + domain + " has both all and redirect, so redirect is ignored (RFC 7208 section 6.1).",
                             "redirect=" + ignoredRedirect,
                             "6.1"));
                     }
                     if (isPolicyRecord)
                     {
-                        AddAllFinding(domain, allQualifier, record);
+                        AddAllFinding(domain, state.AllQualifier, record);
                     }
                     return;
                 }
@@ -428,7 +325,7 @@ namespace AnointedAutomation.Deliverability.Spf
                     _findings.Add(Finding(
                         "spf.no-all",
                         DeliverabilitySeverity.Warning,
-                        "The SPF record at " + domain + " has no all mechanism and no redirect, so receivers get no verdict for a sender the record does not name.",
+                        RecordPrefix + domain + " has no all mechanism and no redirect, so receivers get no verdict for a sender the record does not name.",
                         record,
                         "4.7"));
                 }
@@ -477,7 +374,7 @@ namespace AnointedAutomation.Deliverability.Spf
                     _findings.Add(Finding(
                         "spf.all-softfail",
                         DeliverabilitySeverity.Info,
-                        "The SPF record at " + domain + " ends with ~all, so unlisted senders are a soft failure that receivers may still deliver.",
+                        RecordPrefix + domain + " ends with ~all, so unlisted senders are a soft failure that receivers may still deliver.",
                         record,
                         "5.1"));
                     return;
@@ -487,7 +384,7 @@ namespace AnointedAutomation.Deliverability.Spf
                     _findings.Add(Finding(
                         "spf.all-neutral",
                         DeliverabilitySeverity.Warning,
-                        "The SPF record at " + domain + " ends with ?all, so receivers get no verdict about unlisted senders.",
+                        RecordPrefix + domain + " ends with ?all, so receivers get no verdict about unlisted senders.",
                         record,
                         "5.1"));
                     return;
@@ -495,7 +392,7 @@ namespace AnointedAutomation.Deliverability.Spf
                 _findings.Add(Finding(
                     "spf.all-pass",
                     DeliverabilitySeverity.Error,
-                    "The SPF record at " + domain + " ends with +all or a bare all, which authorizes every sender in the world to send as the domain.",
+                    RecordPrefix + domain + " ends with +all or a bare all, which authorizes every sender in the world to send as the domain.",
                     record,
                     "5.1"));
             }
@@ -604,7 +501,7 @@ namespace AnointedAutomation.Deliverability.Spf
                         "The " + TermName(isRedirect) + " of " + target + " closes a loop in the SPF tree (" + DescribePath(path, target)
                         + "), so evaluation would never end.",
                         TermName(isRedirect) + ":" + target,
-                        "4.6.4"));
+                        SectionLookupLimit));
                     return;
                 }
 
@@ -718,7 +615,7 @@ namespace AnointedAutomation.Deliverability.Spf
                         "The mx term for " + target + " names " + answer.Records.Count.ToString(CultureInfo.InvariantCulture)
                         + " hosts, over the RFC 7208 limit of " + MaxMxHosts.ToString(CultureInfo.InvariantCulture) + ".",
                         "mx:" + target,
-                        "4.6.4"));
+                        SectionLookupLimit));
                 }
 
                 for (int i = 0; i < answer.Records.Count; i++)
@@ -728,24 +625,29 @@ namespace AnointedAutomation.Deliverability.Spf
                     {
                         continue;
                     }
-                    DnsResult v4 = await _resolver.QueryAAsync(host, ct);
-                    if (v4.Status == DnsStatus.Ok)
-                    {
-                        AddAddresses(v4.Records, true);
-                    }
-                    else if (v4.Status == DnsStatus.Timeout || v4.Status == DnsStatus.ServerFail)
-                    {
-                        _findings.Add(DnsError("A", host, v4.Status));
-                    }
-                    DnsResult v6 = await _resolver.QueryAaaaAsync(host, ct);
-                    if (v6.Status == DnsStatus.Ok)
-                    {
-                        AddAddresses(v6.Records, false);
-                    }
-                    else if (v6.Status == DnsStatus.Timeout || v6.Status == DnsStatus.ServerFail)
-                    {
-                        _findings.Add(DnsError("AAAA", host, v6.Status));
-                    }
+                    await FollowMxHostAsync(host, ct);
+                }
+            }
+
+            private async Task FollowMxHostAsync(string host, CancellationToken ct)
+            {
+                DnsResult v4 = await _resolver.QueryAAsync(host, ct);
+                if (v4.Status == DnsStatus.Ok)
+                {
+                    AddAddresses(v4.Records, true);
+                }
+                else if (v4.Status == DnsStatus.Timeout || v4.Status == DnsStatus.ServerFail)
+                {
+                    _findings.Add(DnsError("A", host, v4.Status));
+                }
+                DnsResult v6 = await _resolver.QueryAaaaAsync(host, ct);
+                if (v6.Status == DnsStatus.Ok)
+                {
+                    AddAddresses(v6.Records, false);
+                }
+                else if (v6.Status == DnsStatus.Timeout || v6.Status == DnsStatus.ServerFail)
+                {
+                    _findings.Add(DnsError("AAAA", host, v6.Status));
                 }
             }
 
@@ -761,6 +663,151 @@ namespace AnointedAutomation.Deliverability.Spf
                     return trimmed;
                 }
                 return trimmed.Substring(space + 1).Trim();
+            }
+
+            private async Task<bool> ProcessAddressAsync(SpfTerm term, string domain, CancellationToken ct)
+            {
+                string addressTarget = NormalizeName(EffectiveDomain(term, domain));
+                if (!TakeLookup("a:" + addressTarget))
+                {
+                    return false;
+                }
+                if (!term.HasMacro)
+                {
+                    await FollowAddressAsync(addressTarget, ct);
+                }
+                return true;
+            }
+
+            private async Task<bool> ProcessExistsAsync(SpfTerm term, CancellationToken ct)
+            {
+                string existsTarget = NormalizeName(RequiredDomain(term));
+                if (!TakeLookup("exists:" + existsTarget))
+                {
+                    return false;
+                }
+                if (!term.HasMacro)
+                {
+                    await FollowExistsAsync(existsTarget, ct);
+                }
+                return true;
+            }
+
+            private async Task<bool> ProcessIncludeAsync(SpfTerm term, IReadOnlyList<string> path, bool isPolicyRecord, CancellationToken ct)
+            {
+                string includeTarget = NormalizeName(RequiredDomain(term));
+                if (!TakeLookup("include:" + includeTarget))
+                {
+                    return false;
+                }
+                if (!term.HasMacro)
+                {
+                    await FollowAsync(includeTarget, path, false, isPolicyRecord, ct);
+                }
+                return true;
+            }
+
+            private async Task<bool> ProcessMxAsync(SpfTerm term, string domain, CancellationToken ct)
+            {
+                string mxTarget = NormalizeName(EffectiveDomain(term, domain));
+                if (!TakeLookup("mx:" + mxTarget))
+                {
+                    return false;
+                }
+                if (!term.HasMacro)
+                {
+                    await FollowMxAsync(mxTarget, ct);
+                }
+                return true;
+            }
+
+            private bool ProcessPtr(SpfTerm term, string domain)
+            {
+                string ptrTarget = NormalizeName(EffectiveDomain(term, domain));
+                if (!TakeLookup("ptr:" + ptrTarget))
+                {
+                    return false;
+                }
+                _findings.Add(Finding(
+                    "spf.ptr-used",
+                    DeliverabilitySeverity.Warning,
+                    RecordPrefix + domain + " uses ptr, which RFC 7208 discourages because the lookup is slow and easy to fool.",
+                    term.Raw,
+                    "5.5"));
+                return true;
+            }
+
+            private async Task<bool> ProcessTermAsync(SpfTerm term, string domain, IReadOnlyList<string> path, bool isPolicyRecord, TermState state, CancellationToken ct)
+            {
+                if (string.Equals(term.Name, "all", StringComparison.Ordinal))
+                {
+                    state.HasAll = true;
+                    state.AllQualifier = term.Qualifier;
+                    return true;
+                }
+                if (string.Equals(term.Name, "ip4", StringComparison.Ordinal) || string.Equals(term.Name, "ip6", StringComparison.Ordinal))
+                {
+                    AddNetwork(term);
+                    return true;
+                }
+                if (string.Equals(term.Name, "ptr", StringComparison.Ordinal))
+                {
+                    return ProcessPtr(term, domain);
+                }
+                if (string.Equals(term.Name, "include", StringComparison.Ordinal))
+                {
+                    return await ProcessIncludeAsync(term, path, isPolicyRecord, ct);
+                }
+                if (string.Equals(term.Name, "exists", StringComparison.Ordinal))
+                {
+                    return await ProcessExistsAsync(term, ct);
+                }
+                if (string.Equals(term.Name, "a", StringComparison.Ordinal))
+                {
+                    return await ProcessAddressAsync(term, domain, ct);
+                }
+                if (string.Equals(term.Name, "mx", StringComparison.Ordinal))
+                {
+                    return await ProcessMxAsync(term, domain, ct);
+                }
+                return true;
+            }
+
+            private void ReportParsed(string domain, string record, SpfParsed parsed)
+            {
+                for (int i = 0; i < parsed.SyntaxErrors.Count; i++)
+                {
+                    string token = parsed.SyntaxErrors[i];
+                    _findings.Add(Finding(
+                        "spf.syntax",
+                        DeliverabilitySeverity.Error,
+                        RecordPrefix + domain + " has a token that is not valid SPF: " + token + ".",
+                        token,
+                        "4.6"));
+                }
+                if (parsed.HasMacro)
+                {
+                    _findings.Add(Finding(
+                        "spf.macros-not-evaluated",
+                        DeliverabilitySeverity.Info,
+                        RecordPrefix + domain + " uses a macro, which is checked for syntax only, so the terms that use it are not followed.",
+                        record,
+                        "7"));
+                }
+            }
+
+            private void ReportRecordLength(string domain, string record)
+            {
+                if (record.Length > MaxRecordBytes)
+                {
+                    _findings.Add(Finding(
+                        "spf.record-large",
+                        DeliverabilitySeverity.Info,
+                        RecordPrefix + domain + " is " + record.Length.ToString(CultureInfo.InvariantCulture)
+                        + " bytes, over 450, so it can exceed a UDP answer and need a TCP retry.",
+                        record,
+                        "3.4"));
+                }
             }
 
             /// <summary>Takes the domain an <c>include</c> or <c>exists</c> term must name.</summary>
@@ -802,6 +849,25 @@ namespace AnointedAutomation.Deliverability.Spf
                     return "redirect";
                 }
                 return "include";
+            }
+
+            private async Task<bool> WalkTermsAsync(string domain, SpfParsed parsed, IReadOnlyList<string> path, bool isPolicyRecord, TermState state, CancellationToken ct)
+            {
+                for (int i = 0; i < parsed.Terms.Count; i++)
+                {
+                    if (!await ProcessTermAsync(parsed.Terms[i], domain, path, isPolicyRecord, state, ct))
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            private sealed class TermState
+            {
+                internal char AllQualifier { get; set; } = '+';
+
+                internal bool HasAll { get; set; }
             }
         }
     }

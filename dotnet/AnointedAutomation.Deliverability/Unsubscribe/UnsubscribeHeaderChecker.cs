@@ -61,6 +61,94 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
             List<string> unsubscribeHeaders = new List<string>();
             List<string> postHeaders = new List<string>();
             List<string> dkimHeaders = new List<string>();
+            CollectHeaders(headers, unsubscribeHeaders, postHeaders, dkimHeaders);
+
+            DeliverabilityReport report = new DeliverabilityReport();
+            List<string> uris = new List<string>();
+            bool hasUnsubscribe = unsubscribeHeaders.Count > 0;
+            bool hasPost = postHeaders.Count > 0;
+
+            if (kind == MessageKind.Transactional && !hasUnsubscribe && !hasPost)
+            {
+                return new UnsubscribeResult(uris, false, report.Findings);
+            }
+
+            if (unsubscribeHeaders.Count > 1)
+            {
+                ReportDuplicateHeader(report, unsubscribeHeaders);
+            }
+            if (hasUnsubscribe)
+            {
+                AnalyzeUnsubscribeUris(unsubscribeHeaders, uris, report);
+            }
+            else
+            {
+                ReportMissingUnsubscribe(report, kind, hasPost);
+            }
+            ReportPostHeaders(report, kind, postHeaders, hasPost);
+            ReportDkimStatus(report, kind, dkimHeaders);
+
+            bool ready = kind == MessageKind.Marketing && report.ErrorCount == 0;
+            return new UnsubscribeResult(uris, ready, report.Findings);
+        }
+
+        private static void AnalyzeUnsubscribeUris(List<string> unsubscribeHeaders, List<string> uris, DeliverabilityReport report)
+        {
+            for (int i = 0; i < unsubscribeHeaders.Count; i++)
+            {
+                ParseUris(unsubscribeHeaders[i], uris, report);
+            }
+
+            int httpsCount = 0;
+            List<string> httpsUris = new List<string>();
+            List<string> httpUris = new List<string>();
+            for (int i = 0; i < uris.Count; i++)
+            {
+                string uri = uris[i];
+                if (uri.StartsWith("https:", StringComparison.OrdinalIgnoreCase))
+                {
+                    httpsCount++;
+                    httpsUris.Add(uri);
+                    continue;
+                }
+                if (uri.StartsWith("http:", StringComparison.OrdinalIgnoreCase))
+                {
+                    httpUris.Add(uri);
+                }
+            }
+
+            if (httpsCount == 0)
+            {
+                report.Add(Finding(
+                    "unsub.no-https",
+                    DeliverabilitySeverity.Error,
+                    "The List-Unsubscribe header has no https URI, so a mail client cannot offer one-click unsubscribe.",
+                    EvidenceOf(uris, unsubscribeHeaders),
+                    Rfc8058Post));
+            }
+            if (httpUris.Count > 0)
+            {
+                report.Add(Finding(
+                    "unsub.http-uri",
+                    DeliverabilitySeverity.Warning,
+                    "The List-Unsubscribe header uses http, which is not secure; use https.",
+                    string.Join(", ", httpUris),
+                    Rfc8058Post));
+            }
+            if (httpsCount > 1)
+            {
+                report.Add(Finding(
+                    "unsub.multiple-https",
+                    DeliverabilitySeverity.Info,
+                    "The List-Unsubscribe header offers " + httpsCount.ToString(CultureInfo.InvariantCulture)
+                    + " https URIs; a mail client takes the first, so keep one.",
+                    string.Join(", ", httpsUris),
+                    Rfc8058Post));
+            }
+        }
+
+        private static void CollectHeaders(IReadOnlyList<KeyValuePair<string, string>> headers, List<string> unsubscribeHeaders, List<string> postHeaders, List<string> dkimHeaders)
+        {
             for (int i = 0; i < headers.Count; i++)
             {
                 string name = headers[i].Key;
@@ -89,179 +177,6 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                     dkimHeaders.Add(value);
                 }
             }
-
-            DeliverabilityReport report = new DeliverabilityReport();
-            List<string> uris = new List<string>();
-            bool hasUnsubscribe = unsubscribeHeaders.Count > 0;
-            bool hasPost = postHeaders.Count > 0;
-
-            if (kind == MessageKind.Transactional && !hasUnsubscribe && !hasPost)
-            {
-                return new UnsubscribeResult(uris, false, report.Findings);
-            }
-
-            if (unsubscribeHeaders.Count > 1)
-            {
-                report.Add(Finding(
-                    "unsub.duplicate-header",
-                    DeliverabilitySeverity.Error,
-                    "The message has " + unsubscribeHeaders.Count.ToString(CultureInfo.InvariantCulture)
-                    + " List-Unsubscribe headers, and RFC 2369 allows one, so a mail client cannot tell which to use.",
-                    string.Join(" | ", unsubscribeHeaders),
-                    Rfc2369));
-            }
-
-            if (!hasUnsubscribe)
-            {
-                if (kind == MessageKind.Marketing)
-                {
-                    report.Add(Finding(
-                        "unsub.missing",
-                        DeliverabilitySeverity.Error,
-                        "The marketing message has no List-Unsubscribe header, so a reader has no way to opt out.",
-                        "no List-Unsubscribe header",
-                        Rfc2369));
-                }
-                else if (hasPost)
-                {
-                    report.Add(Finding(
-                        "unsub.no-https",
-                        DeliverabilitySeverity.Error,
-                        "The message has a List-Unsubscribe-Post header but no List-Unsubscribe header with an https URI.",
-                        "no List-Unsubscribe header",
-                        Rfc8058Post));
-                }
-            }
-            else
-            {
-                for (int i = 0; i < unsubscribeHeaders.Count; i++)
-                {
-                    ParseUris(unsubscribeHeaders[i], uris, report);
-                }
-
-                int httpsCount = 0;
-                List<string> httpsUris = new List<string>();
-                List<string> httpUris = new List<string>();
-                for (int i = 0; i < uris.Count; i++)
-                {
-                    string uri = uris[i];
-                    if (uri.StartsWith("https:", StringComparison.OrdinalIgnoreCase))
-                    {
-                        httpsCount++;
-                        httpsUris.Add(uri);
-                        continue;
-                    }
-                    if (uri.StartsWith("http:", StringComparison.OrdinalIgnoreCase))
-                    {
-                        httpUris.Add(uri);
-                    }
-                }
-
-                if (httpsCount == 0)
-                {
-                    report.Add(Finding(
-                        "unsub.no-https",
-                        DeliverabilitySeverity.Error,
-                        "The List-Unsubscribe header has no https URI, so a mail client cannot offer one-click unsubscribe.",
-                        EvidenceOf(uris, unsubscribeHeaders),
-                        Rfc8058Post));
-                }
-                if (httpUris.Count > 0)
-                {
-                    report.Add(Finding(
-                        "unsub.http-uri",
-                        DeliverabilitySeverity.Warning,
-                        "The List-Unsubscribe header uses http, which is not secure; use https.",
-                        string.Join(", ", httpUris),
-                        Rfc8058Post));
-                }
-                if (httpsCount > 1)
-                {
-                    report.Add(Finding(
-                        "unsub.multiple-https",
-                        DeliverabilitySeverity.Info,
-                        "The List-Unsubscribe header offers " + httpsCount.ToString(CultureInfo.InvariantCulture)
-                        + " https URIs; a mail client takes the first, so keep one.",
-                        string.Join(", ", httpsUris),
-                        Rfc8058Post));
-                }
-            }
-
-            if (hasPost)
-            {
-                for (int i = 0; i < postHeaders.Count; i++)
-                {
-                    string value = postHeaders[i].Trim();
-                    if (string.Equals(value, PostToken, StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-                    string evidence = value;
-                    if (evidence.Length == 0)
-                    {
-                        evidence = "(empty value)";
-                    }
-                    report.Add(Finding(
-                        "unsub.post-value",
-                        DeliverabilitySeverity.Error,
-                        "The List-Unsubscribe-Post value is not the exact token RFC 8058 requires (" + PostToken + "); the token is case-sensitive.",
-                        evidence,
-                        Rfc8058Post));
-                    break;
-                }
-            }
-            else if (kind == MessageKind.Marketing)
-            {
-                report.Add(Finding(
-                    "unsub.no-post-header",
-                    DeliverabilitySeverity.Error,
-                    "The marketing message has no List-Unsubscribe-Post header, so a mail client cannot unsubscribe in one click.",
-                    "no List-Unsubscribe-Post header",
-                    Rfc8058Post));
-            }
-
-            bool covering = false;
-            for (int i = 0; i < dkimHeaders.Count; i++)
-            {
-                if (CoversUnsubscribeHeaders(dkimHeaders[i]))
-                {
-                    covering = true;
-                    break;
-                }
-            }
-
-            if (covering)
-            {
-                report.Add(Finding(
-                    "unsub.signature-not-verified",
-                    DeliverabilitySeverity.Info,
-                    "A DKIM-Signature header lists both List-Unsubscribe headers in its h= tag; the signature itself is not verified here.",
-                    "h= lists list-unsubscribe and list-unsubscribe-post",
-                    Rfc8058Signature));
-            }
-            else if (dkimHeaders.Count == 0)
-            {
-                if (kind == MessageKind.Marketing)
-                {
-                    report.Add(Finding(
-                        "unsub.no-dkim-signature",
-                        DeliverabilitySeverity.Error,
-                        "The marketing message has no DKIM-Signature header, so neither unsubscribe header is signed.",
-                        "no DKIM-Signature header",
-                        Rfc8058Signature));
-                }
-                else
-                {
-                    report.Add(NotSigned(dkimHeaders, kind));
-                }
-            }
-            else
-            {
-                report.Add(NotSigned(dkimHeaders, kind));
-            }
-
-            bool ready = kind == MessageKind.Marketing && report.ErrorCount == 0;
-            return new UnsubscribeResult(uris, ready, report.Findings);
         }
 
         /// <summary>Tells whether one signature lists both unsubscribe headers in its <c>h=</c> tag.</summary>
@@ -285,23 +200,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                     continue;
                 }
 
-                bool unsubscribe = false;
-                bool post = false;
-                string[] names = tag.Substring(equals + 1).Split(':');
-                for (int n = 0; n < names.Length; n++)
-                {
-                    string name = names[n].Trim();
-                    if (string.Equals(name, "list-unsubscribe", StringComparison.OrdinalIgnoreCase))
-                    {
-                        unsubscribe = true;
-                        continue;
-                    }
-                    if (string.Equals(name, "list-unsubscribe-post", StringComparison.OrdinalIgnoreCase))
-                    {
-                        post = true;
-                    }
-                }
-                if (unsubscribe && post)
+                if (ListsBothHeaders(tag.Substring(equals + 1)))
                 {
                     return true;
                 }
@@ -332,6 +231,26 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
         private static DeliverabilityFinding Finding(string code, DeliverabilitySeverity severity, string message, string evidence, string docUrl)
         {
             return new DeliverabilityFinding(code, severity, message, evidence, docUrl);
+        }
+
+        private static bool ListsBothHeaders(string value)
+        {
+            bool unsubscribe = false;
+            bool post = false;
+            string[] names = value.Split(':');
+            for (int n = 0; n < names.Length; n++)
+            {
+                string name = names[n].Trim();
+                if (string.Equals(name, "list-unsubscribe", StringComparison.OrdinalIgnoreCase))
+                {
+                    unsubscribe = true;
+                }
+                else if (string.Equals(name, "list-unsubscribe-post", StringComparison.OrdinalIgnoreCase))
+                {
+                    post = true;
+                }
+            }
+            return unsubscribe && post;
         }
 
         /// <summary>Builds the finding for a signature that does not cover both unsubscribe headers.</summary>
@@ -393,6 +312,118 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                 }
                 uris.Add(uri);
                 i = close + 1;
+            }
+        }
+
+        private static void ReportDkimStatus(DeliverabilityReport report, MessageKind kind, List<string> dkimHeaders)
+        {
+            bool covering = false;
+            for (int i = 0; i < dkimHeaders.Count; i++)
+            {
+                if (CoversUnsubscribeHeaders(dkimHeaders[i]))
+                {
+                    covering = true;
+                    break;
+                }
+            }
+
+            if (covering)
+            {
+                report.Add(Finding(
+                    "unsub.signature-not-verified",
+                    DeliverabilitySeverity.Info,
+                    "A DKIM-Signature header lists both List-Unsubscribe headers in its h= tag; the signature itself is not verified here.",
+                    "h= lists list-unsubscribe and list-unsubscribe-post",
+                    Rfc8058Signature));
+            }
+            else if (dkimHeaders.Count == 0)
+            {
+                if (kind == MessageKind.Marketing)
+                {
+                    report.Add(Finding(
+                        "unsub.no-dkim-signature",
+                        DeliverabilitySeverity.Error,
+                        "The marketing message has no DKIM-Signature header, so neither unsubscribe header is signed.",
+                        "no DKIM-Signature header",
+                        Rfc8058Signature));
+                }
+                else
+                {
+                    report.Add(NotSigned(dkimHeaders, kind));
+                }
+            }
+            else
+            {
+                report.Add(NotSigned(dkimHeaders, kind));
+            }
+        }
+
+        private static void ReportDuplicateHeader(DeliverabilityReport report, List<string> unsubscribeHeaders)
+        {
+            report.Add(Finding(
+                "unsub.duplicate-header",
+                DeliverabilitySeverity.Error,
+                "The message has " + unsubscribeHeaders.Count.ToString(CultureInfo.InvariantCulture)
+                + " List-Unsubscribe headers, and RFC 2369 allows one, so a mail client cannot tell which to use.",
+                string.Join(" | ", unsubscribeHeaders),
+                Rfc2369));
+        }
+
+        private static void ReportMissingUnsubscribe(DeliverabilityReport report, MessageKind kind, bool hasPost)
+        {
+            if (kind == MessageKind.Marketing)
+            {
+                report.Add(Finding(
+                    "unsub.missing",
+                    DeliverabilitySeverity.Error,
+                    "The marketing message has no List-Unsubscribe header, so a reader has no way to opt out.",
+                    "no List-Unsubscribe header",
+                    Rfc2369));
+            }
+            else if (hasPost)
+            {
+                report.Add(Finding(
+                    "unsub.no-https",
+                    DeliverabilitySeverity.Error,
+                    "The message has a List-Unsubscribe-Post header but no List-Unsubscribe header with an https URI.",
+                    "no List-Unsubscribe header",
+                    Rfc8058Post));
+            }
+        }
+
+        private static void ReportPostHeaders(DeliverabilityReport report, MessageKind kind, List<string> postHeaders, bool hasPost)
+        {
+            if (hasPost)
+            {
+                for (int i = 0; i < postHeaders.Count; i++)
+                {
+                    string value = postHeaders[i].Trim();
+                    if (string.Equals(value, PostToken, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                    string evidence = value;
+                    if (evidence.Length == 0)
+                    {
+                        evidence = "(empty value)";
+                    }
+                    report.Add(Finding(
+                        "unsub.post-value",
+                        DeliverabilitySeverity.Error,
+                        "The List-Unsubscribe-Post value is not the exact token RFC 8058 requires (" + PostToken + "); the token is case-sensitive.",
+                        evidence,
+                        Rfc8058Post));
+                    break;
+                }
+            }
+            else if (kind == MessageKind.Marketing)
+            {
+                report.Add(Finding(
+                    "unsub.no-post-header",
+                    DeliverabilitySeverity.Error,
+                    "The marketing message has no List-Unsubscribe-Post header, so a mail client cannot unsubscribe in one click.",
+                    "no List-Unsubscribe-Post header",
+                    Rfc8058Post));
             }
         }
 

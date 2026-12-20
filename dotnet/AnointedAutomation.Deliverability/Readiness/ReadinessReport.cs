@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace AnointedAutomation.Deliverability.Readiness
 {
@@ -31,14 +32,14 @@ namespace AnointedAutomation.Deliverability.Readiness
             Weight = weight;
         }
 
+        /// <summary>True when the sender is not ready while the requirement is failed or not assessed.</summary>
+        public bool Hard { get; }
+
         /// <summary>The stable requirement id from the table, for example <c>dmarc</c>.</summary>
         public string Id { get; }
 
         /// <summary>How the requirement came out.</summary>
         public RequirementStatus Status { get; }
-
-        /// <summary>True when the sender is not ready while the requirement is failed or not assessed.</summary>
-        public bool Hard { get; }
 
         /// <summary>The weight of the requirement in the score, 0 to 100.</summary>
         public int Weight { get; }
@@ -50,9 +51,9 @@ namespace AnointedAutomation.Deliverability.Readiness
     /// </summary>
     public sealed class ProviderReadiness
     {
-        private readonly IReadOnlyList<RequirementResult> _requirements;
         private readonly IReadOnlyList<string> _failed;
         private readonly IReadOnlyList<string> _notAssessed;
+        private readonly IReadOnlyList<RequirementResult> _requirements;
 
         /// <summary>Creates a provider result. The score is the only caller, so the constructor stays internal.</summary>
         /// <param name="provider">The provider: <c>gmail</c> or <c>yahoo</c>.</param>
@@ -95,23 +96,23 @@ namespace AnointedAutomation.Deliverability.Readiness
             _notAssessed = new List<string>(notAssessed).AsReadOnly();
         }
 
+        /// <summary>The failed requirement ids, in table order.</summary>
+        public IReadOnlyList<string> Failed { get { return _failed; } }
+
+        /// <summary>The not-assessed requirement ids, in table order.</summary>
+        public IReadOnlyList<string> NotAssessed { get { return _notAssessed; } }
+
         /// <summary>The provider: <c>gmail</c> or <c>yahoo</c>.</summary>
         public string Provider { get; }
 
         /// <summary>True when no hard requirement failed or went unassessed.</summary>
         public bool Ready { get; }
 
-        /// <summary>The weighted score from 0 to 100, or null when no requirement could be scored.</summary>
-        public int? Score { get; }
-
         /// <summary>Every requirement of the provider, in table order.</summary>
         public IReadOnlyList<RequirementResult> Requirements { get { return _requirements; } }
 
-        /// <summary>The failed requirement ids, in table order.</summary>
-        public IReadOnlyList<string> Failed { get { return _failed; } }
-
-        /// <summary>The not-assessed requirement ids, in table order.</summary>
-        public IReadOnlyList<string> NotAssessed { get { return _notAssessed; } }
+        /// <summary>The weighted score from 0 to 100, or null when no requirement could be scored.</summary>
+        public int? Score { get; }
     }
 
     /// <summary>
@@ -124,9 +125,9 @@ namespace AnointedAutomation.Deliverability.Readiness
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase
         };
+        private readonly IReadOnlyList<DeliverabilityFinding> _findings;
 
         private readonly IReadOnlyList<ProviderReadiness> _providers;
-        private readonly IReadOnlyList<DeliverabilityFinding> _findings;
 
         /// <summary>Creates a report. The score is the only caller, so the constructor stays internal.</summary>
         /// <param name="providers">The provider results, gmail first.</param>
@@ -147,11 +148,11 @@ namespace AnointedAutomation.Deliverability.Readiness
             _findings = new List<DeliverabilityFinding>(findings).AsReadOnly();
         }
 
-        /// <summary>The provider results, gmail first and then yahoo.</summary>
-        public IReadOnlyList<ProviderReadiness> Providers { get { return _providers; } }
-
         /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
         public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
+
+        /// <summary>The provider results, gmail first and then yahoo.</summary>
+        public IReadOnlyList<ProviderReadiness> Providers { get { return _providers; } }
 
         /// <summary>
         /// Renders the report as
@@ -202,6 +203,19 @@ namespace AnointedAutomation.Deliverability.Readiness
             return JsonSerializer.Serialize(payload, JsonOptions);
         }
 
+        private static string SeverityText(DeliverabilitySeverity severity)
+        {
+            if (severity == DeliverabilitySeverity.Error)
+            {
+                return "error";
+            }
+            if (severity == DeliverabilitySeverity.Warning)
+            {
+                return "warning";
+            }
+            return "info";
+        }
+
         /// <summary>Writes a requirement status as the lower camel text the JSON contract uses.</summary>
         /// <param name="status">The status.</param>
         /// <returns><c>passed</c>, <c>failed</c>, <c>notAssessed</c>, <c>notApplicable</c> or <c>none</c>.</returns>
@@ -226,63 +240,67 @@ namespace AnointedAutomation.Deliverability.Readiness
             return "none";
         }
 
-        private static string SeverityText(DeliverabilitySeverity severity)
+        private sealed class FindingJson
         {
-            if (severity == DeliverabilitySeverity.Error)
-            {
-                return "error";
-            }
-            if (severity == DeliverabilitySeverity.Warning)
-            {
-                return "warning";
-            }
-            return "info";
-        }
+            [JsonPropertyOrder(0)]
+            public string Code { get; set; } = string.Empty;
 
-        private sealed class ReportJson
-        {
-            public List<ProviderJson> Providers { get; set; } = new List<ProviderJson>();
+            [JsonPropertyOrder(4)]
+            public string DocUrl { get; set; } = string.Empty;
 
-            public List<FindingJson> Findings { get; set; } = new List<FindingJson>();
+            [JsonPropertyOrder(3)]
+            public string Evidence { get; set; } = string.Empty;
+
+            [JsonPropertyOrder(2)]
+            public string Message { get; set; } = string.Empty;
+
+            [JsonPropertyOrder(1)]
+            public string Severity { get; set; } = string.Empty;
         }
 
         private sealed class ProviderJson
         {
-            public string Provider { get; set; } = string.Empty;
-
-            public bool Ready { get; set; }
-
-            public int? Score { get; set; }
-
-            public List<RequirementJson> Requirements { get; set; } = new List<RequirementJson>();
-
+            [JsonPropertyOrder(4)]
             public List<string> Failed { get; set; } = new List<string>();
 
+            [JsonPropertyOrder(5)]
             public List<string> NotAssessed { get; set; } = new List<string>();
+
+            [JsonPropertyOrder(0)]
+            public string Provider { get; set; } = string.Empty;
+
+            [JsonPropertyOrder(1)]
+            public bool Ready { get; set; }
+
+            [JsonPropertyOrder(3)]
+            public List<RequirementJson> Requirements { get; set; } = new List<RequirementJson>();
+
+            [JsonPropertyOrder(2)]
+            public int? Score { get; set; }
+        }
+
+        private sealed class ReportJson
+        {
+            [JsonPropertyOrder(1)]
+            public List<FindingJson> Findings { get; set; } = new List<FindingJson>();
+
+            [JsonPropertyOrder(0)]
+            public List<ProviderJson> Providers { get; set; } = new List<ProviderJson>();
         }
 
         private sealed class RequirementJson
         {
-            public string Id { get; set; } = string.Empty;
-
-            public string Status { get; set; } = string.Empty;
-
+            [JsonPropertyOrder(2)]
             public bool Hard { get; set; }
 
+            [JsonPropertyOrder(0)]
+            public string Id { get; set; } = string.Empty;
+
+            [JsonPropertyOrder(1)]
+            public string Status { get; set; } = string.Empty;
+
+            [JsonPropertyOrder(3)]
             public int Weight { get; set; }
-        }
-
-        private sealed class FindingJson
-        {
-            public string Code { get; set; } = string.Empty;
-
-            public string Severity { get; set; } = string.Empty;
-
-            public string Message { get; set; } = string.Empty;
-
-            public string Evidence { get; set; } = string.Empty;
-
-            public string DocUrl { get; set; } = string.Empty;
         }
     }
 }

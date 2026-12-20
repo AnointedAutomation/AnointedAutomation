@@ -18,9 +18,10 @@ namespace AnointedAutomation.Deliverability.Tests
     /// </summary>
     internal sealed class FakeDnsResolver : IDnsResolver
     {
+        private static int _created;
         private readonly Dictionary<string, DnsResult> _answers = new Dictionary<string, DnsResult>(StringComparer.Ordinal);
-        private readonly Dictionary<string, int> _queries = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly HashSet<string> _knownNames = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _queries = new Dictionary<string, int>(StringComparer.Ordinal);
 
         /// <summary>Creates an empty resolver and counts it, so a test can prove a fixture built one.</summary>
         internal FakeDnsResolver()
@@ -38,8 +39,6 @@ namespace AnointedAutomation.Deliverability.Tests
             get { return Volatile.Read(ref _created); }
         }
 
-        private static int _created;
-
         /// <summary>
         /// Builds a resolver from a parity fixture's <c>records</c> object, the shape the shared fixtures use: a map of
         /// name to a map of record type to either the list of records or one status word. A name that is absent answers
@@ -55,7 +54,7 @@ namespace AnointedAutomation.Deliverability.Tests
         /// The value is not an object, a name or type is not an object, a type is not TXT, A, AAAA, MX, PTR or CNAME, a
         /// record is not a string, or a status word names no status.
         /// </exception>
-        internal static FakeDnsResolver FromFixture(JsonElement records)
+        public static FakeDnsResolver FromFixture(JsonElement records)
         {
             if (records.ValueKind != JsonValueKind.Object)
             {
@@ -65,61 +64,77 @@ namespace AnointedAutomation.Deliverability.Tests
             FakeDnsResolver resolver = new FakeDnsResolver();
             foreach (JsonProperty name in records.EnumerateObject())
             {
-                if (name.Value.ValueKind != JsonValueKind.Object)
-                {
-                    throw new ArgumentException(
-                        "The fixture records for " + name.Name + " must be a JSON object of record types.",
-                        nameof(records));
-                }
-
-                resolver._knownNames.Add(NameKey(name.Name));
-                foreach (JsonProperty type in name.Value.EnumerateObject())
-                {
-                    string recordType = TypeOf(type.Name);
-                    if (type.Value.ValueKind == JsonValueKind.Array)
-                    {
-                        List<string> values = new List<string>();
-                        foreach (JsonElement item in type.Value.EnumerateArray())
-                        {
-                            if (item.ValueKind != JsonValueKind.String)
-                            {
-                                throw new ArgumentException(
-                                    "The fixture record for " + name.Name + " " + recordType + " must be a string.",
-                                    nameof(records));
-                            }
-                            string? value = item.GetString();
-                            if (value == null)
-                            {
-                                throw new ArgumentException(
-                                    "The fixture record for " + name.Name + " " + recordType + " must not be null.",
-                                    nameof(records));
-                            }
-                            values.Add(value);
-                        }
-                        resolver.Set(recordType, name.Name, new DnsResult(DnsStatus.Ok, values));
-                        continue;
-                    }
-
-                    if (type.Value.ValueKind != JsonValueKind.String)
-                    {
-                        throw new ArgumentException(
-                            "The fixture record for " + name.Name + " " + recordType
-                            + " must be a list of records or a status word.",
-                            nameof(records));
-                    }
-
-                    string? statusWord = type.Value.GetString();
-                    if (statusWord == null)
-                    {
-                        throw new ArgumentException(
-                            "The fixture status for " + name.Name + " " + recordType + " must not be null.",
-                            nameof(records));
-                    }
-                    resolver.Set(recordType, name.Name, new DnsResult(StatusOf(statusWord, name.Name), Array.Empty<string>()));
-                }
+                resolver.AddFixtureName(name, nameof(records));
             }
-
             return resolver;
+        }
+
+        /// <summary>Reads the AAAA answer at a name.</summary>
+        /// <param name="name">The absolute DNS name.</param>
+        /// <param name="ct">Cancels the query.</param>
+        /// <returns>The answer set with <see cref="Set"/>, or NxDomain.</returns>
+        public Task<DnsResult> QueryAaaaAsync(string name, CancellationToken ct = default)
+        {
+            return Task.FromResult(Answer("AAAA", name));
+        }
+
+        /// <summary>Reads the A answer at a name.</summary>
+        /// <param name="name">The absolute DNS name.</param>
+        /// <param name="ct">Cancels the query.</param>
+        /// <returns>The answer set with <see cref="Set"/>, or NxDomain.</returns>
+        public Task<DnsResult> QueryAAsync(string name, CancellationToken ct = default)
+        {
+            return Task.FromResult(Answer("A", name));
+        }
+
+        /// <summary>Reads the CNAME answer at a name.</summary>
+        /// <param name="name">The absolute DNS name.</param>
+        /// <param name="ct">Cancels the query.</param>
+        /// <returns>The answer set with <see cref="Set"/>, or NxDomain.</returns>
+        public Task<DnsResult> QueryCnameAsync(string name, CancellationToken ct = default)
+        {
+            return Task.FromResult(Answer("CNAME", name));
+        }
+
+        /// <summary>Counts the queries made for one type and name.</summary>
+        /// <param name="type">The record type.</param>
+        /// <param name="name">The name or address queried.</param>
+        /// <returns>The number of queries, 0 when the pair was never queried.</returns>
+        public int QueryCount(string type, string name)
+        {
+            int count;
+            if (!_queries.TryGetValue(Key(type, name), out count))
+            {
+                return 0;
+            }
+            return count;
+        }
+
+        /// <summary>Reads the MX answer at a name.</summary>
+        /// <param name="name">The absolute DNS name.</param>
+        /// <param name="ct">Cancels the query.</param>
+        /// <returns>The answer set with <see cref="Set"/>, or NxDomain.</returns>
+        public Task<DnsResult> QueryMxAsync(string name, CancellationToken ct = default)
+        {
+            return Task.FromResult(Answer("MX", name));
+        }
+
+        /// <summary>Reads the PTR answer for an address.</summary>
+        /// <param name="ipAddress">The address to reverse.</param>
+        /// <param name="ct">Cancels the query.</param>
+        /// <returns>The answer set with <see cref="Set"/>, or NxDomain.</returns>
+        public Task<DnsResult> QueryPtrAsync(string ipAddress, CancellationToken ct = default)
+        {
+            return Task.FromResult(Answer("PTR", ipAddress));
+        }
+
+        /// <summary>Reads the TXT answer at a name.</summary>
+        /// <param name="name">The absolute DNS name.</param>
+        /// <param name="ct">Cancels the query.</param>
+        /// <returns>The answer set with <see cref="Set"/>, or NxDomain.</returns>
+        public Task<DnsResult> QueryTxtAsync(string name, CancellationToken ct = default)
+        {
+            return Task.FromResult(Answer("TXT", name));
         }
 
         /// <summary>
@@ -129,7 +144,7 @@ namespace AnointedAutomation.Deliverability.Tests
         /// <param name="records">The <c>records</c> object of a parity fixture.</param>
         /// <returns>The same object with every array in reverse order.</returns>
         /// <exception cref="ArgumentException">The value is not the object shape <see cref="FromFixture"/> accepts.</exception>
-        internal static JsonElement Reversed(JsonElement records)
+        public static JsonElement Reversed(JsonElement records)
         {
             if (records.ValueKind != JsonValueKind.Object)
             {
@@ -148,7 +163,7 @@ namespace AnointedAutomation.Deliverability.Tests
                 first = false;
                 text.Append(JsonSerializer.Serialize(name.Name));
                 text.Append(':');
-                AppendReversed(text, name.Name, name.Value);
+                AppendReversed(text, name.Name, name.Value, nameof(records));
             }
             text.Append('}');
 
@@ -173,72 +188,48 @@ namespace AnointedAutomation.Deliverability.Tests
             _answers[Key(type, name)] = result;
         }
 
-        /// <summary>Counts the queries made for one type and name.</summary>
-        /// <param name="type">The record type.</param>
-        /// <param name="name">The name or address queried.</param>
-        /// <returns>The number of queries, 0 when the pair was never queried.</returns>
-        public int QueryCount(string type, string name)
+        private void AddFixtureName(JsonProperty name, string paramName)
         {
-            int count;
-            if (!_queries.TryGetValue(Key(type, name), out count))
+            if (name.Value.ValueKind != JsonValueKind.Object)
             {
-                return 0;
+                throw new ArgumentException(
+                    "The fixture records for " + name.Name + " must be a JSON object of record types.",
+                    paramName);
             }
-            return count;
+
+            _knownNames.Add(NameKey(name.Name));
+            foreach (JsonProperty type in name.Value.EnumerateObject())
+            {
+                AddFixtureType(name.Name, type, paramName);
+            }
         }
 
-        /// <summary>Reads the TXT answer at a name.</summary>
-        /// <param name="name">The absolute DNS name.</param>
-        /// <param name="ct">Cancels the query.</param>
-        /// <returns>The answer set with <see cref="Set"/>, or NxDomain.</returns>
-        public Task<DnsResult> QueryTxtAsync(string name, CancellationToken ct = default)
+        private void AddFixtureType(string name, JsonProperty type, string paramName)
         {
-            return Task.FromResult(Answer("TXT", name));
-        }
+            string recordType = TypeOf(type.Name, paramName);
+            if (type.Value.ValueKind == JsonValueKind.Array)
+            {
+                List<string> values = ReadFixtureRecords(name, recordType, type.Value, paramName);
+                Set(recordType, name, new DnsResult(DnsStatus.Ok, values));
+                return;
+            }
 
-        /// <summary>Reads the A answer at a name.</summary>
-        /// <param name="name">The absolute DNS name.</param>
-        /// <param name="ct">Cancels the query.</param>
-        /// <returns>The answer set with <see cref="Set"/>, or NxDomain.</returns>
-        public Task<DnsResult> QueryAAsync(string name, CancellationToken ct = default)
-        {
-            return Task.FromResult(Answer("A", name));
-        }
+            if (type.Value.ValueKind != JsonValueKind.String)
+            {
+                throw new ArgumentException(
+                    "The fixture record for " + name + " " + recordType
+                    + " must be a list of records or a status word.",
+                    paramName);
+            }
 
-        /// <summary>Reads the AAAA answer at a name.</summary>
-        /// <param name="name">The absolute DNS name.</param>
-        /// <param name="ct">Cancels the query.</param>
-        /// <returns>The answer set with <see cref="Set"/>, or NxDomain.</returns>
-        public Task<DnsResult> QueryAaaaAsync(string name, CancellationToken ct = default)
-        {
-            return Task.FromResult(Answer("AAAA", name));
-        }
-
-        /// <summary>Reads the MX answer at a name.</summary>
-        /// <param name="name">The absolute DNS name.</param>
-        /// <param name="ct">Cancels the query.</param>
-        /// <returns>The answer set with <see cref="Set"/>, or NxDomain.</returns>
-        public Task<DnsResult> QueryMxAsync(string name, CancellationToken ct = default)
-        {
-            return Task.FromResult(Answer("MX", name));
-        }
-
-        /// <summary>Reads the PTR answer for an address.</summary>
-        /// <param name="ipAddress">The address to reverse.</param>
-        /// <param name="ct">Cancels the query.</param>
-        /// <returns>The answer set with <see cref="Set"/>, or NxDomain.</returns>
-        public Task<DnsResult> QueryPtrAsync(string ipAddress, CancellationToken ct = default)
-        {
-            return Task.FromResult(Answer("PTR", ipAddress));
-        }
-
-        /// <summary>Reads the CNAME answer at a name.</summary>
-        /// <param name="name">The absolute DNS name.</param>
-        /// <param name="ct">Cancels the query.</param>
-        /// <returns>The answer set with <see cref="Set"/>, or NxDomain.</returns>
-        public Task<DnsResult> QueryCnameAsync(string name, CancellationToken ct = default)
-        {
-            return Task.FromResult(Answer("CNAME", name));
+            string? statusWord = type.Value.GetString();
+            if (statusWord == null)
+            {
+                throw new ArgumentException(
+                    "The fixture status for " + name + " " + recordType + " must not be null.",
+                    paramName);
+            }
+            Set(recordType, name, new DnsResult(StatusOf(statusWord, name, paramName), Array.Empty<string>()));
         }
 
         private DnsResult Answer(string type, string name)
@@ -268,13 +259,14 @@ namespace AnointedAutomation.Deliverability.Tests
         /// <param name="text">The JSON text so far.</param>
         /// <param name="name">The name.</param>
         /// <param name="value">The type map of that name.</param>
-        private static void AppendReversed(StringBuilder text, string name, JsonElement value)
+        /// <param name="paramName">The parameter name for argument errors.</param>
+        private static void AppendReversed(StringBuilder text, string name, JsonElement value, string paramName)
         {
             if (value.ValueKind != JsonValueKind.Object)
             {
                 throw new ArgumentException(
                     "The fixture records for " + name + " must be a JSON object of record types.",
-                    "records");
+                    paramName);
             }
 
             text.Append('{');
@@ -314,55 +306,6 @@ namespace AnointedAutomation.Deliverability.Tests
             text.Append('}');
         }
 
-        /// <summary>Reads the record type of a fixture key.</summary>
-        /// <param name="type">The key in the fixture.</param>
-        /// <returns>The upper-case record type.</returns>
-        /// <exception cref="ArgumentException">The key names no record type the resolver answers.</exception>
-        private static string TypeOf(string type)
-        {
-            string upper = type.ToUpperInvariant();
-            if (string.Equals(upper, "TXT", StringComparison.Ordinal)
-                || string.Equals(upper, "A", StringComparison.Ordinal)
-                || string.Equals(upper, "AAAA", StringComparison.Ordinal)
-                || string.Equals(upper, "MX", StringComparison.Ordinal)
-                || string.Equals(upper, "PTR", StringComparison.Ordinal)
-                || string.Equals(upper, "CNAME", StringComparison.Ordinal))
-            {
-                return upper;
-            }
-            throw new ArgumentException(
-                "The fixture record type " + type + " is not TXT, A, AAAA, MX, PTR or CNAME.",
-                "records");
-        }
-
-        /// <summary>Reads a fixture status word.</summary>
-        /// <param name="word">The word in the fixture.</param>
-        /// <param name="name">The name it belongs to, for the message.</param>
-        /// <returns>The status.</returns>
-        /// <exception cref="ArgumentException">The word names no status.</exception>
-        private static DnsStatus StatusOf(string word, string name)
-        {
-            if (string.Equals(word, "nxdomain", StringComparison.OrdinalIgnoreCase))
-            {
-                return DnsStatus.NxDomain;
-            }
-            if (string.Equals(word, "nodata", StringComparison.OrdinalIgnoreCase))
-            {
-                return DnsStatus.NoData;
-            }
-            if (string.Equals(word, "timeout", StringComparison.OrdinalIgnoreCase))
-            {
-                return DnsStatus.Timeout;
-            }
-            if (string.Equals(word, "servfail", StringComparison.OrdinalIgnoreCase))
-            {
-                return DnsStatus.ServerFail;
-            }
-            throw new ArgumentException(
-                "The fixture status " + word + " for " + name + " is not nxdomain, nodata, timeout or servfail.",
-                "records");
-        }
-
         private static string Key(string type, string name)
         {
             if (string.IsNullOrWhiteSpace(type))
@@ -389,6 +332,80 @@ namespace AnointedAutomation.Deliverability.Tests
                 trimmed = trimmed.Substring(0, trimmed.Length - 1);
             }
             return trimmed.ToLowerInvariant();
+        }
+
+        private static List<string> ReadFixtureRecords(string name, string recordType, JsonElement value, string paramName)
+        {
+            List<string> values = new List<string>();
+            foreach (JsonElement item in value.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.String)
+                {
+                    throw new ArgumentException(
+                        "The fixture record for " + name + " " + recordType + " must be a string.",
+                        paramName);
+                }
+                string? text = item.GetString();
+                if (text == null)
+                {
+                    throw new ArgumentException(
+                        "The fixture record for " + name + " " + recordType + " must not be null.",
+                        paramName);
+                }
+                values.Add(text);
+            }
+            return values;
+        }
+
+        /// <summary>Reads a fixture status word.</summary>
+        /// <param name="word">The word in the fixture.</param>
+        /// <param name="name">The name it belongs to, for the message.</param>
+        /// <param name="paramName">The parameter name for argument errors.</param>
+        /// <returns>The status.</returns>
+        /// <exception cref="ArgumentException">The word names no status.</exception>
+        private static DnsStatus StatusOf(string word, string name, string paramName)
+        {
+            if (string.Equals(word, "nxdomain", StringComparison.OrdinalIgnoreCase))
+            {
+                return DnsStatus.NxDomain;
+            }
+            if (string.Equals(word, "nodata", StringComparison.OrdinalIgnoreCase))
+            {
+                return DnsStatus.NoData;
+            }
+            if (string.Equals(word, "timeout", StringComparison.OrdinalIgnoreCase))
+            {
+                return DnsStatus.Timeout;
+            }
+            if (string.Equals(word, "servfail", StringComparison.OrdinalIgnoreCase))
+            {
+                return DnsStatus.ServerFail;
+            }
+            throw new ArgumentException(
+                "The fixture status " + word + " for " + name + " is not nxdomain, nodata, timeout or servfail.",
+                paramName);
+        }
+
+        /// <summary>Reads the record type of a fixture key.</summary>
+        /// <param name="type">The key in the fixture.</param>
+        /// <param name="paramName">The parameter name for argument errors.</param>
+        /// <returns>The upper-case record type.</returns>
+        /// <exception cref="ArgumentException">The key names no record type the resolver answers.</exception>
+        private static string TypeOf(string type, string paramName)
+        {
+            string upper = type.ToUpperInvariant();
+            if (string.Equals(upper, "TXT", StringComparison.Ordinal)
+                || string.Equals(upper, "A", StringComparison.Ordinal)
+                || string.Equals(upper, "AAAA", StringComparison.Ordinal)
+                || string.Equals(upper, "MX", StringComparison.Ordinal)
+                || string.Equals(upper, "PTR", StringComparison.Ordinal)
+                || string.Equals(upper, "CNAME", StringComparison.Ordinal))
+            {
+                return upper;
+            }
+            throw new ArgumentException(
+                "The fixture record type " + type + " is not TXT, A, AAAA, MX, PTR or CNAME.",
+                paramName);
         }
     }
 }

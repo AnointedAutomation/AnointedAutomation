@@ -81,10 +81,10 @@ namespace AnointedAutomation.Deliverability.Dns
             _records = copy.AsReadOnly();
         }
 
-        /// <summary>The outcome of the query.</summary>
-        public DnsStatus Status { get; }
-
         /// <summary>The records the answer carries as text, empty unless the status is Ok.</summary>
         public IReadOnlyList<string> Records { get { return _records; } }
+
+        /// <summary>The outcome of the query.</summary>
+        public DnsStatus Status { get; }
     }
 }

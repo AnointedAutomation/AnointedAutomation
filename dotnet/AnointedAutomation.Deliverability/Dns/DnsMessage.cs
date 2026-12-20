@@ -158,48 +158,7 @@ namespace AnointedAutomation.Deliverability.Dns
         /// <exception cref="DnsParseException">The message is not a valid response to this query.</exception>
         internal static DnsParsed Parse(byte[] response, ushort expectedId, string name, ushort qtype)
         {
-            if (response.Length < HeaderLength)
-            {
-                throw new DnsParseException("The response is shorter than a DNS header.");
-            }
-            if (ReadUInt16(response, 0) != expectedId)
-            {
-                throw new DnsParseException("The response id does not match the query id.");
-            }
-
-            ushort flags = ReadUInt16(response, 2);
-            if ((flags & ResponseFlag) == 0)
-            {
-                throw new DnsParseException("The message is not a response.");
-            }
-
-            int rcode = flags & 0x000F;
-            int questionCount = ReadUInt16(response, 4);
-            int answerCount = ReadUInt16(response, 6);
-            int offset = HeaderLength;
-
-            for (int i = 0; i < questionCount; i++)
-            {
-                string questionName = ReadName(response, ref offset);
-                if (offset + 4 > response.Length)
-                {
-                    throw new DnsParseException("A DNS question is cut short.");
-                }
-
-                ushort questionType = ReadUInt16(response, offset);
-                offset += 2;
-                offset += 2;
-
-                if (i == 0 && !string.Equals(TrimDot(questionName), TrimDot(name), StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new DnsParseException("The response question does not match the query.");
-                }
-                if (i == 0 && questionType != qtype)
-                {
-                    throw new DnsParseException("The response question type does not match the query.");
-                }
-            }
-
+            int offset = ReadHeaderAndQuestions(response, expectedId, name, qtype, out int rcode, out int answerCount);
             if (rcode == 3)
             {
                 return new DnsParsed(DnsStatus.NxDomain, new List<string>());
@@ -209,40 +168,34 @@ namespace AnointedAutomation.Deliverability.Dns
                 return new DnsParsed(DnsStatus.ServerFail, new List<string>());
             }
 
-            List<string> records = new List<string>();
-            for (int i = 0; i < answerCount; i++)
-            {
-                ReadName(response, ref offset);
-                if (offset + 10 > response.Length)
-                {
-                    throw new DnsParseException("A DNS answer is cut short.");
-                }
-
-                ushort type = ReadUInt16(response, offset);
-                offset += 2;
-                offset += 2;
-                offset += 4;
-                int dataLength = ReadUInt16(response, offset);
-                offset += 2;
-                if (dataLength < 0 || offset + dataLength > response.Length)
-                {
-                    throw new DnsParseException("A DNS answer is longer than the message.");
-                }
-
-                if (type == qtype)
-                {
-                    records.Add(ReadRecord(response, offset, dataLength, type));
-                }
-
-                offset += dataLength;
-            }
-
+            List<string> records = ReadAnswers(response, ref offset, answerCount, qtype);
             if (records.Count == 0)
             {
                 return new DnsParsed(DnsStatus.NoData, new List<string>());
             }
 
             return new DnsParsed(DnsStatus.Ok, records);
+        }
+
+        private static void AppendLabel(byte[] response, ref int position, int length, StringBuilder builder, ref int totalLength)
+        {
+            if (position + 1 + length > response.Length)
+            {
+                throw new DnsParseException("A DNS label runs past the end of the message.");
+            }
+
+            totalLength += length + 1;
+            if (totalLength > MaxNameLength)
+            {
+                throw new DnsParseException("A DNS name is longer than 255 octets.");
+            }
+
+            if (builder.Length > 0)
+            {
+                builder.Append('.');
+            }
+            builder.Append(Encoding.ASCII.GetString(response, position + 1, length));
+            position += length + 1;
         }
 
         /// <summary>Appends one name as its length-prefixed labels and the root label.</summary>
@@ -294,6 +247,120 @@ namespace AnointedAutomation.Deliverability.Dns
             bytes.Add((byte)(value & 0xFF));
         }
 
+        private static int FollowPointer(byte[] response, int position, byte length, ref int offset, ref bool jumped, ref int jumps)
+        {
+            if (position + 1 >= response.Length)
+            {
+                throw new DnsParseException("A DNS compression pointer is cut short.");
+            }
+
+            int pointer = ((length & 0x3F) << 8) | response[position + 1];
+            if (pointer >= position)
+            {
+                throw new DnsParseException("A DNS compression pointer must point backwards.");
+            }
+
+            jumps++;
+            if (jumps > MaxPointerJumps)
+            {
+                throw new DnsParseException("A DNS name has too many compression pointers.");
+            }
+            if (!jumped)
+            {
+                offset = position + 2;
+                jumped = true;
+            }
+            return pointer;
+        }
+
+        private static string ReadAddress(byte[] response, int offset, int dataLength, int expectedLength, string error)
+        {
+            if (dataLength != expectedLength)
+            {
+                throw new DnsParseException(error);
+            }
+            byte[] address = new byte[expectedLength];
+            Array.Copy(response, offset, address, 0, expectedLength);
+            return new IPAddress(address).ToString();
+        }
+
+        private static void ReadAnswer(byte[] response, ref int offset, ushort qtype, List<string> records)
+        {
+            ReadName(response, ref offset);
+            if (offset + 10 > response.Length)
+            {
+                throw new DnsParseException("A DNS answer is cut short.");
+            }
+
+            ushort type = ReadUInt16(response, offset);
+            offset += 2;
+            offset += 2;
+            offset += 4;
+            int dataLength = ReadUInt16(response, offset);
+            offset += 2;
+            if (dataLength < 0 || offset + dataLength > response.Length)
+            {
+                throw new DnsParseException("A DNS answer is longer than the message.");
+            }
+
+            if (type == qtype)
+            {
+                records.Add(ReadRecord(response, offset, dataLength, type));
+            }
+            offset += dataLength;
+        }
+
+        private static List<string> ReadAnswers(byte[] response, ref int offset, int answerCount, ushort qtype)
+        {
+            List<string> records = new List<string>();
+            for (int i = 0; i < answerCount; i++)
+            {
+                ReadAnswer(response, ref offset, qtype, records);
+            }
+            return records;
+        }
+
+        private static int ReadHeaderAndQuestions(byte[] response, ushort expectedId, string name, ushort qtype, out int rcode, out int answerCount)
+        {
+            if (response.Length < HeaderLength)
+            {
+                throw new DnsParseException("The response is shorter than a DNS header.");
+            }
+            if (ReadUInt16(response, 0) != expectedId)
+            {
+                throw new DnsParseException("The response id does not match the query id.");
+            }
+
+            ushort flags = ReadUInt16(response, 2);
+            if ((flags & ResponseFlag) == 0)
+            {
+                throw new DnsParseException("The message is not a response.");
+            }
+
+            rcode = flags & 0x000F;
+            int questionCount = ReadUInt16(response, 4);
+            answerCount = ReadUInt16(response, 6);
+            int offset = HeaderLength;
+            for (int i = 0; i < questionCount; i++)
+            {
+                ValidateQuestion(response, ref offset, i, name, qtype);
+            }
+            return offset;
+        }
+
+        private static string ReadMx(byte[] response, int offset, int dataLength)
+        {
+            if (dataLength < 3)
+            {
+                throw new DnsParseException("An MX record is too short.");
+            }
+
+            int preference = ReadUInt16(response, offset);
+            int nameOffset = offset + 2;
+            string host = ReadName(response, ref nameOffset);
+            return preference.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + host;
+        }
+
         /// <summary>
         /// Reads one name at an offset, following compression pointers that point strictly backwards and refusing a
         /// pointer loop, a forward pointer or a name longer than 255 octets (RFC 1035 section 2.3.4, section 4.1.4).
@@ -316,29 +383,7 @@ namespace AnointedAutomation.Deliverability.Dns
                 byte length = response[position];
                 if ((length & 0xC0) == 0xC0)
                 {
-                    if (position + 1 >= response.Length)
-                    {
-                        throw new DnsParseException("A DNS compression pointer is cut short.");
-                    }
-
-                    int pointer = ((length & 0x3F) << 8) | response[position + 1];
-                    if (pointer >= position)
-                    {
-                        throw new DnsParseException("A DNS compression pointer must point backwards.");
-                    }
-
-                    jumps++;
-                    if (jumps > MaxPointerJumps)
-                    {
-                        throw new DnsParseException("A DNS name has too many compression pointers.");
-                    }
-                    if (!jumped)
-                    {
-                        offset = position + 2;
-                        jumped = true;
-                    }
-
-                    position = pointer;
+                    position = FollowPointer(response, position, length, ref offset, ref jumped, ref jumps);
                     continue;
                 }
 
@@ -354,23 +399,7 @@ namespace AnointedAutomation.Deliverability.Dns
                     }
                     break;
                 }
-                if (position + 1 + length > response.Length)
-                {
-                    throw new DnsParseException("A DNS label runs past the end of the message.");
-                }
-
-                totalLength += length + 1;
-                if (totalLength > MaxNameLength)
-                {
-                    throw new DnsParseException("A DNS name is longer than 255 octets.");
-                }
-
-                if (builder.Length > 0)
-                {
-                    builder.Append('.');
-                }
-                builder.Append(Encoding.ASCII.GetString(response, position + 1, length));
-                position += length + 1;
+                AppendLabel(response, ref position, length, builder, ref totalLength);
             }
 
             return builder.ToString();
@@ -381,68 +410,48 @@ namespace AnointedAutomation.Deliverability.Dns
         {
             if (type == TypeTxt)
             {
-                // RFC 7208 section 3.3: the character-strings of one record are joined with no separator.
-                List<byte> text = new List<byte>(dataLength);
-                int position = offset;
-                int end = offset + dataLength;
-                while (position < end)
-                {
-                    int length = response[position];
-                    position++;
-                    if (position + length > end)
-                    {
-                        throw new DnsParseException("A TXT character-string is longer than its record.");
-                    }
-
-                    for (int i = 0; i < length; i++)
-                    {
-                        text.Add(response[position + i]);
-                    }
-                    position += length;
-                }
-
-                return Encoding.UTF8.GetString(text.ToArray());
+                return ReadTxt(response, offset, dataLength);
             }
-
             if (type == TypeA)
             {
-                if (dataLength != 4)
-                {
-                    throw new DnsParseException("An A record must hold four bytes.");
-                }
-
-                byte[] address = new byte[4];
-                Array.Copy(response, offset, address, 0, 4);
-                return new IPAddress(address).ToString();
+                return ReadAddress(response, offset, dataLength, 4, "An A record must hold four bytes.");
             }
-
             if (type == TypeAaaa)
             {
-                if (dataLength != 16)
-                {
-                    throw new DnsParseException("An AAAA record must hold sixteen bytes.");
-                }
-
-                byte[] address = new byte[16];
-                Array.Copy(response, offset, address, 0, 16);
-                return new IPAddress(address).ToString();
+                return ReadAddress(response, offset, dataLength, 16, "An AAAA record must hold sixteen bytes.");
             }
-
             if (type == TypeMx)
             {
-                if (dataLength < 3)
-                {
-                    throw new DnsParseException("An MX record is too short.");
-                }
-
-                int preference = ReadUInt16(response, offset);
-                int nameOffset = offset + 2;
-                string host = ReadName(response, ref nameOffset);
-                return preference.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + host;
+                return ReadMx(response, offset, dataLength);
             }
 
             int recordOffset = offset;
             return ReadName(response, ref recordOffset);
+        }
+
+        private static string ReadTxt(byte[] response, int offset, int dataLength)
+        {
+            // RFC 7208 section 3.3: the character-strings of one record are joined with no separator.
+            List<byte> text = new List<byte>(dataLength);
+            int position = offset;
+            int end = offset + dataLength;
+            while (position < end)
+            {
+                int length = response[position];
+                position++;
+                if (position + length > end)
+                {
+                    throw new DnsParseException("A TXT character-string is longer than its record.");
+                }
+
+                for (int i = 0; i < length; i++)
+                {
+                    text.Add(response[position + i]);
+                }
+                position += length;
+            }
+
+            return Encoding.UTF8.GetString(text.ToArray());
         }
 
         private static ushort ReadUInt16(byte[] data, int offset)
@@ -459,6 +468,27 @@ namespace AnointedAutomation.Deliverability.Dns
             }
 
             return name;
+        }
+
+        private static void ValidateQuestion(byte[] response, ref int offset, int index, string name, ushort qtype)
+        {
+            string questionName = ReadName(response, ref offset);
+            if (offset + 4 > response.Length)
+            {
+                throw new DnsParseException("A DNS question is cut short.");
+            }
+
+            ushort questionType = ReadUInt16(response, offset);
+            offset += 2;
+            offset += 2;
+            if (index == 0 && !string.Equals(TrimDot(questionName), TrimDot(name), StringComparison.OrdinalIgnoreCase))
+            {
+                throw new DnsParseException("The response question does not match the query.");
+            }
+            if (index == 0 && questionType != qtype)
+            {
+                throw new DnsParseException("The response question type does not match the query.");
+            }
         }
     }
 
@@ -485,11 +515,11 @@ namespace AnointedAutomation.Deliverability.Dns
     /// A response that cannot be trusted: a bad id or question, a cut message, a forward or looping compression pointer
     /// or an over-long name. The resolver turns it into <see cref="DnsStatus.ServerFail"/> at its own boundary.
     /// </summary>
-    internal sealed class DnsParseException : Exception
+    public sealed class DnsParseException : Exception
     {
         /// <summary>Creates the exception.</summary>
         /// <param name="message">What is wrong with the response.</param>
-        internal DnsParseException(string message)
+        public DnsParseException(string message)
             : base(message)
         {
         }
