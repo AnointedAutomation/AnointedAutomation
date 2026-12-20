@@ -20,9 +20,9 @@ using Microsoft.AspNetCore.Routing;
 namespace AnointedAutomation.APIMiddlewares.Tests.Utility
 {
     [Collection("Sequential")]
-    public class APIUtilityTests : IDisposable
+    public class ApiUtilityTests : IDisposable
     {
-        public APIUtilityTests()
+        public ApiUtilityTests()
         {
             TrustedProxySetting.Reset();
         }
@@ -58,7 +58,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             );
 
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(actionExecutingContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(actionExecutingContext);
 
             // Assert
             Assert.Equal(expectedIP, resultIP);
@@ -89,7 +89,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             );
 
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(actionExecutingContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(actionExecutingContext);
 
             // Assert
             Assert.Equal(expectedIPv6, resultIP);
@@ -119,7 +119,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             );
 
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(actionExecutingContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(actionExecutingContext);
 
             // Assert
             Assert.Equal("198.51.100.255", resultIP);
@@ -159,7 +159,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             );
 
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(actionExecutingContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(actionExecutingContext);
 
             // Assert
             Assert.Equal(firstIP, resultIP);
@@ -188,7 +188,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             );
 
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(actionExecutingContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(actionExecutingContext);
 
             // Assert
             // FIXED: Now consistent with HttpContext overload - returns default IP instead of null
@@ -221,7 +221,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             );
             
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(actionExecutingContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(actionExecutingContext);
             
             // Assert
             Assert.Equal(expectedIP, resultIP);
@@ -261,7 +261,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             );
             
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(actionExecutingContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(actionExecutingContext);
             
             // Assert
             Assert.Equal(expectedIP, resultIP);
@@ -278,7 +278,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIP);
 
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(httpContext);
 
             // Assert
             Assert.Equal(expectedIP, resultIP);
@@ -294,7 +294,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIPv6);
 
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(httpContext);
 
             // Assert
             Assert.Equal(expectedIPv6, resultIP);
@@ -313,7 +313,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             httpContext.Connection.RemoteIpAddress = IPAddress.Parse("127.0.0.1");
 
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(httpContext);
 
             // Assert
             // Loopback is not a public client, so the unknown address is returned.
@@ -328,7 +328,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             httpContext.Connection.RemoteIpAddress = IPAddress.Parse("::1");
             
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(httpContext);
             
             // Assert
             Assert.Equal("198.51.100.255", resultIP);
@@ -353,7 +353,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             httpContext.Request.Headers["X-Forwarded-For"] = new StringValues(new[] { firstIP, "203.0.113.11", "203.0.113.12" });
 
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(httpContext);
 
             // Assert
             Assert.Equal(firstIP, resultIP);
@@ -369,7 +369,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             httpContext.Connection.RemoteIpAddress = null;
 
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(httpContext);
 
             // Assert
             Assert.Equal("198.51.100.255", resultIP);
@@ -385,7 +385,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             httpContext.Connection.RemoteIpAddress = IPAddress.Parse(expectedIP);
             
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(httpContext);
             
             // Assert
             Assert.Equal(expectedIP, resultIP);
@@ -406,7 +406,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             httpContext.Request.Headers["X-Forwarded-For"] = "   ";
 
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(httpContext);
 
             // Assert
             Assert.Equal("198.51.100.255", resultIP);
@@ -429,7 +429,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             httpContext.Request.Headers["X-Forwarded-For"] = expectedIP;
             
             // Act
-            string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
+            string resultIP = ApiUtility.GetClientPublicIPAddress(httpContext);
             
             // Assert
             Assert.Equal(expectedIP, resultIP);

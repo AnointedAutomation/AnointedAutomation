@@ -561,7 +561,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         [InlineData("10.1.2.3")]
         [InlineData("100.64.0.5")]
         [InlineData("127.0.0.1")]
-        [InlineData(APIUtility.UnknownClientIp)]
+        [InlineData(ApiUtility.UnknownClientIp)]
         public async Task BanAsync_RefusesNonPublicOrUnknownAddressAndLogsRefusal(string ip)
         {
             CountingBanStore store = new CountingBanStore();

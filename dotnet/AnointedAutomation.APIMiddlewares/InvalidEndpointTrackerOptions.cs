@@ -20,9 +20,6 @@ namespace AnointedAutomation.APIMiddleware
         /// </summary>
         public TimeSpan AttemptWindow { get; set; }
 
-        /// <summary>Gets or sets how many failures inside one window ban the IP.</summary>
-        public int MaxAttemptsPerWindow { get; set; }
-
         /// <summary>
         /// Gets or sets the name of the authentication cookie. A 401 or 403 reply to a request that carried this
         /// cookie, or an Authorization header, is not counted: the caller was signed in, not probing.
@@ -32,10 +29,8 @@ namespace AnointedAutomation.APIMiddleware
         /// <summary>Gets or sets how long the first ban of an IP lasts.</summary>
         public TimeSpan BanDuration { get; set; }
 
-        /// <summary>
-        /// Gets or sets the factor applied to the ban length for each repeat ban of the same IP. 1 means no escalation.
-        /// </summary>
-        public double RepeatBanMultiplier { get; set; }
+        /// <summary>Gets or sets how many failures inside one window ban the IP.</summary>
+        public int MaxAttemptsPerWindow { get; set; }
 
         /// <summary>
         /// Gets or sets the longest an escalated ban may last. An IP's offense history is forgotten once twice this
@@ -44,19 +39,9 @@ namespace AnointedAutomation.APIMiddleware
         public TimeSpan MaxBanDuration { get; set; }
 
         /// <summary>
-        /// Returns the authentication cookie name, throwing when it has not been set.
+        /// Gets or sets the factor applied to the ban length for each repeat ban of the same IP. 1 means no escalation.
         /// </summary>
-        /// <returns>The cookie name.</returns>
-        /// <exception cref="InvalidOperationException">Thrown when the name is missing or blank.</exception>
-        internal string RequireAuthCookieName()
-        {
-            string? name = AuthCookieName;
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                throw new InvalidOperationException($"{SectionName}:AuthCookieName must be set to the name of the authentication cookie.");
-            }
-            return name;
-        }
+        public double RepeatBanMultiplier { get; set; }
 
         /// <summary>
         /// Throws when the options cannot work, so a bad configuration crashes at startup.
@@ -86,6 +71,21 @@ namespace AnointedAutomation.APIMiddleware
             {
                 throw new InvalidOperationException($"{SectionName}:MaxBanDuration must be set and at least BanDuration.");
             }
+        }
+
+        /// <summary>
+        /// Returns the authentication cookie name, throwing when it has not been set.
+        /// </summary>
+        /// <returns>The cookie name.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when the name is missing or blank.</exception>
+        internal string RequireAuthCookieName()
+        {
+            string? name = AuthCookieName;
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                throw new InvalidOperationException($"{SectionName}:AuthCookieName must be set to the name of the authentication cookie.");
+            }
+            return name;
         }
     }
 }

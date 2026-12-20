@@ -19,6 +19,17 @@ namespace AnointedAutomation.APIMiddleware.Objects
         }
 
         /// <summary>
+        /// Initializes a new instance of the <see cref="BannedIP"/> class with IP addresses only.
+        /// </summary>
+        /// <param name="ipv4">The IPv4 address.</param>
+        /// <param name="ipv6">The IPv6 address.</param>
+        public BannedIP(string? ipv4, string? ipv6)
+        {
+            this.Ipv4 = ipv4;
+            this.Ipv6 = ipv6;
+        }
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="BannedIP"/> class with full details.
         /// </summary>
         /// <param name="id">The unique identifier for the banned IP record.</param>
@@ -34,35 +45,28 @@ namespace AnointedAutomation.APIMiddleware.Objects
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="BannedIP"/> class with IP addresses only.
+        /// Gets or sets when the ban ends. Null means the ban is permanent.
         /// </summary>
-        /// <param name="ipv4">The IPv4 address.</param>
-        /// <param name="ipv6">The IPv6 address.</param>
-        public BannedIP(string? ipv4, string? ipv6)
-        {
-            this.Ipv4 = ipv4;
-            this.Ipv6 = ipv6;
-        }
+        public System.DateTimeOffset? ExpiresAt { get; set; }
+
+        /// <summary>
+        /// Gets or sets the IPv4 address.
+        /// </summary>
+        public string? Ipv4 { get; set; }
+
+        /// <summary>
+        /// Gets or sets the IPv6 address.
+        /// </summary>
+        public string? Ipv6 { get; set; }
+
+        /// <summary>
+        /// Gets or sets the reason for banning the IP.
+        /// </summary>
+        public string? Reason { get; set; }
 
         /// <summary>
         /// Gets or sets the unique identifier for the banned IP record.
         /// </summary>
         public string? _id { get; set; }
-        /// <summary>
-        /// Gets or sets the IPv4 address.
-        /// </summary>
-        public string? Ipv4 { get; set; }
-        /// <summary>
-        /// Gets or sets the IPv6 address.
-        /// </summary>
-        public string? Ipv6 { get; set; }
-        /// <summary>
-        /// Gets or sets the reason for banning the IP.
-        /// </summary>
-        public string? Reason { get; set; }
-        /// <summary>
-        /// Gets or sets when the ban ends. Null means the ban is permanent.
-        /// </summary>
-        public System.DateTimeOffset? ExpiresAt { get; set; }
     }
 }

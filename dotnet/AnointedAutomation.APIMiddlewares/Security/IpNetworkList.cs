@@ -12,10 +12,10 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// </summary>
     public sealed class IpNetworkList
     {
-        private readonly IpNetwork[] _networks;
-
         /// <summary>An empty list (matches nothing).</summary>
         public static readonly IpNetworkList Empty = new IpNetworkList(new List<IpNetwork>());
+
+        private readonly IpNetwork[] _networks;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="IpNetworkList"/> class.
@@ -30,35 +30,26 @@ namespace AnointedAutomation.APIMiddleware.Security
             _networks = new List<IpNetwork>(networks).ToArray();
         }
 
-        /// <summary>Gets the number of networks.</summary>
-        public int Count
-        {
-            get { return _networks.Length; }
-        }
-
         /// <summary>Gets all networks in the list.</summary>
         public IReadOnlyList<IpNetwork> All
         {
             get { return _networks; }
         }
 
-        /// <summary>
-        /// Parses every entry (address or CIDR) and throws on the first invalid one.
-        /// </summary>
-        /// <param name="entries">The configured entries.</param>
-        /// <returns>The list.</returns>
-        /// <exception cref="FormatException">Thrown when an entry is invalid.</exception>
-        public static IpNetworkList Parse(IEnumerable<string>? entries)
+        /// <summary>Gets the number of networks.</summary>
+        public int Count
         {
-            List<IpNetwork> parsed = new List<IpNetwork>();
-            if (entries != null)
-            {
-                foreach (string entry in entries)
-                {
-                    parsed.Add(IpNetwork.Parse(entry));
-                }
-            }
-            return new IpNetworkList(parsed);
+            get { return _networks.Length; }
+        }
+
+        /// <summary>
+        /// Whether any network contains the address.
+        /// </summary>
+        /// <param name="address">The address.</param>
+        /// <returns>True when one does.</returns>
+        public bool Contains(IPAddress? address)
+        {
+            return FindMatch(address) != null;
         }
 
         /// <summary>
@@ -79,13 +70,22 @@ namespace AnointedAutomation.APIMiddleware.Security
         }
 
         /// <summary>
-        /// Whether any network contains the address.
+        /// Parses every entry (address or CIDR) and throws on the first invalid one.
         /// </summary>
-        /// <param name="address">The address.</param>
-        /// <returns>True when one does.</returns>
-        public bool Contains(IPAddress? address)
+        /// <param name="entries">The configured entries.</param>
+        /// <returns>The list.</returns>
+        /// <exception cref="FormatException">Thrown when an entry is invalid.</exception>
+        public static IpNetworkList Parse(IEnumerable<string>? entries)
         {
-            return FindMatch(address) != null;
+            List<IpNetwork> parsed = new List<IpNetwork>();
+            if (entries != null)
+            {
+                foreach (string entry in entries)
+                {
+                    parsed.Add(IpNetwork.Parse(entry));
+                }
+            }
+            return new IpNetworkList(parsed);
         }
     }
 }

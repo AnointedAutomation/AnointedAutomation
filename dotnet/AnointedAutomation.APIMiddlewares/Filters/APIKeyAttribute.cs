@@ -19,7 +19,7 @@ namespace AnointedAutomation.APIMiddleware.Filters
     /// The correct API key value should be stored in the API_KEY environment variable.
     /// </summary>
     [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method)]
-    public class APIKeyAttribute : System.Attribute, IAsyncActionFilter
+    public class ApiKeyAttribute : System.Attribute, IAsyncActionFilter
     {
         private readonly string _apiKeyHeaderName;
         private readonly byte[] _expectedKey;
@@ -29,7 +29,7 @@ namespace AnointedAutomation.APIMiddleware.Filters
         /// with a clear message instead of a NullReferenceException (HTTP 500) on every request.
         /// </summary>
         /// <exception cref="InvalidOperationException">Thrown when API_KEY or API_KEY_NAME is unset or empty.</exception>
-        public APIKeyAttribute()
+        public ApiKeyAttribute()
         {
             _apiKeyHeaderName = RequireEnvironmentVariable("API_KEY_NAME");
             _expectedKey = Encoding.UTF8.GetBytes(RequireEnvironmentVariable("API_KEY"));
@@ -50,13 +50,13 @@ namespace AnointedAutomation.APIMiddleware.Filters
             string apiKeyHeaderName = _apiKeyHeaderName;
 
             Microsoft.Extensions.Primitives.StringValues potentialKey = "";
-            string clientIP = APIUtility.GetClientPublicIPAddress(context);
+            string clientIP = ApiUtility.GetClientPublicIPAddress(context);
 
             // Try to retrieve the API key from the request headers
             if (!context.HttpContext.Request.Headers.TryGetValue(apiKeyHeaderName, out potentialKey))
             {
                 // A missing key is an ordinary client 401 (Info); a wrong key is worth a Warning.
-                IPBlacklistMiddleware.AddLog(LogMessage.Info($"API Key not found in header '{apiKeyHeaderName}' from IP {clientIP} ({APIUtility.DescribeRequest(context.HttpContext)})"));
+                IPBlacklistMiddleware.AddLog(LogMessage.Info($"API Key not found in header '{apiKeyHeaderName}' from IP {clientIP} ({ApiUtility.DescribeRequest(context.HttpContext)})"));
                 context.Result = new UnauthorizedResult();
                 return;
             }
@@ -65,7 +65,7 @@ namespace AnointedAutomation.APIMiddleware.Filters
             if (!ApiKeyAuthMiddleware.IsAuthorized(potentialKey.ToString(), _expectedKey))
             {
                 // Never log the key that was sent: it may be a real secret (another environment's key, a typo of ours).
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning($"IP {clientIP} provided an incorrect key ({potentialKey.ToString().Length} chars) in header '{apiKeyHeaderName}' for {APIUtility.DescribeRequest(context.HttpContext)}"));
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning($"IP {clientIP} provided an incorrect key ({potentialKey.ToString().Length} chars) in header '{apiKeyHeaderName}' for {ApiUtility.DescribeRequest(context.HttpContext)}"));
                 context.Result = new UnauthorizedResult();
                 return;
             }
@@ -84,7 +84,7 @@ namespace AnointedAutomation.APIMiddleware.Filters
             string? value = Environment.GetEnvironmentVariable(name);
             if (string.IsNullOrEmpty(value))
             {
-                throw new InvalidOperationException($"Environment variable {name} must be set to use APIKeyAttribute");
+                throw new InvalidOperationException($"Environment variable {name} must be set to use ApiKeyAttribute");
             }
             return value;
         }

@@ -18,10 +18,10 @@ using Moq;
 namespace AnointedAutomation.APIMiddlewares.Tests.Filters
 {
     /// <summary>
-    /// Tests for the APIKeyAttribute filter.
+    /// Tests for the ApiKeyAttribute filter.
     /// </summary>
     [Collection("Sequential")]
-    public class APIKeyAttributeTests : IDisposable
+    public class ApiKeyAttributeTests : IDisposable
     {
         private readonly string? originalApiKey;
         private readonly string? originalApiKeyName;
@@ -29,10 +29,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
         private const string TestApiKeyName = "X-API-Key-Test";
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="APIKeyAttributeTests"/> class.
+        /// Initializes a new instance of the <see cref="ApiKeyAttributeTests"/> class.
         /// Sets up test environment variables for API key authentication.
         /// </summary>
-        public APIKeyAttributeTests()
+        public ApiKeyAttributeTests()
         {
             // Store original environment variable values
             originalApiKey = Environment.GetEnvironmentVariable("API_KEY");
@@ -68,7 +68,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
         {
             Environment.SetEnvironmentVariable("API_KEY", null);
 
-            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => new APIKeyAttribute());
+            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => new ApiKeyAttribute());
 
             Assert.Contains("API_KEY", ex.Message);
         }
@@ -81,7 +81,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
         {
             Environment.SetEnvironmentVariable("API_KEY_NAME", null);
 
-            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => new APIKeyAttribute());
+            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => new ApiKeyAttribute());
 
             Assert.Contains("API_KEY_NAME", ex.Message);
         }
@@ -92,7 +92,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
         [Fact]
         public async Task OnActionExecutionAsync_WithNearMissKey_ReturnsUnauthorized()
         {
-            APIKeyAttribute attribute = new APIKeyAttribute();
+            ApiKeyAttribute attribute = new ApiKeyAttribute();
             DefaultHttpContext httpContext = new DefaultHttpContext();
             httpContext.Request.Headers[TestApiKeyName] = TestApiKey.Substring(0, TestApiKey.Length - 1) + "X";
             httpContext.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("192.168.1.3");
@@ -121,7 +121,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
         public async Task OnActionExecutionAsync_WithValidKey_CallsNext()
         {
             // Arrange
-            var attribute = new APIKeyAttribute();
+            var attribute = new ApiKeyAttribute();
             
             var httpContext = new DefaultHttpContext();
             httpContext.Request.Headers[TestApiKeyName] = TestApiKey;
@@ -167,7 +167,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
         public async Task OnActionExecutionAsync_WithMissingKey_ReturnsUnauthorized()
         {
             // Arrange
-            var attribute = new APIKeyAttribute();
+            var attribute = new ApiKeyAttribute();
             
             var httpContext = new DefaultHttpContext();
             // Do not add the API key header
@@ -213,7 +213,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
         public async Task OnActionExecutionAsync_WithInvalidKey_ReturnsUnauthorized()
         {
             // Arrange
-            var attribute = new APIKeyAttribute();
+            var attribute = new ApiKeyAttribute();
             
             var httpContext = new DefaultHttpContext();
             httpContext.Request.Headers[TestApiKeyName] = "invalid-key";
@@ -273,7 +273,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
             AnointedAutomation.Optimization.Logging.LogMessage.LogAdded += handler;
             try
             {
-                APIKeyAttribute attribute = new APIKeyAttribute();
+                ApiKeyAttribute attribute = new ApiKeyAttribute();
                 DefaultHttpContext httpContext = new DefaultHttpContext();
                 httpContext.Request.Headers[TestApiKeyName] = sentKey;
                 httpContext.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("192.168.1.2");
