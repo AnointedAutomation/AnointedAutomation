@@ -88,50 +88,37 @@ namespace AnointedAutomation.AiUseGuard.Policy
             _guardedCategories = CopyStrings(guardedCategories, nameof(guardedCategories));
         }
 
-        /// <summary>The organization the policy is for.</summary>
-        public string OrganizationName { get; }
-
-        /// <summary>The date the policy takes effect.</summary>
-        public DateOnly effectiveDate { get; }
-
-        /// <summary>The role that owns the policy and reviews it.</summary>
-        public string OwnerRole { get; }
-
         /// <summary>The AI tools the organization approves, in the order the caller gave them.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<string> ApprovedTools { get { return _approvedTools.AsReadOnly(); } }
 
-        /// <summary>The data classes and their rules, in the order the caller gave them.</summary>
-        public IReadOnlyList<DataClass> DataClasses { get { return _dataClasses.AsReadOnly(); } }
-
-        /// <summary>How many months between reviews, 1 to 36.</summary>
-        public int reviewIntervalMonths { get; }
-
         /// <summary>The role a person writes to or tells when something goes wrong.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public string ContactRole { get; }
 
+        /// <summary>The data classes and their rules, in the order the caller gave them.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public IReadOnlyList<DataClass> DataClasses { get { return _dataClasses.AsReadOnly(); } }
+
+        /// <summary>The date the policy takes effect.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public DateOnly effectiveDate { get; }
+
         /// <summary>The categories the guard masks automatically, in the order the caller gave them.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public IReadOnlyList<string> GuardedCategories { get { return _guardedCategories.AsReadOnly(); } }
 
-        /// <summary>Copies a list of names, rejecting a blank entry.</summary>
-        /// <param name="values">The list to copy.</param>
-        /// <param name="parameterName">The parameter the list came from.</param>
-        /// <returns>The copied list, with each entry trimmed.</returns>
-        /// <exception cref="ArgumentException">An entry is blank.</exception>
-        private static List<string> CopyStrings(IReadOnlyList<string> values, string parameterName)
-        {
-            List<string> copy = new List<string>(values.Count);
-            for (int i = 0; i < values.Count; i++)
-            {
-                if (string.IsNullOrWhiteSpace(values[i]))
-                {
-                    throw new ArgumentException("A list entry is blank.", parameterName);
-                }
+        /// <summary>The organization the policy is for.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string OrganizationName { get; }
 
-                copy.Add(values[i].Trim());
-            }
+        /// <summary>The role that owns the policy and reviews it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string OwnerRole { get; }
 
-            return copy;
-        }
+        /// <summary>How many months between reviews, 1 to 36.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public int reviewIntervalMonths { get; }
 
         /// <summary>Copies the data classes and checks every rule the policy states for them.</summary>
         /// <param name="values">The data classes to copy.</param>
@@ -173,6 +160,27 @@ namespace AnointedAutomation.AiUseGuard.Policy
             if (!forbidden)
             {
                 throw new ArgumentException("A policy needs at least one forbidden data class.", "dataClasses");
+            }
+
+            return copy;
+        }
+
+        /// <summary>Copies a list of names, rejecting a blank entry.</summary>
+        /// <param name="values">The list to copy.</param>
+        /// <param name="parameterName">The parameter the list came from.</param>
+        /// <returns>The copied list, with each entry trimmed.</returns>
+        /// <exception cref="ArgumentException">An entry is blank.</exception>
+        private static List<string> CopyStrings(IReadOnlyList<string> values, string parameterName)
+        {
+            List<string> copy = new List<string>(values.Count);
+            for (int i = 0; i < values.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(values[i]))
+                {
+                    throw new ArgumentException("A list entry is blank.", parameterName);
+                }
+
+                copy.Add(values[i].Trim());
             }
 
             return copy;
