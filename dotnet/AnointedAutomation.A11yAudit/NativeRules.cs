@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Collections.Generic;
+using System.Linq;
 using AnointedAutomation.A11yAudit.Rules;
 
 namespace AnointedAutomation.A11yAudit
@@ -12,8 +13,8 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     internal static class NativeRules
     {
-        /// <summary>The page rules, sorted by id.</summary>
-        internal static readonly IReadOnlyList<IA11yRule> PageRuleList = new IA11yRule[]
+        /// <summary>The first page rules, in id order.</summary>
+        internal static readonly IA11yRule[] FirstPageRules = new IA11yRule[]
         {
             new AccessibleAuthenticationRule(),
             new AreaAltRule(),
@@ -30,22 +31,12 @@ namespace AnointedAutomation.A11yAudit
             new DuplicateIdRule(),
             new EmptyHeadingRule(),
             new EmptyLinkRule(),
-            new FocusNotObscuredRule(),
-            new FormControlLabelRule(),
-            new FrameTitleRule(),
-            new HeadingOrderRule(),
-            new HtmlLangRule(),
-            new HtmlLangValidRule(),
-            new ImgAltRule(),
-            new InputImageAltRule(),
-            new LabelContentNameMismatchRule(),
-            new LandmarkOneMainRule(),
-            new LandmarkUniqueRule(),
-            new LinkInTextBlockRule(),
-            new LinkNameRule(),
-            new ListRule(),
-            new ListItemRule(),
-            new MarqueeRule(),
+            new FocusNotObscuredRule()
+        };
+
+        /// <summary>The last page rules, in id order.</summary>
+        internal static readonly IA11yRule[] LastPageRules = new IA11yRule[]
+        {
             new MetaRefreshRule(),
             new MetaViewportRule(),
             new ObjectAltRule(),
@@ -62,6 +53,29 @@ namespace AnointedAutomation.A11yAudit
             new TdHeadersAttrRule(),
             new ThHasDataCellsRule()
         };
+
+        /// <summary>The middle page rules, in id order.</summary>
+        internal static readonly IA11yRule[] MiddlePageRules = new IA11yRule[]
+        {
+            new FormControlLabelRule(),
+            new FrameTitleRule(),
+            new HeadingOrderRule(),
+            new HtmlLangRule(),
+            new HtmlLangValidRule(),
+            new ImgAltRule(),
+            new InputImageAltRule(),
+            new LabelContentNameMismatchRule(),
+            new LandmarkOneMainRule(),
+            new LandmarkUniqueRule(),
+            new LinkInTextBlockRule(),
+            new LinkNameRule(),
+            new ListRule(),
+            new ListItemRule(),
+            new MarqueeRule()
+        };
+
+        /// <summary>The page rules, sorted by id.</summary>
+        internal static readonly IReadOnlyList<IA11yRule> PageRuleList = FirstPageRules.Concat(MiddlePageRules).Concat(LastPageRules).ToArray();
 
         /// <summary>The site rules, sorted by id.</summary>
         internal static readonly IReadOnlyList<ISiteRule> SiteRuleList = new ISiteRule[]

@@ -87,6 +87,74 @@ namespace AnointedAutomation.A11yAudit
             string helpUrl,
             bool allowBestPractice)
         {
+            ValidateRuleInputs(id, criteria, level, impact, help, helpUrl, allowBestPractice);
+            _criteria = CopyCriteria(criteria);
+            Id = id;
+            this.level = level;
+            this.impact = impact;
+            Help = help;
+            HelpUrl = helpUrl;
+        }
+
+        /// <summary>Copies the criteria and rejects any entry that is not major.minor.sub.</summary>
+        /// <param name="criteria">The criteria to copy.</param>
+        /// <returns>The copied criteria, in the order the caller named them.</returns>
+        /// <exception cref="ArgumentException">An entry is blank or not major.minor.sub.</exception>
+        private static List<string> CopyCriteria(IReadOnlyList<string> criteria)
+        {
+            List<string> copy = new List<string>(criteria.Count);
+            foreach (string criterion in criteria)
+            {
+                if (string.IsNullOrWhiteSpace(criterion) || !CriterionPattern.IsMatch(criterion))
+                {
+                    throw new ArgumentException(
+                        "The WCAG success criterion '" + criterion + "' is not major.minor.sub, for example 1.1.1.",
+                        nameof(criteria));
+                }
+                copy.Add(criterion);
+            }
+
+            return copy;
+        }
+
+        /// <summary>Validates that a help URL is the W3C page or an absolute web URL for a best-practice rule.</summary>
+        /// <param name="helpUrl">The help URL to validate.</param>
+        /// <param name="allowBestPractice">True to allow an absolute web URL that is not a W3C page.</param>
+        /// <exception cref="ArgumentException">The help URL is not the expected page.</exception>
+        private static void ValidateHelpUrl(string helpUrl, bool allowBestPractice)
+        {
+            if (!allowBestPractice && !helpUrl.StartsWith(HelpUrlPrefix, StringComparison.Ordinal))
+            {
+                throw new ArgumentException(
+                    "A rule help URL must start with " + HelpUrlPrefix + ".",
+                    nameof(helpUrl));
+            }
+            if (allowBestPractice
+                && !helpUrl.StartsWith("https://", StringComparison.Ordinal)
+                && !helpUrl.StartsWith("http://", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("A rule help URL must be an absolute web URL.", nameof(helpUrl));
+            }
+        }
+
+        /// <summary>Validates the rule inputs and the help URL, in the order the constructor used to check them.</summary>
+        /// <param name="id">The rule id.</param>
+        /// <param name="criteria">The criteria list.</param>
+        /// <param name="level">The conformance level.</param>
+        /// <param name="impact">The impact.</param>
+        /// <param name="help">The help text.</param>
+        /// <param name="helpUrl">The help URL.</param>
+        /// <param name="allowBestPractice">True to allow a best-practice rule with no criterion or level.</param>
+        /// <exception cref="ArgumentException">An input is missing or the help URL is not the expected page.</exception>
+        private static void ValidateRuleInputs(
+            string id,
+            IReadOnlyList<string> criteria,
+            A11yLevel level,
+            A11yImpact impact,
+            string help,
+            string helpUrl,
+            bool allowBestPractice)
+        {
             if (string.IsNullOrWhiteSpace(id))
             {
                 throw new ArgumentException("A rule needs an id.", nameof(id));
@@ -115,37 +183,7 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A rule needs a help URL.", nameof(helpUrl));
             }
-            if (!allowBestPractice && !helpUrl.StartsWith(HelpUrlPrefix, StringComparison.Ordinal))
-            {
-                throw new ArgumentException(
-                    "A rule help URL must start with " + HelpUrlPrefix + ".",
-                    nameof(helpUrl));
-            }
-            if (allowBestPractice
-                && !helpUrl.StartsWith("https://", StringComparison.Ordinal)
-                && !helpUrl.StartsWith("http://", StringComparison.Ordinal))
-            {
-                throw new ArgumentException("A rule help URL must be an absolute web URL.", nameof(helpUrl));
-            }
-
-            List<string> copy = new List<string>(criteria.Count);
-            foreach (string criterion in criteria)
-            {
-                if (string.IsNullOrWhiteSpace(criterion) || !CriterionPattern.IsMatch(criterion))
-                {
-                    throw new ArgumentException(
-                        "The WCAG success criterion '" + criterion + "' is not major.minor.sub, for example 1.1.1.",
-                        nameof(criteria));
-                }
-                copy.Add(criterion);
-            }
-
-            Id = id;
-            _criteria = copy;
-            this.level = level;
-            this.impact = impact;
-            Help = help;
-            HelpUrl = helpUrl;
+            ValidateHelpUrl(helpUrl, allowBestPractice);
         }
 
         /// <summary>The WCAG 2.2 success criteria the rule tests, in the order the rule named them.</summary>
