@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -104,9 +105,9 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
-        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
+        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, (string memberName, string filePath, int lineNumber) caller)
         {
-            return new LogMessage(0, messageType, message, exception, category, callProperties, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, messageType, message, exception, category, callProperties, caller);
         }
 
         /// <summary>
@@ -154,6 +155,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// Invariant text of a property value. Its ToString is caller code: if it throws, the failure is
         /// logged at Warning with the full exception and the value's type name is used, so logging never throws. Returns null when the value's ToString returns null.
         /// </summary>
+        [SuppressMessage("Design", "CA1031: General catches should be simplified", Justification = "A property ToString can throw any exception; logging must contain the failure and continue with the type name.")]
         internal static string? SafeText(object value)
         {
             try

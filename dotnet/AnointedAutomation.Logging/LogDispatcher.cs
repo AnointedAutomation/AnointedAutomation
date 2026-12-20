@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 
 namespace AnointedAutomation.Optimization.Logging
@@ -157,6 +158,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// Runs one subscriber; a subscriber that throws is logged at Warning with the full exception and never
         /// propagates into the code that merely logged.
         /// </summary>
+        [SuppressMessage("Design", "CA1031: General catches should be simplified", Justification = "A subscriber can throw any exception; it must be contained so the logging caller and the other subscribers are unaffected.")]
         private static void Invoke(LogMessage.LogAddedEventHandler handler, LogMessage log)
         {
             try

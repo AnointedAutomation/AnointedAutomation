@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 
 namespace AnointedAutomation.Optimization.Logging
@@ -82,28 +83,20 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Factory constructor: uses the compiler-supplied caller information instead of a stack walk.
-        /// </summary>
-        private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string callerMemberName, string callerFilePath, int callerLineNumber)
-            : this(id, messageType, message, exception, null, null, callerMemberName, callerFilePath, callerLineNumber)
-        {
-        }
-
-        /// <summary>
         /// Factory constructor with an explicit category (null derives it from the caller file) and call-site properties
         /// (merged over the active <see cref="Scope"/> properties).
         /// </summary>
-        private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
+        private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, (string memberName, string filePath, int lineNumber) caller)
         {
             this.id = id;
-            this.Category = category == null ? FileStem(callerFilePath) : category;
+            this.Category = category == null ? FileStem(caller.filePath) : category;
             ApplyProperties(this, callProperties);
             timeStamp = DateTime.UtcNow;
             MessageSource = MessageSourceSetter;
-            this.CallerMemberName = callerMemberName;
-            this.CallerFilePath = callerFilePath;
-            this.callerLineNumber = callerLineNumber;
-            LocalOperationName = FormatOperationName(callerMemberName, callerFilePath, callerLineNumber);
+            this.CallerMemberName = caller.memberName;
+            this.CallerFilePath = caller.filePath;
+            this.callerLineNumber = caller.lineNumber;
+            LocalOperationName = FormatOperationName(caller.memberName, caller.filePath, caller.lineNumber);
             if (LocalOperationName == null)
             {
                 LocalOperationName = GetMethodNameFromStackTrace(new StackTrace());
@@ -227,7 +220,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Celebrate.</returns>
         public static LogMessage Celebrate(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Celebrate, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Celebrate, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -241,7 +234,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Celebrate.</returns>
         public static LogMessage Celebrate(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(id, MessageType.Celebrate, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(id, MessageType.Celebrate, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -254,7 +247,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Critical.</returns>
         public static LogMessage Critical(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Critical, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Critical, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -268,7 +261,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Critical.</returns>
         public static LogMessage Critical(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(id, MessageType.Critical, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(id, MessageType.Critical, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -283,7 +276,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Critical.</returns>
         public static LogMessage Critical(string? message, Exception? exception, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Critical, message, exception, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Critical, message, exception, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -296,7 +289,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Error.</returns>
         public static LogMessage Error(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Error, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Error, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -310,7 +303,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Error.</returns>
         public static LogMessage Error(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(id, MessageType.Error, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(id, MessageType.Error, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -325,7 +318,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Error.</returns>
         public static LogMessage Error(string? message, Exception? exception, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Error, message, exception, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Error, message, exception, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -338,7 +331,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Message.</returns>
         public static LogMessage General(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Message, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Message, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -352,7 +345,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Message.</returns>
         public static LogMessage General(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(id, MessageType.Message, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(id, MessageType.Message, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -365,7 +358,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Informational.</returns>
         public static LogMessage Info(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Informational, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Informational, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -379,7 +372,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Informational.</returns>
         public static LogMessage Info(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(id, MessageType.Informational, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(id, MessageType.Informational, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -392,7 +385,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Informational.</returns>
         public static LogMessage Informational(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Informational, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Informational, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -406,7 +399,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Informational.</returns>
         public static LogMessage Informational(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(id, MessageType.Informational, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(id, MessageType.Informational, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -419,7 +412,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Success.</returns>
         public static LogMessage Success(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Success, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Success, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -433,7 +426,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Success.</returns>
         public static LogMessage Success(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(id, MessageType.Success, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(id, MessageType.Success, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -446,7 +439,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Warning.</returns>
         public static LogMessage Warning(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Warning, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Warning, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -460,7 +453,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Warning.</returns>
         public static LogMessage Warning(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(id, MessageType.Warning, message, null, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(id, MessageType.Warning, message, null, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -475,7 +468,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A LogMessage instance with MessageType.Warning.</returns>
         public static LogMessage Warning(string? message, Exception? exception, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
-            return new LogMessage(0, MessageType.Warning, message, exception, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, MessageType.Warning, message, exception, null, null, (callerMemberName, callerFilePath, callerLineNumber));
         }
         /// <summary>
         /// Names where a method lives: its declaring type, or for methods with no declaring type (dynamic methods,
@@ -529,68 +522,79 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
+        /// Returns the unresolved-caller text when no frame above the constructors could be described.
+        /// </summary>
+        /// <param name="stackTrace">The stack trace to analyze</param>
+        /// <returns>The formatted method name, or the unresolved-caller text.</returns>
+        private static string GetFallbackOperationName(StackTrace stackTrace)
+        {
+            StackFrame? fallbackFrame = stackTrace.GetFrame(1);
+            if (fallbackFrame == null)
+            {
+                return $"unresolved caller (stack frames: {stackTrace.FrameCount})";
+            }
+
+            MethodBase? method = fallbackFrame.GetMethod();
+            if (method == null)
+            {
+                return $"unresolved caller (stack frames: {stackTrace.FrameCount})";
+            }
+
+            return $"{DescribeDeclaringType(method)}.{method.Name}";
+        }
+
+        /// <summary>
         /// Extracts the actual method name from async state machine types
         /// </summary>
         /// <param name="stackTrace">The stack trace to analyze</param>
         /// <returns>The formatted method name</returns>
         private static string GetMethodNameFromStackTrace(StackTrace stackTrace)
         {
-            // Walk up the stack to find the first non-framework method
             for (int i = 1; i < stackTrace.FrameCount; i++)
             {
                 StackFrame? frame = stackTrace.GetFrame(i);
-                if (frame == null) continue;
-
-                System.Reflection.MethodBase? method = frame.GetMethod();
-                if (method == null) continue;
-
-                string declaringTypeName = DescribeDeclaringType(method);
-                string methodName = method.Name;
-
-                // Skip LogMessage constructors
-                if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal)) continue;
-
-                // Check if this is an async state machine generated method
-                if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal) && declaringTypeName.Contains("+<") && declaringTypeName.Contains(">d"))
+                if (frame == null)
                 {
-                    // Extract the actual method name from the compiler-generated type name
-                    // Format: Namespace.Class+<MethodName>d__XX
-                    int startIndex = declaringTypeName.IndexOf("+<") + 2;
-                    int endIndex = declaringTypeName.IndexOf(">d", startIndex);
-                    
-                    if (startIndex > 1 && endIndex > startIndex)
-                    {
-                        string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
-                        // Get the actual class name (before the +)
-                        string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
-                        return $"{actualClassName}.{actualMethodName}";
-                    }
-                }
-
-                // Check if this is a lambda or anonymous method  
-                if (methodName.Contains("<") && methodName.Contains(">"))
-                {
-                    // This is a lambda/anonymous method, keep looking up the stack
                     continue;
                 }
 
-                // For regular methods, return the full name
-                return $"{declaringTypeName}.{methodName}";
-            }
-
-            // Fallback to the first frame method
-            StackFrame? fallbackFrame = stackTrace.GetFrame(1);
-            if (fallbackFrame != null)
-            {
-                System.Reflection.MethodBase? method = fallbackFrame.GetMethod();
-                if (method != null)
+                MethodBase? method = frame.GetMethod();
+                if (method == null)
                 {
-                    return $"{DescribeDeclaringType(method)}.{method.Name}";
+                    continue;
+                }
+
+                string? operationName = GetOperationName(method);
+                if (operationName != null)
+                {
+                    return operationName;
                 }
             }
 
-            // No frame could be resolved: say so with the facts we have instead of pretending to know the caller.
-            return $"unresolved caller (stack frames: {stackTrace.FrameCount})";
+            return GetFallbackOperationName(stackTrace);
+        }
+
+        private static string? GetOperationName(MethodBase method)
+        {
+            if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            string declaringTypeName = DescribeDeclaringType(method);
+            string methodName = method.Name;
+
+            if (TryGetAsyncStateMachineName(declaringTypeName, methodName, out string? operationName))
+            {
+                return operationName;
+            }
+
+            if (methodName.Contains("<") && methodName.Contains(">"))
+            {
+                return null;
+            }
+
+            return $"{declaringTypeName}.{methodName}";
         }
 
         /// <summary>
@@ -602,6 +606,32 @@ namespace AnointedAutomation.Optimization.Logging
         {
             LogStoreCapture.Record(log);
             Dispatcher.Raise(log);
+        }
+
+        private static bool TryGetAsyncStateMachineName(string declaringTypeName, string methodName, out string? operationName)
+        {
+            operationName = null;
+            if (!string.Equals(methodName, "MoveNext", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            if (!declaringTypeName.Contains("+<") || !declaringTypeName.Contains(">d"))
+            {
+                return false;
+            }
+
+            int startIndex = declaringTypeName.IndexOf("+<") + 2;
+            int endIndex = declaringTypeName.IndexOf(">d", startIndex);
+            if (startIndex <= 1 || endIndex <= startIndex)
+            {
+                return false;
+            }
+
+            string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
+            string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
+            operationName = $"{actualClassName}.{actualMethodName}";
+            return true;
         }
 
         // Define the delegate and event
