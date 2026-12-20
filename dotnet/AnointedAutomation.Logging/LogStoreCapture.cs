@@ -2,8 +2,8 @@
 
 // Edited by Takeria Thompson
 using System;
-using System.Linq;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 
 namespace AnointedAutomation.Optimization.Logging
