@@ -20,9 +20,9 @@ namespace AnointedAutomation.A11yAudit
         /// <param name="contentType">The response content type, or null when no answer was read.</param>
         /// <param name="bytesRead">The bytes read from the body. Not negative.</param>
         /// <param name="truncated">True when the body was cut at the byte cap.</param>
-        /// <param name="rest">
-        /// The failure text, the page findings and an optional sort flag, in that order. Findings are sorted into
-        /// document order, then rule id, unless the sort flag is false.
+        /// <param name="failure">Why the page could not be read, or null when it was read.</param>
+        /// <param name="findings">
+        /// The page findings, in any order: they are sorted here into document order, then rule id. Not null.
         /// </param>
         /// <exception cref="ArgumentException">
         /// The URL is blank, the byte count is negative, the status is outside 100 to 599, or the findings are null.
@@ -34,7 +34,38 @@ namespace AnointedAutomation.A11yAudit
             string? contentType,
             long bytesRead,
             bool truncated,
-            params object?[] rest)
+            string? failure,
+            IReadOnlyList<A11yFinding> findings)
+            : this(url, finalUrl, statusCode, contentType, bytesRead, truncated, failure, findings, true)
+        {
+        }
+
+        /// <summary>
+        /// Creates a page result and keeps the findings in the order given, which the axe import uses so the native
+        /// findings come first and the imported ones after them.
+        /// </summary>
+        /// <param name="url">The absolute URL that was asked for. Not null or blank.</param>
+        /// <param name="finalUrl">The URL after redirects, or null when the fetch did not end on a page.</param>
+        /// <param name="statusCode">The HTTP status, or null when no answer was read.</param>
+        /// <param name="contentType">The response content type, or null when no answer was read.</param>
+        /// <param name="bytesRead">The bytes read from the body. Not negative.</param>
+        /// <param name="truncated">True when the body was cut at the byte cap.</param>
+        /// <param name="failure">Why the page could not be read, or null when it was read.</param>
+        /// <param name="findings">The page findings, in the order to keep. Not null.</param>
+        /// <param name="sortFindings">True to sort by document order, then rule id; false to keep the given order.</param>
+        /// <exception cref="ArgumentException">
+        /// The URL is blank, the byte count is negative, the status is outside 100 to 599, or the findings are null.
+        /// </exception>
+        internal A11yPageResult(
+            string url,
+            string? finalUrl,
+            int? statusCode,
+            string? contentType,
+            long bytesRead,
+            bool truncated,
+            string? failure,
+            IReadOnlyList<A11yFinding> findings,
+            bool sortFindings)
         {
             if (string.IsNullOrWhiteSpace(url))
             {
@@ -48,8 +79,11 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A page result status must be 100 to 599.", nameof(statusCode));
             }
+            if (findings == null)
+            {
+                throw new ArgumentException("A page result needs a findings list; use an empty one for none.", nameof(findings));
+            }
 
-            (string? failure, IReadOnlyList<A11yFinding> findings, bool sortFindings) = ParseRest(rest);
             Url = url;
             FinalUrl = finalUrl;
             this.statusCode = statusCode;
@@ -64,71 +98,28 @@ namespace AnointedAutomation.A11yAudit
             }
         }
 
-        /// <summary>The bytes read from the body.</summary>
-        public long bytesRead { get; }
-
-        /// <summary>The response content type, or null when no answer was read.</summary>
-        public string? ContentType { get; }
-
-        /// <summary>Why the page could not be read, or null when it was read.</summary>
-        public string? Failure { get; }
+        /// <summary>The absolute URL that was asked for.</summary>
+        public string Url { get; }
 
         /// <summary>The URL after redirects, or null when the fetch did not end on a page.</summary>
         public string? FinalUrl { get; }
 
-        /// <summary>The page findings, in document order then rule id.</summary>
-        public IReadOnlyList<A11yFinding> Findings { get { return _findings.AsReadOnly(); } }
-
         /// <summary>The HTTP status, or null when no answer was read.</summary>
         public int? statusCode { get; }
+
+        /// <summary>The response content type, or null when no answer was read.</summary>
+        public string? ContentType { get; }
+
+        /// <summary>The bytes read from the body.</summary>
+        public long bytesRead { get; }
 
         /// <summary>True when the body was cut at the byte cap, so the findings cover a partial page.</summary>
         public bool truncated { get; }
 
-        /// <summary>The absolute URL that was asked for.</summary>
-        public string Url { get; }
+        /// <summary>Why the page could not be read, or null when it was read.</summary>
+        public string? Failure { get; }
 
-        private static string? ParseFailure(object? failure)
-        {
-            if (failure != null && failure is not string)
-            {
-                throw new ArgumentException("A page result failure must be text or null.", nameof(failure));
-            }
-            return (string?)failure;
-        }
-
-        private static IReadOnlyList<A11yFinding> ParseFindings(object? findings)
-        {
-            if (findings is not IReadOnlyList<A11yFinding> list)
-            {
-                throw new ArgumentException("A page result needs a findings list; use an empty one for none.", nameof(findings));
-            }
-            return list;
-        }
-
-        private static (string? Failure, IReadOnlyList<A11yFinding> Findings, bool SortFindings) ParseRest(object?[] rest)
-        {
-            if (rest == null || rest.Length < 2 || rest.Length > 3)
-            {
-                throw new ArgumentException("A page result needs a failure text and a findings list, with an optional sort flag.", nameof(rest));
-            }
-            string? failure = ParseFailure(rest[0]);
-            IReadOnlyList<A11yFinding> findings = ParseFindings(rest[1]);
-            bool sortFindings = true;
-            if (rest.Length == 3)
-            {
-                sortFindings = ParseSort(rest[2]);
-            }
-            return (failure, findings, sortFindings);
-        }
-
-        private static bool ParseSort(object? sortFindings)
-        {
-            if (sortFindings is not bool sort)
-            {
-                throw new ArgumentException("A page result sort flag must be true or false.", nameof(sortFindings));
-            }
-            return sort;
-        }
+        /// <summary>The page findings, in document order then rule id.</summary>
+        public IReadOnlyList<A11yFinding> Findings { get { return _findings.AsReadOnly(); } }
     }
 }

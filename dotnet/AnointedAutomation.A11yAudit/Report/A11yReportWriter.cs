@@ -50,7 +50,21 @@ namespace AnointedAutomation.A11yAudit.Report
             html.Append("</table>\n");
 
             IReadOnlyList<RuleGroup> groups = GroupRules(site);
-            AppendHtmlTopFixes(html, groups);
+            if (groups.Count > 0)
+            {
+                html.Append("<h2>What to fix first</h2>\n<ol>\n");
+                int shown = 0;
+                for (int i = 0; i < groups.Count && shown < TopRuleCount; i++)
+                {
+                    shown++;
+                    html.Append("<li><code>").Append(Encode(groups[i].ruleId)).Append("</code> (")
+                        .Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
+                        .Append(groups[i].count == 1 ? " place): " : " places): ")
+                        .Append(Encode(groups[i].help)).Append(" <a href=\"").Append(Encode(groups[i].helpUrl))
+                        .Append("\">How to fix</a></li>\n");
+                }
+                html.Append("</ol>\n");
+            }
 
             for (int i = 0; i < site.Pages.Count; i++)
             {
@@ -124,7 +138,20 @@ namespace AnointedAutomation.A11yAudit.Report
             text.Append('\n');
 
             IReadOnlyList<RuleGroup> groups = GroupRules(site);
-            AppendMarkdownTopFixes(text, groups);
+            if (groups.Count > 0)
+            {
+                text.Append("## What to fix first\n\n");
+                int shown = 0;
+                for (int i = 0; i < groups.Count && shown < TopRuleCount; i++)
+                {
+                    shown++;
+                    text.Append(shown.ToString(CultureInfo.InvariantCulture)).Append(". **")
+                        .Append(groups[i].ruleId).Append("** (").Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
+                        .Append(groups[i].count == 1 ? " place): " : " places): ")
+                        .Append(EscapeMarkdown(groups[i].help)).Append(" [How to fix](").Append(groups[i].helpUrl).Append(")\n");
+                }
+                text.Append('\n');
+            }
 
             for (int i = 0; i < site.Pages.Count; i++)
             {
@@ -241,53 +268,6 @@ namespace AnointedAutomation.A11yAudit.Report
                 .Append(Count(site, impact).ToString(CultureInfo.InvariantCulture)).Append("</td></tr>\n");
         }
 
-        /// <summary>Writes the HTML top fixes section when the report has rule groups.</summary>
-        /// <param name="html">The page so far.</param>
-        /// <param name="groups">The grouped failed rules.</param>
-        private static void AppendHtmlTopFixes(StringBuilder html, IReadOnlyList<RuleGroup> groups)
-        {
-            if (groups.Count == 0)
-            {
-                return;
-            }
-
-            html.Append("<h2>What to fix first</h2>\n<ol>\n");
-            int shown = 0;
-            for (int i = 0; i < groups.Count && shown < TopRuleCount; i++)
-            {
-                shown++;
-                html.Append("<li><code>").Append(Encode(groups[i].ruleId)).Append("</code> (")
-                    .Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
-                    .Append(groups[i].count == 1 ? " place): " : " places): ")
-                    .Append(Encode(groups[i].help)).Append(" <a href=\"").Append(Encode(groups[i].helpUrl))
-                    .Append("\">How to fix</a></li>\n");
-            }
-            html.Append("</ol>\n");
-        }
-
-        /// <summary>Writes the Markdown top fixes section when the report has rule groups.</summary>
-        /// <param name="text">The report so far.</param>
-        /// <param name="groups">The grouped failed rules.</param>
-        private static void AppendMarkdownTopFixes(StringBuilder text, IReadOnlyList<RuleGroup> groups)
-        {
-            if (groups.Count == 0)
-            {
-                return;
-            }
-
-            text.Append("## What to fix first\n\n");
-            int shown = 0;
-            for (int i = 0; i < groups.Count && shown < TopRuleCount; i++)
-            {
-                shown++;
-                text.Append(shown.ToString(CultureInfo.InvariantCulture)).Append(". **")
-                    .Append(groups[i].ruleId).Append("** (").Append(groups[i].count.ToString(CultureInfo.InvariantCulture))
-                    .Append(groups[i].count == 1 ? " place): " : " places): ")
-                    .Append(EscapeMarkdown(groups[i].help)).Append(" [How to fix](").Append(groups[i].helpUrl).Append(")\n");
-            }
-            text.Append('\n');
-        }
-
         /// <summary>Orders rule groups by count, most first, then by id, so the report is stable.</summary>
         /// <param name="left">The first group.</param>
         /// <param name="right">The second group.</param>
@@ -362,7 +342,7 @@ namespace AnointedAutomation.A11yAudit.Report
                     entry.Key,
                     entry.Value,
                     rule == null ? "See the help page for this rule." : rule.Help,
-                    rule == null ? Uri.UriSchemeHttps + "://www.w3.org/WAI/WCAG22/quickref/" : rule.HelpUrl));
+                    rule == null ? "https://www.w3.org/WAI/WCAG22/quickref/" : rule.HelpUrl));
             }
 
             groups.Sort(CompareGroups);

@@ -60,22 +60,6 @@ namespace AnointedAutomation.A11yAudit.Rules
             return findings;
         }
 
-        /// <summary>Tells whether a field name is a known autofill field.</summary>
-        /// <param name="field">The field name.</param>
-        /// <returns>True when the autofill table lists it.</returns>
-        private static bool IsAutofillField(string field)
-        {
-            for (int i = 0; i < AriaTables.AutofillFieldNames.Count; i++)
-            {
-                if (string.Equals(AriaTables.AutofillFieldNames[i], field, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
         /// <summary>Tells whether a field name belongs to the phone or email family, the only fields a contact token may precede.</summary>
         /// <param name="field">The field name.</param>
         /// <returns>True for a phone or email field.</returns>
@@ -123,20 +107,6 @@ namespace AnointedAutomation.A11yAudit.Rules
                 return false;
             }
 
-            int index = SkipPrefixTokens(parts);
-            if (index < 0 || index != parts.Length - 1)
-            {
-                return false;
-            }
-
-            return IsAutofillField(parts[index]);
-        }
-
-        /// <summary>Skips the optional section, shipping/billing and contact tokens before a field name.</summary>
-        /// <param name="parts">The tokenized attribute value.</param>
-        /// <returns>The index of the field name, or -1 when a contact token is not followed by a contact field.</returns>
-        private static int SkipPrefixTokens(string[] parts)
-        {
             int index = 0;
             if (parts[index].StartsWith("section-", StringComparison.Ordinal) && parts[index].Length > "section-".Length)
             {
@@ -152,11 +122,25 @@ namespace AnointedAutomation.A11yAudit.Rules
             {
                 if (index + 1 >= parts.Length || !IsContactField(parts[index + 1]))
                 {
-                    return -1;
+                    return false;
                 }
                 index++;
             }
-            return index;
+            if (index != parts.Length - 1)
+            {
+                return false;
+            }
+
+            string field = parts[index];
+            for (int i = 0; i < AriaTables.AutofillFieldNames.Count; i++)
+            {
+                if (string.Equals(AriaTables.AutofillFieldNames[i], field, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 
