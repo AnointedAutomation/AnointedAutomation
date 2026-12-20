@@ -177,7 +177,7 @@ namespace AnointedAutomation.Cryptography
             }
             finally
             {
-                if (created == false)
+                if (!created)
                 {
                     CryptographicOperations.ZeroMemory(privateKey);
                 }
@@ -283,7 +283,7 @@ namespace AnointedAutomation.Cryptography
             }
             finally
             {
-                if (created == false)
+                if (!created)
                 {
                     CryptographicOperations.ZeroMemory(privateKey);
                 }
@@ -354,32 +354,38 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// Gets the 32 byte Ed25519 identity public key.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public ReadOnlyMemory<byte> IdentityPublicKey { get; }
+
+        /// <summary>
+        /// Gets the published one-time prekeys.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public IReadOnlyList<OneTimePrekeyPublic> OneTimePrekeys { get; }
 
         /// <summary>
         /// Gets the registration identifier of the device.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public uint RegistrationId { get; }
 
         /// <summary>
         /// Gets the identifier of the signed prekey.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public uint SignedPrekeyId { get; }
 
         /// <summary>
         /// Gets the 32 byte X25519 signed prekey public key.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public ReadOnlyMemory<byte> SignedPrekeyPublic { get; }
 
         /// <summary>
         /// Gets the 64 byte identity signature over the signed prekey.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public ReadOnlyMemory<byte> SignedPrekeySignature { get; }
-
-        /// <summary>
-        /// Gets the published one-time prekeys.
-        /// </summary>
-        public IReadOnlyList<OneTimePrekeyPublic> OneTimePrekeys { get; }
     }
 
     /// <summary>
@@ -505,7 +511,7 @@ namespace AnointedAutomation.Cryptography
         internal static bool TryEncodeDeviceId(string deviceId, Span<byte> destination, out int written)
         {
             written = 0;
-            if (IsValidDeviceId(deviceId) == false || deviceId.Length > destination.Length)
+            if (!IsValidDeviceId(deviceId) || deviceId.Length > destination.Length)
             {
                 return false;
             }
