@@ -85,7 +85,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// Factory constructor: uses the compiler-supplied caller information instead of a stack walk.
         /// </summary>
         private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string callerMemberName, string callerFilePath, int callerLineNumber)
-            : this(id, messageType, message, exception, null, null, (callerMemberName, callerFilePath, callerLineNumber))
+            : this(id, messageType, message, exception, null, null, callerMemberName, callerFilePath, callerLineNumber)
         {
         }
 
@@ -93,9 +93,8 @@ namespace AnointedAutomation.Optimization.Logging
         /// Factory constructor with an explicit category (null derives it from the caller file) and call-site properties
         /// (merged over the active <see cref="Scope"/> properties).
         /// </summary>
-        private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, (string callerMemberName, string callerFilePath, int callerLineNumber) caller)
+        private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
         {
-            (string callerMemberName, string callerFilePath, int lineNumber) = caller;
             this.id = id;
             this.Category = category == null ? FileStem(callerFilePath) : category;
             ApplyProperties(this, callProperties);
@@ -103,8 +102,8 @@ namespace AnointedAutomation.Optimization.Logging
             MessageSource = MessageSourceSetter;
             this.CallerMemberName = callerMemberName;
             this.CallerFilePath = callerFilePath;
-            this.callerLineNumber = lineNumber;
-            LocalOperationName = FormatOperationName(callerMemberName, callerFilePath, lineNumber);
+            this.callerLineNumber = callerLineNumber;
+            LocalOperationName = FormatOperationName(callerMemberName, callerFilePath, callerLineNumber);
             if (LocalOperationName == null)
             {
                 LocalOperationName = GetMethodNameFromStackTrace(new StackTrace());

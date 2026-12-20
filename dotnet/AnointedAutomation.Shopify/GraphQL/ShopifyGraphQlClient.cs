@@ -361,7 +361,7 @@ namespace AnointedAutomation.Shopify.GraphQL
                 _options.LogSink.Write(new ShopifyGraphQlLogEvent(ShopifyGraphQlLogKind.NonJsonBody, MessageType.Warning, operation, status, message, snippet, ex));
                 return;
             }
-            LogMessage.Warning(message, ex, LogProps.Of(("operation", operation), ("httpStatus", status)));
+            LogMessage.Warning(message, ex, ("operation", operation), ("httpStatus", status));
         }
 
         private async Task<Attempt> SendOnceAsync(string url, ShopifyGraphQlRequest request, CancellationToken cancellationToken)

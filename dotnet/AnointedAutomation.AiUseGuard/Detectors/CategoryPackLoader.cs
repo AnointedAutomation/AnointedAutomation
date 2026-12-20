@@ -337,12 +337,12 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 }
                 catch (RegexParseException ex)
                 {
-                    Log.Warning("Category pack pattern rejected", ex, LogProps.Of(("pack", category), ("index", index)));
+                    Log.Warning("Category pack pattern rejected", ex, ("pack", category), ("index", index));
                     throw new ArgumentException(PatternMessage(pack, index), JsonParameter, ex);
                 }
                 catch (NotSupportedException ex)
                 {
-                    Log.Warning("Category pack pattern rejected", ex, LogProps.Of(("pack", category), ("index", index)));
+                    Log.Warning("Category pack pattern rejected", ex, ("pack", category), ("index", index));
                     throw new ArgumentException(PatternMessage(pack, index), JsonParameter, ex);
                 }
 

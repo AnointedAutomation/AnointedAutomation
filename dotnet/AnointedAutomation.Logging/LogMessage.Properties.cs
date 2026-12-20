@@ -104,9 +104,9 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
-        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, (string callerMemberName, string callerFilePath, int callerLineNumber) caller)
+        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, (string Member, string File, int Line) caller)
         {
-            return new LogMessage(0, messageType, message, exception, category, callProperties, caller);
+            return new LogMessage(0, messageType, message, exception, category, callProperties, caller.Member, caller.File, caller.Line);
         }
 
         /// <summary>
@@ -135,6 +135,19 @@ namespace AnointedAutomation.Optimization.Logging
             ApplyProperties(log, callProperties);
             RaiseLogAdded(log);
             return log;
+        }
+
+        /// <summary>
+        /// Packs the inline call-site properties of a factory, skipping unused (null-key) slots.
+        /// </summary>
+        internal static (string Key, object? Value)[] Pack((string Key, object? Value) p1, (string Key, object? Value) p2, (string Key, object? Value) p3, (string Key, object? Value) p4)
+        {
+            List<(string Key, object? Value)> list = new List<(string Key, object? Value)>(4);
+            if (!string.IsNullOrEmpty(p1.Key)) list.Add(p1);
+            if (!string.IsNullOrEmpty(p2.Key)) list.Add(p2);
+            if (!string.IsNullOrEmpty(p3.Key)) list.Add(p3);
+            if (!string.IsNullOrEmpty(p4.Key)) list.Add(p4);
+            return list.ToArray();
         }
 
         /// <summary>

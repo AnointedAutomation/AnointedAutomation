@@ -1,8 +1,8 @@
 # Changelog: AnointedAutomation.Logging
 
-## 4.0.0 (breaking)
+## Unreleased
 
-Recompile every consumer. Pass one tuple directly or group two or more tuples with `LogProps.Of(("id", id), ("key", key))` in LogMessage and LogSource calls. Replace named p1 through p4 arguments with properties. Scope calls are unchanged. Subscriber and formatter failures still produce warnings except for out-of-memory, stack overflow and access violation exceptions, which propagate.
+Keep the existing LogMessage and LogSource factories, including the four named property slots and caller metadata. Category loggers now also accept one typed tuple through a shorter overload for each level. Existing calls require no migration.
 
 ## 3.0.0 (breaking)
 
