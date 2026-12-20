@@ -119,15 +119,7 @@ namespace AnointedAutomation.SEO.Redirects
             }
             CanonicalOptions rules = options == null ? new CanonicalOptions() : options;
 
-            string working = url.Trim();
-            if (rules.stripFragment)
-            {
-                int hash = working.IndexOf('#');
-                if (hash >= 0)
-                {
-                    working = working.Substring(0, hash);
-                }
-            }
+            string working = PrepareInput(url, rules);
 
             if (!Uri.TryCreate(working, UriKind.Absolute, out Uri? uri)
                 || (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
@@ -162,15 +154,7 @@ namespace AnointedAutomation.SEO.Redirects
             }
             CanonicalOptions rules = options == null ? new CanonicalOptions() : options;
 
-            string working = path.Trim();
-            if (rules.stripFragment)
-            {
-                int hash = working.IndexOf('#');
-                if (hash >= 0)
-                {
-                    working = working.Substring(0, hash);
-                }
-            }
+            string working = PrepareInput(path, rules);
 
             string? query = null;
             int question = working.IndexOf('?');
@@ -180,37 +164,7 @@ namespace AnointedAutomation.SEO.Redirects
                 working = working.Substring(0, question);
             }
 
-            int firstPathCharacter = 0;
-            while (firstPathCharacter < working.Length && (working[firstPathCharacter] == '/' || working[firstPathCharacter] == '\\'))
-            {
-                firstPathCharacter++;
-            }
-            working = "/" + working.Substring(firstPathCharacter);
-            if (rules.lowercasePath)
-            {
-                working = working.ToLowerInvariant();
-            }
-
-            switch (rules.trailingSlash)
-            {
-                case TrailingSlashMode.Add:
-                    if (!working.EndsWith("/", StringComparison.Ordinal))
-                    {
-                        working += "/";
-                    }
-                    break;
-                case TrailingSlashMode.Remove:
-                    if (working.Length > 1 && working.EndsWith("/", StringComparison.Ordinal))
-                    {
-                        working = working.TrimEnd('/');
-                        if (working.Length == 0)
-                        {
-                            working = "/";
-                        }
-                    }
-                    break;
-            }
-
+            working = NormalizeSlashes(working, rules);
             string? normalizedQuery = NormalizeQuery(query, rules);
             return normalizedQuery == null ? working : working + "?" + normalizedQuery;
         }
@@ -241,17 +195,10 @@ namespace AnointedAutomation.SEO.Redirects
             for (int i = 0; i < pairs.Length; i++)
             {
                 string pair = pairs[i];
-                if (pair.Length == 0)
+                if (ShouldKeepPair(pair, rules))
                 {
-                    continue;
+                    kept.Add(pair);
                 }
-                int equals = pair.IndexOf('=');
-                string name = equals < 0 ? pair : pair.Substring(0, equals);
-                if (rules.removeTrackingParameters && IsTrackingParameter(name) && !IsKept(name, rules))
-                {
-                    continue;
-                }
-                kept.Add(pair);
             }
 
             if (kept.Count == 0)
@@ -263,6 +210,61 @@ namespace AnointedAutomation.SEO.Redirects
                 kept.Sort(StringComparer.Ordinal);
             }
             return string.Join("&", kept);
+        }
+
+        private static string NormalizeSlashes(string working, CanonicalOptions rules)
+        {
+            working = "/" + working.TrimStart('/', '\\');
+            if (rules.lowercasePath)
+            {
+                working = working.ToLowerInvariant();
+            }
+
+            switch (rules.trailingSlash)
+            {
+                case TrailingSlashMode.Add:
+                    if (!working.EndsWith("/", StringComparison.Ordinal))
+                    {
+                        working += "/";
+                    }
+                    break;
+                case TrailingSlashMode.Remove:
+                    if (working.Length > 1 && working.EndsWith("/", StringComparison.Ordinal))
+                    {
+                        working = working.TrimEnd('/');
+                        if (working.Length == 0)
+                        {
+                            working = "/";
+                        }
+                    }
+                    break;
+            }
+            return working;
+        }
+
+        private static string PrepareInput(string url, CanonicalOptions rules)
+        {
+            string working = url.Trim();
+            if (rules.stripFragment)
+            {
+                int hash = working.IndexOf('#');
+                if (hash >= 0)
+                {
+                    working = working.Substring(0, hash);
+                }
+            }
+            return working;
+        }
+
+        private static bool ShouldKeepPair(string pair, CanonicalOptions rules)
+        {
+            if (pair.Length == 0)
+            {
+                return false;
+            }
+            int equals = pair.IndexOf('=');
+            string name = equals < 0 ? pair : pair.Substring(0, equals);
+            return !rules.removeTrackingParameters || !IsTrackingParameter(name) || IsKept(name, rules);
         }
     }
 }
