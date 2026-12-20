@@ -68,28 +68,28 @@ namespace AnointedAutomation.Search.Analysis
             EndOffset = endOffset;
             Type = type;
         }
-
-        /// <summary>The token text.</summary>
-        public string Term { get; }
+        /// <summary>The offset after the last character in the source text.</summary>
+        public int EndOffset { get; }
         /// <summary>The position of the token in the stream.</summary>
         public int Position { get; }
         /// <summary>How many positions the token spans.</summary>
         public int PositionLength { get; }
         /// <summary>The offset of the first character in the source text.</summary>
         public int StartOffset { get; }
-        /// <summary>The offset after the last character in the source text.</summary>
-        public int EndOffset { get; }
+
+        /// <summary>The token text.</summary>
+        public string Term { get; }
         /// <summary>What produced the token.</summary>
         public TokenType Type { get; }
 
-        /// <summary>The same token with another term.</summary>
-        public Token WithTerm(string term) => new Token(term, Position, PositionLength, StartOffset, EndOffset, Type);
+        /// <inheritdoc/>
+        public override string ToString() => Term + "@" + Position + (PositionLength > 1 ? "+" + PositionLength : string.Empty);
 
         /// <summary>The same token at another position.</summary>
         public Token WithPosition(int position, int positionLength) =>
             new Token(Term, position, positionLength, StartOffset, EndOffset, Type);
 
-        /// <inheritdoc/>
-        public override string ToString() => Term + "@" + Position + (PositionLength > 1 ? "+" + PositionLength : string.Empty);
+        /// <summary>The same token with another term.</summary>
+        public Token WithTerm(string term) => new Token(term, Position, PositionLength, StartOffset, EndOffset, Type);
     }
 }
