@@ -60,19 +60,24 @@ namespace AnointedAutomation.AiUseGuard.Guarding
             this.restorePlaceholders = restorePlaceholders;
         }
 
-        /// <summary>The engine that masks the prompt.</summary>
-        public RedactionEngine Engine { get; }
-
-        /// <summary>The detectors and mask styles one run uses.</summary>
-        public RedactionPolicy Policy { get; }
-
         /// <summary>The auditor that writes one entry set per call.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public RedactionAuditor Auditor { get; }
 
         /// <summary>Supplies the correlation id of one call.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public Func<string> CorrelationIdProvider { get; }
 
+        /// <summary>The engine that masks the prompt.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public RedactionEngine Engine { get; }
+
+        /// <summary>The detectors and mask styles one run uses.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public RedactionPolicy Policy { get; }
+
         /// <summary>True when the reply gets its placeholders back as the original values.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public bool restorePlaceholders { get; }
     }
 }

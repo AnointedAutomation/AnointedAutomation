@@ -103,24 +103,31 @@ namespace AnointedAutomation.Concepts.Conscience
         }
 
         /// <summary>The stable id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public CharterFacetId Id { get; }
 
+        /// <summary>The name of the <see cref="Love"/> bool that models it, or null when no love flag fits.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public string? LoveMember { get; }
+
+        /// <summary>The plain question an agent answers about a proposed action.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string Question { get; }
+
+        /// <summary>The sins it opposes.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public IReadOnlyList<SinId> Sins { get; }
+
         /// <summary>The tenet this facet serves.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public Tenet Tenet { get; }
 
         /// <summary>The verse that states it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public ScriptureReference Verse { get; }
 
-        /// <summary>The plain question an agent answers about a proposed action.</summary>
-        public string Question { get; }
-
-        /// <summary>The name of the <see cref="Love"/> bool that models it, or null when no love flag fits.</summary>
-        public string? LoveMember { get; }
-
         /// <summary>The virtues it upholds.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public IReadOnlyList<VirtueId> Virtues { get; }
-
-        /// <summary>The sins it opposes.</summary>
-        public IReadOnlyList<SinId> Sins { get; }
     }
 }

@@ -36,13 +36,16 @@ namespace AnointedAutomation.AiUseGuard.Policy
             this.Rule = rule;
         }
 
-        /// <summary>The short name a person reads.</summary>
-        public string Name { get; }
-
         /// <summary>One sentence that says which data this is.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Description { get; }
 
+        /// <summary>The short name a person reads.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Name { get; }
+
         /// <summary>What the policy allows with this data.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public DataClassRule Rule { get; }
     }
 }
