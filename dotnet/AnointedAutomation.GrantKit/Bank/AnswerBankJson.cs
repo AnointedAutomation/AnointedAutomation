@@ -48,18 +48,9 @@ namespace AnointedAutomation.GrantKit.Bank
         /// <exception cref="JsonException">The text is not valid JSON.</exception>
         public static AnswerBank Import(string json, IAnswerBankStore store, IGrantClock clock)
         {
-            if (json == null)
-            {
-                throw new ArgumentNullException(nameof(json));
-            }
-            if (store == null)
-            {
-                throw new ArgumentNullException(nameof(store));
-            }
-            if (clock == null)
-            {
-                throw new ArgumentNullException(nameof(clock));
-            }
+            ArgumentNullException.ThrowIfNull(json);
+            ArgumentNullException.ThrowIfNull(store);
+            ArgumentNullException.ThrowIfNull(clock);
             int held = store.All().Count;
             if (held != 0)
             {

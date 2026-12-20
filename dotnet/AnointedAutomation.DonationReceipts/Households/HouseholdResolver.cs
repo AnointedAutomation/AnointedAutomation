@@ -28,14 +28,8 @@ namespace AnointedAutomation.DonationReceipts
         /// <exception cref="ArgumentException">An element of <paramref name="donors"/> is null, or a donor id repeats.</exception>
         public static HouseholdResult Resolve(IEnumerable<Donor> donors, HouseholdOptions options)
         {
-            if (donors == null)
-            {
-                throw new ArgumentNullException(nameof(donors));
-            }
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+            ArgumentNullException.ThrowIfNull(donors);
+            ArgumentNullException.ThrowIfNull(options);
 
             List<Donor> ordered = new List<Donor>();
             foreach (Donor donor in donors)

@@ -127,10 +127,7 @@ namespace AnointedAutomation.SEO.Feeds
         /// <exception cref="ArgumentNullException"><paramref name="product"/> is null.</exception>
         public static Dictionary<string, object?> ToRow(FeedProduct product)
         {
-            if (product == null)
-            {
-                throw new ArgumentNullException(nameof(product));
-            }
+            ArgumentNullException.ThrowIfNull(product);
 
             bool hasVariants = !Blank(product.ItemGroupId)
                 && product.VariantAttributes != null

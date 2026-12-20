@@ -163,26 +163,11 @@ namespace AnointedAutomation.SEO.Audit
             SeoReport report,
             CancellationToken cancellationToken)
         {
-            if (getOnce == null)
-            {
-                throw new ArgumentNullException(nameof(getOnce));
-            }
-            if (getBlocked == null)
-            {
-                throw new ArgumentNullException(nameof(getBlocked));
-            }
-            if (urls == null)
-            {
-                throw new ArgumentNullException(nameof(urls));
-            }
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
-            if (report == null)
-            {
-                throw new ArgumentNullException(nameof(report));
-            }
+            ArgumentNullException.ThrowIfNull(getOnce);
+            ArgumentNullException.ThrowIfNull(getBlocked);
+            ArgumentNullException.ThrowIfNull(urls);
+            ArgumentNullException.ThrowIfNull(options);
+            ArgumentNullException.ThrowIfNull(report);
 
             if (urls.Count == 0)
             {

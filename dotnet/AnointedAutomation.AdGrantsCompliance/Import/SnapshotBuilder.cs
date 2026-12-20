@@ -52,14 +52,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
         /// <exception cref="AdGrantsCsvException">A report cannot be read.</exception>
         public static AccountSnapshot FromReports(ReportSet reports, ColumnOverrides overrides)
         {
-            if (reports == null)
-            {
-                throw new ArgumentNullException(nameof(reports));
-            }
-            if (overrides == null)
-            {
-                throw new ArgumentNullException(nameof(overrides));
-            }
+            ArgumentNullException.ThrowIfNull(reports);
+            ArgumentNullException.ThrowIfNull(overrides);
 
             List<CampaignDraft> campaigns = new List<CampaignDraft>();
             Dictionary<string, CampaignDraft> campaignsByName = new Dictionary<string, CampaignDraft>(StringComparer.Ordinal);

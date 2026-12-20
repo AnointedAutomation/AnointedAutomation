@@ -53,10 +53,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
-            if (tokens == null)
-            {
-                throw new ArgumentNullException(nameof(tokens));
-            }
+            ArgumentNullException.ThrowIfNull(tokens);
             // The first token at each position is the shingle unit (Lucene shingles the main path).
             List<Token> units = new List<Token>();
             int lastPos = -1;

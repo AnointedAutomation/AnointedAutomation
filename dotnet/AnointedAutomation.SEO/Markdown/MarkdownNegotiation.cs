@@ -192,10 +192,7 @@ namespace AnointedAutomation.SEO.Markdown
         /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
         public static MarkdownResponse Handle(MarkdownRequest request)
         {
-            if (request == null)
-            {
-                throw new ArgumentNullException(nameof(request));
-            }
+            ArgumentNullException.ThrowIfNull(request);
 
             if (!string.Equals(request.Method, "GET", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(request.Method, "HEAD", StringComparison.OrdinalIgnoreCase))

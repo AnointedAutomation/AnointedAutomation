@@ -34,22 +34,10 @@ namespace AnointedAutomation.DonationReceipts.Statements
             int year,
             StatementOptions options)
         {
-            if (organization == null)
-            {
-                throw new ArgumentNullException(nameof(organization));
-            }
-            if (donors == null)
-            {
-                throw new ArgumentNullException(nameof(donors));
-            }
-            if (gifts == null)
-            {
-                throw new ArgumentNullException(nameof(gifts));
-            }
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+            ArgumentNullException.ThrowIfNull(organization);
+            ArgumentNullException.ThrowIfNull(donors);
+            ArgumentNullException.ThrowIfNull(gifts);
+            ArgumentNullException.ThrowIfNull(options);
             if (year < 1 || year > 9999)
             {
                 throw new ArgumentOutOfRangeException(nameof(year), "The year must be a four-digit calendar year.");

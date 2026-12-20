@@ -49,14 +49,8 @@ namespace AnointedAutomation.A11yAudit
             IReadOnlyList<AxePageResults>? imports,
             CancellationToken cancellationToken)
         {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
-            if (fetcher == null)
-            {
-                throw new ArgumentNullException(nameof(fetcher));
-            }
+            ArgumentNullException.ThrowIfNull(options);
+            ArgumentNullException.ThrowIfNull(fetcher);
 
             CrawlOutcome crawl = await new SiteCrawler(fetcher)
                 .CrawlAsync(startUrl, options, cancellationToken)

@@ -22,10 +22,7 @@ namespace AnointedAutomation.GrantKit.Templates
         /// </exception>
         internal static TemplateNode Read(string yaml)
         {
-            if (yaml == null)
-            {
-                throw new ArgumentNullException(nameof(yaml));
-            }
+            ArgumentNullException.ThrowIfNull(yaml);
             string[] rawLines = yaml.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
             List<YamlLine> lines = new List<YamlLine>(rawLines.Length);
             for (int i = 0; i < rawLines.Length; i++)

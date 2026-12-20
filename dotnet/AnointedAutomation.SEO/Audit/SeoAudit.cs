@@ -334,10 +334,7 @@ namespace AnointedAutomation.SEO.Audit
             {
                 options = new SeoAuditOptions();
             }
-            if (pages == null)
-            {
-                throw new ArgumentNullException(nameof(pages));
-            }
+            ArgumentNullException.ThrowIfNull(pages);
             ValidateOptions(options);
             ValidatePages(pages);
 

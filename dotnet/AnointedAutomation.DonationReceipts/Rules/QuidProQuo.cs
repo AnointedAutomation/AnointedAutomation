@@ -29,14 +29,8 @@ namespace AnointedAutomation.DonationReceipts.Rules
         /// </exception>
         public static QuidProQuoResult Evaluate(Gift gift, StatementTexts texts, bool organizationIsReligious)
         {
-            if (gift == null)
-            {
-                throw new ArgumentNullException(nameof(gift));
-            }
-            if (texts == null)
-            {
-                throw new ArgumentNullException(nameof(texts));
-            }
+            ArgumentNullException.ThrowIfNull(gift);
+            ArgumentNullException.ThrowIfNull(texts);
 
             long? payment = gift.AmountMinor;
             if (gift.Kind == GiftKind.NonCash || !payment.HasValue)

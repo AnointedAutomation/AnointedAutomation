@@ -20,10 +20,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <returns>The stemmed word.</returns>
         public static string Stem(string word)
         {
-            if (word == null)
-            {
-                throw new ArgumentNullException(nameof(word));
-            }
+            ArgumentNullException.ThrowIfNull(word);
             int len = word.Length;
             if (len < 3 || word[len - 1] != 's')
             {

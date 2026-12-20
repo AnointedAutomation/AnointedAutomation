@@ -104,10 +104,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
         /// <exception cref="ArgumentNullException">The snapshot is null.</exception>
         internal static string LowCtrKeywordFix(AccountSnapshot snapshot)
         {
-            if (snapshot == null)
-            {
-                throw new ArgumentNullException(nameof(snapshot));
-            }
+            ArgumentNullException.ThrowIfNull(snapshot);
 
             List<LowCtrKeyword> keywords = new List<LowCtrKeyword>();
             for (int i = 0; i < snapshot.Campaigns.Count; i++)

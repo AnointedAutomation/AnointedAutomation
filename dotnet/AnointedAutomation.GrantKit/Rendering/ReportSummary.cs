@@ -74,14 +74,8 @@ namespace AnointedAutomation.GrantKit.Rendering
         /// <exception cref="ArgumentException">The report names another template, or a field the template does not have.</exception>
         internal static ReportSummary Build(ReportTemplate template, MappedReport report)
         {
-            if (template == null)
-            {
-                throw new ArgumentNullException(nameof(template));
-            }
-            if (report == null)
-            {
-                throw new ArgumentNullException(nameof(report));
-            }
+            ArgumentNullException.ThrowIfNull(template);
+            ArgumentNullException.ThrowIfNull(report);
             if (!string.Equals(report.TemplateId, template.Id, StringComparison.Ordinal))
             {
                 throw new ArgumentException(

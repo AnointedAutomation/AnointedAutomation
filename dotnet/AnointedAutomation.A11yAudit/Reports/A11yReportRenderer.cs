@@ -37,10 +37,7 @@ namespace AnointedAutomation.A11yAudit
         /// <exception cref="ArgumentNullException"><paramref name="report"/> is null.</exception>
         public static string ToHtml(A11yReport report)
         {
-            if (report == null)
-            {
-                throw new ArgumentNullException(nameof(report));
-            }
+            ArgumentNullException.ThrowIfNull(report);
 
             StringBuilder html = new StringBuilder(8192);
             Line(html, "<!DOCTYPE html>");
@@ -155,10 +152,7 @@ namespace AnointedAutomation.A11yAudit
         /// <exception cref="ArgumentNullException"><paramref name="report"/> is null.</exception>
         public static string ToMarkdown(A11yReport report)
         {
-            if (report == null)
-            {
-                throw new ArgumentNullException(nameof(report));
-            }
+            ArgumentNullException.ThrowIfNull(report);
 
             StringBuilder markdown = new StringBuilder(8192);
             Line(markdown, "# " + Title);
@@ -249,10 +243,7 @@ namespace AnointedAutomation.A11yAudit
         /// <exception cref="ArgumentNullException"><paramref name="report"/> is null.</exception>
         public static string ToText(A11yReport report)
         {
-            if (report == null)
-            {
-                throw new ArgumentNullException(nameof(report));
-            }
+            ArgumentNullException.ThrowIfNull(report);
 
             StringBuilder text = new StringBuilder(8192);
             Line(text, Title.ToUpperInvariant());

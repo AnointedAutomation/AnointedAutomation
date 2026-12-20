@@ -23,10 +23,7 @@ namespace AnointedAutomation.Deliverability.Dkim
         /// <exception cref="ArgumentNullException"><paramref name="der"/> is null.</exception>
         internal static int? ReadRsaModulusBits(byte[] der)
         {
-            if (der == null)
-            {
-                throw new ArgumentNullException(nameof(der));
-            }
+            ArgumentNullException.ThrowIfNull(der);
 
             int offset = 0;
             if (!TryReadTlv(der, ref offset, der.Length, out byte outerTag, out int outerStart, out int outerEnd))

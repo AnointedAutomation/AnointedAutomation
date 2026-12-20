@@ -48,14 +48,8 @@ namespace AnointedAutomation.GrantKit.Mapping
         /// <exception cref="ArgumentException"><paramref name="spec"/> names a transform the kit does not know.</exception>
         public static TransformOutcome Apply(TransformSpec spec, IReadOnlyList<JsonElement> values, JsonElement programData)
         {
-            if (spec == null)
-            {
-                throw new ArgumentNullException(nameof(spec));
-            }
-            if (values == null)
-            {
-                throw new ArgumentNullException(nameof(values));
-            }
+            ArgumentNullException.ThrowIfNull(spec);
+            ArgumentNullException.ThrowIfNull(values);
 
             values = Expanded(values);
             if (string.Equals(spec.Name, "sum", StringComparison.Ordinal))
