@@ -5,6 +5,7 @@
 
 using AnointedAutomation.Objects.Account;
 using AnointedAutomation.Objects.Google;
+using MongoDB.Bson;
 using Newtonsoft.Json;
 using Xunit;
 
@@ -83,6 +84,27 @@ namespace AnointedAutomation.Objects.Tests
             User user = new User { Email = "plain@example.com" };
 
             Assert.Null(user.SSO);
+        }
+        [Fact]
+        public void GoogleTokenInfo_StoresExpiresInAsCamelCaseBsonElement()
+        {
+            GoogleTokenInfo token = new GoogleTokenInfo { expiresIn = 3599 };
+
+            BsonDocument doc = token.ToBsonDocument();
+
+            Assert.True(doc.Contains("expiresIn"));
+            Assert.False(doc.Contains("expires_in"));
+            Assert.Equal(3599L, doc["expiresIn"].AsInt64);
+        }
+
+        [Fact]
+        public void GoogleTokenInfo_BindsGoogleExpiresInJsonToExpiresIn()
+        {
+            GoogleTokenInfo? token = JsonConvert.DeserializeObject<GoogleTokenInfo>("{\"expires_in\":3599}");
+
+            Assert.NotNull(token);
+            Assert.Equal(3599L, token.expiresIn);
+            Assert.Contains("\"expires_in\":3599", JsonConvert.SerializeObject(token));
         }
     }
 }
