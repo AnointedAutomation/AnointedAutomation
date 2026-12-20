@@ -11,20 +11,6 @@ namespace AnointedAutomation.DataQuality
     /// </summary>
     public sealed class DecimalRangeCheck : IFieldCheck
     {
-        /// <summary>Gets the short name of this check: <c>decimal-range</c>.</summary>
-        public string RuleId
-        {
-            get { return "decimal-range"; }
-        }
-
-        /// <summary>Gets the field this check applies to.</summary>
-        public string Field { get; }
-
-        /// <summary>Gets the inclusive minimum allowed value.</summary>
-        public decimal Min { get; }
-
-        /// <summary>Gets the inclusive maximum allowed value.</summary>
-        public decimal Max { get; }
 
         /// <summary>
         /// Creates a decimal range check for one field.
@@ -49,6 +35,20 @@ namespace AnointedAutomation.DataQuality
             Field = field;
             Min = min;
             Max = max;
+        }
+
+        /// <summary>Gets the field this check applies to.</summary>
+        public string Field { get; }
+
+        /// <summary>Gets the inclusive maximum allowed value.</summary>
+        public decimal Max { get; }
+
+        /// <summary>Gets the inclusive minimum allowed value.</summary>
+        public decimal Min { get; }
+        /// <summary>Gets the short name of this check: <c>decimal-range</c>.</summary>
+        public string RuleId
+        {
+            get { return "decimal-range"; }
         }
 
         /// <summary>

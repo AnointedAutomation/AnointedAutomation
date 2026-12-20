@@ -8,11 +8,11 @@ namespace AnointedAutomation.DataQuality
     /// </summary>
     public interface IFieldCheck
     {
-        /// <summary>Gets the stable id of this check, used as the finding rule id.</summary>
-        string RuleId { get; }
-
         /// <summary>Gets the field this check applies to.</summary>
         string Field { get; }
+
+        /// <summary>Gets the stable id of this check, used as the finding rule id.</summary>
+        string RuleId { get; }
 
         /// <summary>
         /// Checks one value.
