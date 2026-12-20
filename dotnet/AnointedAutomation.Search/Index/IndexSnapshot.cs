@@ -8,6 +8,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AnointedAutomation.Search.Analysis;
 
 namespace AnointedAutomation.Search.Index
@@ -69,28 +70,7 @@ namespace AnointedAutomation.Search.Index
                 options.Add(f.Options);
                 names.Add(f.Name);
             }
-            List<List<string>[]> texts = new List<List<string>[]>(docs.Length);
-            foreach (TDocument doc in docs)
-            {
-                List<string>[] perField = new List<string>[textFields.Count];
-                for (int f = 0; f < textFields.Count; f++)
-                {
-                    List<string> values = new List<string>();
-                    IEnumerable<string?>? raw = textFields[f].Values(doc);
-                    if (raw != null)
-                    {
-                        foreach (string? v in raw)
-                        {
-                            if (!string.IsNullOrWhiteSpace(v))
-                            {
-                                values.Add(v);
-                            }
-                        }
-                    }
-                    perField[f] = values;
-                }
-                texts.Add(perField);
-            }
+            List<List<string>[]> texts = CollectTexts(docs, textFields);
             InvertedIndex index = new InvertedIndex(options, names, texts, schema.Analyzer);
             Dictionary<string, FastFieldColumn> columns = new Dictionary<string, FastFieldColumn>(StringComparer.Ordinal);
             foreach (FastFieldDefinition<TDocument> f in fastFields)
@@ -98,6 +78,18 @@ namespace AnointedAutomation.Search.Index
                 columns[f.Name] = FastFieldColumn.Build(f, docs);
             }
             return new IndexSnapshot<TDocument>(docs, index, columns, generation);
+        }
+
+        private static List<List<string>[]> CollectTexts(TDocument[] docs, IReadOnlyList<TextFieldDefinition<TDocument>> textFields)
+        {
+            return docs.Select(doc =>
+                textFields.Select(f =>
+                    ValuesOrEmpty(f.Values(doc)).OfType<string>().Where(v => !string.IsNullOrWhiteSpace(v)).ToList()
+                ).ToArray()
+            ).ToList();
+
+            static IEnumerable<string?> ValuesOrEmpty(IEnumerable<string?>? values) =>
+                values == null ? Enumerable.Empty<string?>() : values;
         }
     }
 }

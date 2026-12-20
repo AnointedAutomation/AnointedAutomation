@@ -155,7 +155,7 @@ namespace AnointedAutomation.Search.Fuzzy
             return MultistateDistance(current, query.Length);
         }
 
-        public MultiState InitialStates()
+        public static MultiState InitialStates()
         {
             MultiState ms = new MultiState();
             ms.AddState(new NfaState(0, 0, false));
