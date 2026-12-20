@@ -47,26 +47,11 @@ namespace AnointedAutomation.SEO.Crawling
             UserAgent = userAgent;
         }
 
-        /// <summary>The most bytes one answer may carry. The default of the owning <see cref="GuardedFetcher"/>.</summary>
-        public int maxBytes { get; }
-
-        /// <summary>How many redirects one request may follow.</summary>
-        public int maxRedirects { get; }
-
-        /// <summary>How long one request may take before it is cut.</summary>
-        public TimeSpan timeout { get; }
-
-        /// <summary>The User-Agent every request sends.</summary>
-        public string UserAgent { get; }
-
         /// <summary>
         /// When true, loopback and private network targets are fetched. Off by default, so a URL from an untrusted
         /// source cannot make the caller read the local network or a cloud metadata service.
         /// </summary>
         public bool allowPrivateHosts { get; set; }
-
-        /// <summary>Resolves a host name for the host guard. Defaults to the system resolver; tests replace it.</summary>
-        public Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? ResolveHost { get; set; }
 
         /// <summary>
         /// The handler every request goes through. It must not follow redirects itself, because the fetcher follows
@@ -75,5 +60,20 @@ namespace AnointedAutomation.SEO.Crawling
         /// connects to the address it validated. A supplied handler owns that connect-time guard.
         /// </summary>
         public HttpMessageHandler? Handler { get; set; }
+
+        /// <summary>The most bytes one answer may carry. The default of the owning <see cref="GuardedFetcher"/>.</summary>
+        public int maxBytes { get; }
+
+        /// <summary>How many redirects one request may follow.</summary>
+        public int maxRedirects { get; }
+
+        /// <summary>Resolves a host name for the host guard. Defaults to the system resolver; tests replace it.</summary>
+        public Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? ResolveHost { get; set; }
+
+        /// <summary>How long one request may take before it is cut.</summary>
+        public TimeSpan timeout { get; }
+
+        /// <summary>The User-Agent every request sends.</summary>
+        public string UserAgent { get; }
     }
 }
