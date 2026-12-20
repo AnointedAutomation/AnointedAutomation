@@ -581,10 +581,6 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The formatted method name, or null.</returns>
         private static string? TryResolveAsyncMethodName(string declaringTypeName)
         {
-            if (!declaringTypeName.Contains("+<") || !declaringTypeName.Contains(">d"))
-            {
-                return null;
-            }
             int startIndex = declaringTypeName.IndexOf("+<") + 2;
             int endIndex = declaringTypeName.IndexOf(">d", startIndex);
             if (startIndex <= 1 || endIndex <= startIndex)

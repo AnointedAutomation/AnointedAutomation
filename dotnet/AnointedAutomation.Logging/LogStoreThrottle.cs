@@ -199,7 +199,7 @@ namespace AnointedAutomation.Optimization.Logging
         private static LogStoreThrottleSummary Summarize(State state, DateTime now)
         {
             StringBuilder text = new StringBuilder();
-            text.Append(string.Create(CultureInfo.InvariantCulture,
+            text.Append(FormattableString.Invariant(
                 $"[{state.Suppressed} similar {state.Level} entr(ies) suppressed by the log throttle between {state.WindowStart:u} and {now:u}] "));
             text.Append(state.Category).Append(": '").Append(Clip(state.Template, 300)).Append('\'');
             if (state.Samples.Count > 0)
