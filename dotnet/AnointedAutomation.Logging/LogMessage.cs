@@ -44,46 +44,103 @@ namespace AnointedAutomation.Optimization.Logging
             // Walk up the stack to find the first non-framework method
             for (int i = 1; i < stackTrace.FrameCount; i++)
             {
-                StackFrame? frame = stackTrace.GetFrame(i);
-                if (frame == null) continue;
-
-                System.Reflection.MethodBase? method = frame.GetMethod();
-                if (method == null) continue;
-
-                string declaringTypeName = DescribeDeclaringType(method);
-                string methodName = method.Name;
-
-                // Skip LogMessage constructors
-                if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal)) continue;
-
-                // Check if this is an async state machine generated method
-                if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal) && declaringTypeName.Contains("+<") && declaringTypeName.Contains(">d"))
+                string? resolved = ResolveFrame(stackTrace.GetFrame(i));
+                if (resolved != null)
                 {
-                    // Extract the actual method name from the compiler-generated type name
-                    // Format: Namespace.Class+<MethodName>d__XX
-                    int startIndex = declaringTypeName.IndexOf("+<") + 2;
-                    int endIndex = declaringTypeName.IndexOf(">d", startIndex);
-                    
-                    if (startIndex > 1 && endIndex > startIndex)
-                    {
-                        string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
-                        // Get the actual class name (before the +)
-                        string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
-                        return $"{actualClassName}.{actualMethodName}";
-                    }
+                    return resolved;
                 }
-
-                // Check if this is a lambda or anonymous method  
-                if (methodName.Contains("<") && methodName.Contains(">"))
-                {
-                    // This is a lambda/anonymous method, keep looking up the stack
-                    continue;
-                }
-
-                // For regular methods, return the full name
-                return $"{declaringTypeName}.{methodName}";
             }
 
+            string? fallback = ResolveFallbackFrame(stackTrace);
+            if (fallback != null)
+            {
+                return fallback;
+            }
+
+            // No frame could be resolved: say so with the facts we have instead of pretending to know the caller.
+            return $"unresolved caller (stack frames: {stackTrace.FrameCount})";
+        }
+
+        /// <summary>
+        /// Resolves the caller name from one stack frame, or null when the frame is skipped and the next one is tried.
+        /// </summary>
+        /// <param name="frame">The frame to inspect.</param>
+        /// <returns>The formatted method name, or null to skip the frame.</returns>
+        private static string? ResolveFrame(StackFrame? frame)
+        {
+            if (frame == null)
+            {
+                return null;
+            }
+
+            System.Reflection.MethodBase? method = frame.GetMethod();
+            if (method == null)
+            {
+                return null;
+            }
+
+            string declaringTypeName = DescribeDeclaringType(method);
+            string methodName = method.Name;
+
+            // Skip LogMessage constructors
+            if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            string? asyncStateMachineName = TryFormatAsyncStateMachineName(methodName, declaringTypeName);
+            if (asyncStateMachineName != null)
+            {
+                return asyncStateMachineName;
+            }
+
+            // Check if this is a lambda or anonymous method
+            if (methodName.Contains("<") && methodName.Contains(">"))
+            {
+                // This is a lambda/anonymous method, keep looking up the stack
+                return null;
+            }
+
+            // For regular methods, return the full name
+            return $"{declaringTypeName}.{methodName}";
+        }
+
+        /// <summary>
+        /// Formats the actual method name for an async state machine's MoveNext frame, or null when the frame is not
+        /// one.
+        /// </summary>
+        /// <param name="methodName">The frame's method name.</param>
+        /// <param name="declaringTypeName">The declaring type's name.</param>
+        /// <returns>The async method name, or null.</returns>
+        private static string? TryFormatAsyncStateMachineName(string methodName, string declaringTypeName)
+        {
+            if (!string.Equals(methodName, "MoveNext", StringComparison.Ordinal) || !declaringTypeName.Contains("+<") || !declaringTypeName.Contains(">d"))
+            {
+                return null;
+            }
+
+            // Extract the actual method name from the compiler-generated type name
+            // Format: Namespace.Class+<MethodName>d__XX
+            int startIndex = declaringTypeName.IndexOf("+<") + 2;
+            int endIndex = declaringTypeName.IndexOf(">d", startIndex);
+            if (startIndex <= 1 || endIndex <= startIndex)
+            {
+                return null;
+            }
+
+            string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
+            // Get the actual class name (before the +)
+            string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
+            return $"{actualClassName}.{actualMethodName}";
+        }
+
+        /// <summary>
+        /// Resolves the caller name from the first frame when the walk found no method.
+        /// </summary>
+        /// <param name="stackTrace">The stack trace to analyze.</param>
+        /// <returns>The formatted method name, or null when the first frame has no method.</returns>
+        private static string? ResolveFallbackFrame(StackTrace stackTrace)
+        {
             // Fallback to the first frame method
             StackFrame? fallbackFrame = stackTrace.GetFrame(1);
             if (fallbackFrame != null)
@@ -95,8 +152,7 @@ namespace AnointedAutomation.Optimization.Logging
                 }
             }
 
-            // No frame could be resolved: say so with the facts we have instead of pretending to know the caller.
-            return $"unresolved caller (stack frames: {stackTrace.FrameCount})";
+            return null;
         }
 
         /// <summary>
@@ -107,6 +163,40 @@ namespace AnointedAutomation.Optimization.Logging
         /// </summary>
         public LogMessage()
         {
+        }
+
+        /// <summary>
+        /// Factory constructor with an explicit category (null derives it from the caller file) and call-site properties
+        /// (merged over the active <see cref="Scope"/> properties).
+        /// </summary>
+        private LogMessage(LogMessageInput input)
+        {
+            Exception? exception = input.Exception;
+            this.id = input.Id;
+            this.Category = input.Category == null ? FileStem(input.CallerFilePath) : input.Category;
+            ApplyProperties(this, input.CallProperties);
+            timeStamp = DateTime.UtcNow;
+            MessageSource = MessageSourceSetter;
+            this.CallerMemberName = input.CallerMemberName;
+            this.CallerFilePath = input.CallerFilePath;
+            this.callerLineNumber = input.CallerLineNumber;
+            LocalOperationName = FormatOperationName(input.CallerMemberName, input.CallerFilePath, input.CallerLineNumber);
+            if (LocalOperationName == null)
+            {
+                LocalOperationName = GetMethodNameFromStackTrace(new StackTrace());
+            }
+            this.messageType = input.MessageType;
+            if (exception == null)
+            {
+                this.Message = input.Message;
+            }
+            else
+            {
+                // The full ToString keeps the type, inner exceptions and the stack with file:line, so the message alone is complete.
+                this.Message = input.Message + Environment.NewLine + exception.ToString();
+                ExceptionType = exception.GetType().FullName;
+            }
+            RaiseLogAdded(this);
         }
 
         /// <summary>
@@ -148,41 +238,8 @@ namespace AnointedAutomation.Optimization.Logging
         /// Factory constructor: uses the compiler-supplied caller information instead of a stack walk.
         /// </summary>
         private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string callerMemberName, string callerFilePath, int callerLineNumber)
-            : this(id, messageType, message, exception, null, null, callerMemberName, callerFilePath, callerLineNumber)
+            : this(new LogMessageInput(id, messageType, message, exception, null, null, callerMemberName, callerFilePath, callerLineNumber))
         {
-        }
-
-        /// <summary>
-        /// Factory constructor with an explicit category (null derives it from the caller file) and call-site properties
-        /// (merged over the active <see cref="Scope"/> properties).
-        /// </summary>
-        private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
-        {
-            this.id = id;
-            this.Category = category == null ? FileStem(callerFilePath) : category;
-            ApplyProperties(this, callProperties);
-            timeStamp = DateTime.UtcNow;
-            MessageSource = MessageSourceSetter;
-            this.CallerMemberName = callerMemberName;
-            this.CallerFilePath = callerFilePath;
-            this.callerLineNumber = callerLineNumber;
-            LocalOperationName = FormatOperationName(callerMemberName, callerFilePath, callerLineNumber);
-            if (LocalOperationName == null)
-            {
-                LocalOperationName = GetMethodNameFromStackTrace(new StackTrace());
-            }
-            this.messageType = messageType;
-            if (exception == null)
-            {
-                this.Message = message;
-            }
-            else
-            {
-                // The full ToString keeps the type, inner exceptions and the stack with file:line, so the message alone is complete.
-                this.Message = message + Environment.NewLine + exception.ToString();
-                ExceptionType = exception.GetType().FullName;
-            }
-            RaiseLogAdded(this);
         }
 
         /// <summary>
