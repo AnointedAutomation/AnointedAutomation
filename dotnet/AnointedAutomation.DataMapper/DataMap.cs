@@ -181,11 +181,11 @@ namespace AnointedAutomation.DataMapper
         /// </summary>
         internal sealed class ParsedMapping
         {
+            public bool IsRequired;
             public PathSegments SourceSegments;
             public PathSegments TargetSegments;
-            public bool IsRequired;
-            public JsonNode? DefaultValue;
             public IValueConverter? Converter;
+            public JsonNode? DefaultValue;
         }
 
         /// <summary>
