@@ -124,42 +124,36 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class StoreDataInventory
     {
-        /// <summary>Equivalent store-specific labels for one kind of collected data.</summary>
-        private sealed record DataLabels(string AppleCategory, string AppleDetail, string GoogleCategory, string GoogleDetail);
-
-        /// <summary>Equivalent store-specific purposes for a data use.</summary>
-        private sealed record PurposeLabels(string Apple, string Google);
-
-        private const string LocationLabel = "Location";
         private const string ContactsLabel = "Contacts";
 
-        private static readonly DataLabels EmailAddress = new DataLabels("Contact Info", "Email Address", "Personal info", "Email address");
-        private static readonly DataLabels ContactName = new DataLabels("Contact Info", "Name", "Personal info", "Name");
-        private static readonly DataLabels UserId = new DataLabels("Identifiers", "User ID", "Personal info", "User IDs");
-        private static readonly DataLabels PreciseLocation = new DataLabels(LocationLabel, "Precise Location", LocationLabel, "Precise location");
-        private static readonly DataLabels PhotosOrVideos = new DataLabels("User Content", "Photos or Videos", "Photos and videos", "Photos");
-        private static readonly DataLabels AudioData = new DataLabels("User Content", "Audio Data", "Audio", "Voice or sound recordings");
-        private static readonly DataLabels Contacts = new DataLabels(ContactsLabel, ContactsLabel, ContactsLabel, ContactsLabel);
-        private static readonly DataLabels Health = new DataLabels("Health & Fitness", "Health", "Health and fitness", "Health info");
-        private static readonly DataLabels PurchaseHistory = new DataLabels("Purchases", "Purchase History", "Financial info", "Purchase history");
-        private static readonly DataLabels PaymentInfo = new DataLabels("Financial Info", "Payment Info", "Financial info", "Payment info");
-        private static readonly DataLabels DeviceId = new DataLabels("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs");
-        private static readonly DataLabels ProductInteraction = new DataLabels("Usage Data", "Product Interaction", "App activity", "App interactions");
-        private static readonly DataLabels OtherDiagnosticData = new DataLabels("Diagnostics", "Other Diagnostic Data", "App info and performance", "Diagnostics");
-        private static readonly DataLabels CrashData = new DataLabels("Diagnostics", "Crash Data", "App info and performance", "Crash logs");
-        private static readonly DataLabels AdvertisingId = new DataLabels("Identifiers", "Advertising Data", "Device or other IDs", "Advertising ID");
+        private const string LocationLabel = "Location";
+
         private static readonly DataLabels AdvertisingActivity = new DataLabels("Usage Data", "Advertising Data", "App activity", "Other actions");
-        private static readonly DataLabels CoarseLocation = new DataLabels(LocationLabel, "Coarse Location", LocationLabel, "Approximate location");
+        private static readonly DataLabels AdvertisingId = new DataLabels("Identifiers", "Advertising Data", "Device or other IDs", "Advertising ID");
 
-        private static readonly PurposeLabels Functionality = new PurposeLabels("App Functionality", "App functionality");
-        private static readonly PurposeLabels AnalyticsPurpose = new PurposeLabels("Analytics", "Analytics");
         private static readonly PurposeLabels AdvertisingPurpose = new PurposeLabels("Third-Party Advertising", "Advertising or marketing");
+        private static readonly PurposeLabels AnalyticsPurpose = new PurposeLabels("Analytics", "Analytics");
+        private static readonly DataLabels AudioData = new DataLabels("User Content", "Audio Data", "Audio", "Voice or sound recordings");
+        private static readonly DataLabels CoarseLocation = new DataLabels(LocationLabel, "Coarse Location", LocationLabel, "Approximate location");
+        private static readonly DataLabels ContactName = new DataLabels("Contact Info", "Name", "Personal info", "Name");
+        private static readonly DataLabels Contacts = new DataLabels(ContactsLabel, ContactsLabel, ContactsLabel, ContactsLabel);
+        private static readonly DataLabels CrashData = new DataLabels("Diagnostics", "Crash Data", "App info and performance", "Crash logs");
+        private static readonly DataLabels DeviceId = new DataLabels("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs");
+        private static readonly DataLabels EmailAddress = new DataLabels("Contact Info", "Email Address", "Personal info", "Email address");
+        private static readonly PurposeLabels Functionality = new PurposeLabels("App Functionality", "App functionality");
+        private static readonly DataLabels Health = new DataLabels("Health & Fitness", "Health", "Health and fitness", "Health info");
+        private static readonly DataLabels OtherDiagnosticData = new DataLabels("Diagnostics", "Other Diagnostic Data", "App info and performance", "Diagnostics");
+        private static readonly DataLabels PaymentInfo = new DataLabels("Financial Info", "Payment Info", "Financial info", "Payment info");
+        private static readonly DataLabels PhotosOrVideos = new DataLabels("User Content", "Photos or Videos", "Photos and videos", "Photos");
+        private static readonly DataLabels PreciseLocation = new DataLabels(LocationLabel, "Precise Location", LocationLabel, "Precise location");
+        private static readonly DataLabels ProductInteraction = new DataLabels("Usage Data", "Product Interaction", "App activity", "App interactions");
+        private static readonly DataLabels PurchaseHistory = new DataLabels("Purchases", "Purchase History", "Financial info", "Purchase history");
 
+        private static readonly DataLabels UserId = new DataLabels("Identifiers", "User ID", "Personal info", "User IDs");
         /// <summary>
         /// The Apple privacy label data types.
         /// </summary>
         public List<DataCategoryDraft> Apple { get; } = new List<DataCategoryDraft>();
-
         /// <summary>
         /// The Google Data safety collected data types.
         /// </summary>
@@ -687,6 +681,12 @@ namespace AnointedAutomation.Compliance
                 SharedWithThirdParties = false
             };
         }
+
+        /// <summary>Equivalent store-specific labels for one kind of collected data.</summary>
+        private sealed record DataLabels(string AppleCategory, string AppleDetail, string GoogleCategory, string GoogleDetail);
+
+        /// <summary>Equivalent store-specific purposes for a data use.</summary>
+        private sealed record PurposeLabels(string Apple, string Google);
 
         /// <summary>
         /// One SDK detection rule.

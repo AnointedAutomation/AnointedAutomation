@@ -15,38 +15,30 @@ namespace AnointedAutomation.Compliance
     internal static class IsoPracticeMarkers
     {
         /// <summary>
-        /// The markers that show an endpoint or route exists.
+        /// The insecure defaults that a hardened baseline would not ship, in a configuration file or in code alike:
+        /// debug mode on, a detailed error page, any-origin CORS, a skipped certificate check. These name a call or a
+        /// setting that is insecure wherever it appears.
         /// </summary>
-        public static readonly string[] EndpointTokens =
-        {
-            "[HttpGet", "[HttpPost", "[HttpPut", "[HttpDelete", "MapGet(", "MapPost(", "MapPut(", "MapDelete(",
-            "app.get(", "app.post(", "router.get(", "router.post(", "@app.route", "@get(", "@post(", "@requestmapping",
-            "httpTrigger", "[route(", "httplistener"
-        };
+        private const string InsecureDefaultPattern =
+            @"""(?:debug|debugmode)""\s*:\s*true|\bdebug\s*=\s*true|\benabledetailederrors\b|\benabledeveloperexceptionpage\b"
+                + @"|\ballowanyorigin\b|\binsecureskipverify\b|\bverifyssl\s*=\s*false";
 
         /// <summary>
-        /// The markers that show a privileged route, which needs a role or policy guard.
+        /// Matches a string literal that holds a SQL shape and is then concatenated: "select ... from", "insert into",
+        /// "update &lt;table&gt; set" or "delete from" before the closing quote and the '+'. A message that only contains
+        /// one of those verbs, such as "delete:" or "could not update ", is not a query and does not match.
         /// </summary>
-        public static readonly string[] PrivilegedRouteTokens = { "/admin", "admin/", "/root", "/superuser", "/internal/" };
+        private const string QueryShapeConcatenationPattern =
+            @"(?i)\b(?:(?:select)\b[^;""\r\n]*\bfrom\b|(?:insert)\s+into\b|(?:update)\s+[^\s"";]+\s+set\b|(?:delete)\s+from\b)"
+                + @"[^;""\r\n]*[""]\s*\+\s*(?![""])";
 
         /// <summary>
-        /// The markers that show a role, permission or policy guard on a route.
+        /// Matches a string literal that holds a query verb and is concatenated where it flows into a known query sink,
+        /// so a statement built in pieces is still reported even when no single literal carries the whole shape.
         /// </summary>
-        public static readonly string[] GuardTokens =
-        {
-            "[authorize(roles", "[authorize(policy", "requireauthorization(", "requirerole(", "requireclaim(",
-            "isinrole(", "hasrole(", "hasanyrole(", "hasauthority(", "haspermission(", "requirepermission(",
-            "@preauthorize", "@rolesallowed", "@secured(", "permission_classes", "@roles_required", "@roles_accepted"
-        };
-
-        /// <summary>
-        /// The markers that show strong authentication: a key derivation function, PKCE or a second factor.
-        /// </summary>
-        public static readonly string[] StrongAuthenticationTokens =
-        {
-            "code_challenge", "code_verifier", "pkce", "mfa", "totp", "webauthn", "argon2", "bcrypt", "pbkdf2", "scrypt",
-            "passwordhash", "verifyhashedpassword", "hash_equals", "hashpassword"
-        };
+        private const string QuerySinkConcatenationPattern =
+            @"(?i)(?:\bsqlcommand\b|\bfromsqlraw\b|\bexecutesqlraw\b|\bcursor\.execute\b|\.query\s*\()[^;\r\n]*"
+                + @"\b(?:select|insert|update|delete)\b[^;""\r\n]*[""]\s*\+\s*(?![""])";
 
         /// <summary>
         /// The markers that show the checkout authenticates at all.
@@ -58,51 +50,33 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// Matches a stored credential compared as plain text instead of through a key derivation function.
-        /// </summary>
-        public static readonly Regex PlaintextCredentialComparison = new Regex(
-            @"\b(?:password|passwd|pwd|secret)\b\s*(?:==|===|!=|!==)\s*(?!null\b|true\b|false\b)[A-Za-z_][\w.]*",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
-
-        /// <summary>
-        /// The insecure defaults that a hardened baseline would not ship, in a configuration file or in code alike:
-        /// debug mode on, a detailed error page, any-origin CORS, a skipped certificate check. These name a call or a
-        /// setting that is insecure wherever it appears.
-        /// </summary>
-        private const string InsecureDefaultPattern =
-            @"""(?:debug|debugmode)""\s*:\s*true|\bdebug\s*=\s*true|\benabledetailederrors\b|\benabledeveloperexceptionpage\b"
-                + @"|\ballowanyorigin\b|\binsecureskipverify\b|\bverifyssl\s*=\s*false";
-
-        /// <summary>
-        /// Matches an insecure default in a configuration file, where <c>"httpOnly": false</c> is a setting a hardened
-        /// baseline would not ship.
-        /// </summary>
-        public static readonly Regex InsecureConfigurationDefault = new Regex(
-            InsecureDefaultPattern + @"|\bhttponly\b""?\s*:\s*false",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
-
-        /// <summary>
-        /// Matches an insecure default in code. A named argument such as <c>httpOnly: false</c> is a call argument and
-        /// not a configuration default: a CSRF double-submit cookie must stay readable by script, so the cookie flag is
-        /// not part of this pattern.
-        /// </summary>
-        public static readonly Regex InsecureCodeDefault = new Regex(
-            InsecureDefaultPattern,
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
-
-        /// <summary>
         /// The configuration file extensions and names that count as a configuration baseline.
         /// </summary>
         public static readonly string[] ConfigurationExtensions = { ".json", ".yml", ".yaml", ".toml", ".config", ".properties", ".ini", ".conf" };
 
         /// <summary>
-        /// Matches a secret or credential word that is passed as an argument, so the word is followed by an argument
-        /// separator. The call that receives it is found by walking outwards through the parentheses, so a log call that
-        /// sits inside a condition, a lambda or another call is judged by its own argument list.
+        /// The dangerous coding patterns that secure coding prohibits: dynamic evaluation, an unsafe HTML sink, shell
+        /// execution and a query built by concatenation that has a SQL shape or reaches a query sink.
         /// </summary>
-        public static readonly Regex SecretArgument = new Regex(
-            @"\b(?<secret>password|passwd|secret|apikey|accesstoken|refreshtoken|privatekey|ssn|creditcard|cardnumber)\s*[,)]",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+        public static readonly Regex[] DangerousPatterns =
+        {
+            new Regex(@"\beval\s*\(", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"dangerouslySetInnerHTML", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"\.innerHTML\s*=", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"pickle\.loads\s*\(", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"os\.system\s*\(", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(QueryShapeConcatenationPattern, RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(QuerySinkConcatenationPattern, RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2))
+        };
+
+        /// <summary>
+        /// The markers that show the code handles personal or confidential data.
+        /// </summary>
+        public static readonly string[] DataTokens =
+        {
+            "email", "phone", "postaladdress", "dateofbirth", "socialsecurity", "ssn", "patient", "diagnosis",
+            "medicalrecord", "healthdata", "creditcard", "accountnumber", "fullname"
+        };
 
         /// <summary>
         /// Matches a method or record declaration, so a secret in a parameter list is a helper signature and not a value
@@ -116,6 +90,130 @@ namespace AnointedAutomation.Compliance
             RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
+        /// The markers that show an endpoint or route exists.
+        /// </summary>
+        public static readonly string[] EndpointTokens =
+        {
+            "[HttpGet", "[HttpPost", "[HttpPut", "[HttpDelete", "MapGet(", "MapPost(", "MapPut(", "MapDelete(",
+            "app.get(", "app.post(", "router.get(", "router.post(", "@app.route", "@get(", "@post(", "@requestmapping",
+            "httpTrigger", "[route(", "httplistener"
+        };
+
+        /// <summary>
+        /// The markers that show a role, permission or policy guard on a route.
+        /// </summary>
+        public static readonly string[] GuardTokens =
+        {
+            "[authorize(roles", "[authorize(policy", "requireauthorization(", "requirerole(", "requireclaim(",
+            "isinrole(", "hasrole(", "hasanyrole(", "hasauthority(", "haspermission(", "requirepermission(",
+            "@preauthorize", "@rolesallowed", "@secured(", "permission_classes", "@roles_required", "@roles_accepted"
+        };
+
+        /// <summary>
+        /// Matches an insecure default in code. A named argument such as <c>httpOnly: false</c> is a call argument and
+        /// not a configuration default: a CSRF double-submit cookie must stay readable by script, so the cookie flag is
+        /// not part of this pattern.
+        /// </summary>
+        public static readonly Regex InsecureCodeDefault = new Regex(
+            InsecureDefaultPattern,
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
+        /// Matches an insecure default in a configuration file, where <c>"httpOnly": false</c> is a setting a hardened
+        /// baseline would not ship.
+        /// </summary>
+        public static readonly Regex InsecureConfigurationDefault = new Regex(
+            InsecureDefaultPattern + @"|\bhttponly\b""?\s*:\s*false",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
+        /// The markers that show the pipeline runs a test or a build.
+        /// </summary>
+        public static readonly string[] JobTokens = { "test", "build", "dotnet", "npm", "pytest", "mvn", "gradle" };
+
+        /// <summary>
+        /// The dependency manifest names that inventory the components a checkout relies on.
+        /// </summary>
+        public static readonly string[] ManifestNames =
+        {
+            "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "requirements.txt", "pyproject.toml",
+            "poetry.lock", "pipfile", "go.mod", "go.sum", "gemfile", "composer.json", "composer.lock", "podfile",
+            "build.gradle", "pom.xml", "cargo.toml", "cargo.lock", "packages.lock.json", "directory.packages.props",
+            "package.swift"
+        };
+
+        /// <summary>
+        /// Matches a stored credential compared as plain text instead of through a key derivation function.
+        /// </summary>
+        public static readonly Regex PlaintextCredentialComparison = new Regex(
+            @"\b(?:password|passwd|pwd|secret)\b\s*(?:==|===|!=|!==)\s*(?!null\b|true\b|false\b)[A-Za-z_][\w.]*",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
+        /// The markers that show a privileged route, which needs a role or policy guard.
+        /// </summary>
+        public static readonly string[] PrivilegedRouteTokens = { "/admin", "admin/", "/root", "/superuser", "/internal/" };
+
+        /// <summary>
+        /// The code owner files that require a second person's review of a change.
+        /// </summary>
+        public static readonly string[] ReviewFileNames =
+        {
+            ".github/CODEOWNERS", ".github/codeowners", "CODEOWNERS", "docs/CODEOWNERS"
+        };
+
+        /// <summary>
+        /// The markers that show a change needs a second person's review.
+        /// </summary>
+        public static readonly string[] ReviewTokens =
+        {
+            "required_pull_request_reviews", "required_approving_review_count", "required_reviewers",
+            "required reviewers", "review required", "codeowners"
+        };
+
+        /// <summary>
+        /// Matches a secret or credential word that is passed as an argument, so the word is followed by an argument
+        /// separator. The call that receives it is found by walking outwards through the parentheses, so a log call that
+        /// sits inside a condition, a lambda or another call is judged by its own argument list.
+        /// </summary>
+        public static readonly Regex SecretArgument = new Regex(
+            @"\b(?<secret>password|passwd|secret|apikey|accesstoken|refreshtoken|privatekey|ssn|creditcard|cardnumber)\s*[,)]",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
+        /// The markers that show a security scanner runs over the change.
+        /// </summary>
+        public static readonly string[] SecurityScannerTokens =
+        {
+            "codeql", "semgrep", "sonarqube", "sonar-scanner", "snyk", "bandit", "gosec", "zaproxy", "owasp", "sast",
+            "dast", "dependabot", "renovate", "npm audit", "dotnet list package --vulnerable", "trivy", "osv-scanner",
+            "gitleaks", "trufflehog", "security scan", "security-scan"
+        };
+
+        /// <summary>
+        /// The markers that show strong authentication: a key derivation function, PKCE or a second factor.
+        /// </summary>
+        public static readonly string[] StrongAuthenticationTokens =
+        {
+            "code_challenge", "code_verifier", "pkce", "mfa", "totp", "webauthn", "argon2", "bcrypt", "pbkdf2", "scrypt",
+            "passwordhash", "verifyhashedpassword", "hash_equals", "hashpassword"
+        };
+
+        /// <summary>
+        /// The markers that show a pipeline tests or builds every change.
+        /// </summary>
+        public static readonly string[] TriggerTokens = { "pull_request", "merge_request", "on: push", "push:" };
+
+        /// <summary>
+        /// The markers that show input is validated against an explicit requirement.
+        /// </summary>
+        public static readonly string[] ValidationTokens =
+        {
+            "validate(", "isvalid", "validator", "modelstate", "sanitiz", "escape(", "schema validation", "zod",
+            "joi.", "pydantic"
+        };
+
+        /// <summary>
         /// Tells whether a line holds only a comment, so text that is prose is not mistaken for code.
         /// </summary>
         /// <param name="line">The line to read.</param>
@@ -127,6 +225,56 @@ namespace AnointedAutomation.Compliance
                 || trimmed.StartsWith("/*", StringComparison.Ordinal)
                 || trimmed.StartsWith("*", StringComparison.Ordinal)
                 || trimmed.StartsWith("#", StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Tells whether a line passes a secret to a log call, which needs a real argument and not the word alone.
+        /// Message text is stripped first, so <c>"... (wrong current password)"</c> is not an argument. A secret that is
+        /// only a parameter of a helper declaration is not a leak either, as <c>LogFingerprint(string? secret) =&gt;</c>
+        /// keeps the value out of the log. The call that receives the argument is found by walking the parentheses outwards,
+        /// so a log call nested in a condition, a lambda or another call is found, and each call is judged by its own name:
+        /// a constructor or a verify call whose name only starts with a log word is not a log call, and a call that hashes,
+        /// fingerprints or masks the value keeps it safe.
+        /// </summary>
+        /// <param name="line">The line of code.</param>
+        /// <returns>True when the line passes a secret value to a log or print call.</returns>
+        public static bool LeaksSecret(string line)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                return false;
+            }
+
+            string code = StripStringLiterals(line);
+            MatchCollection arguments = SecretArgument.Matches(code);
+            if (arguments.Count == 0)
+            {
+                return false;
+            }
+
+            int parametersEnd = -1;
+            Match declaration = DeclarationPattern.Match(code);
+            if (declaration.Success)
+            {
+                Group parameters = declaration.Groups["parameters"];
+                parametersEnd = parameters.Index + parameters.Length;
+            }
+
+            foreach (Match argument in arguments)
+            {
+                int secretIndex = argument.Groups["secret"].Index;
+                if (secretIndex < parametersEnd)
+                {
+                    continue;
+                }
+
+                if (LeavesThroughLogCall(code, secretIndex))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -339,154 +487,6 @@ namespace AnointedAutomation.Compliance
 
             return kept.ToString();
         }
-
-        /// <summary>
-        /// The markers that show input is validated against an explicit requirement.
-        /// </summary>
-        public static readonly string[] ValidationTokens =
-        {
-            "validate(", "isvalid", "validator", "modelstate", "sanitiz", "escape(", "schema validation", "zod",
-            "joi.", "pydantic"
-        };
-
-        /// <summary>
-        /// Matches a string literal that holds a SQL shape and is then concatenated: "select ... from", "insert into",
-        /// "update &lt;table&gt; set" or "delete from" before the closing quote and the '+'. A message that only contains
-        /// one of those verbs, such as "delete:" or "could not update ", is not a query and does not match.
-        /// </summary>
-        private const string QueryShapeConcatenationPattern =
-            @"(?i)\b(?:(?:select)\b[^;""\r\n]*\bfrom\b|(?:insert)\s+into\b|(?:update)\s+[^\s"";]+\s+set\b|(?:delete)\s+from\b)"
-                + @"[^;""\r\n]*[""]\s*\+\s*(?![""])";
-
-        /// <summary>
-        /// Matches a string literal that holds a query verb and is concatenated where it flows into a known query sink,
-        /// so a statement built in pieces is still reported even when no single literal carries the whole shape.
-        /// </summary>
-        private const string QuerySinkConcatenationPattern =
-            @"(?i)(?:\bsqlcommand\b|\bfromsqlraw\b|\bexecutesqlraw\b|\bcursor\.execute\b|\.query\s*\()[^;\r\n]*"
-                + @"\b(?:select|insert|update|delete)\b[^;""\r\n]*[""]\s*\+\s*(?![""])";
-
-        /// <summary>
-        /// Tells whether a line passes a secret to a log call, which needs a real argument and not the word alone.
-        /// Message text is stripped first, so <c>"... (wrong current password)"</c> is not an argument. A secret that is
-        /// only a parameter of a helper declaration is not a leak either, as <c>LogFingerprint(string? secret) =&gt;</c>
-        /// keeps the value out of the log. The call that receives the argument is found by walking the parentheses outwards,
-        /// so a log call nested in a condition, a lambda or another call is found, and each call is judged by its own name:
-        /// a constructor or a verify call whose name only starts with a log word is not a log call, and a call that hashes,
-        /// fingerprints or masks the value keeps it safe.
-        /// </summary>
-        /// <param name="line">The line of code.</param>
-        /// <returns>True when the line passes a secret value to a log or print call.</returns>
-        public static bool LeaksSecret(string line)
-        {
-            if (string.IsNullOrWhiteSpace(line))
-            {
-                return false;
-            }
-
-            string code = StripStringLiterals(line);
-            MatchCollection arguments = SecretArgument.Matches(code);
-            if (arguments.Count == 0)
-            {
-                return false;
-            }
-
-            int parametersEnd = -1;
-            Match declaration = DeclarationPattern.Match(code);
-            if (declaration.Success)
-            {
-                Group parameters = declaration.Groups["parameters"];
-                parametersEnd = parameters.Index + parameters.Length;
-            }
-
-            foreach (Match argument in arguments)
-            {
-                int secretIndex = argument.Groups["secret"].Index;
-                if (secretIndex < parametersEnd)
-                {
-                    continue;
-                }
-
-                if (LeavesThroughLogCall(code, secretIndex))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// The dangerous coding patterns that secure coding prohibits: dynamic evaluation, an unsafe HTML sink, shell
-        /// execution and a query built by concatenation that has a SQL shape or reaches a query sink.
-        /// </summary>
-        public static readonly Regex[] DangerousPatterns =
-        {
-            new Regex(@"\beval\s*\(", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
-            new Regex(@"dangerouslySetInnerHTML", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
-            new Regex(@"\.innerHTML\s*=", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
-            new Regex(@"pickle\.loads\s*\(", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
-            new Regex(@"os\.system\s*\(", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
-            new Regex(QueryShapeConcatenationPattern, RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
-            new Regex(QuerySinkConcatenationPattern, RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2))
-        };
-
-        /// <summary>
-        /// The markers that show a pipeline tests or builds every change.
-        /// </summary>
-        public static readonly string[] TriggerTokens = { "pull_request", "merge_request", "on: push", "push:" };
-
-        /// <summary>
-        /// The markers that show the pipeline runs a test or a build.
-        /// </summary>
-        public static readonly string[] JobTokens = { "test", "build", "dotnet", "npm", "pytest", "mvn", "gradle" };
-
-        /// <summary>
-        /// The markers that show a change needs a second person's review.
-        /// </summary>
-        public static readonly string[] ReviewTokens =
-        {
-            "required_pull_request_reviews", "required_approving_review_count", "required_reviewers",
-            "required reviewers", "review required", "codeowners"
-        };
-
-        /// <summary>
-        /// The code owner files that require a second person's review of a change.
-        /// </summary>
-        public static readonly string[] ReviewFileNames =
-        {
-            ".github/CODEOWNERS", ".github/codeowners", "CODEOWNERS", "docs/CODEOWNERS"
-        };
-
-        /// <summary>
-        /// The markers that show a security scanner runs over the change.
-        /// </summary>
-        public static readonly string[] SecurityScannerTokens =
-        {
-            "codeql", "semgrep", "sonarqube", "sonar-scanner", "snyk", "bandit", "gosec", "zaproxy", "owasp", "sast",
-            "dast", "dependabot", "renovate", "npm audit", "dotnet list package --vulnerable", "trivy", "osv-scanner",
-            "gitleaks", "trufflehog", "security scan", "security-scan"
-        };
-
-        /// <summary>
-        /// The markers that show the code handles personal or confidential data.
-        /// </summary>
-        public static readonly string[] DataTokens =
-        {
-            "email", "phone", "postaladdress", "dateofbirth", "socialsecurity", "ssn", "patient", "diagnosis",
-            "medicalrecord", "healthdata", "creditcard", "accountnumber", "fullname"
-        };
-
-        /// <summary>
-        /// The dependency manifest names that inventory the components a checkout relies on.
-        /// </summary>
-        public static readonly string[] ManifestNames =
-        {
-            "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "requirements.txt", "pyproject.toml",
-            "poetry.lock", "pipfile", "go.mod", "go.sum", "gemfile", "composer.json", "composer.lock", "podfile",
-            "build.gradle", "pom.xml", "cargo.toml", "cargo.lock", "packages.lock.json", "directory.packages.props",
-            "package.swift"
-        };
     }
 
     /// <summary>
