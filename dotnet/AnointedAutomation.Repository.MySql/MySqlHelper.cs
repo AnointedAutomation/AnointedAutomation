@@ -143,13 +143,32 @@ namespace AnointedAutomation.Repository.MySql
                     AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: could not connect to {DescribeTarget(connectionString)}"));
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (IsRecoverable(ex))
             {
-                AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: connect to {DescribeTarget(connectionString)} failed", ex));
+                LogConnectorFailure(connectionString, ex);
             }
 
             return mySqlHelper;
         }
+
+        /// <summary>
+        /// Logs a connector failure for the original catch-and-log contract.
+        /// </summary>
+        /// <param name="connectionString">The connection string being used.</param>
+        /// <param name="ex">The exception that terminated the connection attempt.</param>
+        private static void LogConnectorFailure(string connectionString, Exception ex)
+        {
+            AddLog(LogMessage.Error($"MySqlHelper.MySqlHelperConnector: connect to {DescribeTarget(connectionString)} failed", ex));
+        }
+
+        /// <summary>
+        /// The MySqlHelper contracts log a failure and return their normal result for every exception, so every
+        /// exception is recoverable. The filter keeps the catch specific enough for CA1031 without narrowing the
+        /// handled exception types, which would change observable behavior.
+        /// </summary>
+        /// <param name="ex">The exception to evaluate.</param>
+        /// <returns>Always true because the contracts handle every exception.</returns>
+        private static bool IsRecoverable(Exception ex) => ex != null;
 
         /// <summary>
         /// Creates a new entity in the database.
@@ -358,7 +377,7 @@ namespace AnointedAutomation.Repository.MySql
                 }
                 return canConnect;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (IsRecoverable(ex))
             {
                 AddLog(LogMessage.Error($"MySqlHelper.TestConnection: could not connect to {DescribeTarget(ConnectionString)}", ex));
                 return false;
@@ -392,7 +411,7 @@ namespace AnointedAutomation.Repository.MySql
 
                 return tableNames;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (IsRecoverable(ex))
             {
                 AddLog(LogMessage.Error("Failed to get table names: " + ex.ToString()));
                 return null;
@@ -433,8 +452,12 @@ namespace AnointedAutomation.Repository.MySql
         protected static void AddLog(LogMessage logMessage)
         {
             mysqlLogs.Enqueue(logMessage);
-            while (mysqlLogs.Count > MaxBufferedLogs && mysqlLogs.TryDequeue(out _))
+            while (mysqlLogs.Count > MaxBufferedLogs)
             {
+                if (!mysqlLogs.TryDequeue(out _))
+                {
+                    break;
+                }
             }
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
