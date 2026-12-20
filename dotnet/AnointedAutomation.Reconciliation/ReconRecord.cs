@@ -74,17 +74,21 @@ namespace AnointedAutomation.Reconciliation
             Amount = amount;
         }
 
+        /// <summary>Gets the amount in <see cref="Currency"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public decimal Amount { get; }
+
+        /// <summary>Gets the ISO 4217 currency code of <see cref="Amount"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string Currency { get; }
+
         /// <summary>Gets the id, unique among the records of its side.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Id { get; }
 
         /// <summary>Gets the key field values by field name, compared ordinally.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyDictionary<string, string> Keys { get; }
-
-        /// <summary>Gets the ISO 4217 currency code of <see cref="Amount"/>.</summary>
-        public string Currency { get; }
-
-        /// <summary>Gets the amount in <see cref="Currency"/>.</summary>
-        public decimal Amount { get; }
 
         /// <summary>
         /// Tells whether every character of a currency code is an upper-case ASCII letter.
