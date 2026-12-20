@@ -2,6 +2,7 @@
 
 // Edited by Takeria Thompson
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -150,6 +151,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// Invariant text of a property value. Its ToString is caller code: if it throws, the failure is
         /// logged at Warning with the full exception and the value's type name is used, so logging never throws. Returns null when the value's ToString returns null.
         /// </summary>
+        [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Issue #1683 leaves this broad catch for the owner decision; it logs the failure before continuing.")]
         internal static string? SafeText(object value)
         {
             try
