@@ -68,7 +68,7 @@ namespace AnointedAutomation.A11yAudit
 
             for (int i = 0; i < crawl.Pages.Count; i++)
             {
-                ProcessPage(crawl.Pages[i], pages, siteFindings, parsed);
+                HandlePage(crawl.Pages[i], pages, siteFindings, parsed);
             }
 
             if (parsed.Count > 0)
@@ -91,12 +91,7 @@ namespace AnointedAutomation.A11yAudit
             return site;
         }
 
-        /// <summary>Reads one crawled page into its result and the site findings it adds.</summary>
-        /// <param name="page">The crawled page.</param>
-        /// <param name="pages">Where the page result goes.</param>
-        /// <param name="siteFindings">Where a truncation finding goes.</param>
-        /// <param name="parsed">Where a readable page goes for the site rules.</param>
-        private static void ProcessPage(
+        private static void HandlePage(
             GuardedFetchResult page,
             List<A11yPageResult> pages,
             List<A11yFinding> siteFindings,
@@ -118,6 +113,7 @@ namespace AnointedAutomation.A11yAudit
 
             PageContext context = new PageContext(page.FinalUrl == null ? page.Url : page.FinalUrl, page.truncated);
             IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(page.Body, context);
+
             pages.Add(new A11yPageResult(
                 page.Url,
                 page.FinalUrl,

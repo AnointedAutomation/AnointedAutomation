@@ -23,11 +23,9 @@ namespace AnointedAutomation.A11yAudit.Html
         }
 
         /// <summary>Every element of the page in document order, root first. A template subtree is absent.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<HtmlElement> AllElements { get { return _allElements.AsReadOnly(); } }
 
         /// <summary>The root <c>html</c> element, synthesized when the source has none.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public HtmlElement Root { get; }
 
         /// <summary>Finds the first element in document order with the given id.</summary>
