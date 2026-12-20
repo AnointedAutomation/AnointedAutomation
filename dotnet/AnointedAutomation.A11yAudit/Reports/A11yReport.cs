@@ -26,7 +26,8 @@ namespace AnointedAutomation.A11yAudit
         /// <param name="counts">The failed counts by impact, most severe first. Not null; may be empty.</param>
         /// <param name="topFixes">Up to five fixes, best first. Not null; may be empty.</param>
         /// <param name="pages">The pages with findings, in crawl order. Not null; may be empty.</param>
-        /// <param name="rest">The URLs of the pages with no findings and what the tool cannot check, in that order.</param>
+        /// <param name="cleanPages">The URLs of the pages with no findings, in crawl order. Not null; may be empty.</param>
+        /// <param name="cannotCheck">What the tool cannot check, in report order. Not null; may be empty.</param>
         /// <exception cref="ArgumentException">
         /// The site URL or the verdict is blank, or a list is null.
         /// </exception>
@@ -37,7 +38,8 @@ namespace AnointedAutomation.A11yAudit
             IReadOnlyList<ImpactCount> counts,
             IReadOnlyList<TopFix> topFixes,
             IReadOnlyList<PageSection> pages,
-            params object?[] rest)
+            IReadOnlyList<string> cleanPages,
+            IReadOnlyList<CannotCheckItem> cannotCheck)
         {
             if (string.IsNullOrWhiteSpace(siteUrl))
             {
@@ -59,8 +61,15 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A report needs a page list; use an empty one for none.", nameof(pages));
             }
+            if (cleanPages == null)
+            {
+                throw new ArgumentException("A report needs a clean page list; use an empty one for none.", nameof(cleanPages));
+            }
+            if (cannotCheck == null)
+            {
+                throw new ArgumentException("A report needs a cannot-check list; use an empty one for none.", nameof(cannotCheck));
+            }
 
-            (IReadOnlyList<string> cleanPages, IReadOnlyList<CannotCheckItem> cannotCheck) = ParseRest(rest);
             SiteUrl = siteUrl;
             Verdict = verdict;
             this.generatedOn = generatedOn;
@@ -71,56 +80,29 @@ namespace AnointedAutomation.A11yAudit
             _cannotCheck = new List<CannotCheckItem>(cannotCheck);
         }
 
-        /// <summary>What the tool cannot check, in report order.</summary>
-        public IReadOnlyList<CannotCheckItem> CannotCheck { get { return _cannotCheck.AsReadOnly(); } }
-
-        /// <summary>The URLs of the pages with no findings at all, in crawl order.</summary>
-        public IReadOnlyList<string> CleanPages { get { return _cleanPages.AsReadOnly(); } }
-
-        /// <summary>The failed counts by impact, most severe first, each with its plain word.</summary>
-        public IReadOnlyList<ImpactCount> Counts { get { return _counts.AsReadOnly(); } }
-
-        /// <summary>The date the report says it was checked on, as the caller injected it.</summary>
-        public DateOnly generatedOn { get; }
-
-        /// <summary>The pages with findings, in crawl order.</summary>
-        public IReadOnlyList<PageSection> Pages { get { return _pages.AsReadOnly(); } }
-
         /// <summary>The site the report is about.</summary>
         public string SiteUrl { get; }
-
-        /// <summary>Up to five fixes, best first, ranked by how many people are hit and how easy the fix is.</summary>
-        public IReadOnlyList<TopFix> TopFixes { get { return _topFixes.AsReadOnly(); } }
 
         /// <summary>The one-paragraph verdict a person reads first.</summary>
         public string Verdict { get; }
 
-        private static IReadOnlyList<CannotCheckItem> ParseCannotCheck(object? cannotCheck)
-        {
-            if (cannotCheck is not IReadOnlyList<CannotCheckItem> list)
-            {
-                throw new ArgumentException("A report needs a cannot-check list; use an empty one for none.", nameof(cannotCheck));
-            }
-            return list;
-        }
+        /// <summary>The date the report says it was checked on, as the caller injected it.</summary>
+        public DateOnly generatedOn { get; }
 
-        private static IReadOnlyList<string> ParseCleanPages(object? cleanPages)
-        {
-            if (cleanPages is not IReadOnlyList<string> list)
-            {
-                throw new ArgumentException("A report needs a clean page list; use an empty one for none.", nameof(cleanPages));
-            }
-            return list;
-        }
+        /// <summary>The failed counts by impact, most severe first, each with its plain word.</summary>
+        public IReadOnlyList<ImpactCount> Counts { get { return _counts.AsReadOnly(); } }
 
-        private static (IReadOnlyList<string> CleanPages, IReadOnlyList<CannotCheckItem> CannotCheck) ParseRest(object?[] rest)
-        {
-            if (rest == null || rest.Length != 2)
-            {
-                throw new ArgumentException("A report needs its clean page list and cannot-check list.", nameof(rest));
-            }
-            return (ParseCleanPages(rest[0]), ParseCannotCheck(rest[1]));
-        }
+        /// <summary>Up to five fixes, best first, ranked by how many people are hit and how easy the fix is.</summary>
+        public IReadOnlyList<TopFix> TopFixes { get { return _topFixes.AsReadOnly(); } }
+
+        /// <summary>The pages with findings, in crawl order.</summary>
+        public IReadOnlyList<PageSection> Pages { get { return _pages.AsReadOnly(); } }
+
+        /// <summary>The URLs of the pages with no findings at all, in crawl order.</summary>
+        public IReadOnlyList<string> CleanPages { get { return _cleanPages.AsReadOnly(); } }
+
+        /// <summary>What the tool cannot check, in report order.</summary>
+        public IReadOnlyList<CannotCheckItem> CannotCheck { get { return _cannotCheck.AsReadOnly(); } }
 
         /// <summary>One thing the tool could not check, in a sentence a person can act on.</summary>
         public sealed class CannotCheckItem
