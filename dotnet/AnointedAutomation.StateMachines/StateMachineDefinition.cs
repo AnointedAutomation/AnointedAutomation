@@ -161,10 +161,13 @@ namespace AnointedAutomation.StateMachines
             Guard = guard;
         }
 
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public Func<TState, TTrigger, bool>? Guard { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Id { get; }
 
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public TState Target { get; }
-
-        public Func<TState, TTrigger, bool>? Guard { get; }
     }
 }

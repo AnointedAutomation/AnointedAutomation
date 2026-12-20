@@ -41,11 +41,13 @@ namespace AnointedAutomation.Search.Query
             Fields = fields;
         }
 
-        /// <summary>How this clause takes part in matching.</summary>
-        public Occur Occur { get; }
-
         /// <summary>Text fields to search; null searches every text field.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<string>? Fields { get; }
+
+        /// <summary>How this clause takes part in matching.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public Occur Occur { get; }
     }
 
     /// <summary>Every analyzed word of <see cref="Text"/> must match (a BooleanQuery of MUST TermQuery).</summary>

@@ -361,6 +361,19 @@ namespace AnointedAutomation.SEO.Audit
             return new RepositoryAuditResult(fullRoot, endpoints, report, resources);
         }
 
+        private static string? ChildValue(XElement parent, string name)
+        {
+            foreach (XElement child in parent.Elements())
+            {
+                if (string.Equals(child.Name.LocalName, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    string value = child.Value.Trim();
+                    return value.Length == 0 ? null : value;
+                }
+            }
+            return null;
+        }
+
         private static List<string> EnumerateFiles(string root, RepositoryAuditOptions options, out bool truncated, SeoReport report)
         {
             HashSet<string> excluded = new HashSet<string>(options.ExcludeDirectories, StringComparer.OrdinalIgnoreCase);
@@ -422,6 +435,47 @@ namespace AnointedAutomation.SEO.Audit
             RepositoryResource missing = new RepositoryResource("/" + normalized, string.Empty);
             resources.Add(missing);
             return missing;
+        }
+
+        private static bool IsWithinRoot(string root, string candidate)
+        {
+            string prefix = root.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)
+                ? root
+                : root + Path.DirectorySeparatorChar;
+            return candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string NormalizePath(string path)
+        {
+            int query = path.IndexOfAny(new[] { '?', '#' });
+            if (query >= 0)
+            {
+                path = path.Substring(0, query);
+            }
+            path = path.Trim();
+            if (path.Length == 0)
+            {
+                return "/";
+            }
+            return path.Length > 1 ? path.TrimEnd('/') : path;
+        }
+
+        private static string PageUrl(string html, string path, string? baseUrl)
+        {
+            string origin = string.Empty;
+            if (baseUrl != null)
+            {
+                origin = baseUrl.Trim().TrimEnd('/');
+            }
+            if (origin.Length == 0)
+            {
+                Match canonical = CanonicalOriginPattern.Match(html);
+                if (canonical.Success)
+                {
+                    origin = canonical.Groups["href"].Value;
+                }
+            }
+            return origin.Length == 0 ? path : origin + path;
         }
 
         private static bool ReadSitemap(string path, string root, HashSet<string> locations, SeoReport report, string reportPath, HashSet<string> visited)
@@ -529,60 +583,6 @@ namespace AnointedAutomation.SEO.Audit
                 }
             }
             return null;
-        }
-
-        private static bool IsWithinRoot(string root, string candidate)
-        {
-            string prefix = root.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal)
-                ? root
-                : root + Path.DirectorySeparatorChar;
-            return candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static string? ChildValue(XElement parent, string name)
-        {
-            foreach (XElement child in parent.Elements())
-            {
-                if (string.Equals(child.Name.LocalName, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    string value = child.Value.Trim();
-                    return value.Length == 0 ? null : value;
-                }
-            }
-            return null;
-        }
-
-        private static string PageUrl(string html, string path, string? baseUrl)
-        {
-            string origin = string.Empty;
-            if (baseUrl != null)
-            {
-                origin = baseUrl.Trim().TrimEnd('/');
-            }
-            if (origin.Length == 0)
-            {
-                Match canonical = CanonicalOriginPattern.Match(html);
-                if (canonical.Success)
-                {
-                    origin = canonical.Groups["href"].Value;
-                }
-            }
-            return origin.Length == 0 ? path : origin + path;
-        }
-
-        private static string NormalizePath(string path)
-        {
-            int query = path.IndexOfAny(new[] { '?', '#' });
-            if (query >= 0)
-            {
-                path = path.Substring(0, query);
-            }
-            path = path.Trim();
-            if (path.Length == 0)
-            {
-                return "/";
-            }
-            return path.Length > 1 ? path.TrimEnd('/') : path;
         }
 
         /// <summary>

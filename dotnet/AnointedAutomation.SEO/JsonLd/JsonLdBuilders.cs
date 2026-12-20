@@ -67,43 +67,6 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <summary>The product's aggregate rating.</summary>
         public JsonLdAggregateRating? AggregateRating { get; init; }
 
-        /// <summary>Writes the product's members, without <c>@context</c> and <c>@type</c>.</summary>
-        /// <param name="properties">The JSON object to fill.</param>
-        protected override void WriteProperties(JsonObject properties)
-        {
-            properties["name"] = Name;
-            JsonLdRules.Put(properties, "description", Description);
-            JsonLdRules.PutList(properties, "image", Images);
-            if (!string.IsNullOrWhiteSpace(Brand))
-            {
-                properties["brand"] = new JsonObject
-                {
-                    ["@type"] = "Brand",
-                    ["name"] = Brand
-                };
-            }
-            JsonLdRules.Put(properties, "sku", Sku);
-            if (!string.IsNullOrWhiteSpace(Gtin))
-            {
-                properties[string.IsNullOrWhiteSpace(GtinType) ? "gtin13" : GtinType] = Gtin;
-            }
-            JsonLdRules.Put(properties, "url", Url);
-            JsonArray offers = new JsonArray();
-            for (int i = 0; i < Offers.Count; i++)
-            {
-                JsonObject offer = new JsonObject();
-                Offers[i].WriteTo(offer);
-                offers.Add(offer);
-            }
-            properties["offers"] = offers;
-            if (AggregateRating != null)
-            {
-                JsonObject rating = new JsonObject();
-                AggregateRating.WriteTo(rating);
-                properties["aggregateRating"] = rating;
-            }
-        }
-
         /// <summary>Validates the product against the Google product snippet requirements.</summary>
         /// <param name="report">The report to fill.</param>
         protected override void ValidateCore(SeoReport report)
@@ -144,6 +107,43 @@ namespace AnointedAutomation.SEO.JsonLd
                 {
                     report.Add(ratingReport.Findings[j]);
                 }
+            }
+        }
+
+        /// <summary>Writes the product's members, without <c>@context</c> and <c>@type</c>.</summary>
+        /// <param name="properties">The JSON object to fill.</param>
+        protected override void WriteProperties(JsonObject properties)
+        {
+            properties["name"] = Name;
+            JsonLdRules.Put(properties, "description", Description);
+            JsonLdRules.PutList(properties, "image", Images);
+            if (!string.IsNullOrWhiteSpace(Brand))
+            {
+                properties["brand"] = new JsonObject
+                {
+                    ["@type"] = "Brand",
+                    ["name"] = Brand
+                };
+            }
+            JsonLdRules.Put(properties, "sku", Sku);
+            if (!string.IsNullOrWhiteSpace(Gtin))
+            {
+                properties[string.IsNullOrWhiteSpace(GtinType) ? "gtin13" : GtinType] = Gtin;
+            }
+            JsonLdRules.Put(properties, "url", Url);
+            JsonArray offers = new JsonArray();
+            for (int i = 0; i < Offers.Count; i++)
+            {
+                JsonObject offer = new JsonObject();
+                Offers[i].WriteTo(offer);
+                offers.Add(offer);
+            }
+            properties["offers"] = offers;
+            if (AggregateRating != null)
+            {
+                JsonObject rating = new JsonObject();
+                AggregateRating.WriteTo(rating);
+                properties["aggregateRating"] = rating;
             }
         }
     }
@@ -188,17 +188,6 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <summary>Profile URLs (social accounts, directories).</summary>
         public IReadOnlyList<string>? SameAs { get; init; }
 
-        /// <summary>Writes the organization's members, without <c>@context</c> and <c>@type</c>.</summary>
-        /// <param name="properties">The JSON object to fill.</param>
-        protected override void WriteProperties(JsonObject properties)
-        {
-            properties["name"] = Name;
-            properties["url"] = Url;
-            JsonLdRules.Put(properties, "logo", Logo);
-            JsonLdRules.Put(properties, "description", Description);
-            JsonLdRules.PutList(properties, "sameAs", SameAs);
-        }
-
         /// <summary>Validates the URLs and the recommended logo.</summary>
         /// <param name="report">The report to fill.</param>
         protected override void ValidateCore(SeoReport report)
@@ -219,6 +208,17 @@ namespace AnointedAutomation.SEO.JsonLd
                     JsonLdRules.CheckUrl(report, "jsonld.organization.sameAs.invalid", SameAs[i], "sameAs[" + i + "]", SeoSeverity.Warning);
                 }
             }
+        }
+
+        /// <summary>Writes the organization's members, without <c>@context</c> and <c>@type</c>.</summary>
+        /// <param name="properties">The JSON object to fill.</param>
+        protected override void WriteProperties(JsonObject properties)
+        {
+            properties["name"] = Name;
+            properties["url"] = Url;
+            JsonLdRules.Put(properties, "logo", Logo);
+            JsonLdRules.Put(properties, "description", Description);
+            JsonLdRules.PutList(properties, "sameAs", SameAs);
         }
     }
 
@@ -256,20 +256,6 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <summary>The sitelinks search box action.</summary>
         public JsonLdSearchAction? SearchAction { get; init; }
 
-        /// <summary>Writes the site's members, without <c>@context</c> and <c>@type</c>.</summary>
-        /// <param name="properties">The JSON object to fill.</param>
-        protected override void WriteProperties(JsonObject properties)
-        {
-            properties["name"] = Name;
-            properties["url"] = Url;
-            if (SearchAction != null)
-            {
-                JsonObject action = new JsonObject();
-                SearchAction.WriteTo(action);
-                properties["potentialAction"] = action;
-            }
-        }
-
         /// <summary>Validates the URL and the sitelinks action.</summary>
         /// <param name="report">The report to fill.</param>
         protected override void ValidateCore(SeoReport report)
@@ -284,6 +270,20 @@ namespace AnointedAutomation.SEO.JsonLd
             for (int i = 0; i < actionReport.Findings.Count; i++)
             {
                 report.Add(actionReport.Findings[i]);
+            }
+        }
+
+        /// <summary>Writes the site's members, without <c>@context</c> and <c>@type</c>.</summary>
+        /// <param name="properties">The JSON object to fill.</param>
+        protected override void WriteProperties(JsonObject properties)
+        {
+            properties["name"] = Name;
+            properties["url"] = Url;
+            if (SearchAction != null)
+            {
+                JsonObject action = new JsonObject();
+                SearchAction.WriteTo(action);
+                properties["potentialAction"] = action;
             }
         }
     }
@@ -465,31 +465,6 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <summary>The publisher; Google recommends one with a logo.</summary>
         public JsonLdOrganization? Publisher { get; init; }
 
-        /// <summary>Writes the article's members, without <c>@context</c> and <c>@type</c>.</summary>
-        /// <param name="properties">The JSON object to fill.</param>
-        protected override void WriteProperties(JsonObject properties)
-        {
-            properties["headline"] = Headline;
-            JsonLdRules.Put(properties, "description", Description);
-            properties["image"] = Image;
-            properties["datePublished"] = DatePublished.ToString("yyyy-MM-ddTHH:mm:ssK", CultureInfo.InvariantCulture);
-            if (DateModified != null)
-            {
-                properties["dateModified"] = DateModified.Value.ToString("yyyy-MM-ddTHH:mm:ssK", CultureInfo.InvariantCulture);
-            }
-            JsonObject author = new JsonObject();
-            Author.WriteTo(author);
-            properties["author"] = author;
-            JsonLdRules.Put(properties, "url", Url);
-            JsonLdRules.Put(properties, "articleSection", Section);
-            if (Publisher != null)
-            {
-                JsonObject publisher = new JsonObject();
-                Publisher.WriteNested(publisher);
-                properties["publisher"] = publisher;
-            }
-        }
-
         /// <summary>Validates the headline length, dates, URLs and the recommended publisher.</summary>
         /// <param name="report">The report to fill.</param>
         protected override void ValidateCore(SeoReport report)
@@ -521,6 +496,31 @@ namespace AnointedAutomation.SEO.JsonLd
             for (int i = 0; i < authorReport.Findings.Count; i++)
             {
                 report.Add(authorReport.Findings[i]);
+            }
+        }
+
+        /// <summary>Writes the article's members, without <c>@context</c> and <c>@type</c>.</summary>
+        /// <param name="properties">The JSON object to fill.</param>
+        protected override void WriteProperties(JsonObject properties)
+        {
+            properties["headline"] = Headline;
+            JsonLdRules.Put(properties, "description", Description);
+            properties["image"] = Image;
+            properties["datePublished"] = DatePublished.ToString("yyyy-MM-ddTHH:mm:ssK", CultureInfo.InvariantCulture);
+            if (DateModified != null)
+            {
+                properties["dateModified"] = DateModified.Value.ToString("yyyy-MM-ddTHH:mm:ssK", CultureInfo.InvariantCulture);
+            }
+            JsonObject author = new JsonObject();
+            Author.WriteTo(author);
+            properties["author"] = author;
+            JsonLdRules.Put(properties, "url", Url);
+            JsonLdRules.Put(properties, "articleSection", Section);
+            if (Publisher != null)
+            {
+                JsonObject publisher = new JsonObject();
+                Publisher.WriteNested(publisher);
+                properties["publisher"] = publisher;
             }
         }
     }
@@ -574,27 +574,6 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <summary>The business coordinates.</summary>
         public JsonLdGeo? Geo { get; init; }
 
-        /// <summary>Writes the business's members, without <c>@context</c> and <c>@type</c>.</summary>
-        /// <param name="properties">The JSON object to fill.</param>
-        protected override void WriteProperties(JsonObject properties)
-        {
-            properties["name"] = Name;
-            JsonObject address = new JsonObject();
-            Address.WriteTo(address);
-            properties["address"] = address;
-            JsonLdRules.Put(properties, "telephone", Telephone);
-            JsonLdRules.Put(properties, "priceRange", PriceRange);
-            JsonLdRules.Put(properties, "url", Url);
-            JsonLdRules.Put(properties, "image", Image);
-            JsonLdRules.PutList(properties, "openingHours", OpeningHours);
-            if (Geo != null)
-            {
-                JsonObject geo = new JsonObject();
-                Geo.WriteTo(geo);
-                properties["geo"] = geo;
-            }
-        }
-
         /// <summary>Validates the address, URLs and the recommended contact and hours properties.</summary>
         /// <param name="report">The report to fill.</param>
         protected override void ValidateCore(SeoReport report)
@@ -613,6 +592,27 @@ namespace AnointedAutomation.SEO.JsonLd
             if (OpeningHours == null || OpeningHours.Count == 0)
             {
                 report.Add(new SeoFinding("jsonld.localBusiness.hours.missing", SeoSeverity.Info, "Add openingHours so agents can answer 'are they open'.", Name));
+            }
+        }
+
+        /// <summary>Writes the business's members, without <c>@context</c> and <c>@type</c>.</summary>
+        /// <param name="properties">The JSON object to fill.</param>
+        protected override void WriteProperties(JsonObject properties)
+        {
+            properties["name"] = Name;
+            JsonObject address = new JsonObject();
+            Address.WriteTo(address);
+            properties["address"] = address;
+            JsonLdRules.Put(properties, "telephone", Telephone);
+            JsonLdRules.Put(properties, "priceRange", PriceRange);
+            JsonLdRules.Put(properties, "url", Url);
+            JsonLdRules.Put(properties, "image", Image);
+            JsonLdRules.PutList(properties, "openingHours", OpeningHours);
+            if (Geo != null)
+            {
+                JsonObject geo = new JsonObject();
+                Geo.WriteTo(geo);
+                properties["geo"] = geo;
             }
         }
     }

@@ -195,33 +195,16 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Detects the known third-party SDKs in dependency files and source code and adds their data signals.
+        /// Merges one signal into both store drafts.
         /// </summary>
-        /// <param name="scan">The checkout scan.</param>
-        private void AddSdks(MobileProjectScan scan)
+        /// <param name="signal">The signal to add.</param>
+        private void Add(DataSignal signal)
         {
-            foreach (SdkRule rule in SdkRules())
+            Merge(Apple, signal.AppleCategory, signal.AppleDetail, signal.ApplePurpose, signal.LinkedToUser, signal.UsedForTracking, false);
+            Merge(Google, signal.GoogleCategory, signal.GoogleDetail, signal.GooglePurpose, signal.LinkedToUser, false, signal.SharedWithThirdParties);
+            if (signal.SharedWithThirdParties)
             {
-                if (!scan.ContainsAny(rule.Tokens))
-                {
-                    continue;
-                }
-
-                DetectedSdk sdk = new DetectedSdk
-                {
-                    Id = rule.Id,
-                    Name = rule.Name,
-                    CrashReporting = rule.CrashReporting,
-                    Analytics = rule.Analytics,
-                    Advertising = rule.Advertising
-                };
-                foreach (DataSignal signal in rule.Signals())
-                {
-                    sdk.Signals.Add(signal);
-                    Add(signal);
-                }
-
-                Sdks.Add(sdk);
+                Merge(GoogleShared, signal.GoogleCategory, signal.GoogleDetail, signal.GooglePurpose, signal.LinkedToUser, false, true);
             }
         }
 
@@ -292,40 +275,33 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Reads the privacy manifest's tracking flag and tracking domains into the inventory.
+        /// Detects the known third-party SDKs in dependency files and source code and adds their data signals.
         /// </summary>
         /// <param name="scan">The checkout scan.</param>
-        private void ReadManifest(MobileProjectScan scan)
+        private void AddSdks(MobileProjectScan scan)
         {
-            foreach (PlistDocument manifest in scan.PrivacyManifests)
+            foreach (SdkRule rule in SdkRules())
             {
-                bool? tracking = manifest.GetBoolean("NSPrivacyTracking");
-                if (tracking == true)
+                if (!scan.ContainsAny(rule.Tokens))
                 {
-                    Tracking = true;
+                    continue;
                 }
 
-                foreach (string domain in manifest.GetStringArray("NSPrivacyTrackingDomains"))
+                DetectedSdk sdk = new DetectedSdk
                 {
-                    if (!string.IsNullOrWhiteSpace(domain) && !TrackingDomains.Contains(domain))
-                    {
-                        TrackingDomains.Add(domain);
-                    }
+                    Id = rule.Id,
+                    Name = rule.Name,
+                    CrashReporting = rule.CrashReporting,
+                    Analytics = rule.Analytics,
+                    Advertising = rule.Advertising
+                };
+                foreach (DataSignal signal in rule.Signals())
+                {
+                    sdk.Signals.Add(signal);
+                    Add(signal);
                 }
-            }
-        }
 
-        /// <summary>
-        /// Merges one signal into both store drafts.
-        /// </summary>
-        /// <param name="signal">The signal to add.</param>
-        private void Add(DataSignal signal)
-        {
-            Merge(Apple, signal.AppleCategory, signal.AppleDetail, signal.ApplePurpose, signal.LinkedToUser, signal.UsedForTracking, false);
-            Merge(Google, signal.GoogleCategory, signal.GoogleDetail, signal.GooglePurpose, signal.LinkedToUser, false, signal.SharedWithThirdParties);
-            if (signal.SharedWithThirdParties)
-            {
-                Merge(GoogleShared, signal.GoogleCategory, signal.GoogleDetail, signal.GooglePurpose, signal.LinkedToUser, false, true);
+                Sdks.Add(sdk);
             }
         }
 
@@ -378,31 +354,27 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Builds one signal.
+        /// Reads the privacy manifest's tracking flag and tracking domains into the inventory.
         /// </summary>
-        /// <param name="labels">The category and detail names for both stores.</param>
-        /// <param name="purpose">The purposes for both stores.</param>
-        /// <param name="linkedToUser">Whether the data is linked to the user.</param>
-        /// <param name="tracking">Whether the data is used for tracking.</param>
-        /// <returns>The signal.</returns>
-        private static DataSignal Signal(
-            DataLabels labels,
-            PurposeLabels purpose,
-            bool linkedToUser,
-            bool tracking)
+        /// <param name="scan">The checkout scan.</param>
+        private void ReadManifest(MobileProjectScan scan)
         {
-            return new DataSignal
+            foreach (PlistDocument manifest in scan.PrivacyManifests)
             {
-                AppleCategory = labels.AppleCategory,
-                AppleDetail = labels.AppleDetail,
-                GoogleCategory = labels.GoogleCategory,
-                GoogleDetail = labels.GoogleDetail,
-                ApplePurpose = purpose.Apple,
-                GooglePurpose = purpose.Google,
-                LinkedToUser = linkedToUser,
-                UsedForTracking = tracking,
-                SharedWithThirdParties = false
-            };
+                bool? tracking = manifest.GetBoolean("NSPrivacyTracking");
+                if (tracking == true)
+                {
+                    Tracking = true;
+                }
+
+                foreach (string domain in manifest.GetStringArray("NSPrivacyTrackingDomains"))
+                {
+                    if (!string.IsNullOrWhiteSpace(domain) && !TrackingDomains.Contains(domain))
+                    {
+                        TrackingDomains.Add(domain);
+                    }
+                }
+            }
         }
 
         /// <summary>
@@ -670,6 +642,34 @@ namespace AnointedAutomation.Compliance
             DataSignal signal = SharedSignal(labels, purpose, true);
             signal.UsedForTracking = true;
             return signal;
+        }
+
+        /// <summary>
+        /// Builds one signal.
+        /// </summary>
+        /// <param name="labels">The category and detail names for both stores.</param>
+        /// <param name="purpose">The purposes for both stores.</param>
+        /// <param name="linkedToUser">Whether the data is linked to the user.</param>
+        /// <param name="tracking">Whether the data is used for tracking.</param>
+        /// <returns>The signal.</returns>
+        private static DataSignal Signal(
+            DataLabels labels,
+            PurposeLabels purpose,
+            bool linkedToUser,
+            bool tracking)
+        {
+            return new DataSignal
+            {
+                AppleCategory = labels.AppleCategory,
+                AppleDetail = labels.AppleDetail,
+                GoogleCategory = labels.GoogleCategory,
+                GoogleDetail = labels.GoogleDetail,
+                ApplePurpose = purpose.Apple,
+                GooglePurpose = purpose.Google,
+                LinkedToUser = linkedToUser,
+                UsedForTracking = tracking,
+                SharedWithThirdParties = false
+            };
         }
 
         /// <summary>
