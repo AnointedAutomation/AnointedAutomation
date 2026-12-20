@@ -43,6 +43,10 @@ namespace AnointedAutomation.Logging.Tests
             "AnointedAutomation.Analyzers.CodeFixes",
         };
 
+        /// <summary>
+        /// Proves the exemption is exact: the analyzer projects are skipped because they hold logging identifiers as
+        /// data, while real libraries such as Cryptography and SSO are still scanned, so the rule keeps its teeth.
+        /// </summary>
         [Fact]
         public void LibraryProjects_DoNotReferenceMicrosoftLoggingPackages()
         {
@@ -64,10 +68,6 @@ namespace AnointedAutomation.Logging.Tests
             Assert.True(offenders.Count == 0, "Library projects must log through AnointedAutomation.Logging only:" + Environment.NewLine + string.Join(Environment.NewLine, offenders));
         }
 
-        /// <summary>
-        /// Proves the exemption is exact: the analyzer projects are skipped because they hold logging identifiers as
-        /// data, while real libraries such as Cryptography and SSO are still scanned, so the rule keeps its teeth.
-        /// </summary>
         [Fact]
         public void LibraryProjects_ExcludeTheAnalyzerProjectsButKeepRealLibraries()
         {

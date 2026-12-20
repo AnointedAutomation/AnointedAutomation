@@ -2,8 +2,8 @@
 
 // Edited by Takeria Thompson
 using System;
-using System.Collections.Generic;
 using System.Linq;
+using System.Collections.Generic;
 using System.Threading;
 
 namespace AnointedAutomation.Optimization.Logging
@@ -59,7 +59,7 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 throw new ArgumentNullException(nameof(fragment));
             }
-            return OfLevel(messageType).Any(log => log.Message != null && log.Message.IndexOf(fragment, StringComparison.Ordinal) >= 0);
+            return OfLevel(messageType).Select(log => log.Message).Any(message => message != null && message.IndexOf(fragment, StringComparison.Ordinal) >= 0);
         }
 
         /// <summary>

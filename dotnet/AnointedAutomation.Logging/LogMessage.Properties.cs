@@ -3,10 +3,8 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -104,46 +102,13 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Captures the first non-logging stack frame as caller information for factories that take structured properties.
-        /// </summary>
-        /// <returns>The calling member, source file and line.</returns>
-        internal static (string Member, string File, int Line) CaptureCaller()
-        {
-            StackTrace trace = new StackTrace(true);
-            for (int index = 0; index < trace.FrameCount; index++)
-            {
-                StackFrame? frame = trace.GetFrame(index);
-                System.Reflection.MethodBase? method = frame == null ? null : frame.GetMethod();
-                if (frame == null || method == null)
-                {
-                    continue;
-                }
-
-                Type? declaringType = method.DeclaringType;
-                if (declaringType != null
-                    && (string.Equals(declaringType.Name, "LogMessage", StringComparison.Ordinal)
-                        || string.Equals(declaringType.Name, "LogSource", StringComparison.Ordinal)))
-                {
-                    continue;
-                }
-
-                string? fileName = frame.GetFileName();
-                if (fileName == null)
-                {
-                    return (CallerMemberNameFromMethod(method), string.Empty, 0);
-                }
-                return (CallerMemberNameFromMethod(method), fileName, frame.GetFileLineNumber());
-            }
-
-            return (string.Empty, string.Empty, 0);
-        }
-
-        /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
-        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, (string Member, string File, int Line) caller)
+        
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Sonar Code Smell", "S107")]
+        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
         {
-            return new LogMessage(0, messageType, message, exception, category, callProperties, caller);
+            return new LogMessage(0, messageType, message, exception, category, callProperties, (callerMemberName, callerFilePath, callerLineNumber));
         }
 
         /// <summary>
@@ -175,13 +140,16 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Packs the call-site properties of a factory, skipping pairs with a null or empty key.
+        /// Packs the inline call-site properties of a factory, skipping unused (null-key) slots.
         /// </summary>
-        /// <param name="properties">The call-site property pairs.</param>
-        /// <returns>The non-empty property pairs in their original order.</returns>
-        internal static (string Key, object? Value)[] Pack(params (string Key, object? Value)[] properties)
+        internal static (string Key, object? Value)[] Pack((string Key, object? Value) p1, (string Key, object? Value) p2, (string Key, object? Value) p3, (string Key, object? Value) p4)
         {
-            return properties.Where(property => !string.IsNullOrEmpty(property.Key)).ToArray();
+            List<(string Key, object? Value)> list = new List<(string Key, object? Value)>(4);
+            if (!string.IsNullOrEmpty(p1.Key)) list.Add(p1);
+            if (!string.IsNullOrEmpty(p2.Key)) list.Add(p2);
+            if (!string.IsNullOrEmpty(p3.Key)) list.Add(p3);
+            if (!string.IsNullOrEmpty(p4.Key)) list.Add(p4);
+            return list.ToArray();
         }
 
         /// <summary>
@@ -238,28 +206,6 @@ namespace AnointedAutomation.Optimization.Logging
             }
         }
 
-        /// <summary>
-        /// Gets the source member name a compiler would pass through [CallerMemberName], unwrapping generated async,
-        /// lambda and local-function method names.
-        /// </summary>
-        /// <param name="method">The stack frame method.</param>
-        /// <returns>The source member name.</returns>
-        private static string CallerMemberNameFromMethod(System.Reflection.MethodBase method)
-        {
-            string methodName = method.Name;
-            if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal))
-            {
-                string declaringTypeName = DescribeDeclaringType(method);
-                int marker = declaringTypeName.IndexOf("+<", StringComparison.Ordinal);
-                int end = marker < 0 ? -1 : declaringTypeName.IndexOf(">d", marker + 2, StringComparison.Ordinal);
-                if (marker >= 0 && end > marker + 2)
-                {
-                    return UnwrapGeneratedName(declaringTypeName.Substring(marker + 2, end - marker - 2));
-                }
-            }
-            return UnwrapGeneratedName(methodName);
-        }
-
         private static bool TryWriteInteger(Utf8JsonWriter writer, object value)
         {
             switch (value)
@@ -285,34 +231,6 @@ namespace AnointedAutomation.Optimization.Logging
                 default:
                     return false;
             }
-        }
-
-        /// <summary>
-        /// Reduces a compiler-generated name such as &lt;Method&gt;b__0_0 or &lt;Type&gt;g__Local|0_0 to its source name.
-        /// </summary>
-        /// <param name="name">The generated or plain name.</param>
-        /// <returns>The source name.</returns>
-        private static string UnwrapGeneratedName(string name)
-        {
-            if (name.Length == 0 || name[0] != '<')
-            {
-                return name;
-            }
-            int local = name.IndexOf("g__", StringComparison.Ordinal);
-            if (local >= 0)
-            {
-                int end = name.IndexOf('|', local + 3);
-                if (end > local + 3)
-                {
-                    return name.Substring(local + 3, end - local - 3);
-                }
-            }
-            int close = name.IndexOf('>');
-            if (close > 1)
-            {
-                return name.Substring(1, close - 1);
-            }
-            return name.Substring(1);
         }
 
         private static void WriteFractionalOrText(Utf8JsonWriter writer, object value)

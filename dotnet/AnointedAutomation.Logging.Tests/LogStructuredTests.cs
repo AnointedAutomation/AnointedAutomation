@@ -208,19 +208,19 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public async Task Scope_FlowsIntoTasksAndIsIsolatedBetweenFlows()
         {
-            Task<LogMessage> a = Task.Run(async () =>
+            Task<LogMessage> a = Task.Run(() =>
             {
                 using (LogMessage.Scope(("flow", "a")))
                 {
-                    await Task.Delay(20);
+                    Task.Delay(20).Wait();
                     return LogMessage.Info("a");
                 }
             });
-            Task<LogMessage> b = Task.Run(async () =>
+            Task<LogMessage> b = Task.Run(() =>
             {
                 using (LogMessage.Scope(("flow", "b")))
                 {
-                    await Task.Delay(20);
+                    Task.Delay(20).Wait();
                     return LogMessage.Info("b");
                 }
             });

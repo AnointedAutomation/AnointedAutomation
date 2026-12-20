@@ -127,7 +127,7 @@ namespace AnointedAutomation.Logging.Tests
             try
             {
                 // Act
-                _ = new LogMessage(testId, MessageType.Critical, testMessage);
+                new LogMessage(testId, MessageType.Critical, testMessage);
 
                 // Assert
                 Assert.True(eventRaised, "LogAdded event should be raised");
@@ -161,7 +161,7 @@ namespace AnointedAutomation.Logging.Tests
             try
             {
                 // Act
-                _ = new LogMessage(MessageType.Informational, testMessage);
+                new LogMessage(MessageType.Informational, testMessage);
 
                 // Assert
                 Assert.True(eventRaised, "LogAdded event should be raised");
@@ -495,7 +495,7 @@ namespace AnointedAutomation.Logging.Tests
             try
             {
                 // Act
-                _ = LogMessage.Error(testMessage);
+                LogMessage.Error(testMessage);
 
                 // Assert
                 Assert.True(eventRaised, "LogAdded event should be raised from factory method");
@@ -791,7 +791,7 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal(MessageType.Warning, logMessage.messageType);
         }
 
-        private static async Task TestAsyncMethodAsync(Action createLog)
+        static async Task TestAsyncMethodAsync(Action createLog)
         {
             await Task.Delay(1); // Simulate async work
             createLog();
