@@ -556,15 +556,15 @@ namespace AnointedAutomation.Deliverability.Cli
             catch (ArgumentException exception)
             {
                 Log(error, exception.Message, exception);
-                error.WriteLine(exception.Message);
-                error.WriteLine();
-                error.Write(Usage);
+                await error.WriteLineAsync(exception.Message);
+                await error.WriteLineAsync();
+                await error.WriteAsync(Usage);
                 return new CliRunResult(UsageError, exception.Message);
             }
 
             if (options.Help)
             {
-                output.Write(Usage);
+                await output.WriteAsync(Usage);
                 return new CliRunResult(Passed, null);
             }
             if (options.Version)
@@ -577,10 +577,10 @@ namespace AnointedAutomation.Deliverability.Cli
                 catch (InvalidOperationException exception)
                 {
                     Log(error, exception.Message, exception);
-                    error.WriteLine(exception.Message);
+                    await error.WriteLineAsync(exception.Message);
                     return new CliRunResult(Failed, exception.Message);
                 }
-                output.WriteLine(version);
+                await output.WriteLineAsync(version);
                 return new CliRunResult(Passed, null);
             }
 
@@ -595,22 +595,22 @@ namespace AnointedAutomation.Deliverability.Cli
                     catch (ArgumentException exception)
                     {
                         Log(error, exception.Message, exception);
-                        error.WriteLine(exception.Message);
-                        error.WriteLine();
-                        error.Write(Usage);
+                        await error.WriteLineAsync(exception.Message);
+                        await error.WriteLineAsync();
+                        await error.WriteAsync(Usage);
                         return new CliRunResult(UsageError, exception.Message);
                     }
                     catch (InvalidOperationException exception)
                     {
                         // A machine with no system DNS server lands here; the caller can pass --nameserver instead.
                         Log(error, exception.Message, exception);
-                        error.WriteLine(exception.Message);
+                        await error.WriteLineAsync(exception.Message);
                         return new CliRunResult(UsageError, exception.Message);
                     }
                     catch (IOException exception)
                     {
                         Log(error, exception.Message, exception);
-                        error.WriteLine(exception.Message);
+                        await error.WriteLineAsync(exception.Message);
                         return new CliRunResult(UsageError, exception.Message);
                     }
                     break;
@@ -646,23 +646,23 @@ namespace AnointedAutomation.Deliverability.Cli
                     catch (ArgumentException exception)
                     {
                         Log(error, exception.Message, exception);
-                        error.WriteLine(exception.Message);
+                        await error.WriteLineAsync(exception.Message);
                         return new CliRunResult(UsageError, exception.Message);
                     }
                     catch (JsonException exception)
                     {
                         string cause = "Cannot read " + options.Target + ": " + exception.Message;
                         Log(error, cause, exception);
-                        error.WriteLine(cause);
+                        await error.WriteLineAsync(cause);
                         return new CliRunResult(UsageError, cause);
                     }
                     break;
 
                 default:
                     Log(error, "A command is required.");
-                    error.WriteLine("A command is required.");
-                    error.WriteLine();
-                    error.Write(Usage);
+                    await error.WriteLineAsync("A command is required.");
+                    await error.WriteLineAsync();
+                    await error.WriteAsync(Usage);
                     return new CliRunResult(UsageError, "A command is required.");
             }
 
@@ -675,12 +675,12 @@ namespace AnointedAutomation.Deliverability.Cli
             if (options.Json)
             {
                 // One final line feed on every platform, so the report reads the same way everywhere.
-                output.Write(RenderJson(options, options.Command == CliCommand.Check ? score : (int?)null, findings, errorCount, warningCount, infoCount));
-                output.Write('\n');
+                await output.WriteAsync(RenderJson(options, options.Command == CliCommand.Check ? score : (int?)null, findings, errorCount, warningCount, infoCount));
+                await output.WriteAsync('\n');
             }
             else
             {
-                output.Write(RenderText(options, options.Command == CliCommand.Check ? score : (int?)null, findings));
+                await output.WriteAsync(RenderText(options, options.Command == CliCommand.Check ? score : (int?)null, findings));
             }
 
             bool passed = errorCount == 0;
@@ -887,7 +887,7 @@ namespace AnointedAutomation.Deliverability.Cli
             }
             else
             {
-                block = File.ReadAllText(options.Target!, Encoding.UTF8);
+                block = await File.ReadAllTextAsync(options.Target!, Encoding.UTF8);
             }
 
             MessageKind kind = options.ProfileGiven ? options.Profile : MessageKind.Marketing;

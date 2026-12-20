@@ -75,17 +75,17 @@ namespace AnointedAutomation.Cryptography
 
             ReadOnlySpan<byte> rBytes = signature.Slice(0, 32);
             ReadOnlySpan<byte> sBytes = signature.Slice(32, 32);
-            if (Scalar25519.IsBelowGroupOrder(sBytes) == false)
+            if (!Scalar25519.IsBelowGroupOrder(sBytes))
             {
                 return false;
             }
 
-            if (Edwards25519.TryDecode(publicKey, out EdwardsPoint publicPoint) == false)
+            if (!Edwards25519.TryDecode(publicKey, out EdwardsPoint publicPoint))
             {
                 return false;
             }
 
-            if (Edwards25519.TryDecode(rBytes, out EdwardsPoint rPoint) == false)
+            if (!Edwards25519.TryDecode(rBytes, out EdwardsPoint rPoint))
             {
                 return false;
             }

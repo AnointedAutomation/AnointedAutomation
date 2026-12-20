@@ -31,7 +31,7 @@ namespace AnointedAutomation.DonationReceipts.Templates
             + "@media print { body { margin: 0; } header, footer { border: 0; } }\n"
             + "</style>\n";
 
-        private static readonly Regex LanguagePattern = new Regex("^[a-z]{2}(-[A-Z]{2})?$", RegexOptions.CultureInvariant);
+        private static readonly Regex LanguagePattern = new Regex("^[a-z]{2}(-[A-Z]{2})?$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         private readonly TemplateSections _sections;
 

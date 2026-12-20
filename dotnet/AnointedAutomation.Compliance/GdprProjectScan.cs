@@ -505,7 +505,7 @@ namespace AnointedAutomation.Compliance
             public FieldProbe(string name, string pattern)
             {
                 Name = name;
-                Pattern = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                Pattern = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
             }
 
             /// <summary>

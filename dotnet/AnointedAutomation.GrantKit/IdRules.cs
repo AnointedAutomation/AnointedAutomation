@@ -19,7 +19,7 @@ namespace AnointedAutomation.GrantKit
         /// <summary>The pattern every answer, template, section and field id must match.</summary>
         internal const string Pattern = "^[a-z0-9][a-z0-9-]{0,63}\\z";
 
-        private static readonly Regex IdPattern = new Regex(Pattern, RegexOptions.CultureInvariant);
+        private static readonly Regex IdPattern = new Regex(Pattern, RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>Tells whether a value is a valid id.</summary>
         /// <param name="value">The value to test. Not null.</param>

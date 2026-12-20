@@ -220,27 +220,27 @@ namespace AnointedAutomation.SEO.Cli
             catch (ArgumentException exception)
             {
                 LogMessage.Warning("The SEO command line was rejected.", exception);
-                error.WriteLine(exception.Message);
-                error.WriteLine();
-                error.Write(Usage);
+                await error.WriteLineAsync(exception.Message);
+                await error.WriteLineAsync();
+                await error.WriteAsync(Usage);
                 return UsageError;
             }
 
             if (options.Help)
             {
-                output.Write(Usage);
+                await output.WriteAsync(Usage);
                 return Passed;
             }
             if (options.Version)
             {
-                output.WriteLine(Version());
+                await output.WriteLineAsync(Version());
                 return Passed;
             }
             if (options.Target == null)
             {
-                error.WriteLine("A directory or URL is required.");
-                error.WriteLine();
-                error.Write(Usage);
+                await error.WriteLineAsync("A directory or URL is required.");
+                await error.WriteLineAsync();
+                await error.WriteAsync(Usage);
                 return UsageError;
             }
 
@@ -249,7 +249,7 @@ namespace AnointedAutomation.SEO.Cli
             {
                 if (pageMode)
                 {
-                    error.WriteLine("Page flags apply only to URL audits.");
+                    await error.WriteLineAsync("Page flags apply only to URL audits.");
                     return UsageError;
                 }
                 try
@@ -261,11 +261,11 @@ namespace AnointedAutomation.SEO.Cli
                     {
                         if (options.Json)
                         {
-                            output.WriteLine(repository.ToJson());
+                            await output.WriteLineAsync(repository.ToJson());
                         }
                         else
                         {
-                            output.Write(repository.ToText());
+                            await output.WriteAsync(repository.ToText());
                         }
                     }
                     return repositoryPassed ? Passed : Failed;
@@ -273,28 +273,28 @@ namespace AnointedAutomation.SEO.Cli
                 catch (ArgumentException exception)
                 {
                     LogMessage.Warning("The repository audit arguments were rejected.", exception);
-                    error.WriteLine(exception.Message);
+                    await error.WriteLineAsync(exception.Message);
                     return UsageError;
                 }
                 catch (IOException exception)
                 {
                     LogMessage.Warning("The repository audit could not read the repository.", exception);
-                    error.WriteLine(exception.Message);
+                    await error.WriteLineAsync(exception.Message);
                     return UsageError;
                 }
                 catch (UnauthorizedAccessException exception)
                 {
                     LogMessage.Warning("The repository audit was denied access to the repository.", exception);
-                    error.WriteLine(exception.Message);
+                    await error.WriteLineAsync(exception.Message);
                     return UsageError;
                 }
             }
             if (!options.Target.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                 && !options.Target.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             {
-                error.WriteLine("The directory does not exist: " + options.Target + ".");
-                error.WriteLine();
-                error.Write(Usage);
+                await error.WriteLineAsync("The directory does not exist: " + options.Target + ".");
+                await error.WriteLineAsync();
+                await error.WriteAsync(Usage);
                 return UsageError;
             }
 
@@ -339,11 +339,11 @@ namespace AnointedAutomation.SEO.Cli
                         {
                             if (options.Json)
                             {
-                                output.WriteLine(pageResult.ToJson());
+                                await output.WriteLineAsync(pageResult.ToJson());
                             }
                             else
                             {
-                                output.Write(pageResult.ToText());
+                                await output.WriteAsync(pageResult.ToText());
                             }
                         }
                         return pagePassed ? Passed : Failed;
@@ -357,11 +357,11 @@ namespace AnointedAutomation.SEO.Cli
                     {
                         if (options.Json)
                         {
-                            output.WriteLine(result.ToJson());
+                            await output.WriteLineAsync(result.ToJson());
                         }
                         else
                         {
-                            output.Write(result.ToText());
+                            await output.WriteAsync(result.ToText());
                         }
                     }
                     return passed ? Passed : Failed;
@@ -369,15 +369,15 @@ namespace AnointedAutomation.SEO.Cli
                 catch (ArgumentException exception)
                 {
                     LogMessage.Warning("The site audit arguments were rejected.", exception);
-                    error.WriteLine(exception.Message);
-                    error.WriteLine();
-                    error.Write(Usage);
+                    await error.WriteLineAsync(exception.Message);
+                    await error.WriteLineAsync();
+                    await error.WriteAsync(Usage);
                     return UsageError;
                 }
                 catch (OperationCanceledException exception)
                 {
                     LogMessage.Warning("The site audit did not finish within " + options.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds.", exception);
-                    error.WriteLine("The audit did not finish within " + options.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds.");
+                    await error.WriteLineAsync("The audit did not finish within " + options.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds.");
                     return Failed;
                 }
             }

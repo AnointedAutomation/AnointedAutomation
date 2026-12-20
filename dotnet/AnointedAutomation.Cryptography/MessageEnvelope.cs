@@ -337,7 +337,7 @@ namespace AnointedAutomation.Cryptography
             byte[] ephemeralPublic = new byte[EphemeralKeyLength];
             X25519.PublicKeyFromPrivate(randomness.EphemeralPrivateKey, ephemeralPublic);
             Span<byte> userBytes = stackalloc byte[256];
-            if (IdentityText.TryEncode(sender.UserId, 1, 255, userBytes, out int userLength) == false)
+            if (!IdentityText.TryEncode(sender.UserId, 1, 255, userBytes, out int userLength))
             {
                 throw new ArgumentException("A sender user identifier must be 1 to 255 UTF-8 bytes.", nameof(sender));
             }
@@ -346,7 +346,7 @@ namespace AnointedAutomation.Cryptography
             int senderDeviceLength = 0;
             if (sender.DeviceId != null)
             {
-                if (IdentityText.TryEncodeDeviceId(sender.DeviceId, senderDeviceBytes, out senderDeviceLength) == false)
+                if (!IdentityText.TryEncodeDeviceId(sender.DeviceId, senderDeviceBytes, out senderDeviceLength))
                 {
                     throw new ArgumentException("A sender device identifier must be 1 to 128 printable ASCII bytes.", nameof(sender));
                 }
@@ -354,7 +354,7 @@ namespace AnointedAutomation.Cryptography
 
             Span<byte> conversationBytes = stackalloc byte[256];
             int conversationLength = 0;
-            if (conversationId != null && IdentityText.TryEncode(conversationId, 0, 255, conversationBytes, out conversationLength) == false)
+            if (conversationId != null && !IdentityText.TryEncode(conversationId, 0, 255, conversationBytes, out conversationLength))
             {
                 throw new ArgumentException("A conversation identifier must be at most 255 UTF-8 bytes.", nameof(conversationId));
             }
@@ -365,7 +365,7 @@ namespace AnointedAutomation.Cryptography
             for (int index = 0; index < devices.Count; index++)
             {
                 RecipientDevice device = devices[index];
-                if (device == null || IdentityText.IsValidDeviceId(device.DeviceId) == false)
+                if (device == null || !IdentityText.IsValidDeviceId(device.DeviceId))
                 {
                     if (device != null)
                     {
@@ -375,7 +375,7 @@ namespace AnointedAutomation.Cryptography
                     continue;
                 }
 
-                if (seen.Add(device.DeviceId) == false)
+                if (!seen.Add(device.DeviceId))
                 {
                     throw new ArgumentException("Every recipient device identifier must be unique.", nameof(devices));
                 }
@@ -386,7 +386,7 @@ namespace AnointedAutomation.Cryptography
                     continue;
                 }
 
-                if (KeyBundles.VerifySignedPrekey(device.IdentityPublicKey, device.SignedPrekeyId, device.SignedPrekeyPublic, device.SignedPrekeySignature) == false)
+                if (!KeyBundles.VerifySignedPrekey(device.IdentityPublicKey, device.SignedPrekeyId, device.SignedPrekeyPublic, device.SignedPrekeySignature))
                 {
                     skipped.Add(device.DeviceId);
                     continue;
@@ -409,7 +409,7 @@ namespace AnointedAutomation.Cryptography
                         agreed = X25519.TryAgree(randomness.EphemeralPrivateKey, device.OneTimePrekeyPublic!, ikm.AsSpan(32, 32));
                     }
 
-                    if (agreed == false)
+                    if (!agreed)
                     {
                         skipped.Add(device.DeviceId);
                         continue;
@@ -584,7 +584,7 @@ namespace AnointedAutomation.Cryptography
                     }
                     finally
                     {
-                        if (built == false)
+                        if (!built)
                         {
                             CryptographicOperations.ZeroMemory(envelope);
                         }
@@ -700,7 +700,7 @@ namespace AnointedAutomation.Cryptography
                     throw new EnvelopeException(EnvelopeError.Malformed);
                 }
 
-                if (found == false && MatchesDeviceId(idBytes, myDeviceId))
+                if (!found && MatchesDeviceId(idBytes, myDeviceId))
                 {
                     found = true;
                     hasOneTime = entryOneTime;
@@ -713,7 +713,7 @@ namespace AnointedAutomation.Cryptography
                 offset += NonceLength + WrappedKeyLength;
             }
 
-            if (found == false)
+            if (!found)
             {
                 throw new EnvelopeException(EnvelopeError.NoRecipientEntry);
             }
@@ -744,7 +744,7 @@ namespace AnointedAutomation.Cryptography
             byte[] wrapper = SecretBuffer.Allocate(ciphertextLength - TagLength);
             try
             {
-                if (X25519.TryAgree(signedPrekeyPrivate, ephemeralPublic, ikm.AsSpan(0, 32)) == false)
+                if (!X25519.TryAgree(signedPrekeyPrivate, ephemeralPublic, ikm.AsSpan(0, 32)))
                 {
                     throw new EnvelopeException(EnvelopeError.LowOrderPoint);
                 }
@@ -759,7 +759,7 @@ namespace AnointedAutomation.Cryptography
                     }
 
                     bool agreed = oneTimePrivate.Length == EphemeralKeyLength && X25519.TryAgree(oneTimePrivate, ephemeralPublic, ikm.AsSpan(32, 32));
-                    if (agreed == false)
+                    if (!agreed)
                     {
                         throw new EnvelopeException(EnvelopeError.LowOrderPoint);
                     }
@@ -789,12 +789,12 @@ namespace AnointedAutomation.Cryptography
                 byte[] wrapAad = new byte[EphemeralKeyLength + deviceBytes.Length];
                 ephemeralPublic.CopyTo(wrapAad, 0);
                 deviceBytes.CopyTo(wrapAad.AsSpan(EphemeralKeyLength));
-                if (AesGcm256.TryOpen(wrapKey, wrapNonce, wrappedKey, wrapAad, contentKey) == false)
+                if (!AesGcm256.TryOpen(wrapKey, wrapNonce, wrappedKey, wrapAad, contentKey))
                 {
                     throw new EnvelopeException(EnvelopeError.WrapAuthFailed);
                 }
 
-                if (AesGcm256.TryOpen(contentKey, contentNonce, ciphertext, header, wrapper) == false)
+                if (!AesGcm256.TryOpen(contentKey, contentNonce, ciphertext, header, wrapper))
                 {
                     throw new EnvelopeException(EnvelopeError.ContentAuthFailed);
                 }
@@ -864,7 +864,7 @@ namespace AnointedAutomation.Cryptography
                         SignatureLabel.CopyTo(signatureMessageSpan);
                         signatureMessageSpan[SignatureLabel.Length] = 0;
                         envelope.Slice(0, offset + ciphertextLength).CopyTo(signatureMessageSpan.Slice(SignatureLabel.Length + 1));
-                        if (Ed25519.VerifyStrict(senderIdentityKey, signatureMessageSpan, signature) == false)
+                        if (!Ed25519.VerifyStrict(senderIdentityKey, signatureMessageSpan, signature))
                         {
                             throw new EnvelopeException(EnvelopeError.SignatureInvalid);
                         }
@@ -879,7 +879,7 @@ namespace AnointedAutomation.Cryptography
                 }
                 finally
                 {
-                    if (handedOff == false)
+                    if (!handedOff)
                     {
                         CryptographicOperations.ZeroMemory(content);
                     }

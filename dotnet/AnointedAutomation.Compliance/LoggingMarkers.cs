@@ -81,7 +81,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         public static readonly Regex LogHelperCallPattern = new Regex(
             @"(?<![A-Za-z0-9_])(?:(?:[A-Za-z0-9_]*[a-z0-9_])?Log(?![a-z])|log(?=[A-Z_]))[A-Za-z0-9_]*\s*\(|(?<![A-Za-z0-9_$.])log(?:ger)?\s*\(",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// The qualifiers a log call goes through.
@@ -212,7 +212,7 @@ namespace AnointedAutomation.Compliance
             // matcher never needs a second hard-coded spelling of every logging method.
             string pattern = "(?:(?<![A-Za-z0-9])|(?-i:(?=[A-Z])))(?:" + string.Join("|", prefixes) + ")\\s*(?:\\.|->|::)\\s*(?:log)?(?:"
                 + string.Join("|", methods) + ")\\s*\\(|\\bprint\\s*\\(";
-            return new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            return new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
         }
 
         /// <summary>

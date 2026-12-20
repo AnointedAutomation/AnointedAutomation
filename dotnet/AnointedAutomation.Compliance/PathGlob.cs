@@ -57,7 +57,7 @@ namespace AnointedAutomation.Compliance
 
             Pattern = DirectoryOnly ? normalized + "/" : normalized;
             string body = normalized.IndexOf('/') < 0 ? "**/" + normalized : normalized;
-            regex = new Regex("^" + Translate(body) + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            regex = new Regex("^" + Translate(body) + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
         }
 
         /// <summary>

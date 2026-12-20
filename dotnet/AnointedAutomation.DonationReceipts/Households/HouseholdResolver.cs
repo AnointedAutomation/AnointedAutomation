@@ -15,7 +15,7 @@ namespace AnointedAutomation.DonationReceipts
     /// </summary>
     public static class HouseholdResolver
     {
-        private static readonly Regex Whitespace = new Regex("\\s+", RegexOptions.CultureInvariant);
+        private static readonly Regex Whitespace = new Regex("\\s+", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Groups the donors without changing them. The result is deterministic: the same donors and options produce

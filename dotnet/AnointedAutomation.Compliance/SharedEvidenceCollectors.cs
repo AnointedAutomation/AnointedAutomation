@@ -347,7 +347,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex CredentialPattern = new Regex(
             @"(password|passwd|pwd|secret|api[_-]?key|apikey|access[_-]?token|auth[_-]?token|client[_-]?secret|private[_-]?key)[""']?\s*[:=]\s*[""'](?<value>[^""'\r\n]{8,})[""']",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// The patterns a whole value must match to be a placeholder or a reference, not a secret. Each is anchored, so a
@@ -355,16 +355,16 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex[] SafeValuePatterns =
         {
-            new Regex(@"^\$\{?[A-Za-z_][\w.:-]*\}?$", RegexOptions.CultureInvariant),
-            new Regex(@"^\$\([^)]*\)$", RegexOptions.CultureInvariant),
-            new Regex(@"^\{\{[^{}]*\}\}$", RegexOptions.CultureInvariant),
-            new Regex(@"^\{[^{}]*\}$", RegexOptions.CultureInvariant),
-            new Regex(@"^<[^<>]*>$", RegexOptions.CultureInvariant),
-            new Regex(@"^%[^%]+%$", RegexOptions.CultureInvariant),
-            new Regex(@"^(process\.env|os\.environ|System\.Environment|Environment\.GetEnvironmentVariable|getenv|env)\b", RegexOptions.CultureInvariant),
-            new Regex(@"^[x*]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
-            new Regex(@"^(changeme|change[-_ ]me|example|placeholder|todo|redacted|none|null|dummy|sample|test-only)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
-            new Regex(@"^(your|replace|example|sample|dummy|placeholder|test-only)[-_ ][A-Za-z0-9_ -]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            new Regex(@"^\$\{?[A-Za-z_][\w.:-]*\}?$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1)),
+            new Regex(@"^\$\([^)]*\)$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1)),
+            new Regex(@"^\{\{[^{}]*\}\}$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1)),
+            new Regex(@"^\{[^{}]*\}$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1)),
+            new Regex(@"^<[^<>]*>$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1)),
+            new Regex(@"^%[^%]+%$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1)),
+            new Regex(@"^(process\.env|os\.environ|System\.Environment|Environment\.GetEnvironmentVariable|getenv|env)\b", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1)),
+            new Regex(@"^[x*]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1)),
+            new Regex(@"^(changeme|change[-_ ]me|example|placeholder|todo|redacted|none|null|dummy|sample|test-only)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1)),
+            new Regex(@"^(your|replace|example|sample|dummy|placeholder|test-only)[-_ ][A-Za-z0-9_ -]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1))
         };
 
         /// <summary>
@@ -976,22 +976,22 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex JsonDependency = new Regex(
             @"""(?<name>[A-Za-z0-9_.@/\-]+)""\s*:\s*""(?<version>[\^~>=< ]*[0-9][^""]*)""",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Matches an Include attribute in a package file.
         /// </summary>
-        private static readonly Regex IncludeAttribute = new Regex(@"Include=""(?<value>[^""]+)""", RegexOptions.CultureInvariant);
+        private static readonly Regex IncludeAttribute = new Regex(@"Include=""(?<value>[^""]+)""", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Matches a Version attribute in a package file.
         /// </summary>
-        private static readonly Regex VersionAttribute = new Regex(@"Version=""(?<value>[^""]+)""", RegexOptions.CultureInvariant);
+        private static readonly Regex VersionAttribute = new Regex(@"Version=""(?<value>[^""]+)""", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Matches the first numeric version in a range expression.
         /// </summary>
-        private static readonly Regex VersionNumber = new Regex(@"(?<value>\d+(\.\d+){0,3})", RegexOptions.CultureInvariant);
+        private static readonly Regex VersionNumber = new Regex(@"(?<value>\d+(\.\d+){0,3})", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// The markers that show a dependency scanner is configured.
@@ -1428,7 +1428,7 @@ namespace AnointedAutomation.Compliance
             {
                 // Match on word boundaries: the abbreviations SoA, NDA and BAA are short enough that a plain substring
                 // search would point a reviewer at a file that only contains "reasonable", "standard" or "bandwidth".
-                Regex pattern = new Regex("(?<!\\w)" + Regex.Escape(token) + "(?!\\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                Regex pattern = new Regex("(?<!\\w)" + Regex.Escape(token) + "(?!\\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
                 ScannedFile? file = null;
                 int line = 0;
                 foreach (ScannedFile candidate in Scan.Files)

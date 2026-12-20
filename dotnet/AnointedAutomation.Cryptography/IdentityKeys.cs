@@ -177,7 +177,7 @@ namespace AnointedAutomation.Cryptography
             }
             finally
             {
-                if (created == false)
+                if (!created)
                 {
                     CryptographicOperations.ZeroMemory(privateKey);
                 }
@@ -283,7 +283,7 @@ namespace AnointedAutomation.Cryptography
             }
             finally
             {
-                if (created == false)
+                if (!created)
                 {
                     CryptographicOperations.ZeroMemory(privateKey);
                 }
@@ -505,7 +505,7 @@ namespace AnointedAutomation.Cryptography
         internal static bool TryEncodeDeviceId(string deviceId, Span<byte> destination, out int written)
         {
             written = 0;
-            if (IsValidDeviceId(deviceId) == false || deviceId.Length > destination.Length)
+            if (!IsValidDeviceId(deviceId) || deviceId.Length > destination.Length)
             {
                 return false;
             }

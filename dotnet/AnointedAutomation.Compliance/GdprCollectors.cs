@@ -531,14 +531,14 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex RoutePattern = new Regex(
             @"\[\s*Http(?<verb>Get|Post|Put|Patch|Delete)\s*\(\s*""(?<route>[^""]*)""",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Matches a class declaration, capturing its name, so a handler class can prove the right.
         /// </summary>
         private static readonly Regex ClassPattern = new Regex(
             @"\bclass\s+(?<name>\w+)",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Matches an export handler class, for example <c>GdprExportService</c> or <c>DataExport</c>. The name must end at
@@ -546,14 +546,14 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex ExportHandlerClassPattern = new Regex(
             @"\bclass\s+\w*(?:GdprExport|DataExport)(?:[A-Z]\w*)?\b",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Matches a class route attribute, capturing its route, so a route that names the account scopes the routes in it.
         /// </summary>
         private static readonly Regex ClassRoutePattern = new Regex(
             @"\[\s*Route\s*\(\s*""(?<route>[^""]*)""",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// The words that show a class serves the signed-in person's own record, which is the scope a rectification route
@@ -567,7 +567,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex CamelCaseBoundary = new Regex(
             "(?<=[a-z0-9])(?=[A-Z])",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Creates a collector for one data-subject right.
@@ -963,7 +963,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex IdentifierChainPattern = new Regex(
             @"[A-Za-z_][A-Za-z0-9_]*(?:\(\))?(?:\s*\??\.\s*[A-Za-z_][A-Za-z0-9_]*(?:\(\))?)*",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// The last words of an owner whose <c>FullName</c> member is a person's name. Elsewhere <c>x.FullName</c> is the
@@ -980,7 +980,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex NameWordPattern = new Regex(
             @"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Matches a call that hides the value before it is written, which is the compliant pattern: a pseudonymising,
@@ -988,7 +988,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex PseudonymisationPattern = new Regex(
             @"(pseudonym|redact|mask|hash|anonymi|tokeni|sha256|hmac|ForLog\b)",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Tells whether a source line hands raw personal data to a log call. Only logged values count: the holes of an
@@ -1615,7 +1615,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex AssignedTruePattern = new Regex(
             @"(?:=|:)\s*true\b",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// The prefixes that start a comment line, which documents a setting rather than declaring one.
@@ -1635,7 +1635,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex RuntimeAssignmentTargetPattern = new Regex(
             @"^\s*(?!(?:this|self|base)\b)[A-Za-z_@$][A-Za-z0-9_@$]*(?:\.[A-Za-z_@$][A-Za-z0-9_@$]*|\[[^\]]*\])+\s*$",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// The privacy toggles a setting name can carry, matched only as a whole segment of the name.
@@ -1978,7 +1978,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex PrivacyUrlPattern = new Regex(
             @"https?://[^\s""'<>\)\]]*privacy[^\s""'<>\)\]]*",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Creates the collector.
