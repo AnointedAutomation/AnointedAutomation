@@ -20,16 +20,23 @@ namespace AnointedAutomation.Concepts.Reasoning
         internal static readonly CanonFact[] NoGrounds = new CanonFact[0];
 
         /// <summary>
-        /// Returns Unknown with empty steps and grounds.
+        /// Describes an assertion as "subject Relation object".
         /// </summary>
-        /// <param name="steps">Set to no steps.</param>
-        /// <param name="grounds">Set to no grounds.</param>
-        /// <returns><see cref="TruthValue.Unknown"/>.</returns>
-        internal static TruthValue Unknown(out ProofStep[] steps, out CanonFact[] grounds)
+        /// <param name="assertion">The assertion.</param>
+        /// <returns>The description.</returns>
+        internal static string Describe(Assertion assertion)
         {
-            steps = NoSteps;
-            grounds = NoGrounds;
-            return TruthValue.Unknown;
+            return assertion.Subject + " " + assertion.Relation + " " + assertion.Object;
+        }
+
+        /// <summary>
+        /// Formats a reading the same way on every machine.
+        /// </summary>
+        /// <param name="value">The value.</param>
+        /// <returns>The invariant text.</returns>
+        internal static string Number(double value)
+        {
+            return value.ToString("R", CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -49,23 +56,16 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
-        /// Describes an assertion as "subject Relation object".
+        /// Returns Unknown with empty steps and grounds.
         /// </summary>
-        /// <param name="assertion">The assertion.</param>
-        /// <returns>The description.</returns>
-        internal static string Describe(Assertion assertion)
+        /// <param name="steps">Set to no steps.</param>
+        /// <param name="grounds">Set to no grounds.</param>
+        /// <returns><see cref="TruthValue.Unknown"/>.</returns>
+        internal static TruthValue Unknown(out ProofStep[] steps, out CanonFact[] grounds)
         {
-            return assertion.Subject + " " + assertion.Relation + " " + assertion.Object;
-        }
-
-        /// <summary>
-        /// Formats a reading the same way on every machine.
-        /// </summary>
-        /// <param name="value">The value.</param>
-        /// <returns>The invariant text.</returns>
-        internal static string Number(double value)
-        {
-            return value.ToString("R", CultureInfo.InvariantCulture);
+            steps = NoSteps;
+            grounds = NoGrounds;
+            return TruthValue.Unknown;
         }
     }
 }

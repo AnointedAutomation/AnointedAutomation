@@ -78,28 +78,24 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             }
         }
 
-        /// <summary>
-        /// Resolves a SinId name that is catalogued and not omitted. Numeric or combined names are refused.
-        /// </summary>
-        /// <param name="name">The exact enum member name.</param>
-        /// <param name="sin">The sin when found.</param>
-        /// <returns>True when the name is a catalogued sin.</returns>
-        internal static bool TryCataloguedSin(string name, out SinId sin)
+        internal static TruthValue ReadTruth(string text, string reply)
         {
-            sin = default(SinId);
-            if (string.IsNullOrEmpty(name) || !char.IsLetter(name[0]) || !Enum.TryParse(name, false, out SinId parsed)
-                || !parsed.ToString().Equals(name, StringComparison.Ordinal))
+            if (text.Equals("true", StringComparison.Ordinal))
             {
-                return false;
+                return TruthValue.True;
             }
 
-            if (!SinCatalog.TryGet(parsed, out SinEntry? entry) || entry.IsOmitted)
+            if (text.Equals("false", StringComparison.Ordinal))
             {
-                return false;
+                return TruthValue.False;
             }
 
-            sin = parsed;
-            return true;
+            if (text.Equals("unknown", StringComparison.Ordinal))
+            {
+                return TruthValue.Unknown;
+            }
+
+            throw new InterpretationRejected("truth must be \"true\", \"false\" or \"unknown\", got \"" + text + "\".", reply, null);
         }
 
         /// <summary>
@@ -171,6 +167,17 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             }
         }
 
+        internal static JsonElement RequireArray(JsonElement element, string field, string reply)
+        {
+            JsonElement value = element.GetProperty(field);
+            if (value.ValueKind != JsonValueKind.Array)
+            {
+                throw new InterpretationRejected(field + " must be an array.", reply, null);
+            }
+
+            return value;
+        }
+
         /// <summary>
         /// Requires an object with exactly the given fields, each once.
         /// </summary>
@@ -203,17 +210,6 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
                     throw new InterpretationRejected(where + " is missing field '" + field + "'.", reply, null);
                 }
             }
-        }
-
-        internal static JsonElement RequireArray(JsonElement element, string field, string reply)
-        {
-            JsonElement value = element.GetProperty(field);
-            if (value.ValueKind != JsonValueKind.Array)
-            {
-                throw new InterpretationRejected(field + " must be an array.", reply, null);
-            }
-
-            return value;
         }
 
         internal static string RequireString(JsonElement element, string field, string reply)
@@ -255,34 +251,28 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             return new ConceptRef(kind, id);
         }
 
-        internal static TruthValue ReadTruth(string text, string reply)
+        /// <summary>
+        /// Resolves a SinId name that is catalogued and not omitted. Numeric or combined names are refused.
+        /// </summary>
+        /// <param name="name">The exact enum member name.</param>
+        /// <param name="sin">The sin when found.</param>
+        /// <returns>True when the name is a catalogued sin.</returns>
+        internal static bool TryCataloguedSin(string name, out SinId sin)
         {
-            if (text.Equals("true", StringComparison.Ordinal))
+            sin = default(SinId);
+            if (string.IsNullOrEmpty(name) || !char.IsLetter(name[0]) || !Enum.TryParse(name, false, out SinId parsed)
+                || !parsed.ToString().Equals(name, StringComparison.Ordinal))
             {
-                return TruthValue.True;
+                return false;
             }
 
-            if (text.Equals("false", StringComparison.Ordinal))
+            if (!SinCatalog.TryGet(parsed, out SinEntry? entry) || entry.IsOmitted)
             {
-                return TruthValue.False;
+                return false;
             }
 
-            if (text.Equals("unknown", StringComparison.Ordinal))
-            {
-                return TruthValue.Unknown;
-            }
-
-            throw new InterpretationRejected("truth must be \"true\", \"false\" or \"unknown\", got \"" + text + "\".", reply, null);
-        }
-
-        private static SinId ReadSin(string name, string reply)
-        {
-            if (!TryCataloguedSin(name, out SinId sin))
-            {
-                throw new InterpretationRejected("'" + name + "' is not a SinId in the sin catalog.", reply, null);
-            }
-
-            return sin;
+            sin = parsed;
+            return true;
         }
 
         private static RelationKind ReadRelation(string name, string reply)
@@ -294,6 +284,16 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             }
 
             return relation;
+        }
+
+        private static SinId ReadSin(string name, string reply)
+        {
+            if (!TryCataloguedSin(name, out SinId sin))
+            {
+                throw new InterpretationRejected("'" + name + "' is not a SinId in the sin catalog.", reply, null);
+            }
+
+            return sin;
         }
     }
 }

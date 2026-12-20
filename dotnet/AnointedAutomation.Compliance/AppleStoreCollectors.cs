@@ -166,28 +166,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Lists the required-reason API categories the code uses, each with the token that proved it.
-        /// </summary>
-        /// <returns>The categories in use.</returns>
-        private List<KeyValuePair<string, string>> UsedCategories()
-        {
-            List<KeyValuePair<string, string>> used = new List<KeyValuePair<string, string>>();
-            foreach (KeyValuePair<string, string[]> api in RequiredReasonApis)
-            {
-                foreach (string token in api.Value)
-                {
-                    if (Scan.CodeContains(token))
-                    {
-                        used.Add(new KeyValuePair<string, string>(api.Key, token));
-                        break;
-                    }
-                }
-            }
-
-            return used;
-        }
-
-        /// <summary>
         /// Reads the declared categories and reason codes from every privacy manifest.
         /// </summary>
         /// <returns>Each declared category with its reason codes.</returns>
@@ -220,6 +198,24 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Tells whether a result holds a High or Critical finding.
+        /// </summary>
+        /// <param name="result">The result to inspect.</param>
+        /// <returns>True when a serious finding is present.</returns>
+        private static bool HasSeriousFinding(ControlResult result)
+        {
+            foreach (Finding finding in result.Findings)
+            {
+                if (finding.severity == FindingSeverity.High || finding.severity == FindingSeverity.Critical)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Tells whether a category is in the used list.
         /// </summary>
         /// <param name="used">The categories in use.</param>
@@ -239,21 +235,25 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Tells whether a result holds a High or Critical finding.
+        /// Lists the required-reason API categories the code uses, each with the token that proved it.
         /// </summary>
-        /// <param name="result">The result to inspect.</param>
-        /// <returns>True when a serious finding is present.</returns>
-        private static bool HasSeriousFinding(ControlResult result)
+        /// <returns>The categories in use.</returns>
+        private List<KeyValuePair<string, string>> UsedCategories()
         {
-            foreach (Finding finding in result.Findings)
+            List<KeyValuePair<string, string>> used = new List<KeyValuePair<string, string>>();
+            foreach (KeyValuePair<string, string[]> api in RequiredReasonApis)
             {
-                if (finding.severity == FindingSeverity.High || finding.severity == FindingSeverity.Critical)
+                foreach (string token in api.Value)
                 {
-                    return true;
+                    if (Scan.CodeContains(token))
+                    {
+                        used.Add(new KeyValuePair<string, string>(api.Key, token));
+                        break;
+                    }
                 }
             }
 
-            return false;
+            return used;
         }
     }
 

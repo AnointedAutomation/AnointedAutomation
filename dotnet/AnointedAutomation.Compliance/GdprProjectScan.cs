@@ -160,22 +160,26 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// The checkout that was scanned.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public CollectorContext Context { get; }
+
+        /// <summary>
+        /// The personal data fields found in source, one entry per kind.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public IReadOnlyList<DetectedField> DetectedFields { get; }
 
         /// <summary>
         /// Every file that was read.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<ScannedFile> Files { get; }
 
         /// <summary>
         /// The entries of the data inventory, in file order.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReadOnlyList<PersonalDataEntry> Inventory { get; }
-
-        /// <summary>
-        /// The personal data fields found in source, one entry per kind.
-        /// </summary>
-        public IReadOnlyList<DetectedField> DetectedFields { get; }
 
         /// <summary>
         /// Lists the source files of the checkout.
@@ -190,59 +194,6 @@ namespace AnointedAutomation.Compliance
                     yield return file;
                 }
             }
-        }
-
-        /// <summary>
-        /// Lists the production source files of the checkout: code files outside test projects and test folders. A
-        /// baseline JSON, a document or a test that names a right is not an endpoint, so evidence that a feature exists is
-        /// read only from these files.
-        /// </summary>
-        /// <returns>The code files that are not test code.</returns>
-        public IEnumerable<ScannedFile> ProductionCodeFiles()
-        {
-            foreach (ScannedFile file in CodeFiles())
-            {
-                if (!TestSourcePath.IsTestSource(file.Path))
-                {
-                    yield return file;
-                }
-            }
-        }
-
-        /// <summary>
-        /// Finds the first file that contains a token, ignoring case.
-        /// </summary>
-        /// <param name="token">The token to look for.</param>
-        /// <returns>The file, or null when no file contains the token.</returns>
-        public ScannedFile? FirstFileContaining(string token)
-        {
-            foreach (ScannedFile file in Files)
-            {
-                if (file.Contains(token))
-                {
-                    return file;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Finds the first source file that contains a token, ignoring case.
-        /// </summary>
-        /// <param name="token">The token to look for.</param>
-        /// <returns>The file, or null when no source file contains the token.</returns>
-        public ScannedFile? FirstCodeFileContaining(string token)
-        {
-            foreach (ScannedFile file in CodeFiles())
-            {
-                if (file.Contains(token))
-                {
-                    return file;
-                }
-            }
-
-            return null;
         }
 
         /// <summary>
@@ -290,6 +241,42 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Finds the first source file that contains a token, ignoring case.
+        /// </summary>
+        /// <param name="token">The token to look for.</param>
+        /// <returns>The file, or null when no source file contains the token.</returns>
+        public ScannedFile? FirstCodeFileContaining(string token)
+        {
+            foreach (ScannedFile file in CodeFiles())
+            {
+                if (file.Contains(token))
+                {
+                    return file;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Finds the first file that contains a token, ignoring case.
+        /// </summary>
+        /// <param name="token">The token to look for.</param>
+        /// <returns>The file, or null when no file contains the token.</returns>
+        public ScannedFile? FirstFileContaining(string token)
+        {
+            foreach (ScannedFile file in Files)
+            {
+                if (file.Contains(token))
+                {
+                    return file;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// Loads and parses the checkout once.
         /// </summary>
         /// <param name="context">The checkout to scan.</param>
@@ -329,98 +316,20 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Tells whether a path is a source file.
+        /// Lists the production source files of the checkout: code files outside test projects and test folders. A
+        /// baseline JSON, a document or a test that names a right is not an endpoint, so evidence that a feature exists is
+        /// read only from these files.
         /// </summary>
-        /// <param name="path">The repository relative path.</param>
-        /// <returns>True when the extension is a code extension.</returns>
-        private static bool IsCode(string path)
+        /// <returns>The code files that are not test code.</returns>
+        public IEnumerable<ScannedFile> ProductionCodeFiles()
         {
-            if (path.EndsWith(CsTextSuffix, StringComparison.OrdinalIgnoreCase))
+            foreach (ScannedFile file in CodeFiles())
             {
-                return true;
-            }
-
-            string extension = Path.GetExtension(path);
-            foreach (string candidate in CodeExtensions)
-            {
-                if (string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase))
+                if (!TestSourcePath.IsTestSource(file.Path))
                 {
-                    return true;
+                    yield return file;
                 }
             }
-
-            return false;
-        }
-
-        /// <summary>
-        /// Reads the data inventory from the files that carry one.
-        /// </summary>
-        /// <param name="files">The scanned files.</param>
-        /// <returns>The entries, in file order.</returns>
-        private static List<PersonalDataEntry> ParseInventory(IReadOnlyList<ScannedFile> files)
-        {
-            List<PersonalDataEntry> entries = new List<PersonalDataEntry>();
-            foreach (ScannedFile file in files)
-            {
-                if (!IsInventoryFile(file.Path))
-                {
-                    continue;
-                }
-
-                PersonalDataEntry? current = null;
-                string[] lines = file.Text.Split('\n');
-                for (int i = 0; i < lines.Length; i++)
-                {
-                    string trimmed = lines[i].Trim();
-                    if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    string item = trimmed;
-                    if (trimmed.StartsWith("- ", StringComparison.Ordinal))
-                    {
-                        if (current != null)
-                        {
-                            entries.Add(current);
-                        }
-
-                        current = new PersonalDataEntry { FilePath = file.Path, line = i + 1 };
-                        item = trimmed.Substring(2).Trim();
-                    }
-
-                    if (current != null)
-                    {
-                        ApplyInventoryField(current, item);
-                    }
-                }
-
-                if (current != null)
-                {
-                    entries.Add(current);
-                }
-            }
-
-            return entries;
-        }
-
-        /// <summary>
-        /// Tells whether a path names a data inventory file.
-        /// </summary>
-        /// <param name="path">The repository relative path.</param>
-        /// <returns>True when the file name is one of the inventory names.</returns>
-        private static bool IsInventoryFile(string path)
-        {
-            string name = Path.GetFileName(path);
-            foreach (string candidate in InventoryFileNames)
-            {
-                if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         /// <summary>
@@ -493,6 +402,101 @@ namespace AnointedAutomation.Compliance
             }
 
             return detected;
+        }
+
+        /// <summary>
+        /// Tells whether a path is a source file.
+        /// </summary>
+        /// <param name="path">The repository relative path.</param>
+        /// <returns>True when the extension is a code extension.</returns>
+        private static bool IsCode(string path)
+        {
+            if (path.EndsWith(CsTextSuffix, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            string extension = Path.GetExtension(path);
+            foreach (string candidate in CodeExtensions)
+            {
+                if (string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Tells whether a path names a data inventory file.
+        /// </summary>
+        /// <param name="path">The repository relative path.</param>
+        /// <returns>True when the file name is one of the inventory names.</returns>
+        private static bool IsInventoryFile(string path)
+        {
+            string name = Path.GetFileName(path);
+            foreach (string candidate in InventoryFileNames)
+            {
+                if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Reads the data inventory from the files that carry one.
+        /// </summary>
+        /// <param name="files">The scanned files.</param>
+        /// <returns>The entries, in file order.</returns>
+        private static List<PersonalDataEntry> ParseInventory(IReadOnlyList<ScannedFile> files)
+        {
+            List<PersonalDataEntry> entries = new List<PersonalDataEntry>();
+            foreach (ScannedFile file in files)
+            {
+                if (!IsInventoryFile(file.Path))
+                {
+                    continue;
+                }
+
+                PersonalDataEntry? current = null;
+                string[] lines = file.Text.Split('\n');
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string trimmed = lines[i].Trim();
+                    if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    string item = trimmed;
+                    if (trimmed.StartsWith("- ", StringComparison.Ordinal))
+                    {
+                        if (current != null)
+                        {
+                            entries.Add(current);
+                        }
+
+                        current = new PersonalDataEntry { FilePath = file.Path, line = i + 1 };
+                        item = trimmed.Substring(2).Trim();
+                    }
+
+                    if (current != null)
+                    {
+                        ApplyInventoryField(current, item);
+                    }
+                }
+
+                if (current != null)
+                {
+                    entries.Add(current);
+                }
+            }
+
+            return entries;
         }
 
         /// <summary>
