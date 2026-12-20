@@ -20,9 +20,6 @@ namespace AnointedAutomation.A11yAudit
             RegexOptions.CultureInvariant,
             TimeSpan.FromSeconds(1));
 
-        /// <summary>The W3C quick-reference page used when a rule is not in the kit's registry.</summary>
-        internal static readonly string DefaultHelpUrl = Uri.UriSchemeHttps + "://www.w3.org/WAI/WCAG22/quickref/";
-
         /// <summary>The W3C Understanding page every help URL must sit under.</summary>
         internal static readonly string HelpUrlPrefix = Uri.UriSchemeHttps + "://www.w3.org/WAI/WCAG22/Understanding/";
 
