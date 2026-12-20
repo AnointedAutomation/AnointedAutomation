@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -141,17 +140,26 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Packs the inline call-site properties of a factory, skipping unused (null-key) slots.
         /// </summary>
-        internal static (string Key, object? Value)[] Pack(params (string Key, object? Value)[] properties)
+        internal static (string Key, object? Value)[] Pack((string Key, object? Value) p1, (string Key, object? Value) p2, (string Key, object? Value) p3, (string Key, object? Value) p4)
         {
-            return properties.Where(property => !string.IsNullOrEmpty(property.Key)).ToArray();
-        }
-
-        /// <summary>
-        /// Packs the structured properties of a factory, skipping unused (null-key) slots.
-        /// </summary>
-        internal static (string Key, object? Value)[] Pack(LogProps props)
-        {
-            return Pack(props.Items);
+            List<(string Key, object? Value)> list = new List<(string Key, object? Value)>(4);
+            if (!string.IsNullOrEmpty(p1.Key))
+            {
+                list.Add(p1);
+            }
+            if (!string.IsNullOrEmpty(p2.Key))
+            {
+                list.Add(p2);
+            }
+            if (!string.IsNullOrEmpty(p3.Key))
+            {
+                list.Add(p3);
+            }
+            if (!string.IsNullOrEmpty(p4.Key))
+            {
+                list.Add(p4);
+            }
+            return list.ToArray();
         }
 
         /// <summary>

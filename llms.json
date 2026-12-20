@@ -1132,7 +1132,6 @@
       ],
       "keyTypes": [
         "LogMessage",
-        "LogProps",
         "MessageType",
         "LogMessageEventArgs",
         "LogSource",
@@ -1142,7 +1141,7 @@
         "LogMessageLogger",
         "LogMessageLoggerProvider"
       ],
-      "notes": "Namespace is AnointedAutomation.Optimization.Logging (historical). Factories: LogMessage.Info, Error, Critical, Celebrate, Informational; Error/Warning/Critical also take (message, Exception). Timestamps are UTC; factories record caller file:line. Embedded PDBs. Breaking in 3.0.0: the reference-type members of LogMessage are PascalCase (LocalOperationName, Message, MessageSource, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug, Properties, StructuredProperties); LogMessageEventArgs.log is Log; the LogMessage.Message(...) factory is LogMessage.General(...) because a property and a method cannot share the name Message; the value members id, messageType, timeStamp and callerLineNumber are unchanged. Serialized names change with the members, to the Anointed hybrid casing: Message, MessageSource, LocalOperationName, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug and Properties are written PascalCase, and id, messageType, timeStamp and callerLineNumber stay camelCase (plain System.Text.Json, Newtonsoft.Json, the hybrid JsonCasingConvention and MongoDB with HybridElementNameConvention all agree). Nothing pins the old lowercase names, so consumers reading raw logs must switch to the new field names, and stored documents written under the old lowercase names no longer match. See the package CHANGELOG.md. Breaking: the structured factories and LogSource methods take one LogProps parameter instead of p1..p4; one tuple converts implicitly ((\"orderId\", id)) and several pass LogProps.Of((\"a\", 1), (\"b\", 2))."
+      "notes": "Namespace is AnointedAutomation.Optimization.Logging (historical). Factories: LogMessage.Info, Error, Critical, Celebrate, Informational; Error/Warning/Critical also take (message, Exception). Timestamps are UTC; factories record caller file:line. Embedded PDBs. Breaking in 3.0.0: the reference-type members of LogMessage are PascalCase (LocalOperationName, Message, MessageSource, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug, Properties, StructuredProperties); LogMessageEventArgs.log is Log; the LogMessage.Message(...) factory is LogMessage.General(...) because a property and a method cannot share the name Message; the value members id, messageType, timeStamp and callerLineNumber are unchanged. Serialized names change with the members, to the Anointed hybrid casing: Message, MessageSource, LocalOperationName, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug and Properties are written PascalCase, and id, messageType, timeStamp and callerLineNumber stay camelCase (plain System.Text.Json, Newtonsoft.Json, the hybrid JsonCasingConvention and MongoDB with HybridElementNameConvention all agree). Nothing pins the old lowercase names, so consumers reading raw logs must switch to the new field names, and stored documents written under the old lowercase names no longer match. See the package CHANGELOG.md."
     },
     {
       "id": "AnointedAutomation.Concepts.Anthropic",

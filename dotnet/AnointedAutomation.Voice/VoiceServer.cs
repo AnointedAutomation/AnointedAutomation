@@ -156,7 +156,7 @@ namespace AnointedAutomation.Voice
                         int evicted = Registry.SweepEmptyRooms();
                         if (evicted > 0)
                         {
-                            LogMessage.Info("Voice empty rooms evicted", LogProps.Of(("evicted", evicted), ("rooms", Registry.RoomCount)));
+                            LogMessage.Info("Voice empty rooms evicted", ("evicted", evicted), ("rooms", Registry.RoomCount));
                         }
                     }
                 }
@@ -233,7 +233,7 @@ namespace AnointedAutomation.Voice
                     if ((type != VoiceFrameType.Hello && type != VoiceFrameType.ControlHello) || length < 1 || length > VoiceProtocol.MaxClientPayload(type))
                     {
                         Metrics.CountAuthFailure();
-                        LogMessage.Warning("Voice first frame rejected", LogProps.Of(("connectionId", connectionId), ("frameType", (int)header[0])));
+                        LogMessage.Warning("Voice first frame rejected", ("connectionId", connectionId), ("frameType", (int)header[0]));
                         await SendClosingAsync(ssl, VoiceCloseReason.ProtocolViolation, preAuth.Token).ConfigureAwait(false);
                         return;
                     }
@@ -265,7 +265,7 @@ namespace AnointedAutomation.Voice
                     if (error != VoiceTokenError.None || token == null)
                     {
                         Metrics.CountAuthFailure();
-                        LogMessage.Warning("Voice token rejected", LogProps.Of(("connectionId", connectionId), ("error", error.ToString())));
+                        LogMessage.Warning("Voice token rejected", ("connectionId", connectionId), ("error", error.ToString()));
                         await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, preAuth.Token).ConfigureAwait(false);
                         return;
                     }
@@ -276,12 +276,12 @@ namespace AnointedAutomation.Voice
                     if (room == null)
                     {
                         Metrics.CountAuthFailure();
-                        LogMessage.Warning("Voice join rejected", LogProps.Of(("connectionId", connectionId), ("userId", token.UserId), ("reason", rejectReason.ToString())));
+                        LogMessage.Warning("Voice join rejected", ("connectionId", connectionId), ("userId", token.UserId), ("reason", rejectReason.ToString()));
                         await SendClosingAsync(ssl, rejectReason, preAuth.Token).ConfigureAwait(false);
                         return;
                     }
                     handedOff = true;
-                    LogMessage.Info("Voice client joined", LogProps.Of(("connectionId", connectionId), ("userId", token.UserId), ("roomId", token.RoomId)));
+                    LogMessage.Info("Voice client joined", ("connectionId", connectionId), ("userId", token.UserId), ("roomId", token.RoomId));
                     await connection.RunAsync(room, Registry).ConfigureAwait(false);
                 }
             }
@@ -329,7 +329,7 @@ namespace AnointedAutomation.Voice
                     int length = (header[1] << 8) | header[2];
                     if ((VoiceFrameType)header[0] != VoiceFrameType.Control)
                     {
-                        LogMessage.Warning("Voice control frame type rejected", LogProps.Of(("connectionId", connectionId), ("frameType", (int)header[0])));
+                        LogMessage.Warning("Voice control frame type rejected", ("connectionId", connectionId), ("frameType", (int)header[0]));
                         return;
                     }
                     if (!await VoiceProtocol.ReadExactAsync(ssl, payload, 0, length, _stopCts.Token).ConfigureAwait(false))
@@ -345,7 +345,7 @@ namespace AnointedAutomation.Voice
                     else
                     {
                         status = VoiceControlStatus.Malformed;
-                        LogMessage.Warning("Voice control command malformed", LogProps.Of(("connectionId", connectionId), ("length", length)));
+                        LogMessage.Warning("Voice control command malformed", ("connectionId", connectionId), ("length", length));
                     }
                     ack[VoiceProtocol.HeaderSize] = (byte)status;
                     await ssl.WriteAsync(ack, _stopCts.Token).ConfigureAwait(false);

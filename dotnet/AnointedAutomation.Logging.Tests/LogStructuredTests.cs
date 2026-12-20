@@ -179,7 +179,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             DateTime when = new DateTime(2026, 11, 12, 1, 2, 3, DateTimeKind.Utc);
 
-            LogMessage log = LogMessage.Error("kinds", LogProps.Of(("nan", double.NaN), ("when", when), ("level", MessageType.Debug), ("none", null)));
+            LogMessage log = LogMessage.Error("kinds", ("nan", double.NaN), ("when", when), ("level", MessageType.Debug), ("none", null));
 
             Assert.Equal("{\"nan\":\"NaN\",\"when\":\"2026-11-12T01:02:03.0000000Z\",\"level\":\"Debug\",\"none\":null}", log.Properties);
         }
@@ -255,7 +255,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             InvalidOperationException ex = new InvalidOperationException("boom");
 
-            LogMessage log = LogMessage.Warning("Refund failed", ex, LogProps.Of(("orderId", 42L), ("store", "aaa")));
+            LogMessage log = LogMessage.Warning("Refund failed", ex, ("orderId", 42L), ("store", "aaa"));
 
             Assert.Equal(MessageType.Warning, log.messageType);
             Assert.Equal(typeof(InvalidOperationException).FullName, log.ExceptionType);
