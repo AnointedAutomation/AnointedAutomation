@@ -202,22 +202,7 @@ namespace AnointedAutomation.SEO.Robots
                     builder.Append('\n');
                 }
                 RobotsGroup group = _groups[i];
-                for (int j = 0; j < group.UserAgents.Count; j++)
-                {
-                    builder.Append("User-agent: ").Append(group.UserAgents[j]).Append('\n');
-                }
-                for (int j = 0; j < group.Disallows.Count; j++)
-                {
-                    builder.Append("Disallow: ").Append(group.Disallows[j]).Append('\n');
-                }
-                for (int j = 0; j < group.Allows.Count; j++)
-                {
-                    builder.Append("Allow: ").Append(group.Allows[j]).Append('\n');
-                }
-                if (group.crawlDelay.HasValue)
-                {
-                    builder.Append("Crawl-delay: ").Append(group.crawlDelay.Value.ToString("0.###", CultureInfo.InvariantCulture)).Append('\n');
-                }
+                AppendRules(builder, group);
             }
 
             for (int i = 0; i < _sitemaps.Count; i++)
@@ -273,19 +258,7 @@ namespace AnointedAutomation.SEO.Robots
             for (int i = 0; i < _groups.Count; i++)
             {
                 RobotsGroup group = _groups[i];
-                if (group.UserAgents.Count == 0)
-                {
-                    report.Add(new SeoFinding("robots.group.empty", SeoSeverity.Error, "A group has no user agent."));
-                    continue;
-                }
-                if (group.Allows.Count == 0 && group.Disallows.Count == 0)
-                {
-                    report.Add(new SeoFinding("robots.group.no-rules", SeoSeverity.Error, "The group for " + string.Join(", ", group.UserAgents) + " has no Allow or Disallow rule."));
-                }
-                if (group.crawlDelay.HasValue && group.crawlDelay.Value > 120)
-                {
-                    report.Add(new SeoFinding("robots.crawl-delay.long", SeoSeverity.Warning, "Crawl-delay is " + group.crawlDelay.Value.ToString("0.###", CultureInfo.InvariantCulture) + " seconds; most crawlers ignore a delay over 120."));
-                }
+                ValidateGroup(group, report);
             }
 
             if (search == ContentSignalValue.None && aiInput == ContentSignalValue.None && aiTrain == ContentSignalValue.None)
@@ -349,6 +322,26 @@ namespace AnointedAutomation.SEO.Robots
             return this;
         }
 
+        private static void AppendRules(StringBuilder builder, RobotsGroup group)
+        {
+            for (int j = 0; j < group.UserAgents.Count; j++)
+            {
+                builder.Append("User-agent: ").Append(group.UserAgents[j]).Append('\n');
+            }
+            for (int j = 0; j < group.Disallows.Count; j++)
+            {
+                builder.Append("Disallow: ").Append(group.Disallows[j]).Append('\n');
+            }
+            for (int j = 0; j < group.Allows.Count; j++)
+            {
+                builder.Append("Allow: ").Append(group.Allows[j]).Append('\n');
+            }
+            if (group.crawlDelay.HasValue)
+            {
+                builder.Append("Crawl-delay: ").Append(group.crawlDelay.Value.ToString("0.###", CultureInfo.InvariantCulture)).Append('\n');
+            }
+        }
+
         private string ContentSignalLine()
         {
             List<string> parts = new List<string>(3);
@@ -380,6 +373,23 @@ namespace AnointedAutomation.SEO.Robots
         private static string SignalValue(ContentSignalValue value)
         {
             return value == ContentSignalValue.Yes ? "yes" : "no";
+        }
+
+        private static void ValidateGroup(RobotsGroup group, SeoReport report)
+        {
+            if (group.UserAgents.Count == 0)
+            {
+                report.Add(new SeoFinding("robots.group.empty", SeoSeverity.Error, "A group has no user agent."));
+                return;
+            }
+            if (group.Allows.Count == 0 && group.Disallows.Count == 0)
+            {
+                report.Add(new SeoFinding("robots.group.no-rules", SeoSeverity.Error, "The group for " + string.Join(", ", group.UserAgents) + " has no Allow or Disallow rule."));
+            }
+            if (group.crawlDelay.HasValue && group.crawlDelay.Value > 120)
+            {
+                report.Add(new SeoFinding("robots.crawl-delay.long", SeoSeverity.Warning, "Crawl-delay is " + group.crawlDelay.Value.ToString("0.###", CultureInfo.InvariantCulture) + " seconds; most crawlers ignore a delay over 120."));
+            }
         }
     }
 
