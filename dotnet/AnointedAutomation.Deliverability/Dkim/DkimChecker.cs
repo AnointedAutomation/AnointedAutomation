@@ -25,9 +25,9 @@ namespace AnointedAutomation.Deliverability.Dkim
     {
         private const int Ed25519KeyBits = 256;
         private const int Ed25519KeyBytes = 32;
-        private const string KeyRecordDocUrl = "https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1";
+        private const string KeyRecordPrefix = "The key record of ";
         private const int MaxCnameHops = 8;
-        private const string Sha1DocUrl = "https://www.rfc-editor.org/rfc/rfc8301#section-3.1";
+        private const string SelectorPrefix = "The selector ";
 
         /// <summary>
         /// Generic selector names worth probing when the caller does not know them: <c>default</c>,
@@ -46,6 +46,14 @@ namespace AnointedAutomation.Deliverability.Dkim
             "mail",
             "dkim"
         });
+
+        private static readonly string KeyRecordDocUrl = new UriBuilder(
+            Uri.UriSchemeHttps,
+            "www.rfc-editor.org") { Path = "/rfc/rfc6376", Fragment = "section-3.6.1" }.Uri.AbsoluteUri;
+
+        private static readonly string Sha1DocUrl = new UriBuilder(
+            Uri.UriSchemeHttps,
+            "www.rfc-editor.org") { Path = "/rfc/rfc8301", Fragment = "section-3.1" }.Uri.AbsoluteUri;
 
         /// <summary>Checks every given selector of a domain.</summary>
         /// <param name="domain">The domain, for example <c>example.com</c>.</param>
@@ -215,7 +223,7 @@ namespace AnointedAutomation.Deliverability.Dkim
                     report.Add(Finding(
                         "dkim.selector-missing",
                         DeliverabilitySeverity.Error,
-                        "The selector " + selector + " has no key record at " + current + ", so a signature made with it cannot be verified.",
+                        SelectorPrefix + selector + " has no key record at " + current + ", so a signature made with it cannot be verified.",
                         "no TXT record at " + current,
                         KeyRecordDocUrl));
                 }
@@ -230,7 +238,7 @@ namespace AnointedAutomation.Deliverability.Dkim
                 report.Add(Finding(
                     "dkim.syntax",
                     DeliverabilitySeverity.Error,
-                    "The selector " + selector + " publishes " + answer.Records.Count.ToString(CultureInfo.InvariantCulture) + " TXT records, and RFC 6376 allows one key record per selector.",
+                    SelectorPrefix + selector + " publishes " + answer.Records.Count.ToString(CultureInfo.InvariantCulture) + " TXT records, and RFC 6376 allows one key record per selector.",
                     string.Join(" | ", ordered),
                     KeyRecordDocUrl));
                 return new DkimSelectorResult(selector, true, null, null, false, false);
@@ -239,236 +247,16 @@ namespace AnointedAutomation.Deliverability.Dkim
             return ParseRecord(selector, answer.Records[0], report);
         }
 
-        /// <summary>Builds a finding with a stable code, a severity and the RFC 6376 key record URL.</summary>
-        /// <param name="code">The stable dotted code.</param>
-        /// <param name="severity">How much it matters.</param>
-        /// <param name="message">The explanation.</param>
-        /// <param name="evidence">The record, name or value it is about.</param>
-        /// <param name="docUrl">The RFC section that explains the rule.</param>
-        /// <returns>The finding.</returns>
-        private static DeliverabilityFinding Finding(string code, DeliverabilitySeverity severity, string message, string evidence, string docUrl)
-        {
-            return new DeliverabilityFinding(code, severity, message, evidence, docUrl);
-        }
-
-        /// <summary>Removes the folding white space RFC 6376 section 3.2 allows between tag characters.</summary>
-        /// <param name="value">The record text.</param>
-        /// <returns>The record without spaces, tabs, carriage returns or line feeds.</returns>
-        private static string FoldWhitespace(string value)
-        {
-            StringBuilder builder = new StringBuilder(value.Length);
-            for (int i = 0; i < value.Length; i++)
-            {
-                char c = value[i];
-                if (c != ' ' && c != '\t' && c != '\r' && c != '\n')
-                {
-                    builder.Append(c);
-                }
-            }
-            return builder.ToString();
-        }
-
-        /// <summary>Reads the t= flags and reports whether the testing flag y is set.</summary>
-        /// <param name="tags">The record tags.</param>
-        /// <returns>True when t= contains y.</returns>
-        private static bool HasTestFlag(Dictionary<string, string> tags)
-        {
-            string? flags;
-            if (!tags.TryGetValue("t", out flags) || flags == null)
-            {
-                return false;
-            }
-
-            string[] values = flags.Split(':');
-            for (int i = 0; i < values.Length; i++)
-            {
-                if (string.Equals(values[i], "y", StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /// <summary>Checks whether the h= tag names only sha1, the deprecated hash.</summary>
-        /// <param name="algorithms">The h= value, a colon separated list.</param>
-        /// <returns>True when the list is not empty and every entry is sha1.</returns>
-        private static bool IsSha1Only(string algorithms)
-        {
-            string[] values = algorithms.Split(':');
-            bool any = false;
-            for (int i = 0; i < values.Length; i++)
-            {
-                if (values[i].Length == 0)
-                {
-                    continue;
-                }
-                if (!string.Equals(values[i], "sha1", StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
-                any = true;
-            }
-            return any;
-        }
-
-        /// <summary>Normalizes a DNS name: trimmed, one trailing dot removed, lower case.</summary>
-        /// <param name="name">The name.</param>
-        /// <returns>The normalized name.</returns>
-        private static string NormalizeName(string name)
-        {
-            string trimmed = name.Trim();
-            if (trimmed.EndsWith(".", StringComparison.Ordinal))
-            {
-                trimmed = trimmed.Substring(0, trimmed.Length - 1);
-            }
-            return trimmed.ToLowerInvariant();
-        }
-
-        /// <summary>Normalizes selector names: trimmed, lower case, no duplicates, in the caller's order.</summary>
-        /// <param name="selectors">The selectors to normalize.</param>
-        /// <returns>The normalized selectors.</returns>
-        /// <exception cref="ArgumentException">A selector is null, empty or white space.</exception>
-        private static List<string> NormalizeSelectors(IReadOnlyList<string> selectors)
-        {
-            List<string> normalized = new List<string>(selectors.Count);
-            for (int i = 0; i < selectors.Count; i++)
-            {
-                string selector = selectors[i];
-                if (string.IsNullOrWhiteSpace(selector))
-                {
-                    throw new ArgumentException("A selector must not be empty.", nameof(selectors));
-                }
-
-                string name = selector.Trim().ToLowerInvariant();
-                if (!normalized.Contains(name))
-                {
-                    normalized.Add(name);
-                }
-            }
-            return normalized;
-        }
-
-        /// <summary>Parses one DKIM key record and adds the findings it deserves.</summary>
+        /// <summary>Checks a decoded base64 key and adds the key-type and key-length findings.</summary>
         /// <param name="selector">The selector the record belongs to.</param>
         /// <param name="record">The TXT record.</param>
+        /// <param name="keyType">The k= value, or rsa when absent.</param>
+        /// <param name="publicKey">The p= value.</param>
+        /// <param name="testMode">True when t= sets y.</param>
         /// <param name="report">The report that collects findings.</param>
         /// <returns>The selector result.</returns>
-        private static DkimSelectorResult ParseRecord(string selector, string record, DeliverabilityReport report)
+        private static DkimSelectorResult EvaluatePublicKey(string selector, string record, string keyType, string publicKey, bool testMode, DeliverabilityReport report)
         {
-            string folded = FoldWhitespace(record);
-            if (folded.Length == 0)
-            {
-                report.Add(Syntax("The key record of " + selector + " is empty.", record));
-                return new DkimSelectorResult(selector, true, null, null, false, false);
-            }
-
-            Dictionary<string, string> tags = new Dictionary<string, string>(StringComparer.Ordinal);
-            List<string> order = new List<string>();
-            string[] parts = folded.Split(';');
-            for (int i = 0; i < parts.Length; i++)
-            {
-                string part = parts[i];
-                if (part.Length == 0)
-                {
-                    continue;
-                }
-
-                int equals = part.IndexOf('=');
-                string name = equals < 1 ? string.Empty : part.Substring(0, equals);
-                if (name.Length == 0)
-                {
-                    report.Add(Syntax("The key record of " + selector + " has a tag without name=value.", record));
-                    return new DkimSelectorResult(selector, true, null, null, false, false);
-                }
-                if (tags.ContainsKey(name))
-                {
-                    report.Add(Syntax("The key record of " + selector + " repeats the tag " + name + ".", record));
-                    return new DkimSelectorResult(selector, true, null, null, false, false);
-                }
-
-                tags.Add(name, part.Substring(equals + 1));
-                order.Add(name);
-            }
-
-            if (order.Count == 0)
-            {
-                report.Add(Syntax("The key record of " + selector + " has no tags.", record));
-                return new DkimSelectorResult(selector, true, null, null, false, false);
-            }
-
-            string? version;
-            if (tags.TryGetValue("v", out version) && version != null)
-            {
-                if (!string.Equals(order[0], "v", StringComparison.Ordinal))
-                {
-                    report.Add(Syntax("The v= tag of " + selector + " is not the first tag, which RFC 6376 section 3.6.1 requires.", record));
-                    return new DkimSelectorResult(selector, true, null, null, false, false);
-                }
-                if (!string.Equals(version, "DKIM1", StringComparison.Ordinal))
-                {
-                    report.Add(Syntax("The v= tag of " + selector + " is not DKIM1.", record));
-                    return new DkimSelectorResult(selector, true, null, null, false, false);
-                }
-            }
-
-            string keyType = "rsa";
-            string? statedType;
-            if (tags.TryGetValue("k", out statedType) && statedType != null)
-            {
-                keyType = statedType;
-            }
-            if (!string.Equals(keyType, "rsa", StringComparison.Ordinal) && !string.Equals(keyType, "ed25519", StringComparison.Ordinal))
-            {
-                report.Add(Finding(
-                    "dkim.key-type",
-                    DeliverabilitySeverity.Error,
-                    "The selector " + selector + " states k=" + keyType + ", and RFC 6376 defines rsa and ed25519.",
-                    record,
-                    KeyRecordDocUrl));
-                return new DkimSelectorResult(selector, true, keyType, null, false, false);
-            }
-
-            string? publicKey;
-            if (!tags.TryGetValue("p", out publicKey) || publicKey == null)
-            {
-                report.Add(Syntax("The key record of " + selector + " has no p= tag.", record));
-                return new DkimSelectorResult(selector, true, keyType, null, false, false);
-            }
-
-            bool testMode = HasTestFlag(tags);
-            if (testMode)
-            {
-                report.Add(Finding(
-                    "dkim.test-mode",
-                    DeliverabilitySeverity.Warning,
-                    "The selector " + selector + " sets t=y, so receivers may treat the key as a test key and ignore its signatures.",
-                    record,
-                    KeyRecordDocUrl));
-            }
-
-            string? algorithms;
-            if (tags.TryGetValue("h", out algorithms) && algorithms != null && IsSha1Only(algorithms))
-            {
-                report.Add(Finding(
-                    "dkim.sha1-only",
-                    DeliverabilitySeverity.Warning,
-                    "The selector " + selector + " allows only the sha1 hash in h=, which RFC 8301 deprecates.",
-                    record,
-                    Sha1DocUrl));
-            }
-
-            if (publicKey.Length == 0)
-            {
-                report.Add(Finding(
-                    "dkim.key-revoked",
-                    DeliverabilitySeverity.Warning,
-                    "The selector " + selector + " publishes an empty p=, which revokes the key.",
-                    record,
-                    KeyRecordDocUrl));
-                return new DkimSelectorResult(selector, true, keyType, null, true, testMode);
-            }
-
             byte[] keyBytes = new byte[(publicKey.Length / 4 + 1) * 3];
             int keyByteCount;
             if (!Convert.TryFromBase64String(publicKey, keyBytes, out keyByteCount))
@@ -521,6 +309,254 @@ namespace AnointedAutomation.Deliverability.Dkim
             return new DkimSelectorResult(selector, true, keyType, bits, false, testMode);
         }
 
+        /// <summary>Builds a finding with a stable code, a severity and the RFC 6376 key record URL.</summary>
+        /// <param name="code">The stable dotted code.</param>
+        /// <param name="severity">How much it matters.</param>
+        /// <param name="message">The explanation.</param>
+        /// <param name="evidence">The record, name or value it is about.</param>
+        /// <param name="docUrl">The RFC section that explains the rule.</param>
+        /// <returns>The finding.</returns>
+        private static DeliverabilityFinding Finding(string code, DeliverabilitySeverity severity, string message, string evidence, string docUrl)
+        {
+            return new DeliverabilityFinding(code, severity, message, evidence, docUrl);
+        }
+
+        /// <summary>Removes the folding white space RFC 6376 section 3.2 allows between tag characters.</summary>
+        /// <param name="value">The record text.</param>
+        /// <returns>The record without spaces, tabs, carriage returns or line feeds.</returns>
+        private static string FoldWhitespace(string value)
+        {
+            StringBuilder builder = new StringBuilder(value.Length);
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (c != ' ' && c != '\t' && c != '\r' && c != '\n')
+                {
+                    builder.Append(c);
+                }
+            }
+            return builder.ToString();
+        }
+
+        /// <summary>Checks whether the h= tag names only the deprecated sha1 hash.</summary>
+        /// <param name="tags">The record tags.</param>
+        /// <returns>True when h= is present and names only sha1.</returns>
+        private static bool HasSha1Only(Dictionary<string, string> tags)
+        {
+            string? algorithms;
+            return tags.TryGetValue("h", out algorithms) && algorithms != null && IsSha1Only(algorithms);
+        }
+
+        /// <summary>Reads the t= flags and reports whether the testing flag y is set.</summary>
+        /// <param name="tags">The record tags.</param>
+        /// <returns>True when t= contains y.</returns>
+        private static bool HasTestFlag(Dictionary<string, string> tags)
+        {
+            string? flags;
+            if (!tags.TryGetValue("t", out flags) || flags == null)
+            {
+                return false;
+            }
+
+            string[] values = flags.Split(':');
+            for (int i = 0; i < values.Length; i++)
+            {
+                if (string.Equals(values[i], "y", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Checks whether the h= tag names only sha1, the deprecated hash.</summary>
+        /// <param name="algorithms">The h= value, a colon separated list.</param>
+        /// <returns>True when the list is not empty and every entry is sha1.</returns>
+        private static bool IsSha1Only(string algorithms)
+        {
+            string[] values = algorithms.Split(':');
+            bool any = false;
+            for (int i = 0; i < values.Length; i++)
+            {
+                if (values[i].Length == 0)
+                {
+                    continue;
+                }
+                if (!string.Equals(values[i], "sha1", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+                any = true;
+            }
+            return any;
+        }
+
+        /// <summary>Tells whether a DKIM key type is one RFC 6376 defines.</summary>
+        /// <param name="keyType">The k= value, or rsa when absent.</param>
+        /// <returns>True for rsa and ed25519.</returns>
+        private static bool IsSupportedKeyType(string keyType)
+        {
+            return string.Equals(keyType, "rsa", StringComparison.Ordinal)
+                || string.Equals(keyType, "ed25519", StringComparison.Ordinal);
+        }
+
+        /// <summary>Normalizes a DNS name: trimmed, one trailing dot removed, lower case.</summary>
+        /// <param name="name">The name.</param>
+        /// <returns>The normalized name.</returns>
+        private static string NormalizeName(string name)
+        {
+            string trimmed = name.Trim();
+            if (trimmed.EndsWith(".", StringComparison.Ordinal))
+            {
+                trimmed = trimmed.Substring(0, trimmed.Length - 1);
+            }
+            return trimmed.ToLowerInvariant();
+        }
+
+        /// <summary>Normalizes selector names: trimmed, lower case, no duplicates, in the caller's order.</summary>
+        /// <param name="selectors">The selectors to normalize.</param>
+        /// <returns>The normalized selectors.</returns>
+        /// <exception cref="ArgumentException">A selector is null, empty or white space.</exception>
+        private static List<string> NormalizeSelectors(IReadOnlyList<string> selectors)
+        {
+            List<string> normalized = new List<string>(selectors.Count);
+            for (int i = 0; i < selectors.Count; i++)
+            {
+                string selector = selectors[i];
+                if (string.IsNullOrWhiteSpace(selector))
+                {
+                    throw new ArgumentException("A selector must not be empty.", nameof(selectors));
+                }
+
+                string name = selector.Trim().ToLowerInvariant();
+                if (!normalized.Contains(name))
+                {
+                    normalized.Add(name);
+                }
+            }
+            return normalized;
+        }
+
+        /// <summary>Parses one DKIM key record and adds the findings it deserves.</summary>
+        /// <param name="selector">The selector the record belongs to.</param>
+        /// <param name="record">The TXT record.</param>
+        /// <param name="report">The report that collects findings.</param>
+        /// <returns>The selector result.</returns>
+        private static DkimSelectorResult ParseRecord(string selector, string record, DeliverabilityReport report)
+        {
+            string folded = FoldWhitespace(record);
+            DkimSelectorResult? headerFailure = ReadHeader(selector, record, folded, report, out Dictionary<string, string> tags, out string keyType, out string publicKey);
+            if (headerFailure != null)
+            {
+                return headerFailure;
+            }
+
+            bool testMode = HasTestFlag(tags);
+            if (testMode)
+            {
+                report.Add(Finding(
+                    "dkim.test-mode",
+                    DeliverabilitySeverity.Warning,
+                    SelectorPrefix + selector + " sets t=y, so receivers may treat the key as a test key and ignore its signatures.",
+                    record,
+                    KeyRecordDocUrl));
+            }
+
+            if (HasSha1Only(tags))
+            {
+                report.Add(Finding(
+                    "dkim.sha1-only",
+                    DeliverabilitySeverity.Warning,
+                    SelectorPrefix + selector + " allows only the sha1 hash in h=, which RFC 8301 deprecates.",
+                    record,
+                    Sha1DocUrl));
+            }
+
+            if (publicKey.Length == 0)
+            {
+                report.Add(Finding(
+                    "dkim.key-revoked",
+                    DeliverabilitySeverity.Warning,
+                    SelectorPrefix + selector + " publishes an empty p=, which revokes the key.",
+                    record,
+                    KeyRecordDocUrl));
+                return new DkimSelectorResult(selector, true, keyType, null, true, testMode);
+            }
+
+            return EvaluatePublicKey(selector, record, keyType, publicKey, testMode, report);
+        }
+
+        /// <summary>Reads the record header: tags, version, key type and public key.</summary>
+        /// <param name="selector">The selector the record belongs to.</param>
+        /// <param name="record">The TXT record.</param>
+        /// <param name="folded">The record without folding white space.</param>
+        /// <param name="report">The report that collects findings.</param>
+        /// <param name="tags">The parsed tags.</param>
+        /// <param name="keyType">The k= value, or rsa when absent.</param>
+        /// <param name="publicKey">The p= value.</param>
+        /// <returns>A result when the header has a problem, or null when parsing can continue.</returns>
+        private static DkimSelectorResult? ReadHeader(
+            string selector,
+            string record,
+            string folded,
+            DeliverabilityReport report,
+            out Dictionary<string, string> tags,
+            out string keyType,
+            out string publicKey)
+        {
+            tags = new Dictionary<string, string>(StringComparer.Ordinal);
+            keyType = "rsa";
+            publicKey = string.Empty;
+            if (folded.Length == 0)
+            {
+                report.Add(Syntax(KeyRecordPrefix + selector + " is empty.", record));
+                return new DkimSelectorResult(selector, true, null, null, false, false);
+            }
+            if (!TryParseTags(selector, folded, record, report, out tags, out List<string> order))
+            {
+                return new DkimSelectorResult(selector, true, null, null, false, false);
+            }
+            if (!ValidateVersion(selector, record, tags, order, report))
+            {
+                return new DkimSelectorResult(selector, true, null, null, false, false);
+            }
+
+            keyType = ResolveKeyType(tags);
+            if (!IsSupportedKeyType(keyType))
+            {
+                report.Add(Finding(
+                    "dkim.key-type",
+                    DeliverabilitySeverity.Error,
+                    SelectorPrefix + selector + " states k=" + keyType + ", and RFC 6376 defines rsa and ed25519.",
+                    record,
+                    KeyRecordDocUrl));
+                return new DkimSelectorResult(selector, true, keyType, null, false, false);
+            }
+
+            string? publicKeyValue;
+            if (!tags.TryGetValue("p", out publicKeyValue) || publicKeyValue == null)
+            {
+                report.Add(Syntax(KeyRecordPrefix + selector + " has no p= tag.", record));
+                return new DkimSelectorResult(selector, true, keyType, null, false, false);
+            }
+
+            publicKey = publicKeyValue;
+            return null;
+        }
+
+        /// <summary>Takes the k= key type or the default rsa type.</summary>
+        /// <param name="tags">The record tags.</param>
+        /// <returns>The key type.</returns>
+        private static string ResolveKeyType(Dictionary<string, string> tags)
+        {
+            string? statedType;
+            if (tags.TryGetValue("k", out statedType) && statedType != null)
+            {
+                return statedType;
+            }
+            return "rsa";
+        }
+
         /// <summary>Builds the finding for a key record that RFC 6376 section 3.6.1 does not allow.</summary>
         /// <param name="message">The explanation.</param>
         /// <param name="evidence">The record text.</param>
@@ -528,6 +564,93 @@ namespace AnointedAutomation.Deliverability.Dkim
         private static DeliverabilityFinding Syntax(string message, string evidence)
         {
             return Finding("dkim.syntax", DeliverabilitySeverity.Error, message, evidence, KeyRecordDocUrl);
+        }
+
+        /// <summary>Parses one tag part of a key record.</summary>
+        /// <param name="selector">The selector the record belongs to.</param>
+        /// <param name="part">The tag text.</param>
+        /// <param name="record">The TXT record.</param>
+        /// <param name="report">The report that collects findings.</param>
+        /// <param name="tags">The parsed tags.</param>
+        /// <param name="order">The tag names in record order.</param>
+        /// <returns>False when the tag is malformed or repeated.</returns>
+        private static bool TryParseTag(string selector, string part, string record, DeliverabilityReport report, Dictionary<string, string> tags, List<string> order)
+        {
+            int equals = part.IndexOf('=');
+            string name = equals < 1 ? string.Empty : part.Substring(0, equals);
+            if (name.Length == 0)
+            {
+                report.Add(Syntax(KeyRecordPrefix + selector + " has a tag without name=value.", record));
+                return false;
+            }
+            if (tags.ContainsKey(name))
+            {
+                report.Add(Syntax(KeyRecordPrefix + selector + " repeats the tag " + name + ".", record));
+                return false;
+            }
+            tags.Add(name, part.Substring(equals + 1));
+            order.Add(name);
+            return true;
+        }
+
+        /// <summary>Splits a key record into its non-empty tag parts.</summary>
+        /// <param name="selector">The selector the record belongs to.</param>
+        /// <param name="folded">The record without folding white space.</param>
+        /// <param name="record">The TXT record.</param>
+        /// <param name="report">The report that collects findings.</param>
+        /// <param name="tags">The parsed tags.</param>
+        /// <param name="order">The tag names in record order.</param>
+        /// <returns>False when the record has no tags or a malformed or repeated tag.</returns>
+        private static bool TryParseTags(string selector, string folded, string record, DeliverabilityReport report, out Dictionary<string, string> tags, out List<string> order)
+        {
+            tags = new Dictionary<string, string>(StringComparer.Ordinal);
+            order = new List<string>();
+            string[] parts = folded.Split(';');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string part = parts[i];
+                if (part.Length == 0)
+                {
+                    continue;
+                }
+                if (!TryParseTag(selector, part, record, report, tags, order))
+                {
+                    return false;
+                }
+            }
+            if (order.Count == 0)
+            {
+                report.Add(Syntax(KeyRecordPrefix + selector + " has no tags.", record));
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>Checks the v= tag position and version when the tag is present.</summary>
+        /// <param name="selector">The selector the record belongs to.</param>
+        /// <param name="record">The TXT record.</param>
+        /// <param name="tags">The parsed tags.</param>
+        /// <param name="order">The tag names in record order.</param>
+        /// <param name="report">The report that collects findings.</param>
+        /// <returns>False when the v= tag is misplaced or names another version.</returns>
+        private static bool ValidateVersion(string selector, string record, Dictionary<string, string> tags, List<string> order, DeliverabilityReport report)
+        {
+            string? version;
+            if (!tags.TryGetValue("v", out version) || version == null)
+            {
+                return true;
+            }
+            if (!string.Equals(order[0], "v", StringComparison.Ordinal))
+            {
+                report.Add(Syntax("The v= tag of " + selector + " is not the first tag, which RFC 6376 section 3.6.1 requires.", record));
+                return false;
+            }
+            if (!string.Equals(version, "DKIM1", StringComparison.Ordinal))
+            {
+                report.Add(Syntax("The v= tag of " + selector + " is not DKIM1.", record));
+                return false;
+            }
+            return true;
         }
     }
 }
