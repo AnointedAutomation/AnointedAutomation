@@ -58,5 +58,21 @@ namespace AnointedAutomation.Notifications.Tests
             Assert.Single(result.MissingValues);
             Assert.Equal("name", result.MissingValues[0]);
         }
+
+        /// <summary>
+        /// Proves a value containing a placeholder is inserted exactly and not rescanned.
+        /// </summary>
+        [Fact]
+        public void Format_ValueContainingPlaceholder_IsNotRescanned()
+        {
+            NotificationMessage message = new NotificationMessage("msg-1", "recipient-1", "welcome",
+                new Dictionary<string, string> { { "name", "{{code}}" } }, new Dictionary<string, string>());
+
+            PlaceholderFormatter formatter = new PlaceholderFormatter("email", "Hi {{name}}!");
+            FormatResult result = formatter.Format(message);
+
+            Assert.True(result.Succeeded);
+            Assert.Equal("Hi {{code}}!", result.Text);
+        }
     }
 }
