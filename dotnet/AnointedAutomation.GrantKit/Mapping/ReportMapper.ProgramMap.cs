@@ -138,13 +138,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return "nothing";
             }
 
-            string joined = "'" + removed[0] + "'";
-            for (int i = 1; i < removed.Count; i++)
-            {
-                joined = joined + " '" + removed[i] + "'";
-            }
-
-            return joined;
+            return "'" + string.Join("' '", removed) + "'";
         }
 
         private static List<JsonElement> ExpandedValues(IReadOnlyList<JsonElement> values)
