@@ -16,7 +16,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Text.Json;
 
 namespace AnointedAutomation.Serialization.Json
@@ -799,13 +798,15 @@ namespace AnointedAutomation.Serialization.Json
         {
             if (element.ValueKind == JsonValueKind.Object)
             {
-                using IEnumerator<JsonProperty> matches = element.EnumerateObject()
-                    .Where(item => string.Equals(item.Name, prop, StringComparison.OrdinalIgnoreCase))
-                    .GetEnumerator();
-                if (matches.MoveNext())
+                using JsonElement.ObjectEnumerator properties = element.EnumerateObject();
+                while (properties.MoveNext())
                 {
-                    value = matches.Current.Value;
-                    return true;
+                    JsonProperty property = properties.Current;
+                    if (string.Equals(property.Name, prop, StringComparison.OrdinalIgnoreCase))
+                    {
+                        value = property.Value;
+                        return true;
+                    }
                 }
             }
 
