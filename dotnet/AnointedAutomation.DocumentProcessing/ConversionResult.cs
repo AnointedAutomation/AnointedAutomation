@@ -17,6 +17,11 @@ namespace AnointedAutomation.DocumentProcessing
         }
 
         /// <summary>
+        /// The reason the text could not be converted when <see cref="Succeeded"/> is false; otherwise null.
+        /// </summary>
+        public string? ErrorMessage { get; }
+
+        /// <summary>
         /// True when the text converted to a value; false when it did not.
         /// </summary>
         public bool Succeeded { get; }
@@ -25,27 +30,6 @@ namespace AnointedAutomation.DocumentProcessing
         /// The converted value when <see cref="Succeeded"/> is true; otherwise null.
         /// </summary>
         public object? Value { get; }
-
-        /// <summary>
-        /// The reason the text could not be converted when <see cref="Succeeded"/> is false; otherwise null.
-        /// </summary>
-        public string? ErrorMessage { get; }
-
-        /// <summary>
-        /// Creates a successful result holding the converted value.
-        /// </summary>
-        /// <param name="value">The converted value. Must not be null; use <see cref="Failure"/> when there is no value.</param>
-        /// <returns>A successful conversion result.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="value"/> is null.</exception>
-        public static ConversionResult Success(object value)
-        {
-            if (value == null)
-            {
-                throw new ArgumentNullException(nameof(value));
-            }
-
-            return new ConversionResult(true, value, null);
-        }
 
         /// <summary>
         /// Creates a failed result with the reason the conversion failed.
@@ -67,6 +51,22 @@ namespace AnointedAutomation.DocumentProcessing
             }
 
             return new ConversionResult(false, null, errorMessage);
+        }
+
+        /// <summary>
+        /// Creates a successful result holding the converted value.
+        /// </summary>
+        /// <param name="value">The converted value. Must not be null; use <see cref="Failure"/> when there is no value.</param>
+        /// <returns>A successful conversion result.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="value"/> is null.</exception>
+        public static ConversionResult Success(object value)
+        {
+            if (value == null)
+            {
+                throw new ArgumentNullException(nameof(value));
+            }
+
+            return new ConversionResult(true, value, null);
         }
     }
 }
