@@ -8,4 +8,10 @@
     <CompilerVisibleProperty Include="IsTestProject" />
   </ItemGroup>
 
+  <!-- AA0019 replaces SonarAnalyzer S107. The global analyzer config turns S107 off for every consumer; its
+       global_level beats a consumer's own global config (see the file). -->
+  <ItemGroup>
+    <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)AnointedAutomation.Analyzers.globalconfig" />
+  </ItemGroup>
+
 </Project>
