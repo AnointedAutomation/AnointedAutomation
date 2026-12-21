@@ -1703,6 +1703,9 @@ namespace AnointedAutomation.Compliance
             }
         }
 
+        /// <summary>Checks a setting name for a privacy switch without an opt-out marker.</summary>
+        /// <param name="segments">The words in the setting name in source order.</param>
+        /// <returns>True when enabling the switch starts processing personal data.</returns>
         private static bool HasProcessingDefault(List<string> segments)
         {
             bool hasPrivacySegment = false;
@@ -1848,7 +1851,9 @@ namespace AnointedAutomation.Compliance
             return end;
         }
 
-        // A removal default protects privacy. Do not exempt a compound name with another processing toggle.
+        /// <summary>Recognizes a setting dedicated to removing tracking parameters.</summary>
+        /// <param name="segments">The words in the setting name in source order.</param>
+        /// <returns>True only for the removal setting alone. Compound names still require a privacy check.</returns>
         private static bool RemovesTrackingParameters(List<string> segments)
         {
             return segments.Count == 3

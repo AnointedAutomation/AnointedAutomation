@@ -633,7 +633,9 @@ namespace AnointedAutomation.Compliance
             return InsecureExemptions.Any(marker => line.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
-        // A prefix comparison only names a scheme. Keep looking for endpoints elsewhere on the same line.
+        /// <summary>Finds a plaintext URI while skipping scheme-only prefix comparisons.</summary>
+        /// <param name="line">A single source or configuration line to inspect.</param>
+        /// <returns>The first candidate endpoint index, or -1 when the line contains none.</returns>
         private static int PlaintextEndpointIndex(string line)
         {
             const string scheme = "http://";
