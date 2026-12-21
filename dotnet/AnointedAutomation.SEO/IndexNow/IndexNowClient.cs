@@ -30,7 +30,7 @@ namespace AnointedAutomation.SEO.IndexNow
         /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
         /// <exception cref="ArgumentException">The options are not valid (see <see cref="IndexNowOptions.Validate"/>).</exception>
         public IndexNowClient(IndexNowOptions options, HttpMessageHandler? handler = null)
-            : this(options, handler == null ? new HttpClient() : new HttpClient(handler, disposeHandler: false), true)
+            : this(options, handler == null ? new HttpClient() : new HttpClient(handler), handler == null)
         {
         }
 
@@ -110,15 +110,6 @@ namespace AnointedAutomation.SEO.IndexNow
             return builder.ToString();
         }
 
-        /// <summary>Releases the HTTP client only when this instance owns it.</summary>
-        public void Dispose()
-        {
-            if (_ownsClient)
-            {
-                _client.Dispose();
-            }
-        }
-
         /// <summary>True when a string is a usable IndexNow key: 8 to 128 letters, digits or dashes.</summary>
         /// <param name="key">The candidate key.</param>
         /// <returns>True when the key can be published and submitted.</returns>
@@ -134,14 +125,19 @@ namespace AnointedAutomation.SEO.IndexNow
             }
             for (int i = 0; i < key.Length; i++)
             {
-                char character = key[i];
-                bool allowed = char.IsAsciiLetterOrDigit(character) || character == '-';
-                if (!allowed)
+                if (!IsKeyCharacter(key[i]))
                 {
                     return false;
                 }
             }
             return true;
+        }
+
+        private static bool IsKeyCharacter(char character)
+        {
+            bool letter = (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z');
+            bool digit = character >= '0' && character <= '9';
+            return letter || digit || character == '-';
         }
 
         /// <summary>Maps an HTTP status to the typed answer.</summary>
@@ -264,6 +260,15 @@ namespace AnointedAutomation.SEO.IndexNow
             return answers;
         }
 
+        /// <summary>Disposes the HTTP client when this instance owns it.</summary>
+        public void Dispose()
+        {
+            if (_ownsClient)
+            {
+                _client.Dispose();
+            }
+        }
+
         private static string JsonEscape(string value)
         {
             StringBuilder builder = new StringBuilder(value.Length + 8);
@@ -334,7 +339,7 @@ namespace AnointedAutomation.SEO.IndexNow
                         {
                             throw;
                         }
-                        catch (Exception exception) when (ExceptionPolicy.CanRecover(exception))
+                        catch (Exception exception) when (exception.GetType() != typeof(OutOfMemoryException))
                         {
                             LogMessage.Warning("The IndexNow response body could not be read (HTTP " + code.ToString(CultureInfo.InvariantCulture) + ").", exception);
                             Exception? inner = exception.InnerException;
@@ -362,7 +367,7 @@ namespace AnointedAutomation.SEO.IndexNow
                 {
                     throw;
                 }
-                catch (Exception exception) when (ExceptionPolicy.CanRecover(exception))
+                catch (Exception exception) when (exception.GetType() != typeof(OutOfMemoryException))
                 {
                     LogMessage.Warning("An IndexNow batch of " + urls.Count.ToString(CultureInfo.InvariantCulture) + " URL(s) could not be sent.", exception);
                     return new IndexNowBatchResult(IndexNowStatus.NetworkError, 0, urls.Count, exception.Message);

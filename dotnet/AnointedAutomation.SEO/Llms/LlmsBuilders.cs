@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.SEO.Llms
 {
@@ -25,11 +26,11 @@ namespace AnointedAutomation.SEO.Llms
             }
 
             StringBuilder builder = new StringBuilder(256);
-            builder.Append("# ").Append(InlineText.Collapse(model.Title)).Append('\n');
+            builder.Append("# ").Append(LlmsText.Inline(model.Title)).Append('\n');
 
             if (model.Summary != null)
             {
-                builder.Append("\n> ").Append(InlineText.Collapse(model.Summary)).Append('\n');
+                builder.Append("\n> ").Append(LlmsText.Inline(model.Summary)).Append('\n');
             }
             if (model.Details != null)
             {
@@ -44,7 +45,7 @@ namespace AnointedAutomation.SEO.Llms
             for (int i = 0; i < sections.Count; i++)
             {
                 LlmsSection section = sections[i];
-                builder.Append("\n## ").Append(InlineText.Collapse(section.Title)).Append('\n');
+                builder.Append("\n## ").Append(LlmsText.Inline(section.Title)).Append('\n');
                 if (section.Details != null)
                 {
                     builder.Append('\n').Append(LlmsText.Block(section.Details)).Append('\n');
@@ -79,11 +80,11 @@ namespace AnointedAutomation.SEO.Llms
             }
 
             StringBuilder builder = new StringBuilder(1024);
-            builder.Append("# ").Append(InlineText.Collapse(model.Title)).Append('\n');
+            builder.Append("# ").Append(LlmsText.Inline(model.Title)).Append('\n');
 
             if (model.Summary != null)
             {
-                builder.Append("\n> ").Append(InlineText.Collapse(model.Summary)).Append('\n');
+                builder.Append("\n> ").Append(LlmsText.Inline(model.Summary)).Append('\n');
             }
             if (model.Details != null)
             {
@@ -94,7 +95,7 @@ namespace AnointedAutomation.SEO.Llms
             for (int i = 0; i < sections.Count; i++)
             {
                 LlmsSection section = sections[i];
-                builder.Append("\n## ").Append(InlineText.Collapse(section.Title)).Append('\n');
+                builder.Append("\n## ").Append(LlmsText.Inline(section.Title)).Append('\n');
                 if (section.Details != null)
                 {
                     builder.Append('\n').Append(LlmsText.Block(section.Details)).Append('\n');
@@ -127,13 +128,25 @@ namespace AnointedAutomation.SEO.Llms
         /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
         public static string Build(LlmsSiteModel model)
         {
-            ArgumentNullException.ThrowIfNull(model);
+            if (model == null)
+            {
+                throw new ArgumentNullException(nameof(model));
+            }
 
             StringBuilder builder = new StringBuilder(256);
-            builder.Append("{\"title\":\"").Append(LlmsText.Json(InlineText.Collapse(model.Title))).Append('"');
+            AppendHeader(builder, model);
+            builder.Append(",\"sections\":[");
+            AppendSections(builder, model.Sections);
+            builder.Append("]}");
+            return builder.ToString();
+        }
+
+        private static void AppendHeader(StringBuilder builder, LlmsSiteModel model)
+        {
+            builder.Append("{\"title\":\"").Append(LlmsText.Json(LlmsText.Inline(model.Title))).Append('"');
             if (model.Summary != null)
             {
-                builder.Append(",\"summary\":\"").Append(LlmsText.Json(InlineText.Collapse(model.Summary))).Append('"');
+                builder.Append(",\"summary\":\"").Append(LlmsText.Json(LlmsText.Inline(model.Summary))).Append('"');
             }
             if (model.Details != null)
             {
@@ -143,30 +156,30 @@ namespace AnointedAutomation.SEO.Llms
             {
                 builder.Append(",\"fullTextUrl\":\"").Append(LlmsText.Json(model.FullTextUrl)).Append('"');
             }
+        }
 
-            builder.Append(",\"sections\":[");
-            IReadOnlyList<LlmsSection> sections = model.Sections;
+        private static void AppendSections(StringBuilder builder, IReadOnlyList<LlmsSection> sections)
+        {
             for (int i = 0; i < sections.Count; i++)
             {
                 if (i > 0)
                 {
                     builder.Append(',');
                 }
-                AppendSection(builder, sections[i]);
+                LlmsSection section = sections[i];
+                builder.Append("{\"title\":\"").Append(LlmsText.Json(LlmsText.Inline(section.Title))).Append('"');
+                if (section.Details != null)
+                {
+                    builder.Append(",\"details\":\"").Append(LlmsText.Json(LlmsText.Block(section.Details))).Append('"');
+                }
+                builder.Append(",\"links\":[");
+                AppendLinks(builder, section.Links);
+                builder.Append("]}");
             }
-            builder.Append("]}");
-            return builder.ToString();
         }
 
-        private static void AppendSection(StringBuilder builder, LlmsSection section)
+        private static void AppendLinks(StringBuilder builder, IReadOnlyList<LlmsLink> links)
         {
-            builder.Append("{\"title\":\"").Append(LlmsText.Json(InlineText.Collapse(section.Title))).Append('"');
-            if (section.Details != null)
-            {
-                builder.Append(",\"details\":\"").Append(LlmsText.Json(LlmsText.Block(section.Details))).Append('"');
-            }
-            builder.Append(",\"links\":[");
-            IReadOnlyList<LlmsLink> links = section.Links;
             for (int j = 0; j < links.Count; j++)
             {
                 if (j > 0)
@@ -174,15 +187,14 @@ namespace AnointedAutomation.SEO.Llms
                     builder.Append(',');
                 }
                 LlmsLink link = links[j];
-                builder.Append("{\"name\":\"").Append(LlmsText.Json(InlineText.Collapse(link.Name))).Append('"');
+                builder.Append("{\"name\":\"").Append(LlmsText.Json(LlmsText.Inline(link.Name))).Append('"');
                 builder.Append(",\"url\":\"").Append(LlmsText.Json(link.Url)).Append('"');
                 if (link.Description != null)
                 {
-                    builder.Append(",\"description\":\"").Append(LlmsText.Json(InlineText.Collapse(link.Description))).Append('"');
+                    builder.Append(",\"description\":\"").Append(LlmsText.Json(LlmsText.Inline(link.Description))).Append('"');
                 }
                 builder.Append('}');
             }
-            builder.Append("]}");
         }
     }
 
@@ -199,7 +211,10 @@ namespace AnointedAutomation.SEO.Llms
         /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
         public static SeoReport Validate(LlmsSiteModel model)
         {
-            ArgumentNullException.ThrowIfNull(model);
+            if (model == null)
+            {
+                throw new ArgumentNullException(nameof(model));
+            }
 
             SeoReport report = new SeoReport();
             if (model.FullTextUrl != null && !IsAbsoluteUrl(model.FullTextUrl))
@@ -217,12 +232,7 @@ namespace AnointedAutomation.SEO.Llms
                 report.Add(new SeoFinding("llms.sections.empty", SeoSeverity.Warning, "The model has no sections, so llms.txt would list no pages."));
             }
 
-            int linkCount = 0;
-            for (int i = 0; i < sections.Count; i++)
-            {
-                linkCount += ValidateSection(sections[i], report);
-            }
-
+            int linkCount = ValidateSections(report, sections);
             if (linkCount == 0 && sections.Count > 0)
             {
                 report.Add(new SeoFinding("llms.links.empty", SeoSeverity.Warning, "The model lists no pages at all."));
@@ -230,38 +240,50 @@ namespace AnointedAutomation.SEO.Llms
             return report;
         }
 
+        private static int ValidateSections(SeoReport report, IReadOnlyList<LlmsSection> sections)
+        {
+            int linkCount = 0;
+            for (int i = 0; i < sections.Count; i++)
+            {
+                LlmsSection section = sections[i];
+                if (section.Links.Count == 0)
+                {
+                    report.Add(new SeoFinding("llms.section.empty", SeoSeverity.Warning, "Section \"" + section.Title + "\" lists no links.", section.Title));
+                }
+                IReadOnlyList<LlmsLink> links = section.Links;
+                for (int j = 0; j < links.Count; j++)
+                {
+                    linkCount++;
+                    ValidateLink(report, links[j]);
+                }
+            }
+            return linkCount;
+        }
+
+        private static void ValidateLink(SeoReport report, LlmsLink link)
+        {
+            if (!IsAbsoluteUrl(link.Url))
+            {
+                report.Add(new SeoFinding("llms.link.url", SeoSeverity.Error, "Link \"" + link.Name + "\" points at \"" + link.Url + "\", which is not an absolute http(s) URL.", link.Url));
+            }
+            if (link.Description == null)
+            {
+                report.Add(new SeoFinding("llms.link.description", SeoSeverity.Info, "Link \"" + link.Name + "\" has no description.", link.Url));
+            }
+        }
+
         private static bool IsAbsoluteUrl(string value)
         {
             return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
                 && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
-        }
-
-        private static int ValidateSection(LlmsSection section, SeoReport report)
-        {
-            if (section.Links.Count == 0)
-            {
-                report.Add(new SeoFinding("llms.section.empty", SeoSeverity.Warning, "Section \"" + section.Title + "\" lists no links.", section.Title));
-            }
-            IReadOnlyList<LlmsLink> links = section.Links;
-            for (int j = 0; j < links.Count; j++)
-            {
-                LlmsLink link = links[j];
-                if (!IsAbsoluteUrl(link.Url))
-                {
-                    report.Add(new SeoFinding("llms.link.url", SeoSeverity.Error, "Link \"" + link.Name + "\" points at \"" + link.Url + "\", which is not an absolute http(s) URL.", link.Url));
-                }
-                if (link.Description == null)
-                {
-                    report.Add(new SeoFinding("llms.link.description", SeoSeverity.Info, "Link \"" + link.Name + "\" has no description.", link.Url));
-                }
-            }
-            return links.Count;
         }
     }
 
     /// <summary>Formatting helpers shared by the llms builders.</summary>
     internal static class LlmsText
     {
+        private static readonly Regex Whitespace = new Regex("\\s+", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
         internal static string Block(string value)
         {
             string[] lines = value.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
@@ -295,6 +317,11 @@ namespace AnointedAutomation.SEO.Llms
                 builder.Append(lines[i].Length == 0 ? string.Empty : "    " + lines[i]);
             }
             return builder.ToString();
+        }
+
+        internal static string Inline(string value)
+        {
+            return Whitespace.Replace(value, " ").Trim();
         }
 
         internal static string Json(string value)
@@ -338,10 +365,10 @@ namespace AnointedAutomation.SEO.Llms
         internal static string Line(LlmsLink link)
         {
             StringBuilder builder = new StringBuilder(64);
-            builder.Append("- [").Append(Escape(InlineText.Collapse(link.Name))).Append("](").Append(Url(link.Url)).Append(')');
+            builder.Append("- [").Append(Escape(Inline(link.Name))).Append("](").Append(Url(link.Url)).Append(')');
             if (link.Description != null)
             {
-                builder.Append(": ").Append(InlineText.Collapse(link.Description));
+                builder.Append(": ").Append(Inline(link.Description));
             }
             builder.Append('\n');
             return builder.ToString();

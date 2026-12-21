@@ -77,26 +77,21 @@ namespace AnointedAutomation.SEO.Robots
         }
 
         /// <summary>What the crawler does with a page.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public CrawlerCategory Category { get; }
 
         /// <summary>The reverse DNS host suffixes that prove a search engine's address; empty for the others.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IReadOnlyList<string> HostSuffixes { get { return _hostSuffixes; } }
 
         /// <summary>True for every AI crawler or fetcher (training, search and citation, user triggered).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public bool IsAi
         {
             get { return Category == CrawlerCategory.AiTraining || Category == CrawlerCategory.AiSearch || Category == CrawlerCategory.AiUserFetcher; }
         }
 
         /// <summary>The robots.txt token.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
 
         /// <summary>The User-Agent fragments that identify this crawler.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<string> UserAgentFragments { get { return _userAgentFragments; } }
 
         /// <summary>True when a User-Agent header belongs to this crawler (case-insensitive fragment match).</summary>
@@ -153,8 +148,8 @@ namespace AnointedAutomation.SEO.Robots
     /// </summary>
     public static class CrawlerBots
     {
-        private static readonly CrawlerBot[] ActiveCatalog = Build();
         private static readonly CrawlerBot[] AiBots = FilterAi();
+        private static readonly CrawlerBot[] Catalog = Build();
         private static readonly CrawlerBot[] SearchBots = Filter(CrawlerCategory.AiSearch);
         private static readonly CrawlerBot[] SearchEngineBots = Filter(CrawlerCategory.SearchEngine);
         private static readonly CrawlerBot[] TrainingBots = Filter(CrawlerCategory.AiTraining);
@@ -164,7 +159,7 @@ namespace AnointedAutomation.SEO.Robots
         public static IReadOnlyList<CrawlerBot> Ai { get { return AiBots; } }
 
         /// <summary>Every catalogued crawler, search engines first.</summary>
-        public static IReadOnlyList<CrawlerBot> All { get { return ActiveCatalog; } }
+        public static IReadOnlyList<CrawlerBot> All { get { return Catalog; } }
 
         /// <summary>The AI crawlers that answer queries and cite pages (OAI-SearchBot, Claude-SearchBot, PerplexityBot).</summary>
         public static IReadOnlyList<CrawlerBot> Search { get { return SearchBots; } }
@@ -188,12 +183,12 @@ namespace AnointedAutomation.SEO.Robots
         {
             CrawlerBot? best = null;
             int bestLength = 0;
-            for (int i = 0; i < ActiveCatalog.Length; i++)
+            for (int i = 0; i < Catalog.Length; i++)
             {
-                int length = ActiveCatalog[i].MatchLength(userAgent);
+                int length = Catalog[i].MatchLength(userAgent);
                 if (length > bestLength)
                 {
-                    best = ActiveCatalog[i];
+                    best = Catalog[i];
                     bestLength = length;
                 }
             }
@@ -214,11 +209,11 @@ namespace AnointedAutomation.SEO.Robots
         private static CrawlerBot[] Filter(CrawlerCategory category)
         {
             List<CrawlerBot> bots = new List<CrawlerBot>();
-            for (int i = 0; i < ActiveCatalog.Length; i++)
+            for (int i = 0; i < Catalog.Length; i++)
             {
-                if (ActiveCatalog[i].Category == category)
+                if (Catalog[i].Category == category)
                 {
-                    bots.Add(ActiveCatalog[i]);
+                    bots.Add(Catalog[i]);
                 }
             }
             return bots.ToArray();
@@ -227,11 +222,11 @@ namespace AnointedAutomation.SEO.Robots
         private static CrawlerBot[] FilterAi()
         {
             List<CrawlerBot> bots = new List<CrawlerBot>();
-            for (int i = 0; i < ActiveCatalog.Length; i++)
+            for (int i = 0; i < Catalog.Length; i++)
             {
-                if (ActiveCatalog[i].IsAi)
+                if (Catalog[i].IsAi)
                 {
-                    bots.Add(ActiveCatalog[i]);
+                    bots.Add(Catalog[i]);
                 }
             }
             return bots.ToArray();

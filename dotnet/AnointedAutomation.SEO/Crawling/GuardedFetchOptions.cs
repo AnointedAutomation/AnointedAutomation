@@ -51,7 +51,6 @@ namespace AnointedAutomation.SEO.Crawling
         /// When true, loopback and private network targets are fetched. Off by default, so a URL from an untrusted
         /// source cannot make the caller read the local network or a cloud metadata service.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public bool allowPrivateHosts { get; set; }
 
         /// <summary>
@@ -60,27 +59,21 @@ namespace AnointedAutomation.SEO.Crawling
         /// its own handler, which also resolves once in a connect callback, refuses a non-public answer there and
         /// connects to the address it validated. A supplied handler owns that connect-time guard.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public HttpMessageHandler? Handler { get; set; }
 
         /// <summary>The most bytes one answer may carry. The default of the owning <see cref="GuardedFetcher"/>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int maxBytes { get; }
 
         /// <summary>How many redirects one request may follow.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int maxRedirects { get; }
 
         /// <summary>Resolves a host name for the host guard. Defaults to the system resolver; tests replace it.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? ResolveHost { get; set; }
 
         /// <summary>How long one request may take before it is cut.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public TimeSpan timeout { get; }
 
         /// <summary>The User-Agent every request sends.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string UserAgent { get; }
     }
 }

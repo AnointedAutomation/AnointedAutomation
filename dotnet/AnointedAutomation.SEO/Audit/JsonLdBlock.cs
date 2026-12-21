@@ -16,35 +16,42 @@ namespace AnointedAutomation.SEO.Audit
         {
             if (root.ValueKind == JsonValueKind.Array)
             {
-                return IsValidArray(root);
+                bool any = false;
+                bool context = false;
+                foreach (JsonElement item in root.EnumerateArray())
+                {
+                    any = true;
+                    if (!IsValidArrayItem(item))
+                    {
+                        return false;
+                    }
+                    if (HasContextOrGraph(item))
+                    {
+                        context = true;
+                    }
+                }
+                return any && context;
             }
             if (root.ValueKind != JsonValueKind.Object)
             {
                 return false;
             }
-            bool hasContext = root.TryGetProperty("@context", out _) || root.TryGetProperty(GraphKey, out _);
-            bool hasType = root.TryGetProperty("@type", out _) || root.TryGetProperty(GraphKey, out _);
-            return hasContext && hasType;
+            return HasContextOrGraph(root) && HasTypeOrGraph(root);
         }
 
-        private static bool IsValidArray(JsonElement root)
+        private static bool HasContextOrGraph(JsonElement item)
         {
-            bool any = false;
-            bool context = false;
-            foreach (JsonElement item in root.EnumerateArray())
-            {
-                any = true;
-                if (item.ValueKind != JsonValueKind.Object
-                    || (!item.TryGetProperty("@type", out _) && !item.TryGetProperty(GraphKey, out _)))
-                {
-                    return false;
-                }
-                if (item.TryGetProperty("@context", out _) || item.TryGetProperty(GraphKey, out _))
-                {
-                    context = true;
-                }
-            }
-            return any && context;
+            return item.TryGetProperty("@context", out _) || item.TryGetProperty(GraphKey, out _);
+        }
+
+        private static bool HasTypeOrGraph(JsonElement item)
+        {
+            return item.TryGetProperty("@type", out _) || item.TryGetProperty(GraphKey, out _);
+        }
+
+        private static bool IsValidArrayItem(JsonElement item)
+        {
+            return item.ValueKind == JsonValueKind.Object && HasTypeOrGraph(item);
         }
     }
 }

@@ -11,6 +11,17 @@ namespace AnointedAutomation.SEO.Audit
     [System.Runtime.Serialization.DataContract]
     public sealed class PageAuditOptions
     {
+
+        /// <summary>
+        /// How many page requests may be in flight at once, 1 to 16. Default 4. A value outside that range is an error.
+        /// </summary>
+        public int Concurrency { get; set; } = 4;
+
+        /// <summary>
+        /// How many pages the audit reads, at most. Default 25; the hard ceiling is 500. A value outside 1 to 500
+        /// is an error.
+        /// </summary>
+        public int MaxPages { get; set; } = 25;
         /// <summary>
         /// How many page requests may be in flight at once, 1 to 16. Default 4. A value outside that range is an error.
         /// </summary>

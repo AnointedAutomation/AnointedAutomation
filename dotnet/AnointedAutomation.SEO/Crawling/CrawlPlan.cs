@@ -22,15 +22,12 @@ namespace AnointedAutomation.SEO.Crawling
         }
 
         /// <summary>The URLs that belong to another origin, in input order, each one once.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<string> ForeignHostUrls { get; }
 
         /// <summary>How many same-origin URLs the page cap skipped.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int skippedByCap { get; }
 
         /// <summary>The URLs to read, in plan order, never more than the page cap.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IReadOnlyList<string> Urls { get; }
     }
 }
