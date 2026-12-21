@@ -110,35 +110,10 @@ namespace AnointedAutomation.Cryptography
             int offset = 4;
             for (uint index = 0; index < count; index++)
             {
-                string? channelId;
-                string? senderUserId;
-                string? senderDeviceId;
-                if (!TryReadString(bytes, ref offset, out channelId)
-                    || !TryReadString(bytes, ref offset, out senderUserId)
-                    || !TryReadString(bytes, ref offset, out senderDeviceId))
+                if (!ledger.TryReadEntry(bytes, ref offset))
                 {
                     return null;
                 }
-
-                if (channelId == null || senderUserId == null || senderDeviceId == null
-                    || channelId.Length == 0 || senderUserId.Length == 0 || senderDeviceId.Length == 0
-                    || bytes.Length - offset < MessageIdLength + 8)
-                {
-                    return null;
-                }
-
-                byte[] messageId = bytes.Slice(offset, MessageIdLength).ToArray();
-                offset += MessageIdLength;
-                long claimed = BinaryPrimitives.ReadInt64BigEndian(bytes.Slice(offset, 8));
-                offset += 8;
-                string key = BuildKey(channelId, senderUserId, senderDeviceId, messageId);
-                if (ledger._entries.ContainsKey(key))
-                {
-                    return null;
-                }
-
-                ledger._entries[key] = new Entry(channelId, senderUserId, senderDeviceId, messageId, claimed);
-                ledger._order.Enqueue(key);
             }
 
             return offset == bytes.Length ? ledger : null;
@@ -214,6 +189,39 @@ namespace AnointedAutomation.Cryptography
             }
 
             return entries;
+        }
+
+        private bool TryReadEntry(ReadOnlySpan<byte> bytes, ref int offset)
+        {
+            string? channelId;
+            string? senderUserId;
+            string? senderDeviceId;
+            if (!TryReadString(bytes, ref offset, out channelId)
+                || !TryReadString(bytes, ref offset, out senderUserId)
+                || !TryReadString(bytes, ref offset, out senderDeviceId))
+            {
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(channelId) || string.IsNullOrEmpty(senderUserId) || string.IsNullOrEmpty(senderDeviceId)
+                || bytes.Length - offset < MessageIdLength + 8)
+            {
+                return false;
+            }
+
+            byte[] messageId = bytes.Slice(offset, MessageIdLength).ToArray();
+            offset += MessageIdLength;
+            long claimed = BinaryPrimitives.ReadInt64BigEndian(bytes.Slice(offset, 8));
+            offset += 8;
+            string key = BuildKey(channelId, senderUserId, senderDeviceId, messageId);
+            if (_entries.ContainsKey(key))
+            {
+                return false;
+            }
+
+            _entries[key] = new Entry(channelId, senderUserId, senderDeviceId, messageId, claimed);
+            _order.Enqueue(key);
+            return true;
         }
 
         private static bool TryReadString(ReadOnlySpan<byte> bytes, ref int offset, out string? value)
