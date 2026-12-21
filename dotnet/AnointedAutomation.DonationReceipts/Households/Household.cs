@@ -44,12 +44,15 @@ namespace AnointedAutomation.DonationReceipts
         }
 
         /// <summary>The household id: the primary donor's explicit household id, or <c>hh-</c> and the primary id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Id { get; }
 
-        /// <summary>The primary donor, the ordinal-smallest donor id in the household.</summary>
-        public Donor Primary { get; }
-
         /// <summary>Every member, sorted by donor id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReadOnlyList<HouseholdMember> Members { get { return _members; } }
+
+        /// <summary>The primary donor, the ordinal-smallest donor id in the household.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public Donor Primary { get; }
     }
 }

@@ -23,12 +23,33 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <exception cref="ArgumentException">A setting is outside its range, or a term list is null.</exception>
         public ComplianceLinter(ComplianceOptions options)
         {
-            if (options == null)
+            ArgumentNullException.ThrowIfNull(options);
+            if (options.BrandTerms == null)
             {
-                throw new ArgumentNullException(nameof(options));
+                throw new ArgumentException("The brand term list is not null.", nameof(options));
             }
-            ValidateOptions(options);
-            TimeProvider clock = options.clock!;
+            if (options.ApprovedMedicalTerms == null)
+            {
+                throw new ArgumentException("The approved medical term list is not null.", nameof(options));
+            }
+            if (options.NonQualifyingConversionTerms == null)
+            {
+                throw new ArgumentException("The non-qualifying conversion term list is not null.", nameof(options));
+            }
+            TimeProvider? clock = options.clock;
+            if (clock == null)
+            {
+                throw new ArgumentException("The clock is not null.", nameof(options));
+            }
+            if (options.conversionClickRatioWarning < 0m || options.conversionClickRatioWarning > 1m)
+            {
+                throw new ArgumentException("The conversion to click ratio warning is 0 to 1.", nameof(options));
+            }
+            if (options.accountCreated.HasValue && options.accountCreated.Value == default)
+            {
+                throw new ArgumentException("The account creation date is a real date.", nameof(options));
+            }
+            ValidateServiceArea(options);
 
             _rules = new AdGrantsRule[]
             {
@@ -78,29 +99,11 @@ namespace AnointedAutomation.AdGrantsCompliance
             return new ComplianceReport(findings.AsReadOnly());
         }
 
-        private static void RequireValue<T>(T? value, string message, string paramName)
-            where T : class
+        private static void ValidateServiceArea(ComplianceOptions options)
         {
-            if (value == null)
+            if (options.ServiceAreaLocations == null)
             {
-                throw new ArgumentException(message, paramName);
-            }
-        }
-
-        private static void ValidateOptions(ComplianceOptions options)
-        {
-            RequireValue(options.BrandTerms, "The brand term list is not null.", nameof(options));
-            RequireValue(options.ApprovedMedicalTerms, "The approved medical term list is not null.", nameof(options));
-            RequireValue(options.NonQualifyingConversionTerms, "The non-qualifying conversion term list is not null.", nameof(options));
-            RequireValue(options.ServiceAreaLocations, "The service area location list is not null.", nameof(options));
-            RequireValue(options.clock, "The clock is not null.", nameof(options));
-            if (options.conversionClickRatioWarning < 0m || options.conversionClickRatioWarning > 1m)
-            {
-                throw new ArgumentException("The conversion to click ratio warning is 0 to 1.", nameof(options));
-            }
-            if (options.accountCreated.HasValue && options.accountCreated.Value == default)
-            {
-                throw new ArgumentException("The account creation date is a real date.", nameof(options));
+                throw new ArgumentException("The service area location list is not null.", nameof(options));
             }
             for (int i = 0; i < options.ServiceAreaLocations.Count; i++)
             {

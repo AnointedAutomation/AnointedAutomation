@@ -11,7 +11,6 @@ namespace AnointedAutomation.A11yAudit.Html
     /// </summary>
     public sealed class HtmlDocument
     {
-
         private readonly List<HtmlElement> _allElements;
 
         /// <summary>Creates a document; only the parser calls this.</summary>
@@ -24,9 +23,11 @@ namespace AnointedAutomation.A11yAudit.Html
         }
 
         /// <summary>Every element of the page in document order, root first. A template subtree is absent.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<HtmlElement> AllElements { get { return _allElements.AsReadOnly(); } }
 
         /// <summary>The root <c>html</c> element, synthesized when the source has none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public HtmlElement Root { get; }
 
         /// <summary>Finds the first element in document order with the given id.</summary>
@@ -70,5 +71,5 @@ namespace AnointedAutomation.A11yAudit.Html
             HtmlTreeBuilder builder = new HtmlTreeBuilder();
             return builder.Build(tokenizer);
         }
-}
+    }
 }

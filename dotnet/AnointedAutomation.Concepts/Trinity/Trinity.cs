@@ -80,54 +80,63 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>Gets the one divine essence, shared whole by every Person.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public DivineCharacter Essence
         {
             get;
         }
 
         /// <summary>Gets the Father.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public DivinePerson Father
         {
             get;
         }
 
         /// <summary>Gets the ground appropriated to the Father: the living God.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public Grounding Ground
         {
             get;
         }
 
         /// <summary>Gets the Holy Spirit.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public DivinePerson HolySpirit
         {
             get;
         }
 
         /// <summary>Gets the three Persons in the order of Matthew 28:19.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public System.Collections.Generic.IReadOnlyList<DivinePerson> Persons
         {
             get;
         }
 
         /// <summary>Gets the presence appropriated to the Holy Spirit.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public Presence Presence
         {
             get;
         }
 
         /// <summary>Gets the reality the Triune God grounds.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public Reality Reality
         {
             get;
         }
 
         /// <summary>Gets the Son, the Word.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public DivinePerson Son
         {
             get;
         }
 
         /// <summary>Gets the Word, the medium appropriated to the Son.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public Word Word
         {
             get;

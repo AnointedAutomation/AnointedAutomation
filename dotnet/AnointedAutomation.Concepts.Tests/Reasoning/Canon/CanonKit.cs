@@ -18,9 +18,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
     internal static class CanonKit
     {
         public static readonly ConceptRef Abortion = ConceptRef.Of(SinId.Abortion);
+
         public static readonly ConceptRef Compassion = Concept("Compassion");
         public static readonly ConceptRef Faithfulness = new ConceptRef(CanonFacts.AttributeKind, "Faithfulness");
         public static readonly ConceptRef Justice = new ConceptRef(CanonFacts.AttributeKind, "Justice");
+
         public static readonly ConceptRef Love = new ConceptRef(CanonFacts.AttributeKind, "Love");
         public static readonly ConceptRef Mercy = new ConceptRef(CanonFacts.AttributeKind, "Mercy");
         public static readonly ConceptRef Murder = Concept("Murder");

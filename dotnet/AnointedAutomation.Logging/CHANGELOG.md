@@ -1,8 +1,10 @@
 # Changelog: AnointedAutomation.Logging
 
-## 4.0.0 (breaking)
+## Unreleased
 
-The structured-property factory overloads now take one `(string Key, object? Value)[]` array instead of up to four inline tuple parameters, so every factory and `LogSource` method stays within the seven-parameter limit enforced by the compiler quality rules. The call shape is `LogMessage.Warning("msg", ex, new (string Key, object? Value)[] { ("orderId", orderId) })`. Caller information still comes from `[CallerMemberName]`, `[CallerFilePath]` and `[CallerLineNumber]`; no stack walk was added. Binary breaking: code compiled against 3.x calls the old overload signatures, so every package that logs through `LogMessage` must be rebuilt against 4.0.0.
+Keep the existing LogMessage and LogSource factories, including the four named property slots and caller metadata. Category loggers now also accept one typed tuple through a shorter overload for each level. Existing calls require no migration.
+
+Per roku674 on #1739 (2026-12-20), AA0019 checks for a shorter overload of at most seven parameters across partial declarations. LogSource accepts a typed property with or without an exception. Static Critical, Error and Warning already have short message and exception overloads in LogMessage.cs. No rule exemptions are required.
 
 ## 3.0.0 (breaking)
 

@@ -103,7 +103,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 throw;
             }
-            catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException))
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Error(
                     "CountryBlock data refresh failed; " + (_state.HasData ? "keeping the last good data." : "no data loaded yet, unknown-country policy applies."), ex));

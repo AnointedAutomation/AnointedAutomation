@@ -47,7 +47,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             options.Providers.Add("Cloudflare");
             options.ClientIp.TrustedProxyProviders.Add("Cloudflare");
             options.ClientIp.HonorCfConnectingIp = true;
-            Assert.False((await Run(options, "198.51.100.9", "/x", cf: "203.0.113.5")).nextCalled);
+            Assert.True(!(await Run(options, "198.51.100.9", "/x", cf: "203.0.113.5")).nextCalled);
             Assert.True((await Run(options, "173.245.48.9", "/x", cf: "203.0.113.5")).nextCalled);
         }
 

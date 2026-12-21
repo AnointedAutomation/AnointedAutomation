@@ -21,14 +21,23 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private const string DriverName = "AnointedAutomation.Compliance";
 
+        private const string SarifVersion = "2.1.0";
+
         /// <summary>
         /// The information address reported in the log.
         /// </summary>
-        private const string InformationUri = "https://github.com/AnointedAutomation/AnointedAutomation";
+        private static readonly Uri InformationUri = new UriBuilder(Uri.UriSchemeHttps, "github.com")
+        {
+            Path = "AnointedAutomation/AnointedAutomation"
+        }.Uri;
+
         /// <summary>
         /// The schema every SARIF 2.1.0 log names.
         /// </summary>
-        private const string SchemaUrl = "https://json.schemastore.org/sarif-2.1.0.json";
+        private static readonly Uri SchemaUrl = new UriBuilder(Uri.UriSchemeHttps, "json.schemastore.org")
+        {
+            Path = $"sarif-{SarifVersion}.json"
+        }.Uri;
 
         /// <summary>
         /// Validates a run and writes it as a SARIF 2.1.0 log.
@@ -85,13 +94,13 @@ namespace AnointedAutomation.Compliance
                 driver["version"] = run.ToolVersion;
             }
 
-            driver["informationUri"] = InformationUri;
+            driver["informationUri"] = InformationUri.AbsoluteUri;
             driver["rules"] = rules;
 
             JObject log = new JObject
             {
-                ["version"] = "2.1.0",
-                ["$schema"] = SchemaUrl,
+                ["version"] = SarifVersion,
+                ["$schema"] = SchemaUrl.AbsoluteUri,
                 ["runs"] = new JArray
                 {
                     new JObject

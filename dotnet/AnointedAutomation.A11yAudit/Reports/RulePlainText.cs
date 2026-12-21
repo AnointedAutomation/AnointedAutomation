@@ -19,7 +19,6 @@ namespace AnointedAutomation.A11yAudit
 
         /// <summary>The fix the report gives when a rule has no row.</summary>
         internal const string UnknownHowToFix = "Ask your developer about this one.";
-
         /// <summary>
         /// What the report says when a rule has no row: the finding's own message, this line for the person, and a
         /// request for the developer.
@@ -412,7 +411,6 @@ namespace AnointedAutomation.A11yAudit
         /// <summary>One rule's plain-language text and how hard its fix is.</summary>
         internal sealed class PlainText
         {
-
             /// <summary>Creates one row.</summary>
             /// <param name="ruleId">The rule id the row belongs to. Not null or blank.</param>
             /// <param name="whatIsWrong">What is wrong, in everyday language. Not null or blank.</param>
@@ -464,6 +462,6 @@ namespace AnointedAutomation.A11yAudit
 
             /// <summary>The one person the problem hurts.</summary>
             internal string WhyItMatters { get; }
-}
-}
+        }
+    }
 }

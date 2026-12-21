@@ -127,12 +127,11 @@ namespace AnointedAutomation.SEO.Feeds
         /// <exception cref="ArgumentNullException"><paramref name="product"/> is null.</exception>
         public static Dictionary<string, object?> ToRow(FeedProduct product)
         {
-            if (product == null)
-            {
-                throw new ArgumentNullException(nameof(product));
-            }
+            ArgumentNullException.ThrowIfNull(product);
 
-            bool hasVariants = HasVariants(product);
+            bool hasVariants = !Blank(product.ItemGroupId)
+                && product.VariantAttributes != null
+                && product.VariantAttributes.Count > 0;
             Dictionary<string, object?> row = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["item_id"] = product.Id,
@@ -140,21 +139,21 @@ namespace AnointedAutomation.SEO.Feeds
                 ["description"] = product.Description,
                 ["url"] = product.Link,
                 ["image_url"] = product.ImageLink,
-                ["brand"] = OptionalText(product.Brand),
-                ["seller_name"] = OptionalText(product.SellerName),
+                ["brand"] = Optional(product.Brand),
+                ["seller_name"] = Optional(product.SellerName),
                 ["availability"] = AvailabilityText(product.availability),
                 ["price"] = PriceText(product.priceAmount, product.Currency),
-                ["target_countries"] = OptionalCountries(product.TargetCountries),
-                ["store_country"] = OptionalText(product.StoreCountry),
+                ["target_countries"] = product.TargetCountries == null || product.TargetCountries.Count == 0 ? null : product.TargetCountries,
+                ["store_country"] = Optional(product.StoreCountry),
                 ["condition"] = ConditionText(product.condition),
                 ["sale_price"] = PriceText(product.salePriceAmount, product.Currency),
-                ["group_id"] = OptionalText(product.ItemGroupId),
+                ["group_id"] = Optional(product.ItemGroupId),
                 ["listing_has_variations"] = hasVariants ? true : null,
                 ["variant_dict"] = hasVariants ? product.VariantAttributes : null,
-                ["offer_id"] = OptionalText(product.OfferId),
-                ["gtin"] = OptionalText(product.Gtin),
-                ["mpn"] = OptionalText(product.Mpn),
-                ["seller_url"] = OptionalText(product.SellerUrl),
+                ["offer_id"] = Optional(product.OfferId),
+                ["gtin"] = Optional(product.Gtin),
+                ["mpn"] = Optional(product.Mpn),
+                ["seller_url"] = Optional(product.SellerUrl),
                 ["is_eligible_search"] = product.IsEligibleSearch
             };
             return row;
@@ -217,19 +216,7 @@ namespace AnointedAutomation.SEO.Feeds
             }
         }
 
-        private static bool HasVariants(FeedProduct product)
-        {
-            return !Blank(product.ItemGroupId)
-                && product.VariantAttributes != null
-                && product.VariantAttributes.Count > 0;
-        }
-
-        private static IReadOnlyList<string>? OptionalCountries(IReadOnlyList<string>? countries)
-        {
-            return countries == null || countries.Count == 0 ? null : countries;
-        }
-
-        private static string? OptionalText(string? value)
+        private static string? Optional(string? value)
         {
             return Blank(value) ? null : value;
         }
@@ -254,9 +241,10 @@ namespace AnointedAutomation.SEO.Feeds
             string? scalar = value as string;
             IEnumerable<string>? list = value as IEnumerable<string>;
             IReadOnlyDictionary<string, string>? attributes = value as IReadOnlyDictionary<string, string>;
-            if (value is bool boolean)
+            bool? flag = value as bool?;
+            if (flag.HasValue)
             {
-                text = boolean ? "true" : "false";
+                text = flag.Value ? "true" : "false";
             }
             else if (scalar != null)
             {

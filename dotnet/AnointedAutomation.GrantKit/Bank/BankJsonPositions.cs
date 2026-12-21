@@ -118,7 +118,7 @@ namespace AnointedAutomation.GrantKit.Bank
 
         private static string PathOf(List<Frame> frames)
         {
-            string path = string.Empty;
+            StringBuilder path = new StringBuilder();
             for (int i = 0; i < frames.Count; i++)
             {
                 Frame frame = frames[i];
@@ -135,16 +135,13 @@ namespace AnointedAutomation.GrantKit.Bank
                 {
                     continue;
                 }
-                if (path.Length == 0)
+                if (path.Length > 0)
                 {
-                    path = segment;
+                    path.Append('.');
                 }
-                else
-                {
-                    path = path + "." + segment;
-                }
+                path.Append(segment);
             }
-            return path;
+            return path.ToString();
         }
 
         private sealed class Frame

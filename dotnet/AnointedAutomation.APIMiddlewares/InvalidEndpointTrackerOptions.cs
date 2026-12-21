@@ -18,29 +18,35 @@ namespace AnointedAutomation.APIMiddleware
         /// Gets or sets the length of the sliding window. Only failures inside the last window count toward a ban;
         /// older ones are forgotten.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public TimeSpan AttemptWindow { get; set; }
 
         /// <summary>
         /// Gets or sets the name of the authentication cookie. A 401 or 403 reply to a request that carried this
         /// cookie, or an Authorization header, is not counted: the caller was signed in, not probing.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? AuthCookieName { get; set; }
 
         /// <summary>Gets or sets how long the first ban of an IP lasts.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public TimeSpan BanDuration { get; set; }
 
         /// <summary>Gets or sets how many failures inside one window ban the IP.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int MaxAttemptsPerWindow { get; set; }
 
         /// <summary>
         /// Gets or sets the longest an escalated ban may last. An IP's offense history is forgotten once twice this
         /// long has passed since its last ban.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public TimeSpan MaxBanDuration { get; set; }
 
         /// <summary>
         /// Gets or sets the factor applied to the ban length for each repeat ban of the same IP. 1 means no escalation.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public double RepeatBanMultiplier { get; set; }
 
         /// <summary>

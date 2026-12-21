@@ -24,10 +24,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Cruelty : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Grave;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Cruelty";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Proverbs 11:17";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) =>
@@ -38,10 +41,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Tyranny : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Grave;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Tyranny";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Proverbs 29:2";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Justice || facet is LoveFacet;
@@ -51,10 +57,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Plunder : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Plunder";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Isaiah 33:1";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Justice;
@@ -64,10 +73,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Sacrilege : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Grave;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Sacrilege";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Romans 2:22";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
@@ -77,10 +89,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Hypocrisy : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Hypocrisy";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Matthew 23:28";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
@@ -90,10 +105,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Simony : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Simony";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Acts 8:20";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is Justice;

@@ -106,11 +106,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 "gift-1",
                 "donor-1",
                 new DateOnly(2026, 12, 1),
-                GiftKind.Cash,
-                10000L,
-                "EUR",
-                null,
-                NonCashCategory.None,
+                (GiftKind.Cash, 10000L, "EUR"),
+                (null, NonCashCategory.None),
                 null,
                 new List<GiftBenefit>());
 
@@ -220,11 +217,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 "gift-1",
                 "donor-1",
                 new DateOnly(2026, 12, 1),
-                GiftKind.NonCash,
-                null,
-                "USD",
-                "A used piano",
-                NonCashCategory.Property,
+                (GiftKind.NonCash, null, "USD"),
+                ("A used piano", NonCashCategory.Property),
                 null,
                 new List<GiftBenefit> { new GiftBenefit("A dinner", 5000L, false, false) });
 
@@ -246,11 +240,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 "gift-1",
                 "donor-1",
                 new DateOnly(2026, 12, 1),
-                GiftKind.NonCash,
-                null,
-                "USD",
-                "A used piano",
-                NonCashCategory.Property,
+                (GiftKind.NonCash, null, "USD"),
+                ("A used piano", NonCashCategory.Property),
                 null,
                 new List<GiftBenefit>());
 
@@ -436,11 +427,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 "gift-1",
                 "donor-1",
                 new DateOnly(2026, 12, 1),
-                GiftKind.Cash,
-                amountMinor,
-                "USD",
-                null,
-                NonCashCategory.None,
+                (GiftKind.Cash, amountMinor, "USD"),
+                (null, NonCashCategory.None),
                 null,
                 benefits);
         }

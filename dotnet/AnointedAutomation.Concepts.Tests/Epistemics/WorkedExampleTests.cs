@@ -19,6 +19,7 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
     /// </summary>
     public class WorkedExampleTests
     {
+
         private static readonly Proposition CreatedUniverse = new Proposition(
             "CreatedUniverse",
             "The universe was brought into being by something outside itself.",
@@ -28,7 +29,6 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
             "Creator",
             "A creator of the universe exists.",
             Testability.BeyondObservation);
-
         private static readonly Proposition EnergyConserved = new Proposition(
             "EnergyConserved",
             "Within the universe, energy is neither created nor destroyed.",

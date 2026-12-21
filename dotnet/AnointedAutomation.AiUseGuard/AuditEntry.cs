@@ -146,33 +146,42 @@ namespace AnointedAutomation.AiUseGuard
         /// True when the call was blocked; null when it was not blocked and in a detection entry, where the question
         /// does not apply. Only a true value reaches the JSON, so a normal call carries no <c>blocked</c> key.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public bool? blocked { get; }
 
         /// <summary>The category of the masked value; <see cref="RedactionCategory.None"/> in a summary.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public RedactionCategory category { get; }
 
         /// <summary>How many values of each category were masked in the call; empty in a detection entry.</summary>
         public IReadOnlyDictionary<RedactionCategory, int> CategoryCounts { get { return _categoryCounts; } }
 
         /// <summary>The caller's id for the call, which ties its entries together.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string CorrelationId { get; }
 
         /// <summary>The detector that found the value; empty in a summary.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string DetectorId { get; }
 
         /// <summary>Which record this is: one masked value, or the summary of one call.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public AuditEntryKind kind { get; }
 
         /// <summary>The length of the value; 0 in a summary.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public int length { get; }
 
         /// <summary>The 0-based offset of the value in the original prompt; 0 in a summary.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public int start { get; }
 
         /// <summary>When the redaction happened, from the injected clock.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public DateTimeOffset timestamp { get; }
 
         /// <summary>The HMAC of the value, lower-case hex; empty in a summary.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public string ValueHash { get; }
 
         /// <summary>

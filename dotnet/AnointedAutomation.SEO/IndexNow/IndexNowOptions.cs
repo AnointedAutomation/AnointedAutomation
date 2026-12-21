@@ -48,9 +48,9 @@ namespace AnointedAutomation.SEO.IndexNow
     /// </summary>
     public sealed class IndexNowOptions
     {
-
         /// <summary>Bing's own IndexNow endpoint.</summary>
         public const string BingEndpoint = "https://www.bing.com/indexnow";
+
         /// <summary>The public endpoint every search engine behind IndexNow shares.</summary>
         public const string DefaultEndpoint = "https://api.indexnow.org/indexnow";
 
@@ -69,17 +69,21 @@ namespace AnointedAutomation.SEO.IndexNow
         };
 
         /// <summary>Submission endpoint; defaults to <see cref="DefaultEndpoint"/>. Optional.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Endpoint { get; set; }
 
         /// <summary>
         /// The host the URLs belong to. Defaults to the host of the first submitted URL. Optional.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Host { get; set; }
 
         /// <summary>The key (8 to 128 letters, digits or dashes), published at <c>/{key}.txt</c>. Required.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string? Key { get; set; }
 
         /// <summary>Full URL of the key file, when it is not at the root of the host. Optional.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? KeyLocation { get; set; }
 
         /// <summary>The endpoint to submit to (the default when unset).</summary>
@@ -92,10 +96,7 @@ namespace AnointedAutomation.SEO.IndexNow
         /// <exception cref="ArgumentException">The key is missing or invalid, or the endpoint is not an absolute http(s) URL.</exception>
         public void Validate()
         {
-            ValidateKey(Key);
-            ValidateKeyLocation(KeyLocation);
-            ValidateHost(Host);
-            ValidateEndpoint(Endpoint);
+            ValidateSettings(Key, KeyLocation, Host, Endpoint);
         }
 
         private static bool IsHttpUrl(string? value)
@@ -105,35 +106,23 @@ namespace AnointedAutomation.SEO.IndexNow
                 && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
 
-        private static void ValidateEndpoint(string? Endpoint)
-        {
-            if (!string.IsNullOrWhiteSpace(Endpoint) && !IsHttpUrl(Endpoint))
-            {
-                throw new ArgumentException("The endpoint must be an absolute http or https URL.", nameof(Endpoint));
-            }
-        }
-
-        private static void ValidateHost(string? Host)
-        {
-            if (!string.IsNullOrWhiteSpace(Host) && Host.IndexOf('/') >= 0)
-            {
-                throw new ArgumentException("The host is a bare host name, without a scheme or path.", nameof(Host));
-            }
-        }
-
-        private static void ValidateKey(string? Key)
+        private static void ValidateSettings(string? Key, string? KeyLocation, string? Host, string? Endpoint)
         {
             if (!IndexNowClient.IsValidKey(Key))
             {
                 throw new ArgumentException("An IndexNow key is 8 to 128 letters, digits or dashes.", nameof(Key));
             }
-        }
-
-        private static void ValidateKeyLocation(string? KeyLocation)
-        {
             if (!string.IsNullOrWhiteSpace(KeyLocation) && !IsHttpUrl(KeyLocation))
             {
                 throw new ArgumentException("The key location must be an absolute http or https URL.", nameof(KeyLocation));
+            }
+            if (!string.IsNullOrWhiteSpace(Host) && Host.IndexOf('/') >= 0)
+            {
+                throw new ArgumentException("The host is a bare host name, without a scheme or path.", nameof(Host));
+            }
+            if (!string.IsNullOrWhiteSpace(Endpoint) && !IsHttpUrl(Endpoint))
+            {
+                throw new ArgumentException("The endpoint must be an absolute http or https URL.", nameof(Endpoint));
             }
         }
     }
@@ -153,15 +142,19 @@ namespace AnointedAutomation.SEO.IndexNow
         }
 
         /// <summary>True when every batch was accepted.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public bool Accepted { get { return Result.Accepted; } }
 
         /// <summary>The endpoint that was called.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string endpoint { get; }
 
         /// <summary>The engine name (indexnow, bing or yandex).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string engine { get; }
 
         /// <summary>The engine's batch answers.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IndexNowResult Result { get; }
     }
 
@@ -182,18 +175,23 @@ namespace AnointedAutomation.SEO.IndexNow
         }
 
         /// <summary>True for <see cref="IndexNowStatus.Ok"/> and <see cref="IndexNowStatus.Accepted"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public bool Accepted { get { return statusCode == IndexNowStatus.Ok || statusCode == IndexNowStatus.Accepted; } }
 
         /// <summary>How many URLs the batch held.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int count { get; }
 
         /// <summary>The HTTP status; 0 when the request never reached the endpoint.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int httpStatusCode { get; }
 
         /// <summary>The endpoint's body or the transport error, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Message { get; }
 
         /// <summary>The typed answer.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IndexNowStatus statusCode { get; }
     }
 
@@ -226,6 +224,7 @@ namespace AnointedAutomation.SEO.IndexNow
         }
 
         /// <summary>True when every batch was accepted.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public bool Accepted
         {
             get
@@ -242,9 +241,11 @@ namespace AnointedAutomation.SEO.IndexNow
         }
 
         /// <summary>One answer per submitted batch, in order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IReadOnlyList<IndexNowBatchResult> Batches { get { return _batches; } }
 
         /// <summary>The first message that is set, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string? Message
         {
             get
@@ -264,6 +265,7 @@ namespace AnointedAutomation.SEO.IndexNow
         /// The overall answer: the first failing batch, else <see cref="IndexNowStatus.Accepted"/> when any batch was
         /// accepted and <see cref="IndexNowStatus.Ok"/> when every batch was.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IndexNowStatus statusCode
         {
             get
@@ -282,6 +284,7 @@ namespace AnointedAutomation.SEO.IndexNow
         }
 
         /// <summary>How many URLs were submitted in total.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int UrlCount
         {
             get

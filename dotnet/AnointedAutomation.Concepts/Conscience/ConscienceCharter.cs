@@ -21,6 +21,10 @@ namespace AnointedAutomation.Concepts.Conscience
     /// </summary>
     public static partial class ConscienceCharter
     {
+        private static readonly IReadOnlyList<CharterFacet> AllFacets = BuildFacets().AsReadOnly();
+
+        private static readonly Dictionary<CharterFacetId, CharterFacet> ById = IndexFacets(AllFacets);
+
         private static readonly IReadOnlyList<CharterFacet> Empty = Array.AsReadOnly(new CharterFacet[0]);
 
         /// <summary>Every verse of 1 Corinthians 13 (KJV), verses 1 to 13 in order.</summary>
@@ -78,7 +82,6 @@ namespace AnointedAutomation.Concepts.Conscience
         public static readonly CharterVerse John3_16 = new CharterVerse(
             new ScriptureReference(BibleBook.John, 3, 16, 0),
             "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.");
-        private static readonly Lazy<CharterData> Loaded = new Lazy<CharterData>(BuildData);
 
         /// <summary>
         /// The answer to "who is my neighbour?" (Luke 10:25-37): the neighbor is whoever is in front of you,
@@ -101,7 +104,7 @@ namespace AnointedAutomation.Concepts.Conscience
             Array.AsReadOnly(new[] { Tenet.LoveGod, Tenet.LoveNeighbor });
 
         /// <summary>Every charter facet in id order.</summary>
-        public static IReadOnlyList<CharterFacet> Facets => Loaded.Value.All;
+        public static IReadOnlyList<CharterFacet> Facets => AllFacets;
 
         /// <summary>
         /// Gets the facets of one tenet, in id order.
@@ -116,13 +119,12 @@ namespace AnointedAutomation.Concepts.Conscience
                 throw new ArgumentOutOfRangeException(nameof(tenet), tenet, "A charter tenet is defined and not Unknown.");
             }
 
-            IReadOnlyList<CharterFacet> all = Loaded.Value.All;
             List<CharterFacet> facets = new List<CharterFacet>();
-            for (int i = 0; i < all.Count; i++)
+            for (int i = 0; i < AllFacets.Count; i++)
             {
-                if (all[i].Tenet == tenet)
+                if (AllFacets[i].Tenet == tenet)
                 {
-                    facets.Add(all[i]);
+                    facets.Add(AllFacets[i]);
                 }
             }
 
@@ -142,7 +144,7 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <exception cref="KeyNotFoundException">Thrown when the id is not catalogued, including <see cref="CharterFacetId.Unknown"/>.</exception>
         public static CharterFacet Get(CharterFacetId id)
         {
-            if (!Loaded.Value.ById.TryGetValue(id, out CharterFacet? facet))
+            if (!ById.TryGetValue(id, out CharterFacet? facet))
             {
                 throw new KeyNotFoundException("No charter facet has id " + (uint)id + ".");
             }
@@ -150,9 +152,8 @@ namespace AnointedAutomation.Concepts.Conscience
             return facet;
         }
 
-        private static CharterData BuildData()
+        private static Dictionary<CharterFacetId, CharterFacet> IndexFacets(IReadOnlyList<CharterFacet> facets)
         {
-            List<CharterFacet> facets = BuildFacets();
             Dictionary<CharterFacetId, CharterFacet> byId = new Dictionary<CharterFacetId, CharterFacet>(facets.Count);
             foreach (CharterFacet facet in facets)
             {
@@ -170,19 +171,7 @@ namespace AnointedAutomation.Concepts.Conscience
                 throw new InvalidOperationException("Every CharterFacetId member except Unknown needs exactly one charter facet.");
             }
 
-            return new CharterData(facets.AsReadOnly(), byId);
-        }
-
-        private sealed class CharterData
-        {
-            internal CharterData(IReadOnlyList<CharterFacet> facets, Dictionary<CharterFacetId, CharterFacet> byId)
-            {
-                All = facets;
-                ById = byId;
-            }
-
-            internal IReadOnlyList<CharterFacet> All { get; }
-            internal Dictionary<CharterFacetId, CharterFacet> ById { get; }
+            return byId;
         }
     }
 }

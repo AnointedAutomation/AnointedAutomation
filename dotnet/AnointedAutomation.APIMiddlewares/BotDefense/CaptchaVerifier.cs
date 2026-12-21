@@ -29,12 +29,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     public sealed class CaptchaResult
     {
         /// <summary>Gets or sets a short reason when the token did not pass.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Reason { get; set; }
 
         /// <summary>Gets or sets the provider's score, when it gave one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public double? Score { get; set; }
 
         /// <summary>Gets or sets whether the token passed (valid and, when a score exists, at or above the threshold).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public bool Success { get; set; }
     }
 
@@ -58,15 +61,19 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         public const string SectionName = "Captcha";
 
         /// <summary>Gets or sets the least score that passes when the provider returns one (reCAPTCHA v3, hCaptcha Enterprise).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public double MinScore { get; set; } = 0.5;
 
         /// <summary>Gets or sets the provider. Required.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public CaptchaProvider? Provider { get; set; }
 
         /// <summary>Gets or sets the provider's secret key. Required; load it from your secret store, never commit it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? SecretKey { get; set; }
 
         /// <summary>Gets or sets an alternate verify URL (self-hosted proxy or tests); null uses the provider's official one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? VerifyUrl { get; set; }
 
         /// <summary>
@@ -193,7 +200,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 throw;
             }
-            catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException))
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Error("Captcha verification with " + _provider + " failed; rejecting the token (fail closed).", ex));
                 return new CaptchaResult { Success = false, Reason = "captcha provider unavailable" };

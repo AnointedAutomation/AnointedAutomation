@@ -119,16 +119,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return matches.AsReadOnly();
         }
 
-        private static int AdjustTrailingWhitespace(string text, int start, int end)
-        {
-            while (end > start && char.IsWhiteSpace(text[end - 1]))
-            {
-                end--;
-            }
-
-            return end;
-        }
-
         /// <summary>The confidence of a unit, so a caller can drop the weaker guesses: 0.5 plus 0.1 for each hit, at most 1.0.</summary>
         /// <param name="hits">The number of hits in the unit.</param>
         /// <returns>The confidence from 0 to 1.</returns>
@@ -185,45 +175,15 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return count;
         }
 
-        private static int FindLineEnd(string text, int start)
+        private static int FirstNonWhitespace(string text, int lineStart, int lineEnd)
         {
-            int index = start;
-            while (index < text.Length && text[index] != '\n')
+            int first = lineStart;
+            while (first < lineEnd && char.IsWhiteSpace(text[first]))
             {
-                index++;
+                first++;
             }
 
-            return index;
-        }
-
-        private static int FindSentenceEnd(string text, int start)
-        {
-            int index = start;
-            while (index < text.Length)
-            {
-                char current = text[index];
-                index++;
-                if ((current == '.' || current == '!' || current == '?')
-                    && (index >= text.Length || char.IsWhiteSpace(text[index])))
-                {
-                    return index;
-                }
-            }
-
-            return -1;
-        }
-
-        private static bool IsBlankLine(string text, int start, int end)
-        {
-            for (int position = start; position < end; position++)
-            {
-                if (!char.IsWhiteSpace(text[position]))
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            return first;
         }
 
         /// <summary>Tells whether a hit stands alone, with no letter or digit on either side.</summary>
@@ -265,8 +225,16 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             int paragraphEnd = -1;
             while (index < text.Length)
             {
-                int lineEnd = FindLineEnd(text, index);
-                if (IsBlankLine(text, index, lineEnd))
+                int lineStart = index;
+                int lineEnd = lineStart;
+                while (lineEnd < text.Length && text[lineEnd] != '\n')
+                {
+                    lineEnd++;
+                }
+
+                bool blank = text.AsSpan(lineStart, lineEnd - lineStart).IsWhiteSpace();
+
+                if (blank)
                 {
                     if (paragraphStart >= 0)
                     {
@@ -279,10 +247,10 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 {
                     if (paragraphStart < 0)
                     {
-                        paragraphStart = SkipWhitespace(text, index);
+                        paragraphStart = FirstNonWhitespace(text, lineStart, lineEnd);
                     }
 
-                    paragraphEnd = AdjustTrailingWhitespace(text, paragraphStart, lineEnd);
+                    paragraphEnd = TrimEnd(text, paragraphStart, lineEnd);
                 }
 
                 index = lineEnd + 1;
@@ -294,6 +262,21 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             return units;
+        }
+
+        private static int ReadSentence(string text, int index)
+        {
+            while (index < text.Length)
+            {
+                char current = text[index];
+                index++;
+                if ((current == '.' || current == '!' || current == '?')
+                    && (index >= text.Length || char.IsWhiteSpace(text[index])))
+                {
+                    break;
+                }
+            }
+            return index;
         }
 
         /// <summary>
@@ -310,20 +293,20 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             int index = 0;
             while (index < text.Length)
             {
-                index = SkipWhitespace(text, index);
+                while (index < text.Length && char.IsWhiteSpace(text[index]))
+                {
+                    index++;
+                }
                 if (index >= text.Length)
                 {
                     break;
                 }
 
                 int start = index;
-                index = FindSentenceEnd(text, index);
-                if (index < 0)
-                {
-                    break;
-                }
+                index = ReadSentence(text, index);
 
-                int end = AdjustTrailingWhitespace(text, start, index);
+                int end = TrimEnd(text, start, index);
+
                 if (end > start)
                 {
                     units.Add(new UnitSpan(start, end - start));
@@ -333,20 +316,20 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return units;
         }
 
-        private static int SkipWhitespace(string text, int start)
+        private static int TrimEnd(string text, int paragraphStart, int lineEnd)
         {
-            int cursor = start;
-            while (cursor < text.Length && char.IsWhiteSpace(text[cursor]))
+            int paragraphEnd = lineEnd;
+            while (paragraphEnd > paragraphStart && char.IsWhiteSpace(text[paragraphEnd - 1]))
             {
-                cursor++;
+                paragraphEnd--;
             }
-
-            return cursor;
+            return paragraphEnd;
         }
 
         /// <summary>One unit of text the pack can match: its first offset and its length in characters.</summary>
         private sealed class UnitSpan
         {
+
             /// <summary>The length of the unit in characters.</summary>
             internal int length;
 

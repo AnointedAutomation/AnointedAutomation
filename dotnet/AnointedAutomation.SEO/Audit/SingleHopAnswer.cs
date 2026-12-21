@@ -9,19 +9,21 @@ namespace AnointedAutomation.SEO.Audit
     /// </summary>
     internal sealed class SingleHopAnswer
     {
-        private SingleHopAnswer(int? statusCode, string? location, string? contentType, string? body, string? vary, string? xRobotsTag, string? failure)
+        private SingleHopAnswer(int? statusCode, string? location, string? body,
+            (string? ContentType, string? Vary, string? Robots) headers, string? failure, string? blockedReason)
         {
             StatusCode = statusCode;
             Location = location;
-            ContentType = contentType;
+            ContentType = headers.ContentType;
             Body = body;
-            Vary = vary;
-            XRobotsTag = xRobotsTag;
+            Vary = headers.Vary;
+            XRobotsTag = headers.Robots;
             Failure = failure;
+            BlockedReason = blockedReason;
         }
 
         /// <summary>Why the host guard refused the target, or null when the target was allowed.</summary>
-        internal string? BlockedReason { get; init; }
+        internal string? BlockedReason { get; }
 
         /// <summary>The body, read only up to the byte cap and only for a <c>200</c> answer; null otherwise.</summary>
         internal string? Body { get; }
@@ -54,7 +56,7 @@ namespace AnointedAutomation.SEO.Audit
         /// <returns>The answer.</returns>
         internal static SingleHopAnswer Answered(int statusCode, string? location, string? contentType, string? body, string? vary, string? xRobotsTag)
         {
-            return new SingleHopAnswer(statusCode, location, contentType, body, vary, xRobotsTag, null);
+            return new SingleHopAnswer(statusCode, location, body, (contentType, vary, xRobotsTag), null, null);
         }
 
         /// <summary>Creates an answer for a target the host guard refused, so it was never requested.</summary>
@@ -62,7 +64,7 @@ namespace AnointedAutomation.SEO.Audit
         /// <returns>The answer.</returns>
         internal static SingleHopAnswer Blocked(string reason)
         {
-            return new SingleHopAnswer(null, null, null, null, null, null, null) { BlockedReason = reason };
+            return new SingleHopAnswer(null, null, null, default, null, reason);
         }
 
         /// <summary>Creates an answer for a request that failed.</summary>
@@ -70,7 +72,7 @@ namespace AnointedAutomation.SEO.Audit
         /// <returns>The answer.</returns>
         internal static SingleHopAnswer Failed(string failure)
         {
-            return new SingleHopAnswer(null, null, null, null, null, null, failure);
+            return new SingleHopAnswer(null, null, null, default, failure, null);
         }
     }
 

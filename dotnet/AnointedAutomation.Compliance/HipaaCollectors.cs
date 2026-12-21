@@ -11,39 +11,6 @@ namespace AnointedAutomation.Compliance
     internal static class HipaaPracticeMarkers
     {
         /// <summary>
-        /// The fields that identify protected health information in a schema, a model or a log call.
-        /// </summary>
-        public static readonly string[] PhiFieldTokens =
-        {
-            "ssn", "socialsecuritynumber", "dateofbirth", "dob", "diagnosis", "medicalrecordnumber", "mrn",
-            "insuranceid", "prescription", "healthrecord"
-        };
-
-        /// <summary>
-        /// The markers that show a schema declares its PHI fields as sensitive and protects them.
-        /// </summary>
-        public static readonly string[] FieldProtectionTokens =
-        {
-            "protectedpersonaldata", "personaldata", "sensitive", "encrypt", "confidential", "mask", "redact",
-            "skip logging", "nolog"
-        };
-
-        /// <summary>
-        /// Matches a PHI field name as a word, so a comment or a method such as <c>MaskSsn</c> is not a declaration.
-        /// </summary>
-        public static readonly Regex PhiField = new Regex(
-            @"\b(?:ssn|socialsecuritynumber|dateofbirth|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-
-        /// <summary>
-        /// Matches a log, print or trace call that passes a PHI value, either as a structured-logging placeholder or as
-        /// a member of a record. A message that only says "patient" without a field value is not a leak.
-        /// </summary>
-        public static readonly Regex PhiValueInLog = new Regex(
-            @"\b(?:log|logger|console|trace|debug|print|audit)[\w.]*\s*\([^;\r\n]*(?:\{\s*(?:ssn|socialsecuritynumber|dateofbirth|dob|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b|\.\s*(?:ssn|socialsecuritynumber|dateofbirth|dob|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b)",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-
-        /// <summary>
         /// The markers that show the checkout authenticates a person or a service at all.
         /// </summary>
         public static readonly string[] AuthenticationTokens =
@@ -62,28 +29,29 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
+        /// The markers that show the checkout keeps data in a store whose integrity and access must be protected.
+        /// </summary>
+        public static readonly string[] DataStoreTokens =
+        {
+            "dbcontext", "mongoclient", "entityframework", "connectionstring", "dbconnection", "sequelize", "prisma",
+            "jdbc", "database"
+        };
+
+        /// <summary>
+        /// The markers that show a schema declares its PHI fields as sensitive and protects them.
+        /// </summary>
+        public static readonly string[] FieldProtectionTokens =
+        {
+            "protectedpersonaldata", "personaldata", "sensitive", "encrypt", "confidential", "mask", "redact",
+            "skip logging", "nolog"
+        };
+
+        /// <summary>
         /// The markers that show an individual identity, rather than a shared account.
         /// </summary>
         public static readonly string[] IdentityTokens =
         {
             "userid", "user id", "username", "useridentity", "claimsidentity", "claimstypes", "sub", "subject"
-        };
-
-        /// <summary>
-        /// Matches a connection string or configuration that authenticates as a shared or default account, so no
-        /// activity can be attributed to one person.
-        /// </summary>
-        public static readonly Regex SharedAccount = new Regex(
-            @"\b(?:user\s*id|uid|user)\s*=\s*(?:sa|root|admin|administrator)\b",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-
-        /// <summary>
-        /// The markers that show an idle timeout, a session lifetime or a token lifetime exists.
-        /// </summary>
-        public static readonly string[] SessionExpiryTokens =
-        {
-            "idletimeout", "idle timeout", "sessiontimeout", "session timeout", "expiretimespan", "slidingexpiration",
-            "maxage", "expiresin", "expiration", "token lifetime", "timeout"
         };
 
         /// <summary>
@@ -96,12 +64,19 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// The markers that show the checkout keeps data in a store whose integrity and access must be protected.
+        /// Matches a PHI field name as a word, so a comment or a method such as <c>MaskSsn</c> is not a declaration.
         /// </summary>
-        public static readonly string[] DataStoreTokens =
+        public static readonly Regex PhiField = new Regex(
+            @"\b(?:ssn|socialsecuritynumber|dateofbirth|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
+        /// The fields that identify protected health information in a schema, a model or a log call.
+        /// </summary>
+        public static readonly string[] PhiFieldTokens =
         {
-            "dbcontext", "mongoclient", "entityframework", "connectionstring", "dbconnection", "sequelize", "prisma",
-            "jdbc", "database"
+            "ssn", "socialsecuritynumber", "dateofbirth", "dob", "diagnosis", "medicalrecordnumber", "mrn",
+            "insuranceid", "prescription", "healthrecord"
         };
 
         /// <summary>
@@ -109,21 +84,46 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         public static readonly Regex PhiJsonProperty = new Regex(
             @"""\s*(?:ssn|socialsecuritynumber|dateofbirth|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\s*""\s*:",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
-        /// Matches a query that reads every column of a PHI table, which is more than the minimum necessary.
+        /// Matches a log, print or trace call that passes a PHI value, either as a structured-logging placeholder or as
+        /// a member of a record. A message that only says "patient" without a field value is not a leak.
         /// </summary>
-        public static readonly Regex SelectAllFromPhi = new Regex(
-            @"\bselect\s+\*\s+from\s+[`""\w.]*(?:patient|medical|health|phi|clinical)",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        public static readonly Regex PhiValueInLog = new Regex(
+            @"\b(?:log|logger|console|trace|debug|print|audit)[\w.]*\s*\([^;\r\n]*(?:\{\s*(?:ssn|socialsecuritynumber|dateofbirth|dob|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b|\.\s*(?:ssn|socialsecuritynumber|dateofbirth|dob|diagnosis|medicalrecordnumber|mrn|insuranceid|prescription|healthrecord)\b)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Matches a query that reads from a PHI table, whether or not it names its columns.
         /// </summary>
         public static readonly Regex QueryFromPhi = new Regex(
             @"\bfrom\s+[`""\w.]*(?:patient|medical|health|phi|clinical)",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
+        /// Matches a query that reads every column of a PHI table, which is more than the minimum necessary.
+        /// </summary>
+        public static readonly Regex SelectAllFromPhi = new Regex(
+            @"\bselect\s+\*\s+from\s+[`""\w.]*(?:patient|medical|health|phi|clinical)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
+        /// The markers that show an idle timeout, a session lifetime or a token lifetime exists.
+        /// </summary>
+        public static readonly string[] SessionExpiryTokens =
+        {
+            "idletimeout", "idle timeout", "sessiontimeout", "session timeout", "expiretimespan", "slidingexpiration",
+            "maxage", "expiresin", "expiration", "token lifetime", "timeout"
+        };
+
+        /// <summary>
+        /// Matches a connection string or configuration that authenticates as a shared or default account, so no
+        /// activity can be attributed to one person.
+        /// </summary>
+        public static readonly Regex SharedAccount = new Regex(
+            @"\b(?:user\s*id|uid|user)\s*=\s*(?:sa|root|admin|administrator)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Tells whether a line is a comment, so a document or an explanatory comment is never read as code.
@@ -177,7 +177,7 @@ namespace AnointedAutomation.Compliance
                         continue;
                     }
 
-                    if (HipaaPracticeMarkers.SharedAccount.IsMatch(lines[i]))
+                    if (HipaaPracticeMarkers.SharedAccount.CheckedIsMatch(lines[i]))
                     {
                         Fail(result, InFile(
                             file.Path,
@@ -370,7 +370,7 @@ namespace AnointedAutomation.Compliance
                         continue;
                     }
 
-                    if (!HipaaPracticeMarkers.PhiValueInLog.IsMatch(lines[i]))
+                    if (!HipaaPracticeMarkers.PhiValueInLog.CheckedIsMatch(lines[i]))
                     {
                         continue;
                     }
@@ -428,37 +428,7 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                string? fileToken = FirstTokenIn(file, HipaaPracticeMarkers.FieldProtectionTokens);
-                string[] lines = file.Text.Split('\n');
-                for (int i = 0; i < lines.Length; i++)
-                {
-                    if (HipaaPracticeMarkers.IsComment(lines[i]) || !DeclaresPhi(lines[i]))
-                    {
-                        continue;
-                    }
-
-                    if (fileToken != null)
-                    {
-                        if (protectedFile == null)
-                        {
-                            protectedFile = file;
-                            protectedLine = i + 1;
-                            protectionToken = fileToken;
-                        }
-
-                        continue;
-                    }
-
-                    if (result.Findings.Count < MaxFindings)
-                    {
-                        result.status = ControlStatus.Fail;
-                        result.Findings.Add(InFile(
-                            file.Path,
-                            i + 1,
-                            FindingSeverity.High,
-                            "A schema or model declares a PHI field with no protection marker, so nothing shows the field is encrypted, masked or excluded from logs."));
-                    }
-                }
+                CheckFields(file, result, ref protectedFile, ref protectedLine, ref protectionToken);
             }
 
             if (result.Findings.Count > 0)
@@ -479,6 +449,41 @@ namespace AnointedAutomation.Compliance
                 protectedLine);
         }
 
+        private void CheckFields(ScannedFile file, ControlResult result, ref ScannedFile? protectedFile, ref int protectedLine, ref string? protectionToken)
+        {
+            string? fileToken = FirstTokenIn(file, HipaaPracticeMarkers.FieldProtectionTokens);
+            string[] lines = file.Text.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (HipaaPracticeMarkers.IsComment(lines[i]) || !DeclaresPhi(lines[i]))
+                {
+                    continue;
+                }
+
+                if (fileToken != null)
+                {
+                    if (protectedFile == null)
+                    {
+                        protectedFile = file;
+                        protectedLine = i + 1;
+                        protectionToken = fileToken;
+                    }
+
+                    continue;
+                }
+
+                if (result.Findings.Count < MaxFindings)
+                {
+                    result.status = ControlStatus.Fail;
+                    result.Findings.Add(InFile(
+                        file.Path,
+                        i + 1,
+                        FindingSeverity.High,
+                        "A schema or model declares a PHI field with no protection marker, so nothing shows the field is encrypted, masked or excluded from logs."));
+                }
+            }
+        }
+
         /// <summary>
         /// Tells whether a line declares a PHI field, so a comment or a method name is not a declaration.
         /// </summary>
@@ -486,7 +491,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line is a declaration shape.</returns>
         private static bool DeclaresPhi(string line)
         {
-            if (!HipaaPracticeMarkers.PhiField.IsMatch(line))
+            if (!HipaaPracticeMarkers.PhiField.CheckedIsMatch(line))
             {
                 return false;
             }
@@ -495,7 +500,7 @@ namespace AnointedAutomation.Compliance
                 || line.Contains("{get", StringComparison.OrdinalIgnoreCase)
                 || line.Contains("varchar", StringComparison.OrdinalIgnoreCase)
                 || line.Contains("column", StringComparison.OrdinalIgnoreCase)
-                || HipaaPracticeMarkers.PhiJsonProperty.IsMatch(line);
+                || HipaaPracticeMarkers.PhiJsonProperty.CheckedIsMatch(line);
         }
 
     }
@@ -529,28 +534,9 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                string[] lines = file.Text.Split('\n');
-                for (int i = 0; i < lines.Length; i++)
+                if (HasOverbroadQuery(file, result, ref phiQuery))
                 {
-                    if (HipaaPracticeMarkers.IsComment(lines[i]))
-                    {
-                        continue;
-                    }
-
-                    if (HipaaPracticeMarkers.SelectAllFromPhi.IsMatch(lines[i]))
-                    {
-                        Fail(result, InFile(
-                            file.Path,
-                            i + 1,
-                            FindingSeverity.Medium,
-                            "A query reads every column of a PHI table, which is more than the minimum necessary for the task."));
-                        return;
-                    }
-
-                    if (phiQuery == null && HipaaPracticeMarkers.QueryFromPhi.IsMatch(lines[i]))
-                    {
-                        phiQuery = file;
-                    }
+                    return;
                 }
             }
 
@@ -565,6 +551,34 @@ namespace AnointedAutomation.Compliance
             }
 
             NotApplicable(result, "The checkout runs no query against a PHI table, so minimum necessary does not apply to its code.");
+        }
+
+        private bool HasOverbroadQuery(ScannedFile file, ControlResult result, ref ScannedFile? phiQuery)
+        {
+            string[] lines = file.Text.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (HipaaPracticeMarkers.IsComment(lines[i]))
+                {
+                    continue;
+                }
+
+                if (HipaaPracticeMarkers.SelectAllFromPhi.CheckedIsMatch(lines[i]))
+                {
+                    Fail(result, InFile(
+                        file.Path,
+                        i + 1,
+                        FindingSeverity.Medium,
+                        "A query reads every column of a PHI table, which is more than the minimum necessary for the task."));
+                    return true;
+                }
+
+                if (phiQuery == null && HipaaPracticeMarkers.QueryFromPhi.CheckedIsMatch(lines[i]))
+                {
+                    phiQuery = file;
+                }
+            }
+            return false;
         }
     }
 }

@@ -105,7 +105,7 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             }
 
             EnumMap map = Maps.GetOrAdd(value.GetType(), BuildMap);
-            if (map.ToWire.TryGetValue(value, out string? wire))
+            if (map.WireNames.TryGetValue(value, out string? wire))
             {
                 return wire;
             }
@@ -135,7 +135,7 @@ namespace AnointedAutomation.Serialization.Newtonsoft
                 if (member != null && member.Value != null)
                 {
                     map.ByMember.TryAdd(member.Value, value);
-                    map.ToWire.TryAdd(value, member.Value);
+                    map.WireNames.TryAdd(value, member.Value);
                 }
 
                 map.ByName.TryAdd(field.Name, value);
@@ -164,7 +164,7 @@ namespace AnointedAutomation.Serialization.Newtonsoft
 
             public Dictionary<string, object> ByName { get; } = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
 
-            public Dictionary<object, string> ToWire { get; } = new Dictionary<object, string>();
+            public Dictionary<object, string> WireNames { get; } = new Dictionary<object, string>();
         }
     }
 }

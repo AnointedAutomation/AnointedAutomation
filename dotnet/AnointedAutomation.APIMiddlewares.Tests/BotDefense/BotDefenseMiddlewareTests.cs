@@ -25,7 +25,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
     public sealed class BotDefenseMiddlewareTests : IDisposable
     {
         private readonly FakeCrawlerVerifier _crawlers = new FakeCrawlerVerifier();
-
         private readonly SecurityTestLogs.Window _logs = new SecurityTestLogs.Window();
 
         private DateTimeOffset _now = new DateTimeOffset(2026, 11, 2, 12, 0, 0, TimeSpan.Zero);
@@ -337,6 +336,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             int next = 0;
             await Build(options, NewStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/wp-admin", "Mozilla/5.0 (compatible; Googlebot/2.1)"));
             Assert.Equal(1, next);
+            Assert.Equal(1, _crawlers.Calls);
             Assert.NotNull(_crawlers.LastSuffixes);
             Assert.Contains(".googlebot.com", _crawlers.LastSuffixes);
             Assert.Empty(_logs.Get());
@@ -782,7 +782,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         private sealed class CountingBanStore : IBanStore
         {
             public int BanCalls;
-
             public List<string> Banned { get; } = new List<string>();
 
             public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
@@ -805,12 +804,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 
         private sealed class FakeCrawlerVerifier : ICrawlerVerifier
         {
+            public int Calls;
             public bool Result;
-
             public IReadOnlyList<string>? LastSuffixes;
 
             public Task<bool> VerifyAsync(IPAddress address, IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)
             {
+                Calls++;
                 LastSuffixes = hostSuffixes;
                 return Task.FromResult(Result);
             }
@@ -825,11 +825,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 
         private sealed class ThrowingBanStore : IBanStore
         {
+
             public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
             {
                 throw new InvalidOperationException("store down");
             }
-
             public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
             {
                 throw new InvalidOperationException("store down");
@@ -852,12 +852,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             {
                 throw new StoreDownException("store down");
             }
-
             public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
             {
                 throw new StoreDownException("store down");
             }
-
             public Task UnbanAsync(string ip, CancellationToken cancellationToken)
             {
                 throw new StoreDownException("store down");
@@ -866,11 +864,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 
         private sealed class ThrowingWriteStore : IBanStore
         {
+
             public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
             {
                 throw new InvalidOperationException("write failed");
             }
-
             public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
             {
                 return Task.FromResult<BanRecord?>(null);

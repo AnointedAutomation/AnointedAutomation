@@ -33,9 +33,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
     public sealed class ClientIpHeaderTests : IDisposable
     {
         private const string Client = "71.236.11.10";
-
         private const string Edge = "89.222.1.7";
-
         private const string Header = "X-Real-IP";
 
         private static readonly IpNetworkList Proxies = IpNetworkList.Parse(new string[] { "89.222.0.0/16" });
@@ -530,7 +528,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         private sealed class WarningCapture : IDisposable
         {
             private readonly LogMessage.LogAddedEventHandler _handler;
-
             private readonly List<LogMessage> _seen = new List<LogMessage>();
 
             public WarningCapture(string path)

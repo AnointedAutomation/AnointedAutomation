@@ -112,7 +112,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 string header = context.Request.Headers["CF-IPCountry"].ToString().Trim();
                 // Cloudflare sends XX when it does not know and T1 for Tor; neither is a country.
-                if (header.Length == 2 && char.IsAsciiLetter(header[0]) && char.IsAsciiLetter(header[1]) && !header.Equals("XX", StringComparison.OrdinalIgnoreCase) && !header.Equals("T1", StringComparison.OrdinalIgnoreCase))
+                if (CountryBlockOptions.IsCountryCode(header) && !header.Equals("XX", StringComparison.OrdinalIgnoreCase) && !header.Equals("T1", StringComparison.OrdinalIgnoreCase))
                 {
                     return header.ToUpperInvariant();
                 }

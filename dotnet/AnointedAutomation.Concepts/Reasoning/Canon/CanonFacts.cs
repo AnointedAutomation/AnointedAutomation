@@ -3,10 +3,10 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using AnointedAutomation.Enums;
+using System.Linq;
 
 namespace AnointedAutomation.Concepts.Reasoning
 {
@@ -37,11 +37,11 @@ namespace AnointedAutomation.Concepts.Reasoning
             new Lazy<CanonFacts>(BuildCanon, LazyThreadSafetyMode.ExecutionAndPublication);
 
         private static readonly IReadOnlyList<CanonFact> NoFacts = Array.AsReadOnly(new CanonFact[0]);
+
         private readonly Dictionary<ConceptRef, DivineAttribute> attributes;
         private readonly Dictionary<Assertion, CanonFact> byAssertion;
         private readonly Dictionary<(ConceptRef Subject, RelationKind Relation), IReadOnlyList<CanonFact>> bySubject;
         private readonly Dictionary<ConceptRef, MoralConcept> concepts;
-
         private readonly IReadOnlyList<CanonFact> facts;
 
         /// <summary>
@@ -67,7 +67,10 @@ namespace AnointedAutomation.Concepts.Reasoning
                     order.Add(fact.Assertion);
                 }
 
-                references.AddRange(fact.Scripture.Where(reference => !references.Contains(reference)));
+                foreach (ScriptureReference reference in fact.Scripture.Where(reference => !references.Contains(reference)))
+                {
+                    references.Add(reference);
+                }
             }
 
             List<CanonFact> all = new List<CanonFact>(order.Count);
@@ -300,15 +303,6 @@ namespace AnointedAutomation.Concepts.Reasoning
             return new CanonFacts(facts, concepts, attributes);
         }
 
-        private static bool IsMoralConceptType(Type type)
-        {
-            return type.IsClass
-                && !type.IsAbstract
-                && typeof(MoralConcept).IsAssignableFrom(type)
-                && type != typeof(CataloguedSin)
-                && type.GetConstructor(Type.EmptyTypes) != null;
-        }
-
         /// <summary>
         /// Creates one instance of every public, concrete moral concept type with a parameterless
         /// constructor, then adds every catalogued virtue except Love (the catalogued sins are indexed
@@ -318,7 +312,19 @@ namespace AnointedAutomation.Concepts.Reasoning
         /// <returns>The concepts.</returns>
         private static List<MoralConcept> MoralConceptTypes()
         {
-            List<Type> types = typeof(MoralConcept).Assembly.GetExportedTypes().Where(IsMoralConceptType).ToList();
+            List<Type> types = new List<Type>();
+            foreach (Type type in typeof(MoralConcept).Assembly.GetExportedTypes())
+            {
+                if (type.IsClass
+                    && !type.IsAbstract
+                    && typeof(MoralConcept).IsAssignableFrom(type)
+                    && type != typeof(CataloguedSin)
+                    && type.GetConstructor(Type.EmptyTypes) != null)
+                {
+                    types.Add(type);
+                }
+            }
+
             types.Sort((left, right) => string.CompareOrdinal(left.FullName, right.FullName));
             List<MoralConcept> concepts = new List<MoralConcept>(types.Count);
             foreach (Type type in types)
@@ -332,9 +338,11 @@ namespace AnointedAutomation.Concepts.Reasoning
                 concepts.Add(created);
             }
 
-            concepts.AddRange(VirtueCatalog.All
-                .Where(entry => entry.Id != VirtueId.Love)
-                .Select(entry => VirtueCatalog.Concept(entry.Id)));
+            foreach (VirtueId id in VirtueCatalog.All.Select(entry => entry.Id).Where(id => id != VirtueId.Love))
+            {
+                concepts.Add(VirtueCatalog.Concept(id));
+            }
+
             return concepts;
         }
     }

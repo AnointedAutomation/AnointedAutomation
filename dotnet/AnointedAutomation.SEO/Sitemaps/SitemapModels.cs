@@ -52,18 +52,23 @@ namespace AnointedAutomation.SEO.Sitemaps
         }
 
         /// <summary>Image caption, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Caption { get; set; }
 
         /// <summary>Geographic location of the image as <c>latitude,longitude</c>, when known.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? GeoLocation { get; set; }
 
         /// <summary>Absolute URL of a license the image is available under, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string? License { get; set; }
 
         /// <summary>Absolute image URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Loc { get; }
 
         /// <summary>Image title, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Title { get; set; }
     }
 
@@ -95,24 +100,31 @@ namespace AnointedAutomation.SEO.Sitemaps
         }
 
         /// <summary>Absolute URL of the video file, when the player does not stream it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? ContentLoc { get; set; }
 
         /// <summary>Video description.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string Description { get; }
 
         /// <summary>Duration in seconds (1 to 28800), when known.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public int? durationSeconds { get; set; }
 
         /// <summary>Absolute URL of the player page, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string? PlayerLoc { get; set; }
 
         /// <summary>Publication date, when known.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public DateTimeOffset? publicationDate { get; set; }
 
         /// <summary>Absolute thumbnail URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string ThumbnailLoc { get; }
 
         /// <summary>Video title.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Title { get; }
     }
 
@@ -146,15 +158,19 @@ namespace AnointedAutomation.SEO.Sitemaps
         }
 
         /// <summary>Publication language tag.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Language { get; }
 
         /// <summary>Publication name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
 
         /// <summary>Publication date.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public DateTimeOffset publicationDateUtc { get; }
 
         /// <summary>Article title.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string Title { get; }
     }
 
@@ -180,9 +196,11 @@ namespace AnointedAutomation.SEO.Sitemaps
         }
 
         /// <summary>Absolute URL of the alternate.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Href { get; }
 
         /// <summary>Language and region tag, or <c>x-default</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Hreflang { get; }
     }
 
@@ -210,30 +228,39 @@ namespace AnointedAutomation.SEO.Sitemaps
         }
 
         /// <summary>Absolute URL of the API documentation, when the site publishes one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public string? ApiDocsUrl { get; set; }
 
         /// <summary>Product feed paths or absolute URLs (ACP, Google Merchant/UCP).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public IList<string> Feeds { get { return _feeds; } }
 
         /// <summary>When the resources last changed, when known.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public DateTimeOffset? lastModified { get; set; }
 
         /// <summary>Include <c>/llms-full.txt</c>. Default true.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public bool LlmsFullTxt { get; set; } = true;
 
         /// <summary>Include <c>/llms.json</c>. Default true.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public bool LlmsJson { get; set; } = true;
 
         /// <summary>Include <c>/llms.txt</c>. Default true.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool LlmsTxt { get; set; } = true;
 
         /// <summary>Page paths or absolute URLs whose Markdown-for-agents versions are published (the <c>.md</c> URL).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IList<string> MarkdownPages { get { return _markdownPages; } }
 
         /// <summary>Absolute URL of the MCP server or its documentation, when the site publishes one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public string? McpUrl { get; set; }
 
         /// <summary>The site origin, without a trailing slash.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Origin { get; }
 
         /// <summary>The absolute URLs this configuration adds, in a stable order, without duplicates.</summary>
@@ -271,7 +298,7 @@ namespace AnointedAutomation.SEO.Sitemaps
                 urls.Add(ApiDocsUrl);
             }
 
-            return UniqueInOrder(urls);
+            return DistinctUrls(urls);
         }
 
         private string AbsoluteFrom(string value)
@@ -288,7 +315,7 @@ namespace AnointedAutomation.SEO.Sitemaps
             return value.StartsWith("/", StringComparison.Ordinal) ? Origin + value : Origin + "/" + value;
         }
 
-        private static List<string> UniqueInOrder(List<string> urls)
+        private static IReadOnlyList<string> DistinctUrls(List<string> urls)
         {
             List<string> unique = new List<string>();
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
@@ -328,27 +355,35 @@ namespace AnointedAutomation.SEO.Sitemaps
         }
 
         /// <summary>Hreflang alternates of the page (the xhtml extension).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public IList<SitemapAlternate> Alternates { get { return _alternates; } }
 
         /// <summary>How often the page changes; <see cref="ChangeFrequency.None"/> omits the element.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public ChangeFrequency changeFrequency { get; set; }
 
         /// <summary>Images of the page (the image extension).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IList<SitemapImage> Images { get { return _images; } }
 
         /// <summary>When the page last changed, when known.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public DateTimeOffset? lastModified { get; set; }
 
         /// <summary>Absolute page URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Loc { get; }
 
         /// <summary>News entry, for an article published in the last 48 hours.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public SitemapNews? News { get; set; }
 
         /// <summary>Priority between 0.0 and 1.0, when set.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public double? priority { get; set; }
 
         /// <summary>Videos of the page (the video extension).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public IList<SitemapVideo> Videos { get { return _videos; } }
     }
 }

@@ -41,6 +41,7 @@ namespace AnointedAutomation.Concepts
         /// Gets the binary commitment gate: 1 when committed, 0 otherwise. It multiplies, it does not
         /// add: no feeling can make up for a will that has not chosen.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int Gate
         {
             get
@@ -55,6 +56,7 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>Gets every choice of the will on this bond, in order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public System.Collections.Generic.IReadOnlyList<CommitmentEvent> History
         {
             get
@@ -64,6 +66,7 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>Gets whether the will has chosen this love.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool IsCommitted
         {
             get
@@ -73,6 +76,7 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>Gets the current state of the will toward this love.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public Commitment State
         {
             get; private set;
@@ -82,6 +86,7 @@ namespace AnointedAutomation.Concepts
         /// Gets the third this love is shared toward (condilectio), or <c>null</c> when it has not been
         /// shared.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Third
         {
             get; private set;

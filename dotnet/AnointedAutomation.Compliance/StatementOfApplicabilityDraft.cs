@@ -14,48 +14,57 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     public sealed class StatementOfApplicabilityEntry
     {
-        /// <summary>
-        /// The id of the control, which is also the id of its result in the run.
-        /// </summary>
-        [JsonProperty("controlId")]
-        public string ControlId { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The Annex A clause or ISMS clause the control maps to.
-        /// </summary>
-        [JsonProperty("requirement")]
-        public string Requirement { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The human readable title of the control.
-        /// </summary>
-        [JsonProperty("title")]
-        public string Title { get; set; } = string.Empty;
+        private const string ApplicabilityEntryPrefix = "The statement of applicability entry ";
 
         /// <summary>
         /// True when the control applies to this checkout. A control reported <see cref="ControlStatus.NotApplicable"/>
         /// is an exclusion a person must justify.
         /// </summary>
-        [JsonProperty("applicable")]
+        [JsonProperty("applicable", Order = 3)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public bool applicable { get; set; }
 
         /// <summary>
-        /// The status the automated run reported, for example <c>Pass</c> or <c>NeedsHumanEvidence</c>.
+        /// The id of the control, which is also the id of its result in the run.
         /// </summary>
-        [JsonProperty("status")]
-        public string Status { get; set; } = string.Empty;
-
-        /// <summary>
-        /// Why the control applies or does not, and what the run found. A person must confirm it before approval.
-        /// </summary>
-        [JsonProperty("justification")]
-        public string Justification { get; set; } = string.Empty;
+        [JsonProperty("controlId", Order = 0)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string ControlId { get; set; } = string.Empty;
 
         /// <summary>
         /// The evidence the run gathered for the control, one line each.
         /// </summary>
-        [JsonProperty("evidence")]
+        [JsonProperty("evidence", Order = 6)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public List<string> Evidence { get; set; } = new List<string>();
+
+        /// <summary>
+        /// Why the control applies or does not, and what the run found. A person must confirm it before approval.
+        /// </summary>
+        [JsonProperty("justification", Order = 5)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public string Justification { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The Annex A clause or ISMS clause the control maps to.
+        /// </summary>
+        [JsonProperty("requirement", Order = 1)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string Requirement { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The status the automated run reported, for example <c>Pass</c> or <c>NeedsHumanEvidence</c>.
+        /// </summary>
+        [JsonProperty("status", Order = 4)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public string Status { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The human readable title of the control.
+        /// </summary>
+        [JsonProperty("title", Order = 2)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string Title { get; set; } = string.Empty;
 
         /// <summary>
         /// Throws when the entry cannot appear in a statement: no id, requirement, title or justification, an unknown
@@ -71,33 +80,33 @@ namespace AnointedAutomation.Compliance
 
             if (string.IsNullOrWhiteSpace(Requirement))
             {
-                throw new InvalidOperationException("The statement of applicability entry " + ControlId + " has no requirement.");
+                throw new InvalidOperationException(ApplicabilityEntryPrefix + ControlId + " has no requirement.");
             }
 
             if (string.IsNullOrWhiteSpace(Title))
             {
-                throw new InvalidOperationException("The statement of applicability entry " + ControlId + " has no title.");
+                throw new InvalidOperationException(ApplicabilityEntryPrefix + ControlId + " has no title.");
             }
 
             if (string.IsNullOrWhiteSpace(Status))
             {
-                throw new InvalidOperationException("The statement of applicability entry " + ControlId + " has no status.");
+                throw new InvalidOperationException(ApplicabilityEntryPrefix + ControlId + " has no status.");
             }
 
             if (string.IsNullOrWhiteSpace(Justification))
             {
-                throw new InvalidOperationException("The statement of applicability entry " + ControlId + " has no justification.");
+                throw new InvalidOperationException(ApplicabilityEntryPrefix + ControlId + " has no justification.");
             }
 
             if (Evidence == null)
             {
-                throw new InvalidOperationException("The statement of applicability entry " + ControlId + " has no evidence list.");
+                throw new InvalidOperationException(ApplicabilityEntryPrefix + ControlId + " has no evidence list.");
             }
 
             if (!applicable && !string.Equals(Status, ControlStatus.NotApplicable.ToString(), StringComparison.Ordinal))
             {
                 throw new InvalidOperationException(
-                    "The statement of applicability entry " + ControlId + " is excluded but the run reported " + Status + ".");
+                    ApplicabilityEntryPrefix + ControlId + " is excluded but the run reported " + Status + ".");
             }
         }
     }
@@ -109,37 +118,39 @@ namespace AnointedAutomation.Compliance
     public sealed class StatementOfApplicabilityDraft
     {
         /// <summary>
+        /// The statement every draft carries, so a reader never mistakes it for an approved statement.
+        /// </summary>
+        [JsonProperty("disclaimer", Order = 3)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string Disclaimer { get; } = ComplianceRun.DisclaimerText;
+
+        /// <summary>
+        /// One entry per control of the ISO/IEC 27001 catalog, in catalog order.
+        /// </summary>
+        [JsonProperty("entries", Order = 4)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public List<StatementOfApplicabilityEntry> Entries { get; set; } = new List<StatementOfApplicabilityEntry>();
+
+        /// <summary>
+        /// When the draft was generated.
+        /// </summary>
+        [JsonProperty("generatedAt", Order = 2)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public DateTimeOffset GeneratedAt { get; set; }
+
+        /// <summary>
         /// The checkout the draft was generated from.
         /// </summary>
-        [JsonProperty("rootPath")]
+        [JsonProperty("rootPath", Order = 0)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string RootPath { get; set; } = string.Empty;
 
         /// <summary>
         /// The version of the tool that produced the run.
         /// </summary>
-        [JsonProperty("toolVersion")]
+        [JsonProperty("toolVersion", Order = 1)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string ToolVersion { get; set; } = string.Empty;
-
-        /// <summary>
-        /// When the draft was generated.
-        /// </summary>
-        [JsonProperty("generatedAt")]
-        public DateTimeOffset GeneratedAt { get; set; }
-
-        /// <summary>
-        /// The statement every draft carries, so a reader never mistakes it for an approved statement.
-        /// </summary>
-        [JsonProperty("disclaimer")]
-        public static string Disclaimer
-        {
-            get { return ComplianceRun.DisclaimerText; }
-        }
-
-        /// <summary>
-        /// One entry per control of the ISO/IEC 27001 catalog, in catalog order.
-        /// </summary>
-        [JsonProperty("entries")]
-        public List<StatementOfApplicabilityEntry> Entries { get; set; } = new List<StatementOfApplicabilityEntry>();
 
         /// <summary>
         /// Generates the draft from a finished ISO/IEC 27001 run.
@@ -268,6 +279,33 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Escapes the characters that would break a Markdown table cell.
+        /// </summary>
+        /// <param name="text">The text to escape.</param>
+        /// <returns>The escaped text.</returns>
+        private static string Escape(string text)
+        {
+            return text.Replace("|", "\\|").Replace("\r", " ").Replace("\n", " ");
+        }
+
+        /// <summary>
+        /// Formats one evidence or finding line with its location when it has one.
+        /// </summary>
+        /// <param name="description">The description.</param>
+        /// <param name="filePath">The repository relative path, or null.</param>
+        /// <param name="line">The one based line, or 0.</param>
+        /// <returns>The formatted line.</returns>
+        private static string EvidenceLine(string description, string? filePath, int line)
+        {
+            if (string.IsNullOrWhiteSpace(filePath))
+            {
+                return description;
+            }
+
+            return filePath + (line > 0 ? ":" + line.ToString(CultureInfo.InvariantCulture) : string.Empty) + " " + description;
+        }
+
+        /// <summary>
         /// Builds the justification line of one control from what the run found.
         /// </summary>
         /// <param name="control">The control result.</param>
@@ -296,33 +334,6 @@ namespace AnointedAutomation.Compliance
                         ? control.Findings[0].Message
                         : "The automated check did not pass, and no finding explains why.";
             }
-        }
-
-        /// <summary>
-        /// Formats one evidence or finding line with its location when it has one.
-        /// </summary>
-        /// <param name="description">The description.</param>
-        /// <param name="filePath">The repository relative path, or null.</param>
-        /// <param name="line">The one based line, or 0.</param>
-        /// <returns>The formatted line.</returns>
-        private static string EvidenceLine(string description, string? filePath, int line)
-        {
-            if (string.IsNullOrWhiteSpace(filePath))
-            {
-                return description;
-            }
-
-            return filePath + (line > 0 ? ":" + line.ToString(CultureInfo.InvariantCulture) : string.Empty) + " " + description;
-        }
-
-        /// <summary>
-        /// Escapes the characters that would break a Markdown table cell.
-        /// </summary>
-        /// <param name="text">The text to escape.</param>
-        /// <returns>The escaped text.</returns>
-        private static string Escape(string text)
-        {
-            return text.Replace("|", "\\|").Replace("\r", " ").Replace("\n", " ");
         }
     }
 }

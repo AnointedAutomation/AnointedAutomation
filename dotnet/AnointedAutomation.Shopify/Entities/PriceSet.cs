@@ -10,11 +10,13 @@ namespace AnointedAutomation.Shopify;
 /// <summary>Represents a Shopify price set.</summary>
 public class PriceSet
 {
-    /// <summary>Gets or sets the shop money.</summary>
-    [JsonProperty("shop_money")]
-    public Price? ShopMoney { get; set; }
-
     /// <summary>Gets or sets the presentment money.</summary>
-    [JsonProperty("presentment_money")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("presentment_money", Order = 1)]
     public Price? PresentmentMoney { get; set; }
+
+    /// <summary>Gets or sets the shop money.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("shop_money", Order = 0)]
+    public Price? ShopMoney { get; set; }
 }

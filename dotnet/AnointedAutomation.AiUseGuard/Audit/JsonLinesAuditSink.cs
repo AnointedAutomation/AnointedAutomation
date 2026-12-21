@@ -63,12 +63,12 @@ namespace AnointedAutomation.AiUseGuard.Audit
             }
             catch (IOException ex)
             {
-                Log.Error("Audit sink write failed", ex, new (string Key, object? Value)[] { ("correlationId", entry.CorrelationId) });
+                Log.Error("Audit sink write failed", ex, ("correlationId", entry.CorrelationId));
                 throw;
             }
             catch (ObjectDisposedException ex)
             {
-                Log.Error("Audit sink write failed", ex, new (string Key, object? Value)[] { ("correlationId", entry.CorrelationId) });
+                Log.Error("Audit sink write failed", ex, ("correlationId", entry.CorrelationId));
                 throw;
             }
             finally

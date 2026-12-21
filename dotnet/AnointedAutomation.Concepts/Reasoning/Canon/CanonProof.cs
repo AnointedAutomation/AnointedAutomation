@@ -13,9 +13,9 @@ namespace AnointedAutomation.Concepts.Reasoning
     /// </summary>
     internal static class CanonProof
     {
-
         /// <summary>No grounding facts.</summary>
         internal static readonly CanonFact[] NoGrounds = new CanonFact[0];
+
         /// <summary>No proof steps.</summary>
         internal static readonly ProofStep[] NoSteps = new ProofStep[0];
 

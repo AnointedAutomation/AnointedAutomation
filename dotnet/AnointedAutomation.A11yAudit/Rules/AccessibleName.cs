@@ -10,7 +10,6 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// <summary>The accessible name of an element, and whether a page template may still fill it in.</summary>
     internal sealed class AccessibleNameResult
     {
-
         /// <summary>Creates a result.</summary>
         /// <param name="name">The name, trimmed and with its whitespace collapsed.</param>
         /// <param name="dynamic">True when the name may come from a template the parser cannot run.</param>
@@ -25,7 +24,7 @@ namespace AnointedAutomation.A11yAudit.Rules
 
         /// <summary>The name, or an empty string when the element has none.</summary>
         internal string Name { get; }
-}
+    }
 
     /// <summary>
     /// The one accessible-name computation of the package: the static part of the Accessible Name and Description
@@ -35,7 +34,6 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal static class AccessibleName
     {
-
         /// <summary>
         /// One lookup table per document: its ids and the labels that name a control. The tables are built once, so a
         /// form with a thousand fields costs one pass over the page, not one pass per field.
@@ -494,7 +492,6 @@ namespace AnointedAutomation.A11yAudit.Rules
         /// <summary>The ids, the for-labels and the script flag of one document, read once.</summary>
         private sealed class DocumentIndex
         {
-
             /// <summary>The first element of every id, in document order.</summary>
             internal readonly Dictionary<string, HtmlElement> ById =
                 new Dictionary<string, HtmlElement>(StringComparer.Ordinal);
@@ -531,6 +528,6 @@ namespace AnointedAutomation.A11yAudit.Rules
 
                 return null;
             }
-}
-}
+        }
+    }
 }

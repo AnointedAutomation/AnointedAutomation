@@ -168,16 +168,21 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             int index = 0;
             while (index < tokens.Count)
             {
-                if (!IsCapitalisedNameToken(tokens, covered, index))
+                if (!IsCandidate(tokens, covered, index))
                 {
                     index++;
                     continue;
                 }
 
                 int startIndex = index;
-                int endIndex = FindSequenceEnd(tokens, covered, startIndex);
+                int endIndex = index;
+                while (endIndex + 1 < tokens.Count && IsCandidate(tokens, covered, endIndex + 1))
+                {
+                    endIndex++;
+                }
                 int count = endIndex - startIndex + 1;
-                if (count >= 2 && count <= 3 && !StartsSentence(text, tokens[startIndex].start))
+                bool atSentenceStart = StartsSentence(text, tokens[startIndex].start);
+                if (count >= 2 && count <= 3 && !atSentenceStart)
                 {
                     int start = tokens[startIndex].start;
                     int end = tokens[endIndex].end;
@@ -188,7 +193,10 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                         end - start,
                         text.Substring(start, end - start),
                         SequenceConfidence));
-                    MarkCovered(covered, startIndex, endIndex);
+                    for (int tokenIndex = startIndex; tokenIndex <= endIndex; tokenIndex++)
+                    {
+                        covered[tokenIndex] = true;
+                    }
                 }
 
                 index = endIndex + 1;
@@ -211,8 +219,20 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                     continue;
                 }
 
-                int endIndex = FindCueEnd(tokens, covered, index + 1);
-                if (endIndex == index + 1)
+                int endIndex = index + 1;
+                int count = 0;
+                while (endIndex < tokens.Count && count < 3)
+                {
+                    if (!IsCandidate(tokens, covered, endIndex))
+                    {
+                        break;
+                    }
+
+                    count++;
+                    endIndex++;
+                }
+
+                if (count == 0)
                 {
                     index++;
                     continue;
@@ -227,7 +247,11 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                     end - start,
                     text.Substring(start, end - start),
                     CueConfidence));
-                MarkCovered(covered, index, endIndex - 1);
+                for (int tokenIndex = index; tokenIndex < endIndex; tokenIndex++)
+                {
+                    covered[tokenIndex] = true;
+                }
+
                 index = endIndex;
             }
         }
@@ -312,39 +336,9 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return right.length.CompareTo(left.length);
         }
 
-        private static int FindCueEnd(List<Token> tokens, bool[] covered, int start)
+        private static bool IsCandidate(List<Token> tokens, bool[] covered, int index)
         {
-            int endIndex = start;
-            while (endIndex < tokens.Count && endIndex - start < 3)
-            {
-                Token token = tokens[endIndex];
-                if (covered[endIndex] || !char.IsUpper(token.Text[0]) || IsStopWord(token.Text))
-                {
-                    break;
-                }
-
-                endIndex++;
-            }
-
-            return endIndex;
-        }
-
-        private static int FindSequenceEnd(List<Token> tokens, bool[] covered, int start)
-        {
-            int endIndex = start;
-            while (endIndex + 1 < tokens.Count && IsCapitalisedNameToken(tokens, covered, endIndex + 1))
-            {
-                endIndex++;
-            }
-
-            return endIndex;
-        }
-
-        private static bool IsCapitalisedNameToken(List<Token> tokens, bool[] covered, int index)
-        {
-            return !covered[index]
-                && char.IsUpper(tokens[index].Text[0])
-                && !IsStopWord(tokens[index].Text);
+            return !covered[index] && char.IsUpper(tokens[index].Text[0]) && !IsStopWord(tokens[index].Text);
         }
 
         /// <summary>Tells whether a token is a title or a role cue, without a difference in case.</summary>
@@ -377,14 +371,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         private static bool IsStopWord(string value)
         {
             return StopWords.Contains(value);
-        }
-
-        private static void MarkCovered(bool[] covered, int start, int end)
-        {
-            for (int tokenIndex = start; tokenIndex <= end; tokenIndex++)
-            {
-                covered[tokenIndex] = true;
-            }
         }
 
         /// <summary>Tells whether the tokens at an offset equal a gazetteer entry, without a difference in case.</summary>

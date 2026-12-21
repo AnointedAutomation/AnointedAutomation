@@ -39,15 +39,19 @@ namespace AnointedAutomation.SEO.Markdown
         }
 
         /// <summary>The Accept header value, or null when the client sent none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? AcceptHeader { get; }
 
         /// <summary>Returns the page HTML for a path, or null when the page does not exist.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public Func<string, string?> HtmlProvider { get; }
 
         /// <summary>HTTP method, for example GET or HEAD.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Method { get; }
 
         /// <summary>Request path, for example <c>/pricing</c> or <c>/pricing.md</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Path { get; }
     }
 
@@ -71,22 +75,24 @@ namespace AnointedAutomation.SEO.Markdown
         }
 
         /// <summary>Response body.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Body { get; }
 
         /// <summary>Content-Type header value.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string ContentType { get; }
 
         /// <summary>True when this response replaces the HTML pipeline (the caller must not call next).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public bool handled { get; }
 
         /// <summary>HTTP status code.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int statusCode { get; }
 
         /// <summary>Vary header value; content negotiated on Accept, so it is always the header name.</summary>
-        public static string Vary
-        {
-            get { return "Accept"; }
-        }
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public string Vary { get; } = "Accept";
     }
 
     /// <summary>
@@ -95,9 +101,9 @@ namespace AnointedAutomation.SEO.Markdown
     /// </summary>
     public static class MarkdownNegotiation
     {
-
         /// <summary>The HTML content type.</summary>
         public const string HtmlContentType = "text/html; charset=utf-8";
+
         /// <summary>The Markdown content type.</summary>
         public const string MarkdownContentType = "text/markdown; charset=utf-8";
 
@@ -119,7 +125,13 @@ namespace AnointedAutomation.SEO.Markdown
             string[] ranges = acceptHeader.Split(',');
             for (int i = 0; i < ranges.Length; i++)
             {
-                ApplyRange(ranges[i], ref markdown, ref html);
+                string range = ranges[i].Trim();
+                if (range.Length == 0)
+                {
+                    continue;
+                }
+                (string media, double quality) = ParseRange(range);
+                CompareRange(media, quality, ref markdown, ref html);
             }
 
             return markdown > 0 && markdown > html;
@@ -131,10 +143,7 @@ namespace AnointedAutomation.SEO.Markdown
         /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
         public static MarkdownResponse Handle(MarkdownRequest request)
         {
-            if (request == null)
-            {
-                throw new ArgumentNullException(nameof(request));
-            }
+            ArgumentNullException.ThrowIfNull(request);
 
             if (!string.Equals(request.Method, "GET", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(request.Method, "HEAD", StringComparison.OrdinalIgnoreCase))
@@ -142,7 +151,13 @@ namespace AnointedAutomation.SEO.Markdown
                 return new MarkdownResponse(405, "Method Not Allowed", "text/plain; charset=utf-8", true);
             }
 
-            string target = TargetPath(request.Path, out bool markdownPath);
+            string path = NormalizePath(request.Path);
+            bool markdownPath = path.Length > 3 && path.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
+            string target = markdownPath ? path.Substring(0, path.Length - 3) : path;
+            if (target.Length == 0 || target[0] != '/')
+            {
+                target = "/" + target;
+            }
 
             if (!markdownPath && !AcceptsMarkdown(request.AcceptHeader))
             {
@@ -189,76 +204,50 @@ namespace AnointedAutomation.SEO.Markdown
             return value;
         }
 
-        private static void ApplyRange(string range, ref double markdown, ref double html)
+        private static void CompareRange(string media, double quality, ref double markdown, ref double html)
         {
-            string trimmed = range.Trim();
-            if (trimmed.Length == 0)
-            {
-                return;
-            }
-            string media = MediaName(trimmed, out string parameters);
-            double quality = ParseQuality(parameters);
-            if (IsMarkdownMedia(media))
-            {
-                markdown = Math.Max(markdown, quality);
-            }
-            else if (string.Equals(media, "text/html", StringComparison.Ordinal))
-            {
-                html = Math.Max(html, quality);
-            }
-            else if (IsAnyMedia(media))
-            {
-                markdown = Math.Max(markdown, quality);
-                html = Math.Max(html, quality);
-            }
-        }
-
-        private static bool IsAnyMedia(string media)
-        {
-            return string.Equals(media, "text/*", StringComparison.Ordinal)
+            bool wildcard = string.Equals(media, "text/*", StringComparison.Ordinal)
                 || string.Equals(media, "*/*", StringComparison.Ordinal);
+            if (quality > markdown && (wildcard || IsMarkdown(media)))
+            {
+                markdown = quality;
+            }
+            if (quality > html && (wildcard || string.Equals(media, "text/html", StringComparison.Ordinal)))
+            {
+                html = quality;
+            }
         }
 
-        private static bool IsMarkdownMedia(string media)
+        private static bool IsMarkdown(string media)
         {
             return string.Equals(media, "text/markdown", StringComparison.Ordinal)
                 || string.Equals(media, "text/x-markdown", StringComparison.Ordinal);
         }
 
-        private static string MediaName(string trimmed, out string parameters)
+        private static (string Media, double Quality) ParseRange(string range)
         {
-            int semicolon = trimmed.IndexOf(';');
-            parameters = semicolon < 0 ? string.Empty : trimmed.Substring(semicolon + 1);
-            string media = semicolon < 0 ? trimmed : trimmed.Substring(0, semicolon);
-            return media.Trim().ToLowerInvariant();
-        }
-
-        private static double ParseQuality(string parametersText)
-        {
+            string media;
             double quality = 1;
-            string[] parameters = parametersText.Split(';');
-            for (int p = 0; p < parameters.Length; p++)
+            int semicolon = range.IndexOf(';');
+            if (semicolon < 0)
             {
-                string parameter = parameters[p].Trim();
-                if (parameter.StartsWith("q=", StringComparison.OrdinalIgnoreCase)
-                    && double.TryParse(parameter.Substring(2), NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
+                media = range;
+            }
+            else
+            {
+                media = range.Substring(0, semicolon);
+                string[] parameters = range.Substring(semicolon + 1).Split(';');
+                for (int p = 0; p < parameters.Length; p++)
                 {
-                    quality = parsed;
+                    string parameter = parameters[p].Trim();
+                    if (parameter.StartsWith("q=", StringComparison.OrdinalIgnoreCase)
+                        && double.TryParse(parameter.Substring(2), NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
+                    {
+                        quality = parsed;
+                    }
                 }
             }
-            return quality;
-        }
-
-        private static string TargetPath(string path, out bool markdownPath)
-        {
-            string normalized = NormalizePath(path);
-            markdownPath = normalized.Length > 3 && normalized.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
-            string target = markdownPath ? normalized.Substring(0, normalized.Length - 3) : normalized;
-            if (target.Length == 0 || target[0] != '/')
-            {
-                target = "/" + target;
-            }
-            return target;
+            return (media.Trim().ToLowerInvariant(), quality);
         }
     }
 }

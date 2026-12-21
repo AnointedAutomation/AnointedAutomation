@@ -10,7 +10,6 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// <summary>WCAG 1.3.5: an autocomplete value must be a sequence of HTML autofill tokens.</summary>
     internal sealed class AutocompleteValidRule : PageRuleBase
     {
-
         /// <summary>The contact tokens a tel or an email field may carry.</summary>
         private static readonly HashSet<string> ContactTokens = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -61,19 +60,39 @@ namespace AnointedAutomation.A11yAudit.Rules
             return findings;
         }
 
-        /// <summary>Tells whether a token is an HTML autofill field name.</summary>
-        /// <param name="field">The token.</param>
-        /// <returns>True when the token names a field.</returns>
-        private static bool IsAutofillField(string field)
+        /// <summary>Reads the autofill field name at the end of a token sequence, or null when the sequence is invalid.</summary>
+        /// <param name="trimmed">The lower-cased, trimmed value.</param>
+        /// <returns>The field name, or null when the sequence is not a valid autofill token sequence.</returns>
+        private static string? FieldName(string trimmed)
         {
-            for (int i = 0; i < AriaTables.AutofillFieldNames.Count; i++)
+            string[] parts = trimmed.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0)
             {
-                if (string.Equals(AriaTables.AutofillFieldNames[i], field, StringComparison.Ordinal))
-                {
-                    return true;
-                }
+                return null;
             }
-            return false;
+
+            int index = 0;
+            if (parts[index].StartsWith("section-", StringComparison.Ordinal) && parts[index].Length > "section-".Length)
+            {
+                index++;
+            }
+            if (index < parts.Length
+                && (string.Equals(parts[index], "shipping", StringComparison.Ordinal)
+                    || string.Equals(parts[index], "billing", StringComparison.Ordinal)))
+            {
+                index++;
+            }
+            index = SkipContactToken(parts, index);
+            if (index < 0)
+            {
+                return null;
+            }
+            if (index != parts.Length - 1)
+            {
+                return null;
+            }
+
+            return parts[index];
         }
 
         /// <summary>Tells whether a field name belongs to the phone or email family, the only fields a contact token may precede.</summary>
@@ -117,36 +136,29 @@ namespace AnointedAutomation.A11yAudit.Rules
                 return true;
             }
 
-            string[] parts = trimmed.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0)
+            string? field = FieldName(trimmed);
+            if (field == null)
             {
                 return false;
             }
 
-            int index = PrefixLength(parts);
-            if (index < 0 || index != parts.Length - 1)
+            for (int i = 0; i < AriaTables.AutofillFieldNames.Count; i++)
             {
-                return false;
+                if (string.Equals(AriaTables.AutofillFieldNames[i], field, StringComparison.Ordinal))
+                {
+                    return true;
+                }
             }
-            return IsAutofillField(parts[index]);
+
+            return false;
         }
 
-        /// <summary>Reads the section, shipping, billing and contact tokens in front of a field name.</summary>
+        /// <summary>Advances past an optional contact token and the contact field it must precede.</summary>
         /// <param name="parts">The tokens of the value.</param>
-        /// <returns>The index of the field name, or -1 when the prefixes are wrong.</returns>
-        private static int PrefixLength(string[] parts)
+        /// <param name="index">The position of the possible contact token.</param>
+        /// <returns>The position after the contact token and field, or -1 when the sequence is invalid.</returns>
+        private static int SkipContactToken(string[] parts, int index)
         {
-            int index = 0;
-            if (parts[index].StartsWith("section-", StringComparison.Ordinal) && parts[index].Length > "section-".Length)
-            {
-                index++;
-            }
-            if (index < parts.Length
-                && (string.Equals(parts[index], "shipping", StringComparison.Ordinal)
-                    || string.Equals(parts[index], "billing", StringComparison.Ordinal)))
-            {
-                index++;
-            }
             if (index < parts.Length && ContactTokens.Contains(parts[index]))
             {
                 if (index + 1 >= parts.Length || !IsContactField(parts[index + 1]))
@@ -155,14 +167,14 @@ namespace AnointedAutomation.A11yAudit.Rules
                 }
                 index++;
             }
+
             return index;
         }
-}
+    }
 
     /// <summary>WCAG 2.5.3: the words a person sees must be part of the name the page gives the control.</summary>
     internal sealed class LabelContentNameMismatchRule : PageRuleBase
     {
-
         /// <summary>Creates the rule.</summary>
         internal LabelContentNameMismatchRule()
             : base(
@@ -261,5 +273,5 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return text.ToString();
         }
-}
+    }
 }

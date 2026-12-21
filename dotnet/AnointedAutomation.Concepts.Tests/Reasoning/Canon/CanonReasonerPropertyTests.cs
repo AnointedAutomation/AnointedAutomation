@@ -18,22 +18,20 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
     /// </summary>
     public class CanonReasonerPropertyTests
     {
+
         private static readonly IReadOnlyList<Circumstance>[] Contexts =
         {
             new List<Circumstance>(),
             new List<Circumstance> { new Circumstance("Duress") },
         };
-
         private static readonly IReadOnlyList<ConceptRef> Objects = BuildObjects();
 
         private static readonly CanonReasoner Reasoner = CanonKit.Reasoner();
-
         private static readonly RelationKind[] Relations =
         {
             RelationKind.Violates, RelationKind.Upholds, RelationKind.IsInstanceOf, RelationKind.InCategory,
             RelationKind.HasGravity, RelationKind.GroundedIn, RelationKind.Commands, RelationKind.Forbids,
         };
-
         private static readonly IReadOnlyList<ConceptRef> Subjects = BuildSubjects();
 
         [Property(MaxTest = 300)]
@@ -98,8 +96,8 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
             }
 
             // A False is always a proof: full confidence, steps, facts and a named rule.
-            return answer.Confidence >= 1.0 - 1e-9
-                && answer.Why.Steps.Count > 0
+            Xunit.Assert.Equal(1.0, answer.Confidence);
+            return answer.Why.Steps.Count > 0
                 && answer.Why.FactsUsed.Count > 0
                 && !answer.Provenance.RuleOrPromptId.Equals(CanonReasoner.NoRuleId, StringComparison.Ordinal);
         }

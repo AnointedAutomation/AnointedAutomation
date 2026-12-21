@@ -32,22 +32,28 @@ namespace AnointedAutomation.DonationReceipts
             ModelValidator.Validate(this);
         }
 
-        /// <summary>The caller's stable donor id.</summary>
-        public string Id { get; }
-
-        /// <summary>The name printed on the acknowledgment.</summary>
-        public string DisplayName { get; }
-
-        /// <summary>The family name.</summary>
-        public string FamilyName { get; }
-
         /// <summary>The donor's postal address.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public PostalAddress Address { get; }
 
+        /// <summary>The name printed on the acknowledgment.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string DisplayName { get; }
+
         /// <summary>Email addresses, in the order they should be tried.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IReadOnlyList<string> Emails { get { return _emails; } }
 
+        /// <summary>The family name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string FamilyName { get; }
+
         /// <summary>The caller's household id, when the donor belongs to one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string? HouseholdId { get; }
+
+        /// <summary>The caller's stable donor id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Id { get; }
     }
 }

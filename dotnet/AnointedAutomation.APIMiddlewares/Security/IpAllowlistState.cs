@@ -22,17 +22,11 @@ namespace AnointedAutomation.APIMiddleware.Security
     public sealed class IpAllowlistState
     {
         private readonly HashSet<string> _allowProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
         private readonly IpNetworkList _configured;
-
         private readonly IpNetworkList _configuredProxies;
-
         private readonly object _gate = new object();
-
         private readonly ConcurrentDictionary<string, IpNetworkList> _lists = new ConcurrentDictionary<string, IpNetworkList>(StringComparer.OrdinalIgnoreCase);
-
         private readonly HashSet<string> _proxyProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
         private IpNetworkList _trusted;
 
         /// <summary>
@@ -70,16 +64,12 @@ namespace AnointedAutomation.APIMiddleware.Security
         }
 
         /// <summary>Gets the path exemptions.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public PathExemptions Exemptions { get; }
 
         /// <summary>Gets the options.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IpAllowlistOptions Options { get; }
-
-        /// <summary>Gets the names of every provider preset in use (allowed or trusted as proxy), the ones a refresh covers.</summary>
-        public IReadOnlyCollection<string> ProviderNames
-        {
-            get { return (IReadOnlyCollection<string>)_lists.Keys; }
-        }
 
         /// <summary>Gets the current trusted proxies (configured entries plus the current trusted provider ranges).</summary>
         public IpNetworkList TrustedProxies
@@ -109,6 +99,12 @@ namespace AnointedAutomation.APIMiddleware.Security
                 }
             }
             return null;
+        }
+
+        /// <summary>Gets the names of every provider preset in use (allowed or trusted as proxy), the ones a refresh covers.</summary>
+        public IReadOnlyCollection<string> GetProviderNames()
+        {
+            return new List<string>(_lists.Keys);
         }
 
         /// <summary>

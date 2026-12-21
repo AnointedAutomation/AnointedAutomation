@@ -18,51 +18,63 @@ namespace AnointedAutomation.Objects.Twitch
     public class TwitchIdTokenClaims
     {
         /// <summary>The client ID of the application that requested the user's authorization.</summary>
-        [JsonProperty("aud")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("aud", Order = 0)]
         public string? Aud { get; set; }
 
         /// <summary>The client ID of the application that received the user's authorization.</summary>
-        [JsonProperty("azp")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonProperty("azp", Order = 1)]
         public string? Azp { get; set; }
 
-        /// <summary>Expiry, epoch seconds.</summary>
-        [JsonProperty("exp")]
-        public long? Exp { get; set; }
-
-        /// <summary>Issued-at, epoch seconds.</summary>
-        [JsonProperty("iat")]
-        public long? Iat { get; set; }
-
-        /// <summary>The URI of the issuing authority (<c>https://id.twitch.tv/oauth2</c>).</summary>
-        [JsonProperty("iss")]
-        public string? Iss { get; set; }
-
-        /// <summary>The ID of the user that authorized the app.</summary>
-        [JsonProperty("sub")]
-        public string? Sub { get; set; }
-
-        /// <summary>The nonce from the authorization request, when one was sent.</summary>
-        [JsonProperty("nonce")]
-        public string? Nonce { get; set; }
-
         /// <summary>The user's email; null when <c>email_verified</c> is false.</summary>
-        [JsonProperty("email")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        [JsonProperty("email", Order = 7)]
         public string? Email { get; set; }
 
         /// <summary>Whether Twitch has verified the user's email address.</summary>
-        [JsonProperty("email_verified")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        [JsonProperty("email_verified", Order = 8)]
         public bool? EmailVerified { get; set; }
 
+        /// <summary>Expiry, epoch seconds.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("exp", Order = 2)]
+        public long? Exp { get; set; }
+
+        /// <summary>Issued-at, epoch seconds.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [JsonProperty("iat", Order = 3)]
+        public long? Iat { get; set; }
+
+        /// <summary>The URI of the issuing authority (<c>https://id.twitch.tv/oauth2</c>).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [JsonProperty("iss", Order = 4)]
+        public string? Iss { get; set; }
+
+        /// <summary>The nonce from the authorization request, when one was sent.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        [JsonProperty("nonce", Order = 6)]
+        public string? Nonce { get; set; }
+
         /// <summary>A URL to the user's profile image, or a default image.</summary>
-        [JsonProperty("picture")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        [JsonProperty("picture", Order = 9)]
         public string? Picture { get; set; }
 
         /// <summary>The user's display name.</summary>
-        [JsonProperty("preferred_username")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        [JsonProperty("preferred_username", Order = 10)]
         public string? PreferredUsername { get; set; }
 
+        /// <summary>The ID of the user that authorized the app.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [JsonProperty("sub", Order = 5)]
+        public string? Sub { get; set; }
+
         /// <summary>When the user last updated their profile (UTC).</summary>
-        [JsonProperty("updated_at")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
+        [JsonProperty("updated_at", Order = 11)]
         public DateTime? UpdatedAt { get; set; }
     }
 }

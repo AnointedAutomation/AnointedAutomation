@@ -22,7 +22,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         }
 
         /// <summary>Writes one block character per character of the match.</summary>
-        /// <param name="detection">The detection to replace. Not null.</param>
+        /// <param name="detection">The match to replace. Not null.</param>
         /// <returns>The run of block characters.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="detection"/> is null.</exception>
         public string Mask(Detection detection)

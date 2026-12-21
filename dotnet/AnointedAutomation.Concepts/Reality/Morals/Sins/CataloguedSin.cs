@@ -17,47 +17,45 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public sealed class CataloguedSin : MoralConcept
     {
-        private static readonly Dictionary<SinCategory, Func<MoralConcept>> CategoryViceFactories =
-            new Dictionary<SinCategory, Func<MoralConcept>>
-            {
-                { SinCategory.AgainstGod, () => new Disobedience() },
-                { SinCategory.FalseWorshipAndOccult, () => new Idolatry() },
-                { SinCategory.ScriptureAndDoctrine, () => new Disobedience() },
-                { SinCategory.Speech, () => new Slander() },
-                { SinCategory.AgainstOthers, () => new Heartlessness() },
-                { SinCategory.AngerAndViolence, () => new Hatred() },
-                { SinCategory.Sexual, () => new Impurity() },
-                { SinCategory.GreedAndMoney, () => new Covetousness() },
-                { SinCategory.DishonestyAndTheft, () => new Deceit() },
-                { SinCategory.Pride, () => new Pride() },
-                { SinCategory.HeartAndMind, () => new WickedScheming() },
-                { SinCategory.BodyAndExcess, () => new Debauchery() },
-                { SinCategory.FamilyAndMarriage, () => new DishonoringParents() },
-                { SinCategory.AuthorityAndWork, () => new Rebellion() },
-                { SinCategory.Omission, () => new Indifference() },
-                { SinCategory.Worldliness, () => new SelfSeeking() },
-                { SinCategory.Leadership, () => new Hypocrisy() },
-                { SinCategory.AgainstBelievers, () => new Malice() }
-            };
+        private static readonly Dictionary<SinCategory, Func<MoralConcept>> CategoryFactories = new()
+        {
+            { SinCategory.AgainstGod, static () => new Disobedience() },
+            { SinCategory.FalseWorshipAndOccult, static () => new Idolatry() },
+            { SinCategory.ScriptureAndDoctrine, static () => new Disobedience() },
+            { SinCategory.Speech, static () => new Slander() },
+            { SinCategory.AgainstOthers, static () => new Heartlessness() },
+            { SinCategory.AngerAndViolence, static () => new Hatred() },
+            { SinCategory.Sexual, static () => new Impurity() },
+            { SinCategory.GreedAndMoney, static () => new Covetousness() },
+            { SinCategory.DishonestyAndTheft, static () => new Deceit() },
+            { SinCategory.Pride, static () => new Pride() },
+            { SinCategory.HeartAndMind, static () => new WickedScheming() },
+            { SinCategory.BodyAndExcess, static () => new Debauchery() },
+            { SinCategory.FamilyAndMarriage, static () => new DishonoringParents() },
+            { SinCategory.AuthorityAndWork, static () => new Rebellion() },
+            { SinCategory.Omission, static () => new Indifference() },
+            { SinCategory.Worldliness, static () => new SelfSeeking() },
+            { SinCategory.Leadership, static () => new Hypocrisy() },
+            { SinCategory.AgainstBelievers, static () => new Malice() },
+        };
 
-        private static readonly Dictionary<Sin, Func<MoralConcept>> SinViceFactories =
-            new Dictionary<Sin, Func<MoralConcept>>
-            {
-                { Sin.Blasphemy, () => new Blasphemy() },
-                { Sin.Idolatry, () => new Idolatry() },
-                { Sin.Sorcery, () => new Sorcery() },
-                { Sin.SexualImmorality, () => new SexualImmorality() },
-                { Sin.Pride, () => new Pride() },
-                { Sin.Greed, () => new Greed() },
-                { Sin.Lust, () => new Lust() },
-                { Sin.Wrath, () => new FitsOfRage() },
-                { Sin.Envy, () => new Envy() },
-                { Sin.Gluttony, () => new Gluttony() },
-                { Sin.Sloth, () => new Sloth() },
-                { Sin.Deceit, () => new Deceit() },
-                { Sin.Theft, () => new Theft() },
-                { Sin.Murder, () => new Murder() }
-            };
+        private static readonly Dictionary<Sin, Func<MoralConcept>> SinFactories = new()
+        {
+            { Sin.Blasphemy, static () => new Blasphemy() },
+            { Sin.Idolatry, static () => new Idolatry() },
+            { Sin.Sorcery, static () => new Sorcery() },
+            { Sin.SexualImmorality, static () => new SexualImmorality() },
+            { Sin.Pride, static () => new Pride() },
+            { Sin.Greed, static () => new Greed() },
+            { Sin.Lust, static () => new Lust() },
+            { Sin.Wrath, static () => new FitsOfRage() },
+            { Sin.Envy, static () => new Envy() },
+            { Sin.Gluttony, static () => new Gluttony() },
+            { Sin.Sloth, static () => new Sloth() },
+            { Sin.Deceit, static () => new Deceit() },
+            { Sin.Theft, static () => new Theft() },
+            { Sin.Murder, static () => new Murder() },
+        };
 
         /// <summary>
         /// Creates the concept for a catalogued, non-omitted entry.
@@ -82,18 +80,23 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>The catalog entry.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public SinEntry Entry { get; }
 
         /// <summary>The grounding vice's gravity.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1996)]
         public override Gravity Gravity => GroundingVice.Gravity;
 
         /// <summary>The engine's existing vice this sin is grounded in.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public MoralConcept GroundingVice { get; }
 
         /// <summary>The stable id's name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override string Name => Entry.Id.ToString();
 
         /// <summary>The entry's first Scripture reference; all of them are on <see cref="SinEntry.References"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1997)]
         public override string Scripture => Entry.References[0].ToString();
 
         /// <summary>
@@ -104,12 +107,12 @@ namespace AnointedAutomation.Concepts
         /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined value.</exception>
         public static MoralConcept ViceFor(Sin sin)
         {
-            if (!SinViceFactories.TryGetValue(sin, out Func<MoralConcept>? factory))
+            if (SinFactories.TryGetValue(sin, out Func<MoralConcept>? create))
             {
-                throw new ArgumentOutOfRangeException(nameof(sin), sin, "No vice is defined for this Sin.");
+                return create();
             }
 
-            return factory();
+            throw new ArgumentOutOfRangeException(nameof(sin), sin, "No vice is defined for this Sin.");
         }
 
         /// <summary>
@@ -120,12 +123,12 @@ namespace AnointedAutomation.Concepts
         /// <exception cref="ArgumentOutOfRangeException">Thrown for an undefined value.</exception>
         public static MoralConcept ViceFor(SinCategory category)
         {
-            if (!CategoryViceFactories.TryGetValue(category, out Func<MoralConcept>? factory))
+            if (CategoryFactories.TryGetValue(category, out Func<MoralConcept>? create))
             {
-                throw new ArgumentOutOfRangeException(nameof(category), category, "No vice is defined for this category.");
+                return create();
             }
 
-            return factory();
+            throw new ArgumentOutOfRangeException(nameof(category), category, "No vice is defined for this category.");
         }
 
         /// <summary>

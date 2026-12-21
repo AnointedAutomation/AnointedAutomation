@@ -32,32 +32,29 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// </summary>
     public class CountryBlockOptions
     {
-        private const string AfrinicData = "https://ftp.afrinic.net/pub/stats/afrinic/delegated-afrinic-extended-latest";
-        private const string ApnicData = "https://ftp.apnic.net/stats/apnic/delegated-apnic-extended-latest";
-
-        private const string ArinData = "https://ftp.arin.net/pub/stats/arin/delegated-arin-extended-latest";
-        private const string LacnicData = "https://ftp.lacnic.net/pub/stats/lacnic/delegated-lacnic-extended-latest";
-        private const string RipeData = "https://ftp.ripe.net/pub/stats/ripencc/delegated-ripencc-extended-latest";
         /// <summary>The configuration section name.</summary>
         public const string SectionName = "CountryBlock";
 
         /// <summary>The five RIR delegated extended files (public, no key).</summary>
         public static readonly string[] RirDataUrls = new string[]
         {
-            ArinData,
-            RipeData,
-            ApnicData,
-            LacnicData,
-            AfrinicData
+            ProviderEndpoints.Get("Arin"),
+            ProviderEndpoints.Get("Ripe"),
+            ProviderEndpoints.Get("Apnic"),
+            ProviderEndpoints.Get("Lacnic"),
+            ProviderEndpoints.Get("Afrinic")
         };
 
         /// <summary>Gets or sets whether loopback and private-network clients skip the check (they have no country).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public bool AllowPrivateAddresses { get; set; } = true;
 
         /// <summary>Gets or sets how the client IP is found behind proxies.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public ClientIpOptions ClientIp { get; set; } = new ClientIpOptions();
 
         /// <summary>Gets or sets the ISO 3166-1 alpha-2 codes the mode applies to.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public List<string> Countries { get; set; } = new List<string>();
 
         /// <summary>
@@ -65,33 +62,43 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// anything configured here REPLACES the defaults (the default list is not pre-populated because
         /// configuration binding would append to it).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public List<string> DataUrls { get; set; } = new List<string>();
 
         /// <summary>Gets or sets whether the RIR files are downloaded and refreshed. Set false when you register your own <see cref="ICountryLookup"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public bool DownloadRirData { get; set; } = true;
 
         /// <summary>Gets or sets whether country blocking is enforced. Off by default.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public bool Enabled { get; set; }
 
         /// <summary>Gets or sets path prefixes (health checks, webhooks) that skip the check.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public List<string> ExemptPaths { get; set; } = new List<string>();
 
         /// <summary>Gets or sets Block or AllowOnly. Required when enabled.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public CountryBlockMode? Mode { get; set; }
 
         /// <summary>Gets or sets how often the data is refreshed once loaded.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
         public TimeSpan RefreshInterval { get; set; } = TimeSpan.FromDays(7);
 
         /// <summary>Gets or sets the timeout of one download (the files are several MB each).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(12)]
         public TimeSpan RefreshTimeout { get; set; } = TimeSpan.FromMinutes(2);
 
         /// <summary>Gets or sets how soon to retry while no data has loaded yet.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
         public TimeSpan RetryInterval { get; set; } = TimeSpan.FromMinutes(15);
 
         /// <summary>Gets or sets what happens to a request whose country is unknown. Required when enabled.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public UnknownCountryAction? UnknownCountry { get; set; }
 
         /// <summary>Gets or sets whether the CF-IPCountry header is used when the direct peer is a trusted proxy that is also a Cloudflare edge address.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public bool UseCfIpCountryHeader { get; set; }
 
         /// <summary>
@@ -106,12 +113,11 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 foreach (string code in Countries)
                 {
-                    string trimmed = code == null ? string.Empty : code.Trim();
-                    if (trimmed.Length != 2 || !char.IsAsciiLetter(trimmed[0]) || !char.IsAsciiLetter(trimmed[1]))
+                    if (code == null || !IsCountryCode(code.Trim()))
                     {
                         throw new FormatException("Not an ISO 3166-1 alpha-2 country code: '" + code + "'.");
                     }
-                    set.Add(trimmed.ToUpperInvariant());
+                    set.Add(code.Trim().ToUpperInvariant());
                 }
             }
             return set;
@@ -148,7 +154,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 throw new InvalidOperationException("CountryBlock is enabled but Countries is empty.");
             }
-            PathExemptions.Validate(ExemptPaths);
+            PathExemptions.Parse(ExemptPaths);
             if (ClientIp == null)
             {
                 throw new InvalidOperationException("CountryBlock ClientIp options must not be null.");
@@ -169,6 +175,11 @@ namespace AnointedAutomation.APIMiddleware.Security
                     throw new InvalidOperationException("CountryBlock RefreshInterval, RetryInterval and RefreshTimeout must be positive.");
                 }
             }
+        }
+
+        internal static bool IsCountryCode(string value)
+        {
+            return value.Length == 2 && char.IsAsciiLetter(value[0]) && char.IsAsciiLetter(value[1]);
         }
 
         /// <summary>

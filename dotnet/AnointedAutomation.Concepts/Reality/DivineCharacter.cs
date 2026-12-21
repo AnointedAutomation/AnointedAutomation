@@ -131,7 +131,8 @@ namespace AnointedAutomation.Concepts
         /// <returns>The restoration it offers, from 0.0 to 1.0.</returns>
         private static double Restoration(Act act)
         {
-            return System.Math.Max(0.0, act.Concepts.Select(concept => concept.Restoration).DefaultIfEmpty(0.0).Max());
+            return act.Concepts.Select(concept => concept.Restoration)
+                .Aggregate(0.0, (highest, value) => value > highest ? value : highest);
         }
 
         /// <summary>

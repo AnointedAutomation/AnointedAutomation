@@ -12,7 +12,6 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public static class RuleRegistry
     {
-
         /// <summary>The page rules, in the order they run.</summary>
         private static readonly IA11yRule[] PageRuleList = ToArray(NativeRules.PageRuleList);
 
@@ -101,5 +100,5 @@ namespace AnointedAutomation.A11yAudit
 
             return copy;
         }
-}
+    }
 }

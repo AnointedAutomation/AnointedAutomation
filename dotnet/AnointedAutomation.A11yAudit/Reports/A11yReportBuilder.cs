@@ -23,7 +23,6 @@ namespace AnointedAutomation.A11yAudit
 
         /// <summary>The label before the place of a finding.</summary>
         internal const string WhereLabel = "Where: ";
-
         /// <summary>The plain word for each impact, most severe first.</summary>
         private static readonly A11yImpact[] ImpactOrder = new A11yImpact[]
         {
@@ -65,8 +64,7 @@ namespace AnointedAutomation.A11yAudit
                 generatedOn,
                 counts.AsReadOnly(),
                 topFixes.AsReadOnly(),
-                pages.AsReadOnly(),
-                cleanPages.AsReadOnly(),
+                (pages.AsReadOnly(), cleanPages.AsReadOnly()),
                 CannotCheck(site).AsReadOnly());
         }
 
@@ -523,7 +521,6 @@ namespace AnointedAutomation.A11yAudit
         /// <summary>Groups the findings of one rule and scores the group for the top fixes.</summary>
         private sealed class FixGroup
         {
-
             private A11yImpact _impact;
 
             /// <summary>Creates a group from its first finding.</summary>
@@ -554,7 +551,7 @@ namespace AnointedAutomation.A11yAudit
                 get
                 {
                     RulePlainText.PlainText text = RulePlainText.Get(RuleId, Message);
-                    return (double)(ImpactWeight(_impact) * occurrences) / (int)text.ease;
+                    return (double)(Weight(_impact) * occurrences) / (int)text.ease;
                 }
             }
 
@@ -572,7 +569,7 @@ namespace AnointedAutomation.A11yAudit
             /// <summary>The weight of an impact in the score.</summary>
             /// <param name="impact">The impact.</param>
             /// <returns>4, 3, 2 or 1.</returns>
-            private static int ImpactWeight(A11yImpact impact)
+            private static int Weight(A11yImpact impact)
             {
                 switch (impact)
                 {
@@ -586,6 +583,6 @@ namespace AnointedAutomation.A11yAudit
                         return 1;
                 }
             }
-}
-}
+        }
+    }
 }

@@ -21,19 +21,6 @@ namespace AnointedAutomation.AiUseGuard.Redaction
     /// </remarks>
     internal static class OverlapResolver
     {
-        private static readonly Dictionary<RedactionCategory, int> StrictnessRanks =
-            new Dictionary<RedactionCategory, int>
-            {
-                { RedactionCategory.CounselingNote, 7 },
-                { RedactionCategory.PastoralNote, 6 },
-                { RedactionCategory.SocialSecurityNumber, 5 },
-                { RedactionCategory.PersonName, 4 },
-                { RedactionCategory.StreetAddress, 3 },
-                { RedactionCategory.Phone, 2 },
-                { RedactionCategory.Email, 1 },
-                { RedactionCategory.Custom, 0 }
-            };
-
         /// <summary>Keeps one detection of every overlap and drops the rest.</summary>
         /// <param name="detections">Every detection to consider. Not null; may be empty.</param>
         /// <returns>The kept detections, ordered by start.</returns>
@@ -99,11 +86,9 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             {
                 return confidenceOrder;
             }
-            int leftRank = Strictness(left.category);
-            int rightRank = Strictness(right.category);
-            if (leftRank != rightRank)
+            if (Strictness(left.category) != Strictness(right.category))
             {
-                return rightRank.CompareTo(leftRank);
+                return Strictness(right.category).CompareTo(Strictness(left.category));
             }
             if (!string.Equals(left.DetectorId, right.DetectorId, StringComparison.Ordinal))
             {
@@ -139,13 +124,27 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// <exception cref="ArgumentException"><paramref name="category"/> is <see cref="RedactionCategory.None"/>.</exception>
         private static int Strictness(RedactionCategory category)
         {
-            int rank;
-            if (!StrictnessRanks.TryGetValue(category, out rank))
+            switch (category)
             {
-                throw new ArgumentException("A detection never carries the undetermined category.", nameof(category));
+                case RedactionCategory.CounselingNote:
+                    return 7;
+                case RedactionCategory.PastoralNote:
+                    return 6;
+                case RedactionCategory.SocialSecurityNumber:
+                    return 5;
+                case RedactionCategory.PersonName:
+                    return 4;
+                case RedactionCategory.StreetAddress:
+                    return 3;
+                case RedactionCategory.Phone:
+                    return 2;
+                case RedactionCategory.Email:
+                    return 1;
+                case RedactionCategory.Custom:
+                    return 0;
+                default:
+                    throw new ArgumentException("A detection never carries the undetermined category.", nameof(category));
             }
-
-            return rank;
         }
     }
 }

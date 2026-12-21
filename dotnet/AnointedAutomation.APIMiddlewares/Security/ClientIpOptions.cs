@@ -23,15 +23,19 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// whole process with <see cref="ClientIpExtensions.AddClientIpHeader"/>; a section value overrides it for this
         /// section only. Only set it when every request reaches the service through that edge.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? ClientIpHeader { get; set; }
 
         /// <summary>Gets or sets whether CF-Connecting-IP is used before X-Forwarded-For. It is believed only when the direct peer is both a trusted proxy and a Cloudflare edge address.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public bool HonorCfConnectingIp { get; set; }
 
         /// <summary>Gets or sets proxy addresses or CIDR ranges whose forwarded headers are trusted.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public List<string> TrustedProxies { get; set; } = new List<string>();
 
         /// <summary>Gets or sets preset names (for example "Cloudflare") whose shipped ranges count as trusted proxies.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public List<string> TrustedProxyProviders { get; set; } = new List<string>();
 
         /// <summary>

@@ -33,7 +33,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         }
 
         /// <summary>Writes the placeholder of the match, reusing the one its value already has in its category.</summary>
-        /// <param name="detection">The detection to replace. Not null.</param>
+        /// <param name="detection">The match to replace. Not null.</param>
         /// <returns>The placeholder, for example <c>[EMAIL_1]</c>.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="detection"/> is null.</exception>
         public string Mask(Detection detection)

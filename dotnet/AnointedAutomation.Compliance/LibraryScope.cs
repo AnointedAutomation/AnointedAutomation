@@ -29,7 +29,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex KubernetesWorkloadPattern = new Regex(
             @"^\s*kind:\s*(Deployment|StatefulSet|DaemonSet|ReplicaSet|Pod|CronJob|Job)\b",
-            RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+            RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// The package manifest names that show a checkout ships libraries other organisations run.
@@ -88,7 +88,7 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                if (KubernetesWorkloadPattern.IsMatch(file.Text))
+                if (KubernetesWorkloadPattern.CheckedIsMatch(file.Text))
                 {
                     return true;
                 }

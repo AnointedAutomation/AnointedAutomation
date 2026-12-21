@@ -19,7 +19,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
 
         /// <summary>Gets the buffered entries written by the security middlewares.</summary>
         /// <returns>The entries.</returns>
-        public static List<LogMessage> All()
+        public static List<LogMessage> Snapshot()
         {
             return IPBlacklistMiddleware.GetLogs().Where(l => l.Message != null && Prefixes.Any(p => l.Message.StartsWith(p, StringComparison.Ordinal))).ToList();
         }
@@ -35,7 +35,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             /// <summary>Starts a window at the current end of the buffer.</summary>
             public Window()
             {
-                List<LogMessage> all = SecurityTestLogs.All();
+                List<LogMessage> all = SecurityTestLogs.Snapshot();
                 _last = all.Count == 0 ? null : all[all.Count - 1];
             }
 
@@ -43,7 +43,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             /// <returns>The entries.</returns>
             public List<LogMessage> Get()
             {
-                List<LogMessage> all = SecurityTestLogs.All();
+                List<LogMessage> all = SecurityTestLogs.Snapshot();
                 int index = _last == null ? -1 : all.FindIndex(l => object.ReferenceEquals(l, _last));
                 return all.Skip(index + 1).ToList();
             }

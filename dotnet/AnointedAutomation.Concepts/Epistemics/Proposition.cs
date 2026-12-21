@@ -55,6 +55,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// What the proposition asserts, in plain words.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Description
         {
             get;
@@ -64,6 +65,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// The vocabulary name. Propositions are equal when their names match ordinally, so two
         /// claims touch the same proposition by using the same name.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name
         {
             get;
@@ -73,6 +75,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// The three-valued standing: True (so far unfalsified), False (falsified), or Unknown
         /// (untested or unknowable). Unknown is "not established", never False.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public TruthValue Standing
         {
             get;
@@ -81,6 +84,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// Whether the proposition can be tested from inside the universe.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public Testability Testability
         {
             get;

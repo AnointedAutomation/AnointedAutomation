@@ -11,7 +11,6 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public interface IA11yRule
     {
-
         /// <summary>The rule's id, WCAG criteria, level, impact, help text and help URL.</summary>
         A11yRule Rule { get; }
 
@@ -20,5 +19,5 @@ namespace AnointedAutomation.A11yAudit
         /// <param name="context">The page URL and whether the body was truncated.</param>
         /// <returns>One finding per failing element, in document order. Never null; empty when the rule passes.</returns>
         IReadOnlyList<A11yFinding> Evaluate(HtmlDocument document, PageContext context);
-}
+    }
 }

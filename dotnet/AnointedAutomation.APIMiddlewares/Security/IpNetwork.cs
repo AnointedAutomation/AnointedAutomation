@@ -92,9 +92,18 @@ namespace AnointedAutomation.APIMiddleware.Security
                 return false;
             }
             string trimmed = text.Trim();
-            if (!TryParseParts(trimmed, out string addressPart, out int? prefix))
+            string addressPart = trimmed;
+            int? prefix = null;
+            int slash = trimmed.IndexOf('/');
+            if (slash >= 0)
             {
-                return false;
+                addressPart = trimmed.Substring(0, slash);
+                int parsedPrefix;
+                if (!int.TryParse(trimmed.Substring(slash + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out parsedPrefix))
+                {
+                    return false;
+                }
+                prefix = parsedPrefix;
             }
             // IPAddress.TryParse accepts legacy short IPv4 forms ("10" is 0.0.0.10, "10.1" is 10.0.0.1), which would turn a
             // config typo into a silently wrong rule. IPv4 must be a full dotted quad.
@@ -102,16 +111,12 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 return false;
             }
-            if (!IPAddress.TryParse(addressPart, out IPAddress? address))
+            IPAddress? address;
+            if (!IPAddress.TryParse(addressPart, out address))
             {
                 return false;
             }
-            IPAddress normalized = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
-            if (!NormalizePrefix(address, ref prefix))
-            {
-                return false;
-            }
-            return TryBuild(trimmed, normalized, prefix, out network);
+            return TryCreate(address, prefix, trimmed, out network);
         }
 
         private static byte[] Mask(byte[] bytes, int bits)
@@ -126,23 +131,21 @@ namespace AnointedAutomation.APIMiddleware.Security
             return result;
         }
 
-        private static bool NormalizePrefix(IPAddress original, ref int? prefix)
-        {
-            if (!original.IsIPv4MappedToIPv6 || !prefix.HasValue)
-            {
-                return true;
-            }
-            if (prefix.Value < 96)
-            {
-                return false;
-            }
-            prefix = prefix.Value - 96;
-            return true;
-        }
-
-        private static bool TryBuild(string trimmed, IPAddress address, int? prefix, out IpNetwork? network)
+        private static bool TryCreate(IPAddress address, int? prefix, string trimmed, [NotNullWhen(true)] out IpNetwork? network)
         {
             network = null;
+            if (address.IsIPv4MappedToIPv6)
+            {
+                address = address.MapToIPv4();
+                if (prefix.HasValue)
+                {
+                    if (prefix.Value < 96)
+                    {
+                        return false;
+                    }
+                    prefix = prefix.Value - 96;
+                }
+            }
             byte[] bytes = address.GetAddressBytes();
             int maxBits = bytes.Length * 8;
             int bits = prefix.HasValue ? prefix.Value : maxBits;
@@ -151,25 +154,6 @@ namespace AnointedAutomation.APIMiddleware.Security
                 return false;
             }
             network = new IpNetwork(Mask(bytes, bits), bits, trimmed);
-            return true;
-        }
-
-        private static bool TryParseParts(string trimmed, out string addressPart, out int? prefix)
-        {
-            addressPart = trimmed;
-            prefix = null;
-            int slash = trimmed.IndexOf('/');
-            if (slash < 0)
-            {
-                return true;
-            }
-            addressPart = trimmed.Substring(0, slash);
-            int parsedPrefix;
-            if (!int.TryParse(trimmed.Substring(slash + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out parsedPrefix))
-            {
-                return false;
-            }
-            prefix = parsedPrefix;
             return true;
         }
     }

@@ -17,11 +17,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
     public class UnbanLinkTests
     {
         private const string ExistingFirstJson = "{\"success\":false,\"message\":\"Thou shalt not covet thy neighbor's credentials. Banned.\",\"statusCode\":403}";
-
         private const string LinkFirstJson = "{\"success\":false,\"message\":\"Thou shalt not covet thy neighbor's credentials. Banned.\",\"statusCode\":403,\"unbanRequestUrl\":\"https://example.test/unban\",\"note\":\"You may file exactly one unban request.\"}";
-
         private const string Peer = "198.51.100.9";
-
         private const string UnbanUrl = "https://example.test/unban";
 
         [Fact]

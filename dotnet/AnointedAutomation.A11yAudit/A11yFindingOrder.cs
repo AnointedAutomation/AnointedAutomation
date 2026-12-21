@@ -12,7 +12,6 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     internal static class A11yFindingOrder
     {
-
         /// <summary>Orders findings by line, then column, then rule id ordinal.</summary>
         /// <param name="left">The first finding.</param>
         /// <param name="right">The second finding.</param>
@@ -40,5 +39,5 @@ namespace AnointedAutomation.A11yAudit
         {
             findings.Sort(Compare);
         }
-}
+    }
 }

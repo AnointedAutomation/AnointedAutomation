@@ -44,7 +44,8 @@ namespace AnointedAutomation.SEO.Redirects
             {
                 return result;
             }
-            if (IsAbsoluteHttpLocation(result.Location))
+            if (Uri.TryCreate(result.Location, UriKind.Absolute, out Uri? absolute)
+                && (string.Equals(absolute.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(absolute.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
             {
                 return result;
             }
@@ -67,31 +68,19 @@ namespace AnointedAutomation.SEO.Redirects
             return !string.Equals(pathAndQuery, canonicalPath, StringComparison.Ordinal);
         }
 
-        private static bool IsAbsoluteHttpLocation(string location)
-        {
-            return Uri.TryCreate(location, UriKind.Absolute, out Uri? absolute)
-                && (string.Equals(absolute.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
-                    || string.Equals(absolute.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
-        }
-
-        private static bool IsSlash(char value)
-        {
-            return value == '/' || value == '\\';
-        }
-
         private static string NormalizeLocation(string location)
         {
-            if (location.Length >= 2 && IsSlash(location[0]) && IsSlash(location[1]))
+            if (RedirectRule.HasDoubleSeparator(location))
             {
-                return "/" + location.TrimStart('/', '\\');
+                location = "/" + location.TrimStart('/', '\\');
             }
-            if (location.Length == 0 || !IsSlash(location[0]))
+            else if (location.Length == 0 || (location[0] != '/' && location[0] != '\\'))
             {
-                return "/" + location;
+                location = "/" + location;
             }
-            if (location[0] == '\\')
+            else if (location[0] == '\\')
             {
-                return "/" + location.TrimStart('\\');
+                location = "/" + location.TrimStart('\\');
             }
             return location;
         }

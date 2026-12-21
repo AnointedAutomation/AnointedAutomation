@@ -16,7 +16,6 @@ namespace AnointedAutomation.A11yAudit.Tests
 
         /// <summary>The site URL every test site uses.</summary>
         internal const string SiteUrl = "https://example.com/";
-
         /// <summary>The injected date every report in these tests says it was checked on.</summary>
         internal static readonly DateOnly GeneratedOn = new DateOnly(2026, 12, 10);
 
@@ -39,10 +38,10 @@ namespace AnointedAutomation.A11yAudit.Tests
             {
                 Page("https://example.com/", new A11yFinding[]
                 {
-                    Finding("img-alt", A11yImpact.Critical, "html > body > main > img:nth-of-type(1)", "<img src=\"team.jpg\">", "Give the image a short alt text.", 12, null, "Our team"),
-                    Finding("form-label", A11yImpact.Serious, "html > body > main > form:nth-of-type(1) > input:nth-of-type(1)", "<input type=\"email\" name=\"email\">", "Give the form field a label.", 20, null, "Sign up"),
-                    Finding("heading-order", A11yImpact.Moderate, "html > body > main > h4:nth-of-type(1)", "<h4>Directions</h4>", "Do not skip a heading level.", 30, "Directions", null),
-                    Finding("link-in-text-block", A11yImpact.Minor, "html > body > main > p:nth-of-type(2) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 40, "Give", null)
+                    Finding("img-alt", A11yImpact.Critical, "html > body > main > img:nth-of-type(1)", "<img src=\"team.jpg\">", "Give the image a short alt text.", 12, (null, "Our team")),
+                    Finding("form-label", A11yImpact.Serious, "html > body > main > form:nth-of-type(1) > input:nth-of-type(1)", "<input type=\"email\" name=\"email\">", "Give the form field a label.", 20, (null, "Sign up")),
+                    Finding("heading-order", A11yImpact.Moderate, "html > body > main > h4:nth-of-type(1)", "<h4>Directions</h4>", "Do not skip a heading level.", 30, ("Directions", null)),
+                    Finding("link-in-text-block", A11yImpact.Minor, "html > body > main > p:nth-of-type(2) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 40, ("Give", null))
                 }),
                 Page("https://example.com/about", new A11yFinding[0])
             });
@@ -56,7 +55,7 @@ namespace AnointedAutomation.A11yAudit.Tests
             {
                 Page("https://example.com/", new A11yFinding[]
                 {
-                    Finding("link-in-text-block", A11yImpact.Minor, "html > body > main > p:nth-of-type(1) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 8, "Give", null)
+                    Finding("link-in-text-block", A11yImpact.Minor, "html > body > main > p:nth-of-type(1) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 8, ("Give", null))
                 })
             });
         }
@@ -115,8 +114,8 @@ namespace AnointedAutomation.A11yAudit.Tests
             {
                 Page("https://example.com/", new A11yFinding[]
                 {
-                    Finding("link-in-text-block", A11yImpact.Minor, "html > body > main > p:nth-of-type(1) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 8, "Give", "Ways to give"),
-                    Finding("img-alt", A11yImpact.Critical, "html > body > main > img:nth-of-type(1)", "<img src=\"team.jpg\">", "Give the image a short alt text.", 12, null, "Our team"),
+                    Finding("link-in-text-block", A11yImpact.Minor, "html > body > main > p:nth-of-type(1) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 8, ("Give", "Ways to give")),
+                    Finding("img-alt", A11yImpact.Critical, "html > body > main > img:nth-of-type(1)", "<img src=\"team.jpg\">", "Give the image a short alt text.", 12, (null, "Our team")),
                     Finding("form-label", A11yImpact.Serious, "html > body > main > form:nth-of-type(1) > input:nth-of-type(1)", "<input type=\"email\" name=\"email\">", "Give the form field a label.", 20)
                 })
             });
@@ -129,7 +128,7 @@ namespace AnointedAutomation.A11yAudit.Tests
         /// <param name="snippet">The element snippet, not escaped yet.</param>
         /// <param name="message">The rule message.</param>
         /// <param name="line">The 1-based source line.</param>
-        /// <param name="texts">The optional element text and heading text.</param>
+        /// <param name="text">Visible element text and the nearest preceding heading.</param>
         /// <returns>The finding.</returns>
         private static A11yFinding Finding(
             string ruleId,
@@ -138,11 +137,9 @@ namespace AnointedAutomation.A11yAudit.Tests
             string snippet,
             string message,
             int line,
-            params string?[] texts)
+            (string? Element, string? Heading) text = default)
         {
-            string? elementText = texts != null && texts.Length > 0 ? texts[0] : null;
-            string? headingText = texts != null && texts.Length > 1 ? texts[1] : null;
-            return new A11yFinding(ruleId, A11yStatus.Failed, impact, SiteUrl, path, snippet, message, line, 1, A11ySource.Native, elementText, headingText);
+            return new A11yFinding(ruleId, A11yStatus.Failed, impact, SiteUrl, path, snippet, message, line, 1, A11ySource.Native, text.Element, text.Heading);
         }
 
         /// <summary>Builds one page result with a 200 answer and no failure.</summary>
@@ -180,5 +177,5 @@ namespace AnointedAutomation.A11yAudit.Tests
         {
             return new A11ySiteResult(SiteUrl, pages, new A11yFinding[0], 0, 0);
         }
-}
+    }
 }

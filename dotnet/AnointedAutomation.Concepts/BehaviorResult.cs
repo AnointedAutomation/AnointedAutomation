@@ -33,6 +33,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets or sets the deed the node produced, if any.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public LoveAction? Action
         {
             get; set;
@@ -41,6 +42,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets or sets whether the node succeeded.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public bool succeeded
         {
             get; set;

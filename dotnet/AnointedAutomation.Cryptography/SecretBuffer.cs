@@ -29,8 +29,16 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     internal static class SecretTrace
     {
-        private static readonly object Gate = new object();
         private static readonly List<Entry> Buffers = new List<Entry>();
+        private static readonly object Gate = new object();
+
+        internal static void Clear()
+        {
+            lock (Gate)
+            {
+                Buffers.Clear();
+            }
+        }
 
         internal static void Register(byte[] buffer)
         {
@@ -55,14 +63,6 @@ namespace AnointedAutomation.Cryptography
                 }
 
                 return alive.ToArray();
-            }
-        }
-
-        internal static void Clear()
-        {
-            lock (Gate)
-            {
-                Buffers.Clear();
             }
         }
 

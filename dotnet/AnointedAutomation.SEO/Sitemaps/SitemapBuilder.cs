@@ -17,7 +17,6 @@ namespace AnointedAutomation.SEO.Sitemaps
     /// </summary>
     public sealed class SitemapBuilder
     {
-
         /// <summary>The news sitemap extension allows at most 1,000 URLs in one sitemap.</summary>
         public const int NewsMaxUrls = 1000;
 
@@ -28,6 +27,7 @@ namespace AnointedAutomation.SEO.Sitemaps
         public const int ProtocolMaxUrls = 50000;
 
         private const string UrlSetClose = "</urlset>\n";
+
         private const string UrlSetOpen =
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
             + "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"\n"
@@ -60,12 +60,15 @@ namespace AnointedAutomation.SEO.Sitemaps
         }
 
         /// <summary>Number of entries added so far.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int Count { get { return _urls.Count; } }
 
         /// <summary>Maximum uncompressed bytes in one document.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public long maxBytesPerSitemap { get; }
 
         /// <summary>Maximum entries in one document.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int maxUrlsPerSitemap { get; }
 
         /// <summary>Adds one entry.</summary>
@@ -280,11 +283,25 @@ namespace AnointedAutomation.SEO.Sitemaps
             for (int i = 0; i < _urls.Count; i++)
             {
                 SitemapUrl url = _urls[i];
-                ValidateLoc(report, url, seen);
-                ValidateNews(report, url, now, ref newsCount);
-                ValidateImages(report, url);
-                ValidateVideos(report, url);
-                ValidateAlternates(report, url);
+                string page = url.Loc;
+
+                ValidateLocation(url, seen, report);
+
+                if (url.News != null)
+                {
+                    newsCount++;
+                    if (now - url.News.publicationDateUtc > NewsWindow)
+                    {
+                        report.Add(new SeoFinding("sitemap.news.stale", SeoSeverity.Warning, "A news entry is older than 48 hours; Google accepts only recent articles in a news sitemap.", page));
+                    }
+                }
+
+                ValidateImages(url, report);
+                for (int videoIndex = 0; videoIndex < url.Videos.Count; videoIndex++)
+                {
+                    ValidateVideo(url.Videos[videoIndex], page, report);
+                }
+                ValidateAlternates(url, report);
             }
 
             if (newsCount > NewsMaxUrls)
@@ -412,7 +429,7 @@ namespace AnointedAutomation.SEO.Sitemaps
             return builder.ToString();
         }
 
-        private static void ValidateAlternates(SeoReport report, SitemapUrl url)
+        private static void ValidateAlternates(SitemapUrl url, SeoReport report)
         {
             string page = url.Loc;
             for (int alternateIndex = 0; alternateIndex < url.Alternates.Count; alternateIndex++)
@@ -425,7 +442,7 @@ namespace AnointedAutomation.SEO.Sitemaps
             }
         }
 
-        private static void ValidateImages(SeoReport report, SitemapUrl url)
+        private static void ValidateImages(SitemapUrl url, SeoReport report)
         {
             string page = url.Loc;
             for (int imageIndex = 0; imageIndex < url.Images.Count; imageIndex++)
@@ -442,7 +459,7 @@ namespace AnointedAutomation.SEO.Sitemaps
             }
         }
 
-        private static void ValidateLoc(SeoReport report, SitemapUrl url, HashSet<string> seen)
+        private static void ValidateLocation(SitemapUrl url, HashSet<string> seen, SeoReport report)
         {
             string page = url.Loc;
             if (!IsHttpUrl(url.Loc))
@@ -463,20 +480,7 @@ namespace AnointedAutomation.SEO.Sitemaps
             }
         }
 
-        private static void ValidateNews(SeoReport report, SitemapUrl url, DateTimeOffset now, ref int newsCount)
-        {
-            if (url.News == null)
-            {
-                return;
-            }
-            newsCount++;
-            if (now - url.News.publicationDateUtc > NewsWindow)
-            {
-                report.Add(new SeoFinding("sitemap.news.stale", SeoSeverity.Warning, "A news entry is older than 48 hours; Google accepts only recent articles in a news sitemap.", url.Loc));
-            }
-        }
-
-        private static void ValidateVideo(SeoReport report, SitemapVideo video, string page)
+        private static void ValidateVideo(SitemapVideo video, string page, SeoReport report)
         {
             if (!IsHttpUrl(video.ThumbnailLoc))
             {
@@ -486,19 +490,10 @@ namespace AnointedAutomation.SEO.Sitemaps
             {
                 report.Add(new SeoFinding("sitemap.video.duration", SeoSeverity.Error, "Video duration must be between 1 and 28800 seconds.", page));
             }
-            ValidateVideoSource(report, video, page);
+            ValidateVideoSource(video, page, report);
         }
 
-        private static void ValidateVideos(SeoReport report, SitemapUrl url)
-        {
-            string page = url.Loc;
-            for (int videoIndex = 0; videoIndex < url.Videos.Count; videoIndex++)
-            {
-                ValidateVideo(report, url.Videos[videoIndex], page);
-            }
-        }
-
-        private static void ValidateVideoSource(SeoReport report, SitemapVideo video, string page)
+        private static void ValidateVideoSource(SitemapVideo video, string page, SeoReport report)
         {
             if (string.IsNullOrWhiteSpace(video.ContentLoc) && string.IsNullOrWhiteSpace(video.PlayerLoc))
             {
@@ -526,12 +521,15 @@ namespace AnointedAutomation.SEO.Sitemaps
         }
 
         /// <summary>The urlset documents, in order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IReadOnlyList<string> Documents { get; }
 
         /// <summary>The sitemapindex, or null when one document is enough.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Index { get; }
 
         /// <summary>The absolute URL of each document, in order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<string> Locations { get; }
     }
 

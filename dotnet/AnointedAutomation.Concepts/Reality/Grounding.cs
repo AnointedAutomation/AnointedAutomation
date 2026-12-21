@@ -13,12 +13,12 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class Grounding
     {
-
         /// <summary>
         /// How little life the foundation can give, from 0.0 (the living God) to 1.0 (an utterly
         /// dead idol). This is how far a deed standing on it drifts toward non-being.
         /// </summary>
         private readonly double lifelessness;
+
         private Grounding(string name, bool isInGod, double lifelessness)
         {
             Name = name;
@@ -29,6 +29,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets whether the agent is grounded in the living God, the source of being.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool IsInGod
         {
             get;
@@ -38,6 +39,7 @@ namespace AnointedAutomation.Concepts
         /// Gets how much life this foundation gives, from 0.0 (none) to 1.0 (the living God). This is
         /// the Father's factor in the triadic rule (added in 1.1.0).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public double Life
         {
             get
@@ -49,6 +51,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets the name of what the agent is grounded in.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name
         {
             get;

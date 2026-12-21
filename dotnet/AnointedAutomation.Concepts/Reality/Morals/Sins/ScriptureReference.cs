@@ -61,18 +61,23 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>The book.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public BibleBook Book { get; }
 
         /// <summary>The chapter.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int Chapter { get; }
 
         /// <summary>The last verse of a range, or 0 for a single verse.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public int EndVerse { get; }
 
         /// <summary>Whether this reference spans a verse range.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public bool IsRange => EndVerse != 0;
 
         /// <summary>The first verse.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int Verse { get; }
 
         /// <summary>
@@ -104,7 +109,11 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="obj">The other object.</param>
         /// <returns>True when it is an equal reference.</returns>
-        public override bool Equals(object? obj) => obj is ScriptureReference other && Equals(other);
+        public override bool Equals(object? obj)
+        {
+            ScriptureReference? other = obj as ScriptureReference?;
+            return other.HasValue && Equals(other.Value);
+        }
 
         /// <summary>
         /// Hash code over every part.

@@ -31,6 +31,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// The Spirit's factor in the triadic rule: 1.0 when present, 0.0 when absent.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public double Empowerment
         {
             get
@@ -45,18 +46,21 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>Gets whether the Holy Spirit is present to empower the work.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool IsPresent
         {
             get;
         }
 
         /// <summary>Gets the name of this presence.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name
         {
             get;
         }
 
         /// <summary>Gets the Scripture this presence answers to.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string Scripture
         {
             get;

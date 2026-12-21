@@ -20,7 +20,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
     public class TrustedCallerTests
     {
         private const string Ip = "198.51.100.7";
-
         private readonly DateTimeOffset _now = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
 
         private readonly SecurityTestLogs.Window _logs = new SecurityTestLogs.Window();
@@ -159,7 +158,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             http.Request.Method = "GET";
             return http;
         }
-
         private sealed class NoCrawlers : ICrawlerVerifier
         {
             public Task<bool> VerifyAsync(IPAddress address, IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)

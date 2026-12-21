@@ -9,7 +9,6 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// <summary>WCAG 1.1.1, 2.4.4 and 4.1.2: a clickable area of an image map must say where it goes.</summary>
     internal sealed class AreaAltRule : PageRuleBase
     {
-
         /// <summary>Creates the rule.</summary>
         internal AreaAltRule()
             : base(
@@ -50,12 +49,11 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-}
+    }
 
     /// <summary>WCAG 1.1.1: a file or moving picture embedded with <c>object</c> must say what it holds.</summary>
     internal sealed class ObjectAltRule : PageRuleBase
     {
-
         /// <summary>Creates the rule.</summary>
         internal ObjectAltRule()
             : base(
@@ -91,12 +89,11 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-}
+    }
 
     /// <summary>WCAG 2.4.4: an empty anchor that goes nowhere only confuses the keyboard.</summary>
     internal sealed class EmptyLinkRule : PageRuleBase
     {
-
         /// <summary>Creates the rule.</summary>
         internal EmptyLinkRule()
             : base(
@@ -138,5 +135,5 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-}
+    }
 }

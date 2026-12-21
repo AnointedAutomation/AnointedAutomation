@@ -13,28 +13,42 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public sealed class A11yReport
     {
-
         private readonly List<CannotCheckItem> _cannotCheck;
-
         private readonly List<string> _cleanPages;
-
         private readonly List<ImpactCount> _counts;
-
         private readonly List<PageSection> _pages;
-
         private readonly List<TopFix> _topFixes;
+
+        /// <summary>Creates a report with the detailed and clean pages grouped together.</summary>
+        public A11yReport(string siteUrl, string verdict, DateOnly generatedOn, IReadOnlyList<ImpactCount> counts,
+            IReadOnlyList<TopFix> topFixes, (IReadOnlyList<PageSection> Detailed, IReadOnlyList<string> Clean) pages,
+            IReadOnlyList<CannotCheckItem> cannotCheck)
+            : this(siteUrl, verdict, generatedOn, counts, topFixes, pages.Detailed, pages.Clean, cannotCheck)
+        {
+        }
 
         /// <summary>Creates a report.</summary>
         /// <param name="siteUrl">The site the report is about. Not null or blank.</param>
         /// <param name="verdict">The one-paragraph verdict. Not null or blank.</param>
         /// <param name="generatedOn">The date the report says it was checked on. Injected, never read from the clock.</param>
-        /// <param name="lists">
-        /// The counts, top fixes, pages, clean pages and cannot-check lists, in that order. None may be null.
-        /// </param>
+        /// <param name="counts">The failed counts by impact, most severe first. Not null; may be empty.</param>
+        /// <param name="topFixes">Up to five fixes, best first. Not null; may be empty.</param>
+        /// <param name="pages">The pages with findings, in crawl order. Not null; may be empty.</param>
+        /// <param name="cleanPages">The URLs of the pages with no findings, in crawl order. Not null; may be empty.</param>
+        /// <param name="cannotCheck">What the tool cannot check, in report order. Not null; may be empty.</param>
         /// <exception cref="ArgumentException">
         /// The site URL or the verdict is blank, or a list is null.
         /// </exception>
-        public A11yReport(string siteUrl, string verdict, DateOnly generatedOn, params object?[] lists)
+        [System.Text.Json.Serialization.JsonConstructor]
+        public A11yReport(
+            string siteUrl,
+            string verdict,
+            DateOnly generatedOn,
+            IReadOnlyList<ImpactCount> counts,
+            IReadOnlyList<TopFix> topFixes,
+            IReadOnlyList<PageSection> pages,
+            IReadOnlyList<string> cleanPages,
+            IReadOnlyList<CannotCheckItem> cannotCheck)
         {
             if (string.IsNullOrWhiteSpace(siteUrl))
             {
@@ -44,16 +58,26 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A report needs a verdict sentence.", nameof(verdict));
             }
-            if (lists == null || lists.Length != 5)
+            if (counts == null)
             {
-                throw new ArgumentException("A report needs its counts, top fixes, pages, clean pages and cannot-check lists.", nameof(lists));
+                throw new ArgumentException("A report needs a counts list; use an empty one for none.", nameof(counts));
             }
-
-            IReadOnlyList<ImpactCount> counts = RequireList<ImpactCount>(lists[0], "A report needs a counts list; use an empty one for none.");
-            IReadOnlyList<TopFix> topFixes = RequireList<TopFix>(lists[1], "A report needs a top fixes list; use an empty one for none.");
-            IReadOnlyList<PageSection> pages = RequireList<PageSection>(lists[2], "A report needs a page list; use an empty one for none.");
-            IReadOnlyList<string> cleanPages = RequireList<string>(lists[3], "A report needs a clean page list; use an empty one for none.");
-            IReadOnlyList<CannotCheckItem> cannotCheck = RequireList<CannotCheckItem>(lists[4], "A report needs a cannot-check list; use an empty one for none.");
+            if (topFixes == null)
+            {
+                throw new ArgumentException("A report needs a top fixes list; use an empty one for none.", nameof(topFixes));
+            }
+            if (pages == null)
+            {
+                throw new ArgumentException("A report needs a page list; use an empty one for none.", nameof(pages));
+            }
+            if (cleanPages == null)
+            {
+                throw new ArgumentException("A report needs a clean page list; use an empty one for none.", nameof(cleanPages));
+            }
+            if (cannotCheck == null)
+            {
+                throw new ArgumentException("A report needs a cannot-check list; use an empty one for none.", nameof(cannotCheck));
+            }
 
             SiteUrl = siteUrl;
             Verdict = verdict;
@@ -66,43 +90,40 @@ namespace AnointedAutomation.A11yAudit
         }
 
         /// <summary>What the tool cannot check, in report order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public IReadOnlyList<CannotCheckItem> CannotCheck { get { return _cannotCheck.AsReadOnly(); } }
 
         /// <summary>The URLs of the pages with no findings at all, in crawl order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public IReadOnlyList<string> CleanPages { get { return _cleanPages.AsReadOnly(); } }
 
         /// <summary>The failed counts by impact, most severe first, each with its plain word.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<ImpactCount> Counts { get { return _counts.AsReadOnly(); } }
 
         /// <summary>The date the report says it was checked on, as the caller injected it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public DateOnly generatedOn { get; }
 
         /// <summary>The pages with findings, in crawl order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public IReadOnlyList<PageSection> Pages { get { return _pages.AsReadOnly(); } }
 
         /// <summary>The site the report is about.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string SiteUrl { get; }
 
         /// <summary>Up to five fixes, best first, ranked by how many people are hit and how easy the fix is.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IReadOnlyList<TopFix> TopFixes { get { return _topFixes.AsReadOnly(); } }
 
         /// <summary>The one-paragraph verdict a person reads first.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Verdict { get; }
-
-        /// <summary>One thing the tool could not check, in a sentence a person can act on.</summary>
-        private static IReadOnlyList<T> RequireList<T>(object? value, string message)
-        {
-            if (value is not IReadOnlyList<T> list)
-            {
-                throw new ArgumentException(message, nameof(value));
-            }
-            return list;
-        }
 
         /// <summary>One thing the tool could not check, in a sentence a person can act on.</summary>
         public sealed class CannotCheckItem
         {
-
             /// <summary>Creates a cannot-check item.</summary>
             /// <param name="text">The one sentence. Not null or blank.</param>
             /// <exception cref="ArgumentException">The text is blank.</exception>
@@ -118,12 +139,11 @@ namespace AnointedAutomation.A11yAudit
 
             /// <summary>The one sentence that says what was not checked.</summary>
             public string Text { get; }
-}
+        }
 
         /// <summary>One impact and its count, with the word the report shows, for example <c>Urgent</c> and <c>3</c>.</summary>
         public sealed class ImpactCount
         {
-
             /// <summary>Creates one impact count.</summary>
             /// <param name="word">The plain word for the impact, for example <c>Urgent</c>. Not null or blank.</param>
             /// <param name="count">How many failed findings have that impact. Not negative.</param>
@@ -144,16 +164,17 @@ namespace AnointedAutomation.A11yAudit
             }
 
             /// <summary>How many failed findings have that impact.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public int count { get; }
 
             /// <summary>The plain word for the impact, for example <c>Urgent</c>.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string Word { get; }
-}
+        }
 
         /// <summary>One page of the report and the problems on it.</summary>
         public sealed class PageSection
         {
-
             private readonly List<ReportItem> _items;
 
             /// <summary>Creates a page section.</summary>
@@ -179,16 +200,17 @@ namespace AnointedAutomation.A11yAudit
             }
 
             /// <summary>The failed findings on the page, in document order.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public IReadOnlyList<ReportItem> Items { get { return _items.AsReadOnly(); } }
 
             /// <summary>The page URL.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string Url { get; }
-}
+        }
 
         /// <summary>One problem on one page, in the words a content owner reads, then the line for the developer.</summary>
         public sealed class ReportItem
         {
-
             /// <summary>Creates a report item.</summary>
             /// <param name="whatIsWrong">What is wrong, in everyday language. Not null or blank.</param>
             /// <param name="where">The exact place on the page. Not null or blank.</param>
@@ -232,25 +254,29 @@ namespace AnointedAutomation.A11yAudit
             }
 
             /// <summary>The rule id, WCAG criterion and selector for a developer.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
             public string DeveloperLine { get; }
 
             /// <summary>The fix steps for a common CMS.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
             public string HowToFix { get; }
 
             /// <summary>What is wrong, in everyday language.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string WhatIsWrong { get; }
 
             /// <summary>The exact place on the page.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public string Where { get; }
 
             /// <summary>The one person the problem hurts.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
             public string WhoItAffects { get; }
-}
+        }
 
         /// <summary>One of the top five fixes: the rule, what is wrong, how many places and how to fix it.</summary>
         public sealed class TopFix
         {
-
             /// <summary>Creates a top fix.</summary>
             /// <param name="ruleId">The rule id the group of findings shares. Not null or blank.</param>
             /// <param name="whatIsWrong">The plain-language statement of the problem. Not null or blank.</param>
@@ -283,16 +309,20 @@ namespace AnointedAutomation.A11yAudit
             }
 
             /// <summary>The plain-language fix steps.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
             public string HowToFix { get; }
 
             /// <summary>How many places on the site have it.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
             public int occurrences { get; }
 
             /// <summary>The rule id the grouped findings share.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string RuleId { get; }
 
             /// <summary>The plain-language statement of the problem.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public string WhatIsWrong { get; }
-}
-}
+        }
+    }
 }

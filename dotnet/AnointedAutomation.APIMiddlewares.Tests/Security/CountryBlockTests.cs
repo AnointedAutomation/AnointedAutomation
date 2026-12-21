@@ -36,8 +36,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             + "testrir|XX|asn|64512|1|20200101|allocated\n"
             + "garbage line\n";
 
-        private static readonly RirDelegatedCountryLookup StatLookup = RirDelegatedCountryLookup.FromStats(new string[] { Stats });
-
+        private static readonly RirDelegatedCountryLookup RegionLookup = RirDelegatedCountryLookup.FromStats(new string[] { Stats });
         private readonly SecurityTestLogs.Window _logs = new SecurityTestLogs.Window();
 
         public CountryBlockTests()
@@ -413,9 +412,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         [Fact]
         public void RirLookup_CountsRangesAndHandlesNullAndEmpty()
         {
-            Assert.Equal(3, StatLookup.Ipv4RangeCount);
-            Assert.Equal(2, StatLookup.Ipv6RangeCount);
-            Assert.Null(StatLookup.Lookup(null));
+            Assert.Equal(3, RegionLookup.Ipv4RangeCount);
+            Assert.Equal(2, RegionLookup.Ipv6RangeCount);
+            Assert.Null(RegionLookup.Lookup(null));
             Assert.Equal(5, RirDelegatedCountryLookup.CountRanges(Stats));
             Assert.Equal(0, RirDelegatedCountryLookup.CountRanges("<html>not a stats file</html>"));
             Assert.Null(RirDelegatedCountryLookup.FromStats(new string[0]).Lookup(IPAddress.Parse("1.1.1.1")));
@@ -442,7 +441,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         [InlineData("::ffff:198.51.100.7", "DE")]
         public void RirLookup_FindsCountry(string address, string? expected)
         {
-            Assert.Equal(expected, StatLookup.Lookup(IPAddress.Parse(address)));
+            Assert.Equal(expected, RegionLookup.Lookup(IPAddress.Parse(address)));
         }
 
         [Fact]
@@ -527,9 +526,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         private sealed class FakeFetcher : ICountryDataFetcher
         {
             public int Calls;
-
             public Dictionary<string, string> Bodies = new Dictionary<string, string>();
-
             public Exception? Throw;
 
             public Task<string> FetchAsync(string url, CancellationToken cancellationToken)

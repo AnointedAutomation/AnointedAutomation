@@ -14,15 +14,10 @@ namespace AnointedAutomation.A11yAudit.Html
     /// </summary>
     public sealed class HtmlElement
     {
-
         private readonly List<KeyValuePair<string, string>> _attributes = new List<KeyValuePair<string, string>>();
-
         private readonly ReadOnlyCollection<KeyValuePair<string, string>> _attributesView;
-
         private readonly List<HtmlElement> _children = new List<HtmlElement>();
-
         private readonly ReadOnlyCollection<HtmlElement> _childrenView;
-
         private readonly StringBuilder _ownText = new StringBuilder();
 
         /// <summary>Creates an element; only the parser calls this.</summary>
@@ -54,21 +49,27 @@ namespace AnointedAutomation.A11yAudit.Html
         /// The attributes in source order. Names are lower case, except inside <c>&lt;svg&gt;</c> and
         /// <c>&lt;math&gt;</c> where the source case is kept (<c>viewBox</c>); a repeated name keeps its first value.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<KeyValuePair<string, string>> Attributes { get { return _attributesView; } }
 
         /// <summary>The child elements in document order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReadOnlyList<HtmlElement> Children { get { return _childrenView; } }
 
         /// <summary>The 1-based column of the start tag's <c>&lt;</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public int column { get; }
 
         /// <summary>The 1-based line of the start tag's <c>&lt;</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public int line { get; }
 
         /// <summary>The decoded text directly inside this element, before whitespace collapsing.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string OwnText { get { return _ownText.ToString(); } }
 
         /// <summary>The parent element, or null for the document root.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public HtmlElement? Parent { get; internal set; }
 
         /// <summary>
@@ -76,6 +77,7 @@ namespace AnointedAutomation.A11yAudit.Html
         /// with its <c>#id</c> when it has one and its 1-based <c>:nth-of-type(n)</c> among same-tag siblings, joined by
         /// <c> &gt; </c>. It is stable and needs no browser.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public string Path
         {
             get
@@ -94,12 +96,15 @@ namespace AnointedAutomation.A11yAudit.Html
         }
 
         /// <summary>The 0-based index of the start tag's <c>&lt;</c> in the source, or 0 for a synthesized element.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public int sourceIndex { get; }
 
         /// <summary>The raw source of the start tag, or an empty string for a synthesized element.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public string StartTagSource { get; }
 
         /// <summary>The lower-case tag name, for example <c>img</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string TagName { get; }
 
         /// <summary>Reads one attribute value.</summary>
@@ -271,5 +276,5 @@ namespace AnointedAutomation.A11yAudit.Html
             segment.Append(')');
             return segment.ToString();
         }
-}
+    }
 }

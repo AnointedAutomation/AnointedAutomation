@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Search.Scoring
 {
@@ -59,14 +60,7 @@ namespace AnointedAutomation.Search.Scoring
             {
                 return false;
             }
-            foreach (int start in positions[0])
-            {
-                if (Extend(positions, 1, start, slop))
-                {
-                    return true;
-                }
-            }
-            return false;
+            return positions[0].Any(start => Extend(positions, 1, start, slop));
         }
 
         /// <summary>Backtracking extension: some position of term i lies 1 to slop + 1 after prev.</summary>

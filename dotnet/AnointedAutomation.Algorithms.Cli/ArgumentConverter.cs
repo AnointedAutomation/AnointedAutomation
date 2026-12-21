@@ -1,8 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
-using System.Collections.Generic;
 using System.Globalization;
+using System.Numerics;
 
 namespace AnointedAutomation.Algorithms.Cli
 {
@@ -12,17 +12,6 @@ namespace AnointedAutomation.Algorithms.Cli
     /// </summary>
     internal static class ArgumentConverter
     {
-        private static readonly Dictionary<Type, string> TypeNames = new Dictionary<Type, string>
-        {
-            { typeof(long), "long" },
-            { typeof(int), "int" },
-            { typeof(double), "double" },
-            { typeof(decimal), "decimal" },
-            { typeof(bool), "bool" },
-            { typeof(string), "string" },
-            { typeof(int[]), "int[]" },
-        };
-
         /// <summary>
         /// Converts one raw argument to the given type.
         /// </summary>
@@ -35,20 +24,9 @@ namespace AnointedAutomation.Algorithms.Cli
         /// <exception cref="InvalidOperationException">The type cannot cross a command line.</exception>
         internal static object Convert(string raw, Type type, string parameterName)
         {
-            if (raw == null)
-            {
-                throw new ArgumentNullException(nameof(raw));
-            }
-
-            if (type == null)
-            {
-                throw new ArgumentNullException(nameof(type));
-            }
-
-            if (parameterName == null)
-            {
-                throw new ArgumentNullException(nameof(parameterName));
-            }
+            ArgumentNullException.ThrowIfNull(raw);
+            ArgumentNullException.ThrowIfNull(type);
+            ArgumentNullException.ThrowIfNull(parameterName);
 
             // A string is taken as it was typed, so a word that looks like a number stays a word.
             if (type == typeof(string))
@@ -56,22 +34,10 @@ namespace AnointedAutomation.Algorithms.Cli
                 return raw;
             }
 
-            object? value = TryConvertInteger(raw, type);
+            object? value = ParseValue(raw, type);
             if (value != null)
             {
                 return value;
-            }
-
-            value = TryConvertOther(raw, type);
-            if (value != null)
-            {
-                return value;
-            }
-
-            if (!TypeNames.ContainsKey(type))
-            {
-                throw new InvalidOperationException(
-                    "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
             }
 
             throw new FormatException(
@@ -87,14 +53,41 @@ namespace AnointedAutomation.Algorithms.Cli
         /// <exception cref="InvalidOperationException">The type has no keyword this tool reads.</exception>
         internal static string TypeName(Type type)
         {
-            if (type == null)
+            ArgumentNullException.ThrowIfNull(type);
+
+            if (type == typeof(long))
             {
-                throw new ArgumentNullException(nameof(type));
+                return "long";
             }
 
-            if (TypeNames.TryGetValue(type, out string? name))
+            if (type == typeof(int))
             {
-                return name;
+                return "int";
+            }
+
+            if (type == typeof(double))
+            {
+                return "double";
+            }
+
+            if (type == typeof(decimal))
+            {
+                return "decimal";
+            }
+
+            if (type == typeof(bool))
+            {
+                return "bool";
+            }
+
+            if (type == typeof(string))
+            {
+                return "string";
+            }
+
+            if (type == typeof(int[]))
+            {
+                return "int[]";
             }
 
             if (type.IsByRef && type.GetElementType() == typeof(int[]))
@@ -139,23 +132,36 @@ namespace AnointedAutomation.Algorithms.Cli
             return numbers;
         }
 
-        /// <summary>
-        /// Reads a whole-number scalar or an int array, or returns null when the type is not one of those or the text does
-        /// not fit.
-        /// </summary>
-        /// <param name="raw">The text to read.</param>
-        /// <param name="type">The target type.</param>
-        /// <returns>The value, or null.</returns>
-        private static object? TryConvertInteger(string raw, Type type)
+        private static object? ParseNumber<T>(string raw, NumberStyles style) where T : struct, INumberBase<T>
+        {
+            return T.TryParse(raw, style, CultureInfo.InvariantCulture, out T value) ? value : null;
+        }
+
+        private static object? ParseValue(string raw, Type type)
         {
             if (type == typeof(long))
             {
-                return long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out long number) ? number : null;
+                return ParseNumber<long>(raw, NumberStyles.Integer);
             }
 
             if (type == typeof(int))
             {
-                return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number) ? number : null;
+                return ParseNumber<int>(raw, NumberStyles.Integer);
+            }
+
+            if (type == typeof(double))
+            {
+                return ParseNumber<double>(raw, NumberStyles.Float);
+            }
+
+            if (type == typeof(decimal))
+            {
+                return ParseNumber<decimal>(raw, NumberStyles.Float);
+            }
+
+            if (type == typeof(bool))
+            {
+                return bool.TryParse(raw, out bool value) ? value : null;
             }
 
             if (type == typeof(int[]))
@@ -163,34 +169,8 @@ namespace AnointedAutomation.Algorithms.Cli
                 return ParseIntArray(raw);
             }
 
-            return null;
-        }
-
-        /// <summary>
-        /// Reads a floating-point or boolean scalar, or returns null when the type is not one of those or the text does not
-        /// fit.
-        /// </summary>
-        /// <param name="raw">The text to read.</param>
-        /// <param name="type">The target type.</param>
-        /// <returns>The value, or null.</returns>
-        private static object? TryConvertOther(string raw, Type type)
-        {
-            if (type == typeof(double))
-            {
-                return double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) ? number : null;
-            }
-
-            if (type == typeof(decimal))
-            {
-                return decimal.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal number) ? number : null;
-            }
-
-            if (type == typeof(bool))
-            {
-                return bool.TryParse(raw, out bool flag) ? flag : null;
-            }
-
-            return null;
+            throw new InvalidOperationException(
+                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
         }
     }
 }

@@ -163,39 +163,44 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <returns>True when neither side continues the token.</returns>
         private static bool HasCleanBoundary(string text, int start, int length)
         {
-            return HasCleanStart(text, start) && HasCleanEnd(text, start + length);
-        }
-
-        private static bool HasCleanEnd(string text, int end)
-        {
-            if (end >= text.Length)
-            {
-                return true;
-            }
-
-            char after = text[end];
-            if (char.IsLetterOrDigit(after) || after == '_' || after == '-')
+            if (!HasCleanStart(text, start))
             {
                 return false;
             }
 
-            return after != '.' || end + 1 >= text.Length || !char.IsLetterOrDigit(text[end + 1]);
+            int end = start + length;
+            if (end < text.Length)
+            {
+                char after = text[end];
+                if (char.IsLetterOrDigit(after) || after == '_' || after == '-')
+                {
+                    return false;
+                }
+                if (after == '.' && end + 1 < text.Length && char.IsLetterOrDigit(text[end + 1]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static bool HasCleanStart(string text, int start)
         {
-            if (start == 0)
+            if (start > 0)
             {
-                return true;
+                char before = text[start - 1];
+                if (char.IsLetterOrDigit(before) || before == '_' || before == '-')
+                {
+                    return false;
+                }
+                if (before == '.' && char.IsLetterOrDigit(text[start]))
+                {
+                    return false;
+                }
             }
 
-            char before = text[start - 1];
-            if (char.IsLetterOrDigit(before) || before == '_' || before == '-')
-            {
-                return false;
-            }
-
-            return before != '.' || !char.IsLetterOrDigit(text[start]);
+            return true;
         }
 
         /// <summary>Tells whether every domain label follows the practical rules.</summary>

@@ -53,7 +53,7 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
                 new List<Proposition>(),
                 0.99);
 
-            Assert.True(FoundationalClaim.Falsifiable);
+            Assert.True(causality.Falsifiable);
             Assert.Equal(0.99, causality.SurvivedFalsificationWeight);
             Assert.True(causality.AssertsProposition(Causality()));
             Assert.False(causality.DeniesProposition(Causality()));

@@ -16,8 +16,8 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class Act
     {
-
         private Circumstance[] context = new Circumstance[0];
+
         /// <summary>
         /// Initializes a new instance of the <see cref="Act"/> class from the moral concepts it
         /// embodies.
@@ -38,6 +38,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// The moral concepts this deed embodies and offends.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public System.Collections.Generic.IReadOnlyList<MoralConcept> Concepts
         {
             get;
@@ -49,6 +50,7 @@ namespace AnointedAutomation.Concepts
         /// from murderers is not the lie God condemns (Joshua 2; Hebrews 11:31). Most acts carry no
         /// context; the engine then reads concepts plainly.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public System.Collections.Generic.IReadOnlyList<Circumstance> Context
         {
             get
@@ -60,6 +62,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// A human-readable description of the deed.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Description
         {
             get;

@@ -46,24 +46,46 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         }
 
         /// <summary>Suggested assertions (unverified).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public IReadOnlyList<Assertion> Assertions { get; }
 
         /// <summary>The concepts the situation falls under.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IReadOnlyList<ConceptRef> Classification { get; }
 
         /// <summary>Confidence, 0.0 to 1.0.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public double Confidence { get; }
 
         /// <summary>The plain-words explanation.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string Explanation { get; }
 
         /// <summary>The validated scripture cited.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IReadOnlyList<ScriptureReference> Scripture { get; }
 
         /// <summary>Candidate catalogued sins.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public IReadOnlyList<SinId> SinIds { get; }
 
         /// <summary>The three-valued verdict.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public TruthValue Truth { get; }
+
+        /// <inheritdoc/>
+        public override string ToString()
+        {
+            System.Text.StringBuilder builder = new System.Text.StringBuilder(nameof(Interpretation));
+            builder.Append(" { ");
+            builder.Append("Classification = ").Append(Classification);
+            builder.Append(", Truth = ").Append(Truth);
+            builder.Append(", Confidence = ").Append(Confidence);
+            builder.Append(", Explanation = ").Append(Explanation);
+            builder.Append(", Scripture = ").Append(Scripture);
+            builder.Append(", SinIds = ").Append(SinIds);
+            builder.Append(", Assertions = ").Append(Assertions);
+            return builder.Append(" }").ToString();
+        }
     }
 }

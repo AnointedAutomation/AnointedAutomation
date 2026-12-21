@@ -20,14 +20,14 @@ namespace AnointedAutomation.Compliance.Cli
         public const int FindingsExitCode = 1;
 
         /// <summary>
-        /// The exit code of a usage error.
-        /// </summary>
-        public const int UsageExitCode = 2;
-
-        /// <summary>
         /// The version the tool reports in every run.
         /// </summary>
         public const string ToolVersion = "1.0.0";
+
+        /// <summary>
+        /// The exit code of a usage error.
+        /// </summary>
+        public const int UsageExitCode = 2;
 
         /// <summary>
         /// Runs the command.
@@ -38,20 +38,9 @@ namespace AnointedAutomation.Compliance.Cli
         /// <returns>The process exit code: 0 when the failure rule is met, 1 when it is not, 2 on a usage error.</returns>
         public static int Run(string[] args, TextWriter output, TextWriter error)
         {
-            if (args == null)
-            {
-                throw new ArgumentNullException(nameof(args));
-            }
-
-            if (output == null)
-            {
-                throw new ArgumentNullException(nameof(output));
-            }
-
-            if (error == null)
-            {
-                throw new ArgumentNullException(nameof(error));
-            }
+            ArgumentNullException.ThrowIfNull(args);
+            ArgumentNullException.ThrowIfNull(output);
+            ArgumentNullException.ThrowIfNull(error);
 
             if (args.Length == 1 && (string.Equals(args[0], "--help", StringComparison.Ordinal) || string.Equals(args[0], "-h", StringComparison.Ordinal) || string.Equals(args[0], "help", StringComparison.Ordinal)))
             {
@@ -72,9 +61,102 @@ namespace AnointedAutomation.Compliance.Cli
                 return UsageExitCode;
             }
 
+            return Execute(command, output, error);
+        }
+
+        /// <summary>
+        /// Runs the framework's auditor.
+        /// </summary>
+        /// <param name="command">The parsed command.</param>
+        /// <returns>The run.</returns>
+        /// <exception cref="InvalidOperationException">The framework is not supported.</exception>
+        private static ComplianceRun Audit(ComplianceCommand command)
+        {
+            ScanOptions options = new ScanOptions(command.ExcludePatterns, command.MaxFiles, ScanOptions.DefaultTextCacheBytes);
+            CollectorContext context = new CollectorContext(command.Path, options);
+            switch (command.Framework)
+            {
+                case ComplianceFramework.Soc2:
+                    return Soc2Auditor.Audit(context, ToolVersion);
+                case ComplianceFramework.Iso27001:
+                    return Iso27001Auditor.Audit(context, ToolVersion);
+                case ComplianceFramework.Hipaa:
+                    return HipaaAuditor.Audit(context, ToolVersion);
+                case ComplianceFramework.Gdpr:
+                    return GdprAuditor.Audit(context, ToolVersion);
+                default:
+                    throw new InvalidOperationException("The framework " + command.Framework + " is not supported.");
+            }
+        }
+
+        /// <summary>
+        /// Logs and reports an audit that did not complete, and returns the usage exit code.
+        /// </summary>
+        private static int AuditFailed(ComplianceCommand command, TextWriter error, Exception ex)
+        {
+            LogMessage.Error(
+                "ComplianceCli.Run: the " + command.Framework + " audit of '" + command.Path + "' did not complete.",
+                ex);
+            error.WriteLine("The audit did not complete: " + ex.Message);
+            return UsageExitCode;
+        }
+
+        /// <summary>
+        /// Logs and reports a baseline that could not be read, and returns the usage exit code.
+        /// </summary>
+        private static int BaselineUnreadable(ComplianceCommand command, TextWriter error, Exception ex)
+        {
+            LogMessage.Error("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' could not be read.", ex);
+            error.WriteLine("The baseline could not be read: " + ex.Message);
+            return UsageExitCode;
+        }
+
+        private static int Execute(ComplianceCommand command, TextWriter output, TextWriter error)
+        {
+            int readStatus = ReadBaseline(command, error, out ComplianceBaseline baseline);
+            if (readStatus != 0)
+            {
+                return readStatus;
+            }
+            ComplianceRun run;
+            try
+            {
+                run = Audit(command);
+            }
+            catch (IOException ex)
+            {
+                return AuditFailed(command, error, ex);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return AuditFailed(command, error, ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return AuditFailed(command, error, ex);
+            }
+            catch (ArgumentException ex)
+            {
+                return AuditFailed(command, error, ex);
+            }
+
+            return Report(command, run, baseline, output, error);
+        }
+
+        private static string Location(Finding? first)
+        {
+            if (first == null)
+            {
+                return string.Empty;
+            }
+            return " [" + (first.FilePath.Length == 0 ? "repository" : first.FilePath + ":" + first.line) + "]";
+        }
+
+        private static int ReadBaseline(ComplianceCommand command, TextWriter error, out ComplianceBaseline baseline)
+        {
             // The baseline is read only when it decides the exit code. A named file that is missing is a usage error, never an
             // empty backlog, so a typo in the path cannot make every failing control look new or old.
-            ComplianceBaseline baseline = new ComplianceBaseline { FailingControls = new List<string>() };
+            baseline = new ComplianceBaseline { FailingControls = new List<string>() };
             if (command.BaselinePath != null && !command.UpdateBaseline)
             {
                 if (!File.Exists(command.BaselinePath))
@@ -105,50 +187,14 @@ namespace AnointedAutomation.Compliance.Cli
                     return BaselineUnreadable(command, error, ex);
                 }
             }
+            return 0;
+        }
 
-            ComplianceRun run;
+        private static int Report(ComplianceCommand command, ComplianceRun run, ComplianceBaseline baseline, TextWriter output, TextWriter error)
+        {
             try
             {
-                run = Audit(command);
-            }
-            catch (IOException ex)
-            {
-                return AuditFailed(command, error, ex);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                return AuditFailed(command, error, ex);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return AuditFailed(command, error, ex);
-            }
-            catch (ArgumentException ex)
-            {
-                return AuditFailed(command, error, ex);
-            }
-
-            try
-            {
-                if (command.JsonPath != null)
-                {
-                    WriteReport(command.JsonPath, ComplianceJson.Serialize(run));
-                }
-
-                if (command.SarifPath != null)
-                {
-                    WriteReport(command.SarifPath, SarifExport.ToSarif(run));
-                }
-
-                if (command.SoaPath != null)
-                {
-                    WriteReport(command.SoaPath, StatementOfApplicabilityDraft.FromRun(run).ToMarkdown());
-                }
-
-                if (command.UpdateBaseline && command.BaselinePath != null)
-                {
-                    baseline = ComplianceBaseline.Write(command.BaselinePath, run);
-                }
+                baseline = WriteOutputs(command, run, baseline);
             }
             catch (IOException ex)
             {
@@ -176,25 +222,21 @@ namespace AnointedAutomation.Compliance.Cli
         }
 
         /// <summary>
-        /// Logs and reports a baseline that could not be read, and returns the usage exit code.
+        /// The usage text.
         /// </summary>
-        private static int BaselineUnreadable(ComplianceCommand command, TextWriter error, Exception ex)
+        /// <returns>The help text.</returns>
+        private static string Usage()
         {
-            LogMessage.Error("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' could not be read.", ex);
-            error.WriteLine("The baseline could not be read: " + ex.Message);
-            return UsageExitCode;
-        }
-
-        /// <summary>
-        /// Logs and reports an audit that did not complete, and returns the usage exit code.
-        /// </summary>
-        private static int AuditFailed(ComplianceCommand command, TextWriter error, Exception ex)
-        {
-            LogMessage.Error(
-                "ComplianceCli.Run: the " + command.Framework + " audit of '" + command.Path + "' did not complete.",
-                ex);
-            error.WriteLine("The audit did not complete: " + ex.Message);
-            return UsageExitCode;
+            return "anointed-compliance run --framework <soc2|iso27001|hipaa|gdpr> --path <directory> "
+                + "[--json <file>] [--sarif <file>] [--soa <file>] [--baseline <file>] [--update-baseline] "
+                + "[--fail-on <new|any|none>] [--exclude <glob>]... [--max-files <n>]"
+                + Environment.NewLine
+                + "--exclude may repeat and adds to the default excludes (generated and vendored folders such as node_modules, bin, obj, vendor). "
+                + "--max-files defaults to " + ScanOptions.DefaultMaxScannedFiles + ". Excluded paths are listed in the JSON and SARIF reports."
+                + Environment.NewLine
+                + "--soa writes the ISO/IEC 27001 Statement of Applicability draft and needs --framework iso27001."
+                + Environment.NewLine
+                + "Readiness only, not a certification. Every check is static and local; no data leaves the machine.";
         }
 
         /// <summary>
@@ -211,29 +253,28 @@ namespace AnointedAutomation.Compliance.Cli
             return UsageExitCode;
         }
 
-        /// <summary>
-        /// Runs the framework's auditor.
-        /// </summary>
-        /// <param name="command">The parsed command.</param>
-        /// <returns>The run.</returns>
-        /// <exception cref="InvalidOperationException">The framework is not supported.</exception>
-        private static ComplianceRun Audit(ComplianceCommand command)
+        private static ComplianceBaseline WriteOutputs(ComplianceCommand command, ComplianceRun run, ComplianceBaseline baseline)
         {
-            ScanOptions options = new ScanOptions(command.ExcludePatterns, command.MaxFiles, ScanOptions.DefaultTextCacheBytes);
-            CollectorContext context = new CollectorContext(command.Path, options);
-            switch (command.Framework)
+            if (command.JsonPath != null)
             {
-                case ComplianceFramework.Soc2:
-                    return Soc2Auditor.Audit(context, ToolVersion);
-                case ComplianceFramework.Iso27001:
-                    return Iso27001Auditor.Audit(context, ToolVersion);
-                case ComplianceFramework.Hipaa:
-                    return HipaaAuditor.Audit(context, ToolVersion);
-                case ComplianceFramework.Gdpr:
-                    return GdprAuditor.Audit(context, ToolVersion);
-                default:
-                    throw new InvalidOperationException("The framework " + command.Framework + " is not supported.");
+                WriteReport(command.JsonPath, ComplianceJson.Serialize(run));
             }
+
+            if (command.SarifPath != null)
+            {
+                WriteReport(command.SarifPath, SarifExport.ToSarif(run));
+            }
+
+            if (command.SoaPath != null)
+            {
+                WriteReport(command.SoaPath, StatementOfApplicabilityDraft.FromRun(run).ToMarkdown());
+            }
+
+            if (command.UpdateBaseline && command.BaselinePath != null)
+            {
+                baseline = ComplianceBaseline.Write(command.BaselinePath, run);
+            }
+            return baseline;
         }
 
         /// <summary>
@@ -284,9 +325,7 @@ namespace AnointedAutomation.Compliance.Cli
             foreach (ControlResult failure in failures)
             {
                 Finding? first = failure.Findings.Count > 0 ? failure.Findings[0] : null;
-                string location = first == null
-                    ? string.Empty
-                    : " [" + (first.FilePath.Length == 0 ? "repository" : first.FilePath + ":" + first.line) + "]";
+                string location = Location(first);
                 output.WriteLine("- " + failure.ControlId + ": " + failure.Title + location);
                 if (first != null)
                 {
@@ -296,24 +335,6 @@ namespace AnointedAutomation.Compliance.Cli
             }
 
             output.WriteLine(ComplianceRun.DisclaimerText);
-        }
-
-        /// <summary>
-        /// The usage text.
-        /// </summary>
-        /// <returns>The help text.</returns>
-        private static string Usage()
-        {
-            return "anointed-compliance run --framework <soc2|iso27001|hipaa|gdpr> --path <directory> "
-                + "[--json <file>] [--sarif <file>] [--soa <file>] [--baseline <file>] [--update-baseline] "
-                + "[--fail-on <new|any|none>] [--exclude <glob>]... [--max-files <n>]"
-                + Environment.NewLine
-                + "--exclude may repeat and adds to the default excludes (generated and vendored folders such as node_modules, bin, obj, vendor). "
-                + "--max-files defaults to " + ScanOptions.DefaultMaxScannedFiles + ". Excluded paths are listed in the JSON and SARIF reports."
-                + Environment.NewLine
-                + "--soa writes the ISO/IEC 27001 Statement of Applicability draft and needs --framework iso27001."
-                + Environment.NewLine
-                + "Readiness only, not a certification. Every check is static and local; no data leaves the machine.";
         }
     }
 }

@@ -17,62 +17,68 @@ namespace AnointedAutomation.Compliance
         public const string DisclaimerText = "This is an automated readiness check, not a certification. Certification requires an accredited auditor. Controls marked NeedsHumanEvidence need documents or attestations that code cannot prove.";
 
         /// <summary>
-        /// The id of the run.
+        /// The control results of the run.
         /// </summary>
-        [JsonProperty("id")]
-        public string Id { get; set; } = string.Empty;
+        [JsonProperty("controls", Order = 6)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public List<ControlResult> Controls { get; set; } = new List<ControlResult>();
 
         /// <summary>
-        /// The framework the run checked.
+        /// The readiness disclaimer. Always <see cref="DisclaimerText"/>: there is no setter, so JSON cannot blank it.
         /// </summary>
-        [JsonProperty("framework")]
-        public ComplianceFramework framework { get; set; }
-
-        /// <summary>
-        /// When the run started.
-        /// </summary>
-        [JsonProperty("startedAt")]
-        public DateTimeOffset startedAt { get; set; }
+        [JsonProperty("disclaimer", Order = 8)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        public string Disclaimer { get; } = DisclaimerText;
 
         /// <summary>
         /// When the run finished.
         /// </summary>
-        [JsonProperty("finishedAt")]
+        [JsonProperty("finishedAt", Order = 3)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public DateTimeOffset finishedAt { get; set; }
+
+        /// <summary>
+        /// The framework the run checked.
+        /// </summary>
+        [JsonProperty("framework", Order = 1)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public ComplianceFramework framework { get; set; }
+
+        /// <summary>
+        /// The id of the run.
+        /// </summary>
+        [JsonProperty("id", Order = 0)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Id { get; set; } = string.Empty;
 
         /// <summary>
         /// The repository root the run inspected.
         /// </summary>
-        [JsonProperty("rootPath")]
+        [JsonProperty("rootPath", Order = 4)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string RootPath { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The version of the tool that produced the run.
-        /// </summary>
-        [JsonProperty("toolVersion")]
-        public string ToolVersion { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The control results of the run.
-        /// </summary>
-        [JsonProperty("controls")]
-        public List<ControlResult> Controls { get; set; } = new List<ControlResult>();
 
         /// <summary>
         /// What the run skipped: exclude globs, excluded paths, oversized files and the file limit. Every auditor sets
         /// it; null only on a run built by hand or read from a report written before the scope existed.
         /// </summary>
-        [JsonProperty("scanScope")]
+        [JsonProperty("scanScope", Order = 7)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public ScanScope? Scope { get; set; }
 
         /// <summary>
-        /// The readiness disclaimer. Always <see cref="DisclaimerText"/>: there is no setter, so JSON cannot blank it.
+        /// When the run started.
         /// </summary>
-        [JsonProperty("disclaimer")]
-        public static string Disclaimer
-        {
-            get { return DisclaimerText; }
-        }
+        [JsonProperty("startedAt", Order = 2)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public DateTimeOffset startedAt { get; set; }
+
+        /// <summary>
+        /// The version of the tool that produced the run.
+        /// </summary>
+        [JsonProperty("toolVersion", Order = 5)]
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public string ToolVersion { get; set; } = string.Empty;
 
         /// <summary>
         /// Counts the controls that have the given status.
@@ -138,6 +144,11 @@ namespace AnointedAutomation.Compliance
                 Scope.Validate();
             }
 
+            ValidateControls();
+        }
+
+        private void ValidateControls()
+        {
             if (Controls == null)
             {
                 throw new InvalidOperationException("The run has no control list.");

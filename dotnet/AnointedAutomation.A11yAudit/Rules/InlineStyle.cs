@@ -32,7 +32,6 @@ namespace AnointedAutomation.A11yAudit.Rules
             char last = trimmed[trimmed.Length - 1];
             return char.IsLetter(last) || last == '%';
         }
-
         /// <summary>Parses a style attribute into its declarations.</summary>
         /// <param name="style">The attribute value, or null when the element has none.</param>
         /// <returns>The declarations, keyed by lower-case property name; the last value of a repeated property wins.</returns>
@@ -114,5 +113,5 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return value;
         }
-}
+    }
 }

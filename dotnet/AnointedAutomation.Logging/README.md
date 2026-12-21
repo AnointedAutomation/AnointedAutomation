@@ -131,8 +131,8 @@ Found a bug or have a request? Open an issue at [https://github.com/AnointedAuto
 ## Structured logging (1.1.0)
 
 ```csharp
-// Properties are one array; they land in StructuredProperties and, as JSON, in Properties.
-LogMessage.Warning($"Refund failed for order {orderId}", ex, new (string Key, object? Value)[] { ("orderId", orderId), ("store", storeSlug) });
+// Up to four properties inline; they land in StructuredProperties and, as JSON, in Properties.
+LogMessage.Warning($"Refund failed for order {orderId}", ex, ("orderId", orderId), ("store", storeSlug));
 LogMessage.Debug($"cache miss {key}");          // MessageType.Debug = 7, Trace = 8 (appended, never renumbered)
 
 // Scopes flow through awaits and tasks (AsyncLocal); inner scopes and call-site values win on a repeated key.
@@ -140,7 +140,7 @@ using IDisposable scope = LogMessage.Scope(("orderId", orderId));
 
 // Category is the caller file name ("OrderService") by default; For<T>() stamps the type's full name instead.
 private static readonly LogSource Log = LogMessage.For<OrderService>();
-Log.Error("capture failed", ex, new (string Key, object? Value)[] { ("orderId", orderId) });
+Log.Error("capture failed", ex, ("orderId", orderId));
 ```
 
 | Type | Purpose |
@@ -154,10 +154,6 @@ first `LogAdded` subscriber attaches are then buffered (up to `LogMessage.PreSub
 dropped) and delivered to that subscriber, followed by one Warning with the dropped count if any were dropped. Off by
 default, so libraries and test runs never hold or replay stale messages. `LogAdded` handlers run synchronously on the logging thread: keep them fast and
 queue any I/O.
-
-## Structured properties as an array (4.0.0, breaking)
-
-The structured-property overloads of the factories and `LogSource` take one `(string Key, object? Value)[]` array instead of up to four inline tuple parameters. This keeps every method at seven parameters or fewer, and caller information still comes from the compiler attributes (`[CallerMemberName]`, `[CallerFilePath]` and `[CallerLineNumber]`). Binary breaking: rebuild every consumer against 4.0.0.
 
 ## PascalCase members (3.0.0, breaking)
 

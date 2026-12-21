@@ -70,11 +70,18 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 if (index < line.Length && line[index] == '"')
                 {
-                    index = ReadQuotedField(line, export, lineNumber, index, fields);
+                    fields.Add(ReadQuotedField(line, export, lineNumber, ref index));
                 }
-                else if (!ReadUnquotedField(line, fields, ref index))
+                else
                 {
-                    return fields;
+                    int comma = line.IndexOf(',', index);
+                    if (comma < 0)
+                    {
+                        fields.Add(line.Substring(index));
+                        return fields;
+                    }
+                    fields.Add(line.Substring(index, comma - index));
+                    index = comma;
                 }
 
                 if (index >= line.Length)
@@ -90,7 +97,7 @@ namespace AnointedAutomation.AdGrantsCompliance
             }
         }
 
-        private static int ReadQuotedField(string line, string export, int lineNumber, int index, List<string> fields)
+        private static string ReadQuotedField(string line, string export, int lineNumber, ref int index)
         {
             index++;
             System.Text.StringBuilder builder = new System.Text.StringBuilder();
@@ -119,21 +126,7 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new AdGrantsFormatException("Text follows a closing quote.", export, lineNumber);
             }
-            fields.Add(builder.ToString());
-            return index;
-        }
-
-        private static bool ReadUnquotedField(string line, List<string> fields, ref int index)
-        {
-            int comma = line.IndexOf(',', index);
-            if (comma < 0)
-            {
-                fields.Add(line.Substring(index));
-                return false;
-            }
-            fields.Add(line.Substring(index, comma - index));
-            index = comma;
-            return true;
+            return builder.ToString();
         }
     }
 

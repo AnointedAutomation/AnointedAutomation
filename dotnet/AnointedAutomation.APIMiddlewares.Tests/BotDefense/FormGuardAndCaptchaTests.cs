@@ -24,7 +24,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         private const string Key = "0123456789abcdef0123456789abcdef";
 
         private readonly SecurityTestLogs.Window _logs = new SecurityTestLogs.Window();
-
         private DateTimeOffset _now = new DateTimeOffset(2026, 11, 2, 12, 0, 0, TimeSpan.Zero);
 
         public FormGuardAndCaptchaTests()
@@ -309,11 +308,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         private sealed class StubHandler : HttpMessageHandler
         {
             public HttpStatusCode Status = HttpStatusCode.OK;
-
             public string Body = "{}";
-
             public string? LastRequest;
-
             public Exception? Throw;
 
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

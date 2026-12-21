@@ -19,10 +19,13 @@ namespace AnointedAutomation.Concepts
     public sealed class SexualImmorality : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Grave;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "SexualImmorality";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Galatians 5:19";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
@@ -32,10 +35,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Impurity : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Impurity";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Galatians 5:19";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
@@ -45,10 +51,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Debauchery : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Debauchery";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Galatians 5:19";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
@@ -58,10 +67,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Sorcery : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Grave;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Sorcery";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Galatians 5:20";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
@@ -71,10 +83,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Hatred : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Grave;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Hatred";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Galatians 5:20";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet;
@@ -84,10 +99,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Discord : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Discord";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Galatians 5:20";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
@@ -97,10 +115,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Jealousy : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Minor;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Jealousy";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Galatians 5:20";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet;
@@ -110,10 +131,13 @@ namespace AnointedAutomation.Concepts
     public sealed class FitsOfRage : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "FitsOfRage";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Galatians 5:20";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet || facet is Faithfulness;
@@ -123,10 +147,13 @@ namespace AnointedAutomation.Concepts
     public sealed class SelfishAmbition : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "SelfishAmbition";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Galatians 5:20";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet || facet is Faithfulness;
@@ -136,10 +163,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Faction : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Faction";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Galatians 5:20";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
@@ -149,10 +179,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Drunkenness : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Drunkenness";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Galatians 5:21";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
@@ -162,10 +195,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Carousing : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Carousing";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Galatians 5:21";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
@@ -175,10 +211,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Gluttony : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Minor;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Gluttony";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Proverbs 23:21";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
@@ -188,10 +227,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Slander : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Slander";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Romans 1:30";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet || facet is Faithfulness;
@@ -201,10 +243,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Gossip : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Gossip";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Romans 1:29";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet;
@@ -214,10 +259,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Malice : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Malice";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Romans 1:29";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet;
@@ -227,10 +275,13 @@ namespace AnointedAutomation.Concepts
     public sealed class SowingDiscord : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "SowingDiscord";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Proverbs 6:19";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
@@ -240,10 +291,13 @@ namespace AnointedAutomation.Concepts
     public sealed class HaughtyEyes : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "HaughtyEyes";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Proverbs 6:17";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet || facet is Faithfulness;
@@ -253,10 +307,13 @@ namespace AnointedAutomation.Concepts
     public sealed class WickedScheming : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "WickedScheming";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Proverbs 6:18";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Justice || facet is Faithfulness;
@@ -266,10 +323,13 @@ namespace AnointedAutomation.Concepts
     public sealed class QuickToEvil : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "QuickToEvil";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Proverbs 6:18";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
@@ -279,10 +339,13 @@ namespace AnointedAutomation.Concepts
     public sealed class FalseWitness : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "FalseWitness";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Exodus 20:16";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Justice || facet is Faithfulness;
@@ -292,10 +355,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Covetousness : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Covetousness";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Exodus 20:17";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet || facet is Justice;
@@ -305,10 +371,13 @@ namespace AnointedAutomation.Concepts
     public sealed class DishonoringParents : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "DishonoringParents";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Exodus 20:12";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
@@ -318,10 +387,13 @@ namespace AnointedAutomation.Concepts
     public sealed class SabbathBreaking : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "SabbathBreaking";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Exodus 20:8";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
@@ -344,10 +416,13 @@ namespace AnointedAutomation.Concepts
     public sealed class MisusingGodsName : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Grave;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "MisusingGodsName";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Exodus 20:7";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
@@ -357,10 +432,13 @@ namespace AnointedAutomation.Concepts
     public sealed class GravenImage : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Grave;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "GravenImage";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Exodus 20:4";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
@@ -370,10 +448,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Sloth : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Minor;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Sloth";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Proverbs 6:10-11";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
@@ -383,10 +464,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Ingratitude : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Minor;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Ingratitude";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "2 Timothy 3:2";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet || facet is Faithfulness;
@@ -396,10 +480,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Heartlessness : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Heartlessness";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Romans 1:31";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet || facet is Mercy;
@@ -409,10 +496,13 @@ namespace AnointedAutomation.Concepts
     public sealed class CovenantBreaking : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Grave;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "CovenantBreaking";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Romans 1:31";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness;
@@ -422,10 +512,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Insolence : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Insolence";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Romans 1:30";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is LoveFacet || facet is Faithfulness;
@@ -435,10 +528,13 @@ namespace AnointedAutomation.Concepts
     public sealed class DisobedienceToParents : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "DisobedienceToParents";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Romans 1:30";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
@@ -448,10 +544,13 @@ namespace AnointedAutomation.Concepts
     public sealed class FilthyLanguage : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Minor;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "FilthyLanguage";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Colossians 3:8";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
@@ -461,10 +560,13 @@ namespace AnointedAutomation.Concepts
     public sealed class Lust : MoralConcept
     {
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override Gravity Gravity => Gravity.Serious;
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public override string Name => "Lust";
         /// <inheritdoc/>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Scripture => "Matthew 5:28";
         /// <inheritdoc/>
         public override bool Violates(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;

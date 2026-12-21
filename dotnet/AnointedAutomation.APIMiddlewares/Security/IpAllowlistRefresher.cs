@@ -80,7 +80,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         public async Task<int> RefreshAllAsync(CancellationToken cancellationToken)
         {
             int failures = 0;
-            foreach (string provider in _state.ProviderNames)
+            foreach (string provider in _state.GetProviderNames())
             {
                 if (!await RefreshProviderAsync(provider, cancellationToken).ConfigureAwait(false))
                 {
@@ -114,7 +114,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 throw;
             }
-            catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException))
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Error(
                     "IpAllowlist refresh of provider '" + provider + "' failed; keeping the last good list of "

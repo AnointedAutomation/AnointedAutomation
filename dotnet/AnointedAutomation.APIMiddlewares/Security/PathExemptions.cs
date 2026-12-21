@@ -41,17 +41,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             return false;
         }
 
-        /// <summary>
-        /// Checks that every prefix is valid without building the list, for options validation.
-        /// </summary>
-        /// <param name="prefixes">Prefixes such as "/health".</param>
-        /// <exception cref="ArgumentException">Thrown when a prefix is not a valid path prefix.</exception>
-        public static void Validate(IEnumerable<string>? prefixes)
-        {
-            _ = Parse(prefixes);
-        }
-
-        private static PathString[] Parse(IEnumerable<string>? prefixes)
+        internal static PathString[] Parse(IEnumerable<string>? prefixes)
         {
             List<PathString> list = new List<PathString>();
             if (prefixes != null)

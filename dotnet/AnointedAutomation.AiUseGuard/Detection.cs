@@ -98,6 +98,7 @@ namespace AnointedAutomation.AiUseGuard
         }
 
         /// <summary>The category of the value.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public RedactionCategory category { get; }
 
         /// <summary>
@@ -105,18 +106,23 @@ namespace AnointedAutomation.AiUseGuard
         /// capitalised sequence is 0.50, a street address is 0.85 and a PO box is 0.90; a pattern detector that uses
         /// the five-argument constructor reports 1.0.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public double confidence { get; }
 
         /// <summary>The stable id of the detector that found the value.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string DetectorId { get; }
 
         /// <summary>The length of the value in characters.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public int length { get; }
 
         /// <summary>The 0-based offset of the value in the prompt.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int start { get; }
 
         /// <summary>The detected text itself. Never write it to a log, an audit record or an exception.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string Value { get; }
     }
 }

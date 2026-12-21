@@ -70,22 +70,42 @@ namespace AnointedAutomation.Concepts.Conscience
         }
 
         /// <summary>The agent that acts.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IAgent Actor { get; }
 
         /// <summary>The neighbors the action can affect.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public IReadOnlyList<Neighbor> Affects { get; }
 
         /// <summary>What the action does, in plain words.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string Description { get; }
 
         /// <summary>The stable identity of the action.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Id { get; }
 
         /// <summary>Why the actor does it, in plain words.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string Intent { get; }
 
         /// <summary>The traits the action declares, as the caller gave them.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IReadOnlyList<ActionTrait> Traits { get; }
+
+        /// <inheritdoc/>
+        public override string ToString()
+        {
+            System.Text.StringBuilder builder = new System.Text.StringBuilder(nameof(ConscienceAction));
+            builder.Append(" { ");
+            builder.Append("Id = ").Append(Id);
+            builder.Append(", Actor = ").Append(Actor);
+            builder.Append(", Description = ").Append(Description);
+            builder.Append(", Intent = ").Append(Intent);
+            builder.Append(", Traits = ").Append(Traits);
+            builder.Append(", Affects = ").Append(Affects);
+            return builder.Append(" }").ToString();
+        }
 
         /// <summary>True when every trait is own work: reading or writing only the actor's own data, or a local computation.</summary>
         /// <param name="traits">The declared traits.</param>

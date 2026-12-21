@@ -10,12 +10,9 @@ namespace AnointedAutomation.Cryptography
     /// coordinates. Signing is constant time; verification is strict and may be variable time because every input is
     /// public.
     /// </summary>
-    public static unsafe class Ed25519
+    public static class Ed25519
     {
-        /// <summary>
-        /// The length, in bytes, of the seed that forms a private key.
-        /// </summary>
-        public const int SeedLength = 32;
+        private const int HashLength = 64;
 
         /// <summary>
         /// The length, in bytes, of a public key.
@@ -23,11 +20,14 @@ namespace AnointedAutomation.Cryptography
         public const int PublicKeyLength = 32;
 
         /// <summary>
+        /// The length, in bytes, of the seed that forms a private key.
+        /// </summary>
+        public const int SeedLength = 32;
+
+        /// <summary>
         /// The length, in bytes, of a signature.
         /// </summary>
         public const int SignatureLength = 64;
-
-        private const int HashLength = 64;
 
         /// <summary>
         /// Derives the public key of a seed.
@@ -75,17 +75,17 @@ namespace AnointedAutomation.Cryptography
 
             ReadOnlySpan<byte> rBytes = signature.Slice(0, 32);
             ReadOnlySpan<byte> sBytes = signature.Slice(32, 32);
-            if (Scalar25519.IsBelowGroupOrder(sBytes) == false)
+            if (!Scalar25519.IsBelowGroupOrder(sBytes))
             {
                 return false;
             }
 
-            if (Edwards25519.TryDecode(publicKey, out EdwardsPoint publicPoint) == false)
+            if (!Edwards25519.TryDecode(publicKey, out EdwardsPoint publicPoint))
             {
                 return false;
             }
 
-            if (Edwards25519.TryDecode(rBytes, out EdwardsPoint rPoint) == false)
+            if (!Edwards25519.TryDecode(rBytes, out EdwardsPoint rPoint))
             {
                 return false;
             }
@@ -127,6 +127,13 @@ namespace AnointedAutomation.Cryptography
             return CryptographicOperations.FixedTimeEquals(leftEncoded, rightEncoded);
         }
 
+        private static void Clamp(Span<byte> scalar)
+        {
+            scalar[0] = (byte)(scalar[0] & 248);
+            scalar[31] = (byte)(scalar[31] & 127);
+            scalar[31] = (byte)(scalar[31] | 64);
+        }
+
         [SecretDependent]
         private static void PublicKeyCore(ReadOnlySpan<byte> seed, Span<byte> publicKey)
         {
@@ -155,7 +162,6 @@ namespace AnointedAutomation.Cryptography
             Span<byte> publicKey = stackalloc byte[32];
             Span<byte> rBytes = stackalloc byte[32];
             Span<byte> digest = stackalloc byte[HashLength];
-            Span<byte> kBytes = stackalloc byte[32];
             try
             {
                 SHA512.HashData(seed, hash);
@@ -210,11 +216,12 @@ namespace AnointedAutomation.Cryptography
             }
         }
 
-        private static void Clamp(Span<byte> scalar)
+        private static void ValidateLength(Span<byte> span, int length, string parameterName)
         {
-            scalar[0] = (byte)(scalar[0] & 248);
-            scalar[31] = (byte)(scalar[31] & 127);
-            scalar[31] = (byte)(scalar[31] | 64);
+            if (span.Length != length)
+            {
+                throw new ArgumentException("The destination must be " + length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.", parameterName);
+            }
         }
 
         private static void ValidateSeed(ReadOnlySpan<byte> seed, string parameterName)
@@ -222,14 +229,6 @@ namespace AnointedAutomation.Cryptography
             if (seed.Length != SeedLength)
             {
                 throw new ArgumentException("An Ed25519 seed must be " + SeedLength.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.", parameterName);
-            }
-        }
-
-        private static void ValidateLength(Span<byte> span, int length, string parameterName)
-        {
-            if (span.Length != length)
-            {
-                throw new ArgumentException("The destination must be " + length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.", parameterName);
             }
         }
     }

@@ -24,10 +24,7 @@ namespace AnointedAutomation.SEO.Crawling
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPages"/> is outside 1 to <see cref="HardPageCeiling"/>.</exception>
         public static CrawlPlan Plan(string siteUrl, IReadOnlyList<string> candidateUrls, int maxPages)
         {
-            if (candidateUrls == null)
-            {
-                throw new ArgumentNullException(nameof(candidateUrls));
-            }
+            ArgumentNullException.ThrowIfNull(candidateUrls);
             if (!IsAbsoluteHttpUrl(siteUrl))
             {
                 throw new ArgumentException("The site URL must be an absolute http or https URL.", nameof(siteUrl));
@@ -39,18 +36,6 @@ namespace AnointedAutomation.SEO.Crawling
             Uri site = new Uri(siteUrl);
             List<string> sameOrigin = new List<string>();
             List<string> foreign = new List<string>();
-            CollectCandidates(candidateUrls, site, sameOrigin, foreign);
-            int take = sameOrigin.Count < maxPages ? sameOrigin.Count : maxPages;
-            List<string> urls = new List<string>();
-            for (int i = 0; i < take; i++)
-            {
-                urls.Add(sameOrigin[i]);
-            }
-            return new CrawlPlan(urls, foreign, sameOrigin.Count - take);
-        }
-
-        private static void CollectCandidates(IReadOnlyList<string> candidateUrls, Uri site, List<string> sameOrigin, List<string> foreign)
-        {
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
             HashSet<string> seenForeign = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < candidateUrls.Count; i++)
@@ -69,6 +54,13 @@ namespace AnointedAutomation.SEO.Crawling
                     foreign.Add(url);
                 }
             }
+            int take = sameOrigin.Count < maxPages ? sameOrigin.Count : maxPages;
+            List<string> urls = new List<string>();
+            for (int i = 0; i < take; i++)
+            {
+                urls.Add(sameOrigin[i]);
+            }
+            return new CrawlPlan(urls, foreign, sameOrigin.Count - take);
         }
 
         private static bool IsAbsoluteHttpUrl(string? url)

@@ -36,12 +36,15 @@ namespace AnointedAutomation.APIMiddleware.Security
         }
 
         /// <summary>Gets the published format.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IpProviderFormat Format { get; }
 
         /// <summary>Gets the preset name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
 
         /// <summary>Gets the official URLs the ranges are published at.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<string> Urls { get; }
     }
 
@@ -55,28 +58,23 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <summary>The Cloudflare preset name.</summary>
         public const string Cloudflare = "Cloudflare";
 
-        private const string CloudflareV4Source = "https://www.cloudflare.com/ips-v4";
-        private const string CloudflareV6Source = "https://www.cloudflare.com/ips-v6";
-
         /// <summary>The AWS CloudFront preset name.</summary>
         public const string CloudFront = "CloudFront";
-        private const string CloudFrontSource = "https://ip-ranges.amazonaws.com/ip-ranges.json";
 
         /// <summary>The Fastly preset name.</summary>
         public const string Fastly = "Fastly";
-        private const string FastlySource = "https://api.fastly.com/public-ip-list";
 
         private static readonly Dictionary<string, IpProviderSource> Sources = new Dictionary<string, IpProviderSource>(StringComparer.OrdinalIgnoreCase)
         {
-            { Cloudflare, new IpProviderSource(Cloudflare, new string[] { CloudflareV4Source, CloudflareV6Source }, IpProviderFormat.LineSeparated) },
-            { Fastly, new IpProviderSource(Fastly, new string[] { FastlySource }, IpProviderFormat.FastlyJson) },
-            { CloudFront, new IpProviderSource(CloudFront, new string[] { CloudFrontSource }, IpProviderFormat.AwsCloudFrontJson) }
+            { Cloudflare, new IpProviderSource(Cloudflare, new string[] { ProviderEndpoints.Get("CloudflareV4"), ProviderEndpoints.Get("CloudflareV6") }, IpProviderFormat.LineSeparated) },
+            { Fastly, new IpProviderSource(Fastly, new string[] { ProviderEndpoints.Get("Fastly") }, IpProviderFormat.FastlyJson) },
+            { CloudFront, new IpProviderSource(CloudFront, new string[] { ProviderEndpoints.Get("CloudFront") }, IpProviderFormat.AwsCloudFrontJson) }
         };
 
         /// <summary>Gets the names of all presets.</summary>
-        public static IReadOnlyCollection<string> Names
+        public static IReadOnlyList<string> GetNames()
         {
-            get { return Sources.Keys; }
+            return new List<string>(Sources.Keys);
         }
 
         /// <summary>

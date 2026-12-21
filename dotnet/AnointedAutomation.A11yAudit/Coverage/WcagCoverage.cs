@@ -19,7 +19,6 @@ namespace AnointedAutomation.A11yAudit
     /// </remarks>
     public static class WcagCoverage
     {
-
         /// <summary>The table row by row, in criterion order.</summary>
         private static readonly WcagCoverageRow[] RowList = new WcagCoverageRow[]
         {
@@ -231,5 +230,5 @@ namespace AnointedAutomation.A11yAudit
         {
             return new WcagCoverageRow(criterion, title, level, WcagCoverageStatus.PartlyChecked, ruleIds, reason);
         }
-}
+    }
 }

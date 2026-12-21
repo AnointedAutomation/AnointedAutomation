@@ -112,7 +112,8 @@ namespace AnointedAutomation.SEO.Tests
                 "  /sitemap.xml -> 200 (application/xml)",
                 "  /llms.txt -> 200 (text/plain)",
                 "  /llms.json -> 200 (application/json)",
-                "  /openai.json -> 200 (application/json)") + Environment.NewLine;
+                "  /openai.json -> 200 (application/json)"
+            ) + Environment.NewLine;
 
             Assert.Equal(expected, result.ToText());
         }

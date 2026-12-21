@@ -13,7 +13,6 @@ namespace AnointedAutomation.A11yAudit.Html
     /// </summary>
     internal sealed class HtmlTreeBuilder
     {
-
         /// <summary>The start tags that close an open paragraph.</summary>
         private static readonly HashSet<string> BlockTags = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -46,13 +45,9 @@ namespace AnointedAutomation.A11yAudit.Html
         };
 
         private readonly List<HtmlElement> _allElements = new List<HtmlElement>();
-
         private readonly List<HtmlElement> _openElements = new List<HtmlElement>();
-
         private bool _rootFromSource;
-
         private int _templateDepth;
-
         private HtmlElement _root;
 
         /// <summary>Creates a builder with a synthesized root that the source's own <c>&lt;html&gt;</c> may replace.</summary>
@@ -160,6 +155,25 @@ namespace AnointedAutomation.A11yAudit.Html
             }
         }
 
+        private void CloseImplicitly(string tagName)
+        {
+            if (string.Equals(tagName, "body", StringComparison.Ordinal))
+            {
+                CloseOpenElement("head");
+            }
+
+            if (BlockTags.Contains(tagName))
+            {
+                CloseOpenParagraph();
+            }
+
+            string? group;
+            if (SiblingGroups.TryGetValue(tagName, out group))
+            {
+                CloseOpenSibling(group);
+            }
+        }
+
         /// <summary>Closes the nearest open element with a tag, when one is open.</summary>
         /// <param name="tagName">The lower-case tag name.</param>
         private void CloseOpenElement(string tagName)
@@ -171,23 +185,6 @@ namespace AnointedAutomation.A11yAudit.Html
                     PopThrough(i);
                     return;
                 }
-            }
-        }
-
-        private void CloseOpenForStart(string tagName)
-        {
-            if (string.Equals(tagName, "body", StringComparison.Ordinal))
-            {
-                CloseOpenElement("head");
-            }
-            if (BlockTags.Contains(tagName))
-            {
-                CloseOpenParagraph();
-            }
-            string? group;
-            if (SiblingGroups.TryGetValue(tagName, out group))
-            {
-                CloseOpenSibling(group);
             }
         }
 
@@ -226,19 +223,6 @@ namespace AnointedAutomation.A11yAudit.Html
                 {
                     return;
                 }
-            }
-        }
-
-        private static void CopyAttributes(HtmlToken token, HtmlElement element, bool foreign)
-        {
-            for (int i = 0; i < token.Attributes.Count; i++)
-            {
-                string name = token.Attributes[i].Key;
-                if (!foreign)
-                {
-                    name = name.ToLowerInvariant();
-                }
-                element.AddAttribute(name, token.Attributes[i].Value);
             }
         }
 
@@ -317,24 +301,31 @@ namespace AnointedAutomation.A11yAudit.Html
             return false;
         }
 
-        private bool IsForeignStart(string tagName)
-        {
-            return string.Equals(tagName, "svg", StringComparison.Ordinal)
-                || string.Equals(tagName, "math", StringComparison.Ordinal)
-                || InsideForeignElement();
-        }
-
         /// <summary>Opens one element from a start tag.</summary>
         /// <param name="token">The start tag token.</param>
         private void OpenElement(HtmlToken token)
         {
-            if (TryOpenSpecial(token))
+            if (string.Equals(token.Name, "template", StringComparison.Ordinal))
             {
+                _templateDepth = 1;
                 return;
             }
-            CloseOpenForStart(token.Name);
 
-            bool foreign = IsForeignStart(token.Name);
+            if (string.Equals(token.Name, "html", StringComparison.Ordinal))
+            {
+                if (!_rootFromSource)
+                {
+                    AdoptRoot(token);
+                }
+                return;
+            }
+
+            CloseImplicitly(token.Name);
+
+            bool foreign = string.Equals(token.Name, "svg", StringComparison.Ordinal)
+                || string.Equals(token.Name, "math", StringComparison.Ordinal)
+                || InsideForeignElement();
+
             HtmlElement parent = Current();
             HtmlElement element = new HtmlElement(
                 token.Name,
@@ -343,7 +334,16 @@ namespace AnointedAutomation.A11yAudit.Html
                 token.Column,
                 token.SourceIndex,
                 token.StartTagSource);
-            CopyAttributes(token, element, foreign);
+            for (int i = 0; i < token.Attributes.Count; i++)
+            {
+                string name = token.Attributes[i].Key;
+                if (!foreign)
+                {
+                    name = name.ToLowerInvariant();
+                }
+                element.AddAttribute(name, token.Attributes[i].Value);
+            }
+
             parent.AddChild(element);
             _allElements.Add(element);
 
@@ -385,23 +385,5 @@ namespace AnointedAutomation.A11yAudit.Html
                 AdoptTopLevelChildren(body, false);
             }
         }
-
-        private bool TryOpenSpecial(HtmlToken token)
-        {
-            if (string.Equals(token.Name, "template", StringComparison.Ordinal))
-            {
-                _templateDepth = 1;
-                return true;
-            }
-            if (string.Equals(token.Name, "html", StringComparison.Ordinal))
-            {
-                if (!_rootFromSource)
-                {
-                    AdoptRoot(token);
-                }
-                return true;
-            }
-            return false;
-        }
-}
+    }
 }

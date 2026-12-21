@@ -100,11 +100,14 @@ namespace AnointedAutomation.StateMachines
                             null);
                     }
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
                 {
                     LogMessage.Warning(
                         "StateMachineDefinition.Fire: the guard of a transition threw.",
-                        ex, new (string Key, object? Value)[] { ("transitionId", transition.Id), ("state", current.ToString()), ("trigger", trigger.ToString()) });
+                        ex,
+                        ("transitionId", transition.Id),
+                        ("state", current.ToString()),
+                        ("trigger", trigger.ToString()));
                     return new TransitionResult<TState, TTrigger>(
                         current,
                         current,
@@ -158,10 +161,13 @@ namespace AnointedAutomation.StateMachines
             Guard = guard;
         }
 
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public Func<TState, TTrigger, bool>? Guard { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Id { get; }
 
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public TState Target { get; }
-
-        public Func<TState, TTrigger, bool>? Guard { get; }
     }
 }

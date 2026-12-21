@@ -88,7 +88,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             List<string> neverBan = new List<string>(ClientIpResolver.NonPublicRanges);
             if (_options.HoneypotPaths.NeverBanCdnEdges)
             {
-                foreach (string provider in IpProviderPresets.Names)
+                foreach (string provider in IpProviderPresets.GetNames())
                 {
                     neverBan.AddRange(IpProviderPresets.GetShippedRanges(provider));
                 }

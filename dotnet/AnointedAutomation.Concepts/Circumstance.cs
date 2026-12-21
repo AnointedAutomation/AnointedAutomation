@@ -31,7 +31,7 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <inheritdoc />
-        public string Name
+        public virtual string Name
         {
             get
             {

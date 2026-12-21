@@ -15,20 +15,24 @@ namespace AnointedAutomation.Objects.Amazon
     /// </summary>
     public class AmazonProfile
     {
-        /// <summary>Unique identifier for the customer's Amazon account (e.g. <c>amznl.account.K2LI23KL2LK2</c>).</summary>
-        [JsonProperty("user_id")]
-        public string? UserId { get; set; }
-
-        /// <summary>The customer's name.</summary>
-        [JsonProperty("name")]
-        public string? Name { get; set; }
-
         /// <summary>The customer's email address.</summary>
-        [JsonProperty("email")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("email", Order = 2)]
         public string? Email { get; set; }
 
+        /// <summary>The customer's name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonProperty("name", Order = 1)]
+        public string? Name { get; set; }
+
         /// <summary>The customer's postal code (<c>postal_code</c> scope).</summary>
-        [JsonProperty("postal_code")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [JsonProperty("postal_code", Order = 3)]
         public string? PostalCode { get; set; }
+
+        /// <summary>Unique identifier for the customer's Amazon account (e.g. <c>amznl.account.K2LI23KL2LK2</c>).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("user_id", Order = 0)]
+        public string? UserId { get; set; }
     }
 }

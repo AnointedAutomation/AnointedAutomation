@@ -3,8 +3,8 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
@@ -26,19 +26,19 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <summary>One "client IP header missing or malformed" warning per 5 minutes, with the count of the ones held back.</summary>
         internal static readonly WindowLogGate HeaderProblemThrottle = new WindowLogGate(TimeSpan.FromMinutes(5));
 
-        /// <summary><see cref="NonPublicRanges"/> parsed for matching.</summary>
-        private static readonly IpNetworkList NonPublicNetworks = IpNetworkList.Parse(new string[]
+        /// <summary>
+        /// The ranges that are never a public client: unspecified, loopback, shared (the RFC 6598 100.64.0.0/10 CGNAT
+        /// space), private and link-local, IPv4 and IPv6. The only copy in the package: bot defense and the country
+        /// block read it from here through <see cref="IsNonPublic"/> and this list, so every rule agrees.
+        /// </summary>
+        internal static readonly IReadOnlyList<string> NonPublicRanges = new string[]
         {
             "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
             "::", "::1", "fc00::/7", "fe80::/10"
-        });
+        };
 
-        /// <summary>
-        /// The ranges that are never a public client: unspecified, loopback, shared (the RFC 6598 100.64.0.0/10 CGNAT
-        /// space), private and link-local, IPv4 and IPv6. Exposed as strings (bot defense and the country block read
-        /// it from here), parsed once into <see cref="NonPublicNetworks"/> for matching, so every rule agrees.
-        /// </summary>
-        internal static readonly IReadOnlyList<string> NonPublicRanges = NonPublicNetworks.All.Select(n => n.Text).ToList();
+        /// <summary><see cref="NonPublicRanges"/> parsed for matching.</summary>
+        private static readonly IpNetworkList ParsedNonPublicNetworks = IpNetworkList.Parse(NonPublicRanges);
 
         /// <summary>
         /// The filtered proxy list of each <see cref="ForwardedHeadersOptions"/> instance, parsed once instead of on
@@ -59,7 +59,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <returns>True when the normalized address is in a non-public network.</returns>
         public static bool IsNonPublic(IPAddress address)
         {
-            return NonPublicNetworks.Contains(Normalize(address));
+            return ParsedNonPublicNetworks.Contains(Normalize(address));
         }
 
         /// <summary>
@@ -162,7 +162,15 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 return peer;
             }
-            return ResolveFromTrustedProxy(context, peer, trusted, honorCfConnectingIp, cloudflareRanges);
+            if (honorCfConnectingIp)
+            {
+                IPAddress? cf = ResolveCloudflare(context, peer, cloudflareRanges);
+                if (cf != null)
+                {
+                    return cf;
+                }
+            }
+            return ResolveForwarded(context, peer, trusted);
         }
 
         // A value the ASP.NET options system accepted but this parser cannot (a scope id, for example) is skipped:
@@ -305,8 +313,27 @@ namespace AnointedAutomation.APIMiddleware.Security
             return normalized.Equals(IPAddress.Loopback) || normalized.Equals(IPAddress.IPv6Loopback);
         }
 
-        private static IPAddress ResolveForwarded(string forwarded, IpNetworkList trusted, IPAddress peer)
+        private static IPAddress? ResolveCloudflare(HttpContext context, IPAddress peer, IpNetworkList? cloudflareRanges)
         {
+            if (cloudflareRanges != null && cloudflareRanges.Contains(peer))
+            {
+                string cf = context.Request.Headers["CF-Connecting-IP"].ToString();
+                IPAddress? cfAddress;
+                if (TryParseEntry(cf, out cfAddress))
+                {
+                    return cfAddress;
+                }
+            }
+            return null;
+        }
+
+        private static IPAddress? ResolveForwarded(HttpContext context, IPAddress peer, IpNetworkList trusted)
+        {
+            string forwarded = context.Request.Headers["X-Forwarded-For"].ToString();
+            if (string.IsNullOrWhiteSpace(forwarded))
+            {
+                return peer;
+            }
             string[] entries = forwarded.Split(',');
             IPAddress? leftMost = null;
             for (int i = entries.Length - 1; i >= 0; i--)
@@ -324,25 +351,6 @@ namespace AnointedAutomation.APIMiddleware.Security
                 leftMost = parsed;
             }
             return leftMost != null ? leftMost : peer;
-        }
-
-        private static IPAddress ResolveFromTrustedProxy(HttpContext context, IPAddress peer, IpNetworkList trusted, bool honorCfConnectingIp, IpNetworkList? cloudflareRanges)
-        {
-            if (honorCfConnectingIp && cloudflareRanges != null && cloudflareRanges.Contains(peer))
-            {
-                string cf = context.Request.Headers["CF-Connecting-IP"].ToString();
-                IPAddress? cfAddress;
-                if (TryParseEntry(cf, out cfAddress))
-                {
-                    return cfAddress;
-                }
-            }
-            string forwarded = context.Request.Headers["X-Forwarded-For"].ToString();
-            if (string.IsNullOrWhiteSpace(forwarded))
-            {
-                return peer;
-            }
-            return ResolveForwarded(forwarded, trusted, peer);
         }
 
         /// <summary>

@@ -43,13 +43,30 @@ namespace AnointedAutomation.Logging.Tests
         }
 
         [Fact]
+        public void For_SinglePropertyKeepsCallerAndCategory()
+        {
+            LogSource source = LogMessage.For("Orders");
+            LogMessage entry = source.Info<int>("created", ("id", 42));
+
+            Assert.Equal("Orders", entry.Category);
+            Assert.Equal(42, Props(entry)["id"]);
+            Assert.StartsWith("LogStructuredTests.For_SinglePropertyKeepsCallerAndCategory:", entry.LocalOperationName);
+
+            InvalidOperationException failure = new InvalidOperationException("failed");
+            LogMessage failed = source.Error<int>("failed", failure, ("id", 42));
+            Assert.Equal(failure.GetType().FullName, failed.ExceptionType);
+            Assert.Equal(42, Props(failed)["id"]);
+            Assert.Equal(nameof(For_SinglePropertyKeepsCallerAndCategory), failed.CallerMemberName);
+        }
+
+        [Fact]
         public void For_StampsTypeCategory_AndRejectsEmptyName()
         {
-            LogSource log = LogMessage.For<OrderService>();
+            LogSource log = LogMessage.For<LogStructuredTests>();
 
-            LogMessage message = log.Warning("late", new TimeoutException("t"), new (string Key, object? Value)[] { ("orderId", 5) });
+            LogMessage message = log.Warning("late", new TimeoutException("t"), ("orderId", 5));
 
-            Assert.Equal(typeof(OrderService).FullName, message.Category);
+            Assert.Equal(typeof(LogStructuredTests).FullName, message.Category);
             Assert.Equal(MessageType.Warning, message.messageType);
             Assert.Equal(typeof(TimeoutException).FullName, message.ExceptionType);
             Assert.Equal(5, Props(message)["orderId"]);
@@ -179,7 +196,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             DateTime when = new DateTime(2026, 11, 12, 1, 2, 3, DateTimeKind.Utc);
 
-            LogMessage log = LogMessage.Error("kinds", new (string Key, object? Value)[] { ("nan", double.NaN), ("when", when), ("level", MessageType.Debug), ("none", null) });
+            LogMessage log = LogMessage.Error("kinds", ("nan", double.NaN), ("when", when), ("level", MessageType.Debug), ("none", null));
 
             Assert.Equal("{\"nan\":\"NaN\",\"when\":\"2026-11-12T01:02:03.0000000Z\",\"level\":\"Debug\",\"none\":null}", log.Properties);
         }
@@ -187,7 +204,7 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public void Property_WhoseToStringThrows_DoesNotBreakLogging()
         {
-            LogMessage log = LogMessage.Warning("still logged", new (string Key, object? Value)[] { ("bad", new ThrowingToString()) });
+            LogMessage log = LogMessage.Warning("still logged", ("bad", new ThrowingToString()));
 
             Assert.Contains("ToString threw InvalidOperationException", log.Properties);
         }
@@ -197,7 +214,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             using LogStoreCapture capture = LogStoreCapture.Start();
 
-            LogMessage.Warning("still logged", new (string Key, object? Value)[] { ("bad", new ThrowingToString()) });
+            LogMessage.Warning("still logged", ("bad", new ThrowingToString()));
 
             Assert.True(capture.Contains(MessageType.Warning, "ToString of a"));
             LogMessage failure = capture.OfLevel(MessageType.Warning)[0];
@@ -208,11 +225,14 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public async Task Scope_FlowsIntoTasksAndIsIsolatedBetweenFlows()
         {
+            TaskCompletionSource firstReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource secondReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
             Task<LogMessage> a = Task.Run(async () =>
             {
                 using (LogMessage.Scope(("flow", "a")))
                 {
-                    await Task.Delay(20);
+                    firstReady.SetResult();
+                    await secondReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
                     return LogMessage.Info("a");
                 }
             });
@@ -220,7 +240,8 @@ namespace AnointedAutomation.Logging.Tests
             {
                 using (LogMessage.Scope(("flow", "b")))
                 {
-                    await Task.Delay(20);
+                    secondReady.SetResult();
+                    await firstReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
                     return LogMessage.Info("b");
                 }
             });
@@ -241,7 +262,7 @@ namespace AnointedAutomation.Logging.Tests
             using (LogMessage.Scope(("orderId", 1), ("store", "outer")))
             using (LogMessage.Scope(("store", "inner")))
             {
-                LogMessage log = LogMessage.Info("scoped", new (string Key, object? Value)[] { ("orderId", 2) });
+                LogMessage log = LogMessage.Info("scoped", ("orderId", 2));
 
                 Assert.Equal(2, Props(log)["orderId"]);
                 Assert.Equal("inner", Props(log)["store"]);
@@ -255,7 +276,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             InvalidOperationException ex = new InvalidOperationException("boom");
 
-            LogMessage log = LogMessage.Warning("Refund failed", ex, new (string Key, object? Value)[] { ("orderId", 42L), ("store", "aaa") });
+            LogMessage log = LogMessage.Warning("Refund failed", ex, ("orderId", 42L), ("store", "aaa"));
 
             Assert.Equal(MessageType.Warning, log.messageType);
             Assert.Equal(typeof(InvalidOperationException).FullName, log.ExceptionType);
@@ -279,25 +300,11 @@ namespace AnointedAutomation.Logging.Tests
             return log.StructuredProperties;
         }
 
-        private sealed class OrderService
-        {
-            public override string ToString()
-            {
-                return nameof(OrderService);
-            }
-        }
-
         private sealed class ThrowingToString
         {
-            public override string ToString()
-            {
-                return Fail();
-            }
+            public override string ToString() => FailFormatting();
 
-            private static string Fail()
-            {
-                throw new InvalidOperationException("bad ToString");
-            }
+            private static string FailFormatting() => throw new InvalidOperationException("bad ToString");
         }
     }
 }

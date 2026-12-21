@@ -12,7 +12,6 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public interface ISiteRule
     {
-
         /// <summary>The rule's id, WCAG criteria, level, impact, help text and help URL.</summary>
         A11yRule Rule { get; }
 
@@ -20,5 +19,5 @@ namespace AnointedAutomation.A11yAudit
         /// <param name="pages">Every audited page, in crawl order, with its parsed document.</param>
         /// <returns>One finding per affected page or element. Never null; empty when the rule passes.</returns>
         IReadOnlyList<A11yFinding> Evaluate(IReadOnlyList<(PageContext Context, HtmlDocument Document)> pages);
-}
+    }
 }

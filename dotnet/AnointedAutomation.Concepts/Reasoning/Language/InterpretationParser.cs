@@ -20,6 +20,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
     public static class InterpretationParser
     {
         private static readonly string[] AssertionFields = { "subject", "relation", "object" };
+
         private static readonly string[] ConceptFields = { "kind", "id" };
 
         /// <summary>
@@ -35,6 +36,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             CanonFacts.ScriptureKind,
             CanonFacts.CharacterKind,
         });
+
         private static readonly string[] RootFields = { "classification", "truth", "confidence", "explanation", "scripture", "sinIds", "assertions" };
 
         /// <summary>
@@ -112,27 +114,25 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             }
 
             HashSet<string> allowed = new HashSet<string>(fields, StringComparer.Ordinal);
-            List<string> names = element.EnumerateObject().Select(property => property.Name).ToList();
-            string? unknown = names.FirstOrDefault(name => !allowed.Contains(name));
-            if (unknown != null)
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string propertyName in element.EnumerateObject().Select(property => property.Name))
             {
-                throw new InterpretationRejectedException(where + " has unknown field '" + unknown + "'.", reply, null);
+                if (!allowed.Contains(propertyName))
+                {
+                    throw new InterpretationRejectedException(where + " has unknown field '" + propertyName + "'.", reply, null);
+                }
+
+                if (!seen.Add(propertyName))
+                {
+                    throw new InterpretationRejectedException(where + " repeats field '" + propertyName + "'.", reply, null);
+                }
             }
 
-            HashSet<string> seen = new HashSet<string>(names, StringComparer.Ordinal);
-            IGrouping<string, string>? duplicate = names.GroupBy(name => name, StringComparer.Ordinal)
-                .FirstOrDefault(group => group.Count() > 1);
-            if (duplicate != null)
+            string? field = fields.FirstOrDefault(field => !seen.Contains(field));
+            if (!ReferenceEquals(field, null))
             {
-                throw new InterpretationRejectedException(where + " repeats field '" + duplicate.Key + "'.", reply, null);
+                throw new InterpretationRejectedException(where + " is missing field '" + field + "'.", reply, null);
             }
-
-            string? missing = fields.FirstOrDefault(field => !seen.Contains(field));
-            if (missing != null)
-            {
-                throw new InterpretationRejectedException(where + " is missing field '" + missing + "'.", reply, null);
-            }
-
         }
 
         internal static string RequireString(JsonElement element, string field, string reply)
@@ -270,7 +270,6 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             {
                 throw new InterpretationRejectedException("confidence must be a number from 0 to 1, got " + confidenceElement.GetRawText() + ".", reply, null);
             }
-
             return confidence;
         }
 

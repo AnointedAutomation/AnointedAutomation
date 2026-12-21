@@ -184,12 +184,15 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>True when the campaign excludes the location instead of targeting it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public bool excluded { get; }
 
         /// <summary>The target as the export names it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
 
         /// <summary>How specific the target is, or <see cref="GeoSpecificity.Unknown"/> when the export does not say.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public GeoSpecificity specificity { get; }
     }
 
@@ -222,12 +225,15 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>The ad id from the export.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Id { get; }
 
         /// <summary>The served state.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public AdStatus status { get; }
 
         /// <summary>The kind of ad.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public AdType type { get; }
     }
 
@@ -268,9 +274,11 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>The clicks of the keyword, or null when the export has none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public long? clicks { get; }
 
         /// <summary>The keyword click-through rate as a ratio, or null when the export gives no impressions or no clicks.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public decimal? ClickThroughRate
         {
             get
@@ -285,12 +293,15 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>The impressions of the keyword, or null when the export has none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public long? impressions { get; }
 
         /// <summary>True when the export reports the keyword as enabled.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public bool isEnabled { get { return this.status == EntityStatus.Enabled; } }
 
         /// <summary>True when the match type names a negative keyword, which serves no ad.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public bool IsNegativeMatchType
         {
             get
@@ -305,15 +316,19 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>The match type as the export names it, or null when the export does not say.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string? MatchType { get; }
 
         /// <summary>The Quality Score from 1 to 10, or 0 when the export has none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int qualityScore { get; }
 
         /// <summary>The served state. The constructor defaults to <see cref="EntityStatus.Enabled"/>, and the importer sets Enabled, Paused or Removed from the status cell.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public EntityStatus status { get; }
 
         /// <summary>The keyword text.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Text { get; }
     }
 
@@ -360,9 +375,11 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>The ads of the ad group.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IReadOnlyList<AdData> Ads { get; }
 
         /// <summary>True when the ad group holds an enabled responsive search ad.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public bool HasEnabledResponsiveSearchAd
         {
             get
@@ -379,18 +396,23 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>The ad group id from the export.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string Id { get; }
 
         /// <summary>True when the export reports the ad group as enabled.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool isEnabled { get { return this.status == EntityStatus.Enabled; } }
 
         /// <summary>The keywords of the ad group.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public IReadOnlyList<KeywordData> Keywords { get; }
 
         /// <summary>The ad group name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string Name { get; }
 
         /// <summary>The served state, or <see cref="EntityStatus.Unknown"/> when the export does not say.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public EntityStatus status { get; }
 
         /// <summary>Counts the ads that can serve.</summary>
@@ -458,27 +480,35 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>The ad groups.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public IReadOnlyList<AdGroupData> AdGroups { get; }
 
         /// <summary>How the campaign targets locations.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public GeoSetting geoSetting { get; }
 
         /// <summary>The location targets.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public IReadOnlyList<GeoTarget> GeoTargets { get; }
 
         /// <summary>The campaign id from the export.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string Id { get; }
 
         /// <summary>True when the export reports the campaign as enabled.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool isEnabled { get { return this.status == EntityStatus.Enabled; } }
 
         /// <summary>The campaign name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string Name { get; }
 
         /// <summary>The served state, or <see cref="EntityStatus.Unknown"/> when the export does not say.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public EntityStatus status { get; }
 
         /// <summary>The campaign type, or <see cref="CampaignType.Unknown"/> when the export does not say.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public CampaignType type { get; }
     }
 
@@ -520,15 +550,19 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>The campaign the asset belongs to, or null for an account level asset.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? campaignName { get; }
 
         /// <summary>The landing page.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string FinalUrl { get; }
 
         /// <summary>The served state.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public EntityStatus status { get; }
 
         /// <summary>The asset text.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Text { get; }
 
         /// <summary>Tells whether a text is an absolute web address with the http or https scheme.</summary>
@@ -567,7 +601,11 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new ArgumentException("A month row needs a month.", nameof(Month));
             }
-            ValidateCounts(impressions, clicks, conversions);
+            ValidateClicks(impressions, clicks);
+            if (conversions.HasValue && conversions.Value < 0)
+            {
+                throw new ArgumentException("Conversions are not negative.", nameof(conversions));
+            }
 
             this.Month = Month;
             this.impressions = impressions;
@@ -576,12 +614,14 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>The clicks of the month, or null when the export has none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public long? clicks { get; }
 
         /// <summary>
         /// The account click-through rate of the month, in percent, or null when the export has no impressions or no
         /// clicks. A month with zero impressions has a rate of zero.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public decimal? ClickThroughRatePercent
         {
             get
@@ -599,15 +639,18 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>The conversions of the month, or null when the export has none. Fractional, because attribution gives part of a conversion.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public decimal? conversions { get; }
 
         /// <summary>The impressions of the month, or null when the export has none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public long? impressions { get; }
 
         /// <summary>The first day of the month.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public DateOnly Month { get; }
 
-        private static void ValidateCounts(long? impressions, long? clicks, decimal? conversions)
+        private static void ValidateClicks(long? impressions, long? clicks)
         {
             if (impressions.HasValue && impressions.Value < 0)
             {
@@ -620,10 +663,6 @@ namespace AnointedAutomation.AdGrantsCompliance
             if (impressions.HasValue && clicks.HasValue && clicks.Value > impressions.Value)
             {
                 throw new ArgumentException("Clicks cannot exceed impressions.", nameof(clicks));
-            }
-            if (conversions.HasValue && conversions.Value < 0)
-            {
-                throw new ArgumentException("Conversions are not negative.", nameof(conversions));
             }
         }
     }
@@ -647,9 +686,11 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>The conversion category.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public ConversionCategory metricCategory { get; }
 
         /// <summary>True when the account has conversion tracking.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public bool trackingEnabled { get; }
     }
 
@@ -691,27 +732,34 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>The category the export names, for example Other or Purchase.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string Category { get; }
 
         /// <summary>True when the account counts the action in Conversions.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public bool includeInConversions { get; }
 
         /// <summary>True when the export reports the action as enabled.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public bool isEnabled { get { return this.status == EntityStatus.Enabled; } }
 
         /// <summary>True when the action is filed in the <c>Other</c> category, compared without case or spaces.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public bool IsInOtherCategory
         {
             get { return string.Equals(this.Category.Trim(), "Other", StringComparison.OrdinalIgnoreCase); }
         }
 
         /// <summary>The action name as the export shows it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
 
         /// <summary>The served state. The constructor defaults to <see cref="EntityStatus.Enabled"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public EntityStatus status { get; }
 
         /// <summary>The action type as the export names it, or null when the export does not say.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Type { get; }
     }
 
@@ -843,27 +891,34 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>The campaigns, in export order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IReadOnlyList<CampaignData> Campaigns { get; }
 
         /// <summary>The conversion tracking setup.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public ConversionTracking Conversion { get; }
 
         /// <summary>
         /// The conversion actions the export lists, or null when the snapshot was built without the conversion action
         /// report. An empty list means the export listed none.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public IReadOnlyList<ConversionAction>? ConversionActions { get; }
 
         /// <summary>The reports the snapshot was read from, in enum order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public IReadOnlyList<ReportType> loadedReports { get; }
 
         /// <summary>The monthly performance, oldest first.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<MonthlyPerformance> Months { get; }
 
         /// <summary>The number of account and campaign sitelink assets, derived from <see cref="Sitelinks"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int sitelinkAssets { get { return this.Sitelinks.Count; } }
 
         /// <summary>The sitelink assets, account level and campaign level.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<SitelinkAsset> Sitelinks { get; }
     }
 }

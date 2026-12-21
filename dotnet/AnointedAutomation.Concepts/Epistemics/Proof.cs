@@ -85,6 +85,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// What the proof concludes, in plain words.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string Conclusion
         {
             get;
@@ -93,6 +94,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// Decodes every token in the symbolic form.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public System.Collections.Generic.IReadOnlyList<ProofSymbol> Glossary
         {
             get;
@@ -101,6 +103,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// Short name of the proof, e.g. "Agnosticism".
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name
         {
             get;
@@ -109,6 +112,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// The claim in plain words.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string PlainStatement
         {
             get;
@@ -117,6 +121,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// The ordered derivation; empty for a bare assertion.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public System.Collections.Generic.IReadOnlyList<ProofStep> Steps
         {
             get;
@@ -125,6 +130,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// The claim in first-order logic notation.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string SymbolicForm
         {
             get;

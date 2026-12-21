@@ -20,13 +20,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         /// <summary>The least time between two sweeps of expired windows.</summary>
         public static readonly TimeSpan SweepInterval = TimeSpan.FromSeconds(30);
-
         private readonly Func<DateTimeOffset> _clock;
 
         private readonly object _sweepGate = new object();
 
         private readonly ConcurrentDictionary<string, Window> _windows = new ConcurrentDictionary<string, Window>(StringComparer.Ordinal);
-
         private DateTimeOffset _nextSweep = DateTimeOffset.MinValue;
 
         /// <summary>Initializes a limiter that uses the system clock.</summary>
@@ -123,11 +121,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         private sealed class Window
         {
             public readonly object Gate = new object();
-
             public int Count;
-
             public TimeSpan Length;
-
             public DateTimeOffset Start;
         }
     }

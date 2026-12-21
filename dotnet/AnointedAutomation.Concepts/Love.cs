@@ -28,7 +28,6 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public abstract class Love
     {
-
         /// <summary>
         /// The reason recorded when a love is constructed: a concrete love is built as a choice already
         /// made, so existing loves keep acting exactly as before (added in 1.1.0).
@@ -42,6 +41,7 @@ namespace AnointedAutomation.Concepts
         public const int MaxCompleteness = 17;
 
         private IBehaviorNode? behavior;
+
         /// <summary>
         /// Initializes a new instance of the <see cref="Love"/> class. Virtues default to their
         /// unformed state; concrete loves (such as <see cref="Agape"/>) establish their own
@@ -68,6 +68,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets or sets the one (or thing) who is loved (Matthew 22:39).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Beloved
         {
             get; set;
@@ -77,6 +78,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets whether this love boasts. Agape "does not boast" (1 Corinthians 13:4),
         /// so this is <c>false</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public bool boastful
         {
             get; set;
@@ -86,6 +88,7 @@ namespace AnointedAutomation.Concepts
         /// Gets the bond: love itself, the third member of the triad lover x beloved x love
         /// (Augustine, De Trinitate VIII-IX), carrying the commitment gate (added in 1.1.0).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public Bond Bond
         {
             get;
@@ -95,6 +98,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets whether this love delights in evil. Agape "does not delight in evil"
         /// (1 Corinthians 13:6), so this is <c>false</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public bool delightsInEvil
         {
             get; set;
@@ -104,6 +108,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets whether this love is easily angered. Agape "is not easily angered"
         /// (1 Corinthians 13:5), so this is <c>false</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public bool easilyAngered
         {
             get; set;
@@ -113,6 +118,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets whether this love envies. Agape "does not envy" (1 Corinthians 13:4),
         /// so this is <c>false</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public bool envious
         {
             get; set;
@@ -122,6 +128,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets the two Great Commandments on which all the Law and the Prophets hang
         /// (Matthew 22:37-40).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public string[] GreatestCommandment { get; set; } = new[]
         {
             "Love the Lord your God with all your heart and with all your soul and with all your mind.",
@@ -132,6 +139,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets whether this love always hopes (1 Corinthians 13:7), so this is
         /// <c>true</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public bool hopeful
         {
             get; set;
@@ -141,6 +149,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets whether this love keeps a record of wrongs. Agape "keeps no record of
         /// wrongs" (1 Corinthians 13:5), so this is <c>false</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public bool keepsRecordOfWrongs
         {
             get; set;
@@ -150,6 +159,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets whether this love is kind. "Love is kind" (1 Corinthians 13:4), so this
         /// is <c>true</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public bool kind
         {
             get; set;
@@ -158,6 +168,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets or sets the one who loves (Matthew 22:37-39).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
         public string? Lover
         {
             get; set;
@@ -167,6 +178,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets whether this love never fails. "Love never fails" (1 Corinthians 13:8),
         /// so this is <c>true</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
         public bool neverFails
         {
             get; set;
@@ -176,6 +188,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets whether this love is patient. "Love is patient" (1 Corinthians 13:4), so
         /// this is <c>true</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(12)]
         public bool patient
         {
             get; set;
@@ -185,6 +198,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets whether this love always perseveres (1 Corinthians 13:7), so this is
         /// <c>true</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(13)]
         public bool perseveres
         {
             get; set;
@@ -194,6 +208,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets whether this love always protects (1 Corinthians 13:7), so this is
         /// <c>true</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(14)]
         public bool protects
         {
             get; set;
@@ -203,6 +218,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets whether this love is proud. Agape "is not proud" (1 Corinthians 13:4),
         /// so this is <c>false</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(15)]
         public bool proud
         {
             get; set;
@@ -211,12 +227,14 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets or sets the Scripture reference describing this love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(16)]
         public string Reference { get; set; } = "1 Corinthians 13:4-8";
 
         /// <summary>
         /// Gets or sets whether this love rejoices with the truth. Agape "rejoices with the truth"
         /// (1 Corinthians 13:6), so this is <c>true</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(17)]
         public bool rejoicesWithTruth
         {
             get; set;
@@ -226,6 +244,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets whether this love dishonors others (is rude). Agape "does not dishonor
         /// others" (1 Corinthians 13:5), so this is <c>false</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(18)]
         public bool rude
         {
             get; set;
@@ -236,6 +255,7 @@ namespace AnointedAutomation.Concepts
         /// love has no one than this: to lay down one's life for one's friends." (John 15:13; cf.
         /// John 3:16). This is <c>true</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(19)]
         public bool sacrificial
         {
             get; set;
@@ -244,6 +264,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets or sets the full text of the love described in this entity (1 Corinthians 13:4-8).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(20)]
         public string Scripture { get; set; } =
             "Love is patient, love is kind. It does not envy, it does not boast, it is not proud. " +
             "It does not dishonor others, it is not self-seeking, it is not easily angered, it keeps " +
@@ -254,6 +275,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets whether this love is self-seeking. Agape "is not self-seeking"
         /// (1 Corinthians 13:5), so this is <c>false</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(21)]
         public bool selfSeeking
         {
             get; set;
@@ -263,12 +285,14 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets the source of this love. "We love because he first loved us." (1 John 4:19);
         /// "God is love." (1 John 4:8). Defaults to God.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(22)]
         public string Source { get; set; } = "God";
 
         /// <summary>
         /// Gets or sets whether this love always trusts (1 Corinthians 13:7), so this is
         /// <c>true</c> in perfect love.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(23)]
         public bool trusts
         {
             get; set;
@@ -334,7 +358,23 @@ namespace AnointedAutomation.Concepts
         /// <returns>The number of attributes conformed to agape (0 through 17).</returns>
         public int Completeness()
         {
-            return PresentAttributes() + AbsentVices();
+            return System.Convert.ToInt32(patient)
+                + System.Convert.ToInt32(kind)
+                + System.Convert.ToInt32(rejoicesWithTruth)
+                + System.Convert.ToInt32(protects)
+                + System.Convert.ToInt32(trusts)
+                + System.Convert.ToInt32(hopeful)
+                + System.Convert.ToInt32(perseveres)
+                + System.Convert.ToInt32(neverFails)
+                + System.Convert.ToInt32(sacrificial)
+                + System.Convert.ToInt32(!envious)
+                + System.Convert.ToInt32(!boastful)
+                + System.Convert.ToInt32(!proud)
+                + System.Convert.ToInt32(!rude)
+                + System.Convert.ToInt32(!selfSeeking)
+                + System.Convert.ToInt32(!easilyAngered)
+                + System.Convert.ToInt32(!keepsRecordOfWrongs)
+                + System.Convert.ToInt32(!delightsInEvil);
         }
 
         /// <summary>
@@ -463,7 +503,7 @@ namespace AnointedAutomation.Concepts
         /// <returns><c>true</c> if this love is perfect; otherwise <c>false</c>.</returns>
         public bool IsPerfect()
         {
-            return HasPerfectVirtues() && HasNoVices();
+            return Completeness() == MaxCompleteness;
         }
 
         /// <summary>
@@ -485,59 +525,5 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <returns>The root <see cref="IBehaviorNode"/> of this love's decision tree.</returns>
         protected abstract IBehaviorNode BuildBehavior();
-
-        private int AbsentVices()
-        {
-            int score = 0;
-            if (!envious) score++;
-            if (!boastful) score++;
-            if (!proud) score++;
-            if (!rude) score++;
-            if (!selfSeeking) score++;
-            if (!easilyAngered) score++;
-            if (!keepsRecordOfWrongs) score++;
-            if (!delightsInEvil) score++;
-            return score;
-        }
-
-        private bool HasNoVices()
-        {
-            return !envious
-                && !boastful
-                && !proud
-                && !rude
-                && !selfSeeking
-                && !easilyAngered
-                && !keepsRecordOfWrongs
-                && !delightsInEvil;
-        }
-
-        private bool HasPerfectVirtues()
-        {
-            return patient
-                && kind
-                && rejoicesWithTruth
-                && protects
-                && trusts
-                && hopeful
-                && perseveres
-                && neverFails
-                && sacrificial;
-        }
-
-        private int PresentAttributes()
-        {
-            int score = 0;
-            if (patient) score++;
-            if (kind) score++;
-            if (rejoicesWithTruth) score++;
-            if (protects) score++;
-            if (trusts) score++;
-            if (hopeful) score++;
-            if (perseveres) score++;
-            if (neverFails) score++;
-            if (sacrificial) score++;
-            return score;
-        }
     }
 }

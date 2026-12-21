@@ -22,6 +22,39 @@ namespace AnointedAutomation.Shared
     {
         private const string HostPrefix = "The host ";
 
+        private static readonly IPNetwork[] BlockedV4 =
+        {
+            IPNetwork.Parse("0.0.0.0/8"),
+            IPNetwork.Parse("10.0.0.0/8"),
+            IPNetwork.Parse("100.64.0.0/10"),
+            IPNetwork.Parse("127.0.0.0/8"),
+            IPNetwork.Parse("169.254.0.0/16"),
+            IPNetwork.Parse("172.16.0.0/12"),
+            IPNetwork.Parse("192.0.0.0/24"),
+            IPNetwork.Parse("192.0.2.0/24"),
+            IPNetwork.Parse("192.88.99.0/24"),
+            IPNetwork.Parse("192.168.0.0/16"),
+            IPNetwork.Parse("198.18.0.0/15"),
+            IPNetwork.Parse("198.51.100.0/24"),
+            IPNetwork.Parse("203.0.113.0/24"),
+            IPNetwork.Parse("224.0.0.0/3"),
+        };
+
+        private static readonly IPNetwork[] BlockedV6 =
+        {
+            IPNetwork.Parse("::/96"),
+            IPNetwork.Parse("64:ff9b:1::/48"),
+            IPNetwork.Parse("100::/64"),
+            IPNetwork.Parse("2001::/32"),
+            IPNetwork.Parse("2001:db8::/32"),
+            IPNetwork.Parse("fc00::/7"),
+            IPNetwork.Parse("fe80::/9"),
+            IPNetwork.Parse("ff00::/8"),
+        };
+
+        private static readonly IPNetwork Nat64 = IPNetwork.Parse("64:ff9b::/96");
+        private static readonly IPNetwork SixToFour = IPNetwork.Parse("2002::/16");
+
         /// <summary>
         /// Creates a handler that never follows redirects and whose connect callback calls
         /// <see cref="ResolveAsync"/> and connects only to an address it validated.
@@ -91,13 +124,23 @@ namespace AnointedAutomation.Shared
             }
             if (address.AddressFamily == AddressFamily.InterNetwork)
             {
-                return IsBlockedIPv4(address.GetAddressBytes());
+                return InAnyNetwork(address, BlockedV4);
             }
-            if (address.AddressFamily == AddressFamily.InterNetworkV6)
+            if (address.AddressFamily != AddressFamily.InterNetworkV6)
             {
-                return IsBlockedIPv6(address.GetAddressBytes());
+                return true;
             }
-            return true;
+
+            // Judge the embedded IPv4 address for the two supported transition prefixes.
+            if (Nat64.Contains(address))
+            {
+                return InAnyNetwork(new IPAddress(address.GetAddressBytes().AsSpan(12, 4)), BlockedV4);
+            }
+            if (SixToFour.Contains(address))
+            {
+                return InAnyNetwork(new IPAddress(address.GetAddressBytes().AsSpan(2, 4)), BlockedV4);
+            }
+            return InAnyNetwork(address, BlockedV6);
         }
 
         /// <summary>True for names that never identify a public site.</summary>
@@ -114,13 +157,17 @@ namespace AnointedAutomation.Shared
             {
                 return true;
             }
-            if (IsReservedHostName(name))
+            if (IsLocalName(name))
             {
                 return true;
             }
-            return IsReservedHostSuffix(name);
+            return name.EndsWith(".localhost", StringComparison.Ordinal)
+                || name.EndsWith(".local", StringComparison.Ordinal)
+                || name.EndsWith(".localdomain", StringComparison.Ordinal)
+                || name.EndsWith(".internal", StringComparison.Ordinal)
+                || name.EndsWith(".home.arpa", StringComparison.Ordinal)
+                || name.EndsWith(".lan", StringComparison.Ordinal);
         }
-
         /// <summary>
         /// Resolves a host and refuses the answer when any address is not public. A resolver failure is a refusal,
         /// never a pass.
@@ -150,194 +197,17 @@ namespace AnointedAutomation.Shared
             {
                 throw new HttpRequestException(HostPrefix + host + " is not a public host name.");
             }
-            IReadOnlyList<IPAddress>? addresses = await ResolveHostAsync(host, resolveHost, cancellationToken).ConfigureAwait(false);
-            if (addresses == null || addresses.Count == 0)
-            {
-                throw new HttpRequestException(HostPrefix + host + " did not resolve to an address.");
-            }
-            if (!allowPrivateHosts)
-            {
-                EnsurePublicAddresses(host, addresses);
-            }
-            return addresses;
-        }
-
-        private static byte[]? EmbeddedIPv4(byte[] groups)
-        {
-            if (groups[0] == 0 && groups[1] == 0x64 && groups[2] == 0xFF && groups[3] == 0x9B && OnlyZeros(groups, 4, 12))
-            {
-                return new byte[] { groups[12], groups[13], groups[14], groups[15] };
-            }
-            if (groups[0] == 0x20 && groups[1] == 0x02)
-            {
-                return new byte[] { groups[2], groups[3], groups[4], groups[5] };
-            }
-            return null;
-        }
-
-        private static void EnsurePublicAddresses(string host, IReadOnlyList<IPAddress> addresses)
-        {
-            for (int i = 0; i < addresses.Count; i++)
-            {
-                if (IsBlockedAddress(addresses[i]))
-                {
-                    throw new HttpRequestException(HostPrefix + host + " resolves to a non-public address.");
-                }
-            }
-        }
-
-        private static bool IsBlockedIPv4(byte[] octets)
-        {
-            return IsBlockedIPv4Local(octets) || IsBlockedIPv4Reserved(octets) || octets[0] >= 224;
-        }
-
-        private static bool IsBlockedIPv4Local(byte[] octets)
-        {
-            if (octets[0] == 0 || octets[0] == 10 || octets[0] == 127)
-            {
-                return true;
-            }
-            if (octets[0] == 100 && (octets[1] & 0xC0) == 64)
-            {
-                return true;
-            }
-            if (octets[0] == 169 && octets[1] == 254)
-            {
-                return true;
-            }
-            return IsPrivate172Or192(octets);
-        }
-
-        private static bool IsBlockedIPv4Reserved(byte[] octets)
-        {
-            if (IsReserved192(octets))
-            {
-                return true;
-            }
-            if (octets[0] == 198 && (octets[1] & 0xFE) == 18)
-            {
-                return true;
-            }
-            return IsDocumentationIPv4(octets);
-        }
-
-        private static bool IsBlockedIPv6(byte[] groups)
-        {
-            byte[]? embedded = EmbeddedIPv4(groups);
-            if (embedded != null)
-            {
-                return IsBlockedAddress(new IPAddress(embedded));
-            }
-            return IsBlockedIPv6Reserved(groups)
-                || OnlyZeros(groups, 0, 12)
-                || IsBlockedIPv6Local(groups);
-        }
-
-        private static bool IsBlockedIPv6Local(byte[] groups)
-        {
-            return (groups[0] & 0xFE) == 0xFC
-                || (groups[0] == 0xFE && (groups[1] & 0xC0) == 0x80)
-                || (groups[0] == 0xFE && (groups[1] & 0xC0) == 0xC0)
-                || groups[0] == 0xFF;
-        }
-
-        private static bool IsBlockedIPv6Reserved(byte[] groups)
-        {
-            if (groups[0] == 0 && groups[1] == 0x64 && groups[2] == 0xFF && groups[3] == 0x9B && groups[4] == 0 && groups[5] == 1)
-            {
-                return true;
-            }
-            if (IsTeredoOrDocumentation(groups))
-            {
-                return true;
-            }
-            return groups[0] == 0x01 && OnlyZeros(groups, 1, 8);
-        }
-
-        private static bool IsDocumentationIPv4(byte[] octets)
-        {
-            if (octets[0] == 198 && octets[1] == 51 && octets[2] == 100)
-            {
-                return true;
-            }
-            return octets[0] == 203 && octets[1] == 0 && octets[2] == 113;
-        }
-
-        private static bool IsPrivate172Or192(byte[] octets)
-        {
-            if (octets[0] == 172 && (octets[1] & 0xF0) == 16)
-            {
-                return true;
-            }
-            return octets[0] == 192 && octets[1] == 168;
-        }
-
-        private static bool IsReserved192(byte[] octets)
-        {
-            if (octets[0] != 192)
-            {
-                return false;
-            }
-            if (octets[1] == 0)
-            {
-                return octets[2] == 0 || octets[2] == 2;
-            }
-            return octets[1] == 88 && octets[2] == 99;
-        }
-
-        private static bool IsReservedHostName(string name)
-        {
-            return string.Equals(name, "localhost", StringComparison.Ordinal)
-                || string.Equals(name, "localhost.localdomain", StringComparison.Ordinal)
-                || string.Equals(name, "ip6-localhost", StringComparison.Ordinal)
-                || string.Equals(name, "ip6-loopback", StringComparison.Ordinal)
-                || string.Equals(name, "metadata", StringComparison.Ordinal);
-        }
-
-        private static bool IsReservedHostSuffix(string name)
-        {
-            return name.EndsWith(".localhost", StringComparison.Ordinal)
-                || name.EndsWith(".local", StringComparison.Ordinal)
-                || name.EndsWith(".localdomain", StringComparison.Ordinal)
-                || name.EndsWith(".internal", StringComparison.Ordinal)
-                || name.EndsWith(".home.arpa", StringComparison.Ordinal)
-                || name.EndsWith(".lan", StringComparison.Ordinal);
-        }
-
-        private static bool IsTeredoOrDocumentation(byte[] groups)
-        {
-            if (groups[0] != 0x20 || groups[1] != 0x01)
-            {
-                return false;
-            }
-            if (groups[2] == 0 && groups[3] == 0)
-            {
-                return true;
-            }
-            return groups[2] == 0x0D && groups[3] == 0xB8;
-        }
-
-        private static bool OnlyZeros(byte[] bytes, int start, int end)
-        {
-            for (int i = start; i < end; i++)
-            {
-                if (bytes[i] != 0)
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        private static async Task<IReadOnlyList<IPAddress>?> ResolveHostAsync(string host, Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveHost, CancellationToken cancellationToken)
-        {
+            IReadOnlyList<IPAddress>? addresses;
             try
             {
                 if (resolveHost != null)
                 {
-                    return await resolveHost(host, cancellationToken).ConfigureAwait(false);
+                    addresses = await resolveHost(host, cancellationToken).ConfigureAwait(false);
                 }
-                return await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
+                else
+                {
+                    addresses = await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
+                }
             }
             catch (SocketException ex)
             {
@@ -349,6 +219,42 @@ namespace AnointedAutomation.Shared
                 LogMessage.Warning(HostPrefix + host + " could not be resolved: the name is not valid.", ex);
                 throw new HttpRequestException(HostPrefix + host + " could not be resolved.", ex);
             }
+            return ValidateAddresses(addresses, host, allowPrivateHosts);
+        }
+
+        private static bool InAnyNetwork(IPAddress address, IPNetwork[] networks)
+        {
+            for (int i = 0; i < networks.Length; i++)
+            {
+                if (networks[i].Contains(address)) return true;
+            }
+            return false;
+        }
+
+        private static bool IsLocalName(string name) =>
+            string.Equals(name, "localhost", StringComparison.Ordinal)
+                || string.Equals(name, "localhost.localdomain", StringComparison.Ordinal)
+                || string.Equals(name, "ip6-localhost", StringComparison.Ordinal)
+                || string.Equals(name, "ip6-loopback", StringComparison.Ordinal)
+                || string.Equals(name, "metadata", StringComparison.Ordinal);
+
+        private static IReadOnlyList<IPAddress> ValidateAddresses(IReadOnlyList<IPAddress>? addresses, string host, bool allowPrivateHosts)
+        {
+            if (addresses == null || addresses.Count == 0)
+            {
+                throw new HttpRequestException(HostPrefix + host + " did not resolve to an address.");
+            }
+            if (!allowPrivateHosts)
+            {
+                for (int i = 0; i < addresses.Count; i++)
+                {
+                    if (IsBlockedAddress(addresses[i]))
+                    {
+                        throw new HttpRequestException(HostPrefix + host + " resolves to a non-public address.");
+                    }
+                }
+            }
+            return addresses;
         }
     }
 }

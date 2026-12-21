@@ -1,16 +1,16 @@
 # Changelog: AnointedAutomation.Concepts
 
-## 5.0.0 (breaking)
+## 5.0.0
+Breaking changes. Implement IBehaviorNode and IConcept instead of inheriting the old abstract contracts. Call InterpretationParser.Parse and FreeTextAnswerParser.Parse statically. Omit parser arguments from both reasoners and catch InterpretationRejectedException.
 
-Adds the conscience judgment layer and makes the strict reply parsers static.
 
-- New `AnointedAutomation.Concepts.Conscience` judgment layer: `Conscience.Check` answers `ConscienceGate` first and asks `ConscienceJudge` only for `NeedsJudgment`. The judge makes one structured model call per owner, action content (`ActionKey`) and model, parses the reply with `ConscienceReplyParser` into `JudgmentReply`, decides Allow, Block or Escalate in deterministic code (uncertainty escalates; a violated LoveGod facet or tenet blocks before LoveNeighbor), shares one in-flight call across concurrent checks, stores the judgment in `IJudgmentStore` (`InMemoryJudgmentStore` ships in core as `JudgmentRecord`), logs every Block and Escalate at Warning for every caller, returns a result rebuilt around each caller's action, and never promotes a judgment into `CanonFacts`. New `ConsciencePromptComposer` and `ActionKey`.
-- `BehaviorNode` is now the interface `IBehaviorNode`; `Love.BuildBehavior()` and the composite node constructors use `IBehaviorNode`.
-- `Concept` is now the interface `IConcept`; `Circumstance` and `MoralConcept` implement it.
-- `InterpretationRejected` is renamed `InterpretationRejectedException`.
-- `InterpretationParser`, `FreeTextAnswerParser` and `ConscienceReplyParser` are now static classes.
-- `LanguageReasoner` and `FreeTextReasoner` no longer take a parser argument.
-- `ConscienceResult` and `JudgmentReply` constructors group facets, evidence and judgment into named tuple parameters; `JudgmentReply` validates the tuple items.
+Recompile callers and migrate three constructor argument groups.
+
+- ConscienceResult groups upheld facets, violated facets, sins and scripture into a named `ConscienceEvidence` value.
+- InterpretationEntry groups query key, query and answer into a named `InterpretationExchange` value.
+- VirtueEntry groups Greek term, Hebrew term and note into a named `VirtueTerms` value.
+
+The public property names and JSON output order stay unchanged. Consumers that bind JSON through constructors must migrate that binding.
 
 ## 4.1.0 (breaking, shipped as a minor by owner decision: no major bump)
 

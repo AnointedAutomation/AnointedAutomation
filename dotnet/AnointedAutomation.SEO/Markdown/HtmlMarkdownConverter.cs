@@ -27,19 +27,6 @@ namespace AnointedAutomation.SEO.Markdown
             "svg"
         };
 
-        private static readonly Dictionary<string, string> NamedEntities = new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            { "amp", "&" },
-            { "lt", "<" },
-            { "gt", ">" },
-            { "quot", "\"" },
-            { "apos", "'" },
-            { "nbsp", " " },
-            { "mdash", "\u2014" },
-            { "ndash", "\u2013" },
-            { "hellip", "\u2026" },
-        };
-
         /// <summary>Converts HTML to Markdown.</summary>
         /// <param name="html">The page HTML. Null or blank returns an empty document.</param>
         /// <returns>The Markdown document, trimmed, with at most one blank line between blocks.</returns>
@@ -81,18 +68,45 @@ namespace AnointedAutomation.SEO.Markdown
             return markdown;
         }
 
-        private static void AddJsonLdBlock(string html, int start, int openEnd, int contentEnd, List<string> blocks)
+        private static void AddJsonLd(string html, int start, int openEnd, int contentEnd, List<string> blocks)
         {
             string openTag = html.Substring(start, openEnd - start + 1);
-            if (openTag.IndexOf("application/ld+json", StringComparison.OrdinalIgnoreCase) < 0)
+            if (openTag.IndexOf("application/ld+json", StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                return;
+                string content = html.Substring(openEnd + 1, contentEnd - openEnd - 1).Trim();
+                if (content.Length > 0)
+                {
+                    blocks.Add(content);
+                }
             }
-            string content = html.Substring(openEnd + 1, contentEnd - openEnd - 1).Trim();
-            if (content.Length > 0)
+        }
+
+        private static int ElementEnd(string html, string open, string close, int after)
+        {
+            int depth = 1;
+            int cursor = after;
+            while (depth > 0 && cursor < html.Length)
             {
-                blocks.Add(content);
+                int nextOpen = IndexOfIgnoreCase(html, open, cursor);
+                int nextClose = IndexOfIgnoreCase(html, close, cursor);
+                if (nextClose < 0)
+                {
+                    cursor = html.Length;
+                    break;
+                }
+                if (nextOpen >= 0 && nextOpen < nextClose)
+                {
+                    depth++;
+                    cursor = nextOpen + open.Length;
+                }
+                else
+                {
+                    depth--;
+                    int closeEnd = html.IndexOf('>', nextClose);
+                    cursor = closeEnd < 0 ? html.Length : closeEnd + 1;
+                }
             }
+            return cursor;
         }
 
         private static List<string> ExtractJsonLd(string html)
@@ -112,7 +126,8 @@ namespace AnointedAutomation.SEO.Markdown
                     break;
                 }
                 int close = IndexOfIgnoreCase(html, "</script", openEnd);
-                AddJsonLdBlock(html, start, openEnd, close < 0 ? html.Length : close, blocks);
+                int contentEnd = close < 0 ? html.Length : close;
+                AddJsonLd(html, start, openEnd, contentEnd, blocks);
                 if (close < 0)
                 {
                     break;
@@ -126,16 +141,6 @@ namespace AnointedAutomation.SEO.Markdown
         private static int IndexOfIgnoreCase(string text, string value, int start)
         {
             return text.IndexOf(value, start, StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static bool IsTagBoundary(string html, int after)
-        {
-            if (after >= html.Length)
-            {
-                return true;
-            }
-            char next = html[after];
-            return next == '>' || next == '/' || next == ' ' || next == '\t' || next == '\r' || next == '\n';
         }
 
         private static string Normalize(string markdown)
@@ -198,50 +203,28 @@ namespace AnointedAutomation.SEO.Markdown
                     builder.Append(html, index, html.Length - index);
                     break;
                 }
+                // "<header" must not match "<headerx"; the character after the name must be a tag boundary.
                 int after = start + open.Length;
-                if (!IsTagBoundary(html, after))
+                if (after < html.Length && !">/ \t\r\n".Contains(html[after]))
                 {
                     builder.Append(html, index, after - index);
                     index = after;
                     continue;
                 }
+
+                // A self-closing tag such as <svg /> is removed without consuming the rest of the document.
+                int openEnd = html.IndexOf('>', start);
+                if (openEnd > start && html[openEnd - 1] == '/')
+                {
+                    builder.Append(html, index, start - index);
+                    index = openEnd + 1;
+                    continue;
+                }
+
                 builder.Append(html, index, start - index);
-                index = SkipElement(html, open, close, start, after);
+                index = ElementEnd(html, open, close, after);
             }
             return builder.ToString();
-        }
-
-        private static int SkipElement(string html, string open, string close, int start, int after)
-        {
-            // A self-closing tag such as <svg /> is removed without consuming the rest of the document.
-            int openEnd = html.IndexOf('>', start);
-            if (openEnd > start && html[openEnd - 1] == '/')
-            {
-                return openEnd + 1;
-            }
-            int depth = 1;
-            int cursor = after;
-            while (depth > 0 && cursor < html.Length)
-            {
-                int nextOpen = IndexOfIgnoreCase(html, open, cursor);
-                int nextClose = IndexOfIgnoreCase(html, close, cursor);
-                if (nextClose < 0)
-                {
-                    return html.Length;
-                }
-                if (nextOpen >= 0 && nextOpen < nextClose)
-                {
-                    depth++;
-                    cursor = nextOpen + open.Length;
-                }
-                else
-                {
-                    depth--;
-                    int closeEnd = html.IndexOf('>', nextClose);
-                    cursor = closeEnd < 0 ? html.Length : closeEnd + 1;
-                }
-            }
-            return cursor;
         }
 
         private sealed class Renderer
@@ -332,14 +315,53 @@ namespace AnointedAutomation.SEO.Markdown
                         return null;
                     }
                     int after = found + name.Length;
-                    if (after < attributes.Length && !IsAttributeNameBoundary(attributes[after]))
+                    if (after < attributes.Length && !"= \t\r\n".Contains(attributes[after]))
                     {
                         index = after;
                         continue;
                     }
-                    return ReadAttributeValue(attributes, after);
+                    return AttributeValue(attributes, after);
                 }
                 return null;
+            }
+
+            private static string? AttributeValue(string attributes, int after)
+            {
+                int equals = attributes.IndexOf('=', after);
+                if (equals < 0)
+                {
+                    return null;
+                }
+                int valueStart = equals + 1;
+                while (valueStart < attributes.Length && char.IsWhiteSpace(attributes[valueStart]))
+                {
+                    valueStart++;
+                }
+                if (valueStart >= attributes.Length)
+                {
+                    return null;
+                }
+                char quote = attributes[valueStart];
+                if (quote == '"' || quote == '\'')
+                {
+                    int end = attributes.IndexOf(quote, valueStart + 1);
+                    if (end < 0)
+                    {
+                        return null;
+                    }
+                    return attributes.Substring(valueStart + 1, end - valueStart - 1);
+                }
+                return BareValue(attributes, valueStart);
+            }
+
+            private static string BareValue(string attributes, int valueStart)
+            {
+                int valueEnd = valueStart;
+                while (valueEnd < attributes.Length && !char.IsWhiteSpace(attributes[valueEnd]) && attributes[valueEnd] != '>')
+                {
+                    valueEnd++;
+                }
+                return attributes.Substring(valueStart, valueEnd - valueStart);
             }
 
             private static string Collapse(string text)
@@ -404,25 +426,41 @@ namespace AnointedAutomation.SEO.Markdown
 
             private static string? DecodeEntity(string entity)
             {
-                if (NamedEntities.TryGetValue(entity, out string? value))
+                switch (entity)
                 {
-                    return value;
+                    case "amp":
+                        return "&";
+                    case "lt":
+                        return "<";
+                    case "gt":
+                        return ">";
+                    case "quot":
+                        return "\"";
+                    case "apos":
+                        return "'";
+                    case "nbsp":
+                        return " ";
+                    case "mdash":
+                        return "\u2014";
+                    case "ndash":
+                        return "\u2013";
+                    case "hellip":
+                        return "\u2026";
                 }
-                if (entity.Length > 1 && entity[0] == '#')
-                {
-                    return DecodeNumericEntity(entity);
-                }
-                return null;
+                return DecodeNumericEntity(entity);
             }
 
             private static string? DecodeNumericEntity(string entity)
             {
-                bool hex = entity[1] == 'x' || entity[1] == 'X';
-                string digits = hex ? entity.Substring(2) : entity.Substring(1);
-                System.Globalization.NumberStyles style = hex ? System.Globalization.NumberStyles.HexNumber : System.Globalization.NumberStyles.Integer;
-                if (int.TryParse(digits, style, System.Globalization.CultureInfo.InvariantCulture, out int code) && code > 0 && code <= 0x10FFFF)
+                if (entity.Length > 1 && entity[0] == '#')
                 {
-                    return char.ConvertFromUtf32(code);
+                    bool hex = entity[1] == 'x' || entity[1] == 'X';
+                    string digits = hex ? entity.Substring(2) : entity.Substring(1);
+                    if (int.TryParse(digits, hex ? System.Globalization.NumberStyles.HexNumber : System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int code)
+                        && code > 0 && code <= 0x10FFFF)
+                    {
+                        return char.ConvertFromUtf32(code);
+                    }
                 }
                 return null;
             }
@@ -482,48 +520,30 @@ namespace AnointedAutomation.SEO.Markdown
                 }
             }
 
-            private void HandleAnchor(string attributes, bool closing)
+            private bool HandleBlock(string name, bool closing)
             {
-                if (closing)
+                switch (name)
                 {
-                    HandleAnchorClose();
-                    return;
+                    case "p":
+                    case "div":
+                    case "section":
+                    case "article":
+                    case "main":
+                        EnsureBreak(2);
+                        return true;
+                    case "blockquote":
+                        EnsureBreak(2);
+                        if (!closing)
+                        {
+                            AppendInline("> ");
+                        }
+                        return true;
+                    case "pre":
+                        HandlePre(closing);
+                        return true;
+                    default:
+                        return false;
                 }
-                string? href = Attribute(attributes, "href");
-                _links.Add(href == null ? string.Empty : href);
-                AppendInline("[");
-            }
-
-            private void HandleAnchorClose()
-            {
-                string href = _links.Count > 0 ? _links[_links.Count - 1] : string.Empty;
-                if (_links.Count > 0)
-                {
-                    _links.RemoveAt(_links.Count - 1);
-                }
-                AppendInline(string.IsNullOrWhiteSpace(href) ? "]" : "](" + href + ")");
-            }
-
-            private void HandleBlockquote(bool closing)
-            {
-                EnsureBreak(2);
-                if (!closing)
-                {
-                    AppendInline("> ");
-                }
-            }
-
-            private void HandleCell(bool closing)
-            {
-                if (closing)
-                {
-                    _cells.Add(_cell.ToString().Trim());
-                    _cell.Clear();
-                    _inCell = false;
-                    return;
-                }
-                _cell.Clear();
-                _inCell = true;
             }
 
             private void HandleHeading(string name, bool closing)
@@ -538,43 +558,64 @@ namespace AnointedAutomation.SEO.Markdown
                 AppendInline(new string('#', level) + " ");
             }
 
-            private void HandleImage(string attributes)
+            private void HandleInline(string name, string attributes, bool closing)
             {
-                string? alt = Attribute(attributes, "alt");
-                string? src = Attribute(attributes, "src");
-                if (!string.IsNullOrWhiteSpace(src))
+                switch (name)
                 {
-                    string altText = alt == null ? string.Empty : alt;
-                    AppendInline("![" + altText + "](" + src + ")");
+                    case "strong":
+                    case "b":
+                        AppendInline("**");
+                        return;
+                    case "em":
+                    case "i":
+                        AppendInline("*");
+                        return;
+                    case "code":
+                        if (!_inPre)
+                        {
+                            AppendInline("`");
+                        }
+                        return;
+                    default:
+                        HandleStructure(name, attributes, closing);
+                        return;
                 }
             }
 
-            private bool HandleInlineTag(string name, string attributes, bool closing)
+            private void HandleLink(string attributes, bool closing)
             {
-                if (string.Equals(name, "strong", StringComparison.Ordinal) || string.Equals(name, "b", StringComparison.Ordinal))
+                if (closing)
                 {
-                    AppendInline("**");
-                    return true;
-                }
-                if (string.Equals(name, "em", StringComparison.Ordinal) || string.Equals(name, "i", StringComparison.Ordinal))
-                {
-                    AppendInline("*");
-                    return true;
-                }
-                if (string.Equals(name, "code", StringComparison.Ordinal))
-                {
-                    if (!_inPre)
+                    string href = _links.Count > 0 ? _links[_links.Count - 1] : string.Empty;
+                    if (_links.Count > 0)
                     {
-                        AppendInline("`");
+                        _links.RemoveAt(_links.Count - 1);
                     }
-                    return true;
+                    AppendInline(string.IsNullOrWhiteSpace(href) ? "]" : "](" + href + ")");
                 }
-                if (string.Equals(name, "a", StringComparison.Ordinal))
+                else
                 {
-                    HandleAnchor(attributes, closing);
-                    return true;
+                    string? href = Attribute(attributes, "href");
+                    _links.Add(href == null ? string.Empty : href);
+                    AppendInline("[");
                 }
-                return false;
+            }
+
+            private void HandleList(string name, bool closing)
+            {
+                if (closing)
+                {
+                    if (_lists.Count > 0)
+                    {
+                        _lists.RemoveAt(_lists.Count - 1);
+                    }
+                    EnsureBreak(2);
+                }
+                else
+                {
+                    EnsureBreak(_lists.Count == 0 ? 2 : 1);
+                    _lists.Add(new ListState(string.Equals(name, "ol", StringComparison.Ordinal)));
+                }
             }
 
             private void HandleListItem(bool closing)
@@ -596,21 +637,6 @@ namespace AnointedAutomation.SEO.Markdown
                 AppendInline(new string(' ', indent) + marker);
             }
 
-            private void HandleListTag(string name, bool closing)
-            {
-                if (closing)
-                {
-                    if (_lists.Count > 0)
-                    {
-                        _lists.RemoveAt(_lists.Count - 1);
-                    }
-                    EnsureBreak(2);
-                    return;
-                }
-                EnsureBreak(_lists.Count == 0 ? 2 : 1);
-                _lists.Add(new ListState(string.Equals(name, "ol", StringComparison.Ordinal)));
-            }
-
             private void HandlePre(bool closing)
             {
                 if (closing)
@@ -619,74 +645,74 @@ namespace AnointedAutomation.SEO.Markdown
                     AppendLine("```");
                     EnsureBreak(2);
                     _inPre = false;
-                    return;
                 }
-                EnsureBreak(2);
-                AppendLine("```");
-                _inPre = true;
-            }
-
-            private bool HandleStructuralTag(string name, bool closing)
-            {
-                if (IsHeading(name))
-                {
-                    HandleHeading(name, closing);
-                    return true;
-                }
-                if (IsBlockTag(name))
+                else
                 {
                     EnsureBreak(2);
-                    return true;
+                    AppendLine("```");
+                    _inPre = true;
                 }
-                if (string.Equals(name, "pre", StringComparison.Ordinal))
-                {
-                    HandlePre(closing);
-                    return true;
-                }
-                if (string.Equals(name, "blockquote", StringComparison.Ordinal))
-                {
-                    HandleBlockquote(closing);
-                    return true;
-                }
-                if (IsListTag(name))
-                {
-                    HandleListTag(name, closing);
-                    return true;
-                }
-                if (string.Equals(name, "li", StringComparison.Ordinal))
-                {
-                    HandleListItem(closing);
-                    return true;
-                }
-                return false;
             }
 
-            private void HandleTableTag(string name, bool closing)
+            private void HandleStructure(string name, string attributes, bool closing)
             {
-                if (string.Equals(name, "table", StringComparison.Ordinal))
+                switch (name)
                 {
-                    EnsureBreak(2);
-                    if (!closing)
-                    {
-                        _tableRows = 0;
-                    }
-                    return;
+                    case "ul":
+                    case "ol":
+                        HandleList(name, closing);
+                        return;
+                    case "li":
+                        HandleListItem(closing);
+                        return;
+                    case "a":
+                        HandleLink(attributes, closing);
+                        return;
+                    default:
+                        HandleTable(name, closing);
+                        return;
                 }
-                if (string.Equals(name, "tr", StringComparison.Ordinal))
+            }
+
+            private void HandleTable(string name, bool closing)
+            {
+                switch (name)
                 {
-                    if (closing)
-                    {
-                        EndRow();
-                    }
-                    else
-                    {
-                        _cells.Clear();
-                    }
-                    return;
-                }
-                if (IsCellTag(name))
-                {
-                    HandleCell(closing);
+                    case "table":
+                        if (closing)
+                        {
+                            EnsureBreak(2);
+                        }
+                        else
+                        {
+                            EnsureBreak(2);
+                            _tableRows = 0;
+                        }
+                        return;
+                    case "tr":
+                        if (closing)
+                        {
+                            EndRow();
+                        }
+                        else
+                        {
+                            _cells.Clear();
+                        }
+                        return;
+                    case "td":
+                    case "th":
+                        if (closing)
+                        {
+                            _cells.Add(_cell.ToString().Trim());
+                            _cell.Clear();
+                            _inCell = false;
+                        }
+                        else
+                        {
+                            _cell.Clear();
+                            _inCell = true;
+                        }
+                        return;
                 }
             }
 
@@ -711,22 +737,24 @@ namespace AnointedAutomation.SEO.Markdown
                 int space = tag.IndexOfAny(new char[] { ' ', '\t', '\r', '\n' });
                 string name = (space < 0 ? tag : tag.Substring(0, space)).ToLowerInvariant();
                 string attributes = space < 0 ? string.Empty : tag.Substring(space);
-                if (!closing && HandleVoidTag(name, attributes))
+
+                if (!closing && HandleVoid(name, attributes))
                 {
                     return;
                 }
-                if (HandleInlineTag(name, attributes, closing))
+                if (HandleBlock(name, closing))
                 {
                     return;
                 }
-                if (HandleStructuralTag(name, closing))
+                if (IsHeading(name))
                 {
+                    HandleHeading(name, closing);
                     return;
                 }
-                HandleTableTag(name, closing);
+                HandleInline(name, attributes, closing);
             }
 
-            private bool HandleVoidTag(string name, string attributes)
+            private bool HandleVoid(string name, string attributes)
             {
                 if (string.Equals(name, "br", StringComparison.Ordinal))
                 {
@@ -742,78 +770,21 @@ namespace AnointedAutomation.SEO.Markdown
                 }
                 if (string.Equals(name, "img", StringComparison.Ordinal))
                 {
-                    HandleImage(attributes);
+                    string? alt = Attribute(attributes, "alt");
+                    string? src = Attribute(attributes, "src");
+                    if (!string.IsNullOrWhiteSpace(src))
+                    {
+                        string altText = alt == null ? string.Empty : alt;
+                        AppendInline("![" + altText + "](" + src + ")");
+                    }
                     return true;
                 }
                 return false;
             }
 
-            private static bool IsAttributeNameBoundary(char next)
-            {
-                return next == '=' || next == ' ' || next == '\t' || next == '\r' || next == '\n';
-            }
-
-            private static bool IsBlockTag(string name)
-            {
-                return string.Equals(name, "p", StringComparison.Ordinal)
-                    || string.Equals(name, "div", StringComparison.Ordinal)
-                    || string.Equals(name, "section", StringComparison.Ordinal)
-                    || string.Equals(name, "article", StringComparison.Ordinal)
-                    || string.Equals(name, "main", StringComparison.Ordinal);
-            }
-
-            private static bool IsCellTag(string name)
-            {
-                return string.Equals(name, "td", StringComparison.Ordinal) || string.Equals(name, "th", StringComparison.Ordinal);
-            }
-
             private static bool IsHeading(string name)
             {
                 return name.Length == 2 && name[0] == 'h' && name[1] >= '1' && name[1] <= '6';
-            }
-
-            private static bool IsListTag(string name)
-            {
-                return string.Equals(name, "ul", StringComparison.Ordinal) || string.Equals(name, "ol", StringComparison.Ordinal);
-            }
-
-            private static string? ReadAttributeValue(string attributes, int after)
-            {
-                int equals = attributes.IndexOf('=', after);
-                if (equals < 0)
-                {
-                    return null;
-                }
-                int valueStart = equals + 1;
-                while (valueStart < attributes.Length && char.IsWhiteSpace(attributes[valueStart]))
-                {
-                    valueStart++;
-                }
-                if (valueStart >= attributes.Length)
-                {
-                    return null;
-                }
-                char quote = attributes[valueStart];
-                if (quote == '"' || quote == '\'')
-                {
-                    return ReadQuotedValue(attributes, valueStart, quote);
-                }
-                int valueEnd = valueStart;
-                while (valueEnd < attributes.Length && !char.IsWhiteSpace(attributes[valueEnd]) && attributes[valueEnd] != '>')
-                {
-                    valueEnd++;
-                }
-                return attributes.Substring(valueStart, valueEnd - valueStart);
-            }
-
-            private static string? ReadQuotedValue(string attributes, int valueStart, char quote)
-            {
-                int end = attributes.IndexOf(quote, valueStart + 1);
-                if (end < 0)
-                {
-                    return null;
-                }
-                return attributes.Substring(valueStart + 1, end - valueStart - 1);
             }
 
             private sealed class ListState
@@ -823,8 +794,10 @@ namespace AnointedAutomation.SEO.Markdown
                     Ordered = ordered;
                 }
 
+                [System.Text.Json.Serialization.JsonPropertyOrder(1)]
                 public int Counter { get; set; }
 
+                [System.Text.Json.Serialization.JsonPropertyOrder(0)]
                 public bool Ordered { get; }
             }
         }

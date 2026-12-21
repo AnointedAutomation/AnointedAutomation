@@ -10,7 +10,6 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public sealed class PageContext
     {
-
         /// <summary>Creates a page context.</summary>
         /// <param name="pageUrl">The absolute http or https URL of the page.</param>
         /// <param name="truncated">True when the fetched body was cut at the byte cap.</param>
@@ -42,5 +41,5 @@ namespace AnointedAutomation.A11yAudit
 
         /// <summary>True when the fetched body was cut at the byte cap, so a rule may be reading a partial page.</summary>
         public bool truncated { get; }
-}
+    }
 }

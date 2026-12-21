@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.AiUseGuard.Detectors
@@ -67,24 +68,16 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 AddIfValid(matches, text, match, UsConfidence);
             }
 
-            foreach (Match match in PlainPattern().Matches(text))
+            foreach (Match match in PlainPattern().Matches(text).Where(candidate => string.Equals(
+                candidate.Groups["sep1"].Value,
+                candidate.Groups["sep2"].Value,
+                StringComparison.Ordinal)))
             {
-                AddIfSeparatorsMatch(matches, text, match);
+                AddIfValid(matches, text, match, UsConfidence);
             }
 
             matches.Sort(CompareMatches);
             return KeepNonOverlapping(matches);
-        }
-
-        private static void AddIfSeparatorsMatch(List<Detection> matches, string text, Match match)
-        {
-            if (string.Equals(
-                match.Groups["sep1"].Value,
-                match.Groups["sep2"].Value,
-                StringComparison.Ordinal))
-            {
-                AddIfValid(matches, text, match, UsConfidence);
-            }
         }
 
         /// <summary>Adds one match when its boundary, ISBN context and date context all pass.</summary>
@@ -98,7 +91,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             Match match,
             double confidence)
         {
-            if (!HasCleanBoundary(text, match.Index, match.Length)
+            if (!NumericBoundary.IsClean(text, match.Index, match.Length)
                 || HasIsbnBefore(text, match.Index)
                 || OverlapsDate(text, match.Index, match.Length))
             {
@@ -135,51 +128,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <summary>The pattern of an E.164 number: a plus, a nonzero first digit and 8 to 15 digits in total.</summary>
         [GeneratedRegex(@"[+][1-9][0-9]{7,14}", RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
         private static partial Regex E164Pattern();
-
-        /// <summary>
-        /// Tells whether the text around a match is a boundary. A digit, letter or underscore on either side, or a
-        /// hyphen that joins another digit, means the match is part of a longer token.
-        /// </summary>
-        /// <param name="text">The text that was scanned.</param>
-        /// <param name="start">The 0-based start of the match.</param>
-        /// <param name="length">The length of the match.</param>
-        /// <returns>True when neither side continues the token.</returns>
-        private static bool HasCleanBoundary(string text, int start, int length)
-        {
-            return HasCleanStart(text, start) && HasCleanEnd(text, start + length);
-        }
-
-        private static bool HasCleanEnd(string text, int end)
-        {
-            if (end >= text.Length)
-            {
-                return true;
-            }
-
-            char after = text[end];
-            if (char.IsLetterOrDigit(after) || after == '_')
-            {
-                return false;
-            }
-
-            return after != '-' || end + 1 >= text.Length || !char.IsDigit(text[end + 1]);
-        }
-
-        private static bool HasCleanStart(string text, int start)
-        {
-            if (start == 0)
-            {
-                return true;
-            }
-
-            char before = text[start - 1];
-            if (char.IsLetterOrDigit(before) || before == '_')
-            {
-                return false;
-            }
-
-            return before != '-' || start <= 1 || !char.IsDigit(text[start - 2]);
-        }
 
         /// <summary>Tells whether the eight characters before a match name an ISBN.</summary>
         /// <param name="text">The text that was scanned.</param>

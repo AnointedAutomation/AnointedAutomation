@@ -17,7 +17,6 @@ namespace AnointedAutomation.A11yAudit
 
         /// <summary>Counts one value with the syllables per word.</summary>
         private const double SyllablesPerWordWeight = 11.8;
-
         /// <summary>Counts one value with one vowel group.</summary>
         private const double WordsPerSentenceWeight = 0.39;
 
@@ -180,5 +179,5 @@ namespace AnointedAutomation.A11yAudit
             Array.Copy(words, result, kept);
             return result;
         }
-}
+    }
 }

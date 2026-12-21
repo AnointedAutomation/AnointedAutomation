@@ -14,7 +14,6 @@ namespace AnointedAutomation.APIMiddleware.Security
     {
         /// <summary>An empty list (matches nothing).</summary>
         public static readonly IpNetworkList Empty = new IpNetworkList(new List<IpNetwork>());
-
         private readonly IpNetwork[] _networks;
 
         /// <summary>

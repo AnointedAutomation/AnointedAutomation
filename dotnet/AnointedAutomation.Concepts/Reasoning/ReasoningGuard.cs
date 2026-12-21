@@ -21,8 +21,7 @@ namespace AnointedAutomation.Concepts.Reasoning
             }
 
             List<T> copy = new List<T>(items);
-            if (!typeof(T).IsValueType
-                && copy.Exists(item => EqualityComparer<T>.Default.Equals(item, default(T))))
+            if (copy.Exists(item => object.ReferenceEquals(item, null)))
             {
                 throw new System.ArgumentException("The list must not contain null entries.", parameterName);
             }

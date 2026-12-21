@@ -62,10 +62,10 @@ namespace AnointedAutomation.AiUseGuard.Tests
     /// <summary>A detector that reports a span outside any short prompt, to prove the guard rejects a broken detector.</summary>
     internal sealed class BrokenDetector : IDetector
     {
+
         public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
 
         public RedactionCategory category { get { return RedactionCategory.Custom; } }
-
         public string Id { get { return "broken"; } }
 
         public IReadOnlyList<Detection> Detect(string text)
@@ -107,6 +107,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
     /// <summary>The shared values and option builders of the tests.</summary>
     internal static class TestGuards
     {
+
         internal static readonly byte[] AuditKey = new byte[]
         {
             0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
@@ -114,7 +115,6 @@ namespace AnointedAutomation.AiUseGuard.Tests
             0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
             0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10
         };
-
         internal static readonly DateTimeOffset Now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
         internal static RedactionOptions Default()

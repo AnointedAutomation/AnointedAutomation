@@ -106,7 +106,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         {
             string value = match.Value;
             if (!IsIssued(value)
-                || !HasCleanBoundary(text, match.Index, match.Length))
+                || !NumericBoundary.IsClean(text, match.Index, match.Length))
             {
                 return;
             }
@@ -141,51 +141,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             return string.CompareOrdinal(left.DetectorId, right.DetectorId);
-        }
-
-        /// <summary>
-        /// Tells whether the text around a match is a boundary. A digit, letter or underscore on either side, or a
-        /// hyphen that joins another digit, means the match is part of a longer number.
-        /// </summary>
-        /// <param name="text">The text that was scanned.</param>
-        /// <param name="start">The 0-based start of the match.</param>
-        /// <param name="length">The length of the match.</param>
-        /// <returns>True when neither side continues the number.</returns>
-        private static bool HasCleanBoundary(string text, int start, int length)
-        {
-            return HasCleanStart(text, start) && HasCleanEnd(text, start + length);
-        }
-
-        private static bool HasCleanEnd(string text, int end)
-        {
-            if (end >= text.Length)
-            {
-                return true;
-            }
-
-            char after = text[end];
-            if (char.IsLetterOrDigit(after) || after == '_')
-            {
-                return false;
-            }
-
-            return after != '-' || end + 1 >= text.Length || !char.IsDigit(text[end + 1]);
-        }
-
-        private static bool HasCleanStart(string text, int start)
-        {
-            if (start == 0)
-            {
-                return true;
-            }
-
-            char before = text[start - 1];
-            if (char.IsLetterOrDigit(before) || before == '_')
-            {
-                return false;
-            }
-
-            return before != '-' || start <= 1 || !char.IsDigit(text[start - 2]);
         }
 
         /// <summary>Tells whether a cue ends within 32 characters before a match.</summary>

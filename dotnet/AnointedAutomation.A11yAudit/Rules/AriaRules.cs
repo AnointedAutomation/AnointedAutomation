@@ -10,7 +10,6 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// <summary>WCAG 4.1.2: every <c>aria-*</c> attribute must be a real WAI-ARIA 1.2 state or property.</summary>
     internal sealed class AriaValidAttrRule : PageRuleBase
     {
-
         /// <summary>Creates the rule.</summary>
         internal AriaValidAttrRule()
             : base(
@@ -58,12 +57,11 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return findings;
         }
-}
+    }
 
     /// <summary>WCAG 4.1.2: a WAI-ARIA value must be one its type allows, and an id it names must exist.</summary>
     internal sealed class AriaValidAttrValueRule : PageRuleBase
     {
-
         /// <summary>Creates the rule.</summary>
         internal AriaValidAttrValueRule()
             : base(
@@ -297,12 +295,11 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return false;
         }
-}
+    }
 
     /// <summary>WCAG 4.1.2: a role must carry the attributes WAI-ARIA 1.2 requires of it.</summary>
     internal sealed class AriaRequiredAttrRule : PageRuleBase
     {
-
         /// <summary>Creates the rule.</summary>
         internal AriaRequiredAttrRule()
             : base(
@@ -371,12 +368,11 @@ namespace AnointedAutomation.A11yAudit.Rules
             string? type = element.GetAttribute("type");
             return type != null && string.Equals(type.Trim(), "checkbox", StringComparison.OrdinalIgnoreCase);
         }
-}
+    }
 
     /// <summary>WCAG 4.1.2: an explicit role must be one ARIA in HTML allows for the element.</summary>
     internal sealed class AriaAllowedRoleRule : PageRuleBase
     {
-
         /// <summary>Creates the rule.</summary>
         internal AriaAllowedRoleRule()
             : base(
@@ -443,12 +439,11 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return false;
         }
-}
+    }
 
     /// <summary>WCAG 4.1.2: a hidden subtree must not hold anything the keyboard can still reach.</summary>
     internal sealed class AriaHiddenFocusableRule : PageRuleBase
     {
-
         /// <summary>Creates the rule.</summary>
         internal AriaHiddenFocusableRule()
             : base(
@@ -595,5 +590,5 @@ namespace AnointedAutomation.A11yAudit.Rules
 
             return true;
         }
-}
+    }
 }

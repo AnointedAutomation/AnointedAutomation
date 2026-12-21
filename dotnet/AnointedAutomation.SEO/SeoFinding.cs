@@ -57,15 +57,19 @@ namespace AnointedAutomation.SEO
         }
 
         /// <summary>Stable dotted code, for example <c>meta.title.missing</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Code { get; }
 
         /// <summary>Human readable explanation.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string Message { get; }
 
         /// <summary>The page, file or URL the finding concerns, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Page { get; }
 
         /// <summary>How much the finding matters.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public SeoSeverity Severity { get; }
 
         /// <summary>Renders the finding as <c>[Severity] code: message (page)</c>.</summary>
@@ -93,18 +97,23 @@ namespace AnointedAutomation.SEO
         }
 
         /// <summary>Number of error findings.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int ErrorCount { get { return Count(SeoSeverity.Error); } }
 
         /// <summary>Every finding, in insertion order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IReadOnlyList<SeoFinding> Findings { get { return _findings; } }
 
         /// <summary>Number of info findings.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public int InfoCount { get { return Count(SeoSeverity.Info); } }
 
         /// <summary>True when no finding has <see cref="SeoSeverity.Error"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool Passed { get { return ErrorCount == 0; } }
 
         /// <summary>0-100 score: 100 minus 25 per error, 8 per warning and 1 per info, floored at 0.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public int Score
         {
             get
@@ -115,6 +124,7 @@ namespace AnointedAutomation.SEO
         }
 
         /// <summary>Number of warning findings.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public int WarningCount { get { return Count(SeoSeverity.Warning); } }
 
         /// <summary>Adds one finding to the report.</summary>

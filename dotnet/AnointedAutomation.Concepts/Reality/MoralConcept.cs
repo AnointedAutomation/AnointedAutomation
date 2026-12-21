@@ -15,12 +15,12 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public abstract class MoralConcept : IConcept
     {
-
         /// <summary>
         /// How heinous this concept is, and so how much disorder it unleashes into reality when it is
         /// committed. A virtue has <see cref="Gravity.None"/>; each sin declares its weight, from a
         /// minor wrong to a capital one (Scripture grades sin, Matthew 23:23; John 19:11).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
         public virtual Gravity Gravity
         {
             get
@@ -28,19 +28,16 @@ namespace AnointedAutomation.Concepts
                 return Gravity.None;
             }
         }
-        /// <summary>
-        /// The name of this concept.
-        /// </summary>
-        public abstract string Name
-        {
-            get;
-        }
+
+        /// <inheritdoc/>
+        public abstract string Name { get; }
 
         /// <summary>
         /// How much this concept restores the order that sin has broken, from 0.0 (none) to 1.0 (full).
         /// Most concepts restore nothing; repentance, atonement, forgiveness, and grace heal the
         /// record (2 Chronicles 7:14; 1 John 1:9; Romans 5:20).
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
         public virtual double Restoration
         {
             get
@@ -48,9 +45,11 @@ namespace AnointedAutomation.Concepts
                 return 0.0;
             }
         }
+
         /// <summary>
         /// The Scripture this concept answers to.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
         public abstract string Scripture
         {
             get;

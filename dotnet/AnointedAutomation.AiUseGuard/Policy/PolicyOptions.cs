@@ -18,9 +18,7 @@ namespace AnointedAutomation.AiUseGuard.Policy
         private readonly List<string> _guardedCategories;
 
         /// <summary>Creates the options.</summary>
-        /// <param name="organizationName">The organization the policy is for. Not null or blank.</param>
-        /// <param name="effectiveDate">The date the policy takes effect. The caller supplies it, so no clock is read.</param>
-        /// <param name="ownerRole">The role that owns the policy and reviews it. Not null or blank.</param>
+        /// <param name="identity">The PolicyIdentity values.</param>
         /// <param name="approvedTools">The AI tools the organization approves. Not null; at least one; no blank entry.</param>
         /// <param name="dataClasses">The data classes and their rules. Not null; at least one; at least one forbidden; no undecided rule; no repeated name.</param>
         /// <param name="reviewIntervalMonths">How many months between reviews, 1 to 36.</param>
@@ -31,26 +29,29 @@ namespace AnointedAutomation.AiUseGuard.Policy
         /// has an unknown rule or repeats a name, no data class is forbidden, the review interval is outside 1 to 36
         /// months, or a list entry is blank.
         /// </exception>
-#pragma warning disable S107 // The public constructor shape is fixed by existing callers; parameters cannot be merged.
         public PolicyOptions(
-            string organizationName,
-            DateOnly effectiveDate,
-            string ownerRole,
+            PolicyIdentity identity,
             IReadOnlyList<string> approvedTools,
             IReadOnlyList<DataClass> dataClasses,
             int reviewIntervalMonths,
             string contactRole,
             IReadOnlyList<string> guardedCategories)
         {
-            RequireText(organizationName, "A policy needs the organization name.", nameof(organizationName));
-            RequireText(ownerRole, "A policy needs the role that owns it.", nameof(ownerRole));
-            RequireText(contactRole, "A policy needs the role to contact when something goes wrong.", nameof(contactRole));
-            RequireList(approvedTools, "A policy needs the approved tools list.", nameof(approvedTools));
+            string organizationName = identity.OrganizationName;
+            string ownerRole = identity.OwnerRole;
+            ValidateRoles(organizationName, ownerRole, contactRole);
+            if (approvedTools == null)
+            {
+                throw new ArgumentException("A policy needs the approved tools list.", nameof(approvedTools));
+            }
             if (approvedTools.Count == 0)
             {
                 throw new ArgumentException("A policy needs at least one approved tool.", nameof(approvedTools));
             }
-            RequireList(dataClasses, "A policy needs the data classes list.", nameof(dataClasses));
+            if (dataClasses == null)
+            {
+                throw new ArgumentException("A policy needs the data classes list.", nameof(dataClasses));
+            }
             if (dataClasses.Count == 0)
             {
                 throw new ArgumentException("A policy needs at least one data class.", nameof(dataClasses));
@@ -59,71 +60,80 @@ namespace AnointedAutomation.AiUseGuard.Policy
             {
                 throw new ArgumentException("A review interval is 1 to 36 months.", nameof(reviewIntervalMonths));
             }
-            RequireList(guardedCategories, "A policy needs the guarded categories list; use an empty one for none.", nameof(guardedCategories));
+            if (guardedCategories == null)
+            {
+                throw new ArgumentException("A policy needs the guarded categories list; use an empty one for none.", nameof(guardedCategories));
+            }
 
             OrganizationName = organizationName;
-            this.effectiveDate = effectiveDate;
+            this.effectiveDate = identity.EffectiveDate;
             OwnerRole = ownerRole;
             _approvedTools = CopyStrings(approvedTools, nameof(approvedTools));
-            _dataClasses = CopyClasses(dataClasses, nameof(dataClasses));
+            _dataClasses = CopyClasses(dataClasses);
             this.reviewIntervalMonths = reviewIntervalMonths;
             ContactRole = contactRole;
             _guardedCategories = CopyStrings(guardedCategories, nameof(guardedCategories));
         }
-#pragma warning restore S107
 
         /// <summary>The AI tools the organization approves, in the order the caller gave them.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<string> ApprovedTools { get { return _approvedTools.AsReadOnly(); } }
 
         /// <summary>The role a person writes to or tells when something goes wrong.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public string ContactRole { get; }
 
         /// <summary>The data classes and their rules, in the order the caller gave them.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IReadOnlyList<DataClass> DataClasses { get { return _dataClasses.AsReadOnly(); } }
 
         /// <summary>The date the policy takes effect.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public DateOnly effectiveDate { get; }
 
         /// <summary>The categories the guard masks automatically, in the order the caller gave them.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public IReadOnlyList<string> GuardedCategories { get { return _guardedCategories.AsReadOnly(); } }
 
         /// <summary>The organization the policy is for.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string OrganizationName { get; }
 
         /// <summary>The role that owns the policy and reviews it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string OwnerRole { get; }
 
         /// <summary>How many months between reviews, 1 to 36.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public int reviewIntervalMonths { get; }
 
         /// <summary>Copies the data classes and checks every rule the policy states for them.</summary>
-        /// <param name="values">The data classes to copy.</param>
-        /// <param name="parameterName">The parameter name to report on failure.</param>
+        /// <param name="dataClasses">The data classes to copy.</param>
         /// <returns>The copied list.</returns>
         /// <exception cref="ArgumentException">A class is null, has an unknown rule, repeats a name, or no class is forbidden.</exception>
-        private static List<DataClass> CopyClasses(IReadOnlyList<DataClass> values, string parameterName)
+        private static List<DataClass> CopyClasses(IReadOnlyList<DataClass> dataClasses)
         {
-            List<DataClass> copy = new List<DataClass>(values.Count);
+            List<DataClass> copy = new List<DataClass>(dataClasses.Count);
             HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             bool forbidden = false;
-            for (int i = 0; i < values.Count; i++)
+            for (int i = 0; i < dataClasses.Count; i++)
             {
-                DataClass item = values[i];
+                DataClass item = dataClasses[i];
                 if (item == null)
                 {
-                    throw new ArgumentException("A data class entry is null.", parameterName);
+                    throw new ArgumentException("A data class entry is null.", nameof(dataClasses));
                 }
                 if (item.Rule == DataClassRule.Unknown)
                 {
                     throw new ArgumentException(
                         "The data class '" + item.Name + "' has no rule; give it Allowed or Forbidden.",
-                        parameterName);
+                        nameof(dataClasses));
                 }
                 if (!names.Add(item.Name))
                 {
                     throw new ArgumentException(
                         "The data class name '" + item.Name + "' repeats; each name is listed once.",
-                        parameterName);
+                        nameof(dataClasses));
                 }
 
                 if (item.Rule == DataClassRule.Forbidden)
@@ -136,7 +146,7 @@ namespace AnointedAutomation.AiUseGuard.Policy
 
             if (!forbidden)
             {
-                throw new ArgumentException("A policy needs at least one forbidden data class.", parameterName);
+                throw new ArgumentException("A policy needs at least one forbidden data class.", nameof(dataClasses));
             }
 
             return copy;
@@ -163,30 +173,19 @@ namespace AnointedAutomation.AiUseGuard.Policy
             return copy;
         }
 
-        /// <summary>Requires the list to be present.</summary>
-        /// <typeparam name="T">The entry type.</typeparam>
-        /// <param name="values">The list to check.</param>
-        /// <param name="message">The message when the list is null.</param>
-        /// <param name="parameterName">The parameter name to report.</param>
-        /// <exception cref="ArgumentException"><paramref name="values"/> is null.</exception>
-        private static void RequireList<T>(IReadOnlyList<T>? values, string message, string parameterName)
+        private static void ValidateRoles(string organizationName, string ownerRole, string contactRole)
         {
-            if (values == null)
+            if (string.IsNullOrWhiteSpace(organizationName))
             {
-                throw new ArgumentException(message, parameterName);
+                throw new ArgumentException("A policy needs the organization name.", nameof(organizationName));
             }
-        }
-
-        /// <summary>Requires the text to be non-blank.</summary>
-        /// <param name="value">The text to check.</param>
-        /// <param name="message">The message when the text is blank.</param>
-        /// <param name="parameterName">The parameter name to report.</param>
-        /// <exception cref="ArgumentException"><paramref name="value"/> is blank.</exception>
-        private static void RequireText(string value, string message, string parameterName)
-        {
-            if (string.IsNullOrWhiteSpace(value))
+            if (string.IsNullOrWhiteSpace(ownerRole))
             {
-                throw new ArgumentException(message, parameterName);
+                throw new ArgumentException("A policy needs the role that owns it.", nameof(ownerRole));
+            }
+            if (string.IsNullOrWhiteSpace(contactRole))
+            {
+                throw new ArgumentException("A policy needs the role to contact when something goes wrong.", nameof(contactRole));
             }
         }
     }

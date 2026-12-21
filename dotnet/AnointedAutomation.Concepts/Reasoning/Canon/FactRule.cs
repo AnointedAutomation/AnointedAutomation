@@ -34,7 +34,7 @@ namespace AnointedAutomation.Concepts.Reasoning
             Assertion asked = ReasoningGuard.NotNull(query, nameof(query)).Assertion;
             ReasoningGuard.NotNull(facts, nameof(facts));
             facts.TryGetFact(asked, out CanonFact? fact);
-            TryContrary(asked, facts, out CanonFact? contrary);
+            FindContrary(asked, facts, out CanonFact? contrary);
             if (fact != null && contrary == null)
             {
                 steps = CanonProof.Steps(
@@ -64,7 +64,7 @@ namespace AnointedAutomation.Concepts.Reasoning
         /// <param name="asked">The assertion.</param>
         /// <param name="facts">The canon index.</param>
         /// <param name="contrary">The contrary fact, when found.</param>
-        private static void TryContrary(Assertion asked, CanonFacts facts, out CanonFact? contrary)
+        private static void FindContrary(Assertion asked, CanonFacts facts, out CanonFact? contrary)
         {
             switch (asked.Relation)
             {

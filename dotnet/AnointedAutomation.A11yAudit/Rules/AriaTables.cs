@@ -50,7 +50,6 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal static class AriaTables
     {
-
         /// <summary>The <c>aria-checked</c> attribute name.</summary>
         private const string AriaChecked = "aria-checked";
 
@@ -394,5 +393,5 @@ namespace AnointedAutomation.A11yAudit.Rules
         {
             return tag.Length == 2 && tag[0] == 'h' && tag[1] >= '1' && tag[1] <= '6';
         }
-}
+    }
 }

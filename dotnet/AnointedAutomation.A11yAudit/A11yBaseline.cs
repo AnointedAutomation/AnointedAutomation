@@ -15,7 +15,6 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public sealed class A11yBaseline
     {
-
         /// <summary>The only baseline file format this version reads.</summary>
         public const int CurrentVersion = 1;
 
@@ -189,5 +188,5 @@ namespace AnointedAutomation.A11yAudit
 
             return text;
         }
-}
+    }
 }

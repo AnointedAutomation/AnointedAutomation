@@ -8,7 +8,6 @@ using AnointedAutomation.AiUseGuard;
 using AnointedAutomation.AiUseGuard.Audit;
 using AnointedAutomation.AiUseGuard.Detectors;
 using AnointedAutomation.AiUseGuard.Guarding;
-using AnointedAutomation.AiUseGuard.Redaction;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using Xunit;
 
@@ -117,8 +116,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
             RecordingLanguageModel inner = new RecordingLanguageModel("fake-model");
             RedactingLanguageModel model = Guard(inner, GuardOptions(MaskingKind.Placeholder, false, new InMemoryAuditSink(), Id));
 
-            using var cts = new CancellationTokenSource();
-            await model.Complete("Mail " + Email + " about SSN " + Ssn + ".", cts.Token);
+            await model.Complete("Mail " + Email + " about SSN " + Ssn + ".", CancellationToken.None);
 
             Assert.DoesNotContain(Email, inner.LastPrompt, StringComparison.Ordinal);
             Assert.DoesNotContain(Ssn, inner.LastPrompt, StringComparison.Ordinal);
@@ -180,7 +178,6 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
                 "{ \"category\": \"counseling\", \"action\": \"block\", \"phrases\": [\"confession\"], \"patterns\": [], \"minHits\": 1 }");
             IDetector[] detectors = new IDetector[] { new CategoryDetector(pack) };
             return new RedactingLanguageModelOptions(
-                new RedactionEngine(),
                 new RedactionPolicy(detectors, MaskingKind.Placeholder),
                 new RedactionAuditor(sink, TestGuards.AuditKey, new FixedTimeProvider()),
                 Id,
@@ -199,7 +196,6 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
             Func<string> correlationIdProvider)
         {
             return new RedactingLanguageModelOptions(
-                new RedactionEngine(),
                 new RedactionPolicy(BuiltInDetectors.All(), style),
                 new RedactionAuditor(sink, TestGuards.AuditKey, new FixedTimeProvider()),
                 correlationIdProvider,

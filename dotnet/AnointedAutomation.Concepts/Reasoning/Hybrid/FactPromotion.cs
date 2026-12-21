@@ -47,24 +47,46 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
         }
 
         /// <summary>Gets the assertion to add.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public Assertion Assertion { get; }
 
         /// <summary>Gets when it was approved.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public System.DateTimeOffset At { get; }
 
         /// <summary>Gets the promoted ledger entry id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string EntryId { get; }
 
         /// <summary>Gets the reviewer's note.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string Note { get; }
 
         /// <summary>Gets who approved it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public Reviewer Reviewer { get; }
 
         /// <summary>Gets the scripture to cite.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<ScriptureReference> Scripture { get; }
 
         /// <summary>Gets the approved truth value.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public TruthValue Truth { get; }
+
+        /// <inheritdoc/>
+        public override string ToString()
+        {
+            System.Text.StringBuilder builder = new System.Text.StringBuilder(nameof(FactPromotion));
+            builder.Append(" { ");
+            builder.Append("EntryId = ").Append(EntryId);
+            builder.Append(", Assertion = ").Append(Assertion);
+            builder.Append(", Truth = ").Append(Truth);
+            builder.Append(", Scripture = ").Append(Scripture);
+            builder.Append(", Reviewer = ").Append(Reviewer);
+            builder.Append(", Note = ").Append(Note);
+            builder.Append(", At = ").Append(At);
+            return builder.Append(" }").ToString();
+        }
     }
 }

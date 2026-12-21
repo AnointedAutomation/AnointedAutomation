@@ -47,26 +47,31 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// <summary>
         /// Gets or sets when the ban ends. Null means the ban is permanent.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public System.DateTimeOffset? ExpiresAt { get; set; }
 
         /// <summary>
         /// Gets or sets the IPv4 address.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Ipv4 { get; set; }
 
         /// <summary>
         /// Gets or sets the IPv6 address.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Ipv6 { get; set; }
 
         /// <summary>
         /// Gets or sets the reason for banning the IP.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Reason { get; set; }
 
         /// <summary>
         /// Gets or sets the unique identifier for the banned IP record.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string? _id { get; set; }
     }
 }
