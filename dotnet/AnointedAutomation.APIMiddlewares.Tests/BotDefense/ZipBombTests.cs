@@ -20,7 +20,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         public void Construction_DoesNotBuildBombWhenOff()
         {
             long size = 2L * 1024 * 1024 + 11;
-            Build(o => { o.HoneypotPaths.ZipBombOneIn = 0; o.HoneypotPaths.ZipBombExpandedBytes = size; }, out InMemoryBanStore bans);
+            Build(o => { o.HoneypotPaths.ZipBombOneIn = 0; o.HoneypotPaths.ZipBombExpandedBytes = size; }, out InMemoryBanStore _);
             Assert.False(ZipBomb.IsCached(size));
         }
 
@@ -29,7 +29,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             long size = 3L * 1024 * 1024 + 7;
             Assert.False(ZipBomb.IsCached(size));
-            Build(o => o.HoneypotPaths.ZipBombExpandedBytes = size, out InMemoryBanStore bans);
+            Build(o => o.HoneypotPaths.ZipBombExpandedBytes = size, out InMemoryBanStore _);
             Assert.True(ZipBomb.IsCached(size));
         }
 
@@ -37,7 +37,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         public async Task DieRollsOneInConfiguredSides()
         {
             int requestedMax = 0;
-            BotDefenseMiddleware middleware = Build(o => o.HoneypotPaths.ZipBombOneIn = 5, out InMemoryBanStore bans, max => { requestedMax = max; return 1; });
+            BotDefenseMiddleware middleware = Build(o => o.HoneypotPaths.ZipBombOneIn = 5, out InMemoryBanStore _, max => { requestedMax = max; return 1; });
             await middleware.InvokeAsync(Request("/.env"));
             await middleware.InvokeAsync(Request("/app/.env.local"));
             Assert.Equal(5, requestedMax);
@@ -98,7 +98,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         [Fact]
         public async Task HoneypotBannedIp_DieMisses_GetsReturnMessage()
         {
-            BotDefenseMiddleware middleware = Build(o => { }, out InMemoryBanStore bans, max => max - 1);
+            BotDefenseMiddleware middleware = Build(o => { }, out InMemoryBanStore _, max => max - 1);
             await middleware.InvokeAsync(Request("/.env"));
             DefaultHttpContext again = Request("/app/.env.local");
             await middleware.InvokeAsync(again);
@@ -109,7 +109,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         [Fact]
         public async Task HoneypotBannedIp_ReturningToHoneypotPath_GetsZipBombWhenDieHits()
         {
-            BotDefenseMiddleware middleware = Build(o => o.HoneypotPaths.ZipBombExpandedBytes = 4L * 1024 * 1024, out InMemoryBanStore bans, max => 0);
+            BotDefenseMiddleware middleware = Build(o => o.HoneypotPaths.ZipBombExpandedBytes = 4L * 1024 * 1024, out InMemoryBanStore _, max => 0);
             await middleware.InvokeAsync(Request("/.env"));
             DefaultHttpContext again = Request("/app/.env.local");
             await middleware.InvokeAsync(again);
@@ -132,7 +132,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         [Fact]
         public async Task SecretsBannedIp_AnyLaterPath_DieMisses_GetsReturnMessage()
         {
-            BotDefenseMiddleware middleware = Build(o => { }, out InMemoryBanStore bans, max => max - 1);
+            BotDefenseMiddleware middleware = Build(o => { }, out InMemoryBanStore _, max => max - 1);
             await middleware.InvokeAsync(Request("/.env"));
             DefaultHttpContext again = Request("/api/products");
             await middleware.InvokeAsync(again);
@@ -144,7 +144,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         [Fact]
         public async Task SecretsBannedIp_AnyLaterPath_GetsZipBombWhenDieHits()
         {
-            BotDefenseMiddleware middleware = Build(o => o.HoneypotPaths.ZipBombExpandedBytes = 4L * 1024 * 1024, out InMemoryBanStore bans, max => 0);
+            BotDefenseMiddleware middleware = Build(o => o.HoneypotPaths.ZipBombExpandedBytes = 4L * 1024 * 1024, out InMemoryBanStore _, max => 0);
             await middleware.InvokeAsync(Request("/.env"));
             DefaultHttpContext again = Request("/api/products");
             await middleware.InvokeAsync(again);
@@ -186,7 +186,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         [Fact]
         public async Task ZipBombOneInZero_TurnsBombOff()
         {
-            BotDefenseMiddleware middleware = Build(o => o.HoneypotPaths.ZipBombOneIn = 0, out InMemoryBanStore bans, max => 0);
+            BotDefenseMiddleware middleware = Build(o => o.HoneypotPaths.ZipBombOneIn = 0, out InMemoryBanStore _, max => 0);
             await middleware.InvokeAsync(Request("/.env"));
             DefaultHttpContext again = Request("/app/.env.local");
             await middleware.InvokeAsync(again);
