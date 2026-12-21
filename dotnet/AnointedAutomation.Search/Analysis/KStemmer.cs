@@ -789,10 +789,11 @@ public sealed class KStemmer
       k = j + 1;
 
       DictEntry? entry = WordInDict();
-      if (entry != null) if (!entry.exception) /*
-                                                * if it's in the dictionary and
-                                                * not an exception
-                                                */ return;
+      if (entry != null && !entry.exception)
+      {
+        /* if it's in the dictionary and not an exception */
+        return;
+      }
 
       /* try removing the "ed" */
       word.SetLength(j + 1);
@@ -875,8 +876,10 @@ public sealed class KStemmer
       k = j + 1;
 
       DictEntry? entry = WordInDict();
-      if (entry != null) {
-        if (!entry.exception) /* if it's in the dictionary and not an exception */ return;
+      if (entry != null && !entry.exception)
+      {
+        /* if it's in the dictionary and not an exception */
+        return;
       }
 
       /* adding on the `e' didn't work, so remove it */
