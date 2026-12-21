@@ -1,5 +1,11 @@
 # Changelog: AnointedAutomation.APIMiddlewares
 
+## 6.0.0 (breaking)
+
+- Replace [APIKey] and APIKeyAttribute with [ApiKey] and ApiKeyAttribute. Rejection logs omit client data. Key checks and unauthorized responses are unchanged.
+- Call static ApiUtility methods directly. Replace Names and ProviderNames snapshot access with GetNames() and GetProviderNames().
+- Group the key ID and algorithm in a WebBotKeyIdentity when constructing WebBotAuthKey. The wire values and verification rules are unchanged.
+
 ## 5.0.0
 
 Breaking change. Replace registrations that pass timeout or cleanMem with `app.UseMiddleware<EndpointAccessMiddleware>();` before deployment. ASP.NET Core resolves extra arguments at startup. Direct callers pass only the next delegate. Remove disposal calls. Tracking still uses five minutes. The timer and forced collection are retired.

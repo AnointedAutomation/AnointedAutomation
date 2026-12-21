@@ -74,7 +74,7 @@ Note the namespace: the code lives in `AnointedAutomation.APIMiddleware` (singul
 
 | Type | What it does |
 |---|---|
-| `APIKeyAttribute` | `[APIKey]` action filter for controllers or actions. Reads the header name from the `API_KEY_NAME` environment variable and the expected key from `API_KEY`; a missing or wrong key returns `401` and logs a warning with the client IP. |
+| `ApiKeyAttribute` | `[ApiKey]` action filter for controllers or actions. Reads the header name from the `API_KEY_NAME` environment variable and the expected key from `API_KEY`; a missing or wrong key returns `401` and logs a fixed message without client data. |
 
 ### Objects (`AnointedAutomation.APIMiddleware.Objects`)
 
@@ -87,15 +87,15 @@ Note the namespace: the code lives in `AnointedAutomation.APIMiddleware` (singul
 
 | Type | What it does |
 |---|---|
-| `APIUtility` | `GetClientPublicIPAddress(HttpContext)` and `GetClientPublicIPAddress(ActionExecutingContext)`, each also with a `clientIpHeader` argument. `X-Forwarded-For` is read only when the socket peer is a trusted proxy (see [Client IP header](#client-ip-header-behind-a-host-edge)), and then the right-most hop that is not a trusted proxy wins; a forwarded claim of a loopback, private or link-local address is ignored and the peer is used. When a client IP header is set it reads only that header. Loopback, private, link-local and unspecified addresses are never the client: they return `198.51.100.255`, are never banned, and are logged with the request path and the header values. |
+| `ApiUtility` | `GetClientPublicIPAddress(HttpContext)` and `GetClientPublicIPAddress(ActionExecutingContext)`, each also with a `clientIpHeader` argument. `X-Forwarded-For` is read only when the socket peer is a trusted proxy (see [Client IP header](#client-ip-header-behind-a-host-edge)), and then the right-most hop that is not a trusted proxy wins; a forwarded claim of a loopback, private or link-local address is ignored and the peer is used. When a client IP header is set it reads only that header. Loopback, private, link-local and unspecified addresses are never the client: they return `198.51.100.255`, are never banned, and are logged with the request path and the header values. |
 
-## Using the `[APIKey]` filter
+## Using the `[ApiKey]` filter
 
 ```csharp
 using AnointedAutomation.APIMiddleware.Filters;
 using Microsoft.AspNetCore.Mvc;
 
-[APIKey]
+[ApiKey]
 [ApiController]
 [Route("[controller]")]
 public class SecureController : ControllerBase
@@ -406,7 +406,7 @@ app.UseIpAllowlist(); // first in the pipeline
 Some hosts put their own edge in front of your service, so the first `X-Forwarded-For` hop is the edge, not the visitor, and bans and records land on the wrong address. Those edges overwrite one header on every request with the real client address (`X-Real-IP`, for example). Name it once and every client IP read in the package uses it:
 
 ```csharp
-builder.Services.AddClientIpHeader("X-Real-IP"); // process-wide: blacklist, tracker, [APIKey], BotDefense, form guard, allowlist, country block
+builder.Services.AddClientIpHeader("X-Real-IP"); // process-wide: blacklist, tracker, BotDefense, form guard, allowlist, country block
 builder.Services.AddTrustedProxies("10.0.0.0/8"); // read X-Forwarded-For only from these proxies
 ```
 
@@ -488,3 +488,11 @@ This library is free and open source. The best way to support the work is to sho
 - **Everything else:** [https://www.mart.club](https://www.mart.club)
 
 Found a bug or have a request? Open an issue at [https://github.com/AnointedAutomation/AnointedAutomation/issues](https://github.com/AnointedAutomation/AnointedAutomation/issues).
+
+## Migrating to 6.0
+
+- Replace `APIKeyAttribute` and `[APIKey]` with `ApiKeyAttribute` and `[ApiKey]`. Keep existing header names, environment keys and configuration.
+- Call the static `ApiUtility` class in place of `APIUtility`.
+- Replace `IpProviderPresets.Names` and `state.ProviderNames` with `IpProviderPresets.GetNames()` and `state.GetProviderNames()`. Both still return snapshots.
+- Pass `new WebBotKeyIdentity(kid, alg)` as the last constructor argument of `WebBotAuthKey`. JWK members, signature checks, nonce expiry and provider order are unchanged.
+- Ordinary hook failures retain their previous outcomes. Process-fatal exceptions propagate under the shared recovery policy.
