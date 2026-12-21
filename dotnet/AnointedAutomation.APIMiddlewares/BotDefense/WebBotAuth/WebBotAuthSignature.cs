@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
@@ -53,14 +54,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <returns>True when covered.</returns>
         public bool Covers(string name)
         {
-            foreach (string component in Components)
-            {
-                if (string.Equals(ComponentName(component), name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
+            return Components.Any(component => string.Equals(ComponentName(component), name, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>Strips quotes and parameters from a component identifier, so <c>"content-digest";sf</c> becomes <c>content-digest</c>.</summary>
@@ -175,52 +169,63 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             List<WebBotAuthSignatureInput> inputs = new List<WebBotAuthSignatureInput>();
             foreach (string item in SplitTopLevel(header))
             {
-                int equals = item.IndexOf('=');
-                if (equals <= 0)
-                {
-                    throw new FormatException("Signature-Input item has no label.");
-                }
-                string label = item.Substring(0, equals).Trim();
-                string value = item.Substring(equals + 1).Trim();
-                if (label.Length == 0 || value.Length == 0 || value[0] != '(')
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' has no inner list.");
-                }
-                int close = FindClosingParenthesis(value);
-                if (close < 0)
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' has an unterminated inner list.");
-                }
-                string inner = value.Substring(1, close - 1);
-                string parameters = value.Substring(close + 1);
-                List<string> components = new List<string>();
-                foreach (string component in SplitInnerList(inner))
-                {
-                    string trimmed = component.Trim();
-                    if (trimmed.Length == 0)
-                    {
-                        continue;
-                    }
-                    int closeQuote = trimmed[0] == '"' ? FindClosingQuote(trimmed) : -1;
-                    if (closeQuote < 1 || (closeQuote + 1 < trimmed.Length && trimmed[closeQuote + 1] != ';'))
-                    {
-                        throw new FormatException("Signature-Input component '" + trimmed + "' is not a quoted string.");
-                    }
-                    // The identifier is kept exactly as written (quotes and parameters included), because the
-                    // signature base must reproduce it byte for byte.
-                    components.Add(trimmed);
-                }
-                if (components.Count == 0)
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' covers no components.");
-                }
-                inputs.Add(new WebBotAuthSignatureInput(label, components, ParseParameters(parameters), value));
+                inputs.Add(ParseSignatureInputItem(item));
             }
             if (inputs.Count == 0)
             {
                 throw new FormatException("Signature-Input names no signature.");
             }
             return inputs;
+        }
+
+        private static WebBotAuthSignatureInput ParseSignatureInputItem(string item)
+        {
+            int equals = item.IndexOf('=');
+            if (equals <= 0)
+            {
+                throw new FormatException("Signature-Input item has no label.");
+            }
+            string label = item.Substring(0, equals).Trim();
+            string value = item.Substring(equals + 1).Trim();
+            if (label.Length == 0 || value.Length == 0 || value[0] != '(')
+            {
+                throw new FormatException("Signature-Input item '" + label + "' has no inner list.");
+            }
+            int close = FindClosingParenthesis(value);
+            if (close < 0)
+            {
+                throw new FormatException("Signature-Input item '" + label + "' has an unterminated inner list.");
+            }
+            string inner = value.Substring(1, close - 1);
+            string parameters = value.Substring(close + 1);
+            List<string> components = ParseSignatureInputComponents(inner, label);
+            return new WebBotAuthSignatureInput(label, components, ParseParameters(parameters), value);
+        }
+
+        private static List<string> ParseSignatureInputComponents(string inner, string label)
+        {
+            List<string> components = new List<string>();
+            foreach (string component in SplitInnerList(inner))
+            {
+                string trimmed = component.Trim();
+                if (trimmed.Length == 0)
+                {
+                    continue;
+                }
+                int closeQuote = trimmed[0] == '"' ? FindClosingQuote(trimmed) : -1;
+                if (closeQuote < 1 || (closeQuote + 1 < trimmed.Length && trimmed[closeQuote + 1] != ';'))
+                {
+                    throw new FormatException("Signature-Input component '" + trimmed + "' is not a quoted string.");
+                }
+                // The identifier is kept exactly as written (quotes and parameters included), because the
+                // signature base must reproduce it byte for byte.
+                components.Add(trimmed);
+            }
+            if (components.Count == 0)
+            {
+                throw new FormatException("Signature-Input item '" + label + "' covers no components.");
+            }
+            return components;
         }
 
         /// <summary>Parses a Signature header into a label to signature-bytes map.</summary>
