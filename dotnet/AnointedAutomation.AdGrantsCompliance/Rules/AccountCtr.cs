@@ -109,35 +109,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 throw new ArgumentNullException(nameof(snapshot));
             }
 
-            List<LowCtrKeyword> keywords = new List<LowCtrKeyword>();
-            for (int i = 0; i < snapshot.Campaigns.Count; i++)
-            {
-                CampaignData campaign = snapshot.Campaigns[i];
-                for (int j = 0; j < campaign.AdGroups.Count; j++)
-                {
-                    AdGroupData adGroup = campaign.AdGroups[j];
-                    for (int k = 0; k < adGroup.Keywords.Count; k++)
-                    {
-                        KeywordData keyword = adGroup.Keywords[k];
-                        decimal? ctr = keyword.ClickThroughRate;
-                        if (!keyword.isEnabled || keyword.IsNegativeMatchType || keyword.impressions == null || keyword.impressions == 0 || ctr == null)
-                        {
-                            continue;
-                        }
-                        if (ctr.Value >= CtrMonthlyBelowFiveRule.MinimumCtr)
-                        {
-                            continue;
-                        }
-
-                        keywords.Add(new LowCtrKeyword(
-                            keyword.Text,
-                            campaign.Name,
-                            adGroup.Name,
-                            keyword.impressions.Value,
-                            ctr.Value));
-                    }
-                }
-            }
+            List<LowCtrKeyword> keywords = CollectLowCtrKeywords(snapshot);
 
             if (keywords.Count == 0)
             {
@@ -203,6 +175,41 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
         internal static string Percent(decimal ctr)
         {
             return (ctr * 100m).ToString("0.00", CultureInfo.InvariantCulture);
+        }
+
+        private static List<LowCtrKeyword> CollectLowCtrKeywords(AccountSnapshot snapshot)
+        {
+            List<LowCtrKeyword> keywords = new List<LowCtrKeyword>();
+            for (int i = 0; i < snapshot.Campaigns.Count; i++)
+            {
+                CampaignData campaign = snapshot.Campaigns[i];
+                for (int j = 0; j < campaign.AdGroups.Count; j++)
+                {
+                    AdGroupData adGroup = campaign.AdGroups[j];
+                    for (int k = 0; k < adGroup.Keywords.Count; k++)
+                    {
+                        KeywordData keyword = adGroup.Keywords[k];
+                        decimal? ctr = keyword.ClickThroughRate;
+                        if (!keyword.isEnabled || keyword.IsNegativeMatchType || keyword.impressions == null || keyword.impressions == 0 || ctr == null)
+                        {
+                            continue;
+                        }
+                        if (ctr.Value >= CtrMonthlyBelowFiveRule.MinimumCtr)
+                        {
+                            continue;
+                        }
+
+                        keywords.Add(new LowCtrKeyword(
+                            keyword.Text,
+                            campaign.Name,
+                            adGroup.Name,
+                            keyword.impressions.Value,
+                            ctr.Value));
+                    }
+                }
+            }
+
+            return keywords;
         }
 
         private static int CompareLowCtrKeywords(LowCtrKeyword left, LowCtrKeyword right)
