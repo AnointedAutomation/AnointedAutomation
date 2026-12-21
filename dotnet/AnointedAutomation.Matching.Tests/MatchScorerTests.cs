@@ -139,7 +139,7 @@ namespace AnointedAutomation.Matching.Tests
             Assert.Equal(2, result.Accepted.Count);
             Assert.False(result.IsAmbiguous);
             Assert.NotNull(result.Best);
-            Assert.Equal("a", result.Best!.Id);
+            Assert.Equal("a", result.Best.Id);
         }
 
         /// <summary>

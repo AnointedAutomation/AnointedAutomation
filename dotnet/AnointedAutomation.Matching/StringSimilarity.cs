@@ -42,19 +42,7 @@ namespace AnointedAutomation.Matching
         {
             int[] first = ReadRunes(a, nameof(a), ignoreCase);
             int[] second = ReadRunes(b, nameof(b), ignoreCase);
-            int maximum = first.Length > second.Length ? first.Length : second.Length;
-            if (maximum == 0)
-            {
-                return 1.0;
-            }
-
-            if (first.Length == 0 || second.Length == 0)
-            {
-                return 0.0;
-            }
-
-            int distance = ComputeDistance(first, second);
-            return 1.0 - ((double)distance / maximum);
+            return ComputeSimilarity(first, second);
         }
 
         /// <summary>
@@ -94,16 +82,7 @@ namespace AnointedAutomation.Matching
             for (int i = 1; i <= longer.Length; i++)
             {
                 current[0] = i;
-                int rowValue = longer[i - 1];
-                for (int j = 1; j <= shorter.Length; j++)
-                {
-                    int cost = rowValue == shorter[j - 1] ? 0 : 1;
-                    int deletion = previous[j] + 1;
-                    int insertion = current[j - 1] + 1;
-                    int substitution = previous[j - 1] + cost;
-                    int best = deletion < insertion ? deletion : insertion;
-                    current[j] = best < substitution ? best : substitution;
-                }
+                ComputeRow(shorter, previous, current, i, longer[i - 1]);
 
                 int[] swap = previous;
                 previous = current;
@@ -111,6 +90,35 @@ namespace AnointedAutomation.Matching
             }
 
             return previous[shorter.Length];
+        }
+
+        private static void ComputeRow(int[] shorter, int[] previous, int[] current, int row, int rowValue)
+        {
+            current[0] = row;
+            for (int j = 1; j <= shorter.Length; j++)
+            {
+                int cost = rowValue == shorter[j - 1] ? 0 : 1;
+                int deletion = previous[j] + 1;
+                int insertion = current[j - 1] + 1;
+                int substitution = previous[j - 1] + cost;
+                current[j] = Math.Min(Math.Min(deletion, insertion), substitution);
+            }
+        }
+
+        private static double ComputeSimilarity(int[] first, int[] second)
+        {
+            int maximum = Math.Max(first.Length, second.Length);
+            if (maximum == 0)
+            {
+                return 1.0;
+            }
+
+            if (first.Length == 0 || second.Length == 0)
+            {
+                return 0.0;
+            }
+
+            return 1.0 - ((double)ComputeDistance(first, second) / maximum);
         }
 
         /// <summary>

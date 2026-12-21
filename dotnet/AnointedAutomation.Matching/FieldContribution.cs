@@ -28,65 +28,9 @@ namespace AnointedAutomation.Matching
             double? similarity,
             double? weightedContribution)
         {
-            if (object.ReferenceEquals(fieldName, null))
-            {
-                throw new ArgumentNullException(nameof(fieldName));
-            }
-
-            if (string.IsNullOrWhiteSpace(fieldName))
-            {
-                throw new ArgumentException("The field name must not be empty or white space, but it is '" + fieldName + "'.", nameof(fieldName));
-            }
-
-            if (!double.IsFinite(weight) || weight <= 0.0)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(weight),
-                    weight,
-                    "The field weight must be finite and greater than 0, but it is " + weight + ".");
-            }
-
-            if (missing)
-            {
-                if (similarity.HasValue || weightedContribution.HasValue)
-                {
-                    throw new ArgumentException(
-                        "A missing field must have a null similarity and a null weighted contribution for field '" + fieldName + "'.",
-                        nameof(missing));
-                }
-            }
-            else
-            {
-                if (!similarity.HasValue)
-                {
-                    throw new ArgumentException(
-                        "A present field needs a similarity for field '" + fieldName + "'.",
-                        nameof(similarity));
-                }
-
-                if (!weightedContribution.HasValue)
-                {
-                    throw new ArgumentException(
-                        "A present field needs a weighted contribution for field '" + fieldName + "'.",
-                        nameof(weightedContribution));
-                }
-
-                if (!double.IsFinite(similarity.Value) || similarity.Value < 0.0 || similarity.Value > 1.0)
-                {
-                    throw new ArgumentOutOfRangeException(
-                        nameof(similarity),
-                        similarity.Value,
-                        "The field similarity must be finite and in [0, 1], but it is " + similarity.Value + ".");
-                }
-
-                if (!double.IsFinite(weightedContribution.Value) || weightedContribution.Value < 0.0)
-                {
-                    throw new ArgumentOutOfRangeException(
-                        nameof(weightedContribution),
-                        weightedContribution.Value,
-                        "The weighted contribution must be finite and not negative, but it is " + weightedContribution.Value + ".");
-                }
-            }
+            ValidateFieldName(fieldName);
+            ValidateWeight(weight);
+            ValidateValues(fieldName, missing, similarity, weightedContribution);
 
             FieldName = fieldName;
             Weight = weight;
@@ -112,5 +56,88 @@ namespace AnointedAutomation.Matching
         /// or null when the field is missing.
         /// </summary>
         public double? WeightedContribution { get; }
+
+        private static void ValidateContribution(double weightedContribution)
+        {
+            if (!double.IsFinite(weightedContribution) || weightedContribution < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(weightedContribution),
+                    weightedContribution,
+                    "The weighted contribution must be finite and not negative, but it is " + weightedContribution + ".");
+            }
+        }
+
+        private static void ValidateFieldName(string fieldName)
+        {
+            if (object.ReferenceEquals(fieldName, null))
+            {
+                throw new ArgumentNullException(nameof(fieldName));
+            }
+
+            if (string.IsNullOrWhiteSpace(fieldName))
+            {
+                throw new ArgumentException("The field name must not be empty or white space, but it is '" + fieldName + "'.", nameof(fieldName));
+            }
+        }
+
+        private static void ValidatePresentValues(string fieldName, double? similarity, double? weightedContribution)
+        {
+            if (!similarity.HasValue)
+            {
+                throw new ArgumentException(
+                    "A present field needs a similarity for field '" + fieldName + "'.",
+                    nameof(similarity));
+            }
+
+            if (!weightedContribution.HasValue)
+            {
+                throw new ArgumentException(
+                    "A present field needs a weighted contribution for field '" + fieldName + "'.",
+                    nameof(weightedContribution));
+            }
+
+            ValidateSimilarity(similarity.Value);
+            ValidateContribution(weightedContribution.Value);
+        }
+
+        private static void ValidateSimilarity(double similarity)
+        {
+            if (!double.IsFinite(similarity) || similarity < 0.0 || similarity > 1.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(similarity),
+                    similarity,
+                    "The field similarity must be finite and in [0, 1], but it is " + similarity + ".");
+            }
+        }
+
+        private static void ValidateValues(string fieldName, bool missing, double? similarity, double? weightedContribution)
+        {
+            if (missing)
+            {
+                if (similarity.HasValue || weightedContribution.HasValue)
+                {
+                    throw new ArgumentException(
+                        "A missing field must have a null similarity and a null weighted contribution for field '" + fieldName + "'.",
+                        nameof(missing));
+                }
+
+                return;
+            }
+
+            ValidatePresentValues(fieldName, similarity, weightedContribution);
+        }
+
+        private static void ValidateWeight(double weight)
+        {
+            if (!double.IsFinite(weight) || weight <= 0.0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(weight),
+                    weight,
+                    "The field weight must be finite and greater than 0, but it is " + weight + ".");
+            }
+        }
     }
 }

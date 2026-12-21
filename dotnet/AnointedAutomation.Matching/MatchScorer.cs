@@ -76,26 +76,7 @@ namespace AnointedAutomation.Matching
                     "The ambiguity margin must be finite and in [0, 1], but it is " + ambiguityMargin + ".");
             }
 
-            HashSet<string> names = new HashSet<string>(StringComparer.Ordinal);
-            List<MatchField<T>> copy = new List<MatchField<T>>(fields.Count);
-            foreach (MatchField<T> field in fields)
-            {
-                if (object.ReferenceEquals(field, null))
-                {
-                    throw new ArgumentNullException(nameof(fields), "The field list holds a null entry.");
-                }
-
-                if (!names.Add(field.Name))
-                {
-                    throw new ArgumentException(
-                        "The field name '" + field.Name + "' appears more than once; field names must be unique.",
-                        nameof(fields));
-                }
-
-                copy.Add(field);
-            }
-
-            this.fields = copy.AsReadOnly();
+            this.fields = CopyFields(fields);
             this.idSelector = idSelector;
             this.threshold = threshold;
             this.ambiguityMargin = ambiguityMargin;
@@ -124,52 +105,12 @@ namespace AnointedAutomation.Matching
                 throw new ArgumentNullException(nameof(candidates));
             }
 
-            List<MatchCandidate<T>> all = new List<MatchCandidate<T>>();
-            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (T candidate in candidates)
-            {
-                if (object.ReferenceEquals(candidate, null))
-                {
-                    throw new ArgumentNullException(nameof(candidates), "The candidate sequence holds a null entry.");
-                }
-
-                MatchCandidate<T> scored = Score(query, candidate);
-                if (!ids.Add(scored.Id))
-                {
-                    throw new ArgumentException(
-                        "The candidate id '" + scored.Id + "' appears more than once; candidate ids must be unique.",
-                        nameof(candidates));
-                }
-
-                all.Add(scored);
-            }
-
-            List<MatchCandidate<T>> accepted = new List<MatchCandidate<T>>();
-            foreach (MatchCandidate<T> candidate in all)
-            {
-                if (candidate.Score.HasValue && candidate.Score.Value >= threshold)
-                {
-                    accepted.Add(candidate);
-                }
-            }
-
+            List<MatchCandidate<T>> all = AllScored(query, candidates);
+            List<MatchCandidate<T>> accepted = Accepted(all);
             accepted.Sort(CompareAccepted);
 
-            bool isAmbiguous = false;
-            if (accepted.Count >= 2)
-            {
-                double? difference = accepted[0].Score - accepted[1].Score;
-                if (difference.HasValue && difference.Value <= ambiguityMargin)
-                {
-                    isAmbiguous = true;
-                }
-            }
-
-            MatchCandidate<T>? best = null;
-            if (!isAmbiguous && accepted.Count > 0)
-            {
-                best = accepted[0];
-            }
+            bool isAmbiguous = IsAmbiguous(accepted);
+            MatchCandidate<T>? best = Best(accepted, isAmbiguous);
 
             return new MatchResult<T>(accepted.AsReadOnly(), all.AsReadOnly(), isAmbiguous, best);
         }
@@ -244,6 +185,55 @@ namespace AnointedAutomation.Matching
             return new MatchCandidate<T>(candidate, id, score, contributions.AsReadOnly());
         }
 
+        private List<MatchCandidate<T>> Accepted(List<MatchCandidate<T>> all)
+        {
+            List<MatchCandidate<T>> accepted = new List<MatchCandidate<T>>();
+            foreach (MatchCandidate<T> candidate in all)
+            {
+                if (candidate.Score.HasValue && candidate.Score.Value >= threshold)
+                {
+                    accepted.Add(candidate);
+                }
+            }
+
+            return accepted;
+        }
+
+        private List<MatchCandidate<T>> AllScored(T query, IEnumerable<T> candidates)
+        {
+            List<MatchCandidate<T>> all = new List<MatchCandidate<T>>();
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (T candidate in candidates)
+            {
+                if (object.ReferenceEquals(candidate, null))
+                {
+                    throw new ArgumentNullException(nameof(candidates), "The candidate sequence holds a null entry.");
+                }
+
+                MatchCandidate<T> scored = Score(query, candidate);
+                if (!ids.Add(scored.Id))
+                {
+                    throw new ArgumentException(
+                        "The candidate id '" + scored.Id + "' appears more than once; candidate ids must be unique.",
+                        nameof(candidates));
+                }
+
+                all.Add(scored);
+            }
+
+            return all;
+        }
+
+        private static MatchCandidate<T>? Best(List<MatchCandidate<T>> accepted, bool isAmbiguous)
+        {
+            if (!isAmbiguous && accepted.Count > 0)
+            {
+                return accepted[0];
+            }
+
+            return null;
+        }
+
         /// <summary>
         /// Orders accepted candidates by score descending, then by id ascending ordinally.
         /// </summary>
@@ -259,6 +249,37 @@ namespace AnointedAutomation.Matching
             }
 
             return StringComparer.Ordinal.Compare(first.Id, second.Id);
+        }
+
+        /// <summary>
+        /// Copies the field list, refusing a null entry and duplicate field names.
+        /// </summary>
+        /// <param name="fields">The field list to copy.</param>
+        /// <returns>The read-only field copy.</returns>
+        /// <exception cref="ArgumentNullException">The list holds a null entry.</exception>
+        /// <exception cref="ArgumentException">Two fields share a name.</exception>
+        private static IReadOnlyList<MatchField<T>> CopyFields(IReadOnlyList<MatchField<T>> fields)
+        {
+            HashSet<string> names = new HashSet<string>(StringComparer.Ordinal);
+            List<MatchField<T>> copy = new List<MatchField<T>>(fields.Count);
+            foreach (MatchField<T> field in fields)
+            {
+                if (object.ReferenceEquals(field, null))
+                {
+                    throw new ArgumentNullException(nameof(fields), "The field list holds a null entry.");
+                }
+
+                if (!names.Add(field.Name))
+                {
+                    throw new ArgumentException(
+                        "The field name '" + field.Name + "' appears more than once; field names must be unique.",
+                        nameof(fields));
+                }
+
+                copy.Add(field);
+            }
+
+            return copy.AsReadOnly();
         }
 
         /// <summary>
@@ -281,6 +302,17 @@ namespace AnointedAutomation.Matching
             }
 
             return id;
+        }
+
+        private bool IsAmbiguous(List<MatchCandidate<T>> accepted)
+        {
+            if (accepted.Count < 2)
+            {
+                return false;
+            }
+
+            double? difference = accepted[0].Score - accepted[1].Score;
+            return difference.HasValue && difference.Value <= ambiguityMargin;
         }
     }
 }
