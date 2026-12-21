@@ -40,16 +40,6 @@ namespace AnointedAutomation.Compliance
         private readonly ScannedTextCache textCache;
 
         /// <summary>
-        /// Creates a context over one checkout with the default <see cref="ScanOptions"/>.
-        /// </summary>
-        /// <param name="rootPath">The repository root to inspect.</param>
-        /// <exception cref="ArgumentException"><paramref name="rootPath"/> is null, empty or whitespace.</exception>
-        public CollectorContext(string rootPath)
-            : this(rootPath, ScanOptions.Default)
-        {
-        }
-
-        /// <summary>
         /// The directory names of the compliance tool itself: the auditor package, its command-line front end and its
         /// tests. A walk never reports a file under one of them, so the tool does not flag its own detector pattern
         /// strings or the fixtures it uses to test those detectors. Matching a whole path segment means the exclusion
@@ -59,6 +49,16 @@ namespace AnointedAutomation.Compliance
         {
             "AnointedAutomation.Compliance", "AnointedAutomation.Compliance.Cli", "AnointedAutomation.Compliance.Tests"
         };
+
+        /// <summary>
+        /// Creates a context over one checkout with the default <see cref="ScanOptions"/>.
+        /// </summary>
+        /// <param name="rootPath">The repository root to inspect.</param>
+        /// <exception cref="ArgumentException"><paramref name="rootPath"/> is null, empty or whitespace.</exception>
+        public CollectorContext(string rootPath)
+            : this(rootPath, ScanOptions.Default)
+        {
+        }
 
         /// <summary>
         /// Creates a context over one checkout.
@@ -92,14 +92,11 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// The paths skipped so far because an exclude glob matched, sorted; a folder ends in a slash.
         /// </summary>
-        public IReadOnlyList<string> ExcludedPaths
+        public IReadOnlyList<string> GetExcludedPaths()
         {
-            get
+            lock (scopeGate)
             {
-                lock (scopeGate)
-                {
-                    return new List<string>(excludedPaths);
-                }
+                return new List<string>(excludedPaths);
             }
         }
 
@@ -197,12 +194,12 @@ namespace AnointedAutomation.Compliance
             }
             catch (IOException ex)
             {
-                LogMessage.Warning("CollectorContext.TryReadTextFile: the file '" + relativePath + "' could not be read.", ex);
+                LogMessage.Warning("CollectorContext.TryReadTextFile: the file '" + relativePath + CouldNotBeRead, ex);
                 return false;
             }
             catch (UnauthorizedAccessException ex)
             {
-                LogMessage.Warning("CollectorContext.TryReadTextFile: the file '" + relativePath + "' could not be read.", ex);
+                LogMessage.Warning("CollectorContext.TryReadTextFile: the file '" + relativePath + CouldNotBeRead, ex);
                 return false;
             }
             catch (ArgumentException ex)
@@ -329,6 +326,11 @@ namespace AnointedAutomation.Compliance
         /// pulled into memory, so an audit of a checkout holding a generated bundle does not exhaust the machine.
         /// </summary>
         internal const long MaxTextFileBytes = 4L * 1024L * 1024L;
+
+        /// <summary>
+        /// The suffix shared by the messages that report a path that could not be read.
+        /// </summary>
+        private const string CouldNotBeRead = "' could not be read.";
 
         /// <summary>
         /// Finds files at or under the root by exact name, by extension, or both.
@@ -461,7 +463,7 @@ namespace AnointedAutomation.Compliance
             catch (UnauthorizedAccessException ex)
             {
                 // An unreadable directory must not fail the whole audit; keep what was gathered.
-                LogMessage.Warning("CollectorContext.FindFiles: part of the checkout under '" + RootPath + "' could not be read.", ex);
+                LogMessage.Warning("CollectorContext.FindFiles: part of the checkout under '" + RootPath + CouldNotBeRead, ex);
             }
 
             matches.Sort(StringComparer.Ordinal);
@@ -611,12 +613,12 @@ namespace AnointedAutomation.Compliance
             }
             catch (IOException ex)
             {
-                LogMessage.Warning("CollectorContext.FileExists: the directory of '" + fullPath + "' could not be read.", ex);
+                LogMessage.Warning("CollectorContext.FileExists: the directory of '" + fullPath + CouldNotBeRead, ex);
                 return false;
             }
             catch (UnauthorizedAccessException ex)
             {
-                LogMessage.Warning("CollectorContext.FileExists: the directory of '" + fullPath + "' could not be read.", ex);
+                LogMessage.Warning("CollectorContext.FileExists: the directory of '" + fullPath + CouldNotBeRead, ex);
                 return false;
             }
 
