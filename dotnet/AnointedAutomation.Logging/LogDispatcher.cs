@@ -159,6 +159,9 @@ namespace AnointedAutomation.Optimization.Logging
         /// </summary>
         private static void Invoke(LogMessage.LogAddedEventHandler handler, LogMessage log)
         {
+            // A subscriber's exception type is unknown and must not reach the logging caller, so the catch is deliberately
+            // broad; CA1031 is disabled only here for that isolation guarantee.
+#pragma warning disable CA1031
             try
             {
                 handler(log, new LogMessageEventArgs(log));
@@ -181,6 +184,7 @@ namespace AnointedAutomation.Optimization.Logging
                 }
                 LoggingFaults.LogFailure($"LogAdded subscriber {declaringTypeName}.{handler.Method.Name} threw while handling a {log.messageType} log from {log.LocalOperationName}", ex);
             }
+#pragma warning restore CA1031
         }
     }
 }

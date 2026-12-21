@@ -85,29 +85,8 @@ namespace AnointedAutomation.Optimization.Logging
         /// Factory constructor: uses the compiler-supplied caller information instead of a stack walk.
         /// </summary>
         private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string callerMemberName, string callerFilePath, int callerLineNumber)
-            : this(id, messageType, message, exception, null, null, callerMemberName, callerFilePath, callerLineNumber)
-        {
-        }
-
-        /// <summary>
-        /// Factory constructor with an explicit category (null derives it from the caller file) and call-site properties
-        /// (merged over the active <see cref="Scope"/> properties).
-        /// </summary>
-        private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
         {
             this.id = id;
-            this.Category = category == null ? FileStem(callerFilePath) : category;
-            ApplyProperties(this, callProperties);
-            timeStamp = DateTime.UtcNow;
-            MessageSource = MessageSourceSetter;
-            this.CallerMemberName = callerMemberName;
-            this.CallerFilePath = callerFilePath;
-            this.callerLineNumber = callerLineNumber;
-            LocalOperationName = FormatOperationName(callerMemberName, callerFilePath, callerLineNumber);
-            if (LocalOperationName == null)
-            {
-                LocalOperationName = GetMethodNameFromStackTrace(new StackTrace());
-            }
             this.messageType = messageType;
             if (exception == null)
             {
@@ -117,7 +96,18 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 // The full ToString keeps the type, inner exceptions and the stack with file:line, so the message alone is complete.
                 this.Message = message + Environment.NewLine + exception.ToString();
-                ExceptionType = exception.GetType().FullName;
+                this.ExceptionType = exception.GetType().FullName;
+            }
+            this.timeStamp = DateTime.UtcNow;
+            this.MessageSource = MessageSourceSetter;
+            this.CallerMemberName = callerMemberName;
+            this.CallerFilePath = callerFilePath;
+            this.callerLineNumber = callerLineNumber;
+            this.Category = FileStem(callerFilePath);
+            this.LocalOperationName = FormatOperationName(callerMemberName, callerFilePath, callerLineNumber);
+            if (this.LocalOperationName == null)
+            {
+                this.LocalOperationName = GetMethodNameFromStackTrace(new StackTrace());
             }
             RaiseLogAdded(this);
         }
@@ -529,13 +519,45 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
+        /// Records the message in every active <see cref="LogStoreCapture"/> of this async flow, then hands it to the
+        /// <see cref="LogAdded"/> subscribers (or to the pre-subscription buffer when none has subscribed yet).
+        /// </summary>
+        /// <param name="log">The new message.</param>
+        internal static void RaiseLogAdded(LogMessage log)
+        {
+            LogStoreCapture.Record(log);
+            Dispatcher.Raise(log);
+        }
+
+        /// <summary>
+        /// For an async state machine MoveNext frame, extracts the real method name from the compiler-generated
+        /// type name (the declaring type, a plus, the method name inside angle brackets, then a state-machine
+        /// suffix). Null when the frame is not such a method.
+        /// </summary>
+        private static string? GetAsyncStateMachineMethodName(System.Reflection.MethodBase method)
+        {
+            if (!string.Equals(method.Name, "MoveNext", StringComparison.Ordinal)) return null;
+            string declaringTypeName = DescribeDeclaringType(method);
+            if (!declaringTypeName.Contains("+<") || !declaringTypeName.Contains(">d")) return null;
+            int startIndex = declaringTypeName.IndexOf("+<") + 2;
+            int endIndex = declaringTypeName.IndexOf(">d", startIndex);
+            if (startIndex > 1 && endIndex > startIndex)
+            {
+                string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
+                // Get the actual class name (before the +)
+                string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
+                return $"{actualClassName}.{actualMethodName}";
+            }
+            return null;
+        }
+
+        /// <summary>
         /// Extracts the actual method name from async state machine types
         /// </summary>
         /// <param name="stackTrace">The stack trace to analyze</param>
         /// <returns>The formatted method name</returns>
         private static string GetMethodNameFromStackTrace(StackTrace stackTrace)
         {
-            // Walk up the stack to find the first non-framework method
             for (int i = 1; i < stackTrace.FrameCount; i++)
             {
                 StackFrame? frame = stackTrace.GetFrame(i);
@@ -544,49 +566,20 @@ namespace AnointedAutomation.Optimization.Logging
                 System.Reflection.MethodBase? method = frame.GetMethod();
                 if (method == null) continue;
 
-                string declaringTypeName = DescribeDeclaringType(method);
-                string methodName = method.Name;
+                if (IsLogMessageConstructor(method)) continue;
 
-                // Skip LogMessage constructors
-                if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal)) continue;
+                string? asyncMethodName = GetAsyncStateMachineMethodName(method);
+                if (asyncMethodName != null) return asyncMethodName;
 
-                // Check if this is an async state machine generated method
-                if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal) && declaringTypeName.Contains("+<") && declaringTypeName.Contains(">d"))
-                {
-                    // Extract the actual method name from the compiler-generated type name
-                    // Format: Namespace.Class+<MethodName>d__XX
-                    int startIndex = declaringTypeName.IndexOf("+<") + 2;
-                    int endIndex = declaringTypeName.IndexOf(">d", startIndex);
-                    
-                    if (startIndex > 1 && endIndex > startIndex)
-                    {
-                        string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
-                        // Get the actual class name (before the +)
-                        string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
-                        return $"{actualClassName}.{actualMethodName}";
-                    }
-                }
+                if (IsLambdaOrAnonymous(method.Name)) continue;
 
-                // Check if this is a lambda or anonymous method  
-                if (methodName.Contains("<") && methodName.Contains(">"))
-                {
-                    // This is a lambda/anonymous method, keep looking up the stack
-                    continue;
-                }
-
-                // For regular methods, return the full name
-                return $"{declaringTypeName}.{methodName}";
+                return $"{DescribeDeclaringType(method)}.{method.Name}";
             }
 
-            // Fallback to the first frame method
             StackFrame? fallbackFrame = stackTrace.GetFrame(1);
-            if (fallbackFrame != null)
+            if (fallbackFrame != null && fallbackFrame.GetMethod() is System.Reflection.MethodBase fallbackMethod)
             {
-                System.Reflection.MethodBase? method = fallbackFrame.GetMethod();
-                if (method != null)
-                {
-                    return $"{DescribeDeclaringType(method)}.{method.Name}";
-                }
+                return $"{DescribeDeclaringType(fallbackMethod)}.{fallbackMethod.Name}";
             }
 
             // No frame could be resolved: say so with the facts we have instead of pretending to know the caller.
@@ -594,14 +587,19 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Records the message in every active <see cref="LogStoreCapture"/> of this async flow, then hands it to the
-        /// <see cref="LogAdded"/> subscribers (or to the pre-subscription buffer when none has subscribed yet).
+        /// True for a lambda or anonymous method, whose generated name the stack walk skips.
         /// </summary>
-        /// <param name="log">The new message.</param>
-        private static void RaiseLogAdded(LogMessage log)
+        private static bool IsLambdaOrAnonymous(string methodName)
         {
-            LogStoreCapture.Record(log);
-            Dispatcher.Raise(log);
+            return methodName.Contains("<") && methodName.Contains(">");
+        }
+
+        /// <summary>
+        /// True when the method is a LogMessage constructor, which the stack walk must skip.
+        /// </summary>
+        private static bool IsLogMessageConstructor(System.Reflection.MethodBase method)
+        {
+            return method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal);
         }
 
         // Define the delegate and event

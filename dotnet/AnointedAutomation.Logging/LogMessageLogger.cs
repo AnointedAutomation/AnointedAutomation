@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Extensions.Logging;
 
 namespace AnointedAutomation.Optimization.Logging
@@ -36,20 +37,16 @@ namespace AnointedAutomation.Optimization.Logging
         /// <inheritdoc />
         public IDisposable BeginScope<TState>(TState state) where TState : notnull
         {
-            List<(string Key, object? Value)> pairs = new List<(string Key, object? Value)>();
+            List<(string Key, object? Value)> pairs;
             if (state is IEnumerable<KeyValuePair<string, object?>> values)
             {
-                foreach (KeyValuePair<string, object?> pair in values)
-                {
-                    if (!string.Equals(pair.Key, "{OriginalFormat}", StringComparison.Ordinal))
-                    {
-                        pairs.Add((pair.Key, pair.Value));
-                    }
-                }
+                pairs = values.Where(pair => !string.Equals(pair.Key, "{OriginalFormat}", StringComparison.Ordinal))
+                    .Select(pair => (pair.Key, pair.Value))
+                    .ToList();
             }
             else
             {
-                pairs.Add(("scope", state.ToString()));
+                pairs = new List<(string Key, object? Value)> { ("scope", state.ToString()) };
             }
             return LogMessage.Scope(pairs.ToArray());
         }
