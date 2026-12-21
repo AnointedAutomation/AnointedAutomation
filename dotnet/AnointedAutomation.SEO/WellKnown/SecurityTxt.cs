@@ -28,15 +28,33 @@ namespace AnointedAutomation.SEO.WellKnown
             RegexOptions.CultureInvariant,
             TimeSpan.FromSeconds(1));
 
-        internal readonly List<string> _acknowledgments = new List<string>();
-        internal readonly List<string> _canonicals = new List<string>();
-        internal readonly List<string> _comments = new List<string>();
-        internal readonly List<string> _contacts = new List<string>();
-        internal readonly List<string> _encryptions = new List<string>();
-        internal readonly List<string> _hirings = new List<string>();
-        internal readonly List<string> _policies = new List<string>();
-        internal DateTimeOffset? _expires;
-        internal string[]? _preferredLanguages;
+        private readonly List<string> _acknowledgments = new List<string>();
+        private readonly List<string> _canonicals = new List<string>();
+        private readonly List<string> _comments = new List<string>();
+        private readonly List<string> _contacts = new List<string>();
+        private readonly List<string> _encryptions = new List<string>();
+        private readonly List<string> _hirings = new List<string>();
+        private readonly List<string> _policies = new List<string>();
+        private DateTimeOffset? _expires;
+        private string[]? _preferredLanguages;
+
+        internal IReadOnlyList<string> Acknowledgments { get { return _acknowledgments; } }
+
+        internal IReadOnlyList<string> Canonicals { get { return _canonicals; } }
+
+        internal IReadOnlyList<string> Comments { get { return _comments; } }
+
+        internal IReadOnlyList<string> Contacts { get { return _contacts; } }
+
+        internal IReadOnlyList<string> Encryptions { get { return _encryptions; } }
+
+        internal DateTimeOffset? Expires { get { return _expires; } }
+
+        internal IReadOnlyList<string> Hirings { get { return _hirings; } }
+
+        internal IReadOnlyList<string> Policies { get { return _policies; } }
+
+        internal IReadOnlyList<string> PreferredLanguages { get { return _preferredLanguages == null ? Array.Empty<string>() : _preferredLanguages; } }
 
         /// <summary>Adds an Acknowledgments line (RFC 9116 section 2.5.3).</summary>
         /// <param name="uri">An <c>https://</c> URI.</param>
@@ -265,15 +283,19 @@ namespace AnointedAutomation.SEO.WellKnown
         /// <param name="builder">The builder whose fields have been validated.</param>
         internal SecurityTxt(SecurityTxtBuilder builder)
         {
-            _contacts = new List<string>(builder._contacts);
-            expires = builder._expires ?? throw new InvalidOperationException("A security.txt file needs exactly one Expires (RFC 9116 section 2.5.5).");
-            _encryptions = new List<string>(builder._encryptions);
-            _acknowledgments = new List<string>(builder._acknowledgments);
-            _preferredLanguages = builder._preferredLanguages == null ? Array.Empty<string>() : builder._preferredLanguages;
-            _canonicals = new List<string>(builder._canonicals);
-            _policies = new List<string>(builder._policies);
-            _hirings = new List<string>(builder._hirings);
-            _comments = new List<string>(builder._comments);
+            _contacts = new List<string>(builder.Contacts);
+            expires = builder.Expires ?? throw new InvalidOperationException("A security.txt file needs exactly one Expires (RFC 9116 section 2.5.5).");
+            _encryptions = new List<string>(builder.Encryptions);
+            _acknowledgments = new List<string>(builder.Acknowledgments);
+            _preferredLanguages = new string[builder.PreferredLanguages.Count];
+            for (int i = 0; i < builder.PreferredLanguages.Count; i++)
+            {
+                _preferredLanguages[i] = builder.PreferredLanguages[i];
+            }
+            _canonicals = new List<string>(builder.Canonicals);
+            _policies = new List<string>(builder.Policies);
+            _hirings = new List<string>(builder.Hirings);
+            _comments = new List<string>(builder.Comments);
         }
 
         /// <summary>The Acknowledgments values (RFC 9116 section 2.5.3).</summary>
