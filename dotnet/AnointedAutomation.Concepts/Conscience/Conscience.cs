@@ -43,7 +43,7 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <param name="ct">Cancels the judgment.</param>
         /// <returns>The result.</returns>
         /// <exception cref="ArgumentNullException">The action is null.</exception>
-        /// <exception cref="Reasoning.Language.InterpretationRejected">The judgment reply is not valid.</exception>
+        /// <exception cref="Reasoning.Language.InterpretationRejectedException">The judgment reply is not valid.</exception>
         public async Task<ConscienceResult> Check(ConscienceAction action, CancellationToken ct)
         {
             if (action == null)

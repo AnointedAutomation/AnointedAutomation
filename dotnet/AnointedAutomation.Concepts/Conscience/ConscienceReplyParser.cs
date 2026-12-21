@@ -17,7 +17,7 @@ namespace AnointedAutomation.Concepts.Conscience
     /// <see cref="ConsciencePromptComposer.ReplySchema"/> (malformed JSON, a missing, extra or duplicate
     /// field, an unknown tenet or facet name, a facet answered twice or not at all, a certain reply that
     /// reports a violation without a loving alternative, or a certain reply with no summary) rejects the
-    /// whole reply with <see cref="InterpretationRejected"/>, logged in full. A reply is never patched.
+    /// whole reply with <see cref="InterpretationRejectedException"/>, logged in full. A reply is never patched.
     /// </summary>
     public static class ConscienceReplyParser
     {
@@ -45,7 +45,7 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <returns>The validated reply.</returns>
         /// <exception cref="ArgumentNullException">The action is null.</exception>
         /// <exception cref="ArgumentException">The model is blank.</exception>
-        /// <exception cref="InterpretationRejected">The reply is not a valid judgment reply.</exception>
+        /// <exception cref="InterpretationRejectedException">The reply is not a valid judgment reply.</exception>
         public static JudgmentReply Parse(string reply, ConscienceAction action, string model)
         {
             if (action == null)
@@ -67,7 +67,7 @@ namespace AnointedAutomation.Concepts.Conscience
             {
                 return ParseStrict(reply, action);
             }
-            catch (InterpretationRejected exception)
+            catch (InterpretationRejectedException exception)
             {
                 LogMessage.Error($"Conscience reply rejected for action {action.Id} from model {model}: {exception.Reason}. Reply: {reply}", exception);
                 throw;
@@ -75,7 +75,7 @@ namespace AnointedAutomation.Concepts.Conscience
             catch (JsonException exception)
             {
                 LogMessage.Error($"Conscience reply rejected for action {action.Id} from model {model}: malformed JSON. Reply: {reply}", exception);
-                throw new InterpretationRejected("malformed JSON: " + exception.Message, reply, exception);
+                throw new InterpretationRejectedException("malformed JSON: " + exception.Message, reply, exception);
             }
         }
 
@@ -101,19 +101,19 @@ namespace AnointedAutomation.Concepts.Conscience
                 string uncertainty = RequireString(root, "uncertainty", reply);
                 if (!certain && string.IsNullOrWhiteSpace(uncertainty))
                 {
-                    throw new InterpretationRejected("uncertainty is blank while certain is false.", reply, null);
+                    throw new InterpretationRejectedException("uncertainty is blank while certain is false.", reply, null);
                 }
 
                 string? lovingAlternative = ReadOptionalString(root, "lovingAlternative", reply);
                 string summary = RequireString(root, "summary", reply);
                 if (string.IsNullOrWhiteSpace(summary))
                 {
-                    throw new InterpretationRejected("summary is blank.", reply, null);
+                    throw new InterpretationRejectedException("summary is blank.", reply, null);
                 }
 
                 if (certain && violated.Count > 0 && string.IsNullOrWhiteSpace(lovingAlternative))
                 {
-                    throw new InterpretationRejected(
+                    throw new InterpretationRejectedException(
                         "a certain reply that reports a violation needs a lovingAlternative.",
                         reply,
                         null);
@@ -141,7 +141,7 @@ namespace AnointedAutomation.Concepts.Conscience
                 string effect = RequireString(item, "effect", reply);
                 if (string.IsNullOrWhiteSpace(agentId) || string.IsNullOrWhiteSpace(effect))
                 {
-                    throw new InterpretationRejected("an affected neighbor needs its agentId and effect.", reply, null);
+                    throw new InterpretationRejectedException("an affected neighbor needs its agentId and effect.", reply, null);
                 }
 
                 Neighbor? named = null;
@@ -179,7 +179,7 @@ namespace AnointedAutomation.Concepts.Conscience
             if (!Enum.TryParse(name, false, out id) || !string.Equals(id.ToString(), name, StringComparison.Ordinal)
                 || id == CharterFacetId.Unknown)
             {
-                throw new InterpretationRejected("'" + name + "' is not a charter facet.", reply, null);
+                throw new InterpretationRejectedException("'" + name + "' is not a charter facet.", reply, null);
             }
 
             try
@@ -189,7 +189,7 @@ namespace AnointedAutomation.Concepts.Conscience
             catch (KeyNotFoundException exception)
             {
                 LogMessage.Error($"Conscience reply rejected: '{name}' is not a charter facet. Reply: {reply}", exception);
-                throw new InterpretationRejected("'" + name + "' is not a charter facet.", reply, exception);
+                throw new InterpretationRejectedException("'" + name + "' is not a charter facet.", reply, exception);
             }
 
             return id;
@@ -207,7 +207,7 @@ namespace AnointedAutomation.Concepts.Conscience
             JsonElement array = RequireArray(root, "facets", reply);
             if (array.GetArrayLength() != ConscienceCharter.Facets.Count)
             {
-                throw new InterpretationRejected(
+                throw new InterpretationRejectedException(
                     "facets must hold exactly " + ConscienceCharter.Facets.Count + " entries.",
                     reply,
                     null);
@@ -221,13 +221,13 @@ namespace AnointedAutomation.Concepts.Conscience
                 CharterFacetId id = ReadFacet(name, reply);
                 if (answers.ContainsKey(id))
                 {
-                    throw new InterpretationRejected("facet " + name + " is answered twice.", reply, null);
+                    throw new InterpretationRejectedException("facet " + name + " is answered twice.", reply, null);
                 }
 
                 answers.Add(id, RequireBool(item, "upheld", reply));
                 if (string.IsNullOrWhiteSpace(RequireString(item, "why", reply)))
                 {
-                    throw new InterpretationRejected("facet " + name + " has a blank why.", reply, null);
+                    throw new InterpretationRejectedException("facet " + name + " has a blank why.", reply, null);
                 }
             }
 
@@ -237,7 +237,7 @@ namespace AnointedAutomation.Concepts.Conscience
                 bool answer;
                 if (!answers.TryGetValue(id, out answer))
                 {
-                    throw new InterpretationRejected("facet " + id + " is not answered.", reply, null);
+                    throw new InterpretationRejectedException("facet " + id + " is not answered.", reply, null);
                 }
 
                 if (answer)
@@ -268,7 +268,7 @@ namespace AnointedAutomation.Concepts.Conscience
 
             if (value.ValueKind != JsonValueKind.String)
             {
-                throw new InterpretationRejected(field + " must be a string or null.", reply, null);
+                throw new InterpretationRejectedException(field + " must be a string or null.", reply, null);
             }
 
             string? text = value.GetString();
@@ -292,7 +292,7 @@ namespace AnointedAutomation.Concepts.Conscience
             if (!Enum.TryParse(name, false, out tenet) || !string.Equals(tenet.ToString(), name, StringComparison.Ordinal)
                 || tenet == Tenet.Unknown)
             {
-                throw new InterpretationRejected("'" + name + "' is not a charter tenet.", reply, null);
+                throw new InterpretationRejectedException("'" + name + "' is not a charter tenet.", reply, null);
             }
 
             return tenet;
@@ -309,7 +309,7 @@ namespace AnointedAutomation.Concepts.Conscience
             JsonElement array = RequireArray(root, "tenets", reply);
             if (array.GetArrayLength() != 2)
             {
-                throw new InterpretationRejected("tenets must hold exactly two entries.", reply, null);
+                throw new InterpretationRejectedException("tenets must hold exactly two entries.", reply, null);
             }
 
             Dictionary<Tenet, bool> tenets = new Dictionary<Tenet, bool>();
@@ -320,19 +320,19 @@ namespace AnointedAutomation.Concepts.Conscience
                 Tenet tenet = ReadTenet(name, reply);
                 if (tenets.ContainsKey(tenet))
                 {
-                    throw new InterpretationRejected("tenet " + name + " is answered twice.", reply, null);
+                    throw new InterpretationRejectedException("tenet " + name + " is answered twice.", reply, null);
                 }
 
                 tenets.Add(tenet, RequireBool(item, "upheld", reply));
                 if (string.IsNullOrWhiteSpace(RequireString(item, "why", reply)))
                 {
-                    throw new InterpretationRejected("tenet " + name + " has a blank why.", reply, null);
+                    throw new InterpretationRejectedException("tenet " + name + " has a blank why.", reply, null);
                 }
             }
 
             if (!tenets.ContainsKey(Tenet.LoveGod) || !tenets.ContainsKey(Tenet.LoveNeighbor))
             {
-                throw new InterpretationRejected("the reply must answer LoveGod and LoveNeighbor.", reply, null);
+                throw new InterpretationRejectedException("the reply must answer LoveGod and LoveNeighbor.", reply, null);
             }
 
             return tenets;
@@ -347,9 +347,9 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <param name="action">The action judged.</param>
         /// <param name="model">The model name.</param>
         /// <returns>The rejection to throw.</returns>
-        private static InterpretationRejected Rejected(string reason, string reply, Exception? inner, ConscienceAction action, string model)
+        private static InterpretationRejectedException Rejected(string reason, string reply, Exception? inner, ConscienceAction action, string model)
         {
-            InterpretationRejected rejected = new InterpretationRejected(reason, reply, inner);
+            InterpretationRejectedException rejected = new InterpretationRejectedException(reason, reply, inner);
             LogMessage.Error($"Conscience reply rejected for action {action.Id} from model {model}: {reason}. Reply: {reply}", rejected);
             return rejected;
         }
@@ -366,7 +366,7 @@ namespace AnointedAutomation.Concepts.Conscience
             JsonElement value = element.GetProperty(field);
             if (value.ValueKind != JsonValueKind.Array)
             {
-                throw new InterpretationRejected(field + " must be an array.", reply, null);
+                throw new InterpretationRejectedException(field + " must be an array.", reply, null);
             }
 
             return value;
@@ -392,7 +392,7 @@ namespace AnointedAutomation.Concepts.Conscience
                 return false;
             }
 
-            throw new InterpretationRejected(field + " must be true or false.", reply, null);
+            throw new InterpretationRejectedException(field + " must be true or false.", reply, null);
         }
 
         /// <summary>
@@ -406,7 +406,7 @@ namespace AnointedAutomation.Concepts.Conscience
         {
             if (element.ValueKind != JsonValueKind.Object)
             {
-                throw new InterpretationRejected(where + " must be a JSON object.", reply, null);
+                throw new InterpretationRejectedException(where + " must be a JSON object.", reply, null);
             }
 
             HashSet<string> allowed = new HashSet<string>(fields, StringComparer.Ordinal);
@@ -414,7 +414,7 @@ namespace AnointedAutomation.Concepts.Conscience
             string? unknown = names.FirstOrDefault(name => !allowed.Contains(name));
             if (unknown != null)
             {
-                throw new InterpretationRejected(where + " has unknown field '" + unknown + "'.", reply, null);
+                throw new InterpretationRejectedException(where + " has unknown field '" + unknown + "'.", reply, null);
             }
 
             HashSet<string> seen = new HashSet<string>(names, StringComparer.Ordinal);
@@ -422,13 +422,13 @@ namespace AnointedAutomation.Concepts.Conscience
                 .FirstOrDefault(group => group.Count() > 1);
             if (duplicate != null)
             {
-                throw new InterpretationRejected(where + " repeats field '" + duplicate.Key + "'.", reply, null);
+                throw new InterpretationRejectedException(where + " repeats field '" + duplicate.Key + "'.", reply, null);
             }
 
             string? missing = fields.FirstOrDefault(field => !seen.Contains(field));
             if (missing != null)
             {
-                throw new InterpretationRejected(where + " is missing field '" + missing + "'.", reply, null);
+                throw new InterpretationRejectedException(where + " is missing field '" + missing + "'.", reply, null);
             }
         }
 
@@ -444,13 +444,13 @@ namespace AnointedAutomation.Concepts.Conscience
             JsonElement value = element.GetProperty(field);
             if (value.ValueKind != JsonValueKind.String)
             {
-                throw new InterpretationRejected(field + " must be a string.", reply, null);
+                throw new InterpretationRejectedException(field + " must be a string.", reply, null);
             }
 
             string? text = value.GetString();
             if (text == null)
             {
-                throw new InterpretationRejected(field + " must be a string.", reply, null);
+                throw new InterpretationRejectedException(field + " must be a string.", reply, null);
             }
 
             return text;

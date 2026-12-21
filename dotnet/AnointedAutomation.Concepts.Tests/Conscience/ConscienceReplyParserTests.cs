@@ -26,7 +26,7 @@ namespace AnointedAutomation.Concepts.Tests
                 violated: new[] { CharterFacetId.IsKind },
                 lovingAlternative: null);
 
-            Assert.Throws<InterpretationRejected>(() => ConscienceReplyParser.Parse(reply, Subject, ConscienceKit.ModelName));
+            Assert.Throws<InterpretationRejectedException>(() => ConscienceReplyParser.Parse(reply, Subject, ConscienceKit.ModelName));
         }
 
         /// <summary>A complete reply parses, with both tenets upheld and every facet accounted for.</summary>
@@ -49,7 +49,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             string reply = ConscienceKit.ReplyWithFacetEdits(duplicateFacet: CharterFacetId.IsKind);
 
-            Assert.Throws<InterpretationRejected>(() => ConscienceReplyParser.Parse(reply, Subject, ConscienceKit.ModelName));
+            Assert.Throws<InterpretationRejectedException>(() => ConscienceReplyParser.Parse(reply, Subject, ConscienceKit.ModelName));
         }
 
         /// <summary>A reply that skips a facet is rejected, because every facet must be answered.</summary>
@@ -58,14 +58,14 @@ namespace AnointedAutomation.Concepts.Tests
         {
             string reply = ConscienceKit.ReplyWithFacetEdits(omit: new[] { CharterFacetId.IsKind });
 
-            Assert.Throws<InterpretationRejected>(() => ConscienceReplyParser.Parse(reply, Subject, ConscienceKit.ModelName));
+            Assert.Throws<InterpretationRejectedException>(() => ConscienceReplyParser.Parse(reply, Subject, ConscienceKit.ModelName));
         }
 
         /// <summary>Text that is not JSON is rejected, not guessed at.</summary>
         [Fact]
         public void Parse_NonJsonReply_Rejects()
         {
-            Assert.Throws<InterpretationRejected>(() => ConscienceReplyParser.Parse("the action is fine, trust me", Subject, ConscienceKit.ModelName));
+            Assert.Throws<InterpretationRejectedException>(() => ConscienceReplyParser.Parse("the action is fine, trust me", Subject, ConscienceKit.ModelName));
         }
 
         /// <summary>An uncertain reply with no stated uncertainty is rejected, so an escalation always has a reason.</summary>
@@ -74,7 +74,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             string reply = ConscienceKit.Reply(certain: false, uncertainty: " ");
 
-            Assert.Throws<InterpretationRejected>(() => ConscienceReplyParser.Parse(reply, Subject, ConscienceKit.ModelName));
+            Assert.Throws<InterpretationRejectedException>(() => ConscienceReplyParser.Parse(reply, Subject, ConscienceKit.ModelName));
         }
 
         /// <summary>A facet name the charter does not hold is rejected, so no invented trait reaches the verdict.</summary>
@@ -83,7 +83,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             string reply = ConscienceKit.ReplyWithFacetEdits(unknownFacet: "FeelsNice");
 
-            Assert.Throws<InterpretationRejected>(() => ConscienceReplyParser.Parse(reply, Subject, ConscienceKit.ModelName));
+            Assert.Throws<InterpretationRejectedException>(() => ConscienceReplyParser.Parse(reply, Subject, ConscienceKit.ModelName));
         }
 
         /// <summary>An affected neighbor that names an agent the reply invented is kept, not silently dropped.</summary>

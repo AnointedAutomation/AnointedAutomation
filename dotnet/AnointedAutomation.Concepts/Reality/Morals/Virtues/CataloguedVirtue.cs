@@ -53,15 +53,7 @@ namespace AnointedAutomation.Concepts
         /// <returns>True when the entry lists the facet's type as one it upholds.</returns>
         public override bool Upholds(DivineAttribute facet)
         {
-            foreach (Type type in Entry.UpholdsFacets)
-            {
-                if (type.IsInstanceOfType(facet))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return Entry.UpholdsFacets.Any(type => type.IsInstanceOfType(facet));
         }
     }
 }

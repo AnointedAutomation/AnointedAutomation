@@ -85,7 +85,7 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <param name="ct">Cancels this caller's wait; the shared call keeps running and is stored.</param>
         /// <returns>The result.</returns>
         /// <exception cref="ArgumentNullException">The action is null.</exception>
-        /// <exception cref="InterpretationRejected">The model reply is not a valid judgment reply.</exception>
+        /// <exception cref="InterpretationRejectedException">The model reply is not a valid judgment reply.</exception>
         public async Task<ConscienceResult> Judge(ConscienceAction action, CancellationToken ct)
         {
             if (action == null)
@@ -324,7 +324,17 @@ namespace AnointedAutomation.Concepts.Conscience
 
             string cacheKey = owner.OwnerId + "|" + actionKey + "|" + model.Name;
             Lazy<Task<ConscienceResult>> lazy = InFlight(cacheKey, action, actionKey);
-            Task<ConscienceResult> shared = lazy.Value;
+            Task<ConscienceResult> shared;
+            try
+            {
+                shared = lazy.Value;
+            }
+            catch
+            {
+                inFlight.TryRemove(new KeyValuePair<string, Lazy<Task<ConscienceResult>>>(cacheKey, lazy));
+                throw;
+            }
+
             Leave(cacheKey, lazy);
 
             return await shared.WaitAsync(ct).ConfigureAwait(false);
