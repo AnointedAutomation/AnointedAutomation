@@ -153,6 +153,31 @@ namespace AnointedAutomation.Deliverability.Readiness
             return new ReadinessReport(providers, findings.Findings);
         }
 
+        private static void AddFinding(RequirementRow row, RequirementStatus status, string provider, DeliverabilityReport findings)
+        {
+            if (status == RequirementStatus.Failed && row.Hard)
+            {
+                string reason = row.BulkOnly
+                    ? " and it is a hard requirement for bulk senders."
+                    : " and it is a hard requirement.";
+                findings.Add(new DeliverabilityFinding(
+                    FailedCode,
+                    DeliverabilitySeverity.Error,
+                    "The " + Label(provider) + " requirement " + row.Id + " is not met" + reason,
+                    provider + ":" + row.Id,
+                    row.Source));
+            }
+            if (status == RequirementStatus.NotAssessed)
+            {
+                findings.Add(new DeliverabilityFinding(
+                    NotAssessedCode,
+                    DeliverabilitySeverity.Info,
+                    "The " + Label(provider) + " requirement " + row.Id + " was not assessed, so it is not counted as a pass.",
+                    provider + ":" + row.Id,
+                    row.Source));
+            }
+        }
+
         /// <summary>Checks that a provider has at least one row, so neither provider is silently missing.</summary>
         /// <param name="rows">The parsed rows.</param>
         /// <param name="provider">The provider that must appear.</param>
@@ -196,6 +221,11 @@ namespace AnointedAutomation.Deliverability.Readiness
                 return RequirementStatus.NotApplicable;
             }
 
+            return EvaluateCheck(row, input, profile);
+        }
+
+        private static RequirementStatus EvaluateCheck(RequirementRow row, ReadinessInput input, SenderProfile profile)
+        {
             if (string.Equals(row.Check, SpfCheck, StringComparison.Ordinal))
             {
                 return HasError(input.Spf.Findings) ? RequirementStatus.Failed : RequirementStatus.Passed;
@@ -401,7 +431,7 @@ namespace AnointedAutomation.Deliverability.Readiness
             int weight = RequiredWeight(element, index);
             string source = RequiredString(element, "source", index);
 
-            return new RequirementRow(id, provider, check, hard, bulkOnly, marketingOnly, weight, source);
+            return new RequirementRow(id, provider, check, hard, (bulkOnly, marketingOnly), weight, source);
         }
 
         private static bool RequiredBoolean(JsonElement element, string name, int index)
@@ -453,6 +483,22 @@ namespace AnointedAutomation.Deliverability.Readiness
             return weight;
         }
 
+        private static int? Score(decimal passedWeight, decimal failedWeight, bool hardFailed)
+        {
+            int? score = null;
+            decimal denominator = passedWeight + failedWeight;
+            if (denominator > 0m)
+            {
+                int rounded = (int)decimal.Round(100m * passedWeight / denominator, 0, MidpointRounding.AwayFromZero);
+                if (hardFailed && rounded > HardFailureScoreCap)
+                {
+                    rounded = HardFailureScoreCap;
+                }
+                score = rounded;
+            }
+            return score;
+        }
+
         /// <summary>Scores one provider from its rows, in table order.</summary>
         /// <param name="provider">The provider.</param>
         /// <param name="input">The check results.</param>
@@ -498,45 +544,12 @@ namespace AnointedAutomation.Deliverability.Readiness
                     notAssessed.Add(row.Id);
                 }
 
-                if (status == RequirementStatus.Failed && row.Hard)
-                {
-                    hardFailed = true;
-                    string reason = row.BulkOnly
-                        ? " and it is a hard requirement for bulk senders."
-                        : " and it is a hard requirement.";
-                    findings.Add(new DeliverabilityFinding(
-                        FailedCode,
-                        DeliverabilitySeverity.Error,
-                        "The " + Label(provider) + " requirement " + row.Id + " is not met" + reason,
-                        provider + ":" + row.Id,
-                        row.Source));
-                }
-                if (status == RequirementStatus.NotAssessed)
-                {
-                    if (row.Hard)
-                    {
-                        hardNotAssessed = true;
-                    }
-                    findings.Add(new DeliverabilityFinding(
-                        NotAssessedCode,
-                        DeliverabilitySeverity.Info,
-                        "The " + Label(provider) + " requirement " + row.Id + " was not assessed, so it is not counted as a pass.",
-                        provider + ":" + row.Id,
-                        row.Source));
-                }
+                hardFailed |= row.Hard && status == RequirementStatus.Failed;
+                hardNotAssessed |= row.Hard && status == RequirementStatus.NotAssessed;
+                AddFinding(row, status, provider, findings);
             }
 
-            int? score = null;
-            decimal denominator = passedWeight + failedWeight;
-            if (denominator > 0m)
-            {
-                int rounded = (int)decimal.Round(100m * passedWeight / denominator, 0, MidpointRounding.AwayFromZero);
-                if (hardFailed && rounded > HardFailureScoreCap)
-                {
-                    rounded = HardFailureScoreCap;
-                }
-                score = rounded;
-            }
+            int? score = Score(passedWeight, failedWeight, hardFailed);
 
             bool ready = !hardFailed && !hardNotAssessed;
             return new ProviderReadiness(provider, ready, score, results, failed, notAssessed);
@@ -550,8 +563,7 @@ namespace AnointedAutomation.Deliverability.Readiness
                 string provider,
                 string check,
                 bool hard,
-                bool bulkOnly,
-                bool marketingOnly,
+                (bool BulkOnly, bool MarketingOnly) applicability,
                 int weight,
                 string source)
             {
@@ -559,8 +571,8 @@ namespace AnointedAutomation.Deliverability.Readiness
                 Provider = provider;
                 Check = check;
                 Hard = hard;
-                BulkOnly = bulkOnly;
-                MarketingOnly = marketingOnly;
+                BulkOnly = applicability.BulkOnly;
+                MarketingOnly = applicability.MarketingOnly;
                 Weight = weight;
                 Source = source;
             }

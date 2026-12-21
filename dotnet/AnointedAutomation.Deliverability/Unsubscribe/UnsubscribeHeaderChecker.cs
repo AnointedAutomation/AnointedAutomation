@@ -58,34 +58,7 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
             List<string> unsubscribeHeaders = new List<string>();
             List<string> postHeaders = new List<string>();
             List<string> dkimHeaders = new List<string>();
-            for (int i = 0; i < headers.Count; i++)
-            {
-                string name = headers[i].Key;
-                string value = headers[i].Value;
-                if (name == null)
-                {
-                    throw new ArgumentException("A header name must not be null.", nameof(headers));
-                }
-                if (value == null)
-                {
-                    throw new ArgumentException("A header value must not be null.", nameof(headers));
-                }
-
-                if (string.Equals(name, UnsubscribeName, StringComparison.OrdinalIgnoreCase))
-                {
-                    unsubscribeHeaders.Add(value);
-                    continue;
-                }
-                if (string.Equals(name, PostName, StringComparison.OrdinalIgnoreCase))
-                {
-                    postHeaders.Add(value);
-                    continue;
-                }
-                if (string.Equals(name, DkimName, StringComparison.OrdinalIgnoreCase))
-                {
-                    dkimHeaders.Add(value);
-                }
-            }
+            CollectHeaders(headers, unsubscribeHeaders, postHeaders, dkimHeaders);
 
             DeliverabilityReport report = new DeliverabilityReport();
             List<string> uris = new List<string>();
@@ -131,60 +104,19 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
             }
             else
             {
-                for (int i = 0; i < unsubscribeHeaders.Count; i++)
-                {
-                    ParseUris(unsubscribeHeaders[i], uris, report);
-                }
-
-                int httpsCount = 0;
-                List<string> httpsUris = new List<string>();
-                List<string> httpUris = new List<string>();
-                for (int i = 0; i < uris.Count; i++)
-                {
-                    string uri = uris[i];
-                    if (uri.StartsWith("https:", StringComparison.OrdinalIgnoreCase))
-                    {
-                        httpsCount++;
-                        httpsUris.Add(uri);
-                        continue;
-                    }
-                    if (uri.StartsWith("http:", StringComparison.OrdinalIgnoreCase))
-                    {
-                        httpUris.Add(uri);
-                    }
-                }
-
-                if (httpsCount == 0)
-                {
-                    report.Add(Finding(
-                        "unsub.no-https",
-                        DeliverabilitySeverity.Error,
-                        "The List-Unsubscribe header has no https URI, so a mail client cannot offer one-click unsubscribe.",
-                        EvidenceOf(uris, unsubscribeHeaders),
-                        Rfc8058Post));
-                }
-                if (httpUris.Count > 0)
-                {
-                    report.Add(Finding(
-                        "unsub.http-uri",
-                        DeliverabilitySeverity.Warning,
-                        "The List-Unsubscribe header uses http, which is not secure; use https.",
-                        string.Join(", ", httpUris),
-                        Rfc8058Post));
-                }
-                if (httpsCount > 1)
-                {
-                    report.Add(Finding(
-                        "unsub.multiple-https",
-                        DeliverabilitySeverity.Info,
-                        "The List-Unsubscribe header offers " + httpsCount.ToString(CultureInfo.InvariantCulture)
-                        + " https URIs; a mail client takes the first, so keep one.",
-                        string.Join(", ", httpsUris),
-                        Rfc8058Post));
-                }
+                CheckUris(unsubscribeHeaders, uris, report);
             }
 
-            if (hasPost)
+            CheckPost(postHeaders, kind, report);
+            CheckSignatures(dkimHeaders, kind, report);
+
+            bool ready = kind == MessageKind.Marketing && report.ErrorCount == 0;
+            return new UnsubscribeResult(uris, ready, report.Findings);
+        }
+
+        private static void CheckPost(List<string> postHeaders, MessageKind kind, DeliverabilityReport report)
+        {
+            if (postHeaders.Count > 0)
             {
                 for (int i = 0; i < postHeaders.Count; i++)
                 {
@@ -216,7 +148,10 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                     "no List-Unsubscribe-Post header",
                     Rfc8058Post));
             }
+        }
 
+        private static void CheckSignatures(List<string> dkimHeaders, MessageKind kind, DeliverabilityReport report)
+        {
             bool covering = false;
             for (int i = 0; i < dkimHeaders.Count; i++)
             {
@@ -256,9 +191,93 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
             {
                 report.Add(NotSigned(dkimHeaders, kind));
             }
+        }
 
-            bool ready = kind == MessageKind.Marketing && report.ErrorCount == 0;
-            return new UnsubscribeResult(uris, ready, report.Findings);
+        private static void CheckUris(List<string> unsubscribeHeaders, List<string> uris, DeliverabilityReport report)
+        {
+            for (int i = 0; i < unsubscribeHeaders.Count; i++)
+            {
+                ParseUris(unsubscribeHeaders[i], uris, report);
+            }
+
+            int httpsCount = 0;
+            List<string> httpsUris = new List<string>();
+            List<string> httpUris = new List<string>();
+            for (int i = 0; i < uris.Count; i++)
+            {
+                string uri = uris[i];
+                if (uri.StartsWith("https:", StringComparison.OrdinalIgnoreCase))
+                {
+                    httpsCount++;
+                    httpsUris.Add(uri);
+                    continue;
+                }
+                if (uri.StartsWith("http:", StringComparison.OrdinalIgnoreCase))
+                {
+                    httpUris.Add(uri);
+                }
+            }
+
+            if (httpsCount == 0)
+            {
+                report.Add(Finding(
+                    "unsub.no-https",
+                    DeliverabilitySeverity.Error,
+                    "The List-Unsubscribe header has no https URI, so a mail client cannot offer one-click unsubscribe.",
+                    EvidenceOf(uris, unsubscribeHeaders),
+                    Rfc8058Post));
+            }
+            if (httpUris.Count > 0)
+            {
+                report.Add(Finding(
+                    "unsub.http-uri",
+                    DeliverabilitySeverity.Warning,
+                    "The List-Unsubscribe header uses http, which is not secure; use https.",
+                    string.Join(", ", httpUris),
+                    Rfc8058Post));
+            }
+            if (httpsCount > 1)
+            {
+                report.Add(Finding(
+                    "unsub.multiple-https",
+                    DeliverabilitySeverity.Info,
+                    "The List-Unsubscribe header offers " + httpsCount.ToString(CultureInfo.InvariantCulture)
+                    + " https URIs; a mail client takes the first, so keep one.",
+                    string.Join(", ", httpsUris),
+                    Rfc8058Post));
+            }
+        }
+
+        private static void CollectHeaders(IReadOnlyList<KeyValuePair<string, string>> headers, List<string> unsubscribeHeaders, List<string> postHeaders, List<string> dkimHeaders)
+        {
+            for (int i = 0; i < headers.Count; i++)
+            {
+                string name = headers[i].Key;
+                string value = headers[i].Value;
+                if (name == null)
+                {
+                    throw new ArgumentException("A header name must not be null.", nameof(headers));
+                }
+                if (value == null)
+                {
+                    throw new ArgumentException("A header value must not be null.", nameof(headers));
+                }
+
+                if (string.Equals(name, UnsubscribeName, StringComparison.OrdinalIgnoreCase))
+                {
+                    unsubscribeHeaders.Add(value);
+                    continue;
+                }
+                if (string.Equals(name, PostName, StringComparison.OrdinalIgnoreCase))
+                {
+                    postHeaders.Add(value);
+                    continue;
+                }
+                if (string.Equals(name, DkimName, StringComparison.OrdinalIgnoreCase))
+                {
+                    dkimHeaders.Add(value);
+                }
+            }
         }
 
         /// <summary>Tells whether one signature lists both unsubscribe headers in its <c>h=</c> tag.</summary>
@@ -282,28 +301,32 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
                     continue;
                 }
 
-                bool unsubscribe = false;
-                bool post = false;
-                string[] names = tag.Substring(equals + 1).Split(':');
-                for (int n = 0; n < names.Length; n++)
-                {
-                    string name = names[n].Trim();
-                    if (string.Equals(name, "list-unsubscribe", StringComparison.OrdinalIgnoreCase))
-                    {
-                        unsubscribe = true;
-                        continue;
-                    }
-                    if (string.Equals(name, "list-unsubscribe-post", StringComparison.OrdinalIgnoreCase))
-                    {
-                        post = true;
-                    }
-                }
-                if (unsubscribe && post)
+                if (CoversUnsubscribeNames(tag.Substring(equals + 1).Split(':')))
                 {
                     return true;
                 }
             }
             return false;
+        }
+
+        private static bool CoversUnsubscribeNames(string[] names)
+        {
+            bool unsubscribe = false;
+            bool post = false;
+            for (int n = 0; n < names.Length; n++)
+            {
+                string name = names[n].Trim();
+                if (string.Equals(name, "list-unsubscribe", StringComparison.OrdinalIgnoreCase))
+                {
+                    unsubscribe = true;
+                    continue;
+                }
+                if (string.Equals(name, "list-unsubscribe-post", StringComparison.OrdinalIgnoreCase))
+                {
+                    post = true;
+                }
+            }
+            return unsubscribe && post;
         }
 
         /// <summary>Gives the evidence for a finding about the URIs.</summary>
