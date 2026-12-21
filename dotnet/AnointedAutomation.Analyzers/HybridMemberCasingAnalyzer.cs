@@ -123,7 +123,6 @@ namespace AnointedAutomation.Analyzers
 
             ReportIfNeeded(context, member, containing, location);
         }
-
         private static CasingKind CasingFor(ITypeSymbol memberType, INamedTypeSymbol containing)
         {
             if (containing.IsValueType)
@@ -139,7 +138,6 @@ namespace AnointedAutomation.Analyzers
 
             return unwrapped.IsValueType ? CasingKind.Camel : CasingKind.Pascal;
         }
-
         private static CasingKind CasingForTypeParameter(ITypeParameterSymbol parameter)
         {
             if (parameter.HasValueTypeConstraint || parameter.HasUnmanagedTypeConstraint)
@@ -162,7 +160,6 @@ namespace AnointedAutomation.Analyzers
 
             return CasingKind.None;
         }
-
         private static Location? DeclaringLocation(ISymbol member)
         {
             foreach (Location location in member.Locations)
@@ -175,7 +172,6 @@ namespace AnointedAutomation.Analyzers
 
             return null;
         }
-
         private static bool HasNamedArgument(AttributeData attribute, string name)
         {
             foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
@@ -193,7 +189,6 @@ namespace AnointedAutomation.Analyzers
 
             return false;
         }
-
         private static bool HasSkipAttribute(ISymbol member, AnalyzerOptionsReader reader, SyntaxTree tree)
         {
             ImmutableArray<string> configured = reader.GetStringList(tree, SkipAttributesKey);
@@ -216,16 +211,8 @@ namespace AnointedAutomation.Analyzers
 
             return false;
         }
-
         private static bool ImplementsInterface(ISymbol member)
         {
-            // An explicit implementation (bool IFoo.IsDirty) carries the qualified name, so the lookup by name below
-            // never finds it; its name is fixed by the interface and cannot be renamed.
-            if (member is IPropertySymbol property && property.ExplicitInterfaceImplementations.Length > 0)
-            {
-                return true;
-            }
-
             INamedTypeSymbol containing = member.ContainingType;
             foreach (INamedTypeSymbol iface in containing.AllInterfaces)
             {
@@ -241,7 +228,6 @@ namespace AnointedAutomation.Analyzers
 
             return false;
         }
-
         private static bool IsCandidate(ISymbol member)
         {
             if (member.IsImplicitlyDeclared || member.IsStatic)
@@ -256,12 +242,10 @@ namespace AnointedAutomation.Analyzers
 
             return member is IPropertySymbol;
         }
-
         private static bool IsClassOrStruct(TypeKind kind)
         {
             return kind == TypeKind.Class || kind == TypeKind.Struct;
         }
-
         private static bool IsExcluded(ISymbol member, INamedTypeSymbol containing)
         {
             if (member.IsOverride || ImplementsInterface(member))
@@ -279,7 +263,6 @@ namespace AnointedAutomation.Analyzers
 
             return member.Name.StartsWith("_", StringComparison.Ordinal) || containing.AllInterfaces.Length > 0;
         }
-
         private static bool IsSkipped(string attributeName, AttributeData attribute, ImmutableArray<string> configured)
         {
             if (string.Equals(attributeName, DataMemberAttribute, StringComparison.Ordinal))
@@ -291,7 +274,6 @@ namespace AnointedAutomation.Analyzers
             return DefaultSkipAttributes.Any(entry => string.Equals(attributeName, entry, StringComparison.Ordinal))
                 || configured.Any(entry => string.Equals(attributeName, entry, StringComparison.Ordinal));
         }
-
         private static ITypeSymbol? MemberType(ISymbol member)
         {
             if (member is IPropertySymbol property)
@@ -306,7 +288,6 @@ namespace AnointedAutomation.Analyzers
 
             return null;
         }
-
         private static void ReportIfNeeded(SymbolAnalysisContext context, ISymbol member, INamedTypeSymbol containing, Location location)
         {
             string name = member.Name;
@@ -345,7 +326,6 @@ namespace AnointedAutomation.Analyzers
                 kind == CasingKind.Camel ? ValueTypeText : ReferenceTypeText,
                 kind == CasingKind.Camel ? CamelText : PascalText));
         }
-
         private static ITypeSymbol UnwrapNullable(ITypeSymbol type)
         {
             if (type is INamedTypeSymbol named
@@ -357,7 +337,6 @@ namespace AnointedAutomation.Analyzers
 
             return type;
         }
-
         private static string WithFirstCharacter(string name, char first)
         {
             if (name[0] == first)
