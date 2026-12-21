@@ -82,7 +82,7 @@ Every method takes the collection name as its first argument.
 |---|---|
 | Create | `CreateDocumentAsync`, `CreateManyAsync` |
 | Bulk | `BulkWriteAsync` (any mix of insert/update/replace/delete models, 1000 per round trip, unordered by default; returns `BulkWriteSummary`; failed models raise `BulkWriteFailedException` with the applied counts and each failure's index) |
-| Read | `GetByIdAsync`, `GetSingleAsync`, `GetFilteredDocumentsAsync`, `GetAllDocumentsAsync`, `GetAllDocumentIdsAsync`, `GetPagedAsync`, `GetPageAsync` (1-based page, returns `PaginatedResponse<T>` with exact totals), `GetDocumentIdPageAsync` (ids page with an estimated total; both have `CancellationToken` overloads), `GetProjectedAsync`, `DistinctAsync`, `AggregateAsync`, `CountAsync`, `ExistsAsync` |
+| Read | `GetByIdAsync`, `GetSingleAsync`, `GetFilteredDocumentsAsync`, `GetDocumentIdsPageAsync`, `GetAllDocumentIdsAsync`, `GetPagedAsync`, `GetPageAsync` (1-based page, returns `PaginatedResponse<T>` with exact totals), `GetDocumentIdPageAsync` (ids page with an estimated total; both have `CancellationToken` overloads), `GetProjectedAsync`, `DistinctAsync`, `AggregateAsync`, `CountAsync`, `ExistsAsync` |
 | Update | `UpdateDocumentAsync`, `UpdateManyAsync`, `UpdateByIdAsync`, `UpsertAsync`, `ReplaceDocumentAsync`, `ReplaceByIdAsync`, `FindOneAndUpdateAsync` |
 | Delete | `DeleteDocumentAsync` (one), `DeleteManyAsync`, `DeleteByIdAsync`, `FindOneAndDeleteAsync` |
 | Indexes | `EnsureIndexAsync(string, MongoIndexSpec)`, `EnsureIndexesAsync(string, IEnumerable<MongoIndexSpec>)` |
@@ -112,7 +112,7 @@ public sealed class TenantMongoHelper : DelegatingMongoHelper
 
 | Type | Description |
 |---|---|
-| `MongoRepository<TDoc>` | Abstract base with constructor `(IMongoHelper mongo, string collectionName)` and protected `Mongo` / `CollectionName`. Public methods: `GetByIdAsync`, `GetSingleAsync`, `GetFilteredAsync`, `GetAllAsync`, `GetPagedAsync`, `CountAsync`, `ExistsAsync`, `CreateAsync`, `UpsertAsync`, `ReplaceByIdAsync`, `UpdateByIdAsync`, `DeleteByIdAsync`, `DeleteManyAsync`. |
+| `MongoRepository<TDoc>` | Abstract base with constructor `(IMongoHelper mongo, string collectionName)` and protected `Mongo` / `CollectionName`. Public methods: `GetByIdAsync`, `GetSingleAsync`, `GetFilteredAsync`, `GetPagedAsync`, `CountAsync`, `ExistsAsync`, `CreateAsync`, `UpsertAsync`, `ReplaceByIdAsync`, `UpdateByIdAsync`, `DeleteByIdAsync`, `DeleteManyAsync`. |
 | `MongoDocument` | Abstract base with `string Id` mapped as `[BsonId]` / ObjectId, and `[BsonIgnoreExtraElements]`. |
 | `CreatedMongoDocument` | Adds `DateTime CreatedAt` (UTC). For append-only records. |
 | `TimestampedMongoDocument` | Adds `DateTime UpdatedAt` (UTC), equal to `CreatedAt` on insert. For mutable records. |
