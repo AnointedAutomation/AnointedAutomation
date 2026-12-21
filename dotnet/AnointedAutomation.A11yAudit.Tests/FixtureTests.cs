@@ -105,66 +105,15 @@ namespace AnointedAutomation.A11yAudit.Tests
             IReadOnlyList<CoverageRow> rows = ReadCoverage();
             IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
 
-            Dictionary<string, A11yRule> byId = new Dictionary<string, A11yRule>(StringComparer.Ordinal);
-            for (int i = 0; i < rules.Count; i++)
-            {
-                byId.Add(rules[i].Id, rules[i]);
-            }
+            Dictionary<string, A11yRule> byId = BuildRuleIndex(rules);
 
             HashSet<string> criteria = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < rows.Count; i++)
             {
-                CoverageRow row = rows[i];
-                Assert.True(criteria.Add(row.Criterion), "The coverage table lists '" + row.Criterion + "' twice.");
-                Assert.True(
-                    string.Equals(row.Level, "A", StringComparison.Ordinal)
-                        || string.Equals(row.Level, "AA", StringComparison.Ordinal),
-                    "The criterion '" + row.Criterion + "' has the level '" + row.Level + "'.");
-
-                bool manual = string.Equals(row.Status, "manual", StringComparison.Ordinal);
-                bool isChecked = string.Equals(row.Status, "checked", StringComparison.Ordinal);
-                bool partly = string.Equals(row.Status, "partly", StringComparison.Ordinal);
-                Assert.True(manual || isChecked || partly, "The criterion '" + row.Criterion + "' has the status '" + row.Status + "'.");
-
-                if (manual)
-                {
-                    Assert.Empty(row.Rules);
-                }
-                else
-                {
-                    Assert.NotEmpty(row.Rules);
-                }
-
-                for (int r = 0; r < row.Rules.Count; r++)
-                {
-                    A11yRule? rule;
-                    if (!byId.TryGetValue(row.Rules[r], out rule))
-                    {
-                        throw new InvalidOperationException(
-                            "The criterion '" + row.Criterion + "' names the unknown rule '" + row.Rules[r] + "'.");
-                    }
-
-                    bool testsCriterion = false;
-                    for (int c = 0; c < rule.Criteria.Count; c++)
-                    {
-                        if (string.Equals(rule.Criteria[c], row.Criterion, StringComparison.Ordinal))
-                        {
-                            testsCriterion = true;
-                        }
-                    }
-                    Assert.True(testsCriterion, "The rule '" + rule.Id + "' does not test '" + row.Criterion + "'.");
-                }
+                ValidateCoverageRow(rows[i], byId, criteria);
             }
 
-            for (int i = 0; i < rules.Count; i++)
-            {
-                for (int c = 0; c < rules[i].Criteria.Count; c++)
-                {
-                    Assert.True(
-                        criteria.Contains(rules[i].Criteria[c]),
-                        "The rule '" + rules[i].Id + "' tests '" + rules[i].Criteria[c] + "', which the table does not list.");
-                }
-            }
+            ValidateRegisteredRuleCriteria(rules, criteria);
         }
 
         /// <summary>
@@ -300,6 +249,20 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal(inOrder, shuffled);
         }
 
+        /// <summary>Builds a lookup of registered rules by id.</summary>
+        /// <param name="rules">The registered rules.</param>
+        /// <returns>The rules keyed by id.</returns>
+        private static Dictionary<string, A11yRule> BuildRuleIndex(IReadOnlyList<A11yRule> rules)
+        {
+            Dictionary<string, A11yRule> byId = new Dictionary<string, A11yRule>(StringComparer.Ordinal);
+            for (int i = 0; i < rules.Count; i++)
+            {
+                byId.Add(rules[i].Id, rules[i]);
+            }
+
+            return byId;
+        }
+
         /// <summary>Orders two page results by their URL, ordinal.</summary>
         /// <param name="left">The first result.</param>
         /// <param name="right">The second result.</param>
@@ -350,6 +313,15 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
 
             throw new InvalidOperationException("The fixtures were not copied to the test output folder: " + direct);
+        }
+
+        /// <summary>Tells whether a level is a valid conformance level.</summary>
+        /// <param name="level">The level to check.</param>
+        /// <returns>True when the level is A or AA.</returns>
+        private static bool IsLevelAOrAA(string level)
+        {
+            return string.Equals(level, "A", StringComparison.Ordinal)
+                || string.Equals(level, "AA", StringComparison.Ordinal);
         }
 
         /// <summary>Tells whether a rule id belongs to the site rules, which need more than one page.</summary>
@@ -563,6 +535,23 @@ namespace AnointedAutomation.A11yAudit.Tests
             return text;
         }
 
+        /// <summary>Tells whether a registered rule tests a criterion.</summary>
+        /// <param name="rule">The registered rule.</param>
+        /// <param name="criterion">The criterion to check.</param>
+        /// <returns>True when the rule lists the criterion.</returns>
+        private static bool RuleTestsCriterion(A11yRule rule, string criterion)
+        {
+            for (int c = 0; c < rule.Criteria.Count; c++)
+            {
+                if (string.Equals(rule.Criteria[c], criterion, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>Reverses the page names.</summary>
         /// <param name="values">The page names.</param>
         /// <returns>A new array in the opposite order.</returns>
@@ -648,6 +637,70 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
 
             return shuffled;
+        }
+
+        /// <summary>Validates one coverage row against the registered rules.</summary>
+        /// <param name="row">The coverage row.</param>
+        /// <param name="byId">The registered rules keyed by id.</param>
+        /// <param name="criteria">The set of criteria seen so far.</param>
+        private static void ValidateCoverageRow(CoverageRow row, Dictionary<string, A11yRule> byId, HashSet<string> criteria)
+        {
+            Assert.True(criteria.Add(row.Criterion), "The coverage table lists '" + row.Criterion + "' twice.");
+            Assert.True(
+                IsLevelAOrAA(row.Level),
+                "The criterion '" + row.Criterion + "' has the level '" + row.Level + "'.");
+
+            bool manual = string.Equals(row.Status, "manual", StringComparison.Ordinal);
+            bool isChecked = string.Equals(row.Status, "checked", StringComparison.Ordinal);
+            bool partly = string.Equals(row.Status, "partly", StringComparison.Ordinal);
+            Assert.True(manual || isChecked || partly, "The criterion '" + row.Criterion + "' has the status '" + row.Status + "'.");
+
+            if (manual)
+            {
+                Assert.Empty(row.Rules);
+            }
+            else
+            {
+                Assert.NotEmpty(row.Rules);
+            }
+
+            for (int r = 0; r < row.Rules.Count; r++)
+            {
+                ValidateRuleForCriterion(row, row.Rules[r], byId);
+            }
+        }
+
+        /// <summary>Validates that every criterion of every registered rule appears in the table.</summary>
+        /// <param name="rules">The registered rules.</param>
+        /// <param name="criteria">The set of criteria from the table.</param>
+        private static void ValidateRegisteredRuleCriteria(IReadOnlyList<A11yRule> rules, HashSet<string> criteria)
+        {
+            for (int i = 0; i < rules.Count; i++)
+            {
+                for (int c = 0; c < rules[i].Criteria.Count; c++)
+                {
+                    Assert.True(
+                        criteria.Contains(rules[i].Criteria[c]),
+                        "The rule '" + rules[i].Id + "' tests '" + rules[i].Criteria[c] + "', which the table does not list.");
+                }
+            }
+        }
+
+        /// <summary>Validates that a rule tests the criterion its row names.</summary>
+        /// <param name="row">The coverage row.</param>
+        /// <param name="ruleId">The rule id.</param>
+        /// <param name="byId">The registered rules keyed by id.</param>
+        private static void ValidateRuleForCriterion(CoverageRow row, string ruleId, Dictionary<string, A11yRule> byId)
+        {
+            if (!byId.TryGetValue(ruleId, out A11yRule? rule))
+            {
+                throw new InvalidOperationException(
+                    "The criterion '" + row.Criterion + "' names the unknown rule '" + ruleId + "'.");
+            }
+
+            Assert.True(
+                RuleTestsCriterion(rule, row.Criterion),
+                "The rule '" + rule.Id + "' does not test '" + row.Criterion + "'.");
         }
 
         /// <summary>One row of the coverage table.</summary>
