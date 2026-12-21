@@ -51,9 +51,6 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>Most rows with the same rendered text (category + level) per window.</summary>
         public const int MaxIdenticalPerWindow = 5;
 
-        /// <summary>Most rows with the same rendered text (category + level) per window.</summary>
-        public const int MaxIdenticalPerWindow = 5;
-
         /// <summary>Distinct keys kept before every pending count is summarized and the table is reset (bounds memory).</summary>
         public const int MaxKeys = 5000;
 
@@ -65,10 +62,6 @@ namespace AnointedAutomation.Optimization.Logging
 
         /// <summary>Default window length.</summary>
         public static readonly TimeSpan DefaultWindow = TimeSpan.FromMinutes(10);
-        private readonly TimeSpan _window;
-        private readonly ConcurrentQueue<LogStoreThrottleSummary> _ready = new ConcurrentQueue<LogStoreThrottleSummary>();
-        private readonly object _resetSync = new object();
-
         private readonly TimeSpan _window;
         private readonly ConcurrentQueue<LogStoreThrottleSummary> _ready = new ConcurrentQueue<LogStoreThrottleSummary>();
         private readonly object _resetSync = new object();
