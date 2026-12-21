@@ -59,7 +59,11 @@ namespace AnointedAutomation.Optimization
         }
 
         /// <inheritdoc />
-        public void Dispose() => Close();
+        public void Dispose()
+        {
+            Dispose(true);
+            GC.SuppressFinalize(this);
+        }
 
         /// <inheritdoc />
         public bool GetBoolean(int i) => GetTyped<bool>(i);
@@ -111,7 +115,7 @@ namespace AnointedAutomation.Optimization
         /// Reads a stream of characters from the specified column offset into the buffer. When
         /// <paramref name="buffer"/> is null the total length of the field in chars is returned.
         /// </summary>
-        public long GetChars(int i, long fieldOffset, char[]? buffer, int bufferoffset, int length)
+        public long GetChars(int i, long fieldoffset, char[]? buffer, int bufferoffset, int length)
         {
             object? columnValue = _rows[_currentRowIndex][i];
             if (columnValue == null || columnValue == DBNull.Value)
@@ -129,18 +133,18 @@ namespace AnointedAutomation.Optimization
                 return data.Length;
             }
 
-            if (fieldOffset >= data.Length)
+            if (fieldoffset >= data.Length)
             {
                 return 0;
             }
 
-            int available = data.Length - (int)fieldOffset;
+            int available = data.Length - (int)fieldoffset;
             if (length > available)
             {
                 length = available;
             }
 
-            data.CopyTo((int)fieldOffset, buffer, bufferoffset, length);
+            data.CopyTo((int)fieldoffset, buffer, bufferoffset, length);
             return length;
         }
 
@@ -235,6 +239,16 @@ namespace AnointedAutomation.Optimization
         {
             _currentRowIndex++;
             return _currentRowIndex < _rows.Count;
+        }
+
+        /// <summary>Closes managed resources when explicitly disposed.</summary>
+        /// <param name="disposing">True for explicit disposal.</param>
+        protected virtual void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                Close();
+            }
         }
 
         /// <summary>
