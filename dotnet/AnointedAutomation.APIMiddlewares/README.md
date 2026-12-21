@@ -496,3 +496,20 @@ Found a bug or have a request? Open an issue at [https://github.com/AnointedAuto
 - Replace `IpProviderPresets.Names` and `state.ProviderNames` with `IpProviderPresets.GetNames()` and `state.GetProviderNames()`. Both still return snapshots.
 - Pass `new WebBotKeyIdentity(kid, alg)` as the last constructor argument of `WebBotAuthKey`. JWK members, signature checks, nonce expiry and provider order are unchanged.
 - Ordinary hook failures retain their previous outcomes. Process-fatal exceptions propagate under the shared recovery policy.
+
+## Data subject access
+
+The optional handler returns the authenticated subject's own JSON export. Register a route in the host after configuring authentication and a policy that verifies the caller's identity and tenant. The library registers no routes automatically.
+
+```csharp
+using AnointedAutomation.APIMiddleware.Privacy;
+
+app.MapGet("/me/data", (HttpContext context, AccountExportService exports) =>
+    DataSubjectAccessHandler.HandleAsync<AccountExport>(
+        context, exports.ReadForSubjectAsync))
+    .RequireAuthorization("VerifiedAccount");
+```
+
+The host supplies the example service and DTO. Its reader takes the validated claim issuer, subject and request cancellation token. Bind the reader to the authorized tenant, check ownership, and exclude credentials, internal fields and other people's data before returning the DTO. Return null to deny the export. Never resolve ownership from a query string or route ID.
+
+Configure the identity provider to preserve the original `sub` claim. No authenticated identity returns 401. Multiple authenticated identities, missing or ambiguous subjects and denied exports return 403. Responses use `private, no-store`. Cancellation and provider failures propagate to the host. The host owns identity verification, audit records, legal response deadlines and delivery policy.
