@@ -86,12 +86,12 @@ namespace AnointedAutomation.Shopify.GraphQL
             {
                 return "(empty query)";
             }
-            Match named = NamedOperation.Match(query);
+            Match named = NamedOperation.CheckedMatch(query);
             if (named.Success)
             {
                 return named.Groups[1].Value;
             }
-            Match field = FirstField.Match(query);
+            Match field = FirstField.CheckedMatch(query);
             return field.Success ? field.Groups[1].Value : "(unnamed)";
         }
 

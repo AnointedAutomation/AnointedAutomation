@@ -17,14 +17,14 @@ Open-source .NET / NuGet libraries by Anointed Automation Corporation, stewarded
 
 ## Packages
 
-### AnointedAutomation.Algorithms 1.1.5
+### AnointedAutomation.Algorithms 1.1.6
 
 Encode QR codes in pure C# with no native or third party dependency. Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection, circle arithmetic for anything that wraps around, and scalar math ported from the Stride game engine (lerp, smooth step, exp decay, clamp, snap, power of two, alignment, angle units, sRGB). Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.
 
 - Depends on: NuGet none; AnointedAutomation none
-- Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Hashing`
-- Key types: `QrEncoder`, `QrMatrix`, `QrErrorCorrectionLevel`, `CircularArithmetic`, `InterpolationMath`, `RangeMath`, `BinaryMath`, `AngleConversion`, `SrgbColor`, `AlgorithmCatalog`, `AlgorithmInfo`, `AlgorithmAttribute`, `TopologicalSort`, `StableBucket`
-- Notes: QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). InterpolationMath.Lerp(from, to, amount), InverseLerp(min, max, value), SmoothStep(amount), SmootherStep(amount) and ExpDecay(from, to, rate, step) take and return double. RangeMath.Clamp(value, min, max), Snap(value, step) and IsInRange(value, min, max) keep a number inside limits or on a grid. BinaryMath.NextPowerOfTwo(value), PreviousPowerOfTwo(value), AlignUp(value, alignment), AlignDown(value, alignment) and IsAligned(value, alignment) round ints to powers of two and alignments. AngleConversion carries the eleven degree, radian, gradian and revolution conversions. SrgbColor.SRgbToLinear(value) and LinearToSRgb(value) convert one color channel. An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws ArgumentException or ArgumentOutOfRangeException. The scalar math is ported from Stride through the Anointed fork, MIT. AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name.
+- Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`, `AnointedAutomation.Algorithms.Hashing`, `AnointedAutomation.Algorithms.Timing`
+- Key types: `QrEncoder`, `QrMatrix`, `QrErrorCorrectionLevel`, `CircularArithmetic`, `InterpolationMath`, `RangeMath`, `BinaryMath`, `AngleConversion`, `SrgbColor`, `AlgorithmCatalog`, `AlgorithmInfo`, `AlgorithmAttribute`, `TopologicalSort`, `StableBucket`, `Backoff`
+- Notes: QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). InterpolationMath.Lerp(from, to, amount), InverseLerp(min, max, value), SmoothStep(amount), SmootherStep(amount) and ExpDecay(from, to, rate, step) take and return double. RangeMath.Clamp(value, min, max), Snap(value, step) and IsInRange(value, min, max) keep a number inside limits or on a grid. BinaryMath.NextPowerOfTwo(value), PreviousPowerOfTwo(value), AlignUp(value, alignment), AlignDown(value, alignment) and IsAligned(value, alignment) round ints to powers of two and alignments. AngleConversion carries the eleven degree, radian, gradian and revolution conversions. SrgbColor.SRgbToLinear(value) and LinearToSRgb(value) convert one color channel. An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws ArgumentException or ArgumentOutOfRangeException. The scalar math is ported from Stride through the Anointed fork, MIT. Backoff.CappedExponentialTicks(baseTicks, maxTicks, attempt) doubles the delay for each attempt and returns maxTicks as soon as another doubling would pass maxTicks, so a huge attempt number never overflows; its catalog name is capped-exponential-backoff. AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Algorithms (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Algorithms/README.md)
 
 ```bash
@@ -55,7 +55,7 @@ dotnet tool install -g AnointedAutomation.Algorithms.Cli
 anointed-algo wrap-add 11 3 12
 ```
 
-### AnointedAutomation.Units 1.0.0
+### AnointedAutomation.Units 1.0.1
 
 Typed quantities with explicit units for length, mass, duration and temperature: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division. No dependencies.
 
@@ -78,7 +78,7 @@ Quantity speed = new Quantity(100.0, Units.Meter) / new Quantity(10.0, Units.Sec
 ```
 
 
-### AnointedAutomation.Firecrawl 1.0.0
+### AnointedAutomation.Firecrawl 1.0.1
 
 Typed Firecrawl v2 client for deterministic product extraction and team credit usage: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries. No dependencies.
 
@@ -104,7 +104,7 @@ FirecrawlProductResult product = await client.ScrapeProductAsync("https://exampl
 ```
 
 
-### AnointedAutomation.GraphTheory 1.0.0
+### AnointedAutomation.GraphTheory 1.0.1
 
 Generic directed graph algorithms for .NET: insertion-ordered vertices and edges, breadth-first and depth-first traversal, stable topological sort that returns a cycle when ordering fails, and Dijkstra shortest paths for nonnegative edge weights.
 
@@ -131,7 +131,7 @@ TopologicalSortResult<string> sorted = TopologicalSort.Sort(graph);
 ```
 
 
-### AnointedAutomation.Pipelines 1.0.0
+### AnointedAutomation.Pipelines 1.0.1
 
 Compose ordered processing stages with cancellation: typed sync and async stages, per-run context and one result (succeeded, stopped, failed, canceled) naming the responsible stage.
 
@@ -165,7 +165,7 @@ PipelineResult<string> result = await pipeline.RunAsync(21, CancellationToken.No
 ```
 
 
-### AnointedAutomation.RulesEngine 1.0.0
+### AnointedAutomation.RulesEngine 1.0.1
 
 Evaluate typed rule expressions against a supplied fact set for .NET with no dependencies: comparisons, AND, OR, NOT and null checks over `string`, `bool`, `long`, `decimal` and `DateTimeOffset` facts, a three-valued decision (True, False, Indeterminate), the ids of the expressions evaluated in order, and precise `missing-fact`, `null-fact` and `type-mismatch` problems. Rules are data, never code.
 
@@ -583,9 +583,10 @@ A tiny log record plus a static event you can route to any sink. A lightweight l
 
 - Depends on: NuGet Microsoft.Extensions.Logging.Abstractions; AnointedAutomation none
 - Target: net10.0 and net472 (2.1.0 added net472 so classic ASP.NET packages log through `LogMessage` too).
-- Namespaces: `AnointedAutomation.Optimization.Logging`
-- Key types: `LogMessage`, `MessageType`, `LogMessageEventArgs`, `LogSource`, `LogStoreCapture`, `LogStoreThrottle`, `LogStoreThrottleSummary`, `LogMessageLogger`, `LogMessageLoggerProvider`
-- Notes: Namespace is AnointedAutomation.Optimization.Logging (historical). Factories: LogMessage.Info, Error, Critical, Celebrate, Informational; Error/Warning/Critical also take (message, Exception). 1.1.0: Debug/Trace (MessageType 7/8), up to four inline properties per call (`LogMessage.Warning(msg, ex, ("orderId", id))`), `LogMessage.Scope(...)` (AsyncLocal), category from the caller file or `LogMessage.For<T>()`, `LogStoreCapture.Start()` per-flow test capture, `LogStoreThrottle`, `LogMessageLogger`/`LogMessageLoggerProvider` ILogger adapter, opt-in startup buffer (`LogMessage.BufferUntilFirstSubscriber()`) flushed to the first LogAdded subscriber. Timestamps are UTC; factories record caller file:line. Embedded PDBs. Breaking in 3.0.0: the reference-type members of LogMessage are PascalCase (LocalOperationName, Message, MessageSource, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug, Properties, StructuredProperties); LogMessageEventArgs.log is Log; the LogMessage.Message(...) factory is LogMessage.General(...) because a property and a method cannot share the name Message; the value members id, messageType, timeStamp and callerLineNumber are unchanged. Serialized names change with the members, to the Anointed hybrid casing: Message, MessageSource, LocalOperationName, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug and Properties are written PascalCase, and id, messageType, timeStamp and callerLineNumber stay camelCase (plain System.Text.Json, Newtonsoft.Json, the hybrid JsonCasingConvention and MongoDB with HybridElementNameConvention all agree). Nothing pins the old lowercase names, so consumers reading raw logs must switch to the new field names, and stored documents written under the old lowercase names no longer match. See the package CHANGELOG.md.
+- Namespaces: `AnointedAutomation.Logging`
+- Key types: `LogMessage`, `MessageType`, `LogMessageEventArgs`, `LogSource`, `LogStoreCapture`, `LogStoreThrottle`, `LogStoreThrottleSummary`, `LogMessageLogger`, `LogMessageLoggerProvider`, `ApiLogShipper`, `ApiLogShipperOptions`
+- Next release: namespace renamed from `AnointedAutomation.Optimization.Logging` to `AnointedAutomation.Logging` (breaking); `ApiLogShipper` ships logs to the Anointed API (POST api/client/logs); `LogMessage.OperationScope`.
+- Notes: Namespace is AnointedAutomation.Logging (renamed from AnointedAutomation.Optimization.Logging in the next release). Factories: LogMessage.Info, Error, Critical, Celebrate, Informational; Error/Warning/Critical also take (message, Exception). 1.1.0: Debug/Trace (MessageType 7/8), up to four inline properties per call (`LogMessage.Warning(msg, ex, ("orderId", id))`), `LogMessage.Scope(...)` (AsyncLocal), category from the caller file or `LogMessage.For<T>()`, `LogStoreCapture.Start()` per-flow test capture, `LogStoreThrottle`, `LogMessageLogger`/`LogMessageLoggerProvider` ILogger adapter, opt-in startup buffer (`LogMessage.BufferUntilFirstSubscriber()`) flushed to the first LogAdded subscriber. Timestamps are UTC; factories record caller file:line. Embedded PDBs. Breaking in 3.0.0: the reference-type members of LogMessage are PascalCase (LocalOperationName, Message, MessageSource, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug, Properties, StructuredProperties); LogMessageEventArgs.log is Log; the LogMessage.Message(...) factory is LogMessage.General(...) because a property and a method cannot share the name Message; the value members id, messageType, timeStamp and callerLineNumber are unchanged. Serialized names change with the members, to the Anointed hybrid casing: Message, MessageSource, LocalOperationName, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug and Properties are written PascalCase, and id, messageType, timeStamp and callerLineNumber stay camelCase (plain System.Text.Json, Newtonsoft.Json, the hybrid JsonCasingConvention and MongoDB with HybridElementNameConvention all agree). Nothing pins the old lowercase names, so consumers reading raw logs must switch to the new field names, and stored documents written under the old lowercase names no longer match. See the package CHANGELOG.md.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Logging (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Logging/README.md)
 
 ```bash
@@ -593,7 +594,7 @@ dotnet add package AnointedAutomation.Logging
 ```
 
 ```csharp
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 LogMessage.MessageSourceSetter = "MyService";
 LogMessage msg = LogMessage.Error("Payment webhook failed");
@@ -661,7 +662,7 @@ using AnointedAutomation.Concepts.OpenAI;
 builder.Services.AddOpenAILanguageModel(builder.Configuration.GetSection("OpenAI"));
 ```
 
-### AnointedAutomation.DataQuality 1.0.0
+### AnointedAutomation.DataQuality 1.0.1
 
 Pure, in-memory data quality for text records: ordered normalizers (trim, case, whitespace collapse), field checks (required, decimal range, regex with a match timeout) and duplicate grouping over composite keys. Input rows are never mutated or deleted.
 
@@ -693,7 +694,7 @@ IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(normalized,
 DuplicateReport duplicates = DataQualityEngine.FindDuplicates(normalized, new string[] { "name" });
 ```
 
-### AnointedAutomation.Reporting 1.0.0
+### AnointedAutomation.Reporting 1.0.1
 
 Pure, in-memory tabular reporting: group records by caller keys, compute count, sum, min, max and average in decimal, keep the requested column order, format cells with an explicit culture, and write RFC 4180 CSV to a caller TextWriter.
 
@@ -728,7 +729,7 @@ ReportDefinition definition = new ReportDefinition(
 ReportTable table = ReportBuilder.Build(definition, rows);
 ```
 
-### AnointedAutomation.DocumentProcessing 1.0.0
+### AnointedAutomation.DocumentProcessing 1.0.1
 
 Offline plain-text document parsing with no dependencies: numbered lines, blank-line separated sections, labeled field extraction with caller converters, and typed findings for missing, duplicate and invalid fields.
 
@@ -774,7 +775,7 @@ foreach (ExtractionProblem problem in result.Problems)
 }
 ```
 
-### AnointedAutomation.Workflows 1.0.0
+### AnointedAutomation.Workflows 1.0.1
 
 Offline immutable dependency graph of workflow steps that reports ready, running, succeeded, failed and blocked steps one event at a time; the library never runs a step.
 
@@ -858,7 +859,7 @@ run.Controls.Add(new ControlResult { ControlId = "CC6.1", Title = "Logical acces
 string json = ComplianceJson.Serialize(run);
 ```
 
-### AnointedAutomation.DataMapper 1.0.0
+### AnointedAutomation.DataMapper 1.0.1
 
 
 
@@ -962,7 +963,7 @@ using VoiceControlClient control = await VoiceControlClient.ConnectAsync(host, p
 await control.SendAsync(VoiceControlCommand.SetAllowed("party:42", "user-1", new[] { "user-2" }), ct);
 ```
 
-### AnointedAutomation.Notifications 1.0.0
+### AnointedAutomation.Notifications 1.0.1
 
 Channel-independent notification messages for .NET: build a message once, validate it, format it per channel with a caller-supplied formatter, and resolve one delivery channel per recipient from preferences, exclusions and an ordered fallback list. Pure, synchronous, in-memory and dependency-free: no I/O, no clock reads, no third party NuGet.
 
@@ -1105,14 +1106,14 @@ GenericRepository<Customer> repo = new GenericRepository<Customer>(dbContext);
 Customer c = await repo.FindSingleAsync(x => x.Email == "a@b.com");
 ```
 
-### AnointedAutomation.Serialization 2.0.4
+### AnointedAutomation.Serialization 2.1.0
 
 One home for naming rules, JSON presets and tolerant converters, shared by the other packages. Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.
 
 - Depends on: NuGet Newtonsoft.Json 13.0.4; AnointedAutomation AnointedAutomation.Logging
-- Namespaces: `AnointedAutomation.Serialization.Naming`, `AnointedAutomation.Serialization.SystemTextJson`, `AnointedAutomation.Serialization.Newtonsoft`, `AnointedAutomation.Serialization.Json`
-- Key types: `AnointedJson`, `JsonPresets`, `JsonCasingConvention`, `NamingRules`, `TolerantEnumConverter`, `NullOnErrorConverter`
-- Notes: JsonPresets exposes frozen options (SnakeCase, CamelCase, CaseInsensitive, IgnoreNulls, Api and more). AnointedJson.ConfigureApi applies the full API wire config to a host.
+- Namespaces: `AnointedAutomation.Serialization.Naming`, `AnointedAutomation.Serialization.SystemTextJson`, `AnointedAutomation.Serialization.Newtonsoft`, `AnointedAutomation.Serialization.Json`, `AnointedAutomation.Serialization.Wire`
+- Key types: `AnointedJson`, `JsonPresets`, `JsonCasingConvention`, `NamingRules`, `TolerantEnumConverter`, `NullOnErrorConverter`, `WireBoundary`, `WireKeyMapper`, `WireProfile`, `WireStamp`
+- Notes: JsonPresets exposes frozen options (SnakeCase, CamelCase, CaseInsensitive, IgnoreNulls, Api and more). AnointedJson.ConfigureApi applies the full API wire config to a host. 2.1.0 (additive): the Wire boundary. `WireBoundary.Inbound(profile, json)` rewrites every vendor key to Anointed casing (reference values PascalCase, value types camelCase) and records irregular keys in a `WireStamp`; `Outbound(profile, ours, stamp)` restores the vendor's exact keys; `Deserialize<T>`, `Serialize<T>` and `OptionsFor(profile)` handle typed vendor DTOs.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Serialization (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Serialization/README.md)
 
 ```bash
@@ -1196,7 +1197,7 @@ BackchannelLogoutEvent and LogoUrl are now read-only fields. Replace compile-tim
 
 Sign in with Anointed Automation for classic ASP.NET (.NET Framework 4.7.2+, MVC 5 and Web Forms on OWIN/Katana): OpenID Connect middleware preset (code + PKCE S256, verified email only), back-channel logout with Logout Token validation and replay protection, a session status client, and a sign-in button for Razor and Web Forms.
 
-### AnointedAutomation.Scheduling 1.0.0
+### AnointedAutomation.Scheduling 1.0.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Scheduling
 - Target: net10.0. No NuGet dependencies. No AnointedAutomation dependencies.
@@ -1257,7 +1258,7 @@ dotnet add package AnointedAutomation.Analyzers
 anointed_automation.sample_option = first;second
 ```
 
-### AnointedAutomation.Reconciliation 1.0.0
+### AnointedAutomation.Reconciliation 1.0.1
 
 Match two record sets by configured keys, ISO 4217 currency and a decimal amount tolerance: matched pairs, unmatched records on either side, conflicts and ambiguous sets, never assigning a record twice, with per-currency totals that balance. Pure, in-memory, no I/O and no dependencies.
 
@@ -1284,7 +1285,7 @@ ReconciliationResult result = Reconciler.Reconcile(new[] { left }, new[] { right
 MatchedPair pair = result.Matched[0]; // 0.01 difference; per-currency totals balance
 ```
 
-### AnointedAutomation.StateMachines 1.0.0
+### AnointedAutomation.StateMachines 1.0.1
 
 Define states, triggers, guarded transitions and terminal states once, then ask `Fire(currentState, trigger)` for an explicit result. The library never stores or advances state itself. Pure, in-memory, no I/O and no clock reads.
 
@@ -1312,6 +1313,57 @@ StateMachineDefinition<string, string> door = new StateMachineBuilder<string, st
 
 TransitionResult<string, string> result = door.Fire("Closed", "Open");
 // result.Outcome is Accepted; result.ResultingState is "Open"
+```
+
+### AnointedAutomation.Forms 1.0.0
+
+Pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Forms`
+- Key types: `FormSchema`, `FormField`, `FormValidator`, `FormValidationResult`, `FieldError`, `FormErrorCodes`, `FieldKind`, `FormSchemaException`
+- Notes: `FormSchema.Create(formId, fields)` rejects duplicate ids, parent-and-child ids, invalid bounds, empty or duplicate choices and blank ids with `FormSchemaException` carrying every problem. `FormValidator.Validate(schema, submission)` resolves dot-path field ids through nested JSON objects, treats absent and JSON `null` as not supplied (while `false` and `0` are supplied values), returns `required`, `type`, `too-short`, `too-long`, `below-min`, `above-max`, `invalid-choice`, `invalid-date` and `unknown-field` codes, and reports a number outside decimal range as `type` instead of throwing.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Forms (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Forms/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Forms
+```
+
+```csharp
+using System.Text.Json.Nodes;
+using AnointedAutomation.Forms;
+
+FormField name = FormField.Text("contact.name", required: true, minLength: 2, maxLength: 100);
+FormField age = FormField.Number("contact.age", required: false, min: 0, max: 150);
+FormSchema schema = FormSchema.Create("contact", new[] { name, age });
+JsonObject submission = new() { ["contact"] = new JsonObject { ["name"] = "A", ["age"] = 200 } };
+FormValidationResult result = FormValidator.Validate(schema, submission);
+```
+
+### AnointedAutomation.Webhooks 1.0.1
+
+Provider-independent webhook delivery decisions for .NET with no I/O: envelope validation with the caller's payload validator on the original bytes, new/duplicate/expired classification against caller-supplied receipt state, and bounded retry or give-up decisions. The package holds no state and reads no clock: the caller owns the wiring, the storage and the deduplication.
+
+- Depends on: NuGet none (Microsoft.Extensions.Logging.Abstractions comes in through AnointedAutomation.Logging); AnointedAutomation AnointedAutomation.Algorithms, AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.Webhooks`
+- Key types: `WebhookDelivery`, `IPayloadValidator`, `WebhookIntake`, `IntakeResult`, `IntakeOutcome`, `ReceiptState`, `DuplicateClassifier`, `DeliveryFreshness`, `RetryPolicy`, `RetryPlanner`, `RetryDecision`, `RetryAction`, `FailureKind`
+- Notes: The identity of a delivery is the ordinal pair (source, delivery id). WebhookIntake.Validate(delivery, validator) checks the required fields first (a non-blank source and delivery id, a non-empty payload) and only then calls IPayloadValidator.IsAuthentic with the original ReadOnlyMemory byte; it answers Rejected with the finding codes blank-source, blank-delivery-id, empty-payload, not-authentic or validator-error, never throws on delivery data, and a validator that throws is logged at Warning with the source and delivery id only, never the payload or the headers. DuplicateClassifier.Classify(delivery, prior, maxAge) returns Expired when the sent-at timestamp is known and received-at minus sent-at is over maxAge, else Duplicate for a ReceiptState on the same identity, else New, and throws ArgumentException when the prior receipt names another source or id. RetryPlanner.Plan(policy, failedAttempt, kind) gives up with reason permanent or exhausted, or returns RetryAfter with delay min(maxDelay, baseDelay times two to the failedAttempt minus one) ticks (the capped-exponential-backoff algorithm in AnointedAutomation.Algorithms) and reason transient. Callers must atomically claim (source, delivery id) in their own store, for example with a unique index insert, before processing an accepted delivery. Invalid input throws ArgumentNullException, ArgumentException or ArgumentOutOfRangeException.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Webhooks (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Webhooks/README.md)
+- Target: net10.0.
+
+```bash
+dotnet add package AnointedAutomation.Webhooks
+```
+
+```csharp
+using AnointedAutomation.Webhooks;
+
+IntakeResult intake = WebhookIntake.Validate(delivery, validator); // delivery and validator are yours
+if (intake.Outcome == IntakeOutcome.Accepted)
+{
+    DeliveryFreshness freshness = DuplicateClassifier.Classify(delivery, prior, TimeSpan.FromMinutes(5));
+    RetryDecision decision = RetryPlanner.Plan(policy, 2, FailureKind.Transient);
+}
 ```
 
 ## JavaScript packages

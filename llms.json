@@ -678,7 +678,7 @@
     },
     {
       "id": "AnointedAutomation.Algorithms",
-      "version": "1.1.5",
+      "version": "1.1.6",
       "targetFramework": "net10.0",
       "description": "Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection, circle arithmetic for anything that wraps around, and scalar math ported from the Stride game engine (lerp, smooth step, exp decay, clamp, snap, power of two, alignment, angle units, sRGB). Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Algorithms",
@@ -697,7 +697,8 @@
         "AnointedAutomation.Algorithms.Binary",
         "AnointedAutomation.Algorithms.Angles",
         "AnointedAutomation.Algorithms.Color",
-        "AnointedAutomation.Algorithms.Graphs"
+        "AnointedAutomation.Algorithms.Graphs",
+        "AnointedAutomation.Algorithms.Timing"
       ],
       "keyTypes": [
         "QrEncoder",
@@ -712,9 +713,10 @@
         "AlgorithmCatalog",
         "AlgorithmInfo",
         "AlgorithmAttribute",
-        "TopologicalSort"
+        "TopologicalSort",
+        "Backoff"
       ],
-      "notes": "QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). InterpolationMath.Lerp(from, to, amount), InverseLerp(min, max, value), SmoothStep(amount), SmootherStep(amount) and ExpDecay(from, to, rate, step) take and return double. RangeMath.Clamp(value, min, max), Snap(value, step) and IsInRange(value, min, max) keep a number inside limits or on a grid. BinaryMath.NextPowerOfTwo(value), PreviousPowerOfTwo(value), AlignUp(value, alignment), AlignDown(value, alignment) and IsAligned(value, alignment) round ints to powers of two and alignments. AngleConversion carries the eleven degree, radian, gradian and revolution conversions. SrgbColor.SRgbToLinear(value) and LinearToSRgb(value) convert one color channel. An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws ArgumentException or ArgumentOutOfRangeException. The scalar math is ported from Stride through the Anointed fork, MIT. AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name."
+      "notes": "QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). InterpolationMath.Lerp(from, to, amount), InverseLerp(min, max, value), SmoothStep(amount), SmootherStep(amount) and ExpDecay(from, to, rate, step) take and return double. RangeMath.Clamp(value, min, max), Snap(value, step) and IsInRange(value, min, max) keep a number inside limits or on a grid. BinaryMath.NextPowerOfTwo(value), PreviousPowerOfTwo(value), AlignUp(value, alignment), AlignDown(value, alignment) and IsAligned(value, alignment) round ints to powers of two and alignments. AngleConversion carries the eleven degree, radian, gradian and revolution conversions. SrgbColor.SRgbToLinear(value) and LinearToSRgb(value) convert one color channel. An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws ArgumentException or ArgumentOutOfRangeException. The scalar math is ported from Stride through the Anointed fork, MIT. Backoff.CappedExponentialTicks(baseTicks, maxTicks, attempt) doubles the delay for each attempt and returns maxTicks as soon as another doubling would pass maxTicks, so a huge attempt number never overflows; its catalog name is capped-exponential-backoff. AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name."
     },
     {
       "id": "AnointedAutomation.Algorithms.Cli",
@@ -740,7 +742,7 @@
     },
     {
       "id": "AnointedAutomation.Units",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Typed quantities with explicit units for length, mass, duration and temperature: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division. No dependencies.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Units",
@@ -764,7 +766,7 @@
     },
     {
       "id": "AnointedAutomation.Firecrawl",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Typed Firecrawl v2 client for deterministic product extraction and team credit usage: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries. No dependencies.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Firecrawl",
@@ -792,7 +794,7 @@
     },
     {
       "id": "AnointedAutomation.Pipelines",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Compose ordered processing stages with cancellation: typed sync and async stages, per-run context and one result (succeeded, stopped, failed, canceled) naming the responsible stage.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Pipelines",
@@ -820,7 +822,7 @@
     },
     {
       "id": "AnointedAutomation.GraphTheory",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Generic directed graph algorithms for .NET: insertion-ordered vertices and edges, breadth-first and depth-first traversal, stable topological sort that returns a cycle when ordering fails, and Dijkstra shortest paths for nonnegative edge weights.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.GraphTheory",
@@ -848,7 +850,7 @@
     },
     {
       "id": "AnointedAutomation.RulesEngine",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Evaluate typed rule expressions against a supplied fact set for .NET with no dependencies: comparisons, AND, OR, NOT and null checks over string, bool, long, decimal and DateTimeOffset facts, a three-valued decision (True, False, Indeterminate), the ids of the expressions evaluated in order, and precise missing-fact, null-fact and type-mismatch problems. Rules are data, never code.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.RulesEngine",
@@ -1143,7 +1145,7 @@
         "anointed": []
       },
       "keyNamespaces": [
-        "AnointedAutomation.Optimization.Logging"
+        "AnointedAutomation.Logging"
       ],
       "keyTypes": [
         "LogMessage",
@@ -1154,9 +1156,11 @@
         "LogStoreThrottle",
         "LogStoreThrottleSummary",
         "LogMessageLogger",
-        "LogMessageLoggerProvider"
+        "LogMessageLoggerProvider",
+        "ApiLogShipper",
+        "ApiLogShipperOptions"
       ],
-      "notes": "Namespace is AnointedAutomation.Optimization.Logging (historical). Factories: LogMessage.Info, Error, Critical, Celebrate, Informational; Error/Warning/Critical also take (message, Exception). Timestamps are UTC; factories record caller file:line. Embedded PDBs. Breaking in 3.0.0: the reference-type members of LogMessage are PascalCase (LocalOperationName, Message, MessageSource, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug, Properties, StructuredProperties); LogMessageEventArgs.log is Log; the LogMessage.Message(...) factory is LogMessage.General(...) because a property and a method cannot share the name Message; the value members id, messageType, timeStamp and callerLineNumber are unchanged. Serialized names change with the members, to the Anointed hybrid casing: Message, MessageSource, LocalOperationName, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug and Properties are written PascalCase, and id, messageType, timeStamp and callerLineNumber stay camelCase (plain System.Text.Json, Newtonsoft.Json, the hybrid JsonCasingConvention and MongoDB with HybridElementNameConvention all agree). Nothing pins the old lowercase names, so consumers reading raw logs must switch to the new field names, and stored documents written under the old lowercase names no longer match. See the package CHANGELOG.md."
+      "notes": "Namespace is AnointedAutomation.Logging (renamed from AnointedAutomation.Optimization.Logging in the next release; breaking). ApiLogShipper ships logs to the Anointed API (POST api/client/logs); LogMessage.OperationScope sets the operation. Factories: LogMessage.Info, Error, Critical, Celebrate, Informational; Error/Warning/Critical also take (message, Exception). Timestamps are UTC; factories record caller file:line. Embedded PDBs. Breaking in 3.0.0: the reference-type members of LogMessage are PascalCase (LocalOperationName, Message, MessageSource, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug, Properties, StructuredProperties); LogMessageEventArgs.log is Log; the LogMessage.Message(...) factory is LogMessage.General(...) because a property and a method cannot share the name Message; the value members id, messageType, timeStamp and callerLineNumber are unchanged. Serialized names change with the members, to the Anointed hybrid casing: Message, MessageSource, LocalOperationName, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug and Properties are written PascalCase, and id, messageType, timeStamp and callerLineNumber stay camelCase (plain System.Text.Json, Newtonsoft.Json, the hybrid JsonCasingConvention and MongoDB with HybridElementNameConvention all agree). Nothing pins the old lowercase names, so consumers reading raw logs must switch to the new field names, and stored documents written under the old lowercase names no longer match. See the package CHANGELOG.md."
     },
     {
       "id": "AnointedAutomation.Concepts.Anthropic",
@@ -1250,7 +1254,7 @@
     },
     {
       "id": "AnointedAutomation.DataQuality",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Pure, in-memory data quality for text records: ordered normalizers (trim, case, whitespace collapse), field checks (required, decimal range, regex with a match timeout) and duplicate grouping over composite keys. Input rows are never mutated or deleted.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.DataQuality",
@@ -1284,7 +1288,7 @@
     },
     {
       "id": "AnointedAutomation.Reporting",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Pure, in-memory tabular reporting: group records by caller keys, compute count, sum, min, max and average in decimal, keep the requested column order, format cells with an explicit culture, and write RFC 4180 CSV to a caller TextWriter.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Reporting",
@@ -1311,7 +1315,7 @@
     },
     {
       "id": "AnointedAutomation.DocumentProcessing",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Offline plain-text document parsing with no dependencies: numbered lines, blank-line separated sections, labeled field extraction with caller converters, and typed findings for missing, duplicate and invalid fields.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.DocumentProcessing",
@@ -1343,7 +1347,7 @@
     },
     {
       "id": "AnointedAutomation.Workflows",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Offline immutable dependency graph of workflow steps that reports ready, running, succeeded, failed and blocked steps one event at a time. The library never runs a step.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Workflows",
@@ -1457,7 +1461,7 @@
     },
     {
       "id": "AnointedAutomation.DataMapper",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Map source fields to target schemas with explicit transforms: declare field mappings (source path to target path, with required flags, explicit defaults and converters) and map JSON records, single or batch, into new target records with precise per-field errors; the source is never changed.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.DataMapper",
@@ -1531,7 +1535,7 @@
     },
     {
       "id": "AnointedAutomation.Notifications",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Channel-independent notification messages for .NET: build a message once, validate it, format it per channel with a caller-supplied formatter, and resolve one delivery channel per recipient from preferences, exclusions and an ordered fallback list. Pure, synchronous, in-memory and dependency-free.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Notifications",
@@ -1740,7 +1744,7 @@
     },
     {
       "id": "AnointedAutomation.Serialization",
-      "version": "2.0.4",
+      "version": "2.1.0",
       "targetFramework": "net10.0",
       "description": "Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Serialization",
@@ -1758,7 +1762,8 @@
         "AnointedAutomation.Serialization.Naming",
         "AnointedAutomation.Serialization.SystemTextJson",
         "AnointedAutomation.Serialization.Newtonsoft",
-        "AnointedAutomation.Serialization.Json"
+        "AnointedAutomation.Serialization.Json",
+        "AnointedAutomation.Serialization.Wire"
       ],
       "keyTypes": [
         "AnointedJson",
@@ -1766,9 +1771,13 @@
         "JsonCasingConvention",
         "NamingRules",
         "TolerantEnumConverter",
-        "NullOnErrorConverter"
+        "NullOnErrorConverter",
+        "WireBoundary",
+        "WireKeyMapper",
+        "WireProfile",
+        "WireStamp"
       ],
-      "notes": "JsonPresets exposes frozen options (SnakeCase, CamelCase, CaseInsensitive, IgnoreNulls, Api and more). AnointedJson.ConfigureApi applies the full API wire config to a host."
+      "notes": "JsonPresets exposes frozen options (SnakeCase, CamelCase, CaseInsensitive, IgnoreNulls, Api and more). AnointedJson.ConfigureApi applies the full API wire config to a host. 2.1.0 (additive): the Wire boundary. WireBoundary.Inbound(profile, json) rewrites every vendor key to Anointed casing (reference values PascalCase, value types camelCase) and records irregular keys in a WireStamp; Outbound(profile, ours, stamp) restores the vendor's exact keys; Deserialize<T>, Serialize<T> and OptionsFor(profile) handle typed vendor DTOs."
     },
     {
       "id": "AnointedAutomation.Shopify",
@@ -1913,7 +1922,7 @@
     },
     {
       "id": "AnointedAutomation.Scheduling",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Recurrence schedule calculations for .NET with no dependencies: daily, weekly and monthly occurrences in a caller-supplied IANA time zone, with documented rules for DST gaps (spring forward moves forward by the gap), DST overlaps (fall back uses the earlier instant) and month-end days (31st clamps to last day of month).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Scheduling",
@@ -2056,7 +2065,7 @@
     },
     {
       "id": "AnointedAutomation.Reconciliation",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Compare two record sets by configured keys, ISO 4217 currency and a decimal amount tolerance: matched pairs, unmatched records on either side, conflicts and ambiguous sets, never assigning a record twice, with per-currency totals that balance. Pure, in-memory, no I/O and no dependencies.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Reconciliation",
@@ -2083,7 +2092,7 @@
     },
     {
       "id": "AnointedAutomation.StateMachines",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Define states, triggers, guarded transitions and terminal states once, then ask Fire(currentState, trigger) for an explicit result. The library never stores or advances state itself. Pure, in-memory, no I/O and no clock reads.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.StateMachines",
@@ -2107,6 +2116,68 @@
         "DefinitionProblem"
       ],
       "notes": "StateMachineBuilder<TState, TTrigger> collects states (AddState(state, isTerminal)) and transitions (AddTransition(transitionId, source, trigger, target) with an optional guard); Build() collects every definition problem in one pass (no-states, duplicate-state, duplicate-transition-id, unknown-source, unknown-target, ambiguous-transition, terminal-source) and throws StateMachineDefinitionException with Problems. Fire(current, trigger) returns a TransitionResult with PreviousState, ResultingState, Trigger, Outcome, TransitionId (null when no transition matched) and GuardException; outcomes are Accepted, Unhandled, GuardRejected, GuardFailed and TerminalState. A throwing guard is caught, logged at Warning through AnointedAutomation.Logging and returned as GuardFailed with the exception attached; the state is unchanged."
+    },
+    {
+      "id": "AnointedAutomation.Forms",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Forms",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Forms",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Forms/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Forms"
+      ],
+      "keyTypes": [
+        "FormSchema",
+        "FormField",
+        "FormValidator",
+        "FormValidationResult",
+        "FieldError",
+        "FormErrorCodes",
+        "FieldKind",
+        "FormSchemaException"
+      ],
+      "notes": "FormSchema.Create(formId, fields) rejects duplicate ids, parent-and-child ids, invalid bounds, empty or duplicate choices and blank ids with FormSchemaException carrying every problem. FormValidator.Validate(schema, submission) resolves dot-path field ids through nested JSON objects, treats absent and JSON null as not supplied (while false and 0 are supplied values), returns required, type, too-short, too-long, below-min, above-max, invalid-choice, invalid-date and unknown-field codes, and reports a number outside decimal range as type instead of throwing."
+    },
+    {
+      "id": "AnointedAutomation.Webhooks",
+      "version": "1.0.1",
+      "targetFramework": "net10.0",
+      "description": "Provider-independent webhook delivery decisions for .NET with no I/O: envelope validation with the caller's payload validator on the original bytes, new/duplicate/expired classification against caller-supplied receipt state, and bounded retry or give-up decisions. The package holds no state and reads no clock: the caller owns the wiring, the storage and the deduplication.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Webhooks",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Webhooks",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Webhooks/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Algorithms",
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Webhooks"
+      ],
+      "keyTypes": [
+        "WebhookDelivery",
+        "IPayloadValidator",
+        "WebhookIntake",
+        "IntakeResult",
+        "IntakeOutcome",
+        "ReceiptState",
+        "DuplicateClassifier",
+        "DeliveryFreshness",
+        "RetryPolicy",
+        "RetryPlanner",
+        "RetryDecision",
+        "RetryAction",
+        "FailureKind"
+      ],
+      "notes": "The identity of a delivery is the ordinal pair (source, delivery id). WebhookIntake.Validate(delivery, validator) checks the required fields first (a non-blank source and delivery id, a non-empty payload) and only then calls IPayloadValidator.IsAuthentic with the original ReadOnlyMemory byte; it answers Rejected with the finding codes blank-source, blank-delivery-id, empty-payload, not-authentic or validator-error, never throws on delivery data, and a validator that throws is logged at Warning with the source and delivery id only, never the payload or the headers. DuplicateClassifier.Classify(delivery, prior, maxAge) returns Expired when the sent-at timestamp is known and received-at minus sent-at is over maxAge, else Duplicate for a ReceiptState on the same identity, else New, and throws ArgumentException when the prior receipt names another source or id. RetryPlanner.Plan(policy, failedAttempt, kind) gives up with reason permanent or exhausted, or returns RetryAfter with delay min(maxDelay, baseDelay times two to the failedAttempt minus one) ticks (the capped-exponential-backoff algorithm in AnointedAutomation.Algorithms) and reason transient. Callers must atomically claim (source, delivery id) in their own store, for example with a unique index insert, before processing an accepted delivery. Invalid input throws ArgumentNullException, ArgumentException or ArgumentOutOfRangeException."
     }
   ],
   "support": {

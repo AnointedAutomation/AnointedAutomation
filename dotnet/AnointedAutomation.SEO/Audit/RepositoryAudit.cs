@@ -12,7 +12,7 @@ using System.Xml;
 using System.Xml.Linq;
 using AnointedAutomation.SEO.Meta;
 using AnointedAutomation.SEO.Sitemaps;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.SEO.Audit
 {

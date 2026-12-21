@@ -10,7 +10,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using MongoDB.Bson.Serialization;
 
 namespace AnointedAutomation.Repository.Mongo.Bson
