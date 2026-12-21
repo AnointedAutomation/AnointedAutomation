@@ -102,6 +102,25 @@ namespace AnointedAutomation.Search.Tests
         }
 
         [Fact]
+        public void Validate_RejectsInvalidBoostK1AndB()
+        {
+            ArgumentOutOfRangeException boost = Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new SearchSchema<Book>(Analyzer()).AddTextList("x", doc => new[] { doc.Body }, new TextFieldOptions { Boost = 0m, Positions = true, K1 = 1.2m, B = 0.75m }));
+            Assert.Equal("field", boost.ParamName);
+            Assert.Equal("Field x: Boost must be positive. (Parameter 'field')", boost.Message);
+
+            ArgumentOutOfRangeException k1 = Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new SearchSchema<Book>(Analyzer()).AddTextList("x", doc => new[] { doc.Body }, new TextFieldOptions { Boost = 1m, Positions = true, K1 = 0m, B = 0.75m }));
+            Assert.Equal("field", k1.ParamName);
+            Assert.Equal("Field x: K1 must be positive. (Parameter 'field')", k1.Message);
+
+            ArgumentOutOfRangeException b = Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new SearchSchema<Book>(Analyzer()).AddTextList("x", doc => new[] { doc.Body }, new TextFieldOptions { Boost = 1m, Positions = true, K1 = 1.2m, B = -0.1m }));
+            Assert.Equal("field", b.ParamName);
+            Assert.Equal("Field x: B must be between 0 and 1. (Parameter 'field')", b.Message);
+        }
+
+        [Fact]
         public void Search_BeforeRebuild_Throws()
         {
             SearchSchema<Book> schema = new SearchSchema<Book>(Analyzer());
