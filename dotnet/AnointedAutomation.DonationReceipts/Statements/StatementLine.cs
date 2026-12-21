@@ -11,36 +11,22 @@ namespace AnointedAutomation.DonationReceipts.Statements
     /// </summary>
     public sealed class StatementLine
     {
-        /// <summary>Creates a statement line. The builder constructs it; a caller reads it.</summary>
+        /// <summary>Creates a statement line from the gift and the shared rule decision.</summary>
         /// <param name="donorId">The donor the gift belongs to.</param>
-        /// <param name="giftId">The caller's stable gift id.</param>
-        /// <param name="giftDate">The calendar date the gift was given.</param>
-        /// <param name="kind">How the gift was given.</param>
-        /// <param name="amountMinor">The cash amount in integer minor units, or null for a non-cash gift.</param>
-        /// <param name="nonCashDescription">The <c>{category}: {description}</c> text, or null for a cash-type gift.</param>
+        /// <param name="gift">The gift the line prints. Not null.</param>
+        /// <param name="rules">The shared rule decision for that gift. Not null.</param>
         /// <param name="deductibleMinor">The deductible part in integer minor units, or null for a non-cash gift.</param>
-        /// <param name="acknowledgment">Whether the IRS requires this acknowledgment for the gift.</param>
-        /// <param name="statement">The exact goods-or-services statement for the gift.</param>
-        internal StatementLine(
-            string donorId,
-            string giftId,
-            DateOnly giftDate,
-            GiftKind kind,
-            long? amountMinor,
-            string? nonCashDescription,
-            long? deductibleMinor,
-            AcknowledgmentLevel acknowledgment,
-            string statement)
+        internal StatementLine(string donorId, Gift gift, ReceiptRuleResult rules, long? deductibleMinor)
         {
             DonorId = donorId;
-            GiftId = giftId;
-            GiftDate = giftDate;
-            Kind = kind;
-            AmountMinor = amountMinor;
-            NonCashDescription = nonCashDescription;
+            GiftId = gift.Id;
+            GiftDate = gift.Date;
+            Kind = gift.Kind;
+            AmountMinor = gift.AmountMinor;
+            NonCashDescription = rules.NonCashDescription;
             DeductibleMinor = deductibleMinor;
-            Acknowledgment = acknowledgment;
-            Statement = statement;
+            Acknowledgment = rules.Acknowledgment;
+            Statement = rules.Statement;
         }
 
         /// <summary>Whether the IRS requires this acknowledgment for the gift.</summary>

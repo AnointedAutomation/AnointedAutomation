@@ -11,8 +11,11 @@ namespace AnointedAutomation.DonationReceipts
     /// </summary>
     internal static class ModelValidator
     {
-        private static readonly Regex CurrencyPattern = new Regex("^[A-Z]{3}$", RegexOptions.CultureInvariant);
-        private static readonly Regex EinPattern = new Regex("^\\d{2}-\\d{7}$", RegexOptions.CultureInvariant);
+        private const string GiftPrefix = "Gift ";
+
+        private static readonly Regex CurrencyPattern = new Regex("^[A-Z]{3}$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+        private static readonly Regex EinPattern = new Regex("^\\d{2}-\\d{7}$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         /// <summary>Checks an organization.</summary>
         /// <param name="organization">The organization to check.</param>
@@ -55,48 +58,73 @@ namespace AnointedAutomation.DonationReceipts
             }
             if (string.IsNullOrEmpty(gift.Currency) || !CurrencyPattern.IsMatch(gift.Currency))
             {
-                throw new ArgumentException("Gift " + gift.Id + " currency must be a 3-letter upper-case ISO 4217 code.");
+                throw new ArgumentException(GiftPrefix + gift.Id + " currency must be a 3-letter upper-case ISO 4217 code.");
             }
             if (gift.Kind == GiftKind.None)
             {
-                throw new ArgumentException("Gift " + gift.Id + " kind is required.");
+                throw new ArgumentException(GiftPrefix + gift.Id + " kind is required.");
             }
 
+            ValidateAmount(gift);
+            ValidateBenefits(gift);
+        }
+
+        /// <summary>True for the four kinds whose gift is a payment of money.</summary>
+        private static bool IsCashType(GiftKind kind)
+        {
+            return kind == GiftKind.Cash
+                || kind == GiftKind.Check
+                || kind == GiftKind.Card
+                || kind == GiftKind.Ach;
+        }
+
+        /// <summary>Checks the amount against the gift kind, keeping cash and non-cash apart.</summary>
+        private static void ValidateAmount(Gift gift)
+        {
             long? amountMinor = gift.AmountMinor;
-            if (amountMinor.HasValue && amountMinor.Value < 0)
+            if (amountMinor.HasValue && amountMinor.Value < 0L)
             {
-                throw new ArgumentException("Gift " + gift.Id + " amountMinor must not be negative.");
+                throw new ArgumentException(GiftPrefix + gift.Id + " amountMinor must not be negative.");
             }
+            if (gift.Kind == GiftKind.NonCash)
+            {
+                ValidateNonCash(gift, amountMinor);
+                return;
+            }
+            if (IsCashType(gift.Kind) && !amountMinor.HasValue)
+            {
+                throw new ArgumentException(GiftPrefix + gift.Id + " is a cash-type gift and needs amountMinor.");
+            }
+        }
 
-            bool isCashType = gift.Kind == GiftKind.Cash
-                || gift.Kind == GiftKind.Check
-                || gift.Kind == GiftKind.Card
-                || gift.Kind == GiftKind.Ach;
-            if (isCashType && !amountMinor.HasValue)
-            {
-                throw new ArgumentException("Gift " + gift.Id + " is a cash-type gift and needs amountMinor.");
-            }
-            if (gift.Kind == GiftKind.NonCash && amountMinor.HasValue)
-            {
-                throw new ArgumentException("Gift " + gift.Id + " is non-cash and must not have amountMinor.");
-            }
-            if (gift.Kind == GiftKind.NonCash && string.IsNullOrWhiteSpace(gift.Description))
-            {
-                throw new ArgumentException("Gift " + gift.Id + " is non-cash and needs a description.");
-            }
-            if (gift.Kind == GiftKind.NonCash && gift.NonCashCategory == NonCashCategory.None)
-            {
-                throw new ArgumentException("Gift " + gift.Id + " is non-cash and needs a nonCashCategory.");
-            }
-
+        /// <summary>Checks that every benefit that carries a value has a non-negative one.</summary>
+        private static void ValidateBenefits(Gift gift)
+        {
             for (int i = 0; i < gift.Benefits.Count; i++)
             {
                 GiftBenefit benefit = gift.Benefits[i];
                 long? fairMarketValueMinor = benefit.FairMarketValueMinor;
-                if (fairMarketValueMinor.HasValue && fairMarketValueMinor.Value < 0)
+                if (fairMarketValueMinor.HasValue && fairMarketValueMinor.Value < 0L)
                 {
-                    throw new ArgumentException("Gift " + gift.Id + " benefit fairMarketValueMinor must not be negative.");
+                    throw new ArgumentException(GiftPrefix + gift.Id + " benefit fairMarketValueMinor must not be negative.");
                 }
+            }
+        }
+
+        /// <summary>Checks the fields a non-cash gift needs instead of an amount.</summary>
+        private static void ValidateNonCash(Gift gift, long? amountMinor)
+        {
+            if (amountMinor.HasValue)
+            {
+                throw new ArgumentException(GiftPrefix + gift.Id + " is non-cash and must not have amountMinor.");
+            }
+            if (string.IsNullOrWhiteSpace(gift.Description))
+            {
+                throw new ArgumentException(GiftPrefix + gift.Id + " is non-cash and needs a description.");
+            }
+            if (gift.NonCashCategory == NonCashCategory.None)
+            {
+                throw new ArgumentException(GiftPrefix + gift.Id + " is non-cash and needs a nonCashCategory.");
             }
         }
     }
