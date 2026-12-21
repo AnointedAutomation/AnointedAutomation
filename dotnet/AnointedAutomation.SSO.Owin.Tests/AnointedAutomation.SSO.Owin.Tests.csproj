@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <Version>1.0.1</Version>
     <!-- The library under test targets .NET Framework 4.7.2 and uses the .NET Framework-only OWIN, MVC 5 and System.Web packages,
          so the tests run on the same runtime (net48). The reference assemblies let it build off Windows; running it needs Windows. -->
     <TargetFramework>net48</TargetFramework>
