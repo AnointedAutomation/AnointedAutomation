@@ -355,13 +355,13 @@ namespace AnointedAutomation.Search.Analysis
         /// <summary>Per call state (the filter itself stays immutable and thread safe).</summary>
         private sealed class State
         {
-            public readonly List<Part> Parts = new List<Part>();
             public readonly Concatenation Concat = new Concatenation();
             public readonly Concatenation ConcatAll = new Concatenation();
+            public readonly List<Part> Parts = new List<Part>();
+            public int LastConcatCount;
+            public int WordPos;
             public required WordDelimiterIterator Iterator;
             public char[] Text = Array.Empty<char>();
-            public int WordPos;
-            public int LastConcatCount;
         }
     }
 }

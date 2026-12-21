@@ -34,7 +34,7 @@ namespace AnointedAutomation.Deliverability.Tests.Dns
             using CancellationTokenSource canceled = new CancellationTokenSource();
 
             Task<DnsResult> first = resolver.QueryTxtAsync("example.com", canceled.Token);
-            canceled.Cancel();
+            await canceled.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
 
             Task<DnsResult> second = resolver.QueryTxtAsync("example.com");

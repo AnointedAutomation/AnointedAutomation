@@ -10,19 +10,23 @@ namespace AnointedAutomation.Shopify;
 /// <summary>Represents a Shopify create payment.</summary>
 public class CreatePayment
 {
-    /// <summary>Gets or sets the sales channel payment request details.</summary>
-    [JsonProperty("request_details")]
-    public SalesChannelPaymentRequestDetails? SalesChannelPaymentRequestDetails { get; set; }
-
     /// <summary>Gets or sets the amount.</summary>
-    [JsonProperty("amount")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("amount", Order = 1)]
     public string? Amount { get; set; }
 
+    /// <summary>Gets or sets the sales channel payment request details.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("request_details", Order = 0)]
+    public SalesChannelPaymentRequestDetails? SalesChannelPaymentRequestDetails { get; set; }
+
     /// <summary>Gets or sets the session ID.</summary>
-    [JsonProperty("session_id")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+    [JsonProperty("session_id", Order = 2)]
     public string? SessionId { get; set; }
 
     /// <summary>Gets or sets the unique token.</summary>
-    [JsonProperty("unique_token")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+    [JsonProperty("unique_token", Order = 3)]
     public string? UniqueToken { get; set; }
 }

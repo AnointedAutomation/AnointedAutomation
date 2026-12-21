@@ -12,81 +12,93 @@ namespace AnointedAutomation.Shopify;
 public class GiftCardAdjustment : ShopifyObject
 {
     /// <summary>
-    /// A unique numeric identifier for gift card the adjustment is applied onto.
-    /// </summary>
-    [JsonProperty("gift_card_id")]
-    public long? GiftCardId { get; set; }
-
-    /// <summary>
-    /// A numeric sequence number for this adjustment with respect to the gift card.
-    /// </summary>
-    [JsonProperty("number")]
-    public int? Number { get; set; }
-
-    /// <summary>
     /// A number (signed) representing the value of the adjustment.
     /// </summary>
-    [JsonProperty("amount")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+    [JsonProperty("amount", Order = -998)]
     public decimal Amount { get; set; }
-
-    /// <summary>
-    /// The text of an optional note that can be attached to the adjustment. 
-    /// This value is not visible to customers.
-    /// </summary>
-    [JsonProperty("note")]
-    public string? Note { get; set; }
-
-    /// <summary>
-    /// The text of an optional reference note that can be attached to the adjustment. 
-    /// This value is not visible to customers.
-    /// </summary>
-    [JsonProperty("remote_transaction_ref")]
-    public string? RemoteTransactionRef { get; set; }
-
-    /// <summary>
-    /// An optional reference URL that can be attached to the adjustment. 
-    /// This value is not visible to customers.
-    /// </summary>
-    [JsonProperty("remote_transaction_url")]
-    public string? RemoteTransactionUrl { get; set; }
 
     /// <summary>
     /// A unique numeric identifier of the application that issued the adjustment (if it was issued by an application).
     /// </summary>
-    [JsonProperty("api_client_id")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-994)]
+    [JsonProperty("api_client_id", Order = -994)]
     public long? ApiClientId { get; set; }
-
-    /// <summary>
-    /// A unique numeric identifier of the user that issued the adjustment (if it was issued by a user).
-    /// </summary>
-    [JsonProperty("user_id")]
-    public long? UserId { get; set; }
-
-    /// <summary>
-    /// A unique numeric identifier of the order transaction that issued the adjustment 
-    /// (if it was caused by an application of a gift card to an order).
-    /// </summary>
-    [JsonProperty("order_transaction_id")]
-    public long? OrderTransactionId { get; set; }
 
     /// <summary>
     /// The date and time when the adjustment was created. The API returns this value in ISO 8601 format.
     /// </summary>
-    [JsonProperty("created_at")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-991)]
+    [JsonProperty("created_at", Order = -991)]
     public DateTime? CreatedAt { get; set; }
+
+    /// <summary>
+    /// A unique numeric identifier for gift card the adjustment is applied onto.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+    [JsonProperty("gift_card_id", Order = -1000)]
+    public long? GiftCardId { get; set; }
+
+    /// <summary>
+    /// The text of an optional note that can be attached to the adjustment.
+    /// This value is not visible to customers.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
+    [JsonProperty("note", Order = -997)]
+    public string? Note { get; set; }
+
+    /// <summary>
+    /// A numeric sequence number for this adjustment with respect to the gift card.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+    [JsonProperty("number", Order = -999)]
+    public int? Number { get; set; }
+
+    /// <summary>
+    /// A unique numeric identifier of the order transaction that issued the adjustment
+    /// (if it was caused by an application of a gift card to an order).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-992)]
+    [JsonProperty("order_transaction_id", Order = -992)]
+    public long? OrderTransactionId { get; set; }
+
+    /// <summary>
+    /// The date and time when the adjustment was imported, in ISO 8601 format.
+    /// This value can be set to dates in the past when importing from other systems.
+    /// If no value is provided, it will be auto-generated.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-989)]
+    [JsonProperty("processed_at", Order = -989)]
+    public DateTime? ProcessedAt { get; set; }
+
+    /// <summary>
+    /// The text of an optional reference note that can be attached to the adjustment.
+    /// This value is not visible to customers.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
+    [JsonProperty("remote_transaction_ref", Order = -996)]
+    public string? RemoteTransactionRef { get; set; }
+
+    /// <summary>
+    /// An optional reference URL that can be attached to the adjustment.
+    /// This value is not visible to customers.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-995)]
+    [JsonProperty("remote_transaction_url", Order = -995)]
+    public string? RemoteTransactionUrl { get; set; }
 
     /// <summary>
     /// The date and time when the gift card adjustment was updated in ISO 8601 format.
     /// </summary>
-    [JsonProperty("updated_at")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-990)]
+    [JsonProperty("updated_at", Order = -990)]
     public DateTime? UpdatedAt { get; set; }
 
     /// <summary>
-    /// The date and time when the adjustment was imported, in ISO 8601 format. 
-    /// This value can be set to dates in the past when importing from other systems. 
-    /// If no value is provided, it will be auto-generated.
+    /// A unique numeric identifier of the user that issued the adjustment (if it was issued by a user).
     /// </summary>
-    [JsonProperty("processed_at")]
-    public DateTime? ProcessedAt { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyOrder(-993)]
+    [JsonProperty("user_id", Order = -993)]
+    public long? UserId { get; set; }
 
 }

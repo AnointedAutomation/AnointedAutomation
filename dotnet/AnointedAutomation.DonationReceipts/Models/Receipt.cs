@@ -21,38 +21,28 @@ namespace AnointedAutomation.DonationReceipts
         internal Receipt(
             string receiptNumber,
             DateOnly issuedOn,
-            string organizationName,
-            string organizationEin,
-            string? signerName,
-            string? signerTitle,
-            string donorId,
-            string donorName,
-            string giftId,
-            DateOnly giftDate,
-            long? amountMinor,
-            string? nonCashDescription,
-            AcknowledgmentLevel acknowledgment,
-            ReceiptPath path,
-            string statement,
-            QuidProQuoResult? quidProQuoResult,
+            Organization organization,
+            Donor donor,
+            Gift gift,
+            (ReceiptRuleResult Rules, ReceiptPath Path, string Statement, QuidProQuoResult? Result) disclosure,
             IReadOnlyList<ReceiptFinding> findings)
         {
             ReceiptNumber = receiptNumber;
             IssuedOn = issuedOn;
-            OrganizationName = organizationName;
-            OrganizationEin = organizationEin;
-            SignerName = signerName;
-            SignerTitle = signerTitle;
-            DonorId = donorId;
-            DonorName = donorName;
-            GiftId = giftId;
-            GiftDate = giftDate;
-            AmountMinor = amountMinor;
-            NonCashDescription = nonCashDescription;
-            Acknowledgment = acknowledgment;
-            Path = path;
-            Statement = statement;
-            QuidProQuoResult = quidProQuoResult;
+            OrganizationName = organization.LegalName;
+            OrganizationEin = organization.Ein;
+            SignerName = organization.SignerName;
+            SignerTitle = organization.SignerTitle;
+            DonorId = donor.Id;
+            DonorName = donor.DisplayName;
+            GiftId = gift.Id;
+            GiftDate = gift.Date;
+            AmountMinor = gift.AmountMinor;
+            NonCashDescription = disclosure.Rules.NonCashDescription;
+            Acknowledgment = disclosure.Rules.Acknowledgment;
+            Path = disclosure.Path;
+            Statement = disclosure.Statement;
+            QuidProQuoResult = disclosure.Result;
             _findings = new List<ReceiptFinding>(findings).AsReadOnly();
         }
 

@@ -107,6 +107,10 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
             }
         }
 
+        public List<string> Bodies { get; } = new List<string>();
+
+        public List<HttpRequestMessage> Requests { get; } = new List<HttpRequestMessage>();
+
         /// <summary>
         /// A handler whose steps may throw or wait (for network failures and timeouts).
         /// </summary>
@@ -120,10 +124,6 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
 
             return handler;
         }
-
-        public List<HttpRequestMessage> Requests { get; } = new List<HttpRequestMessage>();
-
-        public List<string> Bodies { get; } = new List<string>();
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {

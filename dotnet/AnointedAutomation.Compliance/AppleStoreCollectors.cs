@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -11,6 +12,18 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class ApplePrivacyManifestCollector : AppStoreCollector
     {
+        /// <summary>
+        /// The reason codes Apple allows for each category.
+        /// </summary>
+        private static readonly Dictionary<string, string[]> AllowedReasons = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["NSPrivacyAccessedAPICategoryUserDefaults"] = new[] { "CA92.1", "1C8F.1", "AC6B.1" },
+            ["NSPrivacyAccessedAPICategoryFileTimestamp"] = new[] { "C617.1", "3B52.1", "DDA9.1" },
+            ["NSPrivacyAccessedAPICategorySystemBootTime"] = new[] { "35F9.1", "8FFB.1" },
+            ["NSPrivacyAccessedAPICategoryDiskSpace"] = new[] { "E174.1", "85F4.1" },
+            ["NSPrivacyAccessedAPICategoryActiveKeyboard"] = new[] { "3B52.1", "54BD.1" }
+        };
+
         /// <summary>
         /// The required-reason API categories and the tokens that show each one is used.
         /// </summary>
@@ -31,18 +44,6 @@ namespace AnointedAutomation.Compliance
             new KeyValuePair<string, string[]>(
                 "NSPrivacyAccessedAPICategoryActiveKeyboard",
                 new[] { "activeInputModes" })
-        };
-
-        /// <summary>
-        /// The reason codes Apple allows for each category.
-        /// </summary>
-        private static readonly Dictionary<string, string[]> AllowedReasons = new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["NSPrivacyAccessedAPICategoryUserDefaults"] = new[] { "CA92.1", "1C8F.1", "AC6B.1" },
-            ["NSPrivacyAccessedAPICategoryFileTimestamp"] = new[] { "C617.1", "3B52.1", "DDA9.1" },
-            ["NSPrivacyAccessedAPICategorySystemBootTime"] = new[] { "35F9.1", "8FFB.1" },
-            ["NSPrivacyAccessedAPICategoryDiskSpace"] = new[] { "E174.1", "85F4.1" },
-            ["NSPrivacyAccessedAPICategoryActiveKeyboard"] = new[] { "3B52.1", "54BD.1" }
         };
 
         /// <summary>
@@ -75,29 +76,39 @@ namespace AnointedAutomation.Compliance
             List<KeyValuePair<string, string>> used = UsedCategories();
             if (Scan.PrivacyManifests.Count == 0)
             {
-                result.status = ControlStatus.Fail;
-                result.Findings.Add(At(
-                    FindingSeverity.High,
-                    "No PrivacyInfo.xcprivacy privacy manifest was found.",
-                    used.Count > 0 ? used[0].Value : null));
-                if (used.Count > 0)
-                {
-                    List<string> categories = new List<string>();
-                    foreach (KeyValuePair<string, string> category in used)
-                    {
-                        categories.Add(category.Key);
-                    }
-
-                    result.Findings.Add(At(
-                        FindingSeverity.High,
-                        "The code uses required-reason APIs but there is no manifest to declare: " + string.Join(", ", categories) + ".",
-                        used[0].Value));
-                }
-
+                FlagMissingManifest(result, used);
                 return;
             }
 
             Dictionary<string, List<string>> declared = DeclaredCategories();
+            CheckReasons(result, used, declared);
+
+            foreach (KeyValuePair<string, List<string>> declaration in declared.Where(declaration => AllowedReasons.ContainsKey(declaration.Key) && !Used(used, declaration.Key)))
+            {
+                result.Findings.Add(At(
+                    FindingSeverity.Low,
+                    "The privacy manifest declares " + declaration.Key + " but the code uses no API in that category.",
+                    null));
+            }
+
+            if (result.Findings.Count == 0)
+            {
+                result.status = ControlStatus.Pass;
+                result.Evidence.Add(new EvidenceItem
+                {
+                    Kind = "privacy-manifest",
+                    Description = "The privacy manifest is present and declares every required-reason API category in use.",
+                    FilePath = Scan.PrivacyManifests[0].Path,
+                    line = 0
+                });
+                return;
+            }
+
+            result.status = HasSeriousFinding(result) ? ControlStatus.Fail : ControlStatus.Partial;
+        }
+
+        private void CheckReasons(ControlResult result, List<KeyValuePair<string, string>> used, Dictionary<string, List<string>> declared)
+        {
             foreach (KeyValuePair<string, string> category in used)
             {
                 if (!declared.ContainsKey(category.Key))
@@ -119,15 +130,7 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                bool allowed = false;
-                foreach (string reason in reasons)
-                {
-                    if (Array.IndexOf(AllowedReasons[category.Key], reason) >= 0)
-                    {
-                        allowed = true;
-                        break;
-                    }
-                }
+                bool allowed = reasons.Any(reason => Array.IndexOf(AllowedReasons[category.Key], reason) >= 0);
 
                 if (!allowed)
                 {
@@ -137,54 +140,6 @@ namespace AnointedAutomation.Compliance
                         category.Value));
                 }
             }
-
-            foreach (KeyValuePair<string, List<string>> declaration in declared)
-            {
-                if (AllowedReasons.ContainsKey(declaration.Key) && !Used(used, declaration.Key))
-                {
-                    result.Findings.Add(At(
-                        FindingSeverity.Low,
-                        "The privacy manifest declares " + declaration.Key + " but the code uses no API in that category.",
-                        null));
-                }
-            }
-
-            if (result.Findings.Count == 0)
-            {
-                result.status = ControlStatus.Pass;
-                result.Evidence.Add(new EvidenceItem
-                {
-                    Kind = "privacy-manifest",
-                    Description = "The privacy manifest is present and declares every required-reason API category in use.",
-                    FilePath = Scan.PrivacyManifests[0].Path,
-                    line = 0
-                });
-                return;
-            }
-
-            result.status = HasSeriousFinding(result) ? ControlStatus.Fail : ControlStatus.Partial;
-        }
-
-        /// <summary>
-        /// Lists the required-reason API categories the code uses, each with the token that proved it.
-        /// </summary>
-        /// <returns>The categories in use.</returns>
-        private List<KeyValuePair<string, string>> UsedCategories()
-        {
-            List<KeyValuePair<string, string>> used = new List<KeyValuePair<string, string>>();
-            foreach (KeyValuePair<string, string[]> api in RequiredReasonApis)
-            {
-                foreach (string token in api.Value)
-                {
-                    if (Scan.CodeContains(token))
-                    {
-                        used.Add(new KeyValuePair<string, string>(api.Key, token));
-                        break;
-                    }
-                }
-            }
-
-            return used;
         }
 
         /// <summary>
@@ -219,23 +174,26 @@ namespace AnointedAutomation.Compliance
             return declared;
         }
 
-        /// <summary>
-        /// Tells whether a category is in the used list.
-        /// </summary>
-        /// <param name="used">The categories in use.</param>
-        /// <param name="category">The category to look for.</param>
-        /// <returns>True when the category is used.</returns>
-        private static bool Used(List<KeyValuePair<string, string>> used, string category)
+        private void FlagMissingManifest(ControlResult result, List<KeyValuePair<string, string>> used)
         {
-            foreach (KeyValuePair<string, string> entry in used)
+            result.status = ControlStatus.Fail;
+            result.Findings.Add(At(
+                FindingSeverity.High,
+                "No PrivacyInfo.xcprivacy privacy manifest was found.",
+                used.Count > 0 ? used[0].Value : null));
+            if (used.Count > 0)
             {
-                if (string.Equals(entry.Key, category, StringComparison.Ordinal))
+                List<string> categories = new List<string>();
+                foreach (KeyValuePair<string, string> category in used)
                 {
-                    return true;
+                    categories.Add(category.Key);
                 }
-            }
 
-            return false;
+                result.Findings.Add(At(
+                    FindingSeverity.High,
+                    "The code uses required-reason APIs but there is no manifest to declare: " + string.Join(", ", categories) + ".",
+                    used[0].Value));
+            }
         }
 
         /// <summary>
@@ -245,15 +203,37 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when a serious finding is present.</returns>
         private static bool HasSeriousFinding(ControlResult result)
         {
-            foreach (Finding finding in result.Findings)
+            return result.Findings.Any(finding => finding.severity == FindingSeverity.High || finding.severity == FindingSeverity.Critical);
+        }
+
+        /// <summary>
+        /// Tells whether a category is in the used list.
+        /// </summary>
+        /// <param name="used">The categories in use.</param>
+        /// <param name="category">The category to look for.</param>
+        /// <returns>True when the category is used.</returns>
+        private static bool Used(List<KeyValuePair<string, string>> used, string category)
+        {
+            return used.Any(entry => string.Equals(entry.Key, category, StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// Lists the required-reason API categories the code uses, each with the token that proved it.
+        /// </summary>
+        /// <returns>The categories in use.</returns>
+        private List<KeyValuePair<string, string>> UsedCategories()
+        {
+            List<KeyValuePair<string, string>> used = new List<KeyValuePair<string, string>>();
+            foreach (KeyValuePair<string, string[]> api in RequiredReasonApis)
             {
-                if (finding.severity == FindingSeverity.High || finding.severity == FindingSeverity.Critical)
+                string? token = api.Value.FirstOrDefault(token => Scan.CodeContains(token));
+                if (!ReferenceEquals(token, null))
                 {
-                    return true;
+                    used.Add(new KeyValuePair<string, string>(api.Key, token));
                 }
             }
 
-            return false;
+            return used;
         }
     }
 
@@ -414,20 +394,20 @@ namespace AnointedAutomation.Compliance
     internal sealed class AppleAccountDeletionCollector : AppStoreCollector
     {
         /// <summary>
+        /// The tokens that show the app lets a person delete their account.
+        /// </summary>
+        private static readonly string[] DeletionTokens =
+        {
+            "deleteAccount", "deleteUser", "delete-account", "accountDeletion", "AccountDeletion", "deleteProfile"
+        };
+
+        /// <summary>
         /// The tokens that show the app lets a person create an account or sign in.
         /// </summary>
         private static readonly string[] SignUpTokens =
         {
             "createUser", "createUserWithEmailAndPassword", "signUp", "SignUp", "registerUser",
             "ASAuthorizationAppleIDProvider", "GoogleSignIn", "FBSDKLogin", "Auth0", "FirebaseAuth"
-        };
-
-        /// <summary>
-        /// The tokens that show the app lets a person delete their account.
-        /// </summary>
-        private static readonly string[] DeletionTokens =
-        {
-            "deleteAccount", "deleteUser", "delete-account", "accountDeletion", "AccountDeletion", "deleteProfile"
         };
 
         /// <summary>
@@ -493,20 +473,20 @@ namespace AnointedAutomation.Compliance
     internal sealed class AppleSignInCollector : AppStoreCollector
     {
         /// <summary>
+        /// The tokens that show Sign in with Apple is offered.
+        /// </summary>
+        private static readonly string[] AppleTokens =
+        {
+            "ASAuthorizationAppleIDProvider", "SignInWithAppleButton", "ASAuthorizationAppleIDButton", "ASAuthorizationController"
+        };
+
+        /// <summary>
         /// The tokens that show another third-party login is offered.
         /// </summary>
         private static readonly string[] SocialTokens =
         {
             "GoogleSignIn", "GIDSignIn", "FBSDKLogin", "FacebookLogin", "FacebookLoginButton",
             "Auth0", "MSAL", "Twitter", "LinkedIn"
-        };
-
-        /// <summary>
-        /// The tokens that show Sign in with Apple is offered.
-        /// </summary>
-        private static readonly string[] AppleTokens =
-        {
-            "ASAuthorizationAppleIDProvider", "SignInWithAppleButton", "ASAuthorizationAppleIDButton", "ASAuthorizationController"
         };
 
         /// <summary>
@@ -580,19 +560,19 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// The tokens that show an in-app purchase implementation.
-        /// </summary>
-        private static readonly string[] StoreKitTokens =
-        {
-            "StoreKit", "SKPaymentQueue", "SKProduct", "SKProductsRequest", "com.revenuecat"
-        };
-
-        /// <summary>
         /// The tokens that show an outside payment implementation.
         /// </summary>
         private static readonly string[] ExternalPaymentTokens =
         {
             "STPAPIClient", "com.stripe", "StripeAPI", "Braintree", "PayPal", "Paddle", "checkout.stripe.com", "buy.stripe.com"
+        };
+
+        /// <summary>
+        /// The tokens that show an in-app purchase implementation.
+        /// </summary>
+        private static readonly string[] StoreKitTokens =
+        {
+            "StoreKit", "SKPaymentQueue", "SKProduct", "SKProductsRequest", "com.revenuecat"
         };
 
         /// <summary>
@@ -724,12 +704,9 @@ namespace AnointedAutomation.Compliance
                 }
 
                 bool hasKey = false;
-                foreach (string key in rule.Keys)
+                foreach (string key in rule.Keys.Where(key => Scan.HasPlistString(key)))
                 {
-                    if (Scan.HasPlistString(key))
-                    {
-                        hasKey = true;
-                    }
+                    hasKey = true;
                 }
 
                 if (!hasKey)
@@ -929,12 +906,9 @@ namespace AnointedAutomation.Compliance
                 PlistDocument? exceptions = ats.GetDictionary("NSExceptionDomains");
                 if (exceptions != null)
                 {
-                    foreach (string domain in exceptions.Keys)
+                    foreach (string domain in exceptions.Keys.Where(domain => !domains.Contains(domain)))
                     {
-                        if (!domains.Contains(domain))
-                        {
-                            domains.Add(domain);
-                        }
+                        domains.Add(domain);
                     }
                 }
             }

@@ -406,7 +406,7 @@ namespace AnointedAutomation.Concepts.Tests
             {
             }
 
-            protected override BehaviorNode BuildBehavior()
+            protected override IBehaviorNode BuildBehavior()
             {
                 return new Deed(new LoveAction(false, "(test)", "(test)", "(test)", null));
             }

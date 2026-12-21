@@ -21,15 +21,9 @@ namespace AnointedAutomation.GraphTheory
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="weight"/> is NaN or infinite.</exception>
         public Edge(TVertex from, TVertex to, double weight)
         {
-            if (from == null)
-            {
-                throw new ArgumentNullException(nameof(from));
-            }
+            ArgumentNullException.ThrowIfNull(from);
 
-            if (to == null)
-            {
-                throw new ArgumentNullException(nameof(to));
-            }
+            ArgumentNullException.ThrowIfNull(to);
 
             if (double.IsNaN(weight) || double.IsInfinity(weight))
             {

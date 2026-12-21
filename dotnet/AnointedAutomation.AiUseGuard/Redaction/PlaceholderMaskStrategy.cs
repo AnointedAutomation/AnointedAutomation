@@ -33,18 +33,18 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         }
 
         /// <summary>Writes the placeholder of the match, reusing the one its value already has in its category.</summary>
-        /// <param name="match">The match to replace. Not null.</param>
+        /// <param name="detection">The match to replace. Not null.</param>
         /// <returns>The placeholder, for example <c>[EMAIL_1]</c>.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="match"/> is null.</exception>
-        public string Mask(Detection match)
+        /// <exception cref="ArgumentNullException"><paramref name="detection"/> is null.</exception>
+        public string Mask(Detection detection)
         {
-            if (match == null)
+            if (detection == null)
             {
-                throw new ArgumentNullException(nameof(match));
+                throw new ArgumentNullException(nameof(detection));
             }
 
-            string name = MaskingNames.Upper(match.category);
-            string key = name + ":" + match.Value;
+            string name = MaskingNames.Upper(detection.category);
+            string key = name + ":" + detection.Value;
             string? existing;
             if (_tokensByKey.TryGetValue(key, out existing))
             {
@@ -61,7 +61,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
 
             string token = "[" + name + "_" + number.ToString(CultureInfo.InvariantCulture) + "]";
             _tokensByKey.Add(key, token);
-            _placeholders.Add(token, match.Value);
+            _placeholders.Add(token, detection.Value);
             return token;
         }
     }

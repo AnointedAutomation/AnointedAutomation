@@ -51,7 +51,20 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             Agent = agent;
         }
 
+        /// <summary>The agent origin named by Signature-Agent, when it was readable.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string? Agent { get; }
+
+        /// <summary>The key id that verified, when one did.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string? KeyId { get; }
+
+        /// <summary>Why the verification ended that way.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string Reason { get; }
+
         /// <summary>How the verification ended.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public WebBotAuthStatus status { get; }
 
         /// <summary>True only when <see cref="status"/> is <see cref="WebBotAuthStatus.Verified"/>.</summary>
@@ -60,30 +73,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             get { return status == WebBotAuthStatus.Verified; }
         }
 
-        /// <summary>Why the verification ended that way.</summary>
-        public string Reason { get; }
-
-        /// <summary>The key id that verified, when one did.</summary>
-        public string? KeyId { get; }
-
-        /// <summary>The agent origin named by Signature-Agent, when it was readable.</summary>
-        public string? Agent { get; }
-
-        /// <summary>A verified request.</summary>
-        /// <param name="keyId">The key id that verified.</param>
-        /// <param name="agent">The agent origin.</param>
+        /// <summary>A key directory that could not be fetched or parsed.</summary>
+        /// <param name="reason">Why it was unavailable.</param>
+        /// <param name="agent">The agent origin, when known.</param>
         /// <returns>The result.</returns>
-        public static WebBotAuthResult Verified(string keyId, string agent)
+        public static WebBotAuthResult DirectoryUnavailable(string reason, string? agent = null)
         {
-            return new WebBotAuthResult(WebBotAuthStatus.Verified, "Signature verified with key '" + keyId + "'.", keyId, agent);
-        }
-
-        /// <summary>A request with no signature headers.</summary>
-        /// <param name="reason">Why it counts as unsigned.</param>
-        /// <returns>The result.</returns>
-        public static WebBotAuthResult Unsigned(string reason)
-        {
-            return new WebBotAuthResult(WebBotAuthStatus.Unsigned, reason, null, null);
+            return new WebBotAuthResult(WebBotAuthStatus.DirectoryUnavailable, reason, null, agent);
         }
 
         /// <summary>A signature that did not verify.</summary>
@@ -94,25 +90,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         public static WebBotAuthResult Invalid(string reason, string? keyId = null, string? agent = null)
         {
             return new WebBotAuthResult(WebBotAuthStatus.InvalidSignature, reason, keyId, agent);
-        }
-
-        /// <summary>An algorithm this build cannot verify.</summary>
-        /// <param name="reason">Which algorithm and how to support it.</param>
-        /// <param name="keyId">The key id, when known.</param>
-        /// <param name="agent">The agent origin, when known.</param>
-        /// <returns>The result.</returns>
-        public static WebBotAuthResult Unsupported(string reason, string? keyId = null, string? agent = null)
-        {
-            return new WebBotAuthResult(WebBotAuthStatus.UnsupportedAlgorithm, reason, keyId, agent);
-        }
-
-        /// <summary>A key directory that could not be fetched or parsed.</summary>
-        /// <param name="reason">Why it was unavailable.</param>
-        /// <param name="agent">The agent origin, when known.</param>
-        /// <returns>The result.</returns>
-        public static WebBotAuthResult DirectoryUnavailable(string reason, string? agent = null)
-        {
-            return new WebBotAuthResult(WebBotAuthStatus.DirectoryUnavailable, reason, null, agent);
         }
 
         /// <summary>Signature headers that could not be parsed.</summary>
@@ -129,6 +106,33 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         public override string ToString()
         {
             return status + ": " + Reason;
+        }
+
+        /// <summary>A request with no signature headers.</summary>
+        /// <param name="reason">Why it counts as unsigned.</param>
+        /// <returns>The result.</returns>
+        public static WebBotAuthResult Unsigned(string reason)
+        {
+            return new WebBotAuthResult(WebBotAuthStatus.Unsigned, reason, null, null);
+        }
+
+        /// <summary>An algorithm this build cannot verify.</summary>
+        /// <param name="reason">Which algorithm and how to support it.</param>
+        /// <param name="keyId">The key id, when known.</param>
+        /// <param name="agent">The agent origin, when known.</param>
+        /// <returns>The result.</returns>
+        public static WebBotAuthResult Unsupported(string reason, string? keyId = null, string? agent = null)
+        {
+            return new WebBotAuthResult(WebBotAuthStatus.UnsupportedAlgorithm, reason, keyId, agent);
+        }
+
+        /// <summary>A verified request.</summary>
+        /// <param name="keyId">The key id that verified.</param>
+        /// <param name="agent">The agent origin.</param>
+        /// <returns>The result.</returns>
+        public static WebBotAuthResult Verified(string keyId, string agent)
+        {
+            return new WebBotAuthResult(WebBotAuthStatus.Verified, "Signature verified with key '" + keyId + "'.", keyId, agent);
         }
     }
 
@@ -169,26 +173,19 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
         }
 
-        /// <summary>The HTTP method.</summary>
-        public string Method { get; }
-
-        /// <summary>The absolute target URI.</summary>
-        public string TargetUri { get; }
-
         /// <summary>The headers, matched case-insensitively.</summary>
         public IReadOnlyDictionary<string, string> Headers
         {
             get { return _headers; }
         }
 
-        /// <summary>Reads one header, or null when it is absent.</summary>
-        /// <param name="name">The header name (case-insensitive).</param>
-        /// <returns>The header value, or null.</returns>
-        public string? Header(string name)
-        {
-            string? value;
-            return _headers.TryGetValue(name, out value) ? value : null;
-        }
+        /// <summary>The HTTP method.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Method { get; }
+
+        /// <summary>The absolute target URI.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string TargetUri { get; }
 
         /// <summary>Builds the verifier input from an ASP.NET Core request.</summary>
         /// <param name="request">The request.</param>
@@ -208,6 +205,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             string targetUri = request.Scheme + "://" + request.Host.Value + request.PathBase.Value + request.Path.Value + request.QueryString.Value;
             return new WebBotAuthRequest(request.Method, targetUri, headers);
         }
+
+        /// <summary>Reads one header, or null when it is absent.</summary>
+        /// <param name="name">The header name (case-insensitive).</param>
+        /// <returns>The header value, or null.</returns>
+        public string? Header(string name)
+        {
+            string? value;
+            return _headers.TryGetValue(name, out value) ? value : null;
+        }
     }
 
     /// <summary>
@@ -216,41 +222,52 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
     /// </summary>
     public sealed class WebBotAuthOptions
     {
-        /// <summary>How long a fetched key directory is reused.</summary>
-        public TimeSpan KeyDirectoryCacheFor { get; set; } = TimeSpan.FromHours(1);
-
-        /// <summary>The most key directories cached; beyond it the oldest entry is dropped.</summary>
-        public int MaxCachedDirectories { get; set; } = 500;
-
-        /// <summary>How far a created/expires time may be off before it counts as invalid.</summary>
-        public TimeSpan ClockSkew { get; set; } = TimeSpan.FromMinutes(5);
-
-        /// <summary>How old a signature may be. <see cref="TimeSpan.Zero"/> disables the age check; expires still applies.</summary>
-        public TimeSpan MaxSignatureAge { get; set; } = TimeSpan.FromMinutes(5);
-
-        /// <summary>Whether Signature-Agent must be an https origin. On by default.</summary>
-        public bool RequireHttps { get; set; } = true;
-
-        /// <summary>Whether a nonce is remembered and replayed nonces are rejected. Off by default.</summary>
-        public bool ReplayGuardEnabled { get; set; }
-
-        /// <summary>The most nonces the replay guard remembers per signer (agent origin plus key id).</summary>
-        public int ReplayCapacity { get; set; } = 10000;
-
-        /// <summary>The most bytes read from one key directory.</summary>
-        public int MaxKeyDirectoryBytes { get; set; } = 256 * 1024;
-
-        /// <summary>The well-known path appended to a Signature-Agent origin.</summary>
-        public string KeyDirectoryPath { get; set; } = "/.well-known/http-message-signatures-directory";
-
         /// <summary>
         /// When true, a key directory may be fetched from loopback or a private network. Off by default, so a
         /// Signature-Agent header chosen by an attacker cannot make the server probe its own network. Turn it on
         /// only for an agent you host yourself.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public bool AllowPrivateHosts { get; set; }
 
+        /// <summary>How far a created/expires time may be off before it counts as invalid.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public TimeSpan ClockSkew { get; set; } = TimeSpan.FromMinutes(5);
+
+        /// <summary>How long a fetched key directory is reused.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public TimeSpan KeyDirectoryCacheFor { get; set; } = TimeSpan.FromHours(1);
+
+        /// <summary>The well-known path appended to a Signature-Agent origin.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        public string KeyDirectoryPath { get; set; } = "/.well-known/http-message-signatures-directory";
+
+        /// <summary>The most key directories cached; beyond it the oldest entry is dropped.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public int MaxCachedDirectories { get; set; } = 500;
+
+        /// <summary>The most bytes read from one key directory.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        public int MaxKeyDirectoryBytes { get; set; } = 256 * 1024;
+
+        /// <summary>How old a signature may be. <see cref="TimeSpan.Zero"/> disables the age check; expires still applies.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public TimeSpan MaxSignatureAge { get; set; } = TimeSpan.FromMinutes(5);
+
+        /// <summary>The most nonces the replay guard remembers per signer (agent origin plus key id).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public int ReplayCapacity { get; set; } = 10000;
+
+        /// <summary>Whether a nonce is remembered and replayed nonces are rejected. Off by default.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public bool ReplayGuardEnabled { get; set; }
+
+        /// <summary>Whether Signature-Agent must be an https origin. On by default.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public bool RequireHttps { get; set; } = true;
+
         /// <summary>Resolves a key directory host for the guard. Defaults to the system resolver; tests replace it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
         public Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? ResolveHost { get; set; }
 
         /// <summary>Throws when the options cannot work, so a bad configuration fails at startup.</summary>

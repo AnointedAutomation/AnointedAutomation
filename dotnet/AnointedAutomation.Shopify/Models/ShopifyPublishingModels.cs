@@ -36,24 +36,34 @@ namespace AnointedAutomation.Shopify.GraphQL.Models
     /// <summary>A collection with its publications.</summary>
     public sealed class ShopifyCollection : ShopifyNode
     {
-        /// <summary>Title.</summary>
-        public string? Title { get; set; }
-
         /// <summary>Handle.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+        [Newtonsoft.Json.JsonProperty(Order = -999)]
         public string? Handle { get; set; }
 
         /// <summary>Publications (first page).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+        [Newtonsoft.Json.JsonProperty(Order = -998)]
         public ShopifyResourcePublicationConnection? ResourcePublicationsV2 { get; set; }
+
+        /// <summary>Title.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+        [Newtonsoft.Json.JsonProperty(Order = -1000)]
+        public string? Title { get; set; }
     }
 
     /// <summary>A selling plan group with its plan ids and first product.</summary>
     public sealed class ShopifySellingPlanGroup : ShopifyNode
     {
-        /// <summary>Plans (first page).</summary>
-        public ShopifyConnection<ShopifyNode>? SellingPlans { get; set; }
-
         /// <summary>Products (first page).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+        [Newtonsoft.Json.JsonProperty(Order = -999)]
         public ShopifyConnection<ShopifyProduct>? Products { get; set; }
+
+        /// <summary>Plans (first page).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+        [Newtonsoft.Json.JsonProperty(Order = -1000)]
+        public ShopifyConnection<ShopifyNode>? SellingPlans { get; set; }
     }
 
     /// <summary>sellingPlanGroupCreate / sellingPlanGroupUpdate payload.</summary>
@@ -87,27 +97,39 @@ namespace AnointedAutomation.Shopify.GraphQL.Models
     /// <summary>A fulfillment order line item.</summary>
     public sealed class ShopifyFulfillmentOrderLineItem : ShopifyNode
     {
-        /// <summary>Quantity still to fulfill.</summary>
-        public int RemainingQuantity { get; set; }
-
         /// <summary>The order line item.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+        [Newtonsoft.Json.JsonProperty(Order = -999)]
         public ShopifyNode? LineItem { get; set; }
+
+        /// <summary>Quantity still to fulfill.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+        [Newtonsoft.Json.JsonProperty(Order = -1000)]
+        public int RemainingQuantity { get; set; }
     }
 
     /// <summary>A fulfillment order.</summary>
     public sealed class ShopifyFulfillmentOrder : ShopifyNode
     {
-        /// <summary>Status, e.g. OPEN, CLOSED.</summary>
-        public string? Status { get; set; }
+        /// <summary>Line items (first page).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
+        [Newtonsoft.Json.JsonProperty(Order = -997)]
+        public ShopifyConnection<ShopifyFulfillmentOrderLineItem>? LineItems { get; set; }
 
         /// <summary>Request status, e.g. UNSUBMITTED.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+        [Newtonsoft.Json.JsonProperty(Order = -999)]
         public string? RequestStatus { get; set; }
 
-        /// <summary>Actions currently allowed.</summary>
-        public List<ShopifySupportedAction>? SupportedActions { get; set; }
+        /// <summary>Status, e.g. OPEN, CLOSED.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+        [Newtonsoft.Json.JsonProperty(Order = -1000)]
+        public string? Status { get; set; }
 
-        /// <summary>Line items (first page).</summary>
-        public ShopifyConnection<ShopifyFulfillmentOrderLineItem>? LineItems { get; set; }
+        /// <summary>Actions currently allowed.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+        [Newtonsoft.Json.JsonProperty(Order = -998)]
+        public List<ShopifySupportedAction>? SupportedActions { get; set; }
     }
 
     /// <summary>An order with only its fulfillment orders (read by the fulfillment order query).</summary>

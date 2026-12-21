@@ -99,7 +99,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
         {
             DateOnly date = new DateOnly(2026, 12, 1);
             List<GiftBenefit> benefits = new List<GiftBenefit> { new GiftBenefit("A dinner", 2500L, false, false) };
-            Gift gift = new Gift("gift-1", "donor-1", date, GiftKind.Cash, 12500L, "USD", null, NonCashCategory.None, "General fund", benefits);
+            Gift gift = new Gift("gift-1", "donor-1", date, (GiftKind.Cash, 12500L, "USD"), (null, NonCashCategory.None), "General fund", benefits);
 
             Assert.Equal("gift-1", gift.Id);
             Assert.Equal("donor-1", gift.DonorId);
@@ -154,7 +154,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
 
         private static Gift Gift(DateOnly date, GiftKind kind, long? amountMinor, string currency, string? description, NonCashCategory nonCashCategory, IReadOnlyList<GiftBenefit> benefits)
         {
-            return new Gift("gift-1", "donor-1", date, kind, amountMinor, currency, description, nonCashCategory, null, benefits);
+            return new Gift("gift-1", "donor-1", date, (kind, amountMinor, currency), (description, nonCashCategory), null, benefits);
         }
 
         private static Gift Gift(GiftKind kind, long? amountMinor, string currency, string? description, NonCashCategory nonCashCategory, IReadOnlyList<GiftBenefit> benefits)

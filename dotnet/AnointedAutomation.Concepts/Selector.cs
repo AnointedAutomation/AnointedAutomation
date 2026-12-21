@@ -12,17 +12,17 @@ namespace AnointedAutomation.Concepts
     /// A love's repertoire is a selector — its highest-priority applicable response wins, with a
     /// final <see cref="Deed"/> acting as the catch-all for situations no branch matched.
     /// </summary>
-    public class Selector : BehaviorNode
+    public class Selector : IBehaviorNode
     {
-        private readonly System.Collections.Generic.List<BehaviorNode> children;
+        private readonly System.Collections.Generic.List<IBehaviorNode> children;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="Selector"/> class.
         /// </summary>
         /// <param name="children">The child nodes, in priority order.</param>
-        public Selector(params BehaviorNode[] children)
+        public Selector(params IBehaviorNode[] children)
         {
-            this.children = new System.Collections.Generic.List<BehaviorNode>(children);
+            this.children = new System.Collections.Generic.List<IBehaviorNode>(children);
         }
 
         /// <summary>
@@ -30,9 +30,9 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="situation">The situation to evaluate.</param>
         /// <returns>The first successful child's result, or failure.</returns>
-        public override BehaviorResult Tick(Situation situation)
+        public BehaviorResult Tick(Situation situation)
         {
-            foreach (BehaviorNode child in children)
+            foreach (IBehaviorNode child in children)
             {
                 BehaviorResult result = child.Tick(situation);
                 if (result.succeeded)

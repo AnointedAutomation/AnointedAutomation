@@ -13,7 +13,7 @@ using Xunit;
 namespace AnointedAutomation.APIMiddlewares.Tests
 {
     [Collection("Sequential")]
-    public class InvalidEndpointTrackerBanTests : IDisposable
+    public sealed class InvalidEndpointTrackerBanTests : IDisposable
     {
         private const string Ip = "198.51.100.10";
         private readonly TestClock _clock = new TestClock();

@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -142,15 +143,28 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <exception cref="ArgumentException">The start URL is blank or is not http or https.</exception>
         public async Task<CrawlOutcome> CrawlAsync(string startUrl, CrawlOptions options, CancellationToken cancellationToken)
         {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+            ArgumentNullException.ThrowIfNull(options);
 
             string start = UrlGuard.Normalize(startUrl);
             Uri startUri = new Uri(start, UriKind.Absolute);
-            (Queue<string> queue, HashSet<string> queued) = await BuildQueueAsync(start, startUri, options, cancellationToken).ConfigureAwait(false);
-            RobotsText robots = await ReadRobotsForAsync(startUri, options, cancellationToken).ConfigureAwait(false);
+
+            Queue<string> queue = new Queue<string>();
+            HashSet<string> queued = new HashSet<string>(StringComparer.Ordinal);
+            Enqueue(queue, queued, start);
+
+            EnqueueConfiguredPages(queue, queued, start, options);
+
+            if (options.useSitemap)
+            {
+                foreach (string page in await ReadSitemapAsync(startUri, cancellationToken).ConfigureAwait(false))
+                {
+                    Enqueue(queue, queued, page);
+                }
+            }
+
+            RobotsText robots = options.respectRobots
+                ? await ReadRobotsAsync(startUri, cancellationToken).ConfigureAwait(false)
+                : RobotsText.AllowAll;
 
             List<GuardedFetchResult> pages = new List<GuardedFetchResult>();
             int skippedByCap = 0;
@@ -178,49 +192,18 @@ namespace AnointedAutomation.A11yAudit.Crawl
                     break;
                 }
 
-                await WaitBetweenPagesAsync(pages, options, cancellationToken).ConfigureAwait(false);
+                if (pages.Count > 0 && options.delayMs > 0)
+                {
+                    await WaitBetweenPagesAsync(options.delayMs, cancellationToken).ConfigureAwait(false);
+                }
 
                 GuardedFetchResult page = await _fetcher.FetchAsync(url, cancellationToken).ConfigureAwait(false);
                 pages.Add(page);
 
-                if (!page.IsHtml() || page.Body.Length == 0)
-                {
-                    continue;
-                }
-
-                HtmlDocument document = HtmlDocument.Parse(page.Body);
-                EnqueueLinks(document, url, queue, queued);
+                EnqueueLinks(queue, queued, url, page);
             }
 
             return new CrawlOutcome(pages.AsReadOnly(), skippedByCap, skippedByRobots);
-        }
-
-        /// <summary>Builds the initial queue from the start page, the caller's pages and the sitemap.</summary>
-        /// <param name="start">The normalized start URL.</param>
-        /// <param name="startUri">The parsed start URL.</param>
-        /// <param name="options">How far to crawl. Not null.</param>
-        /// <param name="cancellationToken">Cancels the sitemap read.</param>
-        /// <returns>The queue and the set of every URL ever queued.</returns>
-        private async Task<(Queue<string> Queue, HashSet<string> Queued)> BuildQueueAsync(
-            string start,
-            Uri startUri,
-            CrawlOptions options,
-            CancellationToken cancellationToken)
-        {
-            Queue<string> queue = new Queue<string>();
-            HashSet<string> queued = new HashSet<string>(StringComparer.Ordinal);
-            Enqueue(queue, queued, start);
-            EnqueueRequestedPages(queue, queued, start, options);
-
-            if (options.useSitemap)
-            {
-                foreach (string page in await ReadSitemapAsync(startUri, cancellationToken).ConfigureAwait(false))
-                {
-                    Enqueue(queue, queued, page);
-                }
-            }
-
-            return (queue, queued);
         }
 
         /// <summary>Adds a URL to the queue when it is not already waiting.</summary>
@@ -235,13 +218,30 @@ namespace AnointedAutomation.A11yAudit.Crawl
             }
         }
 
-        /// <summary>Adds every same-host page link in a document to the queue.</summary>
-        /// <param name="document">The parsed page.</param>
-        /// <param name="url">The URL the page was read from.</param>
-        /// <param name="queue">The crawl queue.</param>
-        /// <param name="queued">Every URL ever queued.</param>
-        private static void EnqueueLinks(HtmlDocument document, string url, Queue<string> queue, HashSet<string> queued)
+        private static void EnqueueConfiguredPages(Queue<string> queue, HashSet<string> queued, string start, CrawlOptions options)
         {
+            for (int i = 0; i < options.PageUrls.Count; i++)
+            {
+                string? resolved = UrlGuard.ResolveLink(start, options.PageUrls[i]);
+                if (resolved == null && IsAbsoluteHttp(options.PageUrls[i]))
+                {
+                    resolved = UrlGuard.Normalize(options.PageUrls[i]);
+                }
+                if (resolved != null)
+                {
+                    Enqueue(queue, queued, resolved);
+                }
+            }
+        }
+
+        private static void EnqueueLinks(Queue<string> queue, HashSet<string> queued, string url, GuardedFetchResult page)
+        {
+            if (!page.IsHtml() || page.Body.Length == 0)
+            {
+                return;
+            }
+
+            HtmlDocument document = HtmlDocument.Parse(page.Body);
             for (int i = 0; i < document.AllElements.Count; i++)
             {
                 HtmlElement element = document.AllElements[i];
@@ -260,27 +260,6 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 if (link != null)
                 {
                     Enqueue(queue, queued, link);
-                }
-            }
-        }
-
-        /// <summary>Adds the caller's extra pages to the queue in the order given.</summary>
-        /// <param name="queue">The crawl queue.</param>
-        /// <param name="queued">Every URL ever queued.</param>
-        /// <param name="start">The normalized start URL.</param>
-        /// <param name="options">How far to crawl. Not null.</param>
-        private static void EnqueueRequestedPages(Queue<string> queue, HashSet<string> queued, string start, CrawlOptions options)
-        {
-            for (int i = 0; i < options.PageUrls.Count; i++)
-            {
-                string? resolved = UrlGuard.ResolveLink(start, options.PageUrls[i]);
-                if (resolved == null && IsAbsoluteHttp(options.PageUrls[i]))
-                {
-                    resolved = UrlGuard.Normalize(options.PageUrls[i]);
-                }
-                if (resolved != null)
-                {
-                    Enqueue(queue, queued, resolved);
                 }
             }
         }
@@ -310,21 +289,6 @@ namespace AnointedAutomation.A11yAudit.Crawl
             }
 
             return RobotsText.Parse(robots.Body);
-        }
-
-        /// <summary>Reads the site's robots.txt rules unless the crawl was told to ignore them.</summary>
-        /// <param name="start">The start URL, whose origin holds robots.txt.</param>
-        /// <param name="options">How far to crawl. Not null.</param>
-        /// <param name="cancellationToken">Cancels the read.</param>
-        /// <returns>The site's rules, or the allow-all rule when robots are ignored.</returns>
-        private async Task<RobotsText> ReadRobotsForAsync(Uri start, CrawlOptions options, CancellationToken cancellationToken)
-        {
-            if (!options.respectRobots)
-            {
-                return RobotsText.AllowAll;
-            }
-
-            return await ReadRobotsAsync(start, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>Reads the pages a sitemap names, in the order it names them.</summary>
@@ -381,18 +345,17 @@ namespace AnointedAutomation.A11yAudit.Crawl
             return pages;
         }
 
-        /// <summary>Waits the politeness delay between two page reads, but not before the first.</summary>
-        /// <param name="pages">The pages already read.</param>
-        /// <param name="options">How far to crawl. Not null.</param>
-        /// <param name="cancellationToken">Cancels the wait.</param>
-        private static async Task WaitBetweenPagesAsync(List<GuardedFetchResult> pages, CrawlOptions options, CancellationToken cancellationToken)
+        private static async Task WaitBetweenPagesAsync(int delayMs, CancellationToken cancellationToken)
         {
-            if (pages.Count == 0 || options.delayMs == 0)
+            // A timer may fire before the requested interval has elapsed.
+            long start = Stopwatch.GetTimestamp();
+            int remaining = delayMs;
+            do
             {
-                return;
+                await Task.Delay(remaining, cancellationToken).ConfigureAwait(false);
+                remaining = delayMs - (int)Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             }
-
-            await Task.Delay(options.delayMs, cancellationToken).ConfigureAwait(false);
+            while (remaining > 0);
         }
     }
 
@@ -453,52 +416,45 @@ namespace AnointedAutomation.A11yAudit.Crawl
             List<KeyValuePair<bool, string>> rules = new List<KeyValuePair<bool, string>>();
             string[] lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
             bool applies = false;
-            bool inAgentBlock = false;
             bool lastLineWasAgent = false;
 
             for (int i = 0; i < lines.Length; i++)
             {
-                string line = CleanLine(lines[i]);
-                if (line.Length == 0)
+                (string Key, string Value)? directive = ReadDirective(lines[i]);
+                if (!directive.HasValue)
                 {
                     continue;
                 }
-
-                if (!TrySplitDirective(line, out string key, out string value))
-                {
-                    continue;
-                }
+                (string key, string value) = directive.Value;
 
                 if (string.Equals(key, "user-agent", StringComparison.Ordinal))
                 {
                     // Consecutive user-agent lines name one group, so the group applies when any of them is ours.
-                    applies = AppliesToAgent(applies, lastLineWasAgent, value);
-                    inAgentBlock = true;
+                    if (!lastLineWasAgent)
+                    {
+                        applies = false;
+                    }
+
+                    applies = applies
+                        || string.Equals(value, "*", StringComparison.Ordinal)
+                        || value.ToLowerInvariant().Contains(AgentName, StringComparison.Ordinal);
                     lastLineWasAgent = true;
                     continue;
                 }
 
                 lastLineWasAgent = false;
 
-                if (inAgentBlock && applies)
+                if (applies && value.Length > 0)
                 {
-                    AddRule(key, value, rules);
+                    AddRule(rules, key, value);
                 }
             }
 
             return new RobotsText(rules);
         }
 
-        /// <summary>Adds a Disallow or Allow rule when a directive names one with a non-empty value.</summary>
-        /// <param name="key">The lower-case directive key.</param>
-        /// <param name="value">The trimmed directive value.</param>
-        /// <param name="rules">The rule list to add to.</param>
-        private static void AddRule(string key, string value, List<KeyValuePair<bool, string>> rules)
+        private static void AddRule(List<KeyValuePair<bool, string>> rules, string key, string value)
         {
-            if (value.Length == 0)
-            {
-                return;
-            }
             if (string.Equals(key, "disallow", StringComparison.Ordinal))
             {
                 rules.Add(new KeyValuePair<bool, string>(false, value));
@@ -509,55 +465,28 @@ namespace AnointedAutomation.A11yAudit.Crawl
             }
         }
 
-        /// <summary>Tells whether a user-agent line keeps the current group applying to this crawler.</summary>
-        /// <param name="applies">True when the previous agent in the group already matched.</param>
-        /// <param name="lastLineWasAgent">True when the previous line was another user-agent line.</param>
-        /// <param name="value">The user-agent value.</param>
-        /// <returns>True when the group applies to this crawler.</returns>
-        private static bool AppliesToAgent(bool applies, bool lastLineWasAgent, string value)
-        {
-            if (!lastLineWasAgent)
-            {
-                applies = false;
-            }
-
-            return applies
-                || string.Equals(value, "*", StringComparison.Ordinal)
-                || value.ToLowerInvariant().Contains(AgentName, StringComparison.Ordinal);
-        }
-
-        /// <summary>Removes a comment and trims whitespace from one robots.txt line.</summary>
-        /// <param name="line">The raw line.</param>
-        /// <returns>The cleaned line.</returns>
-        private static string CleanLine(string line)
+        private static (string Key, string Value)? ReadDirective(string line)
         {
             int comment = line.IndexOf('#');
             if (comment >= 0)
             {
                 line = line.Substring(0, comment);
             }
+            line = line.Trim();
+            if (line.Length == 0)
+            {
+                return null;
+            }
 
-            return line.Trim();
-        }
-
-        /// <summary>Splits a robots.txt line at its first colon into a lower-case key and trimmed value.</summary>
-        /// <param name="line">The cleaned line.</param>
-        /// <param name="key">The lower-case directive key.</param>
-        /// <param name="value">The trimmed directive value.</param>
-        /// <returns>False when the line has no colon with text before it.</returns>
-        private static bool TrySplitDirective(string line, out string key, out string value)
-        {
             int colon = line.IndexOf(':');
             if (colon <= 0)
             {
-                key = string.Empty;
-                value = string.Empty;
-                return false;
+                return null;
             }
 
-            key = line.Substring(0, colon).Trim().ToLowerInvariant();
-            value = line.Substring(colon + 1).Trim();
-            return true;
+            string key = line.Substring(0, colon).Trim().ToLowerInvariant();
+            string value = line.Substring(colon + 1).Trim();
+            return (key, value);
         }
     }
 }

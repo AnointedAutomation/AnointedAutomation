@@ -3,6 +3,8 @@
 // Edited by Takeria Thompson
 // Stewarded by Alexander Fields
 
+using System.Linq;
+
 namespace AnointedAutomation.Concepts
 {
     /// <summary>
@@ -14,6 +16,8 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class Act
     {
+        private Circumstance[] context = new Circumstance[0];
+
         /// <summary>
         /// Initializes a new instance of the <see cref="Act"/> class from the moral concepts it
         /// embodies.
@@ -31,19 +35,10 @@ namespace AnointedAutomation.Concepts
             Concepts = concepts;
         }
 
-        private Circumstance[] context = new Circumstance[0];
-
-        /// <summary>
-        /// A human-readable description of the deed.
-        /// </summary>
-        public string Description
-        {
-            get;
-        }
-
         /// <summary>
         /// The moral concepts this deed embodies and offends.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public System.Collections.Generic.IReadOnlyList<MoralConcept> Concepts
         {
             get;
@@ -55,12 +50,22 @@ namespace AnointedAutomation.Concepts
         /// from murderers is not the lie God condemns (Joshua 2; Hebrews 11:31). Most acts carry no
         /// context; the engine then reads concepts plainly.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public System.Collections.Generic.IReadOnlyList<Circumstance> Context
         {
             get
             {
                 return context;
             }
+        }
+
+        /// <summary>
+        /// A human-readable description of the deed.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Description
+        {
+            get;
         }
 
         /// <summary>
@@ -91,15 +96,7 @@ namespace AnointedAutomation.Concepts
                 throw new System.ArgumentNullException(nameof(circumstance));
             }
 
-            foreach (Circumstance held in context)
-            {
-                if (held.Equals(circumstance))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return context.Any(held => held.Equals(circumstance));
         }
     }
 }

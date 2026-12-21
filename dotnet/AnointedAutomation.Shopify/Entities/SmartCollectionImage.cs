@@ -14,38 +14,44 @@ namespace AnointedAutomation.Shopify;
 public class SmartCollectionImage
 {
     /// <summary>
-    /// The date the image was created.
+    /// Alternative text that describes the collection image.
     /// </summary>
-    [JsonProperty("created_at")]
-    public DateTimeOffset? CreatedAt { get; set; }
-
-    /// <summary>
-    /// The image's source URL.
-    /// </summary>
-    [JsonProperty("src")]
-    public string? Src { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+    [JsonProperty("alt", Order = 5)]
+    public string? Alt { get; set; }
 
     /// <summary>
     /// The image's base64 attachment, used when creating an image.
     /// </summary>
-    [JsonProperty("attachment")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+    [JsonProperty("attachment", Order = 2)]
     public string? Attachment { get; set; }
 
     /// <summary>
-    /// Width of the image in pixels.
+    /// The date the image was created.
     /// </summary>
-    [JsonProperty("width")]
-    public int? Width { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("created_at", Order = 0)]
+    public DateTimeOffset? CreatedAt { get; set; }
 
     /// <summary>
     /// Height of the image in pixels.
     /// </summary>
-    [JsonProperty("height")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+    [JsonProperty("height", Order = 4)]
     public int? Height { get; set; }
 
     /// <summary>
-    /// Alternative text that describes the collection image.
+    /// The image's source URL.
     /// </summary>
-    [JsonProperty("alt")]
-    public string? Alt { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("src", Order = 1)]
+    public string? Src { get; set; }
+
+    /// <summary>
+    /// Width of the image in pixels.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+    [JsonProperty("width", Order = 3)]
+    public int? Width { get; set; }
 }
