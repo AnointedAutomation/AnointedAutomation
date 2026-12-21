@@ -8,7 +8,7 @@
     <Title>AnointedAutomation.Firecrawl</Title>
     <Description>Typed Firecrawl v2 product extraction and team credit usage client with no automatic retries and no fallback defaults.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>

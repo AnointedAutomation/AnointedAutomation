@@ -12,7 +12,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>Evaluate typed rule expressions against a supplied fact set for .NET with no dependencies: comparisons, AND, OR, NOT and null checks over string, bool, long, decimal and DateTimeOffset facts, a three-valued decision (True, False, Indeterminate), the ids of the expressions evaluated in order, and precise missing-fact, null-fact and type-mismatch problems. Rules are data, never code.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <PackageTags>rules;rules-engine;rule-evaluation;conditions;predicates;three-valued-logic;fact-set</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.RulesEngine</PackageReleaseNotes>
 	  <Authors>Anointed Automation Corporation, Alexander Fields</Authors>

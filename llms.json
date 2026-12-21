@@ -735,7 +735,7 @@
     },
     {
       "id": "AnointedAutomation.Units",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Typed quantities with explicit units for length, mass, duration and temperature: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division. No dependencies.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Units",
@@ -759,7 +759,7 @@
     },
     {
       "id": "AnointedAutomation.Firecrawl",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Typed Firecrawl v2 client for deterministic product extraction and team credit usage: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries. No dependencies.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Firecrawl",
@@ -787,7 +787,7 @@
     },
     {
       "id": "AnointedAutomation.Pipelines",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Compose ordered processing stages with cancellation: typed sync and async stages, per-run context and one result (succeeded, stopped, failed, canceled) naming the responsible stage.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Pipelines",
@@ -815,7 +815,7 @@
     },
     {
       "id": "AnointedAutomation.GraphTheory",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Generic directed graph algorithms for .NET: insertion-ordered vertices and edges, breadth-first and depth-first traversal, stable topological sort that returns a cycle when ordering fails, and Dijkstra shortest paths for nonnegative edge weights.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.GraphTheory",
@@ -843,7 +843,7 @@
     },
     {
       "id": "AnointedAutomation.RulesEngine",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Evaluate typed rule expressions against a supplied fact set for .NET with no dependencies: comparisons, AND, OR, NOT and null checks over string, bool, long, decimal and DateTimeOffset facts, a three-valued decision (True, False, Indeterminate), the ids of the expressions evaluated in order, and precise missing-fact, null-fact and type-mismatch problems. Rules are data, never code.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.RulesEngine",
@@ -1245,7 +1245,7 @@
     },
     {
       "id": "AnointedAutomation.DataQuality",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Pure, in-memory data quality for text records: ordered normalizers (trim, case, whitespace collapse), field checks (required, decimal range, regex with a match timeout) and duplicate grouping over composite keys. Input rows are never mutated or deleted.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.DataQuality",
@@ -1279,7 +1279,7 @@
     },
     {
       "id": "AnointedAutomation.Reporting",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Pure, in-memory tabular reporting: group records by caller keys, compute count, sum, min, max and average in decimal, keep the requested column order, format cells with an explicit culture, and write RFC 4180 CSV to a caller TextWriter.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Reporting",
@@ -1306,7 +1306,7 @@
     },
     {
       "id": "AnointedAutomation.DocumentProcessing",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Offline plain-text document parsing with no dependencies: numbered lines, blank-line separated sections, labeled field extraction with caller converters, and typed findings for missing, duplicate and invalid fields.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.DocumentProcessing",
@@ -1338,7 +1338,7 @@
     },
     {
       "id": "AnointedAutomation.Workflows",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Offline immutable dependency graph of workflow steps that reports ready, running, succeeded, failed and blocked steps one event at a time. The library never runs a step.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Workflows",
@@ -1452,7 +1452,7 @@
     },
     {
       "id": "AnointedAutomation.DataMapper",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Map source fields to target schemas with explicit transforms: declare field mappings (source path to target path, with required flags, explicit defaults and converters) and map JSON records, single or batch, into new target records with precise per-field errors; the source is never changed.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.DataMapper",
@@ -1526,7 +1526,7 @@
     },
     {
       "id": "AnointedAutomation.Notifications",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Channel-independent notification messages for .NET: build a message once, validate it, format it per channel with a caller-supplied formatter, and resolve one delivery channel per recipient from preferences, exclusions and an ordered fallback list. Pure, synchronous, in-memory and dependency-free.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Notifications",
@@ -1913,7 +1913,7 @@
     },
     {
       "id": "AnointedAutomation.Scheduling",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Recurrence schedule calculations for .NET with no dependencies: daily, weekly and monthly occurrences in a caller-supplied IANA time zone, with documented rules for DST gaps (spring forward moves forward by the gap), DST overlaps (fall back uses the earlier instant) and month-end days (31st clamps to last day of month).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Scheduling",
@@ -2056,7 +2056,7 @@
     },
     {
       "id": "AnointedAutomation.Reconciliation",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Compare two record sets by configured keys, ISO 4217 currency and a decimal amount tolerance: matched pairs, unmatched records on either side, conflicts and ambiguous sets, never assigning a record twice, with per-currency totals that balance. Pure, in-memory, no I/O and no dependencies.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Reconciliation",
@@ -2083,7 +2083,7 @@
     },
     {
       "id": "AnointedAutomation.StateMachines",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Define states, triggers, guarded transitions and terminal states once, then ask Fire(currentState, trigger) for an explicit result. The library never stores or advances state itself. Pure, in-memory, no I/O and no clock reads.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.StateMachines",
@@ -2137,7 +2137,7 @@
     },
     {
       "id": "AnointedAutomation.Webhooks",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "Provider-independent webhook delivery decisions for .NET with no I/O: envelope validation with the caller's payload validator on the original bytes, new/duplicate/expired classification against caller-supplied receipt state, and bounded retry or give-up decisions. The package holds no state and reads no clock: the caller owns the wiring, the storage and the deduplication.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Webhooks",
