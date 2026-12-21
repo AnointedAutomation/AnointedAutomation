@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Conscience;
 using AnointedAutomation.Concepts.Reasoning.Hybrid;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Concepts.Tests
