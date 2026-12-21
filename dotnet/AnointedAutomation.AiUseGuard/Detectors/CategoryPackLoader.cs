@@ -182,10 +182,10 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             {
                 if (!IsField(property.Name))
                 {
-                    throw new ArgumentException(
-                        label + ": field '" + property.Name
-                        + "' is not one of category, action, phrases, patterns, minHits.",
-                        JsonParameter);
+                throw new ArgumentException(
+                    label + ": field '" + property.Name
+                    + "' is not one of category, action, phrases, patterns, minHits.",
+                    nameof(json));
                 }
             }
 
@@ -194,7 +194,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 JsonElement ignored;
                 if (!root.TryGetProperty(Fields[i], out ignored))
                 {
-                    throw new ArgumentException(label + ": field '" + Fields[i] + "' is missing.", JsonParameter);
+                    throw new ArgumentException(label + ": field '" + Fields[i] + "' is missing.", nameof(json));
                 }
             }
         }
@@ -385,13 +385,13 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             JsonElement field = root.GetProperty(name);
             if (field.ValueKind != JsonValueKind.String)
             {
-                throw new ArgumentException(pack + ": field '" + name + "' must be a string.", JsonParameter);
+                throw new ArgumentException(pack + ": field '" + name + "' must be a string.", nameof(json));
             }
 
             string? value = field.GetString();
             if (string.IsNullOrWhiteSpace(value))
             {
-                throw new ArgumentException(pack + ": field '" + name + "' must not be blank.", JsonParameter);
+                throw new ArgumentException(pack + ": field '" + name + "' must not be blank.", nameof(json));
             }
 
             return value.Trim();

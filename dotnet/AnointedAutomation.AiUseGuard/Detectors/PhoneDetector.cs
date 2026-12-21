@@ -67,16 +67,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 AddIfValid(matches, text, match, UsConfidence);
             }
 
-            foreach (Match match in PlainPattern().Matches(text))
-            {
-                if (string.Equals(
-                    match.Groups["sep1"].Value,
-                    match.Groups["sep2"].Value,
-                    StringComparison.Ordinal))
-                {
-                    AddIfValid(matches, text, match, UsConfidence);
-                }
-            }
+        foreach (Match match in PlainPattern().Matches(text).Where(match =>
+                    string.Equals(
+                        match.Groups["sep1"].Value,
+                        match.Groups["sep2"].Value,
+                        StringComparison.Ordinal)))
+        {
+            AddIfValid(matches, text, match, UsConfidence);
+        }
 
             matches.Sort(CompareMatches);
             return KeepNonOverlapping(matches);

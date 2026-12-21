@@ -191,11 +191,11 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             if (start > 0)
             {
                 char before = text[start - 1];
-                if (char.IsLetterOrDigit(before) || before == '_' || before == '-')
+                if (IsContinuationChar(before))
                 {
                     return false;
                 }
-                if (before == '.' && char.IsLetterOrDigit(text[start]))
+                if (before == '.' && IsLetterOrDigit(text[start]))
                 {
                     return false;
                 }
@@ -205,17 +205,22 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             if (end < text.Length)
             {
                 char after = text[end];
-                if (char.IsLetterOrDigit(after) || after == '_' || after == '-')
+                if (IsContinuationChar(after))
                 {
                     return false;
                 }
-                if (after == '.' && end + 1 < text.Length && char.IsLetterOrDigit(text[end + 1]))
+                if (after == '.' && end + 1 < text.Length && IsLetterOrDigit(text[end + 1]))
                 {
                     return false;
                 }
             }
 
             return true;
+        }
+
+        private static bool IsContinuationChar(char c)
+        {
+            return char.IsLetterOrDigit(c) || c == '_' || c == '-';
         }
 
         /// <summary>Orders two matches by start, then by length from longest to shortest.</summary>
