@@ -29,11 +29,11 @@ namespace AnointedAutomation.Search.Index
         /// <summary>The indexed documents, addressed by document id.</summary>
         public IReadOnlyList<TDocument> Documents { get; }
 
-        /// <summary>The inverted index over the text fields.</summary>
-        public InvertedIndex Index { get; }
-
         /// <summary>Increases by one on every rebuild.</summary>
         public long Generation { get; }
+
+        /// <summary>The inverted index over the text fields.</summary>
+        public InvertedIndex Index { get; }
 
         /// <summary>
         /// Gets a fast field column by name.

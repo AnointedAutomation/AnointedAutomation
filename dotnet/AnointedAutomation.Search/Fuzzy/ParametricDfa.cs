@@ -228,8 +228,8 @@ namespace AnointedAutomation.Search.Fuzzy
                 Offset = offset;
             }
 
-            public int ShapeId { get; }
             public int Offset { get; }
+            public int ShapeId { get; }
             public bool IsDeadEnd => ShapeId == 0;
         }
     }
