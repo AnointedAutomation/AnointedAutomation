@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 
 namespace AnointedAutomation.Logging
@@ -58,14 +59,7 @@ namespace AnointedAutomation.Logging
             {
                 throw new ArgumentNullException(nameof(fragment));
             }
-            foreach (LogMessage log in OfLevel(messageType))
-            {
-                if (log.Message != null && log.Message.IndexOf(fragment, StringComparison.Ordinal) >= 0)
-                {
-                    return true;
-                }
-            }
-            return false;
+            return OfLevel(messageType).Any(log => log.Message != null && log.Message.IndexOf(fragment, StringComparison.Ordinal) >= 0);
         }
 
         /// <summary>

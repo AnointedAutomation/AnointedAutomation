@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Extensions.Logging;
 
 namespace AnointedAutomation.Logging
@@ -39,13 +40,9 @@ namespace AnointedAutomation.Logging
             List<(string Key, object? Value)> pairs = new List<(string Key, object? Value)>();
             if (state is IEnumerable<KeyValuePair<string, object?>> values)
             {
-                foreach (KeyValuePair<string, object?> pair in values)
-                {
-                    if (!string.Equals(pair.Key, "{OriginalFormat}", StringComparison.Ordinal))
-                    {
-                        pairs.Add((pair.Key, pair.Value));
-                    }
-                }
+                pairs.AddRange(values
+                    .Where(pair => !string.Equals(pair.Key, "{OriginalFormat}", StringComparison.Ordinal))
+                    .Select(pair => (pair.Key, pair.Value)));
             }
             else
             {
