@@ -12,7 +12,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq.Expressions;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -36,7 +35,7 @@ namespace AnointedAutomation.Repository.Mongo
 
         private static readonly ConcurrentDictionary<string, MongoClient> sharedClients = new ConcurrentDictionary<string, MongoClient>(StringComparer.Ordinal);
 
-        private readonly SemaphoreSlim _topologyLock = new SemaphoreSlim(1, 1);
+        private readonly MongoTopology _topology = new MongoTopology(AddLog);
 
         private IMongoDatabase? _database;
 
@@ -105,7 +104,7 @@ namespace AnointedAutomation.Repository.Mongo
         public string? DbName { get; set; }
 
         /// <summary>The topology found by <see cref="ValidateAsync"/>; <see cref="MongoTopologyKind.Unknown"/> before it runs.</summary>
-        public MongoTopologyKind DetectedTopology { get; private set; }
+        public MongoTopologyKind DetectedTopology => _topology.DetectedTopology;
 
         /// <summary>The durability options. <see cref="MongoDurabilityOptions.Default"/> unless a constructor set them.</summary>
         public MongoDurabilityOptions Durability { get; } = MongoDurabilityOptions.Default;
@@ -186,16 +185,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <returns>The options, or null for driver defaults.</returns>
         public TransactionOptions? BuildTransactionOptions()
         {
-            MongoDurabilityPolicy policy = Durability.StrictestPolicy;
-            if (policy.IsDefault)
-            {
-                return null;
-            }
-            ReadConcern? readConcern = policy.WriteConcern == MongoWriteConcernMode.Majority ? ReadConcern.Majority : null;
-            return new TransactionOptions(
-                readConcern: readConcern,
-                readPreference: ReadPreference.Primary,
-                writeConcern: policy.ApplyTo(Database.Settings.WriteConcern));
+            return MongoTopology.BuildTransactionOptions(this);
         }
 
         /// <inheritdoc />
@@ -206,42 +196,7 @@ namespace AnointedAutomation.Repository.Mongo
                 throw new ArgumentNullException(nameof(models));
             }
             IMongoCollection<T> collection = (await CollectionAsync<T>(collectionName));
-            BulkWriteOptions options = new BulkWriteOptions { IsOrdered = ordered };
-            BulkWriteProgress<T> progress = new BulkWriteProgress<T>();
-            List<WriteModel<T>> batch = new List<WriteModel<T>>(MaxBulkWriteBatch);
-            int offset = 0;
-            int notAttempted = 0;
-            bool stopped = false;
-            foreach (WriteModel<T> model in models)
-            {
-                if (stopped)
-                {
-                    // Ordered and a batch failed: the rest are never sent, only counted.
-                    notAttempted++;
-                    continue;
-                }
-                if (model == null)
-                {
-                    throw new ArgumentException("models must not contain null", nameof(models));
-                }
-                batch.Add(model);
-                if (batch.Count == MaxBulkWriteBatch)
-                {
-                    await SendBatchAsync(collection, collectionName, batch, options, offset, progress);
-                    offset += batch.Count;
-                    batch = new List<WriteModel<T>>(MaxBulkWriteBatch);
-                    stopped = ordered && progress.Failures.Count > 0;
-                }
-            }
-            if (!stopped && batch.Count > 0)
-            {
-                await SendBatchAsync(collection, collectionName, batch, options, offset, progress);
-            }
-            if (progress.Failures.Count > 0)
-            {
-                throw new BulkWriteFailedException(collectionName, progress.Summary, progress.Failures, progress.Unprocessed.Count + notAttempted);
-            }
-            return progress.Summary;
+            return await MongoBulkWriter.WriteAsync(collection, collectionName, models, ordered, AddLog);
         }
 
         /// <summary>
@@ -378,7 +333,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// </summary>
         public async Task<DeleteResult> DeleteByIdAsync<T>(string collectionName, string id)
         {
-            return await (await CollectionAsync<T>(collectionName)).DeleteOneAsync(IdFilter<T>(id));
+            return await (await CollectionAsync<T>(collectionName)).DeleteOneAsync(MongoDocumentIds.IdFilter<T>(id));
         }
 
         /// <summary>
@@ -482,23 +437,7 @@ namespace AnointedAutomation.Repository.Mongo
                 throw new ArgumentNullException(nameof(spec));
             }
 
-            IndexKeysDefinitionBuilder<BsonDocument> keysBuilder = Builders<BsonDocument>.IndexKeys;
-            IndexKeysDefinition<BsonDocument>? keys = null;
-            foreach (MongoIndexKey key in spec.Keys)
-            {
-                IndexKeysDefinition<BsonDocument> next = key.Descending
-                    ? keysBuilder.Descending(key.Field)
-                    : keysBuilder.Ascending(key.Field);
-                keys = keys == null ? next : keysBuilder.Combine(keys, next);
-            }
-
-            CreateIndexOptions options = new CreateIndexOptions
-            {
-                Name = spec.ResolveName(),
-                Unique = spec.Unique,
-                ExpireAfter = spec.ExpireAfter
-            };
-            CreateIndexModel<BsonDocument> model = new CreateIndexModel<BsonDocument>(keys, options);
+            CreateIndexModel<BsonDocument> model = spec.ToModel();
             IMongoCollection<BsonDocument> collection = await CollectionAsync<BsonDocument>(collectionName);
             await collection.Indexes.CreateOneAsync(model);
         }
@@ -661,32 +600,8 @@ namespace AnointedAutomation.Repository.Mongo
         public async Task<List<string>> GetAllDocumentIdsAsync(string collectionName)
         {
             IMongoCollection<MongoDB.Bson.BsonDocument> collection = await CollectionAsync<MongoDB.Bson.BsonDocument>(collectionName);
-            ProjectionDefinition<MongoDB.Bson.BsonDocument> projection = Builders<MongoDB.Bson.BsonDocument>.Projection.Include("_id");
-            List<MongoDB.Bson.BsonDocument> documents = await collection.Find(FilterDefinition<MongoDB.Bson.BsonDocument>.Empty)
-                .Project(projection)
-                .ToListAsync();
-            return documents.ConvertAll(MongoPaging.IdAsString);
+            return await MongoDocumentIds.AllAsync(collection);
         }
-
-        /// <summary>
-        /// OBSOLETE: loads EVERY document of the collection, with every field, into application RAM at once.
-        /// That breaks the "no RAM-resident data" rule: a growing collection becomes an OutOfMemoryException.
-        /// Use a bounded read instead:
-        /// <see cref="GetDocumentIdsPageAsync"/> to walk ids page by page,
-        /// <see cref="GetPagedAsync{T}"/> to walk documents page by page, or
-        /// <see cref="GetFilteredDocumentsAsync{T}(string, FilterDefinition{T}, SortDefinition{T}, int)"/> with a filter and a limit.
-        /// </summary>
-        /// <typeparam name="T">The type of documents to retrieve.</typeparam>
-        /// <param name="collectionName">The name of the collection.</param>
-        /// <returns>A list of all documents in the collection.</returns>
-        [Obsolete(MongoObsoleteMessages.WholeCollectionRead)]
-        public async Task<List<T>> GetAllDocumentsAsync<T>(string collectionName)
-        {
-            IMongoCollection<T> collection = (await CollectionAsync<T>(collectionName));
-            return await collection.Find(x => true).ToListAsync();
-        }
-
-        // ---- Standard read queries (additive) ------------------------------
 
         /// <summary>
         /// Gets a single document by its <c>_id</c>. An ObjectId hex string is matched as an ObjectId;
@@ -698,9 +613,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <returns>The matching document, or the type default (null) if none matches.</returns>
         public async Task<T?> GetByIdAsync<T>(string collectionName, string id)
         {
-            FilterDefinition<T> filter = ObjectId.TryParse(id, out ObjectId objectId)
-                ? Builders<T>.Filter.Eq("_id", objectId)
-                : Builders<T>.Filter.Eq("_id", id);
+            FilterDefinition<T> filter = MongoDocumentIds.IdFilter<T>(id);
             return await (await CollectionAsync<T>(collectionName)).Find(filter).FirstOrDefaultAsync();
         }
 
@@ -754,15 +667,7 @@ namespace AnointedAutomation.Repository.Mongo
         {
             ValidatePage(skip, limit);
             IMongoCollection<MongoDB.Bson.BsonDocument> collection = await CollectionAsync<MongoDB.Bson.BsonDocument>(collectionName);
-            ProjectionDefinition<MongoDB.Bson.BsonDocument> projection = Builders<MongoDB.Bson.BsonDocument>.Projection.Include("_id");
-            SortDefinition<MongoDB.Bson.BsonDocument> sort = Builders<MongoDB.Bson.BsonDocument>.Sort.Ascending("_id");
-            List<MongoDB.Bson.BsonDocument> documents = await collection.Find(FilterDefinition<MongoDB.Bson.BsonDocument>.Empty)
-                .Sort(sort)
-                .Skip(skip)
-                .Limit(limit)
-                .Project(projection)
-                .ToListAsync();
-            return documents.ConvertAll(MongoPaging.IdAsString);
+            return await MongoDocumentIds.PageAsync(collection, skip, limit);
         }
 
         /// <summary>
@@ -827,15 +732,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <returns>The id value, or null when the type has no <c>_id</c> property or the value is null.</returns>
         public static object? GetIdFromObj<T>(T obj)
         {
-            System.Type typeInfo = typeof(T);
-            PropertyInfo? idProperty = typeInfo.GetProperty("_id");
-
-            if (idProperty != null)
-            {
-                return idProperty.GetValue(obj, null);
-            }
-
-            return null;
+            return MongoDocumentIds.Read(obj);
         }
 
         /// <summary>
@@ -846,16 +743,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <returns>The id as a string, or null when the type has no <c>_id</c> property or the value is null.</returns>
         public static string? GetIdFromObjAsString<T>(T obj)
         {
-            System.Type typeInfo = typeof(T);
-            PropertyInfo? idProperty = typeInfo.GetProperty("_id");
-
-            if (idProperty != null)
-            {
-                string? idValue = (string?)idProperty.GetValue(obj, null);
-                return idValue;
-            }
-
-            return null;
+            return (string?)GetIdFromObj(obj);
         }
 
         /// <summary>
@@ -1052,7 +940,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// </summary>
         public async Task<ReplaceOneResult> ReplaceByIdAsync<T>(string collectionName, string id, T document)
         {
-            return await (await CollectionAsync<T>(collectionName)).ReplaceOneAsync(IdFilter<T>(id), document);
+            return await (await CollectionAsync<T>(collectionName)).ReplaceOneAsync(MongoDocumentIds.IdFilter<T>(id), document);
         }
 
         /// <summary>
@@ -1170,7 +1058,7 @@ namespace AnointedAutomation.Repository.Mongo
                 List<string> collectionNames = Database.ListCollectionNames().ToList();
                 return collectionNames;
             }
-            catch (System.Exception e)
+            catch (System.Exception e) when (ExceptionPolicy.CanRecover(e))
             {
                 AddLog(LogMessage.Error($"TestConnection: was unable to connect to database '{DbName}'", e));
                 return null;
@@ -1188,7 +1076,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// </summary>
         public async Task<UpdateResult> UpdateByIdAsync<T>(string collectionName, string id, UpdateDefinition<T> update)
         {
-            return await (await CollectionAsync<T>(collectionName)).UpdateOneAsync(IdFilter<T>(id), update);
+            return await (await CollectionAsync<T>(collectionName)).UpdateOneAsync(MongoDocumentIds.IdFilter<T>(id), update);
         }
 
         /// <summary>
@@ -1197,15 +1085,15 @@ namespace AnointedAutomation.Repository.Mongo
         /// <typeparam name="T">The type of document to update.</typeparam>
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="filter">The filter to match the document to update.</param>
-        /// <param name="document">The update definition.</param>
+        /// <param name="updateDefinition">The update definition.</param>
         /// <returns>The result of the update operation.</returns>
         public Task<UpdateResult> UpdateDocumentAsync<T>(
             string collectionName,
             FilterDefinition<T> filter,
-            UpdateDefinition<T> document
+            UpdateDefinition<T> updateDefinition
         )
         {
-            return UpdateDocumentAsync(collectionName, filter, document, CancellationToken.None);
+            return UpdateDocumentAsync(collectionName, filter, updateDefinition, CancellationToken.None);
         }
 
         /// <inheritdoc/>
@@ -1278,25 +1166,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="cancellationToken">Cancels the <c>hello</c> call.</param>
         /// <returns>The detected topology.</returns>
         /// <exception cref="InvalidOperationException">The options need a replica set or sharded cluster and the server is standalone.</exception>
-        public async Task<MongoTopologyKind> ValidateAsync(CancellationToken cancellationToken = default)
+        public Task<MongoTopologyKind> ValidateAsync(CancellationToken cancellationToken = default)
         {
-            if (DetectedTopology == MongoTopologyKind.Unknown)
-            {
-                await _topologyLock.WaitAsync(cancellationToken);
-                try
-                {
-                    if (DetectedTopology == MongoTopologyKind.Unknown)
-                    {
-                        DetectedTopology = await DetectTopologyAsync(cancellationToken);
-                    }
-                }
-                finally
-                {
-                    _topologyLock.Release();
-                }
-            }
-            EnforceTopology(DetectedTopology);
-            return DetectedTopology;
+            return _topology.ValidateAsync(this, cancellationToken);
         }
 
         /// <summary>
@@ -1327,95 +1199,6 @@ namespace AnointedAutomation.Repository.Mongo
             return GetCollection<T>(collectionName);
         }
 
-        private async Task<MongoTopologyKind> DetectTopologyAsync(CancellationToken cancellationToken)
-        {
-            BsonDocument reply;
-            try
-            {
-                Command<BsonDocument> hello = new BsonDocumentCommand<BsonDocument>(new BsonDocument("hello", 1));
-                reply = await Database.RunCommandAsync(hello, null, cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception theseHands)
-            {
-                AddLog(LogMessage.Error($"MongoHelper.ValidateAsync: hello on db '{DbName}' failed", theseHands));
-                throw;
-            }
-            if (reply.Contains("setName"))
-            {
-                return MongoTopologyKind.ReplicaSet;
-            }
-            if (reply.Contains("msg") && reply["msg"].IsString && string.Equals(reply["msg"].AsString, "isdbgrid", StringComparison.Ordinal))
-            {
-                return MongoTopologyKind.Sharded;
-            }
-            return MongoTopologyKind.Standalone;
-        }
-
-        private void EnforceTopology(MongoTopologyKind kind)
-        {
-            if (kind != MongoTopologyKind.Standalone)
-            {
-                return;
-            }
-            if (Durability.Transactions == MongoTransactionMode.Required)
-            {
-                string message = $"MongoHelper: Transactions=Required but db '{DbName}' is on a standalone server (hello has no setName). "
-                    + "Transactions need a replica set or sharded cluster; run a replica set (a single-node one works) or use Auto/Off.";
-                AddLog(LogMessage.Error(message));
-                throw new InvalidOperationException(message);
-            }
-            if (Durability.UsesMajority)
-            {
-                string message = $"MongoHelper: WriteConcern=Majority but db '{DbName}' is on a standalone server (hello has no setName). "
-                    + "Majority acknowledgement needs a replica set or sharded cluster; run a replica set or use W1/Default.";
-                AddLog(LogMessage.Error(message));
-                throw new InvalidOperationException(message);
-            }
-        }
-
-        // ---- Convenience: write-by-id (additive) ---------------------------
-
-        /// <summary>
-        /// Builds an <c>_id</c> equality filter using the same rule as <see cref="GetByIdAsync{T}"/>:
-        /// an ObjectId hex string is matched as an ObjectId, any other string is matched as-is.
-        /// </summary>
-        private static FilterDefinition<T> IdFilter<T>(string id)
-        {
-            return ObjectId.TryParse(id, out ObjectId objectId)
-                ? Builders<T>.Filter.Eq("_id", objectId)
-                : Builders<T>.Filter.Eq("_id", id);
-        }
-
-        /// <summary>Sends one batch. A bulk write error is logged and recorded (with its index in the whole list) and the
-        /// applied part of the batch is still counted, so later batches can run.</summary>
-        private static async Task SendBatchAsync<T>(IMongoCollection<T> collection, string collectionName,
-            List<WriteModel<T>> batch, BulkWriteOptions options, int offset, BulkWriteProgress<T> progress)
-        {
-            try
-            {
-                progress.Summary = progress.Summary.Add(await collection.BulkWriteAsync(batch, options));
-            }
-            catch (MongoBulkWriteException<T> e)
-            {
-                AddLog(LogMessage.Warning($"BulkWriteAsync: {e.WriteErrors.Count} of {batch.Count} models failed in collection '{collectionName}' (batch starting at {offset})", e));
-                foreach (BulkWriteError error in e.WriteErrors)
-                {
-                    progress.Failures.Add(new BulkWriteFailure(offset + error.Index, error.Code, error.Message));
-                }
-                if (e.WriteConcernError != null)
-                {
-                    progress.Failures.Add(new BulkWriteFailure(-1, e.WriteConcernError.Code, "write concern: " + e.WriteConcernError.Message));
-                }
-                // Ordered: the driver stops at the failing model; the rest of this batch is reported back as unprocessed.
-                progress.Unprocessed.AddRange(e.UnprocessedRequests);
-                progress.Summary = progress.Summary.Add(e.Result);
-            }
-        }
-
         private static void ValidatePage(int skip, int limit)
         {
             if (skip < 0)
@@ -1426,15 +1209,6 @@ namespace AnointedAutomation.Repository.Mongo
             {
                 throw new System.ArgumentOutOfRangeException(nameof(limit), limit, "limit must be 1 or more; a limit of 0 would read the whole collection");
             }
-        }
-
-        private sealed class BulkWriteProgress<T>
-        {
-            public List<BulkWriteFailure> Failures { get; } = new List<BulkWriteFailure>();
-
-            public BulkWriteSummary Summary { get; set; } = BulkWriteSummary.Empty;
-
-            public List<WriteModel<T>> Unprocessed { get; } = new List<WriteModel<T>>();
         }
     }
 }

@@ -89,7 +89,7 @@ Every method takes the collection name as its first argument.
 
 - Filters are `FilterDefinition<T>`. `GetSingleAsync`, `GetFilteredDocumentsAsync`, `DeleteDocumentAsync`, `CountAsync` and `ExistsAsync` also accept an `Expression<Func<T, bool>>`.
 - The `...ByIdAsync` methods treat a 24 character hex id as an `ObjectId` and any other string as a plain string `_id`.
-- `GetAllDocumentsAsync` (and `MongoRepository<TDoc>.GetAllAsync`, which forwards it) is `[Obsolete]` since 2.2.0 (a compiler warning, not an error): it loads the whole collection into memory. Page with `GetDocumentIdsPageAsync` or `GetPagedAsync`, or use `CountAsync` / `AggregateAsync`. It will be removed in a later major version.
+- Version 6 removes `GetAllDocumentsAsync` and `MongoRepository<TDoc>.GetAllAsync`. Use `GetDocumentIdsPageAsync` or `GetPagedAsync` for bounded reads.
 - 3.2.0: collation overloads `GetSingleAsync(collection, filter, collation)`, `GetFilteredDocumentsAsync(collection, filter, sort, limit, collation)`, `CountAsync(collection, filter, collation)` and `ExistsAsync(collection, filter, collation)` (for example case-insensitive matching with `new Collation("en", strength: CollationStrength.Secondary)`). They have default interface bodies that run through `database`, so existing `IMongoHelper` implementations keep compiling.
 - 3.0.0 (major: three members added to `IMongoHelper`; derive from `DelegatingMongoHelper` and you need no change): `BulkWriteAsync`, plus bounded reads `GetFilteredDocumentsAsync(collection, filter, sort, limit)` and `GetProjectedAsync(collection, filter, projection, sort, limit)` (limit must be 1 or more). Prefer them over the unbounded `GetFilteredDocumentsAsync(collection, filter)` on collections that can grow.
 
@@ -317,3 +317,9 @@ Found a bug or have a request? Open an issue at [https://github.com/AnointedAuto
 - `Bson.LenientStringSerializer`: reads Int32/Int64/Double legacy values as strings.
 - `AnointedAutomation.Repository.Mongo.Bson.BsonValueExtensions`: the Mongo-specific lenient, never-throwing readers. Since 5.3.0 the shared accessors (`Has`, `GetStringOr`, `GetIntOr`, `AsStringOrNull` and the rest) come from [AnointedAutomation.Optimization](https://www.nuget.org/packages/AnointedAutomation.Optimization) `BsonMap`; add `using AnointedAutomation.Optimization;` next to the `Bson` namespace.
 - The casing conventions now delegate to `AnointedAutomation.Serialization.Naming.NamingRules`.
+
+## Other 6.0 migration notes
+
+- The three-argument `MongoHelper.UpdateDocumentAsync` now calls its final parameter `updateDefinition`. Update named arguments accordingly.
+- `MongoStreaming.StreamAsync` and `StreamProjectedAsync` validate arguments on call. Cursor acquisition and database reads still start on enumeration.
+- Remove references to `MongoObsoleteMessages.WholeCollectionRead`. The methods that used this warning have been retired.

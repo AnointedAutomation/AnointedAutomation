@@ -923,19 +923,13 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         [InlineData(typeof(MongoHelper), "GetAllDocumentsAsync")]
         [InlineData(typeof(DelegatingMongoHelper), "GetAllDocumentsAsync")]
         [InlineData(typeof(MongoRepository<>), "GetAllAsync")]
-        public void WholeCollectionReads_AreObsoleteWarningNotError(Type type, string methodName)
+        public void WholeCollectionReads_AreRemovedAndPagingRemains(Type type, string methodName)
         {
             System.Reflection.MethodInfo? method = type.GetMethod(methodName);
-            Assert.NotNull(method);
-            ObsoleteAttribute? attribute = (ObsoleteAttribute?)Attribute.GetCustomAttribute(method, typeof(ObsoleteAttribute));
-            Assert.NotNull(attribute);
-            Assert.False(attribute.IsError);
-            Assert.Contains("GetPageAsync", attribute.Message);
-            Assert.Contains("GetDocumentIdPageAsync", attribute.Message);
-            Assert.Contains("GetDocumentIdsPageAsync", attribute.Message);
-            Assert.Contains("GetPagedAsync", attribute.Message);
-            Assert.Contains("GetFilteredDocumentsAsync", attribute.Message);
-            Assert.Contains("RAM", attribute.Message);
+            Assert.Null(method);
+            Assert.NotNull(typeof(IMongoHelper).GetMethod("GetDocumentIdsPageAsync"));
+            Assert.Contains(typeof(IMongoHelper).GetMethods(), candidate =>
+                string.Equals(candidate.Name, "GetPagedAsync", StringComparison.Ordinal));
         }
     }
 }

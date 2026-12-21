@@ -7,6 +7,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using MongoDB.Bson;
+using MongoDB.Driver;
 
 namespace AnointedAutomation.Repository.Mongo
 {
@@ -144,6 +146,27 @@ namespace AnointedAutomation.Repository.Mongo
                 builder.Append("_ttl").Append((long)ExpireAfter.Value.TotalSeconds);
             }
             return builder.ToString();
+        }
+
+        internal CreateIndexModel<BsonDocument> ToModel()
+        {
+            IndexKeysDefinitionBuilder<BsonDocument> keysBuilder = Builders<BsonDocument>.IndexKeys;
+            IndexKeysDefinition<BsonDocument>? keys = null;
+            foreach (MongoIndexKey key in Keys)
+            {
+                IndexKeysDefinition<BsonDocument> next = key.Descending
+                    ? keysBuilder.Descending(key.Field)
+                    : keysBuilder.Ascending(key.Field);
+                keys = keys == null ? next : keysBuilder.Combine(keys, next);
+            }
+
+            CreateIndexOptions options = new CreateIndexOptions
+            {
+                Name = ResolveName(),
+                Unique = Unique,
+                ExpireAfter = ExpireAfter
+            };
+            return new CreateIndexModel<BsonDocument>(keys, options);
         }
     }
 }
