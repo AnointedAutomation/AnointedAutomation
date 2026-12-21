@@ -104,6 +104,27 @@ FirecrawlProductResult product = await client.ScrapeProductAsync("https://exampl
 ```
 
 
+### AnointedAutomation.Matching 1.0.0
+
+Rune-aware normalized Levenshtein similarity, weighted multi-field scoring with per-field contributions, and a threshold ranker that orders ties by id and flags ambiguous candidates without merging.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Matching`
+- Key types: `StringSimilarity`, `MatchField`, `FieldContribution`, `MatchCandidate`, `MatchResult`, `MatchScorer`
+- Notes: `StringSimilarity.LevenshteinDistance(a, b, ignoreCase)` and `NormalizedSimilarity(a, b, ignoreCase)` compare Unicode runes after NFC normalization; two empty strings score 1.0 and one empty string 0.0. `MatchScorer<T>.Rank(query, candidates)` applies the threshold, orders accepted candidates by score descending then id ascending ordinally, and sets `IsAmbiguous` with `Best` null when the top two scores are within the ambiguity margin. A field whose selector returns null is missing and leaves the denominator; all-missing scores null and is never accepted. Invalid input throws `ArgumentNullException`, `ArgumentException` or `ArgumentOutOfRangeException`.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Matching (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Matching/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Matching
+```
+
+```csharp
+using AnointedAutomation.Matching;
+
+MatchScorer<Person> scorer = new MatchScorer<Person>(fields, person => person.Id, 0.75, 0.05, true);
+MatchResult<Person> result = scorer.Rank(query, candidates);
+```
+
 ### AnointedAutomation.GraphTheory 1.0.1
 
 Generic directed graph algorithms for .NET: insertion-ordered vertices and edges, breadth-first and depth-first traversal, stable topological sort that returns a cycle when ordering fails, and Dijkstra shortest paths for nonnegative edge weights.
@@ -970,7 +991,7 @@ Channel-independent notification messages for .NET: build a message once, valida
 - Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.Notifications`
 - Key types: `NotificationMessage`, `NotificationValidator`, `NotificationFinding`, `INotificationFormatter`, `PlaceholderFormatter`, `FormatResult`, `RecipientPreferences`, `RouteResolver`, `RouteResolution`, `RouteOutcome`
-- Notes: `NotificationMessage` holds an id, recipient id, template id, string-to-string values and metadata. `NotificationValidator.Validate` returns one `required` finding per blank required field and never throws for bad data. `PlaceholderFormatter` replaces `{{name}}` with `values[name]` exactly and fails, listing every missing name with null text, when a value is absent. `RouteResolver.Resolve` picks one channel: preferred channels in recipient order then the fallback order, skipping excluded and unavailable channels and deduplicating while keeping the first; none eligible yields `RouteOutcome.NoEligibleChannel` with a null channel.
+- Notes: `NotificationMessage` holds an id, recipient id, template id, string-to-string values and metadata. `NotificationValidator.Validate` returns one `required` finding per blank required field and never throws for bad data. `PlaceholderFormatter` replaces `{{name}}` with `values[name]` exactly and fails, listing every missing name with null text, when a value is absent. `RouteOutcome.Unknown` is value 0 (not determined, never returned by the resolver); the resolver returns `Preferred`, `Fallback` or `NoEligibleChannel`. `RouteResolver.Resolve` picks one channel: preferred channels in recipient order then the fallback order, skipping excluded and unavailable channels and deduplicating while keeping the first; none eligible yields `RouteOutcome.NoEligibleChannel` with a null channel.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Notifications (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Notifications/README.md)
 
 ```bash

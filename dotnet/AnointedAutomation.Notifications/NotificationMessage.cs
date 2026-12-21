@@ -11,7 +11,6 @@ namespace AnointedAutomation.Notifications
     /// </summary>
     public sealed class NotificationMessage
     {
-
         /// <summary>
         /// Creates a message. Null dictionaries throw; blank strings are allowed so validation can report them.
         /// </summary>
@@ -39,6 +38,7 @@ namespace AnointedAutomation.Notifications
             Values = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(values, StringComparer.Ordinal));
             Metadata = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(metadata, StringComparer.Ordinal));
         }
+
         /// <summary>
         /// The caller-assigned message id.
         /// </summary>
