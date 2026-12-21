@@ -28,7 +28,7 @@ namespace AnointedAutomation.Objects.API.Tests
         {
             JsonSerializerOptions o = new JsonSerializerOptions();
             o.Converters.Add(new UtcDateTimeJsonConverter());
-            Assert.Equal("\"2026-01-01T00:00:00Z\"", JsonSerializer.Serialize(new DateTime(2026, 1, 1), o));
+            Assert.Equal("\"2026-01-01T00:00:00Z\"", JsonSerializer.Serialize(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), o));
             Assert.Equal(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), JsonSerializer.Deserialize<DateTime>("\"2026-01-01T00:00:00Z\"", o));
         }
 
@@ -37,9 +37,12 @@ namespace AnointedAutomation.Objects.API.Tests
             Assert.Same(AnointedAutomation.Serialization.SystemTextJson.JsonCasingConvention.Options, JsonCasingConvention.Options);
         private class Dto
         {
-            public string Name { get; set; } = string.Empty;
-            public int Count { get; set; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
             public DateTime At { get; set; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+            public int Count { get; set; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public string Name { get; set; } = string.Empty;
         }
     }
 }

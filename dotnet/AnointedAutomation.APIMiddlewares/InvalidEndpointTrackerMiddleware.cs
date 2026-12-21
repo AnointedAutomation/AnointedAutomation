@@ -78,101 +78,29 @@ namespace AnointedAutomation.APIMiddleware
         {
             SweepIfDue();
 
-            string clientIP = APIUtility.GetClientPublicIPAddress(context);
+            string clientIP = ApiUtility.GetClientPublicIPAddress(context);
             string requestedPath = context.Request.Path;
 
             string? trustedCaller = null;
             if (IPBlacklist.IsIPBlocked(clientIP))
             {
                 trustedCaller = await TrustedCallerResolver.ResolveFromServicesAsync(context, clientIP, Source);
-                if (trustedCaller != null)
-                {
-                    // Owner ruling: a request that authenticated successfully is never banned, so its ban is not enforced.
-                    if (TrustedCallerResolver.FirstIpBlacklistBypass(context))
-                    {
-                        IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                            "InvalidEndpointTracker: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + APIUtility.DescribeRequest(context) + "."));
-                    }
-                }
-                else
+                if (trustedCaller == null)
                 {
                     context.Items[IPBlacklistMiddleware.SelfProducedForbiddenKey] = true;
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
                     return;
                 }
-            }
-
-            // In ASP.NET Core 2.x, we need to track the original response body
-            // to detect if the next middleware wrote anything
-            Stream originalBodyStream = context.Response.Body;
-            long originalResponseLength = 0;
-
-            try
-            {
-                // Create a temporary stream to capture response
-                using (MemoryStream responseBody = new System.IO.MemoryStream())
+                // Owner ruling: a request that authenticated successfully is never banned, so its ban is not enforced.
+                if (TrustedCallerResolver.FirstIpBlacklistBypass(context))
                 {
-                    context.Response.Body = responseBody;
-
-                    await _next(context);
-
-                    // Check if any content was written
-                    originalResponseLength = responseBody.Length;
-
-                    // Copy the response back to the original stream
-                    responseBody.Seek(0, System.IO.SeekOrigin.Begin);
-                    await responseBody.CopyToAsync(originalBodyStream);
+                    LogBanNotEnforced(clientIP, trustedCaller, context);
                 }
             }
-            finally
-            {
-                context.Response.Body = originalBodyStream;
-            }
 
-            // In ASP.NET Core 2.x, a truly non-existent endpoint typically results in:
-            // - 404 status code
-            // - No response body (or default 404 body)
-            // - No controller/action was executed
-            // - Exclude root path "/" as it's valid to hit even without an explicit endpoint
-            bool isNonExistentEndpoint = context.Response.StatusCode == StatusCodes.Status404NotFound &&
-                                         originalResponseLength == 0 &&
-                                         !string.Equals(requestedPath, "/", StringComparison.Ordinal);
+            long originalResponseLength = await InvokeAndCaptureAsync(context);
 
-            // Only track if we believe this is a non-existent endpoint
-            if (isNonExistentEndpoint)
-            {
-                if (await IsTrustedAsync(context, clientIP, trustedCaller))
-                {
-                    return;
-                }
-                RecordFailedAttempt(clientIP, requestedPath);
-            }
-            else if (context.Response.StatusCode == StatusCodes.Status401Unauthorized)
-            {
-                if (CarriedCredentials(context.Request) || await IsTrustedAsync(context, clientIP, trustedCaller))
-                {
-                    return;
-                }
-                IPBlacklistMiddleware.AddLog(
-                    LogMessage.Informational(
-                        $"{clientIP} attempted to access {requestedPath} and was not authorized."
-                    )
-                );
-                RecordFailedAttempt(clientIP, requestedPath);
-            }
-            else if (context.Response.StatusCode == StatusCodes.Status403Forbidden)
-            {
-                if (context.Items.ContainsKey(IPBlacklistMiddleware.SelfProducedForbiddenKey) || CarriedCredentials(context.Request) || await IsTrustedAsync(context, clientIP, trustedCaller))
-                {
-                    return;
-                }
-                IPBlacklistMiddleware.AddLog(
-                    LogMessage.Informational(
-                        $"{clientIP} attempted to access {requestedPath} and was forbidden."
-                    )
-                );
-                RecordFailedAttempt(clientIP, requestedPath);
-            }
+            await EvaluateResponseAsync(context, clientIP, requestedPath, originalResponseLength, trustedCaller);
         }
 
         /// <summary>
@@ -216,6 +144,85 @@ namespace AnointedAutomation.APIMiddleware
             return request.Cookies.TryGetValue(_options.RequireAuthCookieName(), out cookie) && !string.IsNullOrEmpty(cookie);
         }
 
+        private async Task EvaluateResponseAsync(HttpContext context, string clientIP, string requestedPath, long originalResponseLength, string? trustedCaller)
+        {
+            int statusCode = context.Response.StatusCode;
+            // In ASP.NET Core 2.x a truly non-existent endpoint answers 404 with no body and no controller/action
+            // executed. The root path "/" is valid even without an explicit endpoint, so it is never tracked.
+            if (IsNonExistentEndpoint(statusCode, originalResponseLength, requestedPath))
+            {
+                if (await IsTrustedAsync(context, clientIP, trustedCaller))
+                {
+                    return;
+                }
+                RecordFailedAttempt(clientIP, requestedPath);
+                return;
+            }
+
+            if (statusCode == StatusCodes.Status401Unauthorized)
+            {
+                await HandleUnauthorizedAsync(context, clientIP, requestedPath, trustedCaller);
+            }
+            else if (statusCode == StatusCodes.Status403Forbidden)
+            {
+                await HandleForbiddenAsync(context, clientIP, requestedPath, trustedCaller);
+            }
+        }
+
+        private async Task HandleForbiddenAsync(HttpContext context, string clientIP, string requestedPath, string? trustedCaller)
+        {
+            if (context.Items.ContainsKey(IPBlacklistMiddleware.SelfProducedForbiddenKey)
+                || CarriedCredentials(context.Request)
+                || await IsTrustedAsync(context, clientIP, trustedCaller))
+            {
+                return;
+            }
+            IPBlacklistMiddleware.AddLog(LogMessage.Informational(
+                $"{clientIP} attempted to access {requestedPath} and was forbidden."));
+            RecordFailedAttempt(clientIP, requestedPath);
+        }
+
+        private async Task HandleUnauthorizedAsync(HttpContext context, string clientIP, string requestedPath, string? trustedCaller)
+        {
+            if (CarriedCredentials(context.Request) || await IsTrustedAsync(context, clientIP, trustedCaller))
+            {
+                return;
+            }
+            IPBlacklistMiddleware.AddLog(LogMessage.Informational(
+                $"{clientIP} attempted to access {requestedPath} and was not authorized."));
+            RecordFailedAttempt(clientIP, requestedPath);
+        }
+
+        private async Task<long> InvokeAndCaptureAsync(HttpContext context)
+        {
+            Stream originalBodyStream = context.Response.Body;
+            long originalResponseLength = 0;
+            try
+            {
+                // Temporarily swap the body so the response written by the next middleware can be measured and copied back.
+                using (MemoryStream responseBody = new MemoryStream())
+                {
+                    context.Response.Body = responseBody;
+                    await _next(context);
+                    originalResponseLength = responseBody.Length;
+                    responseBody.Seek(0, SeekOrigin.Begin);
+                    await responseBody.CopyToAsync(originalBodyStream, context.RequestAborted);
+                }
+            }
+            finally
+            {
+                context.Response.Body = originalBodyStream;
+            }
+            return originalResponseLength;
+        }
+
+        private static bool IsNonExistentEndpoint(int statusCode, long responseLength, string requestedPath)
+        {
+            return statusCode == StatusCodes.Status404NotFound
+                && responseLength == 0
+                && !string.Equals(requestedPath, "/", StringComparison.Ordinal);
+        }
+
         // A trusted caller (BotDefenseOptions.TrustedCaller) is never counted toward a ban. The hook runs at most once per request.
         private static async Task<bool> IsTrustedAsync(HttpContext context, string clientIP, string? alreadyResolved)
         {
@@ -225,6 +232,12 @@ namespace AnointedAutomation.APIMiddleware
             }
             string? trustedCaller = await TrustedCallerResolver.ResolveFromServicesAsync(context, clientIP, Source);
             return trustedCaller != null;
+        }
+
+        private static void LogBanNotEnforced(string clientIP, string trustedCaller, HttpContext context)
+        {
+            IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                "InvalidEndpointTracker: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + ApiUtility.DescribeRequest(context) + "."));
         }
 
         private TimeSpan OffenseMemory()

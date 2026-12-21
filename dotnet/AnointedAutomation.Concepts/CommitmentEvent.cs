@@ -25,20 +25,23 @@ namespace AnointedAutomation.Concepts
             Reason = reason;
         }
 
+        /// <summary>Gets why the choice was made.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string Reason
+        {
+            get;
+        }
+
         /// <summary>Gets the position of this choice in the bond's history, starting at 1.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int Sequence
         {
             get;
         }
 
         /// <summary>Gets the state the will chose.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public Commitment State
-        {
-            get;
-        }
-
-        /// <summary>Gets why the choice was made.</summary>
-        public string Reason
         {
             get;
         }

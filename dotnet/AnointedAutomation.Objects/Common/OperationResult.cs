@@ -12,16 +12,20 @@ namespace AnointedAutomation.Objects.Common
     /// </summary>
     public class OperationResult
     {
-        /// <summary>Whether the operation succeeded.</summary>
-        public bool Success { get; set; }
-
         /// <summary>A human-readable failure reason, or null on success.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         public string? Error { get; set; }
 
-        /// <summary>A successful result.</summary>
-        public static OperationResult Ok() => new OperationResult { Success = true };
+        /// <summary>Whether the operation succeeded.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
+        public bool Success { get; set; }
 
         /// <summary>A failed result carrying the reason.</summary>
         public static OperationResult Fail(string error) => new OperationResult { Success = false, Error = error };
+
+        /// <summary>A successful result.</summary>
+        public static OperationResult Ok() => new OperationResult { Success = true };
     }
 }

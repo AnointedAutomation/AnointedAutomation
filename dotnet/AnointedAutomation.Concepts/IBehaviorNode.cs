@@ -12,13 +12,13 @@ namespace AnointedAutomation.Concepts
     /// <see cref="Sequence"/> combine child nodes, <see cref="Condition"/> tests the situation, and
     /// <see cref="Deed"/> produces a <see cref="LoveAction"/>.
     /// </summary>
-    public abstract class BehaviorNode
+    public interface IBehaviorNode
     {
         /// <summary>
         /// Evaluates this node against a situation.
         /// </summary>
         /// <param name="situation">The situation to evaluate.</param>
         /// <returns>The result — whether the node succeeded, and any deed it produced.</returns>
-        public abstract BehaviorResult Tick(Situation situation);
+        BehaviorResult Tick(Situation situation);
     }
 }

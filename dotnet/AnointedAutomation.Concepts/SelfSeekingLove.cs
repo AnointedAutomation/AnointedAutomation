@@ -42,7 +42,7 @@ namespace AnointedAutomation.Concepts
         /// pass by on the other side (Luke 10:31-32).
         /// </summary>
         /// <returns>The root of self-seeking love's decision tree.</returns>
-        protected override BehaviorNode BuildBehavior()
+        protected override IBehaviorNode BuildBehavior()
         {
             return new Deed(PassesBy());
         }

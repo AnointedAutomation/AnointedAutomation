@@ -341,9 +341,7 @@ namespace AnointedAutomation.GrantKit.Tests
                                 "Organization name",
                                 FieldType.Text,
                                 true,
-                                "organization.name",
-                                null,
-                                null,
+                                ("organization.name", null, null),
                                 new Limit(60, LimitUnit.Characters)),
                         }),
                 });
@@ -380,9 +378,7 @@ namespace AnointedAutomation.GrantKit.Tests
                 "Organization name",
                 FieldType.Text,
                 true,
-                "organization.name",
-                "mission",
-                null,
+                ("organization.name", "mission", null),
                 null));
         }
 
@@ -406,9 +402,7 @@ namespace AnointedAutomation.GrantKit.Tests
                 "Organization name",
                 FieldType.Text,
                 true,
-                null,
-                null,
-                null,
+                (null, null, null),
                 null));
         }
 
@@ -421,9 +415,7 @@ namespace AnointedAutomation.GrantKit.Tests
                 "Organization name",
                 FieldType.Text,
                 true,
-                null,
-                "mission",
-                "upper",
+                (null, "mission", "upper"),
                 null));
         }
 
@@ -475,7 +467,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
         private static TemplateField TaggedField(string id, string tag)
         {
-            return new TemplateField(id, "Organization name", FieldType.Text, true, null, tag, null, null);
+            return new TemplateField(id, "Organization name", FieldType.Text, true, (null, tag, null), null);
         }
 
         private static AnswerVersion Version(int number, string text)

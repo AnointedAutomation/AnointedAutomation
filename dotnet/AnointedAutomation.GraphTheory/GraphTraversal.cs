@@ -22,15 +22,9 @@ namespace AnointedAutomation.GraphTheory
         public static IReadOnlyList<TVertex> BreadthFirst<TVertex>(DirectedGraph<TVertex> graph, TVertex start)
             where TVertex : notnull
         {
-            if (graph == null)
-            {
-                throw new ArgumentNullException(nameof(graph));
-            }
+            ArgumentNullException.ThrowIfNull(graph);
 
-            if (start == null)
-            {
-                throw new ArgumentNullException(nameof(start));
-            }
+            ArgumentNullException.ThrowIfNull(start);
 
             if (!graph.ContainsVertex(start))
             {
@@ -75,15 +69,9 @@ namespace AnointedAutomation.GraphTheory
         public static IReadOnlyList<TVertex> DepthFirst<TVertex>(DirectedGraph<TVertex> graph, TVertex start)
             where TVertex : notnull
         {
-            if (graph == null)
-            {
-                throw new ArgumentNullException(nameof(graph));
-            }
+            ArgumentNullException.ThrowIfNull(graph);
 
-            if (start == null)
-            {
-                throw new ArgumentNullException(nameof(start));
-            }
+            ArgumentNullException.ThrowIfNull(start);
 
             if (!graph.ContainsVertex(start))
             {

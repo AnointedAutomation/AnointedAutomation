@@ -29,22 +29,10 @@ namespace AnointedAutomation.DonationReceipts.Rules
         /// </exception>
         public static QuidProQuoResult Evaluate(Gift gift, StatementTexts texts, bool organizationIsReligious)
         {
-            if (gift == null)
-            {
-                throw new ArgumentNullException(nameof(gift));
-            }
-            if (texts == null)
-            {
-                throw new ArgumentNullException(nameof(texts));
-            }
+            ArgumentNullException.ThrowIfNull(gift);
+            ArgumentNullException.ThrowIfNull(texts);
 
-            long? payment = gift.AmountMinor;
-            if (gift.Kind == GiftKind.NonCash || !payment.HasValue)
-            {
-                throw new ArgumentException("Gift " + gift.Id + " quid pro quo needs a cash-type gift with amountMinor.");
-            }
-
-            long paymentMinor = payment.Value;
+            long paymentMinor = RequirePayment(gift);
             long benefitValueMinor = 0L;
             bool hasSubstantialBenefit = false;
             for (int i = 0; i < gift.Benefits.Count; i++)
@@ -106,6 +94,17 @@ namespace AnointedAutomation.DonationReceipts.Rules
             }
 
             return new QuidProQuoResult(disclosureRequired, paymentMinor, benefitValueMinor, deductibleMinor, statement, findings);
+        }
+
+        private static long RequirePayment(Gift gift)
+        {
+            long? payment = gift.AmountMinor;
+            if (gift.Kind == GiftKind.NonCash || !payment.HasValue)
+            {
+                throw new ArgumentException("Gift " + gift.Id + " quid pro quo needs a cash-type gift with amountMinor.");
+            }
+
+            return payment.Value;
         }
     }
 }

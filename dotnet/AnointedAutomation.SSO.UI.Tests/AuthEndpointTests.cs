@@ -49,18 +49,7 @@ namespace AnointedAutomation.SSO.UI.Tests
                         app.UseEndpoints(endpoints =>
                         {
                             endpoints.MapAnointedAutomationAuth("/auth/anointed");
-                            endpoints.MapGet("/test/sign-in", async (HttpContext context) =>
-                            {
-                                ClaimsIdentity identity = new ClaimsIdentity(new[]
-                                {
-                                    new Claim(AnointedClaims.Subject, "user-1"),
-                                    new Claim(AnointedClaims.Email, "a@example.com"),
-                                    new Claim(AnointedClaims.Name, "Ann"),
-                                }, CookieAuthenticationDefaults.AuthenticationScheme);
-                                AuthenticationProperties properties = new AuthenticationProperties();
-                                properties.StoreTokens(new[] { new AuthenticationToken { Name = "id_token", Value = "SECRET-TOKEN" } });
-                                await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), properties);
-                            });
+                            endpoints.MapGet("/test/sign-in", SignInRequestAsync);
                             endpoints.MapGet("/test/token", (HttpContext context, IAntiforgery antiforgery) =>
                             {
                                 AntiforgeryTokenSet tokens = antiforgery.GetAndStoreTokens(context);
@@ -139,6 +128,7 @@ namespace AnointedAutomation.SSO.UI.Tests
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
             Assert.Contains("expires=Thu, 01 Jan 1970", string.Join(",", response.Headers.GetValues("Set-Cookie")));
         }
+
         /// <summary>Proves a local return path is used after form sign-out.</summary>
         [Fact]
         public async Task SignOut_LocalReturnTo_RedirectsThere()
@@ -215,6 +205,18 @@ namespace AnointedAutomation.SSO.UI.Tests
         {
             HttpResponseMessage response = await _client.GetAsync("/test/sign-in");
             return Cookies(response);
+        }
+        private static async Task SignInRequestAsync(HttpContext context)
+        {
+            ClaimsIdentity identity = new ClaimsIdentity(new[]
+            {
+                new Claim(AnointedClaims.Subject, "user-1"),
+                new Claim(AnointedClaims.Email, "a@example.com"),
+                new Claim(AnointedClaims.Name, "Ann"),
+            }, CookieAuthenticationDefaults.AuthenticationScheme);
+            AuthenticationProperties properties = new AuthenticationProperties();
+            properties.StoreTokens(new[] { new AuthenticationToken { Name = "id_token", Value = "SECRET-TOKEN" } });
+            await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), properties);
         }
 
         private async Task<JsonElement> UserAsync(string? cookie)

@@ -40,16 +40,16 @@ namespace AnointedAutomation.GrantKit.Profile
             this.AreasServed = areas.AsReadOnly();
         }
 
-        /// <summary>The program name, or null.</summary>
-        public string? Name { get; }
+        /// <summary>The areas the program serves, in order.</summary>
+        public IReadOnlyList<string> AreasServed { get; }
 
         /// <summary>The program description, or null.</summary>
         public string? Description { get; }
 
+        /// <summary>The program name, or null.</summary>
+        public string? Name { get; }
+
         /// <summary>The population the program targets, or null.</summary>
         public string? TargetPopulation { get; }
-
-        /// <summary>The areas the program serves, in order.</summary>
-        public IReadOnlyList<string> AreasServed { get; }
     }
 }

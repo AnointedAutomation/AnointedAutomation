@@ -53,64 +53,37 @@ namespace AnointedAutomation.Deliverability.Dmarc
     /// </summary>
     public sealed class DmarcResult
     {
+        private readonly IReadOnlyList<DeliverabilityFinding> _findings;
         private readonly IReadOnlyList<string> _rua;
         private readonly IReadOnlyList<string> _ruf;
-        private readonly IReadOnlyList<DeliverabilityFinding> _findings;
 
         /// <summary>Creates a result. The check is the only caller, so the constructor stays internal.</summary>
         /// <param name="domain">The domain that was checked.</param>
         /// <param name="record">The DMARC record that was used, or null when none was.</param>
         /// <param name="source">Where the record was read.</param>
         /// <param name="effectivePolicy">The policy that applies to the checked domain.</param>
-        /// <param name="pct">The published <c>pct</c> value, or null when the record has none.</param>
-        /// <param name="adkim">The published <c>adkim</c> value, <c>r</c> or <c>s</c>, or null when absent.</param>
-        /// <param name="aspf">The published <c>aspf</c> value, <c>r</c> or <c>s</c>, or null when absent.</param>
-        /// <param name="rua">The aggregate report URIs, in record order.</param>
-        /// <param name="ruf">The forensic report URIs, in record order.</param>
+        /// <param name="settings">Published percentage and DKIM and SPF alignment values.</param>
+        /// <param name="destinations">Aggregate and forensic report URIs in record order.</param>
         /// <param name="findings">The findings, sorted by severity descending, then code and evidence.</param>
         /// <exception cref="ArgumentNullException"><paramref name="domain"/> or a list is null.</exception>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="pct"/> is outside 0 to 100.</exception>
-        /// <exception cref="ArgumentException"><paramref name="adkim"/> or <paramref name="aspf"/> is not r or s.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">The percentage is outside 0 to 100.</exception>
+        /// <exception cref="ArgumentException">An alignment value is not r or s.</exception>
         internal DmarcResult(
             string domain,
             string? record,
             DmarcRecordSource source,
             DmarcPolicy effectivePolicy,
-            int? pct,
-            char? adkim,
-            char? aspf,
-            IReadOnlyList<string> rua,
-            IReadOnlyList<string> ruf,
+            (int? Pct, char? Adkim, char? Aspf) settings,
+            (IReadOnlyList<string> Rua, IReadOnlyList<string> Ruf) destinations,
             IReadOnlyList<DeliverabilityFinding> findings)
         {
-            if (domain == null)
-            {
-                throw new ArgumentNullException(nameof(domain));
-            }
-            if (rua == null)
-            {
-                throw new ArgumentNullException(nameof(rua));
-            }
-            if (ruf == null)
-            {
-                throw new ArgumentNullException(nameof(ruf));
-            }
-            if (findings == null)
-            {
-                throw new ArgumentNullException(nameof(findings));
-            }
-            if (pct.HasValue && (pct.Value < 0 || pct.Value > 100))
-            {
-                throw new ArgumentOutOfRangeException(nameof(pct), "A DMARC percentage must be 0 to 100.");
-            }
-            if (adkim.HasValue && adkim.Value != 'r' && adkim.Value != 's')
-            {
-                throw new ArgumentException("A DMARC adkim value is r or s.", nameof(adkim));
-            }
-            if (aspf.HasValue && aspf.Value != 'r' && aspf.Value != 's')
-            {
-                throw new ArgumentException("A DMARC aspf value is r or s.", nameof(aspf));
-            }
+            (int? pct, char? adkim, char? aspf) = settings;
+            (IReadOnlyList<string> rua, IReadOnlyList<string> ruf) = destinations;
+            ArgumentNullException.ThrowIfNull(domain);
+            ArgumentNullException.ThrowIfNull(rua);
+            ArgumentNullException.ThrowIfNull(ruf);
+            ArgumentNullException.ThrowIfNull(findings);
+            ValidateSettings(pct, adkim, aspf);
 
             Domain = domain;
             Record = record;
@@ -124,37 +97,63 @@ namespace AnointedAutomation.Deliverability.Dmarc
             _findings = new List<DeliverabilityFinding>(findings).AsReadOnly();
         }
 
+        /// <summary>The published <c>adkim</c> value, <c>r</c> or <c>s</c>, or null when absent or invalid.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public char? Adkim { get; }
+
+        /// <summary>The published <c>aspf</c> value, <c>r</c> or <c>s</c>, or null when absent or invalid.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public char? Aspf { get; }
+
         /// <summary>The domain that was checked.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Domain { get; }
-
-        /// <summary>The DMARC record that decided the policy, or null when no record was used.</summary>
-        public string? Record { get; }
-
-        /// <summary>Where the record was read: the domain itself or its organizational domain.</summary>
-        public DmarcRecordSource Source { get; }
 
         /// <summary>
         /// The policy that applies to the checked domain: <c>p</c> from its own record, or <c>sp</c> (else <c>p</c>)
         /// from the organizational record a subdomain falls back to.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public DmarcPolicy EffectivePolicy { get; }
 
+        /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
+
         /// <summary>The published <c>pct</c> value, or null when the record has none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public int? Pct { get; }
 
-        /// <summary>The published <c>adkim</c> value, <c>r</c> or <c>s</c>, or null when absent or invalid.</summary>
-        public char? Adkim { get; }
-
-        /// <summary>The published <c>aspf</c> value, <c>r</c> or <c>s</c>, or null when absent or invalid.</summary>
-        public char? Aspf { get; }
+        /// <summary>The DMARC record that decided the policy, or null when no record was used.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string? Record { get; }
 
         /// <summary>The aggregate report URIs, in record order, without a <c>!size</c> suffix.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public IReadOnlyList<string> Rua { get { return _rua; } }
 
         /// <summary>The forensic report URIs, in record order, without a <c>!size</c> suffix.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public IReadOnlyList<string> Ruf { get { return _ruf; } }
 
-        /// <summary>The findings, sorted by severity descending, then code and evidence ordinal.</summary>
-        public IReadOnlyList<DeliverabilityFinding> Findings { get { return _findings; } }
+        /// <summary>Where the record was read: the domain itself or its organizational domain.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public DmarcRecordSource Source { get; }
+
+        private static void ValidateSettings(int? pct, char? adkim, char? aspf)
+        {
+            if (pct.HasValue && (pct.Value < 0 || pct.Value > 100))
+            {
+                throw new ArgumentOutOfRangeException(nameof(pct), "A DMARC percentage must be 0 to 100.");
+            }
+            if (adkim.HasValue && adkim.Value != 'r' && adkim.Value != 's')
+            {
+                throw new ArgumentException("A DMARC adkim value is r or s.", nameof(adkim));
+            }
+            if (aspf.HasValue && aspf.Value != 'r' && aspf.Value != 's')
+            {
+                throw new ArgumentException("A DMARC aspf value is r or s.", nameof(aspf));
+            }
+        }
     }
 }

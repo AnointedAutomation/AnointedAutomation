@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,8 +13,8 @@ namespace AnointedAutomation.A11yAudit.Crawl
     /// <summary>How much of a site a crawl reads, and from where.</summary>
     public sealed class CrawlOptions
     {
-        /// <summary>The largest page cap a crawl accepts, so a mistake cannot read a whole site.</summary>
-        public const int MaxPageCeiling = 500;
+        /// <summary>The default wait between two page reads, in milliseconds: the politeness floor of #860.</summary>
+        public const int DefaultDelayMs = 250;
 
         /// <summary>The default page cap.</summary>
         public const int DefaultMaxPages = 50;
@@ -21,8 +22,8 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <summary>The longest wait between two page reads, in milliseconds.</summary>
         public const int MaxDelayMs = 600000;
 
-        /// <summary>The default wait between two page reads, in milliseconds: the politeness floor of #860.</summary>
-        public const int DefaultDelayMs = 250;
+        /// <summary>The largest page cap a crawl accepts, so a mistake cannot read a whole site.</summary>
+        public const int MaxPageCeiling = 500;
 
         private readonly List<string> _pageUrls;
 
@@ -65,20 +66,25 @@ namespace AnointedAutomation.A11yAudit.Crawl
             _pageUrls = new List<string>(pageUrls);
         }
 
+        /// <summary>Milliseconds to wait between two page reads; 0 reads without a pause.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public int delayMs { get; }
+
         /// <summary>How many pages to audit at most.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int maxPages { get; }
 
+        /// <summary>Extra pages to audit, in the order given.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public IReadOnlyList<string> PageUrls { get { return _pageUrls.AsReadOnly(); } }
+
         /// <summary>True to keep out the paths robots.txt disallows.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool respectRobots { get; }
 
         /// <summary>True to add the pages of <c>/sitemap.xml</c> to the crawl.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public bool useSitemap { get; }
-
-        /// <summary>Extra pages to audit, in the order given.</summary>
-        public IReadOnlyList<string> PageUrls { get { return _pageUrls.AsReadOnly(); } }
-
-        /// <summary>Milliseconds to wait between two page reads; 0 reads without a pause.</summary>
-        public int delayMs { get; }
     }
 
     /// <summary>What a crawl read: the pages in crawl order and why it stopped before more.</summary>
@@ -137,10 +143,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <exception cref="ArgumentException">The start URL is blank or is not http or https.</exception>
         public async Task<CrawlOutcome> CrawlAsync(string startUrl, CrawlOptions options, CancellationToken cancellationToken)
         {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+            ArgumentNullException.ThrowIfNull(options);
 
             string start = UrlGuard.Normalize(startUrl);
             Uri startUri = new Uri(start, UriKind.Absolute);
@@ -149,18 +152,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
             HashSet<string> queued = new HashSet<string>(StringComparer.Ordinal);
             Enqueue(queue, queued, start);
 
-            for (int i = 0; i < options.PageUrls.Count; i++)
-            {
-                string? resolved = UrlGuard.ResolveLink(start, options.PageUrls[i]);
-                if (resolved == null && IsAbsoluteHttp(options.PageUrls[i]))
-                {
-                    resolved = UrlGuard.Normalize(options.PageUrls[i]);
-                }
-                if (resolved != null)
-                {
-                    Enqueue(queue, queued, resolved);
-                }
-            }
+            EnqueueConfiguredPages(queue, queued, start, options);
 
             if (options.useSitemap)
             {
@@ -202,38 +194,13 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
                 if (pages.Count > 0 && options.delayMs > 0)
                 {
-                    await Task.Delay(options.delayMs, cancellationToken).ConfigureAwait(false);
+                    await WaitBetweenPagesAsync(options.delayMs, cancellationToken).ConfigureAwait(false);
                 }
 
                 GuardedFetchResult page = await _fetcher.FetchAsync(url, cancellationToken).ConfigureAwait(false);
                 pages.Add(page);
 
-                if (!page.IsHtml() || page.Body.Length == 0)
-                {
-                    continue;
-                }
-
-                HtmlDocument document = HtmlDocument.Parse(page.Body);
-                for (int i = 0; i < document.AllElements.Count; i++)
-                {
-                    HtmlElement element = document.AllElements[i];
-                    if (!string.Equals(element.TagName, "a", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    string? href = element.GetAttribute("href");
-                    if (href == null)
-                    {
-                        continue;
-                    }
-
-                    string? link = UrlGuard.ResolveLink(url, href);
-                    if (link != null)
-                    {
-                        Enqueue(queue, queued, link);
-                    }
-                }
+                EnqueueLinks(queue, queued, url, page);
             }
 
             return new CrawlOutcome(pages.AsReadOnly(), skippedByCap, skippedByRobots);
@@ -248,6 +215,52 @@ namespace AnointedAutomation.A11yAudit.Crawl
             if (queued.Add(url))
             {
                 queue.Enqueue(url);
+            }
+        }
+
+        private static void EnqueueConfiguredPages(Queue<string> queue, HashSet<string> queued, string start, CrawlOptions options)
+        {
+            for (int i = 0; i < options.PageUrls.Count; i++)
+            {
+                string? resolved = UrlGuard.ResolveLink(start, options.PageUrls[i]);
+                if (resolved == null && IsAbsoluteHttp(options.PageUrls[i]))
+                {
+                    resolved = UrlGuard.Normalize(options.PageUrls[i]);
+                }
+                if (resolved != null)
+                {
+                    Enqueue(queue, queued, resolved);
+                }
+            }
+        }
+
+        private static void EnqueueLinks(Queue<string> queue, HashSet<string> queued, string url, GuardedFetchResult page)
+        {
+            if (!page.IsHtml() || page.Body.Length == 0)
+            {
+                return;
+            }
+
+            HtmlDocument document = HtmlDocument.Parse(page.Body);
+            for (int i = 0; i < document.AllElements.Count; i++)
+            {
+                HtmlElement element = document.AllElements[i];
+                if (!string.Equals(element.TagName, "a", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                string? href = element.GetAttribute("href");
+                if (href == null)
+                {
+                    continue;
+                }
+
+                string? link = UrlGuard.ResolveLink(url, href);
+                if (link != null)
+                {
+                    Enqueue(queue, queued, link);
+                }
             }
         }
 
@@ -331,6 +344,19 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
             return pages;
         }
+
+        private static async Task WaitBetweenPagesAsync(int delayMs, CancellationToken cancellationToken)
+        {
+            // A timer may fire before the requested interval has elapsed.
+            long start = Stopwatch.GetTimestamp();
+            int remaining = delayMs;
+            do
+            {
+                await Task.Delay(remaining, cancellationToken).ConfigureAwait(false);
+                remaining = delayMs - (int)Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            }
+            while (remaining > 0);
+        }
     }
 
     /// <summary>
@@ -390,31 +416,16 @@ namespace AnointedAutomation.A11yAudit.Crawl
             List<KeyValuePair<bool, string>> rules = new List<KeyValuePair<bool, string>>();
             string[] lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
             bool applies = false;
-            bool inAgentBlock = false;
             bool lastLineWasAgent = false;
 
             for (int i = 0; i < lines.Length; i++)
             {
-                string line = lines[i];
-                int comment = line.IndexOf('#');
-                if (comment >= 0)
-                {
-                    line = line.Substring(0, comment);
-                }
-                line = line.Trim();
-                if (line.Length == 0)
+                (string Key, string Value)? directive = ReadDirective(lines[i]);
+                if (!directive.HasValue)
                 {
                     continue;
                 }
-
-                int colon = line.IndexOf(':');
-                if (colon <= 0)
-                {
-                    continue;
-                }
-
-                string key = line.Substring(0, colon).Trim().ToLowerInvariant();
-                string value = line.Substring(colon + 1).Trim();
+                (string key, string value) = directive.Value;
 
                 if (string.Equals(key, "user-agent", StringComparison.Ordinal))
                 {
@@ -427,29 +438,55 @@ namespace AnointedAutomation.A11yAudit.Crawl
                     applies = applies
                         || string.Equals(value, "*", StringComparison.Ordinal)
                         || value.ToLowerInvariant().Contains(AgentName, StringComparison.Ordinal);
-                    inAgentBlock = true;
                     lastLineWasAgent = true;
                     continue;
                 }
 
                 lastLineWasAgent = false;
 
-                if (!inAgentBlock || !applies)
+                if (applies && value.Length > 0)
                 {
-                    continue;
-                }
-
-                if (string.Equals(key, "disallow", StringComparison.Ordinal) && value.Length > 0)
-                {
-                    rules.Add(new KeyValuePair<bool, string>(false, value));
-                }
-                else if (string.Equals(key, "allow", StringComparison.Ordinal) && value.Length > 0)
-                {
-                    rules.Add(new KeyValuePair<bool, string>(true, value));
+                    AddRule(rules, key, value);
                 }
             }
 
             return new RobotsText(rules);
+        }
+
+        private static void AddRule(List<KeyValuePair<bool, string>> rules, string key, string value)
+        {
+            if (string.Equals(key, "disallow", StringComparison.Ordinal))
+            {
+                rules.Add(new KeyValuePair<bool, string>(false, value));
+            }
+            else if (string.Equals(key, "allow", StringComparison.Ordinal))
+            {
+                rules.Add(new KeyValuePair<bool, string>(true, value));
+            }
+        }
+
+        private static (string Key, string Value)? ReadDirective(string line)
+        {
+            int comment = line.IndexOf('#');
+            if (comment >= 0)
+            {
+                line = line.Substring(0, comment);
+            }
+            line = line.Trim();
+            if (line.Length == 0)
+            {
+                return null;
+            }
+
+            int colon = line.IndexOf(':');
+            if (colon <= 0)
+            {
+                return null;
+            }
+
+            string key = line.Substring(0, colon).Trim().ToLowerInvariant();
+            string value = line.Substring(colon + 1).Trim();
+            return (key, value);
         }
     }
 }

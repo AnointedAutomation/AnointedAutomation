@@ -53,21 +53,9 @@ namespace AnointedAutomation.Search.Analysis
         /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
-            if (tokens == null)
-            {
-                throw new ArgumentNullException(nameof(tokens));
-            }
+            ArgumentNullException.ThrowIfNull(tokens);
             // The first token at each position is the shingle unit (Lucene shingles the main path).
-            List<Token> units = new List<Token>();
-            int lastPos = -1;
-            foreach (Token t in tokens)
-            {
-                if (t.Position != lastPos)
-                {
-                    units.Add(t);
-                    lastPos = t.Position;
-                }
-            }
+            List<Token> units = TokenGraph.FirstAtEachPosition(tokens);
             List<Token> output = new List<Token>(tokens.Count * 2);
             int next = 0;
             for (int u = 0; u < units.Count; u++)
@@ -81,24 +69,30 @@ namespace AnointedAutomation.Search.Analysis
                         next++;
                     }
                 }
-                StringBuilder sb = new StringBuilder(head.Term);
-                int expected = head.Position + 1;
-                for (int size = 2; size <= _maxShingleSize && u + size - 1 < units.Count; size++)
-                {
-                    Token tail = units[u + size - 1];
-                    if (tail.Position != expected)
-                    {
-                        break;
-                    }
-                    sb.Append(_separator).Append(tail.Term);
-                    expected++;
-                    if (size >= _minShingleSize)
-                    {
-                        output.Add(new Token(sb.ToString(), head.Position, size, head.StartOffset, tail.EndOffset, TokenType.Shingle));
-                    }
-                }
+                AppendShingles(units, u, output);
             }
             return output;
+        }
+
+        private void AppendShingles(List<Token> units, int u, List<Token> output)
+        {
+            Token head = units[u];
+            StringBuilder sb = new StringBuilder(head.Term);
+            int expected = head.Position + 1;
+            for (int size = 2; size <= _maxShingleSize && u + size - 1 < units.Count; size++)
+            {
+                Token tail = units[u + size - 1];
+                if (tail.Position != expected)
+                {
+                    break;
+                }
+                sb.Append(_separator).Append(tail.Term);
+                expected++;
+                if (size >= _minShingleSize)
+                {
+                    output.Add(new Token(sb.ToString(), head.Position, size, head.StartOffset, tail.EndOffset, TokenType.Shingle));
+                }
+            }
         }
     }
 }

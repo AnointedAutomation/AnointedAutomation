@@ -19,6 +19,7 @@ namespace AnointedAutomation.Optimization.Logging
     /// </summary>
     public partial class LogMessage
     {
+
         /// <summary>
         /// Most messages kept for the first <see cref="LogAdded"/> subscriber while none exists (startup ordering).
         /// When more arrive the oldest are dropped and the first subscriber receives one Warning with the dropped count.
@@ -84,7 +85,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// Factory constructor: uses the compiler-supplied caller information instead of a stack walk.
         /// </summary>
         private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string callerMemberName, string callerFilePath, int callerLineNumber)
-            : this(id, messageType, message, exception, null, null, (callerMemberName, callerFilePath, callerLineNumber))
+            : this(id, messageType, message, exception, null, null, callerMemberName, callerFilePath, callerLineNumber)
         {
         }
 
@@ -92,17 +93,17 @@ namespace AnointedAutomation.Optimization.Logging
         /// Factory constructor with an explicit category (null derives it from the caller file) and call-site properties
         /// (merged over the active <see cref="Scope"/> properties).
         /// </summary>
-        private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, (string Member, string File, int Line) caller)
+        private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
         {
             this.id = id;
-            this.Category = category == null ? FileStem(caller.File) : category;
+            this.Category = category == null ? FileStem(callerFilePath) : category;
             ApplyProperties(this, callProperties);
             timeStamp = DateTime.UtcNow;
             MessageSource = MessageSourceSetter;
-            this.CallerMemberName = caller.Member;
-            this.CallerFilePath = caller.File;
-            this.callerLineNumber = caller.Line;
-            LocalOperationName = FormatOperationName(caller.Member, caller.File, caller.Line);
+            this.CallerMemberName = callerMemberName;
+            this.CallerFilePath = callerFilePath;
+            this.callerLineNumber = callerLineNumber;
+            LocalOperationName = FormatOperationName(callerMemberName, callerFilePath, callerLineNumber);
             if (LocalOperationName == null)
             {
                 LocalOperationName = GetMethodNameFromStackTrace(new StackTrace());
@@ -120,54 +121,46 @@ namespace AnointedAutomation.Optimization.Logging
             }
             RaiseLogAdded(this);
         }
-
         /// <summary>
         /// Gets or sets the calling source file supplied by the compiler (factories only), or null.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public string? CallerFilePath { get; set; }
         /// <summary>
         /// Gets or sets the calling source line supplied by the compiler (factories only), or 0.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public int callerLineNumber { get; set; }
         /// <summary>
         /// Gets or sets the calling member supplied by the compiler (factories only), or null.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public string? CallerMemberName { get; set; }
         /// <summary>
         /// Gets or sets an optional logger category (for bridges such as an ILogger provider), or null.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
         public string? Category { get; set; }
         /// <summary>
         /// Gets or sets the full type name of the exception passed to an exception overload, or null.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public string? ExceptionType { get; set; }
+
         /// <summary>
         /// Gets or sets the unique identifier for the log message.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public long id { get; set; }
         /// <summary>
         /// Gets or sets the name of the operation that generated the log. From a factory it is "File.Member:line"
         /// (exact call site); from a typed constructor it is "Namespace.Class.Method" resolved from the stack.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? LocalOperationName { get; set; }
         /// <summary>
         /// Gets or sets the log message content. Exception overloads append the full exception text (type, message,
         /// inner exceptions and stack trace).
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Message { get; set; }
         /// <summary>
         /// Gets or sets the source of the log message (typically the program name).
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? MessageSource { get; set; }
+
         /// <summary>
         /// Gets or sets the default message source for all log messages.
         /// Default value indicates that the program name hasn't been set.
@@ -176,18 +169,15 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Gets or sets the type of the log message (e.g., Error, Warning, Info).
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public MessageType messageType { get; set; }
         /// <summary>
         /// Gets or sets optional structured properties as a JSON object, or null. The factories fill it from the
         /// <see cref="Scope"/> and call-site properties (see <see cref="StructuredProperties"/>).
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(12)]
         public string? Properties { get; set; }
         /// <summary>
         /// Gets or sets an optional tenant or store identifier the log belongs to, or null.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
         public string? StoreSlug { get; set; }
         /// <summary>
         /// Gets or sets the structured properties (active scopes first, call-site values win on a repeated key), or null
@@ -200,7 +190,6 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Gets or sets the UTC timestamp when the log message was created.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public DateTime timeStamp { get; set; }
 
         /// <summary>
@@ -488,7 +477,6 @@ namespace AnointedAutomation.Optimization.Logging
         {
             return new LogMessage(0, MessageType.Warning, message, exception, callerMemberName, callerFilePath, callerLineNumber);
         }
-
         /// <summary>
         /// Names where a method lives: its declaring type, or for methods with no declaring type (dynamic methods,
         /// module-level methods) the module name, so a log never loses its source.
@@ -540,36 +528,37 @@ namespace AnointedAutomation.Optimization.Logging
             return line > 0 ? $"{stem}.{member}:{line}" : $"{stem}.{member}";
         }
 
-        /// <summary>
-        /// Describes one stack frame candidate, or returns null when the frame is a LogMessage constructor or a
-        /// lambda that should be skipped.
-        /// </summary>
-        /// <param name="method">The frame method.</param>
-        /// <returns>The formatted method name, or null to keep walking up the stack.</returns>
-        private static string? DescribeCandidate(System.Reflection.MethodBase method)
+        private static string? AsyncOperationName(string declaringTypeName, string methodName)
         {
-            if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal))
+            // Check if this is an async state machine generated method
+            if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal) && declaringTypeName.Contains("+<") && declaringTypeName.Contains(">d"))
             {
-                return null;
-            }
+                // Extract the actual method name from the compiler-generated type name
+                // Format: Namespace.Class+<MethodName>d__XX
+                int startIndex = declaringTypeName.IndexOf("+<") + 2;
+                int endIndex = declaringTypeName.IndexOf(">d", startIndex);
 
-            string declaringTypeName = DescribeDeclaringType(method);
-            string methodName = method.Name;
-            if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal))
-            {
-                string? stateMachineName = StateMachineMethodName(declaringTypeName);
-                if (stateMachineName != null)
+                if (startIndex > 1 && endIndex > startIndex)
                 {
-                    return stateMachineName;
+                    string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
+                    // Get the actual class name (before the +)
+                    string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
+                    return $"{actualClassName}.{actualMethodName}";
                 }
             }
+            return null;
+        }
 
-            if (methodName.Contains("<") && methodName.Contains(">"))
+        private static string FallbackOperationName(StackTrace stackTrace)
+        {
+            StackFrame? frame = stackTrace.GetFrame(1);
+            if (frame != null)
             {
-                return null;
+                System.Reflection.MethodBase? method = frame.GetMethod();
+                if (method != null) return $"{DescribeDeclaringType(method)}.{method.Name}";
             }
 
-            return declaringTypeName + "." + methodName;
+            return $"unresolved caller (stack frames: {stackTrace.FrameCount})";
         }
 
         /// <summary>
@@ -583,29 +572,32 @@ namespace AnointedAutomation.Optimization.Logging
             for (int i = 1; i < stackTrace.FrameCount; i++)
             {
                 StackFrame? frame = stackTrace.GetFrame(i);
-                System.Reflection.MethodBase? method = frame == null ? null : frame.GetMethod();
-                if (method == null)
+                if (frame == null) continue;
+
+                System.Reflection.MethodBase? method = frame.GetMethod();
+                if (method == null) continue;
+
+                string declaringTypeName = DescribeDeclaringType(method);
+                string methodName = method.Name;
+
+                // Skip LogMessage constructors
+                if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal)) continue;
+
+                string? asyncName = AsyncOperationName(declaringTypeName, methodName);
+                if (asyncName != null) return asyncName;
+
+                // Check if this is a lambda or anonymous method  
+                if (methodName.Contains("<") && methodName.Contains(">"))
                 {
+                    // This is a lambda/anonymous method, keep looking up the stack
                     continue;
                 }
 
-                string? candidate = DescribeCandidate(method);
-                if (candidate != null)
-                {
-                    return candidate;
-                }
+                // For regular methods, return the full name
+                return $"{declaringTypeName}.{methodName}";
             }
 
-            // Fallback to the first frame method
-            StackFrame? fallbackFrame = stackTrace.GetFrame(1);
-            System.Reflection.MethodBase? fallbackMethod = fallbackFrame == null ? null : fallbackFrame.GetMethod();
-            if (fallbackMethod != null)
-            {
-                return DescribeDeclaringType(fallbackMethod) + "." + fallbackMethod.Name;
-            }
-
-            // No frame could be resolved: say so with the facts we have instead of pretending to know the caller.
-            return $"unresolved caller (stack frames: {stackTrace.FrameCount})";
+            return FallbackOperationName(stackTrace);
         }
 
         /// <summary>
@@ -617,26 +609,6 @@ namespace AnointedAutomation.Optimization.Logging
         {
             LogStoreCapture.Record(log);
             Dispatcher.Raise(log);
-        }
-
-        private static string? StateMachineMethodName(string declaringTypeName)
-        {
-            if (!declaringTypeName.Contains("+<") || !declaringTypeName.Contains(">d"))
-            {
-                return null;
-            }
-
-            int markerIndex = declaringTypeName.IndexOf("+<");
-            int startIndex = markerIndex + 2;
-            int endIndex = declaringTypeName.IndexOf(">d", startIndex);
-            if (endIndex <= startIndex)
-            {
-                return null;
-            }
-
-            string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
-            string actualClassName = declaringTypeName.Substring(0, markerIndex);
-            return actualClassName + "." + actualMethodName;
         }
 
         // Define the delegate and event

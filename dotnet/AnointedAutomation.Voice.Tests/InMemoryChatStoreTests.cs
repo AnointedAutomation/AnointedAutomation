@@ -286,7 +286,7 @@ namespace AnointedAutomation.Voice.Tests
             byte[] id = new byte[16];
             byte[] text = System.Text.Encoding.ASCII.GetBytes(messageId);
             Array.Copy(text, id, Math.Min(text.Length, id.Length));
-            return new ChatReport(reporter, "sender", "sender-device", id, 1, Fill(3), Fill(4), Fill(5), new byte[] { 1 });
+            return new ChatReport(reporter, new ChatMessageOrigin("sender", "sender-device", id, 1), Fill(3), Fill(4), Fill(5), new byte[] { 1 });
         }
 
         private sealed class TestClock : TimeProvider

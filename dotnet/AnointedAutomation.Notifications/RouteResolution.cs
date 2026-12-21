@@ -10,20 +10,6 @@ namespace AnointedAutomation.Notifications
     /// </summary>
     public sealed class RouteResolution
     {
-        /// <summary>
-        /// The resolved channel, or null when no channel is eligible.
-        /// </summary>
-        public string? Channel { get; }
-
-        /// <summary>
-        /// Whether the channel came from the preferred list, the fallback list, or no channel is eligible.
-        /// </summary>
-        public RouteOutcome Outcome { get; }
-
-        /// <summary>
-        /// The eligible channels considered, in resolution order, without duplicates.
-        /// </summary>
-        public IReadOnlyList<string> Considered { get; }
 
         /// <summary>
         /// Creates a resolution.
@@ -38,5 +24,19 @@ namespace AnointedAutomation.Notifications
             Outcome = outcome;
             Considered = considered ?? throw new ArgumentNullException(nameof(considered));
         }
+        /// <summary>
+        /// The resolved channel, or null when no channel is eligible.
+        /// </summary>
+        public string? Channel { get; }
+
+        /// <summary>
+        /// The eligible channels considered, in resolution order, without duplicates.
+        /// </summary>
+        public IReadOnlyList<string> Considered { get; }
+
+        /// <summary>
+        /// Whether the channel came from the preferred list, the fallback list, or no channel is eligible.
+        /// </summary>
+        public RouteOutcome Outcome { get; }
     }
 }

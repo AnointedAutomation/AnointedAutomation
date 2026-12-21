@@ -15,7 +15,7 @@ using System.Net;
 namespace AnointedAutomation.APIMiddlewares.Tests
 {
     [Collection("Sequential")]
-    public class InvalidEndpointTrackerMiddlewareTests : IDisposable
+    public sealed class InvalidEndpointTrackerMiddlewareTests : IDisposable
     {
         public InvalidEndpointTrackerMiddlewareTests()
         {
@@ -71,6 +71,62 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             IPBlacklist.ClearBlacklist();
             IPBlacklistMiddleware.ClearLogs();
             InvalidEndpointTrackerMiddleware.ClearFailedAttempts();
+        }
+
+        /// <summary>
+        /// An aborted request cancels the response-body copy instead of finishing it silently, and the original body
+        /// stream is still restored. Ignoring the request token on the copy would keep writing to a client that has
+        /// already gone away.
+        /// </summary>
+        [Fact]
+        public async Task InvokeAsync_AbortedRequest_PropagatesCancellationAndRestoresBody()
+        {
+            RequestDelegate next = async (context) =>
+            {
+                context.Response.StatusCode = StatusCodes.Status200OK;
+                byte[] payload = System.Text.Encoding.UTF8.GetBytes("partial body");
+                await context.Response.Body.WriteAsync(payload, 0, payload.Length);
+            };
+            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
+            System.IO.MemoryStream original = new System.IO.MemoryStream();
+            DefaultHttpContext context = new DefaultHttpContext();
+            context.Response.Body = original;
+            context.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.71");
+            context.Request.Path = "/aborted-copy";
+            using System.Threading.CancellationTokenSource cts = new System.Threading.CancellationTokenSource();
+            context.RequestAborted = cts.Token;
+            await cts.CancelAsync();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => middleware.InvokeAsync(context));
+
+            Assert.Same(original, context.Response.Body);
+        }
+
+        /// <summary>
+        /// The response written by the next middleware is copied back to the application's original stream after the
+        /// temporary capture buffer is disposed. Passing the request token to that copy must leave the normal path
+        /// untouched: a completed response still reaches the client byte for byte.
+        /// </summary>
+        [Fact]
+        public async Task InvokeAsync_CopiesResponseBodyToOriginalStream()
+        {
+            RequestDelegate next = async (context) =>
+            {
+                context.Response.StatusCode = StatusCodes.Status200OK;
+                byte[] payload = System.Text.Encoding.UTF8.GetBytes("copied body");
+                await context.Response.Body.WriteAsync(payload, 0, payload.Length);
+            };
+            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
+            System.IO.MemoryStream original = new System.IO.MemoryStream();
+            DefaultHttpContext context = new DefaultHttpContext();
+            context.Response.Body = original;
+            context.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.70");
+            context.Request.Path = "/copy-body";
+
+            await middleware.InvokeAsync(context);
+
+            Assert.Same(original, context.Response.Body);
+            Assert.Equal("copied body", System.Text.Encoding.UTF8.GetString(original.ToArray()));
         }
 
         /// <summary>

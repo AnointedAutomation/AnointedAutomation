@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.A11yAudit.Axe
@@ -18,17 +17,89 @@ namespace AnointedAutomation.A11yAudit.Axe
     /// </summary>
     public static class AxeResultsImporter
     {
-        /// <summary>The W3C Understanding prefix a criterion help URL sits under.</summary>
-        private const string HelpUrlPrefix = "https://www.w3.org/WAI/WCAG22/Understanding/";
+        private const string ResultPrefix = ": result ";
 
-        /// <summary>The tag shape of a WCAG criterion, for example <c>wcag143</c> or <c>wcag1410</c>.</summary>
-        private static readonly Regex WcagTag = new Regex("^wcag\\d{3,4}$", RegexOptions.CultureInvariant);
+
+        /// <summary>The tags that name level AA.</summary>
+        private static readonly string[] LevelAATags = new string[] { "wcag2aa", "wcag21aa", "wcag22aa" };
 
         /// <summary>The tags that name level A.</summary>
         private static readonly string[] LevelATags = new string[] { "wcag2a", "wcag21a", "wcag22a" };
 
-        /// <summary>The tags that name level AA.</summary>
-        private static readonly string[] LevelAATags = new string[] { "wcag2aa", "wcag21aa", "wcag22aa" };
+        /// <summary>
+        /// Merges imported axe findings into a site result, so one report holds both. A page is matched by its URL, after
+        /// the fragment and a trailing slash are removed; an import for a page the audit did not read is added as a new
+        /// page. An axe finding and a native finding on the same page are one finding when their WCAG criteria intersect
+        /// and their element start tags are equal; the kept finding is the native one, with source
+        /// <see cref="A11ySource.Both"/>. Native and both findings keep document order, then the axe-only findings follow
+        /// in file order, so two merges of the same files give the same result.
+        /// </summary>
+        /// <param name="site">The audited site. Not null.</param>
+        /// <param name="imports">The parsed axe results, in file order. Not null; use an empty list for none.</param>
+        /// <returns>A new site result with the merged pages and the imported rules.</returns>
+        /// <exception cref="ArgumentNullException">The site or the imports are null.</exception>
+        public static A11ySiteResult Merge(A11ySiteResult site, IReadOnlyList<AxePageResults> imports)
+        {
+            ArgumentNullException.ThrowIfNull(site);
+            ArgumentNullException.ThrowIfNull(imports);
+
+            Dictionary<string, IReadOnlyList<string>> nativeCriteria = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            IReadOnlyList<A11yRule> known = RuleRegistry.AllRules();
+            for (int i = 0; i < known.Count; i++)
+            {
+                nativeCriteria[known[i].Id] = known[i].Criteria;
+            }
+
+            List<A11yPageResult> pages = new List<A11yPageResult>(site.Pages);
+            List<A11yRule> importedRules = new List<A11yRule>(site.ImportedRules);
+            Dictionary<string, bool> importedIds = new Dictionary<string, bool>(StringComparer.Ordinal);
+            for (int i = 0; i < importedRules.Count; i++)
+            {
+                importedIds[importedRules[i].Id] = true;
+            }
+
+            for (int i = 0; i < imports.Count; i++)
+            {
+                AxePageResults import = imports[i];
+                Dictionary<string, IReadOnlyList<string>> axeCriteria = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+                for (int r = 0; r < import.ImportedRules.Count; r++)
+                {
+                    A11yRule rule = import.ImportedRules[r];
+                    axeCriteria[rule.Id] = rule.Criteria;
+                    if (!importedIds.ContainsKey(rule.Id))
+                    {
+                        importedRules.Add(rule);
+                        importedIds[rule.Id] = true;
+                    }
+                }
+
+                int pageIndex = FindPage(pages, import.Url);
+                if (pageIndex < 0)
+                {
+                    pages.Add(new A11yPageResult(
+                        import.Url,
+                        import.Url,
+                        null,
+                        null,
+                        0,
+                        false,
+                        null,
+                        import.Findings,
+                        false));
+                    continue;
+                }
+
+                MergeFindings(pages, pageIndex, import, axeCriteria, nativeCriteria);
+            }
+
+            return new A11ySiteResult(
+                site.SiteUrl,
+                pages.AsReadOnly(),
+                site.SiteFindings,
+                site.pagesSkippedByCap,
+                site.pagesSkippedByRobots,
+                importedRules.AsReadOnly());
+        }
 
         /// <summary>Reads one axe-core result object or an array of them, one per page.</summary>
         /// <param name="json">The results text axe wrote. Not null or blank.</param>
@@ -109,496 +180,43 @@ namespace AnointedAutomation.A11yAudit.Axe
             }
         }
 
-        /// <summary>
-        /// Merges imported axe findings into a site result, so one report holds both. A page is matched by its URL, after
-        /// the fragment and a trailing slash are removed; an import for a page the audit did not read is added as a new
-        /// page. An axe finding and a native finding on the same page are one finding when their WCAG criteria intersect
-        /// and their element start tags are equal; the kept finding is the native one, with source
-        /// <see cref="A11ySource.Both"/>. Native and both findings keep document order, then the axe-only findings follow
-        /// in file order, so two merges of the same files give the same result.
-        /// </summary>
-        /// <param name="site">The audited site. Not null.</param>
-        /// <param name="imports">The parsed axe results, in file order. Not null; use an empty list for none.</param>
-        /// <returns>A new site result with the merged pages and the imported rules.</returns>
-        /// <exception cref="ArgumentNullException">The site or the imports are null.</exception>
-        public static A11ySiteResult Merge(A11ySiteResult site, IReadOnlyList<AxePageResults> imports)
+        private static void AddSelector(JsonElement element, List<string> selectors)
         {
-            if (site == null)
+            if (element.ValueKind == JsonValueKind.String)
             {
-                throw new ArgumentNullException(nameof(site));
-            }
-            if (imports == null)
-            {
-                throw new ArgumentNullException(nameof(imports));
-            }
-
-            Dictionary<string, IReadOnlyList<string>> nativeCriteria = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-            IReadOnlyList<A11yRule> known = RuleRegistry.AllRules();
-            for (int i = 0; i < known.Count; i++)
-            {
-                nativeCriteria[known[i].Id] = known[i].Criteria;
-            }
-
-            List<A11yPageResult> pages = new List<A11yPageResult>(site.Pages);
-            List<A11yRule> importedRules = new List<A11yRule>(site.ImportedRules);
-            Dictionary<string, bool> importedIds = new Dictionary<string, bool>(StringComparer.Ordinal);
-            for (int i = 0; i < importedRules.Count; i++)
-            {
-                importedIds[importedRules[i].Id] = true;
-            }
-
-            for (int i = 0; i < imports.Count; i++)
-            {
-                AxePageResults import = imports[i];
-                Dictionary<string, IReadOnlyList<string>> axeCriteria = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-                for (int r = 0; r < import.ImportedRules.Count; r++)
+                string? text = element.GetString();
+                if (!string.IsNullOrWhiteSpace(text))
                 {
-                    A11yRule rule = import.ImportedRules[r];
-                    axeCriteria[rule.Id] = rule.Criteria;
-                    if (!importedIds.ContainsKey(rule.Id))
-                    {
-                        importedRules.Add(rule);
-                        importedIds[rule.Id] = true;
-                    }
+                    selectors.Add(text.Trim());
                 }
+            }
+        }
 
-                int pageIndex = FindPage(pages, import.Url);
-                if (pageIndex < 0)
+        /// <summary>Collapses every run of whitespace to one space and trims the ends.</summary>
+        /// <param name="text">The text to collapse.</param>
+        /// <returns>The collapsed text.</returns>
+        private static string Collapse(string text)
+        {
+            StringBuilder builder = new StringBuilder(text.Length);
+            bool space = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char character = text[i];
+                if (char.IsWhiteSpace(character))
                 {
-                    pages.Add(new A11yPageResult(
-                        import.Url,
-                        import.Url,
-                        null,
-                        null,
-                        0,
-                        false,
-                        null,
-                        import.Findings,
-                        false));
+                    space = true;
                     continue;
                 }
 
-                A11yPageResult page = pages[pageIndex];
-                List<A11yFinding> findings = new List<A11yFinding>(page.Findings);
-                bool changed = false;
-                for (int f = 0; f < import.Findings.Count; f++)
+                if (space && builder.Length > 0)
                 {
-                    A11yFinding axeFinding = import.Findings[f];
-                    int match = FindMatch(findings, axeFinding, axeCriteria, nativeCriteria);
-                    if (match < 0)
-                    {
-                        findings.Add(axeFinding);
-                        changed = true;
-                        continue;
-                    }
-
-                    if (findings[match].source != A11ySource.Both)
-                    {
-                        findings[match] = WithSource(findings[match], A11ySource.Both);
-                        changed = true;
-                    }
+                    builder.Append(' ');
                 }
-
-                if (changed)
-                {
-                    pages[pageIndex] = new A11yPageResult(
-                        page.Url,
-                        page.FinalUrl,
-                        page.statusCode,
-                        page.ContentType,
-                        page.bytesRead,
-                        page.truncated,
-                        page.Failure,
-                        findings,
-                        false);
-                }
+                space = false;
+                builder.Append(character);
             }
 
-            return new A11ySiteResult(
-                site.SiteUrl,
-                pages.AsReadOnly(),
-                site.SiteFindings,
-                site.pagesSkippedByCap,
-                site.pagesSkippedByRobots,
-                importedRules.AsReadOnly());
-        }
-
-        /// <summary>Reads one result object of the file.</summary>
-        /// <param name="result">The result object.</param>
-        /// <param name="index">Its position in the file, for the messages.</param>
-        /// <param name="sourceName">The file name, for the messages.</param>
-        /// <returns>The page result.</returns>
-        /// <exception cref="AxeImportException">A required field is missing or has the wrong shape.</exception>
-        private static AxePageResults ReadResult(JsonElement result, int index, string sourceName)
-        {
-            if (result.ValueKind != JsonValueKind.Object)
-            {
-                throw new AxeImportException(sourceName + ": result " + index + " is not a JSON object.");
-            }
-
-            string? url = ReadString(result, "url");
-            if (string.IsNullOrWhiteSpace(url))
-            {
-                throw new AxeImportException(sourceName + ": result " + index + " has no 'url' string.");
-            }
-
-            Uri? parsed = null;
-            if (!Uri.TryCreate(url, UriKind.Absolute, out parsed)
-                || (!string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
-                    && !string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
-            {
-                throw new AxeImportException(
-                    sourceName + ": result " + index + " has the URL '" + url + "', which is not an absolute http or https URL.");
-            }
-
-            JsonElement violations = RequireArray(result, "violations", index, sourceName);
-            JsonElement incomplete = RequireArray(result, "incomplete", index, sourceName);
-
-            List<A11yFinding> findings = new List<A11yFinding>();
-            List<A11yRule> rules = new List<A11yRule>();
-            Dictionary<string, A11yRule> rulesById = new Dictionary<string, A11yRule>(StringComparer.Ordinal);
-            ReadRules(violations, A11yStatus.Failed, url, index, sourceName, findings, rules, rulesById);
-            ReadRules(incomplete, A11yStatus.NeedsReview, url, index, sourceName, findings, rules, rulesById);
-
-            return new AxePageResults(url, findings.AsReadOnly(), rules.AsReadOnly());
-        }
-
-        /// <summary>Reads one array a result must have.</summary>
-        /// <param name="result">The result object.</param>
-        /// <param name="name">The property name.</param>
-        /// <param name="index">The result position, for the messages.</param>
-        /// <param name="sourceName">The file name, for the messages.</param>
-        /// <returns>The array.</returns>
-        /// <exception cref="AxeImportException">The property is missing or is not an array.</exception>
-        private static JsonElement RequireArray(JsonElement result, string name, int index, string sourceName)
-        {
-            JsonElement value;
-            if (!result.TryGetProperty(name, out value) || value.ValueKind != JsonValueKind.Array)
-            {
-                throw new AxeImportException(sourceName + ": result " + index + " has no '" + name + "' array.");
-            }
-
-            return value;
-        }
-
-        /// <summary>Reads every rule of one array and turns its nodes into findings.</summary>
-        /// <param name="rules">The violations or incomplete array.</param>
-        /// <param name="status">The status every finding of the array gets.</param>
-        /// <param name="url">The page URL axe ran on.</param>
-        /// <param name="index">The result position, for the messages.</param>
-        /// <param name="sourceName">The file name, for the messages.</param>
-        /// <param name="findings">Where the findings go.</param>
-        /// <param name="importedRules">Where the registered rules go.</param>
-        /// <param name="rulesById">The rules already registered by the other array of this result.</param>
-        /// <exception cref="AxeImportException">A rule or node lacks a required field.</exception>
-        private static void ReadRules(
-            JsonElement rules,
-            A11yStatus status,
-            string url,
-            int index,
-            string sourceName,
-            List<A11yFinding> findings,
-            List<A11yRule> importedRules,
-            Dictionary<string, A11yRule> rulesById)
-        {
-            foreach (JsonElement rule in rules.EnumerateArray())
-            {
-                if (rule.ValueKind != JsonValueKind.Object)
-                {
-                    throw new AxeImportException(sourceName + ": result " + index + " holds a rule that is not a JSON object.");
-                }
-
-                string? id = ReadString(rule, "id");
-                if (string.IsNullOrWhiteSpace(id))
-                {
-                    throw new AxeImportException(sourceName + ": result " + index + " has a rule with no 'id' string.");
-                }
-
-                List<string> criteria = ReadCriteria(rule);
-                A11yLevel level = ReadLevel(rule);
-                A11yImpact impact;
-                bool noImpact = false;
-                string? impactText = ReadString(rule, "impact");
-                if (!TryParseImpact(impactText, out impact))
-                {
-                    if (!AxeRuleTexts.TryGetImpact(id, out impact))
-                    {
-                        impact = A11yImpact.Minor;
-                        noImpact = true;
-                    }
-                }
-
-                string help;
-                if (!AxeRuleTexts.TryGetHelp(id, out help))
-                {
-                    string? axeHelp = ReadString(rule, "help");
-                    if (!string.IsNullOrWhiteSpace(axeHelp))
-                    {
-                        help = axeHelp + " (from axe-core)";
-                    }
-                    else
-                    {
-                        help = "The axe rule '" + id + "' reported a problem on this element.";
-                    }
-                }
-
-                string ruleId = "axe/" + id;
-                if (!rulesById.ContainsKey(ruleId))
-                {
-                    A11yRule imported = new A11yRule(
-                        ruleId,
-                        criteria.AsReadOnly(),
-                        level,
-                        impact,
-                        help,
-                        HelpUrl(rule, criteria),
-                        true);
-                    rulesById.Add(ruleId, imported);
-                    importedRules.Add(imported);
-                }
-
-                JsonElement nodes;
-                if (!rule.TryGetProperty("nodes", out nodes) || nodes.ValueKind != JsonValueKind.Array)
-                {
-                    continue;
-                }
-
-                foreach (JsonElement node in nodes.EnumerateArray())
-                {
-                    if (node.ValueKind != JsonValueKind.Object)
-                    {
-                        throw new AxeImportException(sourceName + ": result " + index + " holds a node that is not a JSON object.");
-                    }
-
-                    string? html = ReadString(node, "html");
-                    if (string.IsNullOrWhiteSpace(html))
-                    {
-                        throw new AxeImportException(
-                            sourceName + ": the axe node of '" + id + "' in result " + index + " has no 'html' string.");
-                    }
-
-                    string path = ReadTarget(node);
-                    if (path.Length == 0)
-                    {
-                        throw new AxeImportException(
-                            sourceName + ": the axe node of '" + id + "' in result " + index + " has no 'target' selector.");
-                    }
-
-                    string summary = FirstLine(ReadString(node, "failureSummary"));
-                    string message = summary.Length == 0 ? help : summary;
-                    if (noImpact)
-                    {
-                        message = message + " (axe gave no impact)";
-                    }
-
-                    findings.Add(new A11yFinding(
-                        ruleId,
-                        status,
-                        impact,
-                        url,
-                        path,
-                        html,
-                        message,
-                        1,
-                        1,
-                        A11ySource.Axe));
-                }
-            }
-        }
-
-        /// <summary>Reads the WCAG criteria of an axe rule from its tags, in tag order and without a duplicate.</summary>
-        /// <param name="rule">The axe rule.</param>
-        /// <returns>The criteria, empty for a best-practice rule.</returns>
-        private static List<string> ReadCriteria(JsonElement rule)
-        {
-            List<string> criteria = new List<string>();
-            Dictionary<string, bool> seen = new Dictionary<string, bool>(StringComparer.Ordinal);
-            JsonElement tags;
-            if (!rule.TryGetProperty("tags", out tags) || tags.ValueKind != JsonValueKind.Array)
-            {
-                return criteria;
-            }
-
-            foreach (JsonElement tag in tags.EnumerateArray())
-            {
-                if (tag.ValueKind != JsonValueKind.String)
-                {
-                    continue;
-                }
-
-                string? value = tag.GetString();
-                if (value == null || !WcagTag.IsMatch(value))
-                {
-                    continue;
-                }
-
-                string digits = value.Substring(4);
-                string criterion = digits.Substring(0, 1) + "." + digits.Substring(1, 1) + "." + digits.Substring(2);
-                if (!seen.ContainsKey(criterion))
-                {
-                    seen.Add(criterion, true);
-                    criteria.Add(criterion);
-                }
-            }
-
-            return criteria;
-        }
-
-        /// <summary>Reads the conformance level of an axe rule from its tags.</summary>
-        /// <param name="rule">The axe rule.</param>
-        /// <returns>The level, or <see cref="A11yLevel.None"/> for a best-practice rule.</returns>
-        private static A11yLevel ReadLevel(JsonElement rule)
-        {
-            JsonElement tags;
-            if (!rule.TryGetProperty("tags", out tags) || tags.ValueKind != JsonValueKind.Array)
-            {
-                return A11yLevel.None;
-            }
-
-            bool levelA = false;
-            foreach (JsonElement tag in tags.EnumerateArray())
-            {
-                if (tag.ValueKind != JsonValueKind.String)
-                {
-                    continue;
-                }
-
-                string? value = tag.GetString();
-                if (value == null)
-                {
-                    continue;
-                }
-
-                for (int i = 0; i < LevelAATags.Length; i++)
-                {
-                    if (string.Equals(value, LevelAATags[i], StringComparison.Ordinal))
-                    {
-                        return A11yLevel.AA;
-                    }
-                }
-
-                for (int i = 0; i < LevelATags.Length; i++)
-                {
-                    if (string.Equals(value, LevelATags[i], StringComparison.Ordinal))
-                    {
-                        levelA = true;
-                    }
-                }
-            }
-
-            return levelA ? A11yLevel.A : A11yLevel.None;
-        }
-
-        /// <summary>Builds the help URL of an imported rule: its first criterion, else the page axe gave.</summary>
-        /// <param name="rule">The axe rule.</param>
-        /// <param name="criteria">The criteria of the rule.</param>
-        /// <returns>The help URL.</returns>
-        private static string HelpUrl(JsonElement rule, List<string> criteria)
-        {
-            if (criteria.Count > 0)
-            {
-                return HelpUrlPrefix + "#" + criteria[0];
-            }
-
-            string? axeHelpUrl = ReadString(rule, "helpUrl");
-            if (!string.IsNullOrWhiteSpace(axeHelpUrl)
-                && (axeHelpUrl.StartsWith("https://", StringComparison.Ordinal)
-                    || axeHelpUrl.StartsWith("http://", StringComparison.Ordinal)))
-            {
-                return axeHelpUrl;
-            }
-
-            return HelpUrlPrefix + "#best-practice";
-        }
-
-        /// <summary>Reads the selector path of a node, joining an iframe step with <c>&gt;&gt;&gt;</c>.</summary>
-        /// <param name="node">The node object.</param>
-        /// <returns>The path, or an empty string when the node has no selector.</returns>
-        private static string ReadTarget(JsonElement node)
-        {
-            JsonElement target;
-            if (!node.TryGetProperty("target", out target) || target.ValueKind != JsonValueKind.Array)
-            {
-                return string.Empty;
-            }
-
-            List<string> selectors = new List<string>();
-            foreach (JsonElement part in target.EnumerateArray())
-            {
-                if (part.ValueKind == JsonValueKind.String)
-                {
-                    string? text = part.GetString();
-                    if (!string.IsNullOrWhiteSpace(text))
-                    {
-                        selectors.Add(text.Trim());
-                    }
-                    continue;
-                }
-
-                if (part.ValueKind != JsonValueKind.Array)
-                {
-                    continue;
-                }
-
-                List<string> inner = new List<string>();
-                foreach (JsonElement deep in part.EnumerateArray())
-                {
-                    if (deep.ValueKind != JsonValueKind.String)
-                    {
-                        continue;
-                    }
-
-                    string? text = deep.GetString();
-                    if (!string.IsNullOrWhiteSpace(text))
-                    {
-                        inner.Add(text.Trim());
-                    }
-                }
-
-                if (inner.Count > 0)
-                {
-                    selectors.Add(string.Join(" > ", inner));
-                }
-            }
-
-            return string.Join(" >>> ", selectors);
-        }
-
-        /// <summary>Finds the page an import belongs to.</summary>
-        /// <param name="pages">The pages of the site.</param>
-        /// <param name="url">The URL axe ran on.</param>
-        /// <returns>The page index, or -1 when the site has no such page.</returns>
-        private static int FindPage(IReadOnlyList<A11yPageResult> pages, string url)
-        {
-            string key = PageKey(url);
-            for (int i = 0; i < pages.Count; i++)
-            {
-                if (string.Equals(PageKey(pages[i].Url), key, StringComparison.Ordinal))
-                {
-                    return i;
-                }
-            }
-
-            return -1;
-        }
-
-        /// <summary>Removes the fragment and a trailing slash from a page URL, so two spellings match.</summary>
-        /// <param name="url">The page URL.</param>
-        /// <returns>The key of the page.</returns>
-        private static string PageKey(string url)
-        {
-            string value = url.Trim();
-            int fragment = value.IndexOf('#');
-            if (fragment >= 0)
-            {
-                value = value.Substring(0, fragment);
-            }
-            if (value.EndsWith("/", StringComparison.Ordinal))
-            {
-                value = value.Substring(0, value.Length - 1);
-            }
-
-            return value;
+            return builder.ToString();
         }
 
         /// <summary>Finds the native finding an axe finding duplicates: same criteria and same element start tag.</summary>
@@ -647,83 +265,22 @@ namespace AnointedAutomation.A11yAudit.Axe
             return -1;
         }
 
-        /// <summary>Tells whether two rules share a WCAG criterion.</summary>
-        /// <param name="left">The first criteria list.</param>
-        /// <param name="right">The second criteria list.</param>
-        /// <returns>True when they share one criterion.</returns>
-        private static bool Intersects(IReadOnlyList<string> left, IReadOnlyList<string> right)
+        /// <summary>Finds the page an import belongs to.</summary>
+        /// <param name="pages">The pages of the site.</param>
+        /// <param name="url">The URL axe ran on.</param>
+        /// <returns>The page index, or -1 when the site has no such page.</returns>
+        private static int FindPage(IReadOnlyList<A11yPageResult> pages, string url)
         {
-            for (int i = 0; i < left.Count; i++)
+            string key = PageKey(url);
+            for (int i = 0; i < pages.Count; i++)
             {
-                for (int j = 0; j < right.Count; j++)
+                if (string.Equals(PageKey(pages[i].Url), key, StringComparison.Ordinal))
                 {
-                    if (string.Equals(left[i], right[j], StringComparison.Ordinal))
-                    {
-                        return true;
-                    }
+                    return i;
                 }
             }
 
-            return false;
-        }
-
-        /// <summary>Copies a finding with another source.</summary>
-        /// <param name="finding">The finding to copy.</param>
-        /// <param name="source">The source of the copy.</param>
-        /// <returns>The copy.</returns>
-        private static A11yFinding WithSource(A11yFinding finding, A11ySource source)
-        {
-            return new A11yFinding(
-                finding.RuleId,
-                finding.status,
-                finding.impact,
-                finding.PageUrl,
-                finding.Path,
-                WebUtility.HtmlDecode(finding.Snippet),
-                finding.Message,
-                finding.line,
-                finding.column,
-                source,
-                finding.ElementText,
-                finding.HeadingText);
-        }
-
-        /// <summary>The start tag of a snippet, decoded and with its whitespace collapsed, so two stacks compare one element.</summary>
-        /// <param name="snippet">The escaped HTML snippet.</param>
-        /// <returns>The start tag.</returns>
-        private static string StartTag(string snippet)
-        {
-            string decoded = WebUtility.HtmlDecode(snippet);
-            int end = decoded.IndexOf('>');
-            string tag = end < 0 ? decoded : decoded.Substring(0, end + 1);
-            return Collapse(tag);
-        }
-
-        /// <summary>Collapses every run of whitespace to one space and trims the ends.</summary>
-        /// <param name="text">The text to collapse.</param>
-        /// <returns>The collapsed text.</returns>
-        private static string Collapse(string text)
-        {
-            StringBuilder builder = new StringBuilder(text.Length);
-            bool space = false;
-            for (int i = 0; i < text.Length; i++)
-            {
-                char character = text[i];
-                if (char.IsWhiteSpace(character))
-                {
-                    space = true;
-                    continue;
-                }
-
-                if (space && builder.Length > 0)
-                {
-                    builder.Append(' ');
-                }
-                space = false;
-                builder.Append(character);
-            }
-
-            return builder.ToString();
+            return -1;
         }
 
         /// <summary>Reads the first line of a failure summary.</summary>
@@ -744,6 +301,431 @@ namespace AnointedAutomation.A11yAudit.Axe
             }
 
             return text;
+        }
+
+        /// <summary>Builds the help URL of an imported rule: its first criterion, else the page axe gave.</summary>
+        /// <param name="rule">The axe rule.</param>
+        /// <param name="criteria">The criteria of the rule.</param>
+        /// <returns>The help URL.</returns>
+        private static string HelpUrl(JsonElement rule, List<string> criteria)
+        {
+            if (criteria.Count > 0)
+            {
+                return WcagLinks.Understanding + "#" + criteria[0];
+            }
+
+            string? axeHelpUrl = ReadString(rule, "helpUrl");
+            if (!string.IsNullOrWhiteSpace(axeHelpUrl)
+                && (axeHelpUrl.StartsWith("https://", StringComparison.Ordinal)
+                    || axeHelpUrl.StartsWith("http://", StringComparison.Ordinal)))
+            {
+                return axeHelpUrl;
+            }
+
+            return WcagLinks.Understanding + "#best-practice";
+        }
+
+        /// <summary>Tells whether two rules share a WCAG criterion.</summary>
+        /// <param name="left">The first criteria list.</param>
+        /// <param name="right">The second criteria list.</param>
+        /// <returns>True when they share one criterion.</returns>
+        private static bool Intersects(IReadOnlyList<string> left, IReadOnlyList<string> right)
+        {
+            for (int i = 0; i < left.Count; i++)
+            {
+                for (int j = 0; j < right.Count; j++)
+                {
+                    if (string.Equals(left[i], right[j], StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static void MergeFindings(List<A11yPageResult> pages, int pageIndex, AxePageResults import,
+            Dictionary<string, IReadOnlyList<string>> axeCriteria, Dictionary<string, IReadOnlyList<string>> nativeCriteria)
+        {
+            A11yPageResult page = pages[pageIndex];
+            List<A11yFinding> findings = new List<A11yFinding>(page.Findings);
+            bool changed = false;
+            for (int f = 0; f < import.Findings.Count; f++)
+            {
+                A11yFinding axeFinding = import.Findings[f];
+                int match = FindMatch(findings, axeFinding, axeCriteria, nativeCriteria);
+                if (match < 0)
+                {
+                    findings.Add(axeFinding);
+                    changed = true;
+                    continue;
+                }
+
+                if (findings[match].source != A11ySource.Both)
+                {
+                    findings[match] = WithSource(findings[match], A11ySource.Both);
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                pages[pageIndex] = new A11yPageResult(
+                    page.Url,
+                    page.FinalUrl,
+                    page.statusCode,
+                    page.ContentType,
+                    page.bytesRead,
+                    page.truncated,
+                    page.Failure,
+                    findings,
+                    false);
+            }
+        }
+
+        /// <summary>Removes the fragment and a trailing slash from a page URL, so two spellings match.</summary>
+        /// <param name="url">The page URL.</param>
+        /// <returns>The key of the page.</returns>
+        private static string PageKey(string url)
+        {
+            string value = url.Trim();
+            int fragment = value.IndexOf('#');
+            if (fragment >= 0)
+            {
+                value = value.Substring(0, fragment);
+            }
+            if (value.EndsWith("/", StringComparison.Ordinal))
+            {
+                value = value.Substring(0, value.Length - 1);
+            }
+
+            return value;
+        }
+
+        /// <summary>Reads the WCAG criteria of an axe rule from its tags, in tag order and without a duplicate.</summary>
+        /// <param name="rule">The axe rule.</param>
+        /// <returns>The criteria, empty for a best-practice rule.</returns>
+        private static List<string> ReadCriteria(JsonElement rule)
+        {
+            List<string> criteria = new List<string>();
+            Dictionary<string, bool> seen = new Dictionary<string, bool>(StringComparer.Ordinal);
+            JsonElement tags;
+            if (!rule.TryGetProperty("tags", out tags) || tags.ValueKind != JsonValueKind.Array)
+            {
+                return criteria;
+            }
+
+            foreach (JsonElement tag in tags.EnumerateArray())
+            {
+                if (tag.ValueKind != JsonValueKind.String)
+                {
+                    continue;
+                }
+
+                string? value = tag.GetString();
+                if (value == null || !CriterionFormat.IsTag(value))
+                {
+                    continue;
+                }
+
+                string digits = value.Substring(4);
+                string criterion = digits.Substring(0, 1) + "." + digits.Substring(1, 1) + "." + digits.Substring(2);
+                if (!seen.ContainsKey(criterion))
+                {
+                    seen.Add(criterion, true);
+                    criteria.Add(criterion);
+                }
+            }
+
+            return criteria;
+        }
+
+        /// <summary>Reads the conformance level of an axe rule from its tags.</summary>
+        /// <param name="rule">The axe rule.</param>
+        /// <returns>The level, or <see cref="A11yLevel.None"/> for a best-practice rule.</returns>
+        private static A11yLevel ReadLevel(JsonElement rule)
+        {
+            JsonElement tags;
+            if (!rule.TryGetProperty("tags", out tags) || tags.ValueKind != JsonValueKind.Array)
+            {
+                return A11yLevel.None;
+            }
+
+            bool levelA = false;
+            foreach (JsonElement tag in tags.EnumerateArray())
+            {
+                if (tag.ValueKind != JsonValueKind.String)
+                {
+                    continue;
+                }
+
+                string? value = tag.GetString();
+                if (value == null)
+                {
+                    continue;
+                }
+
+                if (Array.IndexOf(LevelAATags, value) >= 0)
+                {
+                    return A11yLevel.AA;
+                }
+                if (Array.IndexOf(LevelATags, value) >= 0)
+                {
+                    levelA = true;
+                }
+            }
+
+            return levelA ? A11yLevel.A : A11yLevel.None;
+        }
+
+        /// <summary>Reads one result object of the file.</summary>
+        /// <param name="result">The result object.</param>
+        /// <param name="index">Its position in the file, for the messages.</param>
+        /// <param name="sourceName">The file name, for the messages.</param>
+        /// <returns>The page result.</returns>
+        /// <exception cref="AxeImportException">A required field is missing or has the wrong shape.</exception>
+        private static AxePageResults ReadResult(JsonElement result, int index, string sourceName)
+        {
+            if (result.ValueKind != JsonValueKind.Object)
+            {
+                throw new AxeImportException(sourceName + ResultPrefix + index + " is not a JSON object.");
+            }
+
+            string? url = ReadString(result, "url");
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                throw new AxeImportException(sourceName + ResultPrefix + index + " has no 'url' string.");
+            }
+
+            Uri? parsed = null;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out parsed)
+                || (!string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
+                    && !string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
+            {
+                throw new AxeImportException(
+                    sourceName + ResultPrefix + index + " has the URL '" + url + "', which is not an absolute http or https URL.");
+            }
+
+            JsonElement violations = RequireArray(result, "violations", index, sourceName);
+            JsonElement incomplete = RequireArray(result, "incomplete", index, sourceName);
+
+            List<A11yFinding> findings = new List<A11yFinding>();
+            List<A11yRule> rules = new List<A11yRule>();
+            Dictionary<string, A11yRule> rulesById = new Dictionary<string, A11yRule>(StringComparer.Ordinal);
+            ReadRules(violations, A11yStatus.Failed, (url, index, sourceName), findings, rules, rulesById);
+            ReadRules(incomplete, A11yStatus.NeedsReview, (url, index, sourceName), findings, rules, rulesById);
+
+            return new AxePageResults(url, findings.AsReadOnly(), rules.AsReadOnly());
+        }
+
+        private static void ReadRuleNodes(JsonElement nodes, (string Url, int Index, string SourceName) page,
+            A11yStatus status, (string Id, string RuleId) identifiers, string help, (A11yImpact Impact, bool Missing) severity, List<A11yFinding> findings)
+        {
+            (string url, int index, string sourceName) = page;
+            (A11yImpact impact, bool noImpact) = severity;
+            (string id, string ruleId) = identifiers;
+            foreach (JsonElement node in nodes.EnumerateArray())
+            {
+                if (node.ValueKind != JsonValueKind.Object)
+                {
+                    throw new AxeImportException(sourceName + ResultPrefix + index + " holds a node that is not a JSON object.");
+                }
+
+                string? html = ReadString(node, "html");
+                if (string.IsNullOrWhiteSpace(html))
+                {
+                    throw new AxeImportException(
+                        sourceName + ": the axe node of '" + id + "' in result " + index + " has no 'html' string.");
+                }
+
+                string path = ReadTarget(node);
+                if (path.Length == 0)
+                {
+                    throw new AxeImportException(
+                        sourceName + ": the axe node of '" + id + "' in result " + index + " has no 'target' selector.");
+                }
+
+                string summary = FirstLine(ReadString(node, "failureSummary"));
+                string message = summary.Length == 0 ? help : summary;
+                if (noImpact)
+                {
+                    message = message + " (axe gave no impact)";
+                }
+
+                findings.Add(new A11yFinding(
+                    ruleId,
+                    (status, impact, A11ySource.Axe),
+                    url,
+                    path,
+                    html,
+                    message,
+                    (1, 1)));
+            }
+        }
+
+        /// <summary>Reads every rule of one array and turns its nodes into findings.</summary>
+        /// <param name="rules">The violations or incomplete array.</param>
+        /// <param name="status">The status every finding of the array gets.</param>
+        /// <param name="page">Page URL and location in the import.</param>
+        /// <param name="findings">Where the findings go.</param>
+        /// <param name="importedRules">Where the registered rules go.</param>
+        /// <param name="rulesById">The rules already registered by the other array of this result.</param>
+        /// <exception cref="AxeImportException">A rule or node lacks a required field.</exception>
+        private static void ReadRules(
+            JsonElement rules,
+            A11yStatus status,
+            (string Url, int Index, string SourceName) page,
+            List<A11yFinding> findings,
+            List<A11yRule> importedRules,
+            Dictionary<string, A11yRule> rulesById)
+        {
+            (string _, int index, string sourceName) = page;
+            foreach (JsonElement rule in rules.EnumerateArray())
+            {
+                if (rule.ValueKind != JsonValueKind.Object)
+                {
+                    throw new AxeImportException(sourceName + ResultPrefix + index + " holds a rule that is not a JSON object.");
+                }
+
+                string? id = ReadString(rule, "id");
+                if (string.IsNullOrWhiteSpace(id))
+                {
+                    throw new AxeImportException(sourceName + ResultPrefix + index + " has a rule with no 'id' string.");
+                }
+
+                List<string> criteria = ReadCriteria(rule);
+                A11yLevel level = ReadLevel(rule);
+                A11yImpact impact;
+                bool noImpact = false;
+                if (!TryParseImpact(ReadString(rule, "impact"), out impact) && !AxeRuleTexts.TryGetImpact(id, out impact))
+                {
+                    impact = A11yImpact.Minor;
+                    noImpact = true;
+                }
+
+                string help = RuleHelp(rule, id);
+
+                string ruleId = "axe/" + id;
+                if (!rulesById.ContainsKey(ruleId))
+                {
+                    A11yRule imported = new A11yRule(
+                        ruleId,
+                        criteria.AsReadOnly(),
+                        level,
+                        impact,
+                        help,
+                        HelpUrl(rule, criteria),
+                        true);
+                    rulesById.Add(ruleId, imported);
+                    importedRules.Add(imported);
+                }
+
+                JsonElement nodes;
+                if (!rule.TryGetProperty("nodes", out nodes) || nodes.ValueKind != JsonValueKind.Array)
+                {
+                    continue;
+                }
+
+                ReadRuleNodes(nodes, page, status, (id, ruleId), help, (impact, noImpact), findings);
+            }
+        }
+
+        /// <summary>Reads a string property, or null when it is missing or not a string.</summary>
+        /// <param name="element">The object to read.</param>
+        /// <param name="name">The property name.</param>
+        /// <returns>The value, or null.</returns>
+        private static string? ReadString(JsonElement element, string name)
+        {
+            JsonElement value;
+            if (!element.TryGetProperty(name, out value) || value.ValueKind != JsonValueKind.String)
+            {
+                return null;
+            }
+
+            return value.GetString();
+        }
+
+        /// <summary>Reads the selector path of a node, joining an iframe step with <c>&gt;&gt;&gt;</c>.</summary>
+        /// <param name="node">The node object.</param>
+        /// <returns>The path, or an empty string when the node has no selector.</returns>
+        private static string ReadTarget(JsonElement node)
+        {
+            JsonElement target;
+            if (!node.TryGetProperty("target", out target) || target.ValueKind != JsonValueKind.Array)
+            {
+                return string.Empty;
+            }
+
+            List<string> selectors = new List<string>();
+            foreach (JsonElement part in target.EnumerateArray())
+            {
+                if (part.ValueKind != JsonValueKind.Array)
+                {
+                    AddSelector(part, selectors);
+                    continue;
+                }
+
+                List<string> inner = new List<string>();
+                foreach (JsonElement deep in part.EnumerateArray())
+                {
+                    AddSelector(deep, inner);
+                }
+
+                if (inner.Count > 0)
+                {
+                    selectors.Add(string.Join(" > ", inner));
+                }
+            }
+
+            return string.Join(" >>> ", selectors);
+        }
+
+        /// <summary>Reads one array a result must have.</summary>
+        /// <param name="result">The result object.</param>
+        /// <param name="name">The property name.</param>
+        /// <param name="index">The result position, for the messages.</param>
+        /// <param name="sourceName">The file name, for the messages.</param>
+        /// <returns>The array.</returns>
+        /// <exception cref="AxeImportException">The property is missing or is not an array.</exception>
+        private static JsonElement RequireArray(JsonElement result, string name, int index, string sourceName)
+        {
+            JsonElement value;
+            if (!result.TryGetProperty(name, out value) || value.ValueKind != JsonValueKind.Array)
+            {
+                throw new AxeImportException(sourceName + ResultPrefix + index + " has no '" + name + "' array.");
+            }
+
+            return value;
+        }
+
+        private static string RuleHelp(JsonElement rule, string id)
+        {
+            string help;
+            if (!AxeRuleTexts.TryGetHelp(id, out help))
+            {
+                string? axeHelp = ReadString(rule, "help");
+                if (!string.IsNullOrWhiteSpace(axeHelp))
+                {
+                    help = axeHelp + " (from axe-core)";
+                }
+                else
+                {
+                    help = "The axe rule '" + id + "' reported a problem on this element.";
+                }
+            }
+            return help;
+        }
+
+        /// <summary>The start tag of a snippet, decoded and with its whitespace collapsed, so two stacks compare one element.</summary>
+        /// <param name="snippet">The escaped HTML snippet.</param>
+        /// <returns>The start tag.</returns>
+        private static string StartTag(string snippet)
+        {
+            string decoded = WebUtility.HtmlDecode(snippet);
+            int end = decoded.IndexOf('>');
+            string tag = end < 0 ? decoded : decoded.Substring(0, end + 1);
+            return Collapse(tag);
         }
 
         /// <summary>Maps an axe impact name to the kit's impact.</summary>
@@ -784,19 +766,25 @@ namespace AnointedAutomation.A11yAudit.Axe
             return false;
         }
 
-        /// <summary>Reads a string property, or null when it is missing or not a string.</summary>
-        /// <param name="element">The object to read.</param>
-        /// <param name="name">The property name.</param>
-        /// <returns>The value, or null.</returns>
-        private static string? ReadString(JsonElement element, string name)
+        /// <summary>Copies a finding with another source.</summary>
+        /// <param name="finding">The finding to copy.</param>
+        /// <param name="source">The source of the copy.</param>
+        /// <returns>The copy.</returns>
+        private static A11yFinding WithSource(A11yFinding finding, A11ySource source)
         {
-            JsonElement value;
-            if (!element.TryGetProperty(name, out value) || value.ValueKind != JsonValueKind.String)
-            {
-                return null;
-            }
-
-            return value.GetString();
+            return new A11yFinding(
+                finding.RuleId,
+                finding.status,
+                finding.impact,
+                finding.PageUrl,
+                finding.Path,
+                WebUtility.HtmlDecode(finding.Snippet),
+                finding.Message,
+                finding.line,
+                finding.column,
+                source,
+                finding.ElementText,
+                finding.HeadingText);
         }
     }
 }
