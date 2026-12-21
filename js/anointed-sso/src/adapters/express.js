@@ -30,7 +30,7 @@ function appendSetCookie(res, value) {
  */
 function requestQuery(req) {
   const path = typeof req.originalUrl === "string" ? req.originalUrl : req.url;
-  return new URL(String(path), "http://request.invalid").searchParams;
+  return new URL(String(path), "https://request.invalid").searchParams;
 }
 
 /**

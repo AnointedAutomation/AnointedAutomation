@@ -1,6 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using AnointedAutomation.Cryptography;
 using Xunit;
 
@@ -132,6 +134,42 @@ namespace AnointedAutomation.Cryptography.Tests
             Assert.True(emptyDue);
             Assert.False(freshDue);
             Assert.True(oldDue);
+        }
+
+        /// <summary>Cancellation before the first tick leaves expired entries untouched.</summary>
+        [Fact]
+        public async Task RunCleanupAsync_CancelBeforeTick_PreservesEntries()
+        {
+            using ChannelKeyring ring = new ChannelKeyring();
+            ring.Set(1, Fill(1, 32), 0);
+            ring.Set(2, Fill(2, 32), 0);
+            using CancellationTokenSource stop = new CancellationTokenSource();
+            Task cleanup = ring.RunCleanupAsync(TimeSpan.FromHours(1), stop.Token);
+            await stop.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cleanup.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.True(ring.TryGetKey(1, new byte[32]));
+        }
+
+        /// <summary>Each tick applies the existing policy and preserves the latest epoch.</summary>
+        [Fact]
+        public async Task RunCleanupAsync_RepeatedTicks_PruneExpiredEntries()
+        {
+            using ChannelKeyring ring = new ChannelKeyring();
+            ring.Set(3, Fill(3, 32), 0);
+            using CancellationTokenSource stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            Task cleanup = ring.RunCleanupAsync(TimeSpan.FromMilliseconds(20), stop.Token);
+            for (uint epoch = 1; epoch <= 2; epoch++)
+            {
+                ring.Set(epoch, Fill(1, 32), 0);
+                while (ring.TryGetKey(epoch, new byte[32]))
+                {
+                    await Task.Delay(5, stop.Token);
+                }
+            }
+
+            Assert.True(ring.TryGetKey(3, new byte[32]));
+            ring.Dispose();
+            await cleanup.WaitAsync(stop.Token);
         }
 
         /// <summary>Proves epoch 0 and an epoch above the maximum are refused, and a key that is not 32 bytes too.</summary>
