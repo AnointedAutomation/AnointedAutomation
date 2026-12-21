@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Enumeration;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using System.Linq;
 
 namespace AnointedAutomation.Compliance

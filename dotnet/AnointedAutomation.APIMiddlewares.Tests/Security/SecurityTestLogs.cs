@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AnointedAutomation.APIMiddleware;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
 {

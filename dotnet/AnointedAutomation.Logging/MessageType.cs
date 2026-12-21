@@ -5,7 +5,7 @@
 // Edited 2026-11-12: appended Debug = 7 and Trace = 8.
 //Stewarded by Alexander Fields
 
-namespace AnointedAutomation.Optimization.Logging
+namespace AnointedAutomation.Logging
 {
     /// <summary>
     /// Defines the severity levels for log messages.

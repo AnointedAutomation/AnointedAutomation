@@ -2,7 +2,7 @@
 
 using System;
 using System.Security.Cryptography;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 {

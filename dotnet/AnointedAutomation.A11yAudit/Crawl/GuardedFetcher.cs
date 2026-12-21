@@ -7,7 +7,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.A11yAudit.Crawl
 {
@@ -414,7 +414,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
             }
 
             normalized = UrlGuard.Normalize(target.AbsoluteUri);
-            return CreateResult(normalized, answer);
+            return answer == null ? Failed(normalized, "The redirect target returned no answer.") : CreateResult(normalized, answer);
         }
 
         /// <summary>Tells whether a status is a redirect the crawler may follow once.</summary>

@@ -13,7 +13,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>Offline immutable dependency graph of workflow steps that reports ready, running, succeeded, failed and blocked steps one event at a time. The library never runs a step.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <PackageTags>workflows;dependency-graph;state-machine;orchestration;offline</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/develop/dotnet/AnointedAutomation.Workflows</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>

@@ -1,5 +1,27 @@
 # Changelog: AnointedAutomation.Logging
 
+## Next release (breaking namespace rename, ApiLogShipper)
+
+Breaking:
+
+- The namespace `AnointedAutomation.Optimization.Logging` is now `AnointedAutomation.Logging`, matching the package
+  id. Replace `using AnointedAutomation.Optimization.Logging;` with `using AnointedAutomation.Logging;`. Type names,
+  members and the wire format are unchanged. Every package in this repo is updated in the same change; consumers
+  must update their `using` lines and any `aa0005.logger_methods` entries.
+
+Added:
+
+- `ApiLogShipper` and `ApiLogShipperOptions`: ships `LogMessage` entries to the Anointed log ingest
+  (`POST {BaseUrl}/api/client/logs`, `x-client-api-key`). Bounded drop-oldest queue that never blocks a logging
+  call, `LogStoreThrottle` repeat suppression, optional `Redact` hook, batches of up to 500 every 5 s or early,
+  10 s POST limit, one retry layer with 10/20/40/60 s backoff for 408, 429, 5xx, network errors and timeouts, 400/413
+  batches dropped and written once to standard error, 401/403 reported once at Critical while retrying at the max
+  backoff, no feedback loop (own faults go to standard error; logs on the send flow are never queued), final flush
+  on `StopAsync`. BCL only, no hosting dependency: `Start(CancellationToken)` and `StopAsync(TimeSpan)`. Replaces the
+  per-app senders (Free Agents supervisor, MartClub, AnimalDander).
+- `LogMessage.OperationScope(string)` and `LogMessage.OperationPropertyKey`: an async-flow operation scope;
+  `ApiLogShipper` sends its value as the operation.
+
 ## Unreleased
 
 Keep the existing LogMessage and LogSource factories, including the four named property slots and caller metadata. Category loggers now also accept one typed tuple through a shorter overload for each level. Existing calls require no migration.

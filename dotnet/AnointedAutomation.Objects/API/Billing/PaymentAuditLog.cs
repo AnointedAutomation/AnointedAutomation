@@ -7,7 +7,7 @@
 using System.Runtime.Serialization;
 using System.Text.RegularExpressions;
 using AnointedAutomation.Enums;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Objects.Billing
 {

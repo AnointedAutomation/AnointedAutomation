@@ -100,7 +100,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                     return;
                 }
                 _nextSweep = now + SweepInterval;
-                IPBlacklistMiddleware.AddLog(AnointedAutomation.Optimization.Logging.LogMessage.Warning(
+                IPBlacklistMiddleware.AddLog(AnointedAutomation.Logging.LogMessage.Warning(
                     "BotDefense rate limiter table is full (" + MaxKeys + " keys); sweeping expired windows and admitting new keys uncounted while it stays full."));
             }
             foreach (KeyValuePair<string, Window> pair in _windows)

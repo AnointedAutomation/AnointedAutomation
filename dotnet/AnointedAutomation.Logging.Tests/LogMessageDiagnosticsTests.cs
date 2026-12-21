@@ -3,7 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Logging.Tests

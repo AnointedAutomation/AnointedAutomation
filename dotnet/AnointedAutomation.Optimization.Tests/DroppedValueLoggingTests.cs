@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using AnointedAutomation.Optimization;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Optimization.Tests

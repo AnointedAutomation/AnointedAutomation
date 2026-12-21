@@ -101,7 +101,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         [Fact]
         public void IPBlacklistMiddleware_AddLog_RejectsANullMessage()
         {
-            Assert.Throws<ArgumentNullException>(() => IPBlacklistMiddleware.AddLog(NullArgument.Of<AnointedAutomation.Optimization.Logging.LogMessage>()));
+            Assert.Throws<ArgumentNullException>(() => IPBlacklistMiddleware.AddLog(NullArgument.Of<AnointedAutomation.Logging.LogMessage>()));
         }
 
         [Fact]

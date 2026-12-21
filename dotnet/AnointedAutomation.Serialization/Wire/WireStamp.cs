@@ -9,7 +9,7 @@ namespace AnointedAutomation.Serialization.Wire
     /// <summary>
     /// The wire pattern of one stored blob: the profile it came through and every key that profile does not reverse by
     /// rule. Stored beside the blob (serialized with JsonCasingConvention as
-    /// <c>{"Profile":"Zendrop","Exceptions":[{"Pointer":"/LineItems/0/Sku","VendorKey":"SKU"}]}</c>) so the vendor's exact keys
+    /// <c>{"Profile":"VendorA","Exceptions":[{"Pointer":"/LineItems/0/Sku","VendorKey":"SKU"}]}</c>) so the vendor's exact keys
     /// can be restored later. <see cref="Exceptions"/> is an empty list, never null, when there are none.
     /// </summary>
     public sealed class WireStamp

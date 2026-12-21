@@ -8,7 +8,7 @@ using System.Globalization;
 using System.Text;
 using System.Threading;
 
-namespace AnointedAutomation.Optimization.Logging
+namespace AnointedAutomation.Logging
 {
     /// <summary>
     /// One summary produced by <see cref="LogStoreThrottle"/> for a key that suppressed entries.
