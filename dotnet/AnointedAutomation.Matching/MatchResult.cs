@@ -59,14 +59,14 @@ namespace AnointedAutomation.Matching
         /// <summary>Gets every scored candidate in input order.</summary>
         public IReadOnlyList<MatchCandidate<T>> All { get; }
 
+        /// <summary>Gets the best accepted candidate, or null when the result is ambiguous or nothing was accepted.</summary>
+        public MatchCandidate<T>? Best { get; }
+
         /// <summary>
         /// Gets whether the result is ambiguous: at least two candidates were accepted and the top two scores differ
         /// by no more than the ambiguity margin.
         /// </summary>
         public bool IsAmbiguous { get; }
-
-        /// <summary>Gets the best accepted candidate, or null when the result is ambiguous or nothing was accepted.</summary>
-        public MatchCandidate<T>? Best { get; }
 
         /// <summary>
         /// Copies a candidate list, refusing a null entry.
