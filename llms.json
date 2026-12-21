@@ -1390,21 +1390,6 @@
       "notes": "Each catalog exposes a static All list."
     },
     {
-      "id": "AnointedAutomation.Memory",
-      "version": "source only",
-      "targetFramework": "net10.0",
-      "description": "Forced collection has been retired. This source-only project no longer produces a NuGet package.",
-      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Memory",
-      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Memory/README.md",
-      "dependencies": {
-        "nuget": [],
-        "anointed": []
-      },
-      "keyNamespaces": [],
-      "keyTypes": [],
-      "notes": "Delete forced collection calls and related timers."
-    },
-    {
       "id": "AnointedAutomation.Compliance",
       "version": "1.0.3",
       "targetFramework": "net10.0",

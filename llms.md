@@ -827,10 +827,6 @@ using AnointedAutomation.Mathematics;
 EpistemicLedger ledger = new EpistemicLedger(UniversalLaws.All);
 ```
 
-### AnointedAutomation.Memory (source only)
-
-Forced collection has been retired. This source-only project no longer produces a NuGet package.
-
 ### AnointedAutomation.Compliance 1.0.3
 
 Typed results for an open-source compliance readiness audit: a run, its control results, findings and evidence, serialized to JSON, plus app-store readiness audits (Apple App Store, Google Play) with paste-ready privacy drafts. Readiness only, not a certification.
