@@ -392,15 +392,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         private void ValidateRateLimit()
         {
             ValidateRateLimitPerIp();
-            ValidateRateLimitRoutes();
             if (RateLimit.Routes == null)
             {
                 return;
             }
-            RouteRateLimit? invalidRoute = RateLimit.Routes.FirstOrDefault(route => route.Limit <= 0 || route.Window <= TimeSpan.Zero);
-            if (invalidRoute != null)
+            foreach (RouteRateLimit route in RateLimit.Routes)
             {
-                throw new InvalidOperationException("BotDefense route limit for '" + invalidRoute.PathPrefix + "' needs a positive Limit and Window.");
+                ValidateRoute(route);
             }
         }
 
@@ -413,18 +411,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             if (RateLimit.PerIpLimit == 0 && (RateLimit.Routes == null || RateLimit.Routes.Count == 0))
             {
                 throw new InvalidOperationException("BotDefense RateLimit is enabled but has no PerIpLimit and no Routes.");
-            }
-        }
-
-        private void ValidateRateLimitRoutes()
-        {
-            if (RateLimit.Routes == null)
-            {
-                return;
-            }
-            foreach (RouteRateLimit route in RateLimit.Routes)
-            {
-                _ = new PathExemptions(new string[] { route.PathPrefix });
             }
         }
 
@@ -441,6 +427,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             if (ResolveReturnMessages().Any(message => string.IsNullOrWhiteSpace(message)))
             {
                 throw new InvalidOperationException("BotDefense ReturnMessages must not contain a blank message.");
+            }
+        }
+
+        private void ValidateRoute(RouteRateLimit route)
+        {
+            _ = new PathExemptions(new string[] { route.PathPrefix });
+            if (route.Limit <= 0 || route.Window <= TimeSpan.Zero)
+            {
+                throw new InvalidOperationException("BotDefense route limit for '" + route.PathPrefix + "' needs a positive Limit and Window.");
             }
         }
 
