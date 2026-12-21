@@ -178,7 +178,7 @@ namespace AnointedAutomation.APIMiddleware
                 return;
             }
             IPBlacklistMiddleware.AddLog(LogMessage.Informational(
-                $"{clientIP} attempted to access {requestedPath} and was forbidden."));
+                $"{AddressLog.ForLog(clientIP)} attempted to access {requestedPath} and was forbidden."));
             RecordFailedAttempt(clientIP, requestedPath);
         }
 
@@ -189,7 +189,7 @@ namespace AnointedAutomation.APIMiddleware
                 return;
             }
             IPBlacklistMiddleware.AddLog(LogMessage.Informational(
-                $"{clientIP} attempted to access {requestedPath} and was not authorized."));
+                $"{AddressLog.ForLog(clientIP)} attempted to access {requestedPath} and was not authorized."));
             RecordFailedAttempt(clientIP, requestedPath);
         }
 
@@ -237,7 +237,7 @@ namespace AnointedAutomation.APIMiddleware
         private static void LogBanNotEnforced(string clientIP, string trustedCaller, HttpContext context)
         {
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                "InvalidEndpointTracker: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + ApiUtility.DescribeRequest(context) + "."));
+                "InvalidEndpointTracker: ban on " + AddressLog.ForLog(clientIP) + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + ApiUtility.DescribeRequest(context) + "."));
         }
 
         private TimeSpan OffenseMemory()
@@ -264,7 +264,7 @@ namespace AnointedAutomation.APIMiddleware
             if (requestedPath.EndsWith(".env"))
             {
                 IPBlacklist.AddBannedIP(ipAddress, $"Blocked for unauthorized access attempt onto secure path: {requestedPath}.");
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning($"IP {ipAddress} banned: requested {requestedPath} (.env probe)."));
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning($"IP {AddressLog.ForLog(ipAddress)} banned: requested {requestedPath} (.env probe)."));
                 return;
             }
 
@@ -299,7 +299,7 @@ namespace AnointedAutomation.APIMiddleware
 
             IPBlacklistMiddleware.AddLog(
                 LogMessage.Informational(
-                    $"{ipAddress} attempted to access {requestedPath}. Attempts in the last {_options.AttemptWindow}: {count}. Distinct paths: {paths.Length}."
+                    $"{AddressLog.ForLog(ipAddress)} attempted to access {requestedPath}. Attempts in the last {_options.AttemptWindow}: {count}. Distinct paths: {paths.Length}."
                 )
             );
 
@@ -318,7 +318,7 @@ namespace AnointedAutomation.APIMiddleware
                 );
                 IPBlacklistMiddleware.AddLog(
                     LogMessage.Warning(
-                        $"IP {ipAddress} banned for {duration} (ban {offense.Count}) after {count} failed attempts in {_options.AttemptWindow} on {paths.Length} distinct path(s): {allPaths}"
+                        $"IP {AddressLog.ForLog(ipAddress)} banned for {duration} (ban {offense.Count}) after {count} failed attempts in {_options.AttemptWindow} on {paths.Length} distinct path(s): {allPaths}"
                     )
                 );
             }

@@ -81,7 +81,7 @@ namespace AnointedAutomation.Forms
                 throw new ArgumentNullException(nameof(id));
             }
 
-            return new FormField(new FieldInput(id, FieldKind.Boolean, required, null, null, null, null, null, null, null));
+            return new FormField(new FieldInput(id, FieldKind.Boolean, required));
         }
 
         /// <summary>
@@ -104,7 +104,7 @@ namespace AnointedAutomation.Forms
                 throw new ArgumentNullException(nameof(choices));
             }
 
-            return new FormField(new FieldInput(id, FieldKind.Choice, required, null, null, null, null, null, null, choices));
+            return new FormField(new FieldInput(id, FieldKind.Choice, required) { Choices = choices });
         }
 
         /// <summary>
@@ -123,7 +123,7 @@ namespace AnointedAutomation.Forms
                 throw new ArgumentNullException(nameof(id));
             }
 
-            return new FormField(new FieldInput(id, FieldKind.Date, required, null, null, null, null, min, max, null));
+            return new FormField(new FieldInput(id, FieldKind.Date, required) { MinDate = min, MaxDate = max });
         }
 
         /// <summary>
@@ -142,7 +142,7 @@ namespace AnointedAutomation.Forms
                 throw new ArgumentNullException(nameof(id));
             }
 
-            return new FormField(new FieldInput(id, FieldKind.Number, required, null, null, min, max, null, null, null));
+            return new FormField(new FieldInput(id, FieldKind.Number, required) { Min = min, Max = max });
         }
 
         /// <summary>
@@ -161,19 +161,18 @@ namespace AnointedAutomation.Forms
                 throw new ArgumentNullException(nameof(id));
             }
 
-            return new FormField(new FieldInput(id, FieldKind.Text, required, minLength, maxLength, null, null, null, null, null));
+            return new FormField(new FieldInput(id, FieldKind.Text, required) { MinLength = minLength, MaxLength = maxLength });
         }
 
-        private sealed record FieldInput(
-            string Id,
-            FieldKind Kind,
-            bool Required,
-            int? MinLength,
-            int? MaxLength,
-            decimal? Min,
-            decimal? Max,
-            DateOnly? MinDate,
-            DateOnly? MaxDate,
-            IReadOnlyList<string>? Choices);
+        private sealed record FieldInput(string Id, FieldKind Kind, bool Required)
+        {
+            public IReadOnlyList<string>? Choices { get; init; }
+            public decimal? Max { get; init; }
+            public DateOnly? MaxDate { get; init; }
+            public int? MaxLength { get; init; }
+            public decimal? Min { get; init; }
+            public DateOnly? MinDate { get; init; }
+            public int? MinLength { get; init; }
+        }
     }
 }

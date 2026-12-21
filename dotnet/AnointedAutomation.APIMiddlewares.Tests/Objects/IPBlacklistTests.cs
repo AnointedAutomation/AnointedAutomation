@@ -80,7 +80,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             Assert.Null(IPBlacklist.GetBlockReason(ip));
             LogMessage log = Assert.Single(IPBlacklistMiddleware.GetLogs().Where(l => l.Message != null && l.Message.StartsWith("IPBlacklist: refused to ban", StringComparison.Ordinal)).ToList());
             Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Contains(ip, log.Message);
+            Assert.DoesNotContain(ip, log.Message);
+            Assert.Contains(AddressLog.ForLog(ip), log.Message);
             Assert.Contains(reason, log.Message);
         }
         
