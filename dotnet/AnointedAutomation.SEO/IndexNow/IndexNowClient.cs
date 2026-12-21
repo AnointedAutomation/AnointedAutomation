@@ -334,7 +334,7 @@ namespace AnointedAutomation.SEO.IndexNow
                         {
                             throw;
                         }
-                        catch (Exception exception)
+                        catch (Exception exception) when (ExceptionPolicy.CanRecover(exception))
                         {
                             LogMessage.Warning("The IndexNow response body could not be read (HTTP " + code.ToString(CultureInfo.InvariantCulture) + ").", exception);
                             Exception? inner = exception.InnerException;
@@ -362,7 +362,7 @@ namespace AnointedAutomation.SEO.IndexNow
                 {
                     throw;
                 }
-                catch (Exception exception)
+                catch (Exception exception) when (ExceptionPolicy.CanRecover(exception))
                 {
                     LogMessage.Warning("An IndexNow batch of " + urls.Count.ToString(CultureInfo.InvariantCulture) + " URL(s) could not be sent.", exception);
                     return new IndexNowBatchResult(IndexNowStatus.NetworkError, 0, urls.Count, exception.Message);

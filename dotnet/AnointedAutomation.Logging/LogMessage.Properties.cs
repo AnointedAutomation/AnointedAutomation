@@ -160,7 +160,7 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
             }
-            catch (Exception ex) when (LoggingFaults.CanRecover(ex))
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 string? typeName = value.GetType().FullName;
                 // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while

@@ -38,4 +38,7 @@
     <InternalsVisibleTo Include="AnointedAutomation.SEO.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\ExceptionPolicy.cs" Link="Shared\ExceptionPolicy.cs" />
+  </ItemGroup>
 </Project>
