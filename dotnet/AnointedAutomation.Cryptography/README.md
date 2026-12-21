@@ -115,3 +115,18 @@ The review is tracked in [AnointedAutomation#743](https://github.com/AnointedAut
 
 MIT. See [LICENSE](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/LICENSE).
 Copyright © Anointed Automation Corporation. Stewarded by Alexander Fields.
+
+## Report verification migration
+
+Pass the stored sender and timestamp together. The message identifier remains a separate span.
+The commitment, stamp and wire format are unchanged.
+
+```csharp
+FrankingMetadata metadata = new FrankingMetadata
+{
+    SenderUserId = senderUserId,
+    SenderDeviceId = senderDeviceId,
+    ServerTimeMs = serverTimeMs
+};
+bool valid = MessageFranking.VerifyReport(serverKey, commitment, stamp, metadata, messageId, frankingKey, message);
+```

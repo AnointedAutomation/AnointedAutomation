@@ -113,7 +113,7 @@ namespace AnointedAutomation.Cryptography.Tests
             MessageFranking.TryOpen(franked.Content, out byte[] frankingKey, out byte[] message);
 
             // Act
-            bool valid = MessageFranking.VerifyReport(ServerKey, franked.Commitment, Stamp(franked), "sender", "device", MessageId, ServerTimeMs, frankingKey, message);
+            bool valid = MessageFranking.VerifyReport(ServerKey, franked.Commitment, Stamp(franked), new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey, message);
 
             // Assert
             Assert.True(valid);
@@ -174,7 +174,7 @@ namespace AnointedAutomation.Cryptography.Tests
             }
 
             // Act
-            bool valid = MessageFranking.VerifyReport(serverKey, commitment, stamp, senderUserId, senderDeviceId, messageId, serverTimeMs, frankingKey, message);
+            bool valid = MessageFranking.VerifyReport(serverKey, commitment, stamp, new FrankingMetadata { SenderUserId = senderUserId, SenderDeviceId = senderDeviceId, ServerTimeMs = serverTimeMs }, messageId, frankingKey, message);
 
             // Assert
             Assert.False(valid);
@@ -190,10 +190,10 @@ namespace AnointedAutomation.Cryptography.Tests
             byte[] stamp = Stamp(franked);
 
             // Act
-            bool shortServerKey = MessageFranking.VerifyReport(ServerKey.AsSpan(0, 31), franked.Commitment, stamp, "sender", "device", MessageId, ServerTimeMs, frankingKey, message);
-            bool shortCommitment = MessageFranking.VerifyReport(ServerKey, franked.Commitment.AsSpan(0, 31), stamp, "sender", "device", MessageId, ServerTimeMs, frankingKey, message);
-            bool shortStamp = MessageFranking.VerifyReport(ServerKey, franked.Commitment, stamp.AsSpan(0, 31), "sender", "device", MessageId, ServerTimeMs, frankingKey, message);
-            bool shortKey = MessageFranking.VerifyReport(ServerKey, franked.Commitment, stamp, "sender", "device", MessageId, ServerTimeMs, frankingKey.AsSpan(0, 31), message);
+            bool shortServerKey = MessageFranking.VerifyReport(ServerKey.AsSpan(0, 31), franked.Commitment, stamp, new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey, message);
+            bool shortCommitment = MessageFranking.VerifyReport(ServerKey, franked.Commitment.AsSpan(0, 31), stamp, new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey, message);
+            bool shortStamp = MessageFranking.VerifyReport(ServerKey, franked.Commitment, stamp.AsSpan(0, 31), new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey, message);
+            bool shortKey = MessageFranking.VerifyReport(ServerKey, franked.Commitment, stamp, new FrankingMetadata { SenderUserId = "sender", SenderDeviceId = "device", ServerTimeMs = ServerTimeMs }, MessageId, frankingKey.AsSpan(0, 31), message);
 
             // Assert
             Assert.False(shortServerKey || shortCommitment || shortStamp || shortKey);
@@ -254,7 +254,7 @@ namespace AnointedAutomation.Cryptography.Tests
             FrankedContent actual = MessageFranking.SealWithKey(frankingKey, message);
             byte[] actualStamp = MessageFranking.ServerStamp(serverKey, actual.Commitment, senderUserId, senderDeviceId, messageId, serverTimeMs);
             bool opened = MessageFranking.TryOpen(expectedContent, out byte[] openedKey, out byte[] openedMessage);
-            bool verified = MessageFranking.VerifyReport(serverKey, expectedCommitment, expectedStamp, senderUserId, senderDeviceId, messageId, serverTimeMs, openedKey, openedMessage);
+            bool verified = MessageFranking.VerifyReport(serverKey, expectedCommitment, expectedStamp, new FrankingMetadata { SenderUserId = senderUserId, SenderDeviceId = senderDeviceId, ServerTimeMs = serverTimeMs }, messageId, openedKey, openedMessage);
 
             // Assert
             Assert.Equal(expectedContent, actual.Content);
