@@ -21,13 +21,13 @@ namespace AnointedAutomation.Forms
         }
 
         /// <summary>
-        /// True when the submission passed every check.
-        /// </summary>
-        public bool IsValid { get; }
-
-        /// <summary>
         /// The field errors, ordered by schema field order then unknown fields in document order.
         /// </summary>
         public IReadOnlyList<FieldError> Errors { get; }
+
+        /// <summary>
+        /// True when the submission passed every check.
+        /// </summary>
+        public bool IsValid { get; }
     }
 }

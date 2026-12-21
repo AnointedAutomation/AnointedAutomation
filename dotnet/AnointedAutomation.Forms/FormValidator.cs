@@ -41,15 +41,160 @@ namespace AnointedAutomation.Forms
                 ValidateField(submission, field, errors);
             }
 
-            foreach (string leafPath in LeafPaths(submission, string.Empty))
+            foreach (string leafPath in LeafPaths(submission, string.Empty).Where(leafPath => !knownPaths.Contains(leafPath)))
             {
-                if (!knownPaths.Contains(leafPath))
-                {
-                    errors.Add(new FieldError(leafPath, FormErrorCodes.UnknownField));
-                }
+                errors.Add(new FieldError(leafPath, FormErrorCodes.UnknownField));
             }
 
             return new FormValidationResult(errors.Count == 0, errors);
+        }
+
+        private static HashSet<string> BuildKnownPaths(FormSchema schema)
+        {
+            HashSet<string> known = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (string id in schema.Fields.Select(field => field.Id))
+            {
+                known.Add(id);
+
+                int index = id.IndexOf('.');
+                while (index >= 0)
+                {
+                    known.Add(id.Substring(0, index));
+                    index = id.IndexOf('.', index + 1);
+                }
+            }
+
+            return known;
+        }
+
+        private static IEnumerable<string> LeafPaths(JsonObject obj, string prefix)
+        {
+            foreach (KeyValuePair<string, JsonNode?> property in obj)
+            {
+                string path = prefix.Length == 0 ? property.Key : prefix + "." + property.Key;
+                JsonNode? node = property.Value;
+
+                if (node != null && node.GetValueKind() == JsonValueKind.Object)
+                {
+                    JsonObject child = node.AsObject();
+                    foreach (string sub in LeafPaths(child, path))
+                    {
+                        yield return sub;
+                    }
+                }
+                else
+                {
+                    yield return path;
+                }
+            }
+        }
+
+        private static JsonNode? Resolve(JsonObject submission, string id)
+        {
+            JsonNode? current = submission;
+
+            foreach (string segment in id.Split('.'))
+            {
+                if (current == null || current.GetValueKind() != JsonValueKind.Object)
+                {
+                    return null;
+                }
+
+                JsonObject obj = current.AsObject();
+                if (!obj.TryGetPropertyValue(segment, out current))
+                {
+                    return null;
+                }
+            }
+
+            return current;
+        }
+
+        private static int TextElementLength(string text)
+        {
+            int length = 0;
+            TextElementEnumerator enumerator = StringInfo.GetTextElementEnumerator(text);
+            while (enumerator.MoveNext())
+            {
+                length++;
+            }
+
+            return length;
+        }
+
+        private static bool TryReadDecimal(JsonNode node, out decimal value)
+        {
+            JsonValue jsonValue = node.AsValue();
+            if (jsonValue.TryGetValue(out value))
+            {
+                return true;
+            }
+
+            if (jsonValue.TryGetValue(out JsonElement element))
+            {
+                return element.TryGetDecimal(out value);
+            }
+
+            return decimal.TryParse(
+                jsonValue.ToJsonString(),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out value);
+        }
+
+        private static void ValidateBoolean(FormField field, JsonNode node, List<FieldError> errors)
+        {
+            JsonValueKind kind = node.GetValueKind();
+
+            if (kind != JsonValueKind.True && kind != JsonValueKind.False)
+            {
+                errors.Add(new FieldError(field.Id, FormErrorCodes.Type));
+            }
+        }
+
+        private static void ValidateChoice(FormField field, JsonNode node, List<FieldError> errors)
+        {
+            if (node.GetValueKind() != JsonValueKind.String)
+            {
+                errors.Add(new FieldError(field.Id, FormErrorCodes.Type));
+                return;
+            }
+
+            string value = node.GetValue<string>();
+            IReadOnlyList<string>? choices = field.Choices;
+
+            if (choices == null || !choices.Contains(value, StringComparer.Ordinal))
+            {
+                errors.Add(new FieldError(field.Id, FormErrorCodes.InvalidChoice));
+            }
+        }
+
+        private static void ValidateDate(FormField field, JsonNode node, List<FieldError> errors)
+        {
+            if (node.GetValueKind() != JsonValueKind.String)
+            {
+                errors.Add(new FieldError(field.Id, FormErrorCodes.Type));
+                return;
+            }
+
+            string text = node.GetValue<string>();
+
+            if (!DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly date))
+            {
+                errors.Add(new FieldError(field.Id, FormErrorCodes.InvalidDate));
+                return;
+            }
+
+            if (field.MinDate.HasValue && date < field.MinDate.Value)
+            {
+                errors.Add(new FieldError(field.Id, FormErrorCodes.BelowMin));
+            }
+
+            if (field.MaxDate.HasValue && date > field.MaxDate.Value)
+            {
+                errors.Add(new FieldError(field.Id, FormErrorCodes.AboveMax));
+            }
         }
 
         private static void ValidateField(JsonObject submission, FormField field, List<FieldError> errors)
@@ -86,28 +231,6 @@ namespace AnointedAutomation.Forms
             }
         }
 
-        private static void ValidateText(FormField field, JsonNode node, List<FieldError> errors)
-        {
-            if (node.GetValueKind() != JsonValueKind.String)
-            {
-                errors.Add(new FieldError(field.Id, FormErrorCodes.Type));
-                return;
-            }
-
-            string text = node.GetValue<string>()!;
-            int length = TextElementLength(text);
-
-            if (field.MinLength.HasValue && length < field.MinLength.Value)
-            {
-                errors.Add(new FieldError(field.Id, FormErrorCodes.TooShort));
-            }
-
-            if (field.MaxLength.HasValue && length > field.MaxLength.Value)
-            {
-                errors.Add(new FieldError(field.Id, FormErrorCodes.TooLong));
-            }
-        }
-
         private static void ValidateNumber(FormField field, JsonNode node, List<FieldError> errors)
         {
             if (node.GetValueKind() != JsonValueKind.Number)
@@ -133,17 +256,7 @@ namespace AnointedAutomation.Forms
             }
         }
 
-        private static void ValidateBoolean(FormField field, JsonNode node, List<FieldError> errors)
-        {
-            JsonValueKind kind = node.GetValueKind();
-
-            if (kind != JsonValueKind.True && kind != JsonValueKind.False)
-            {
-                errors.Add(new FieldError(field.Id, FormErrorCodes.Type));
-            }
-        }
-
-        private static void ValidateDate(FormField field, JsonNode node, List<FieldError> errors)
+        private static void ValidateText(FormField field, JsonNode node, List<FieldError> errors)
         {
             if (node.GetValueKind() != JsonValueKind.String)
             {
@@ -151,133 +264,17 @@ namespace AnointedAutomation.Forms
                 return;
             }
 
-            string text = node.GetValue<string>()!;
+            string text = node.GetValue<string>();
+            int length = TextElementLength(text);
 
-            if (!DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly date))
+            if (field.MinLength.HasValue && length < field.MinLength.Value)
             {
-                errors.Add(new FieldError(field.Id, FormErrorCodes.InvalidDate));
-                return;
+                errors.Add(new FieldError(field.Id, FormErrorCodes.TooShort));
             }
 
-            if (field.MinDate.HasValue && date < field.MinDate.Value)
+            if (field.MaxLength.HasValue && length > field.MaxLength.Value)
             {
-                errors.Add(new FieldError(field.Id, FormErrorCodes.BelowMin));
-            }
-
-            if (field.MaxDate.HasValue && date > field.MaxDate.Value)
-            {
-                errors.Add(new FieldError(field.Id, FormErrorCodes.AboveMax));
-            }
-        }
-
-        private static void ValidateChoice(FormField field, JsonNode node, List<FieldError> errors)
-        {
-            if (node.GetValueKind() != JsonValueKind.String)
-            {
-                errors.Add(new FieldError(field.Id, FormErrorCodes.Type));
-                return;
-            }
-
-            string value = node.GetValue<string>()!;
-            IReadOnlyList<string>? choices = field.Choices;
-
-            if (choices == null || !choices.Contains(value, StringComparer.Ordinal))
-            {
-                errors.Add(new FieldError(field.Id, FormErrorCodes.InvalidChoice));
-            }
-        }
-
-        private static bool TryReadDecimal(JsonNode node, out decimal value)
-        {
-            JsonValue jsonValue = node.AsValue();
-            if (jsonValue.TryGetValue(out value))
-            {
-                return true;
-            }
-
-            if (jsonValue.TryGetValue(out JsonElement element))
-            {
-                return element.TryGetDecimal(out value);
-            }
-
-            return decimal.TryParse(
-                jsonValue.ToJsonString(),
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out value);
-        }
-
-        private static int TextElementLength(string text)
-        {
-            int length = 0;
-            TextElementEnumerator enumerator = StringInfo.GetTextElementEnumerator(text);
-            while (enumerator.MoveNext())
-            {
-                length++;
-            }
-
-            return length;
-        }
-
-        private static JsonNode? Resolve(JsonObject submission, string id)
-        {
-            JsonNode? current = submission;
-
-            foreach (string segment in id.Split('.'))
-            {
-                if (current == null || current.GetValueKind() != JsonValueKind.Object)
-                {
-                    return null;
-                }
-
-                JsonObject obj = current.AsObject();
-                if (!obj.TryGetPropertyValue(segment, out current))
-                {
-                    return null;
-                }
-            }
-
-            return current;
-        }
-
-        private static HashSet<string> BuildKnownPaths(FormSchema schema)
-        {
-            HashSet<string> known = new HashSet<string>(StringComparer.Ordinal);
-
-            foreach (FormField field in schema.Fields)
-            {
-                known.Add(field.Id);
-
-                int index = field.Id.IndexOf('.');
-                while (index >= 0)
-                {
-                    known.Add(field.Id.Substring(0, index));
-                    index = field.Id.IndexOf('.', index + 1);
-                }
-            }
-
-            return known;
-        }
-
-        private static IEnumerable<string> LeafPaths(JsonObject obj, string prefix)
-        {
-            foreach (KeyValuePair<string, JsonNode?> property in obj)
-            {
-                string path = prefix.Length == 0 ? property.Key : prefix + "." + property.Key;
-                JsonNode? node = property.Value;
-
-                if (node != null && node.GetValueKind() == JsonValueKind.Object)
-                {
-                    JsonObject child = node.AsObject();
-                    foreach (string sub in LeafPaths(child, path))
-                    {
-                        yield return sub;
-                    }
-                }
-                else
-                {
-                    yield return path;
-                }
+                errors.Add(new FieldError(field.Id, FormErrorCodes.TooLong));
             }
         }
     }
