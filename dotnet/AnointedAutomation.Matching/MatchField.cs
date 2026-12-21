@@ -52,10 +52,10 @@ namespace AnointedAutomation.Matching
         /// <summary>Gets the unique field name.</summary>
         public string Name { get; }
 
-        /// <summary>Gets the finite weight greater than 0 used to weigh this field.</summary>
-        public double Weight { get; }
-
         /// <summary>Gets the selector that reads this field from a record; null means the field is missing.</summary>
         public Func<T, string?> Selector { get; }
+
+        /// <summary>Gets the finite weight greater than 0 used to weigh this field.</summary>
+        public double Weight { get; }
     }
 }

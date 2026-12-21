@@ -64,16 +64,16 @@ namespace AnointedAutomation.Matching
             Contributions = copy.AsReadOnly();
         }
 
-        /// <summary>Gets the candidate record.</summary>
-        public T Record { get; }
+        /// <summary>Gets each field's contribution in field order.</summary>
+        public IReadOnlyList<FieldContribution> Contributions { get; }
 
         /// <summary>Gets the candidate id.</summary>
         public string Id { get; }
 
+        /// <summary>Gets the candidate record.</summary>
+        public T Record { get; }
+
         /// <summary>Gets the candidate score in [0, 1], or null when every field was missing.</summary>
         public double? Score { get; }
-
-        /// <summary>Gets each field's contribution in field order.</summary>
-        public IReadOnlyList<FieldContribution> Contributions { get; }
     }
 }
