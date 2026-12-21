@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AnointedAutomation.APIMiddleware.Security;
 using AnointedAutomation.Shared;
 
@@ -297,106 +298,196 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 return;
             }
-            new PathExemptions(ExemptPaths);
+            _ = new PathExemptions(ExemptPaths);
+            ValidateRequiredGroups();
+            ClientIp.Validate();
+            ValidateUnbanRequestUrl();
+            ValidateUnbanRequestPath();
+            ValidateUnbanLinkPaths();
+            ValidateReturnMessages();
+            if (HoneypotPaths.Enabled)
+            {
+                ValidateHoneypotPaths();
+            }
+            if (UserAgent.Enabled)
+            {
+                ValidateUserAgent();
+            }
+            if (RateLimit.Enabled)
+            {
+                ValidateRateLimit();
+            }
+        }
+
+        private static bool IsInvalidSignatureOrigin(string origin)
+        {
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out Uri? parsed))
+            {
+                return true;
+            }
+            if (!string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
+            {
+                return true;
+            }
+            if (parsed.UserInfo.Length != 0)
+            {
+                return true;
+            }
+            if (parsed.AbsolutePath.Length > 1 && !string.Equals(parsed.AbsolutePath, "/", StringComparison.Ordinal))
+            {
+                return true;
+            }
+            if (parsed.Query.Length != 0)
+            {
+                return true;
+            }
+            if (parsed.Fragment.Length != 0)
+            {
+                return true;
+            }
+            return false;
+        }
+
+        private static void ValidateGoodCrawler(GoodCrawler crawler)
+        {
+            if (string.IsNullOrWhiteSpace(crawler.UserAgentFragment)
+                || crawler.HostSuffixes == null
+                || crawler.HostSuffixes.Count == 0)
+            {
+                throw new InvalidOperationException("BotDefense good crawler '" + crawler.Name + "' needs a UserAgentFragment and HostSuffixes.");
+            }
+            if (crawler.SignatureAgentOrigins == null)
+            {
+                return;
+            }
+            if (crawler.SignatureAgentOrigins.Any(IsInvalidSignatureOrigin))
+            {
+                throw new InvalidOperationException("BotDefense good crawler '" + crawler.Name + "' has an invalid SignatureAgentOrigins entry; use an https origin such as https://agent.example.");
+            }
+        }
+
+        private void ValidateHoneypotPaths()
+        {
+            _ = new HoneypotMatcher(HoneypotPaths);
+            if (!HoneypotPaths.Permanent && HoneypotPaths.BanDuration <= TimeSpan.Zero)
+            {
+                throw new InvalidOperationException("BotDefense HoneypotPaths.BanDuration must be positive.");
+            }
+            if (HoneypotPaths.ZipBombOneIn < 0)
+            {
+                throw new InvalidOperationException("BotDefense HoneypotPaths.ZipBombOneIn must be 0 (off) or positive.");
+            }
+            IpNetworkList.Parse(HoneypotPaths.NeverBanNetworks);
+            if (HoneypotPaths.ZipBombOneIn > 0
+                && (HoneypotPaths.ZipBombExpandedBytes <= 0 || HoneypotPaths.ZipBombExpandedBytes > ZipBomb.MaxExpandedBytes))
+            {
+                throw new InvalidOperationException("BotDefense HoneypotPaths.ZipBombExpandedBytes must be between 1 and " + ZipBomb.MaxExpandedBytes + ".");
+            }
+            if (HoneypotPaths.ResponseStatus < 100 || HoneypotPaths.ResponseStatus > 599)
+            {
+                throw new InvalidOperationException("BotDefense HoneypotPaths.ResponseStatus must be an HTTP status code.");
+            }
+        }
+
+        private void ValidateRateLimit()
+        {
+            ValidateRateLimitPerIp();
+            ValidateRateLimitRoutes();
+            if (RateLimit.Routes == null)
+            {
+                return;
+            }
+            RouteRateLimit? invalidRoute = RateLimit.Routes.FirstOrDefault(route => route.Limit <= 0 || route.Window <= TimeSpan.Zero);
+            if (invalidRoute != null)
+            {
+                throw new InvalidOperationException("BotDefense route limit for '" + invalidRoute.PathPrefix + "' needs a positive Limit and Window.");
+            }
+        }
+
+        private void ValidateRateLimitPerIp()
+        {
+            if (RateLimit.PerIpLimit < 0 || (RateLimit.PerIpLimit > 0 && RateLimit.PerIpWindow <= TimeSpan.Zero))
+            {
+                throw new InvalidOperationException("BotDefense RateLimit.PerIpLimit/PerIpWindow are invalid.");
+            }
+            if (RateLimit.PerIpLimit == 0 && (RateLimit.Routes == null || RateLimit.Routes.Count == 0))
+            {
+                throw new InvalidOperationException("BotDefense RateLimit is enabled but has no PerIpLimit and no Routes.");
+            }
+        }
+
+        private void ValidateRateLimitRoutes()
+        {
+            if (RateLimit.Routes == null)
+            {
+                return;
+            }
+            foreach (RouteRateLimit route in RateLimit.Routes)
+            {
+                _ = new PathExemptions(new string[] { route.PathPrefix });
+            }
+        }
+
+        private void ValidateRequiredGroups()
+        {
             if (ClientIp == null || HoneypotPaths == null || UserAgent == null || RateLimit == null)
             {
                 throw new InvalidOperationException("BotDefense option groups must not be null.");
             }
-            ClientIp.Validate();
-            if (UnbanRequestUrl != null && !(Uri.TryCreate(UnbanRequestUrl, UriKind.Absolute, out Uri? unbanUri) && (string.Equals(unbanUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) || string.Equals(unbanUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
-                && !UnbanRequestUrl.StartsWith("/", StringComparison.Ordinal))
+        }
+
+        private void ValidateReturnMessages()
+        {
+            if (ResolveReturnMessages().Any(message => string.IsNullOrWhiteSpace(message)))
             {
-                throw new InvalidOperationException("BotDefense UnbanRequestUrl must be an absolute http(s) URL or a path starting with \"/\".");
+                throw new InvalidOperationException("BotDefense ReturnMessages must not contain a blank message.");
             }
-            if (UnbanRequestPath != null && (!UnbanRequestPath.StartsWith("/", StringComparison.Ordinal) || UnbanRequestPath.Trim('/').Length == 0))
-            {
-                throw new InvalidOperationException("BotDefense UnbanRequestPath must start with \"/\" and must not be the site root.");
-            }
+        }
+
+        private void ValidateUnbanLinkPaths()
+        {
             if (UnbanLinkPaths == null)
             {
                 throw new InvalidOperationException("BotDefense UnbanLinkPaths must not be null.");
             }
-            foreach (string linkPath in UnbanLinkPaths)
+            if (UnbanLinkPaths.Any(linkPath => string.IsNullOrWhiteSpace(linkPath) || !linkPath.StartsWith("/", StringComparison.Ordinal)))
             {
-                if (string.IsNullOrWhiteSpace(linkPath) || !linkPath.StartsWith("/", StringComparison.Ordinal))
-                {
-                    throw new InvalidOperationException("BotDefense UnbanLinkPaths entries must start with \"/\".");
-                }
+                throw new InvalidOperationException("BotDefense UnbanLinkPaths entries must start with \"/\".");
             }
-            foreach (string message in ResolveReturnMessages())
+        }
+
+        private void ValidateUnbanRequestPath()
+        {
+            if (UnbanRequestPath == null)
             {
-                if (string.IsNullOrWhiteSpace(message))
-                {
-                    throw new InvalidOperationException("BotDefense ReturnMessages must not contain a blank message.");
-                }
+                return;
             }
-            if (HoneypotPaths.Enabled)
+            if (!UnbanRequestPath.StartsWith("/", StringComparison.Ordinal) || UnbanRequestPath.Trim('/').Length == 0)
             {
-                new HoneypotMatcher(HoneypotPaths);
-                if (!HoneypotPaths.Permanent && HoneypotPaths.BanDuration <= TimeSpan.Zero)
-                {
-                    throw new InvalidOperationException("BotDefense HoneypotPaths.BanDuration must be positive.");
-                }
-                if (HoneypotPaths.ZipBombOneIn < 0)
-                {
-                    throw new InvalidOperationException("BotDefense HoneypotPaths.ZipBombOneIn must be 0 (off) or positive.");
-                }
-                IpNetworkList.Parse(HoneypotPaths.NeverBanNetworks);
-                if (HoneypotPaths.ZipBombOneIn > 0 && (HoneypotPaths.ZipBombExpandedBytes <= 0 || HoneypotPaths.ZipBombExpandedBytes > ZipBomb.MaxExpandedBytes))
-                {
-                    throw new InvalidOperationException("BotDefense HoneypotPaths.ZipBombExpandedBytes must be between 1 and " + ZipBomb.MaxExpandedBytes + ".");
-                }
-                if (HoneypotPaths.ResponseStatus < 100 || HoneypotPaths.ResponseStatus > 599)
-                {
-                    throw new InvalidOperationException("BotDefense HoneypotPaths.ResponseStatus must be an HTTP status code.");
-                }
+                throw new InvalidOperationException("BotDefense UnbanRequestPath must start with \"/\" and must not be the site root.");
             }
-            if (UserAgent.Enabled)
+        }
+
+        private void ValidateUnbanRequestUrl()
+        {
+            if (UnbanRequestUrl == null)
             {
-                foreach (GoodCrawler crawler in UserAgent.ResolveGoodCrawlers())
-                {
-                    if (string.IsNullOrWhiteSpace(crawler.UserAgentFragment) || crawler.HostSuffixes == null || crawler.HostSuffixes.Count == 0)
-                    {
-                        throw new InvalidOperationException("BotDefense good crawler '" + crawler.Name + "' needs a UserAgentFragment and HostSuffixes.");
-                    }
-                    if (crawler.SignatureAgentOrigins != null)
-                    {
-                        foreach (string origin in crawler.SignatureAgentOrigins)
-                        {
-                            if (!Uri.TryCreate(origin, UriKind.Absolute, out Uri? parsed)
-                                || !string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)
-                                || parsed.UserInfo.Length != 0
-                                || (parsed.AbsolutePath.Length > 1 && !string.Equals(parsed.AbsolutePath, "/", StringComparison.Ordinal))
-                                || parsed.Query.Length != 0
-                                || parsed.Fragment.Length != 0)
-                            {
-                                throw new InvalidOperationException("BotDefense good crawler '" + crawler.Name + "' has an invalid SignatureAgentOrigins entry; use an https origin such as https://agent.example.");
-                            }
-                        }
-                    }
-                }
+                return;
             }
-            if (RateLimit.Enabled)
+            if (!(Uri.TryCreate(UnbanRequestUrl, UriKind.Absolute, out Uri? unbanUri)
+                && (string.Equals(unbanUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(unbanUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
+                && !UnbanRequestUrl.StartsWith("/", StringComparison.Ordinal))
             {
-                if (RateLimit.PerIpLimit < 0 || (RateLimit.PerIpLimit > 0 && RateLimit.PerIpWindow <= TimeSpan.Zero))
-                {
-                    throw new InvalidOperationException("BotDefense RateLimit.PerIpLimit/PerIpWindow are invalid.");
-                }
-                if (RateLimit.PerIpLimit == 0 && (RateLimit.Routes == null || RateLimit.Routes.Count == 0))
-                {
-                    throw new InvalidOperationException("BotDefense RateLimit is enabled but has no PerIpLimit and no Routes.");
-                }
-                if (RateLimit.Routes != null)
-                {
-                    foreach (RouteRateLimit route in RateLimit.Routes)
-                    {
-                        new PathExemptions(new string[] { route.PathPrefix });
-                        if (route.Limit <= 0 || route.Window <= TimeSpan.Zero)
-                        {
-                            throw new InvalidOperationException("BotDefense route limit for '" + route.PathPrefix + "' needs a positive Limit and Window.");
-                        }
-                    }
-                }
+                throw new InvalidOperationException("BotDefense UnbanRequestUrl must be an absolute http(s) URL or a path starting with \"/\".");
+            }
+        }
+
+        private void ValidateUserAgent()
+        {
+            foreach (GoodCrawler crawler in UserAgent.ResolveGoodCrawlers())
+            {
+                ValidateGoodCrawler(crawler);
             }
         }
     }
