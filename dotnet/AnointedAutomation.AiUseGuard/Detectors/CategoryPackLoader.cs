@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -34,13 +35,18 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// </remarks>
     public partial class CategoryPackLoader
     {
+        /// <summary>Prevents instantiation; all members are static.</summary>
+        protected CategoryPackLoader()
+        {
+        }
+
         /// <summary>The example pack for pastoral care and counseling notes.</summary>
         public const string PastoralCounseling = "pastoral-counseling";
 
         /// <summary>The example pack for medical notes.</summary>
         public const string Medical = "medical";
 
-        private const string JsonParameter = "json";
+        private const string FieldPrefix = ": field '";
         private const string ResourcePrefix = "AnointedAutomation.AiUseGuard.Packs.";
         private const string ResourceSuffix = ".example.json";
 
@@ -178,15 +184,13 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <exception cref="ArgumentException">A field is unknown or missing.</exception>
         private static void RequireFiveFields(JsonElement root, string label)
         {
-            foreach (JsonProperty property in root.EnumerateObject())
+            List<JsonProperty> unknownFields = root.EnumerateObject().Where(property => !IsField(property.Name)).ToList();
+            if (unknownFields.Count > 0)
             {
-                if (!IsField(property.Name))
-                {
-                    throw new ArgumentException(
-                        label + ": field '" + property.Name
-                        + "' is not one of category, action, phrases, patterns, minHits.",
-                        JsonParameter);
-                }
+                throw new ArgumentException(
+                    label + FieldPrefix + unknownFields[0].Name
+                    + "' is not one of category, action, phrases, patterns, minHits.",
+                    nameof(root));
             }
 
             for (int i = 0; i < Fields.Length; i++)
@@ -194,7 +198,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 JsonElement ignored;
                 if (!root.TryGetProperty(Fields[i], out ignored))
                 {
-                    throw new ArgumentException(label + ": field '" + Fields[i] + "' is missing.", JsonParameter);
+                    throw new ArgumentException(label + FieldPrefix + Fields[i] + "' is missing.", nameof(root));
                 }
             }
         }
@@ -227,7 +231,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             {
                 throw new ArgumentException(
                     label + ": field 'category' must match ^[a-z][a-z0-9-]{0,47}$.",
-                    JsonParameter);
+                    nameof(root));
             }
 
             return category;
@@ -256,7 +260,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
             throw new ArgumentException(
                 pack + ": field 'action' must be mask-sentence, mask-paragraph or block.",
-                JsonParameter);
+                nameof(root));
         }
 
         /// <summary>Reads and trims the phrases.</summary>
@@ -269,7 +273,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             JsonElement field = root.GetProperty("phrases");
             if (field.ValueKind != JsonValueKind.Array)
             {
-                throw new ArgumentException(pack + ": field 'phrases' must be an array of strings.", JsonParameter);
+                throw new ArgumentException(pack + ": field 'phrases' must be an array of strings.", nameof(root));
             }
 
             List<string> phrases = new List<string>();
@@ -279,13 +283,13 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 string where = pack + ": field 'phrases[" + index.ToString(CultureInfo.InvariantCulture) + "]'";
                 if (item.ValueKind != JsonValueKind.String)
                 {
-                    throw new ArgumentException(where + " must be a string.", JsonParameter);
+                    throw new ArgumentException(where + " must be a string.", nameof(root));
                 }
 
                 string? phrase = item.GetString();
                 if (string.IsNullOrWhiteSpace(phrase))
                 {
-                    throw new ArgumentException(where + " must not be blank.", JsonParameter);
+                    throw new ArgumentException(where + " must not be blank.", nameof(root));
                 }
 
                 phrases.Add(phrase.Trim());
@@ -294,7 +298,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
             if (phrases.Count == 0)
             {
-                throw new ArgumentException(pack + ": field 'phrases' needs at least one phrase.", JsonParameter);
+                throw new ArgumentException(pack + ": field 'phrases' needs at least one phrase.", nameof(root));
             }
 
             return phrases.AsReadOnly();
@@ -311,7 +315,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             JsonElement field = root.GetProperty("patterns");
             if (field.ValueKind != JsonValueKind.Array)
             {
-                throw new ArgumentException(pack + ": field 'patterns' must be an array of strings.", JsonParameter);
+                throw new ArgumentException(pack + ": field 'patterns' must be an array of strings.", nameof(root));
             }
 
             List<Regex> patterns = new List<Regex>();
@@ -321,13 +325,13 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 string where = pack + ": field 'patterns[" + index.ToString(CultureInfo.InvariantCulture) + "]'";
                 if (item.ValueKind != JsonValueKind.String)
                 {
-                    throw new ArgumentException(where + " must be a string.", JsonParameter);
+                    throw new ArgumentException(where + " must be a string.", nameof(root));
                 }
 
                 string? pattern = item.GetString();
                 if (string.IsNullOrWhiteSpace(pattern))
                 {
-                    throw new ArgumentException(where + " must not be blank.", JsonParameter);
+                    throw new ArgumentException(where + " must not be blank.", nameof(root));
                 }
 
                 Regex compiled;
@@ -338,12 +342,12 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 catch (RegexParseException ex)
                 {
                     Log.Warning("Category pack pattern rejected", ex, ("pack", category), ("index", index));
-                    throw new ArgumentException(PatternMessage(pack, index), JsonParameter, ex);
+                    throw new ArgumentException(PatternMessage(pack, index), nameof(root), ex);
                 }
                 catch (NotSupportedException ex)
                 {
                     Log.Warning("Category pack pattern rejected", ex, ("pack", category), ("index", index));
-                    throw new ArgumentException(PatternMessage(pack, index), JsonParameter, ex);
+                    throw new ArgumentException(PatternMessage(pack, index), nameof(root), ex);
                 }
 
                 patterns.Add(compiled);
@@ -364,11 +368,11 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             int minHits;
             if (field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out minHits))
             {
-                throw new ArgumentException(pack + ": field 'minHits' must be a whole number.", JsonParameter);
+                throw new ArgumentException(pack + ": field 'minHits' must be a whole number.", nameof(root));
             }
             if (minHits < 1)
             {
-                throw new ArgumentException(pack + ": field 'minHits' must be at least 1.", JsonParameter);
+                throw new ArgumentException(pack + ": field 'minHits' must be at least 1.", nameof(root));
             }
 
             return minHits;
@@ -385,13 +389,13 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             JsonElement field = root.GetProperty(name);
             if (field.ValueKind != JsonValueKind.String)
             {
-                throw new ArgumentException(pack + ": field '" + name + "' must be a string.", JsonParameter);
+                throw new ArgumentException(pack + FieldPrefix + name + "' must be a string.", nameof(root));
             }
 
             string? value = field.GetString();
             if (string.IsNullOrWhiteSpace(value))
             {
-                throw new ArgumentException(pack + ": field '" + name + "' must not be blank.", JsonParameter);
+                throw new ArgumentException(pack + FieldPrefix + name + "' must not be blank.", nameof(root));
             }
 
             return value.Trim();

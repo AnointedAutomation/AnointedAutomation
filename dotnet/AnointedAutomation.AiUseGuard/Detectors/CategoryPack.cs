@@ -71,33 +71,8 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 throw new ArgumentException(pack + ": field 'minHits' must be at least 1.", nameof(minHits));
             }
 
-            List<string> phraseCopy = new List<string>(phrases.Count);
-            for (int i = 0; i < phrases.Count; i++)
-            {
-                string phrase = phrases[i];
-                if (string.IsNullOrWhiteSpace(phrase))
-                {
-                    throw new ArgumentException(
-                        pack + ": field 'phrases[" + i.ToString(CultureInfo.InvariantCulture) + "]' must not be blank.",
-                        nameof(phrases));
-                }
-
-                phraseCopy.Add(phrase.Trim());
-            }
-
-            List<Regex> patternCopy = new List<Regex>(patterns.Count);
-            for (int i = 0; i < patterns.Count; i++)
-            {
-                Regex pattern = patterns[i];
-                if (pattern == null)
-                {
-                    throw new ArgumentException(
-                        pack + ": field 'patterns[" + i.ToString(CultureInfo.InvariantCulture) + "]' must be a regular expression.",
-                        nameof(patterns));
-                }
-
-                patternCopy.Add(pattern);
-            }
+            List<string> phraseCopy = CopyPhrases(pack, phrases);
+            List<Regex> patternCopy = CopyPatterns(pack, patterns);
 
             Category = category;
             this.action = action;
@@ -133,6 +108,52 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <see cref="RedactionCategory.Custom"/> for every other pack category.
         /// </summary>
         internal RedactionCategory mappedCategory { get; }
+
+        /// <summary>Copies the phrases, trimming each and rejecting a blank entry.</summary>
+        /// <param name="pack">The message prefix.</param>
+        /// <param name="phrases">The source phrases.</param>
+        /// <returns>The trimmed copy.</returns>
+        private static List<string> CopyPhrases(string pack, IReadOnlyList<string> phrases)
+        {
+            List<string> copy = new List<string>(phrases.Count);
+            for (int i = 0; i < phrases.Count; i++)
+            {
+                string phrase = phrases[i];
+                if (string.IsNullOrWhiteSpace(phrase))
+                {
+                    throw new ArgumentException(
+                        pack + ": field 'phrases[" + i.ToString(CultureInfo.InvariantCulture) + "]' must not be blank.",
+                        nameof(phrases));
+                }
+
+                copy.Add(phrase.Trim());
+            }
+
+            return copy;
+        }
+
+        /// <summary>Copies the patterns, rejecting a null entry.</summary>
+        /// <param name="pack">The message prefix.</param>
+        /// <param name="patterns">The source patterns.</param>
+        /// <returns>The copy.</returns>
+        private static List<Regex> CopyPatterns(string pack, IReadOnlyList<Regex> patterns)
+        {
+            List<Regex> copy = new List<Regex>(patterns.Count);
+            for (int i = 0; i < patterns.Count; i++)
+            {
+                Regex pattern = patterns[i];
+                if (pattern == null)
+                {
+                    throw new ArgumentException(
+                        pack + ": field 'patterns[" + i.ToString(CultureInfo.InvariantCulture) + "]' must be a regular expression.",
+                        nameof(patterns));
+                }
+
+                copy.Add(pattern);
+            }
+
+            return copy;
+        }
 
         /// <summary>Maps a pack category name to the category a detection reports.</summary>
         /// <param name="category">The pack category name.</param>

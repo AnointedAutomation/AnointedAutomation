@@ -213,33 +213,15 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             int index = 0;
             while (index < text.Length)
             {
-                while (index < text.Length && char.IsWhiteSpace(text[index]))
-                {
-                    index++;
-                }
+                index = SkipLeadingWhitespace(text, index);
                 if (index >= text.Length)
                 {
                     break;
                 }
 
                 int start = index;
-                while (index < text.Length)
-                {
-                    char current = text[index];
-                    index++;
-                    if ((current == '.' || current == '!' || current == '?')
-                        && (index >= text.Length || char.IsWhiteSpace(text[index])))
-                    {
-                        break;
-                    }
-                }
-
-                int end = index;
-                while (end > start && char.IsWhiteSpace(text[end - 1]))
-                {
-                    end--;
-                }
-
+                index = FindSentenceEnd(text, index);
+                int end = TrimTrailingWhitespace(text, start, index);
                 if (end > start)
                 {
                     units.Add(new UnitSpan(start, end - start));
@@ -247,6 +229,63 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             return units;
+        }
+
+        /// <summary>Advances past leading white space and returns the new offset.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="index">The current offset.</param>
+        /// <returns>The first non-space offset, or the text length.</returns>
+        private static int SkipLeadingWhitespace(string text, int index)
+        {
+            while (index < text.Length && char.IsWhiteSpace(text[index]))
+            {
+                index++;
+            }
+
+            return index;
+        }
+
+        /// <summary>Finds the end of the sentence that starts at the given offset.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="index">The first character of the sentence.</param>
+        /// <returns>The offset just past the sentence's final stop, or the text length.</returns>
+        private static int FindSentenceEnd(string text, int index)
+        {
+            while (index < text.Length)
+            {
+                char current = text[index];
+                index++;
+                if (IsSentenceStop(current)
+                    && (index >= text.Length || char.IsWhiteSpace(text[index])))
+                {
+                    break;
+                }
+            }
+
+            return index;
+        }
+
+        /// <summary>Tells whether a character ends a sentence.</summary>
+        /// <param name="value">The character.</param>
+        /// <returns>True for a period, an exclamation mark or a question mark.</returns>
+        private static bool IsSentenceStop(char value)
+        {
+            return value == '.' || value == '!' || value == '?';
+        }
+
+        /// <summary>Trims trailing white space from a span and returns its exclusive end.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="start">The first character of the span.</param>
+        /// <param name="end">The exclusive end before trimming.</param>
+        /// <returns>The trimmed exclusive end.</returns>
+        private static int TrimTrailingWhitespace(string text, int start, int end)
+        {
+            while (end > start && char.IsWhiteSpace(text[end - 1]))
+            {
+                end--;
+            }
+
+            return end;
         }
 
         /// <summary>
@@ -271,43 +310,13 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                     lineEnd++;
                 }
 
-                bool blank = true;
-                for (int position = lineStart; position < lineEnd; position++)
+                if (IsBlankLine(text, lineStart, lineEnd))
                 {
-                    if (!char.IsWhiteSpace(text[position]))
-                    {
-                        blank = false;
-                        break;
-                    }
-                }
-
-                if (blank)
-                {
-                    if (paragraphStart >= 0)
-                    {
-                        units.Add(new UnitSpan(paragraphStart, paragraphEnd - paragraphStart));
-                        paragraphStart = -1;
-                        paragraphEnd = -1;
-                    }
+                    FlushParagraph(units, ref paragraphStart, ref paragraphEnd);
                 }
                 else
                 {
-                    if (paragraphStart < 0)
-                    {
-                        int first = lineStart;
-                        while (first < lineEnd && char.IsWhiteSpace(text[first]))
-                        {
-                            first++;
-                        }
-
-                        paragraphStart = first;
-                    }
-
-                    paragraphEnd = lineEnd;
-                    while (paragraphEnd > paragraphStart && char.IsWhiteSpace(text[paragraphEnd - 1]))
-                    {
-                        paragraphEnd--;
-                    }
+                    StartOrExtendParagraph(ref paragraphStart, ref paragraphEnd, lineStart, lineEnd, text);
                 }
 
                 index = lineEnd + 1;
@@ -319,6 +328,64 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             return units;
+        }
+
+        /// <summary>Tells whether a line holds white space only.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="lineStart">The first offset of the line.</param>
+        /// <param name="lineEnd">The exclusive end of the line.</param>
+        /// <returns>True when every character on the line is white space.</returns>
+        private static bool IsBlankLine(string text, int lineStart, int lineEnd)
+        {
+            for (int position = lineStart; position < lineEnd; position++)
+            {
+                if (!char.IsWhiteSpace(text[position]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Flushes a finished paragraph into the unit list.</summary>
+        /// <param name="units">The unit list.</param>
+        /// <param name="paragraphStart">The paragraph start, or -1 when none is open.</param>
+        /// <param name="paragraphEnd">The paragraph end.</param>
+        private static void FlushParagraph(List<UnitSpan> units, ref int paragraphStart, ref int paragraphEnd)
+        {
+            if (paragraphStart >= 0)
+            {
+                units.Add(new UnitSpan(paragraphStart, paragraphEnd - paragraphStart));
+                paragraphStart = -1;
+                paragraphEnd = -1;
+            }
+        }
+
+        /// <summary>Opens or extends the current paragraph with one non-blank line.</summary>
+        /// <param name="paragraphStart">The paragraph start, or -1 when none is open.</param>
+        /// <param name="paragraphEnd">The paragraph end.</param>
+        /// <param name="lineStart">The first offset of the line.</param>
+        /// <param name="lineEnd">The exclusive end of the line.</param>
+        /// <param name="text">The prompt.</param>
+        private static void StartOrExtendParagraph(ref int paragraphStart, ref int paragraphEnd, int lineStart, int lineEnd, string text)
+        {
+            if (paragraphStart < 0)
+            {
+                int first = lineStart;
+                while (first < lineEnd && char.IsWhiteSpace(text[first]))
+                {
+                    first++;
+                }
+
+                paragraphStart = first;
+            }
+
+            paragraphEnd = lineEnd;
+            while (paragraphEnd > paragraphStart && char.IsWhiteSpace(text[paragraphEnd - 1]))
+            {
+                paragraphEnd--;
+            }
         }
 
         /// <summary>One unit of text the pack can match: its first offset and its length in characters.</summary>
