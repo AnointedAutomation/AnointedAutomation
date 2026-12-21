@@ -452,6 +452,20 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Single(scan.Files);
         }
 
+        /// <summary>Scheme checks are not endpoints. Actual HTTP targets must still fail, even on the same line.</summary>
+        [Theory]
+        [InlineData("url.StartsWith(\"http://\", StringComparison.Ordinal)", ControlStatus.Pass)]
+        [InlineData("agent.startsWith('http://')", ControlStatus.Pass)]
+        [InlineData("agent.startsWith('http://') && send('http://records.partner-service.io')", ControlStatus.Fail)]
+        [InlineData("send('http://' + host)", ControlStatus.Fail)]
+        [InlineData("url.StartsWith(\"http://records.partner-service.io\")", ControlStatus.Fail)]
+        public void TransitCollector_DistinguishesSchemeChecksFromEndpoints(string source, ControlStatus expected)
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("src/Client.cs", "fetch(\"https://records.partner-service.io\");\n" + source);
+            Assert.Equal(expected, Collect(new SharedEncryptionInTransitCollector(Scan(root), TestDefinition())));
+        }
+
         /// <summary>
         /// A plaintext service endpoint fails and an HTTPS endpoint passes. This proves the TLS check reacts to the
         /// scheme of a real call rather than to the letters "http".

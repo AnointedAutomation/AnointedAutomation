@@ -606,7 +606,7 @@ namespace AnointedAutomation.Compliance
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
                 {
-                    int index = lines[i].IndexOf("http://", StringComparison.OrdinalIgnoreCase);
+                    int index = PlaintextEndpointIndex(lines[i]);
                     if (index < 0 || IsExempt(lines[i]))
                     {
                         continue;
@@ -631,6 +631,31 @@ namespace AnointedAutomation.Compliance
         private static bool IsExempt(string line)
         {
             return InsecureExemptions.Any(marker => line.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        /// <summary>Finds a plaintext URI while skipping scheme-only prefix comparisons.</summary>
+        /// <param name="line">A single source or configuration line to inspect.</param>
+        /// <returns>The first candidate endpoint index, or -1 when the line contains none.</returns>
+        private static int PlaintextEndpointIndex(string line)
+        {
+            const string scheme = "http://";
+            int start = 0;
+            int index;
+            while ((index = line.IndexOf(scheme, start, StringComparison.OrdinalIgnoreCase)) >= 0)
+            {
+                start = index + scheme.Length;
+                if (index == 0 || start >= line.Length || line[index - 1] != line[start])
+                {
+                    return index;
+                }
+                char quote = line[start];
+                if ((quote != '"' && quote != '\'') ||
+                    !line.Substring(0, index - 1).TrimEnd().EndsWith(".StartsWith(", StringComparison.OrdinalIgnoreCase))
+                {
+                    return index;
+                }
+            }
+            return -1;
         }
     }
 
