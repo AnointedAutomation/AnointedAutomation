@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-ASP.NET Core middleware and filters for protecting small APIs: API key authentication, an in memory IP blacklist, automatic banning of clients that probe for endpoints that do not exist, and optional garbage collection when the API has been idle.
+ASP.NET Core middleware and filters for protecting small APIs: API key authentication, an in memory IP blacklist, automatic banning of clients that probe for endpoints that do not exist, and recent request tracking.
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.APIMiddlewares.svg)](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.APIMiddlewares.svg)](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares)
 
@@ -49,7 +49,7 @@ app.UseMiddleware<ApiKeyAuthMiddleware>(
     Environment.GetEnvironmentVariable("MY_API_KEY"),     // expected key
     "/api");                                              // protected path prefix
 
-// Track endpoint hits; run a GC when every endpoint has been idle for 10 minutes.
+// Track endpoint hits for five minutes.
 app.UseMiddleware<EndpointAccessMiddleware>();
 
 app.MapControllers();

@@ -479,7 +479,7 @@ dotnet add package AnointedAutomation.Search
 
 Pass only the next delegate to EndpointAccessMiddleware. Remove timeout, cleanMem and disposal calls. Request tracking still uses a five-minute window.
 
-Drop-in request guards for small ASP.NET Core APIs: API key check, IP bans, 404/401/403 tracking, idle GC. ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and idle time memory cleanup.
+Drop-in request guards for small ASP.NET Core APIs: API key check, IP bans, 404/401/403 tracking, recent request tracking. ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and recent request tracking.
 
 - Depends on: NuGet Microsoft.AspNetCore.App (framework reference); AnointedAutomation AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.APIMiddleware`, `AnointedAutomation.APIMiddleware.BotDefense`, `AnointedAutomation.APIMiddleware.Filters`, `AnointedAutomation.APIMiddleware.Objects`, `AnointedAutomation.APIMiddleware.Security`, `AnointedAutomation.APIMiddleware.Utility`
@@ -825,9 +825,9 @@ using AnointedAutomation.Mathematics;
 EpistemicLedger ledger = new EpistemicLedger(UniversalLaws.All);
 ```
 
-### AnointedAutomation.Memory 3.0.0
+### AnointedAutomation.Memory (source only)
 
-Forced collection has been retired. The project remains available without a public collection API.
+Forced collection has been retired. This source-only project no longer produces a NuGet package.
 
 ### AnointedAutomation.Compliance 1.0.3
 

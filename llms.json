@@ -904,7 +904,7 @@
       "id": "AnointedAutomation.APIMiddlewares",
       "version": "5.0.0",
       "targetFramework": "net10.0",
-      "description": "ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and idle time memory cleanup, plus Web Bot Auth verification for signed agent requests.",
+      "description": "ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and recent request tracking, plus Web Bot Auth verification for signed agent requests.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.APIMiddlewares",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.APIMiddlewares/README.md",
@@ -1389,10 +1389,9 @@
     },
     {
       "id": "AnointedAutomation.Memory",
-      "version": "3.0.0",
+      "version": "source only",
       "targetFramework": "net10.0",
-      "description": "Forced collection has been retired. The project remains available without a public collection API.",
-      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Memory",
+      "description": "Forced collection has been retired. This source-only project no longer produces a NuGet package.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Memory",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Memory/README.md",
       "dependencies": {
