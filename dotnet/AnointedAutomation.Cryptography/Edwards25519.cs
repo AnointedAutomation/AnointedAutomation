@@ -10,17 +10,17 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     internal struct EdwardsPoint
     {
+        internal FieldElement T;
         internal FieldElement X;
         internal FieldElement Y;
         internal FieldElement Z;
-        internal FieldElement T;
     }
 
     /// <summary>
     /// Point arithmetic on edwards25519 with the complete formulas for a = -1 from RFC 8032 section 5.1.4. Addition,
     /// doubling and selection are branch free; decoding and the small order test run only on public values.
     /// </summary>
-    internal static unsafe class Edwards25519
+    internal static class Edwards25519
     {
         private static readonly EdwardsPoint BasePoint;
 

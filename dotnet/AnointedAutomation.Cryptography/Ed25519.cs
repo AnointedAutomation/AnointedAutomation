@@ -10,7 +10,7 @@ namespace AnointedAutomation.Cryptography
     /// coordinates. Signing is constant time; verification is strict and may be variable time because every input is
     /// public.
     /// </summary>
-    public static unsafe class Ed25519
+    public static class Ed25519
     {
         private const int HashLength = 64;
 
@@ -162,7 +162,6 @@ namespace AnointedAutomation.Cryptography
             Span<byte> publicKey = stackalloc byte[32];
             Span<byte> rBytes = stackalloc byte[32];
             Span<byte> digest = stackalloc byte[HashLength];
-            Span<byte> kBytes = stackalloc byte[32];
             try
             {
                 SHA512.HashData(seed, hash);

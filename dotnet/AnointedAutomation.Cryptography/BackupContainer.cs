@@ -327,6 +327,130 @@ namespace AnointedAutomation.Cryptography
         private static BackupOpenError OpenCore(Stream source, Stream destination, bool hasPassword, ReadOnlySpan<byte> password, ReadOnlySpan<byte> directKey, byte expectedFlags)
         {
             byte[] header = new byte[HeaderLength];
+            BackupOpenError headerError = ReadHeader(source, header, expectedFlags, out uint segmentSize);
+            if (headerError != BackupOpenError.None)
+            {
+                return headerError;
+            }
+
+            byte[] key = SecretBuffer.Allocate(KeyLength);
+            byte[] cipherBuffer = SecretBuffer.Allocate((int)segmentSize + TagLength);
+            byte[] plainBuffer = SecretBuffer.Allocate((int)segmentSize);
+            try
+            {
+                if (hasPassword)
+                {
+                    Pbkdf2.DeriveSha512(password, header.AsSpan(6, SaltLength), Pbkdf2.RecoveryIterations, key);
+                }
+                else
+                {
+                    directKey.CopyTo(key);
+                }
+
+                return OpenSegments(source, destination, header, key, cipherBuffer, plainBuffer);
+            }
+            catch (ArgumentException ex)
+            {
+                LogMessage.Warning("Opening a backup container failed: the container is malformed.", ex);
+                return BackupOpenError.Malformed;
+            }
+            catch (CryptographicException ex)
+            {
+                LogMessage.Warning("Opening a backup container failed: a cryptographic operation rejected the container.", ex);
+                return BackupOpenError.AuthFailed;
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(key);
+                CryptographicOperations.ZeroMemory(cipherBuffer);
+                CryptographicOperations.ZeroMemory(plainBuffer);
+            }
+        }
+
+        private static (bool Authenticated, bool Last) OpenSegment(byte[] key, ReadOnlySpan<byte> noncePrefix, uint index, byte[] cipherBuffer, int filled, byte[] header, byte[] plainBuffer)
+        {
+            bool last;
+            bool authenticated;
+            if (filled < cipherBuffer.Length)
+            {
+                last = true;
+                authenticated = TryOpenSegment(key, noncePrefix, index, true, cipherBuffer.AsSpan(0, filled), header, plainBuffer);
+            }
+            else
+            {
+                authenticated = TryOpenSegment(key, noncePrefix, index, false, cipherBuffer.AsSpan(0, filled), header, plainBuffer);
+                last = false;
+                if (!authenticated)
+                {
+                    authenticated = TryOpenSegment(key, noncePrefix, index, true, cipherBuffer.AsSpan(0, filled), header, plainBuffer);
+                    last = authenticated;
+                }
+            }
+            return (authenticated, last);
+        }
+
+
+        private static BackupOpenError OpenSegments(Stream source, Stream destination, byte[] header, byte[] key, byte[] cipherBuffer, byte[] plainBuffer)
+        {
+            ReadOnlySpan<byte> noncePrefix = header.AsSpan(6 + SaltLength, NoncePrefixLength);
+            uint index = 0;
+            while (true)
+            {
+                int filled = ReadBlock(source, cipherBuffer, 0, cipherBuffer.Length);
+                if (filled == 0)
+                {
+                    return BackupOpenError.Truncated;
+                }
+
+                if (filled < TagLength)
+                {
+                    return BackupOpenError.Malformed;
+                }
+
+                (bool authenticated, bool last) = OpenSegment(key, noncePrefix, index, cipherBuffer, filled, header, plainBuffer);
+
+                if (!authenticated)
+                {
+                    return BackupOpenError.AuthFailed;
+                }
+
+                destination.Write(plainBuffer, 0, filled - TagLength);
+                CryptographicOperations.ZeroMemory(plainBuffer);
+                CryptographicOperations.ZeroMemory(cipherBuffer);
+                if (last)
+                {
+                    return source.ReadByte() >= 0 ? BackupOpenError.TrailingData : BackupOpenError.None;
+                }
+
+                if (index == uint.MaxValue)
+                {
+                    return BackupOpenError.Malformed;
+                }
+
+                index++;
+            }
+        }
+
+        private static int ReadBlock(Stream stream, byte[] buffer, int offset, int count)
+        {
+            int read = 0;
+            while (read < count)
+            {
+                int chunk = stream.Read(buffer, offset + read, count - read);
+                if (chunk == 0)
+                {
+                    break;
+                }
+
+                read += chunk;
+            }
+
+            return read;
+        }
+
+        private static BackupOpenError ReadHeader(Stream source, byte[] header, byte expectedFlags, out uint segmentSize)
+        {
+            segmentSize = 0;
             if (ReadBlock(source, header, 0, header.Length) != header.Length)
             {
                 return BackupOpenError.Malformed;
@@ -353,113 +477,12 @@ namespace AnointedAutomation.Cryptography
                 return BackupOpenError.UnsupportedFormat;
             }
 
-            uint segmentSize = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(29, 4));
+            segmentSize = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(29, 4));
             if (segmentSize < MinimumSegmentSize || segmentSize > MaximumSegmentSize)
             {
                 return BackupOpenError.Malformed;
             }
-
-            byte[] key = SecretBuffer.Allocate(KeyLength);
-            byte[] cipherBuffer = SecretBuffer.Allocate((int)segmentSize + TagLength);
-            byte[] plainBuffer = SecretBuffer.Allocate((int)segmentSize);
-            try
-            {
-                if (hasPassword)
-                {
-                    Pbkdf2.DeriveSha512(password, header.AsSpan(6, SaltLength), Pbkdf2.RecoveryIterations, key);
-                }
-                else
-                {
-                    directKey.CopyTo(key);
-                }
-
-                ReadOnlySpan<byte> noncePrefix = header.AsSpan(6 + SaltLength, NoncePrefixLength);
-                uint index = 0;
-                while (true)
-                {
-                    int filled = ReadBlock(source, cipherBuffer, 0, cipherBuffer.Length);
-                    if (filled == 0)
-                    {
-                        return BackupOpenError.Truncated;
-                    }
-
-                    if (filled < TagLength)
-                    {
-                        return BackupOpenError.Malformed;
-                    }
-
-                    bool last;
-                    bool authenticated;
-                    if (filled < cipherBuffer.Length)
-                    {
-                        last = true;
-                        authenticated = TryOpenSegment(key, noncePrefix, index, true, cipherBuffer, filled, header, plainBuffer);
-                    }
-                    else
-                    {
-                        authenticated = TryOpenSegment(key, noncePrefix, index, false, cipherBuffer, filled, header, plainBuffer);
-                        last = false;
-                        if (!authenticated)
-                        {
-                            authenticated = TryOpenSegment(key, noncePrefix, index, true, cipherBuffer, filled, header, plainBuffer);
-                            last = authenticated;
-                        }
-                    }
-
-                    if (!authenticated)
-                    {
-                        return BackupOpenError.AuthFailed;
-                    }
-
-                    destination.Write(plainBuffer, 0, filled - TagLength);
-                    CryptographicOperations.ZeroMemory(plainBuffer);
-                    CryptographicOperations.ZeroMemory(cipherBuffer);
-                    if (last)
-                    {
-                        return source.ReadByte() >= 0 ? BackupOpenError.TrailingData : BackupOpenError.None;
-                    }
-
-                    if (index == uint.MaxValue)
-                    {
-                        return BackupOpenError.Malformed;
-                    }
-
-                    index++;
-                }
-            }
-            catch (ArgumentException ex)
-            {
-                LogMessage.Warning("Opening a backup container failed: the container is malformed.", ex);
-                return BackupOpenError.Malformed;
-            }
-            catch (CryptographicException ex)
-            {
-                LogMessage.Warning("Opening a backup container failed: a cryptographic operation rejected the container.", ex);
-                return BackupOpenError.AuthFailed;
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(key);
-                CryptographicOperations.ZeroMemory(cipherBuffer);
-                CryptographicOperations.ZeroMemory(plainBuffer);
-            }
-        }
-
-        private static int ReadBlock(Stream stream, byte[] buffer, int offset, int count)
-        {
-            int read = 0;
-            while (read < count)
-            {
-                int chunk = stream.Read(buffer, offset + read, count - read);
-                if (chunk == 0)
-                {
-                    break;
-                }
-
-                read += chunk;
-            }
-
-            return read;
+            return BackupOpenError.None;
         }
 
         private static void SealCore(Stream plaintext, Stream destination, byte[] key, byte flags, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> noncePrefix, uint segmentSize)
@@ -513,11 +536,11 @@ namespace AnointedAutomation.Cryptography
             }
         }
 
-        private static bool TryOpenSegment(byte[] key, ReadOnlySpan<byte> noncePrefix, uint index, bool last, byte[] cipherBuffer, int filled, byte[] header, byte[] plainBuffer)
+        private static bool TryOpenSegment(byte[] key, ReadOnlySpan<byte> noncePrefix, uint index, bool last, ReadOnlySpan<byte> ciphertext, byte[] header, byte[] plainBuffer)
         {
             Span<byte> nonce = stackalloc byte[NonceLength];
             BuildNonce(noncePrefix, index, last, nonce);
-            return AesGcm256.TryOpen(key, nonce, cipherBuffer.AsSpan(0, filled), header, plainBuffer.AsSpan(0, filled - TagLength));
+            return AesGcm256.TryOpen(key, nonce, ciphertext, header, plainBuffer.AsSpan(0, ciphertext.Length - TagLength));
         }
     }
 }

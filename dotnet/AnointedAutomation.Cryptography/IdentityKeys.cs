@@ -497,7 +497,7 @@ namespace AnointedAutomation.Cryptography
             // Strict conversion without exceptions: unpaired surrogates report InvalidData, and a value longer than the
             // allowed length reports DestinationTooSmall, so a rejected value never reaches a catch.
             int capacity = Math.Min(maximumLength, destination.Length);
-            OperationStatus status = Utf8.FromUtf16(value, destination.Slice(0, capacity), out int charsRead, out int bytesWritten, replaceInvalidSequences: false, isFinalBlock: true);
+            OperationStatus status = Utf8.FromUtf16(value, destination.Slice(0, capacity), out _, out int bytesWritten, replaceInvalidSequences: false, isFinalBlock: true);
             if (status != OperationStatus.Done || bytesWritten < minimumLength)
             {
                 destination.Slice(0, bytesWritten).Clear();

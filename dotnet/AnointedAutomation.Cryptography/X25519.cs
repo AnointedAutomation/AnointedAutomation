@@ -9,7 +9,7 @@ namespace AnointedAutomation.Cryptography
     /// X25519 Diffie-Hellman on Curve25519, written from RFC 7748 section 5: a Montgomery ladder over GF(2^255 - 19)
     /// with a constant-time conditional swap, so the same instruction sequence runs for every private key.
     /// </summary>
-    public static unsafe class X25519
+    public static class X25519
     {
         /// <summary>
         /// The length, in bytes, of an X25519 private key, public key and shared secret.
