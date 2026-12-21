@@ -85,7 +85,7 @@ namespace AnointedAutomation.Voice.Tests
         {
             FrankedContent franked = MessageFranking.Seal(message);
             bool opened = MessageFranking.TryOpen(franked.CopyContent(), out frankingKey, out _);
-            if (opened == false)
+            if (!opened)
             {
                 throw new InvalidOperationException("Sealed content must hold a franking key.");
             }
@@ -102,7 +102,7 @@ namespace AnointedAutomation.Voice.Tests
             List<ChatDeviceBundle> devices = new List<ChatDeviceBundle>(count);
             for (int index = 0; index < count; index++)
             {
-                if (ChatCodec.TryReadString(payload, ref offset, out string? deviceId) == false || deviceId == null)
+                if (!ChatCodec.TryReadString(payload, ref offset, out string? deviceId) || deviceId == null)
                 {
                     throw new InvalidOperationException("Bundle result has no device id.");
                 }
@@ -141,12 +141,12 @@ namespace AnointedAutomation.Voice.Tests
             int offset = 0;
             byte[] messageId = payload.AsSpan(offset, 16).ToArray();
             offset += 16;
-            if (ChatCodec.TryReadString(payload, ref offset, out string? senderUserId) == false || senderUserId == null)
+            if (!ChatCodec.TryReadString(payload, ref offset, out string? senderUserId) || senderUserId == null)
             {
                 throw new InvalidOperationException("Deliver payload has no sender user id.");
             }
 
-            if (ChatCodec.TryReadString(payload, ref offset, out string? senderDeviceId) == false || senderDeviceId == null)
+            if (!ChatCodec.TryReadString(payload, ref offset, out string? senderDeviceId) || senderDeviceId == null)
             {
                 throw new InvalidOperationException("Deliver payload has no sender device id.");
             }

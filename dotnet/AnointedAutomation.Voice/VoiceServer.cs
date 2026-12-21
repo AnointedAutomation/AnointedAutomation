@@ -24,17 +24,17 @@ namespace AnointedAutomation.Voice
     /// </summary>
     public sealed class VoiceServer : IDisposable
     {
-        private readonly VoiceServerOptions _options;
         private readonly X509Certificate2 _certificate;
-        private readonly VoiceTokenValidator _validator;
         private readonly byte[] _controlSecretHash;
+        private readonly VoiceServerOptions _options;
         private readonly ConcurrentDictionary<IPAddress, int> _perAddress = new ConcurrentDictionary<IPAddress, int>();
         private readonly CancellationTokenSource _stopCts = new CancellationTokenSource();
-        private TcpListener? _listener;
-        private Task? _acceptTask;
-        private Task? _sweepTask;
+        private readonly VoiceTokenValidator _validator;
         private long _nextConnectionId;
         private int _open;
+        private Task? _acceptTask;
+        private TcpListener? _listener;
+        private Task? _sweepTask;
 
         /// <summary>Creates a server. Throws on invalid options or a control secret outside 32 to 256 bytes.</summary>
         public VoiceServer(VoiceServerOptions options, X509Certificate2 certificate, VoiceTokenValidator validator, byte[] controlSecret)
@@ -55,17 +55,17 @@ namespace AnointedAutomation.Voice
             Registry = new VoiceRegistry(options, Metrics);
         }
 
-        /// <summary>Counters for /metrics.</summary>
-        public VoiceMetrics Metrics { get; }
-
-        /// <summary>Rooms and connections.</summary>
-        public VoiceRegistry Registry { get; }
-
         /// <summary>The bound port (useful when <see cref="VoiceServerOptions.Port"/> is 0).</summary>
         public int LocalPort
         {
             get { return ((IPEndPoint)Listener.LocalEndpoint).Port; }
         }
+
+        /// <summary>Counters for /metrics.</summary>
+        public VoiceMetrics Metrics { get; }
+
+        /// <summary>Rooms and connections.</summary>
+        public VoiceRegistry Registry { get; }
 
         private TcpListener Listener
         {
@@ -76,6 +76,16 @@ namespace AnointedAutomation.Voice
                     throw new InvalidOperationException("The voice server is not started.");
                 }
                 return _listener;
+            }
+        }
+
+        /// <inheritdoc/>
+        public void Dispose()
+        {
+            _stopCts.Cancel();
+            if (_listener != null)
+            {
+                _listener.Stop();
             }
         }
 
@@ -100,7 +110,7 @@ namespace AnointedAutomation.Voice
         /// <summary>Stops accepting and closes every connection.</summary>
         public async Task StopAsync()
         {
-            _stopCts.Cancel();
+            await _stopCts.CancelAsync().ConfigureAwait(false);
             Listener.Stop();
             Registry.CloseAll(VoiceCloseReason.ServerShutdown);
             if (_acceptTask == null || _sweepTask == null)
@@ -109,62 +119,6 @@ namespace AnointedAutomation.Voice
             }
             await _acceptTask.ConfigureAwait(false);
             await _sweepTask.ConfigureAwait(false);
-        }
-
-        /// <inheritdoc/>
-        public void Dispose()
-        {
-            _stopCts.Cancel();
-            if (_listener != null)
-            {
-                _listener.Stop();
-            }
-        }
-
-        private async Task AcceptLoopAsync()
-        {
-            try
-            {
-                while (!_stopCts.IsCancellationRequested)
-                {
-                    Socket socket = await Listener.AcceptSocketAsync(_stopCts.Token).ConfigureAwait(false);
-                    _ = HandleSocketAsync(socket);
-                }
-            }
-            catch (OperationCanceledException ex)
-            {
-                LogMessage.Warning("Voice accept loop stopped", ex, ("port", _options.Port));
-            }
-            catch (SocketException ex)
-            {
-                LogMessage.Error("Voice accept loop failed", ex, ("port", _options.Port));
-            }
-            catch (ObjectDisposedException ex)
-            {
-                LogMessage.Warning("Voice listener disposed", ex, ("port", _options.Port));
-            }
-        }
-
-        private async Task SweepLoopAsync()
-        {
-            try
-            {
-                using (PeriodicTimer timer = new PeriodicTimer(TimeSpan.FromSeconds(30)))
-                {
-                    while (await timer.WaitForNextTickAsync(_stopCts.Token).ConfigureAwait(false))
-                    {
-                        int evicted = Registry.SweepEmptyRooms();
-                        if (evicted > 0)
-                        {
-                            LogMessage.Info("Voice empty rooms evicted", ("evicted", evicted), ("rooms", Registry.RoomCount));
-                        }
-                    }
-                }
-            }
-            catch (OperationCanceledException ex)
-            {
-                LogMessage.Warning("Voice room sweep stopped", ex, ("port", _options.Port));
-            }
         }
 
         internal async Task HandleSocketAsync(Socket socket)
@@ -205,6 +159,30 @@ namespace AnointedAutomation.Voice
                 {
                     _perAddress.TryRemove(new System.Collections.Generic.KeyValuePair<IPAddress, int>(address, 0));
                 }
+            }
+        }
+
+        private async Task AcceptLoopAsync()
+        {
+            try
+            {
+                while (!_stopCts.IsCancellationRequested)
+                {
+                    Socket socket = await Listener.AcceptSocketAsync(_stopCts.Token).ConfigureAwait(false);
+                    _ = HandleSocketAsync(socket);
+                }
+            }
+            catch (OperationCanceledException ex)
+            {
+                LogMessage.Warning("Voice accept loop stopped", ex, ("port", _options.Port));
+            }
+            catch (SocketException ex)
+            {
+                LogMessage.Error("Voice accept loop failed", ex, ("port", _options.Port));
+            }
+            catch (ObjectDisposedException ex)
+            {
+                LogMessage.Warning("Voice listener disposed", ex, ("port", _options.Port));
             }
         }
 
@@ -307,7 +285,7 @@ namespace AnointedAutomation.Voice
             {
                 if (!handedOff)
                 {
-                    ssl.Dispose();
+                    await ssl.DisposeAsync().ConfigureAwait(false);
                 }
             }
         }
@@ -362,7 +340,7 @@ namespace AnointedAutomation.Voice
             }
             finally
             {
-                ssl.Dispose();
+                await ssl.DisposeAsync().ConfigureAwait(false);
                 LogMessage.Info("Voice control channel closed", ("connectionId", connectionId));
             }
         }
@@ -374,6 +352,28 @@ namespace AnointedAutomation.Voice
             frame[VoiceProtocol.HeaderSize] = (byte)reason;
             await stream.WriteAsync(frame, cancellationToken).ConfigureAwait(false);
             Metrics.CountBytesOut(frame.Length);
+        }
+
+        private async Task SweepLoopAsync()
+        {
+            try
+            {
+                using (PeriodicTimer timer = new PeriodicTimer(TimeSpan.FromSeconds(30)))
+                {
+                    while (await timer.WaitForNextTickAsync(_stopCts.Token).ConfigureAwait(false))
+                    {
+                        int evicted = Registry.SweepEmptyRooms();
+                        if (evicted > 0)
+                        {
+                            LogMessage.Info("Voice empty rooms evicted", ("evicted", evicted), ("rooms", Registry.RoomCount));
+                        }
+                    }
+                }
+            }
+            catch (OperationCanceledException ex)
+            {
+                LogMessage.Warning("Voice room sweep stopped", ex, ("port", _options.Port));
+            }
         }
     }
 }

@@ -20,17 +20,17 @@ namespace AnointedAutomation.Voice
     internal sealed class VoiceClientConnection : IVoiceConnection
     {
         private const int CoalesceBufferSize = 16384;
+        private readonly CancellationTokenSource _closeCts = new CancellationTokenSource();
+        private readonly BoundedFrameQueue _mediaQueue;
+        private readonly VoiceMetrics _metrics;
+        private readonly VoiceServerOptions _options;
+        private readonly BoundedFrameQueue _queue;
 
         private readonly Stream _stream;
-        private readonly VoiceServerOptions _options;
-        private readonly VoiceMetrics _metrics;
-        private readonly BoundedFrameQueue _queue;
-        private readonly BoundedFrameQueue _mediaQueue;
+        private readonly byte[] _userIdAscii;
         // One pending wakeup is enough: a signal while one is already pending is dropped by TryWrite (it returns false),
         // so signalling never throws.
         private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { SingleReader = true });
-        private readonly CancellationTokenSource _closeCts = new CancellationTokenSource();
-        private readonly byte[] _userIdAscii;
         private int _closeReason;
 
         internal VoiceClientConnection(long connectionId, VoiceToken token, Stream stream, VoiceServerOptions options, VoiceMetrics metrics)
@@ -48,28 +48,14 @@ namespace AnointedAutomation.Voice
 
         public long ConnectionId { get; }
 
-        public string UserId { get; }
-
         public string RoomId { get; }
+
+        public string UserId { get; }
 
         /// <summary>The first close reason, or None while open.</summary>
         internal VoiceCloseReason CloseReason
         {
             get { return (VoiceCloseReason)Volatile.Read(ref _closeReason); }
-        }
-
-        public int Enqueue(byte[] frame)
-        {
-            int dropped = _queue.Enqueue(frame);
-            SignalWriter();
-            return dropped;
-        }
-
-        public int EnqueueMedia(byte[] frame)
-        {
-            int dropped = _mediaQueue.Enqueue(frame);
-            SignalWriter();
-            return dropped;
         }
 
         public void Close(VoiceCloseReason reason)
@@ -84,9 +70,18 @@ namespace AnointedAutomation.Voice
             _closeCts.Cancel();
         }
 
-        private void SignalWriter()
+        public int Enqueue(byte[] frame)
         {
-            _wake.Writer.TryWrite(true);
+            int dropped = _queue.Enqueue(frame);
+            SignalWriter();
+            return dropped;
+        }
+
+        public int EnqueueMedia(byte[] frame)
+        {
+            int dropped = _mediaQueue.Enqueue(frame);
+            SignalWriter();
+            return dropped;
         }
 
         /// <summary>Runs both loops until the connection closes, then leaves the room.</summary>
@@ -112,7 +107,7 @@ namespace AnointedAutomation.Voice
                 }
                 finally
                 {
-                    _stream.Dispose();
+                    await _stream.DisposeAsync().ConfigureAwait(false);
                     registry.Remove(this);
                 }
             }
@@ -241,6 +236,30 @@ namespace AnointedAutomation.Voice
             }
         }
 
+        private void SignalWriter()
+        {
+            _wake.Writer.TryWrite(true);
+        }
+
+        private bool TryDequeue([NotNullWhen(true)] out byte[]? frame)
+        {
+            if (_queue.TryDequeue(out frame))
+            {
+                return true;
+            }
+
+            return _mediaQueue.TryDequeue(out frame);
+        }
+
+        private async Task WriteFrameAsync(byte[] buffer, int count, CancellationTokenSource writeCts)
+        {
+            writeCts.CancelAfter(_options.WriteTimeout);
+            await _stream.WriteAsync(buffer.AsMemory(0, count), writeCts.Token).ConfigureAwait(false);
+            writeCts.CancelAfter(Timeout.InfiniteTimeSpan);
+            // Counted after the awaited write returns, at the one place every queued frame leaves through, so a timed-out or failed write is not counted as sent.
+            _metrics.CountBytesOut(count);
+        }
+
         private async Task WriteLoopAsync()
         {
             byte[] buffer = new byte[CoalesceBufferSize];
@@ -307,29 +326,10 @@ namespace AnointedAutomation.Voice
                 }
                 finally
                 {
-                    _closeCts.Cancel();
-                    _stream.Dispose();
+                    await _closeCts.CancelAsync().ConfigureAwait(false);
+                    await _stream.DisposeAsync().ConfigureAwait(false);
                 }
             }
-        }
-
-        private bool TryDequeue([NotNullWhen(true)] out byte[]? frame)
-        {
-            if (_queue.TryDequeue(out frame))
-            {
-                return true;
-            }
-
-            return _mediaQueue.TryDequeue(out frame);
-        }
-
-        private async Task WriteFrameAsync(byte[] buffer, int count, CancellationTokenSource writeCts)
-        {
-            writeCts.CancelAfter(_options.WriteTimeout);
-            await _stream.WriteAsync(buffer.AsMemory(0, count), writeCts.Token).ConfigureAwait(false);
-            writeCts.CancelAfter(Timeout.InfiniteTimeSpan);
-            // Counted after the awaited write returns, at the one place every queued frame leaves through, so a timed-out or failed write is not counted as sent.
-            _metrics.CountBytesOut(count);
         }
     }
 }

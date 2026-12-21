@@ -10,56 +10,73 @@ namespace AnointedAutomation.Voice.Chat
     /// </summary>
     public sealed class ChatRelayOptions
     {
-        /// <summary>TCP port for the TLS listener (0 picks a free port, used by tests). Must be set.</summary>
-        public int Port { get; set; }
-
-        /// <summary>TLS handshake plus the Hello frame must finish within this.</summary>
-        public TimeSpan PreAuthTimeout { get; set; } = TimeSpan.FromSeconds(5);
+        /// <summary>The 32 byte relay franking key. Must be set; the relay never uses it to decrypt anything.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(14)]
+        public byte[] FrankingServerKey { get; set; } = Array.Empty<byte>();
 
         /// <summary>A connection that sends nothing for this long is closed.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public TimeSpan IdleTimeout { get; set; } = TimeSpan.FromSeconds(60);
 
-        /// <summary>A write that cannot finish within this closes that connection only.</summary>
-        public TimeSpan WriteTimeout { get; set; } = TimeSpan.FromSeconds(5);
-
         /// <summary>Live connections in total.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public int MaxConnections { get; set; } = 5000;
 
         /// <summary>Live connections from one remote address.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public int MaxConnectionsPerAddress { get; set; } = 16;
 
-        /// <summary>Recipient devices one Send may address.</summary>
-        public int MaxRecipientsPerSend { get; set; } = 16;
+        /// <summary>Devices one user may publish.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        public int MaxDevicesPerUser { get; set; } = 16;
 
         /// <summary>Largest opaque envelope, in bytes.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public int MaxEnvelopeBytes { get; set; } = 60000;
 
         /// <summary>Messages held for one offline device.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public int MaxQueuedPerDevice { get; set; } = 1000;
 
-        /// <summary>How long an undelivered message stays in the offline queue.</summary>
-        public TimeSpan QueueTimeToLive { get; set; } = TimeSpan.FromDays(7);
-
-        /// <summary>Devices one user may publish.</summary>
-        public int MaxDevicesPerUser { get; set; } = 16;
-
-        /// <summary>One-time prekeys one published bundle may carry.</summary>
-        public int OneTimePrekeysPerDeviceMax { get; set; } = 100;
-
-        /// <summary>Sends per second one connection may make.</summary>
-        public double SendsPerSecond { get; set; } = 5;
-
-        /// <summary>Sends one connection may burst above its rate.</summary>
-        public int SendBurst { get; set; } = 20;
-
-        /// <summary>The 32 byte relay franking key. Must be set; the relay never uses it to decrypt anything.</summary>
-        public byte[] FrankingServerKey { get; set; } = Array.Empty<byte>();
+        /// <summary>Recipient devices one Send may address.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        public int MaxRecipientsPerSend { get; set; } = 16;
 
         /// <summary>Largest message bytes a report may reveal.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(15)]
         public int MaxReportMessageBytes { get; set; } = 60000;
 
+        /// <summary>One-time prekeys one published bundle may carry.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
+        public int OneTimePrekeysPerDeviceMax { get; set; } = 100;
+
+        /// <summary>TCP port for the TLS listener (0 picks a free port, used by tests). Must be set.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public int Port { get; set; }
+
+        /// <summary>TLS handshake plus the Hello frame must finish within this.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public TimeSpan PreAuthTimeout { get; set; } = TimeSpan.FromSeconds(5);
+
+        /// <summary>How long an undelivered message stays in the offline queue.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        public TimeSpan QueueTimeToLive { get; set; } = TimeSpan.FromDays(7);
+
         /// <summary>Reports one user may submit in one hour.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(16)]
         public int ReportsPerHour { get; set; } = 20;
+
+        /// <summary>Sends one connection may burst above its rate.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(13)]
+        public int SendBurst { get; set; } = 20;
+
+        /// <summary>Sends per second one connection may make.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(12)]
+        public double SendsPerSecond { get; set; } = 5;
+
+        /// <summary>A write that cannot finish within this closes that connection only.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public TimeSpan WriteTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
         /// <summary>Throws when a limit is out of range, so a bad host configuration fails at startup.</summary>
         public void Validate()

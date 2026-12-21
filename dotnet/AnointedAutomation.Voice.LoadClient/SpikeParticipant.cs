@@ -18,11 +18,11 @@ namespace AnointedAutomation.Voice.LoadClient
     /// </summary>
     internal sealed class SpikeParticipant : IDisposable
     {
-        private readonly object _lock = new object();
-        private readonly List<double> _latencies = new List<double>();
-        private readonly Dictionary<string, long> _received = new Dictionary<string, long>(StringComparer.Ordinal);
-        private readonly Dictionary<string, long> _lastArrival = new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly Dictionary<string, long> _firstArrival = new Dictionary<string, long>(StringComparer.Ordinal);
+        private readonly Dictionary<string, long> _lastArrival = new Dictionary<string, long>(StringComparer.Ordinal);
+        private readonly List<double> _latencies = new List<double>();
+        private readonly object _lock = new object();
+        private readonly Dictionary<string, long> _received = new Dictionary<string, long>(StringComparer.Ordinal);
         private long _gapsOver200Ms;
         private volatile bool _paused;
         private Task? _receiveTask;
@@ -33,23 +33,21 @@ namespace AnointedAutomation.Voice.LoadClient
             Client = client;
         }
 
-        internal string UserId { get; }
-
         internal VoiceClient Client { get; }
+
+        internal long ClosedAtTicks { get; private set; }
 
         internal VoiceCloseReason ClosedReason { get; private set; }
 
-        internal long ClosedAtTicks { get; private set; }
+        internal long GapsOver200Ms
+        {
+            get { return Interlocked.Read(ref _gapsOver200Ms); }
+        }
 
         internal bool Paused
         {
             get { return _paused; }
             set { _paused = value; }
-        }
-
-        internal void StartReceiving(CancellationToken cancellationToken)
-        {
-            _receiveTask = ReceiveLoopAsync(cancellationToken);
         }
 
         internal Task ReceiveTask
@@ -62,6 +60,40 @@ namespace AnointedAutomation.Voice.LoadClient
                 }
                 return _receiveTask;
             }
+        }
+
+        internal string UserId { get; }
+
+        public void Dispose()
+        {
+            Client.Dispose();
+        }
+
+        internal long FirstArrivalFrom(string senderId)
+        {
+            lock (_lock)
+            {
+                long ticks;
+                return _firstArrival.TryGetValue(senderId, out ticks) ? ticks : 0;
+            }
+        }
+
+        internal long ReceivedFrom(string senderId)
+        {
+            lock (_lock)
+            {
+                long count;
+                return _received.TryGetValue(senderId, out count) ? count : 0;
+            }
+        }
+
+        internal void ResetGaps()
+        {
+            lock (_lock)
+            {
+                _lastArrival.Clear();
+            }
+            Interlocked.Exchange(ref _gapsOver200Ms, 0);
         }
 
         internal async Task SendLoopAsync(int frameBytes, TimeSpan duration, CancellationToken cancellationToken)
@@ -79,6 +111,11 @@ namespace AnointedAutomation.Voice.LoadClient
             }
         }
 
+        internal void StartReceiving(CancellationToken cancellationToken)
+        {
+            _receiveTask = ReceiveLoopAsync(cancellationToken);
+        }
+
         internal double[] TakeLatencies()
         {
             lock (_lock)
@@ -86,24 +123,6 @@ namespace AnointedAutomation.Voice.LoadClient
                 double[] copy = _latencies.ToArray();
                 _latencies.Clear();
                 return copy;
-            }
-        }
-
-        internal long ReceivedFrom(string senderId)
-        {
-            lock (_lock)
-            {
-                long count;
-                return _received.TryGetValue(senderId, out count) ? count : 0;
-            }
-        }
-
-        internal long FirstArrivalFrom(string senderId)
-        {
-            lock (_lock)
-            {
-                long ticks;
-                return _firstArrival.TryGetValue(senderId, out ticks) ? ticks : 0;
             }
         }
 
@@ -118,20 +137,6 @@ namespace AnointedAutomation.Voice.LoadClient
                 }
                 return total;
             }
-        }
-
-        internal long GapsOver200Ms
-        {
-            get { return Interlocked.Read(ref _gapsOver200Ms); }
-        }
-
-        internal void ResetGaps()
-        {
-            lock (_lock)
-            {
-                _lastArrival.Clear();
-            }
-            Interlocked.Exchange(ref _gapsOver200Ms, 0);
         }
 
         private async Task ReceiveLoopAsync(CancellationToken cancellationToken)
@@ -190,11 +195,6 @@ namespace AnointedAutomation.Voice.LoadClient
                 ClosedAtTicks = Stopwatch.GetTimestamp();
                 LogMessage.Warning("Receive loop ended on an I/O error for user " + UserId + "; the participant is marked remote-closed.", ex);
             }
-        }
-
-        public void Dispose()
-        {
-            Client.Dispose();
         }
     }
 }

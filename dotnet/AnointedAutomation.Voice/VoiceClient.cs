@@ -16,24 +16,32 @@ namespace AnointedAutomation.Voice
     /// <summary>One frame read by <see cref="VoiceClient.ReceiveAsync"/>. Opus bytes live in the caller's buffer.</summary>
     public struct VoiceReceivedFrame
     {
-        /// <summary>AudioOut, Pong, Closing or HelloOk.</summary>
-        public VoiceFrameType Type;
-        /// <summary>Server-stamped sender (AudioOut only).</summary>
-        public string? SenderId;
-        /// <summary>Sender's sequence number (AudioOut only).</summary>
-        public uint Sequence;
-        /// <summary>Offset of the Opus packet in the buffer (AudioOut only).</summary>
-        public int OpusOffset;
-        /// <summary>Opus bytes (AudioOut only).</summary>
-        public int OpusLength;
-        /// <summary>Offset of the encrypted media payload in the buffer (MediaOut only, 0 otherwise).</summary>
-        public int MediaOffset;
         /// <summary>Encrypted media payload bytes (MediaOut only, 0 otherwise).</summary>
         public int MediaLength;
-        /// <summary>Why the server closed (Closing only).</summary>
-        public VoiceCloseReason CloseReason;
+
+        /// <summary>Offset of the encrypted media payload in the buffer (MediaOut only, 0 otherwise).</summary>
+        public int MediaOffset;
+
         /// <summary>False when the stream ended or the frame was malformed.</summary>
         public bool Ok;
+
+        /// <summary>Opus bytes (AudioOut only).</summary>
+        public int OpusLength;
+
+        /// <summary>Offset of the Opus packet in the buffer (AudioOut only).</summary>
+        public int OpusOffset;
+
+        /// <summary>Sender's sequence number (AudioOut only).</summary>
+        public uint Sequence;
+
+        /// <summary>Why the server closed (Closing only).</summary>
+        public VoiceCloseReason CloseReason;
+
+        /// <summary>Server-stamped sender (AudioOut only).</summary>
+        public string? SenderId;
+
+        /// <summary>AudioOut, Pong, Closing or HelloOk.</summary>
+        public VoiceFrameType Type;
     }
 
     /// <summary>
@@ -42,11 +50,11 @@ namespace AnointedAutomation.Voice
     /// </summary>
     public sealed class VoiceClient : IDisposable
     {
-        private readonly TcpClient _tcp;
-        private readonly SslStream _ssl;
-        private readonly SemaphoreSlim _sendLock = new SemaphoreSlim(1, 1);
-        private readonly byte[] _sendBuffer = new byte[VoiceProtocol.HeaderSize + VoiceProtocol.MaxAudioPayload];
         private readonly byte[] _header = new byte[VoiceProtocol.HeaderSize];
+        private readonly byte[] _sendBuffer = new byte[VoiceProtocol.HeaderSize + VoiceProtocol.MaxAudioPayload];
+        private readonly SemaphoreSlim _sendLock = new SemaphoreSlim(1, 1);
+        private readonly SslStream _ssl;
+        private readonly TcpClient _tcp;
         private byte[]? _mediaSendBuffer;
 
         private VoiceClient(TcpClient tcp, SslStream ssl)
@@ -105,94 +113,12 @@ namespace AnointedAutomation.Voice
             return tls;
         }
 
-        /// <summary>Connects TCP and completes TLS. On failure the stream and socket are disposed, then the exception rethrown.</summary>
-        internal static async Task<SslStream> OpenTlsAsync(TcpClient tcp, string host, int port, SslClientAuthenticationOptions tls, CancellationToken cancellationToken)
+        /// <inheritdoc/>
+        public void Dispose()
         {
-            SslStream? ssl = null;
-            try
-            {
-                tcp.NoDelay = true;
-                await tcp.ConnectAsync(host, port, cancellationToken).ConfigureAwait(false);
-                ssl = new SslStream(tcp.GetStream(), false);
-                await ssl.AuthenticateAsClientAsync(tls, cancellationToken).ConfigureAwait(false);
-                return ssl;
-            }
-            catch (Exception ex)
-            {
-                LogMessage.Warning("Voice TLS connect failed; socket disposed", ex, ("port", port));
-                if (ssl != null)
-                {
-                    ssl.Dispose();
-                }
-                tcp.Dispose();
-                throw;
-            }
-        }
-
-        /// <summary>Sends one Opus packet (1 to 1275 bytes) with its sequence number.</summary>
-        public async Task SendAudioAsync(uint sequence, ReadOnlyMemory<byte> opus, CancellationToken cancellationToken)
-        {
-            if (opus.Length < 1 || opus.Length > VoiceProtocol.MaxOpusBytes)
-            {
-                throw new ArgumentOutOfRangeException(nameof(opus), "Opus packet must be 1 to 1275 bytes.");
-            }
-            await _sendLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                int payloadLength = VoiceProtocol.SequenceSize + opus.Length;
-                VoiceProtocol.WriteHeader(_sendBuffer, VoiceFrameType.Audio, payloadLength);
-                BinaryPrimitives.WriteUInt32BigEndian(_sendBuffer.AsSpan(VoiceProtocol.HeaderSize, 4), sequence);
-                opus.Span.CopyTo(_sendBuffer.AsSpan(VoiceProtocol.HeaderSize + VoiceProtocol.SequenceSize));
-                await _ssl.WriteAsync(_sendBuffer.AsMemory(0, VoiceProtocol.HeaderSize + payloadLength), cancellationToken).ConfigureAwait(false);
-            }
-            finally
-            {
-                _sendLock.Release();
-            }
-        }
-
-        /// <summary>
-        /// Sends one encrypted media fragment (see <see cref="Media.MediaCipher"/>) in a single Media frame.
-        /// </summary>
-        /// <param name="mediaPayload">A payload that satisfies <see cref="VoiceProtocol.IsValidMediaPayload"/>.</param>
-        /// <param name="cancellationToken">Cancels the send.</param>
-        /// <exception cref="ArgumentException">The payload is not a valid media payload.</exception>
-        public async Task SendMediaAsync(ReadOnlyMemory<byte> mediaPayload, CancellationToken cancellationToken)
-        {
-            if (!VoiceProtocol.IsValidMediaPayload(mediaPayload.Span))
-            {
-                throw new ArgumentException("The media payload is not a valid media fragment.", nameof(mediaPayload));
-            }
-            await _sendLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                if (_mediaSendBuffer == null)
-                {
-                    _mediaSendBuffer = new byte[VoiceProtocol.HeaderSize + VoiceProtocol.MaxMediaPayload];
-                }
-                VoiceProtocol.WriteHeader(_mediaSendBuffer, VoiceFrameType.Media, mediaPayload.Length);
-                mediaPayload.Span.CopyTo(_mediaSendBuffer.AsSpan(VoiceProtocol.HeaderSize));
-                await _ssl.WriteAsync(_mediaSendBuffer.AsMemory(0, VoiceProtocol.HeaderSize + mediaPayload.Length), cancellationToken).ConfigureAwait(false);
-            }
-            finally
-            {
-                _sendLock.Release();
-            }
-        }
-
-        /// <summary>Sends a keepalive ping (payload up to 16 bytes).</summary>
-        public async Task SendPingAsync(ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
-        {
-            byte[] frame = VoiceProtocol.BuildFrame(VoiceFrameType.Ping, payload.Span);
-            await _sendLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                await _ssl.WriteAsync(frame, cancellationToken).ConfigureAwait(false);
-            }
-            finally
-            {
-                _sendLock.Release();
-            }
+            _ssl.Dispose();
+            _tcp.Dispose();
+            _sendLock.Dispose();
         }
 
         /// <summary>
@@ -262,12 +188,94 @@ namespace AnointedAutomation.Voice
             }
         }
 
-        /// <inheritdoc/>
-        public void Dispose()
+        /// <summary>Sends one Opus packet (1 to 1275 bytes) with its sequence number.</summary>
+        public async Task SendAudioAsync(uint sequence, ReadOnlyMemory<byte> opus, CancellationToken cancellationToken)
         {
-            _ssl.Dispose();
-            _tcp.Dispose();
-            _sendLock.Dispose();
+            if (opus.Length < 1 || opus.Length > VoiceProtocol.MaxOpusBytes)
+            {
+                throw new ArgumentOutOfRangeException(nameof(opus), "Opus packet must be 1 to 1275 bytes.");
+            }
+            await _sendLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                int payloadLength = VoiceProtocol.SequenceSize + opus.Length;
+                VoiceProtocol.WriteHeader(_sendBuffer, VoiceFrameType.Audio, payloadLength);
+                BinaryPrimitives.WriteUInt32BigEndian(_sendBuffer.AsSpan(VoiceProtocol.HeaderSize, 4), sequence);
+                opus.Span.CopyTo(_sendBuffer.AsSpan(VoiceProtocol.HeaderSize + VoiceProtocol.SequenceSize));
+                await _ssl.WriteAsync(_sendBuffer.AsMemory(0, VoiceProtocol.HeaderSize + payloadLength), cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _sendLock.Release();
+            }
+        }
+
+        /// <summary>
+        /// Sends one encrypted media fragment (see <see cref="Media.MediaCipher"/>) in a single Media frame.
+        /// </summary>
+        /// <param name="mediaPayload">A payload that satisfies <see cref="VoiceProtocol.IsValidMediaPayload"/>.</param>
+        /// <param name="cancellationToken">Cancels the send.</param>
+        /// <exception cref="ArgumentException">The payload is not a valid media payload.</exception>
+        public async Task SendMediaAsync(ReadOnlyMemory<byte> mediaPayload, CancellationToken cancellationToken)
+        {
+            if (!VoiceProtocol.IsValidMediaPayload(mediaPayload.Span))
+            {
+                throw new ArgumentException("The media payload is not a valid media fragment.", nameof(mediaPayload));
+            }
+            await _sendLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (_mediaSendBuffer == null)
+                {
+                    _mediaSendBuffer = new byte[VoiceProtocol.HeaderSize + VoiceProtocol.MaxMediaPayload];
+                }
+                VoiceProtocol.WriteHeader(_mediaSendBuffer, VoiceFrameType.Media, mediaPayload.Length);
+                mediaPayload.Span.CopyTo(_mediaSendBuffer.AsSpan(VoiceProtocol.HeaderSize));
+                await _ssl.WriteAsync(_mediaSendBuffer.AsMemory(0, VoiceProtocol.HeaderSize + mediaPayload.Length), cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _sendLock.Release();
+            }
+        }
+
+        /// <summary>Sends a keepalive ping (payload up to 16 bytes).</summary>
+        public async Task SendPingAsync(ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
+        {
+            byte[] frame = VoiceProtocol.BuildFrame(VoiceFrameType.Ping, payload.Span);
+            await _sendLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await _ssl.WriteAsync(frame, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _sendLock.Release();
+            }
+        }
+
+        /// <summary>Connects TCP and completes TLS. On failure the stream and socket are disposed, then the exception rethrown.</summary>
+        internal static async Task<SslStream> OpenTlsAsync(TcpClient tcp, string host, int port, SslClientAuthenticationOptions tls, CancellationToken cancellationToken)
+        {
+            SslStream? ssl = null;
+            try
+            {
+                tcp.NoDelay = true;
+                await tcp.ConnectAsync(host, port, cancellationToken).ConfigureAwait(false);
+                ssl = new SslStream(tcp.GetStream(), false);
+                await ssl.AuthenticateAsClientAsync(tls, cancellationToken).ConfigureAwait(false);
+                return ssl;
+            }
+            catch (Exception ex)
+            {
+                LogMessage.Warning("Voice TLS connect failed; socket disposed", ex, ("port", port));
+                if (ssl != null)
+                {
+                    await ssl.DisposeAsync().ConfigureAwait(false);
+                }
+                tcp.Dispose();
+                throw;
+            }
         }
     }
 
@@ -290,10 +298,10 @@ namespace AnointedAutomation.Voice
     /// </summary>
     public sealed class VoiceControlClient : IDisposable
     {
-        private readonly TcpClient _tcp;
-        private readonly SslStream _ssl;
-        private readonly SemaphoreSlim _lock = new SemaphoreSlim(1, 1);
         private readonly byte[] _ack = new byte[VoiceProtocol.HeaderSize + 1];
+        private readonly SemaphoreSlim _lock = new SemaphoreSlim(1, 1);
+        private readonly SslStream _ssl;
+        private readonly TcpClient _tcp;
 
         private VoiceControlClient(TcpClient tcp, SslStream ssl)
         {
@@ -325,27 +333,12 @@ namespace AnointedAutomation.Voice
             }
         }
 
-        private async Task<VoiceControlClient> AuthenticateAsync(byte[] controlSecret, CancellationToken cancellationToken)
+        /// <inheritdoc/>
+        public void Dispose()
         {
-            VoiceControlClient client = this;
-            SslStream ssl = _ssl;
-            await ssl.WriteAsync(VoiceProtocol.BuildFrame(VoiceFrameType.ControlHello, controlSecret), cancellationToken).ConfigureAwait(false);
-            if (!await VoiceProtocol.ReadExactAsync(ssl, client._ack, 0, VoiceProtocol.HeaderSize, cancellationToken).ConfigureAwait(false))
-            {
-                throw new VoiceRejectedException(VoiceCloseReason.None);
-            }
-            int length = (client._ack[1] << 8) | client._ack[2];
-            if ((VoiceFrameType)client._ack[0] == VoiceFrameType.HelloOk && length == 0)
-            {
-                return client;
-            }
-            VoiceCloseReason reason = VoiceCloseReason.None;
-            if ((VoiceFrameType)client._ack[0] == VoiceFrameType.Closing && length == 1
-                && await VoiceProtocol.ReadExactAsync(ssl, client._ack, VoiceProtocol.HeaderSize, 1, cancellationToken).ConfigureAwait(false))
-            {
-                reason = (VoiceCloseReason)client._ack[VoiceProtocol.HeaderSize];
-            }
-            throw new VoiceRejectedException(reason);
+            _ssl.Dispose();
+            _tcp.Dispose();
+            _lock.Dispose();
         }
 
         /// <summary>Sends one command and returns the server's status.</summary>
@@ -372,12 +365,27 @@ namespace AnointedAutomation.Voice
             }
         }
 
-        /// <inheritdoc/>
-        public void Dispose()
+        private async Task<VoiceControlClient> AuthenticateAsync(byte[] controlSecret, CancellationToken cancellationToken)
         {
-            _ssl.Dispose();
-            _tcp.Dispose();
-            _lock.Dispose();
+            VoiceControlClient client = this;
+            SslStream ssl = _ssl;
+            await ssl.WriteAsync(VoiceProtocol.BuildFrame(VoiceFrameType.ControlHello, controlSecret), cancellationToken).ConfigureAwait(false);
+            if (!await VoiceProtocol.ReadExactAsync(ssl, client._ack, 0, VoiceProtocol.HeaderSize, cancellationToken).ConfigureAwait(false))
+            {
+                throw new VoiceRejectedException(VoiceCloseReason.None);
+            }
+            int length = (client._ack[1] << 8) | client._ack[2];
+            if ((VoiceFrameType)client._ack[0] == VoiceFrameType.HelloOk && length == 0)
+            {
+                return client;
+            }
+            VoiceCloseReason reason = VoiceCloseReason.None;
+            if ((VoiceFrameType)client._ack[0] == VoiceFrameType.Closing && length == 1
+                && await VoiceProtocol.ReadExactAsync(ssl, client._ack, VoiceProtocol.HeaderSize, 1, cancellationToken).ConfigureAwait(false))
+            {
+                reason = (VoiceCloseReason)client._ack[VoiceProtocol.HeaderSize];
+            }
+            throw new VoiceRejectedException(reason);
         }
     }
 }

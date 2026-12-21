@@ -23,13 +23,13 @@ namespace AnointedAutomation.Voice
     {
         /// <summary>How long an empty room keeps host state after its last host write (the token lifetime plus skew).</summary>
         public const long EmptyRoomMaxAgeSeconds = VoiceTokenFormat.MaxLifetimeSeconds + VoiceTokenFormat.ClockSkewSeconds;
+        private readonly Func<long> _clock;
+        private readonly object _createLock = new object();
+        private readonly ConcurrentDictionary<string, long> _invalidatedAt = new ConcurrentDictionary<string, long>(StringComparer.Ordinal);
+        private readonly VoiceMetrics _metrics;
+        private readonly VoiceServerOptions _options;
 
         private readonly ConcurrentDictionary<string, VoiceRoom> _rooms = new ConcurrentDictionary<string, VoiceRoom>(StringComparer.Ordinal);
-        private readonly ConcurrentDictionary<string, long> _invalidatedAt = new ConcurrentDictionary<string, long>(StringComparer.Ordinal);
-        private readonly object _createLock = new object();
-        private readonly VoiceServerOptions _options;
-        private readonly VoiceMetrics _metrics;
-        private readonly Func<long> _clock;
         private long _lastCapSweepAt = long.MinValue;
 
         /// <summary>Creates an empty registry on the monotonic clock.</summary>
@@ -49,66 +49,10 @@ namespace AnointedAutomation.Voice
             _clock = monotonicSecondsClock;
         }
 
-        /// <summary>Seconds since boot, never goes backwards.</summary>
-        public static long MonotonicSeconds()
-        {
-            return Environment.TickCount64 / 1000;
-        }
-
         /// <summary>Rooms currently held.</summary>
         public int RoomCount
         {
             get { return _rooms.Count; }
-        }
-
-        /// <summary>Returns the room or null.</summary>
-        public VoiceRoom? FindRoom(string roomId)
-        {
-            VoiceRoom? room;
-            return _rooms.TryGetValue(roomId, out room) ? room : null;
-        }
-
-        /// <summary>Returns the room, creating it, or null when the room cap is reached.</summary>
-        public VoiceRoom? GetOrCreateRoom(string roomId)
-        {
-            VoiceRoom? room;
-            if (_rooms.TryGetValue(roomId, out room))
-            {
-                return room;
-            }
-            lock (_createLock)
-            {
-                if (_rooms.TryGetValue(roomId, out room))
-                {
-                    return room;
-                }
-                if (_rooms.Count >= _options.MaxRooms)
-                {
-                    long now = _clock();
-                    if (now != _lastCapSweepAt)
-                    {
-                        // At most one scan per second at the cap, so a flood of new room ids cannot make every create O(rooms).
-                        _lastCapSweepAt = now;
-                        SweepEmptyRooms();
-                    }
-                }
-                if (_rooms.Count >= _options.MaxRooms)
-                {
-                    LogMessage.Warning("Voice room cap reached", ("maxRooms", _options.MaxRooms));
-                    return null;
-                }
-                room = new VoiceRoom(roomId, _options.MaxAllowedPerListener);
-                _rooms[roomId] = room;
-                _metrics.RoomOpened();
-                return room;
-            }
-        }
-
-        /// <summary>True when the user was invalidated at or after the token's issue time.</summary>
-        public bool IsInvalidated(string userId, long issuedAtUnixSeconds)
-        {
-            long at;
-            return _invalidatedAt.TryGetValue(userId, out at) && issuedAtUnixSeconds <= at;
         }
 
         /// <summary>
@@ -168,35 +112,6 @@ namespace AnointedAutomation.Voice
             }
         }
 
-        /// <summary>
-        /// Removes the connection from its room if it is still the member there. Host state stays for the next connection;
-        /// the room is evicted only when it is empty and its host state is gone or expired.
-        /// </summary>
-        public void Remove(IVoiceConnection connection)
-        {
-            VoiceRoom? room = FindRoom(connection.RoomId);
-            if (room != null && room.DetachCurrent(connection, _clock()))
-            {
-                _metrics.PlayerLeft();
-                EvictIfEmpty(room, HostStateCutoff());
-            }
-        }
-
-        /// <summary>Expires per-user host state older than <see cref="EmptyRoomMaxAgeSeconds"/> in every room and evicts rooms left with no members and no state. Returns rooms evicted.</summary>
-        public int SweepEmptyRooms()
-        {
-            long cutoff = HostStateCutoff();
-            int evicted = 0;
-            foreach (KeyValuePair<string, VoiceRoom> pair in _rooms)
-            {
-                if (EvictIfEmpty(pair.Value, cutoff))
-                {
-                    evicted++;
-                }
-            }
-            return evicted;
-        }
-
         /// <summary>Applies one control command from the host API.</summary>
         public VoiceControlStatus Apply(VoiceControlCommand command, long nowUnixSeconds)
         {
@@ -247,6 +162,71 @@ namespace AnointedAutomation.Voice
             }
         }
 
+        /// <summary>Closes every connection in every room (server stop).</summary>
+        public void CloseAll(VoiceCloseReason reason)
+        {
+            foreach (KeyValuePair<string, VoiceRoom> pair in _rooms)
+            {
+                // Only the call that actually removes the entry counts the room out, as in EvictIfEmpty and CloseRoom. A
+                // room a concurrent sweep, CloseRoom or Invalidate already removed is not counted twice, and a room added
+                // while this loop runs is left to normal eviction rather than dropped silently.
+                if (!_rooms.TryRemove(new KeyValuePair<string, VoiceRoom>(pair.Key, pair.Value)))
+                {
+                    continue;
+                }
+                _metrics.RoomClosed();
+                List<IVoiceConnection> members = pair.Value.RemoveAllMembers();
+                for (int i = 0; i < members.Count; i++)
+                {
+                    members[i].Close(reason);
+                }
+                _metrics.PlayersLeft(members.Count);
+            }
+        }
+
+        /// <summary>Returns the room or null.</summary>
+        public VoiceRoom? FindRoom(string roomId)
+        {
+            VoiceRoom? room;
+            return _rooms.TryGetValue(roomId, out room) ? room : null;
+        }
+
+        /// <summary>Returns the room, creating it, or null when the room cap is reached.</summary>
+        public VoiceRoom? GetOrCreateRoom(string roomId)
+        {
+            VoiceRoom? room;
+            if (_rooms.TryGetValue(roomId, out room))
+            {
+                return room;
+            }
+            lock (_createLock)
+            {
+                if (_rooms.TryGetValue(roomId, out room))
+                {
+                    return room;
+                }
+                if (_rooms.Count >= _options.MaxRooms)
+                {
+                    long now = _clock();
+                    if (now != _lastCapSweepAt)
+                    {
+                        // At most one scan per second at the cap, so a flood of new room ids cannot make every create O(rooms).
+                        _lastCapSweepAt = now;
+                        SweepEmptyRooms();
+                    }
+                }
+                if (_rooms.Count >= _options.MaxRooms)
+                {
+                    LogMessage.Warning("Voice room cap reached", ("maxRooms", _options.MaxRooms));
+                    return null;
+                }
+                room = new VoiceRoom(roomId, _options.MaxAllowedPerListener);
+                _rooms[roomId] = room;
+                _metrics.RoomOpened();
+                return room;
+            }
+        }
+
         /// <summary>
         /// Drops every live connection of the user and rejects tokens issued at or before now. Entries older than the
         /// token lifetime are pruned, since any token they could block has expired.
@@ -281,26 +261,46 @@ namespace AnointedAutomation.Voice
             return dropped;
         }
 
-        /// <summary>Closes every connection in every room (server stop).</summary>
-        public void CloseAll(VoiceCloseReason reason)
+        /// <summary>True when the user was invalidated at or after the token's issue time.</summary>
+        public bool IsInvalidated(string userId, long issuedAtUnixSeconds)
         {
+            long at;
+            return _invalidatedAt.TryGetValue(userId, out at) && issuedAtUnixSeconds <= at;
+        }
+
+        /// <summary>Seconds since boot, never goes backwards.</summary>
+        public static long MonotonicSeconds()
+        {
+            return Environment.TickCount64 / 1000;
+        }
+
+        /// <summary>
+        /// Removes the connection from its room if it is still the member there. Host state stays for the next connection;
+        /// the room is evicted only when it is empty and its host state is gone or expired.
+        /// </summary>
+        public void Remove(IVoiceConnection connection)
+        {
+            VoiceRoom? room = FindRoom(connection.RoomId);
+            if (room != null && room.DetachCurrent(connection, _clock()))
+            {
+                _metrics.PlayerLeft();
+                EvictIfEmpty(room, HostStateCutoff());
+            }
+        }
+
+        /// <summary>Expires per-user host state older than <see cref="EmptyRoomMaxAgeSeconds"/> in every room and evicts rooms left with no members and no state. Returns rooms evicted.</summary>
+        public int SweepEmptyRooms()
+        {
+            long cutoff = HostStateCutoff();
+            int evicted = 0;
             foreach (KeyValuePair<string, VoiceRoom> pair in _rooms)
             {
-                // Only the call that actually removes the entry counts the room out, as in EvictIfEmpty and CloseRoom. A
-                // room a concurrent sweep, CloseRoom or Invalidate already removed is not counted twice, and a room added
-                // while this loop runs is left to normal eviction rather than dropped silently.
-                if (!_rooms.TryRemove(new KeyValuePair<string, VoiceRoom>(pair.Key, pair.Value)))
+                if (EvictIfEmpty(pair.Value, cutoff))
                 {
-                    continue;
+                    evicted++;
                 }
-                _metrics.RoomClosed();
-                List<IVoiceConnection> members = pair.Value.RemoveAllMembers();
-                for (int i = 0; i < members.Count; i++)
-                {
-                    members[i].Close(reason);
-                }
-                _metrics.PlayersLeft(members.Count);
             }
+            return evicted;
         }
 
         private VoiceControlStatus ApplyToRoom(VoiceControlCommand command)
@@ -334,11 +334,6 @@ namespace AnointedAutomation.Voice
             }
         }
 
-        private long HostStateCutoff()
-        {
-            return _clock() - EmptyRoomMaxAgeSeconds;
-        }
-
         private bool EvictIfEmpty(VoiceRoom room, long hostStateCutoff)
         {
             if (!room.TryEvict(hostStateCutoff))
@@ -353,6 +348,11 @@ namespace AnointedAutomation.Voice
             }
             _metrics.RoomClosed();
             return true;
+        }
+
+        private long HostStateCutoff()
+        {
+            return _clock() - EmptyRoomMaxAgeSeconds;
         }
     }
 }

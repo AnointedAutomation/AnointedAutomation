@@ -21,8 +21,8 @@ namespace AnointedAutomation.Voice.Media
         public const int MaxIncompleteFrames = 4;
 
         private readonly byte[] _channelKey;
-        private readonly object _gate = new object();
         private readonly Dictionary<string, MediaCipher> _ciphers = new Dictionary<string, MediaCipher>(StringComparer.Ordinal);
+        private readonly object _gate = new object();
         private readonly Dictionary<string, List<PartialFrame>> _pending = new Dictionary<string, List<PartialFrame>>(StringComparer.Ordinal);
         private bool _disposed;
 
@@ -236,6 +236,24 @@ namespace AnointedAutomation.Voice.Media
             return cipher;
         }
 
+        private void DropEarlierLocked(string pendingKey, uint frameId)
+        {
+            List<PartialFrame>? pending;
+            if (!_pending.TryGetValue(pendingKey, out pending))
+            {
+                return;
+            }
+
+            for (int i = pending.Count - 1; i >= 0; i--)
+            {
+                if (pending[i].FrameId < frameId)
+                {
+                    pending[i].Clear();
+                    pending.RemoveAt(i);
+                }
+            }
+        }
+
         private void DropSenderLocked(string senderId)
         {
             string prefix = senderId + "\0";
@@ -257,24 +275,6 @@ namespace AnointedAutomation.Voice.Media
                 }
 
                 _pending.Remove(keys[i]);
-            }
-        }
-
-        private void DropEarlierLocked(string pendingKey, uint frameId)
-        {
-            List<PartialFrame>? pending;
-            if (!_pending.TryGetValue(pendingKey, out pending))
-            {
-                return;
-            }
-
-            for (int i = pending.Count - 1; i >= 0; i--)
-            {
-                if (pending[i].FrameId < frameId)
-                {
-                    pending[i].Clear();
-                    pending.RemoveAt(i);
-                }
             }
         }
 

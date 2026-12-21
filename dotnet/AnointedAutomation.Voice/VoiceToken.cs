@@ -24,17 +24,21 @@ namespace AnointedAutomation.Voice
             ExpiresAtUnixSeconds = expiresAtUnixSeconds;
         }
 
-        /// <summary>The user the host API authenticated.</summary>
-        public string UserId { get; }
-
-        /// <summary>The opaque room id the host API granted.</summary>
-        public string RoomId { get; }
+        /// <summary>Expiry time, Unix seconds.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public long ExpiresAtUnixSeconds { get; }
 
         /// <summary>Issue time, Unix seconds.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public long IssuedAtUnixSeconds { get; }
 
-        /// <summary>Expiry time, Unix seconds.</summary>
-        public long ExpiresAtUnixSeconds { get; }
+        /// <summary>The opaque room id the host API granted.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public string RoomId { get; }
+
+        /// <summary>The user the host API authenticated.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string UserId { get; }
     }
 
     /// <summary>
@@ -44,11 +48,11 @@ namespace AnointedAutomation.Voice
     /// </summary>
     public static class VoiceTokenFormat
     {
-        /// <summary>Longest token lifetime the server accepts (design 8.3: 5 minutes).</summary>
-        public const long MaxLifetimeSeconds = 300;
-
         /// <summary>Clock skew tolerated on the issue time.</summary>
         public const long ClockSkewSeconds = 30;
+
+        /// <summary>Longest token lifetime the server accepts (design 8.3: 5 minutes).</summary>
+        public const long MaxLifetimeSeconds = 300;
 
         /// <summary>Smallest secret length.</summary>
         public const int MinSecretBytes = 32;

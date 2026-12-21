@@ -134,12 +134,12 @@ namespace AnointedAutomation.Voice.LoadClient
                 pass &= invalidateMs >= 0 && invalidateMs < 3000;
 
                 await RequireOk(control, VoiceControlCommand.CloseRoom(room), cts.Token).ConfigureAwait(false);
-                cts.Cancel();
+                await cts.CancelAsync().ConfigureAwait(false);
                 foreach (SpikeParticipant p in all) { p.Dispose(); }
             }
             report["pass"] = pass;
             report["note"] = "Thresholds for latency and dropouts are the owner's (design 8.3); this tool reports them and gates only the authority, allowed-set, expiry and invalidate checks.";
-            Console.Out.WriteLine(JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+            await Console.Out.WriteLineAsync(JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true })).ConfigureAwait(false);
             return pass ? 0 : 1;
         }
 
