@@ -11,47 +11,13 @@ using Xunit;
 namespace AnointedAutomation.APIMiddlewares.Tests.Objects
 {
     [Collection("Sequential")]
-    public class IPBlacklistExpiryTests : IDisposable
+    public sealed class IPBlacklistExpiryTests : IDisposable
     {
         private readonly TestClock _clock = new TestClock();
 
         public IPBlacklistExpiryTests()
         {
             Reset();
-        }
-
-        public void Dispose()
-        {
-            Reset();
-        }
-
-        private void Reset()
-        {
-            IPBlacklist.ClearBlacklist();
-            IPBlacklistMiddleware.ClearLogs();
-            IPBlacklist.Time = _clock;
-        }
-
-        [Fact]
-        public void ExpiredBan_NoLongerBlocks()
-        {
-            IPBlacklist.AddBannedIP("192.0.2.1", "temp", TimeSpan.FromMinutes(5));
-            Assert.True(IPBlacklist.IsIPBlocked("192.0.2.1"));
-
-            _clock.Advance(TimeSpan.FromMinutes(5));
-
-            Assert.False(IPBlacklist.IsIPBlocked("192.0.2.1"));
-            Assert.Null(IPBlacklist.GetBlockReason("192.0.2.1"));
-        }
-
-        [Fact]
-        public void PermanentBan_NeverExpires()
-        {
-            IPBlacklist.AddBannedIP("192.0.2.2", "forever");
-
-            _clock.Advance(TimeSpan.FromDays(36500));
-
-            Assert.True(IPBlacklist.IsIPBlocked("192.0.2.2"));
         }
 
         [Fact]
@@ -87,16 +53,21 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             Assert.Equal("second", IPBlacklist.GetBlockReason("192.0.2.4"));
         }
 
-        [Fact]
-        public void TimedBan_CarriesItsExpiryInTheEvent()
+        public void Dispose()
         {
-            BannedIP? seen = null;
-            IPBlacklist.IPBanned += (sender, ban) => seen = ban;
+            Reset();
+        }
 
-            IPBlacklist.AddBannedIP("192.0.2.5", "temp", TimeSpan.FromMinutes(10));
+        [Fact]
+        public void ExpiredBan_NoLongerBlocks()
+        {
+            IPBlacklist.AddBannedIP("192.0.2.1", "temp", TimeSpan.FromMinutes(5));
+            Assert.True(IPBlacklist.IsIPBlocked("192.0.2.1"));
 
-            Assert.NotNull(seen);
-            Assert.Equal(_clock.GetUtcNow().AddMinutes(10), seen.ExpiresAt);
+            _clock.Advance(TimeSpan.FromMinutes(5));
+
+            Assert.False(IPBlacklist.IsIPBlocked("192.0.2.1"));
+            Assert.Null(IPBlacklist.GetBlockReason("192.0.2.1"));
         }
 
         [Fact]
@@ -104,6 +75,29 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => IPBlacklist.AddBannedIP("192.0.2.6", "x", TimeSpan.Zero));
             Assert.Throws<ArgumentOutOfRangeException>(() => IPBlacklist.AddBannedIP("192.0.2.6", "x", TimeSpan.FromSeconds(-1)));
+        }
+
+        [Fact]
+        public void PermanentBan_NeverExpires()
+        {
+            IPBlacklist.AddBannedIP("192.0.2.2", "forever");
+
+            _clock.Advance(TimeSpan.FromDays(36500));
+
+            Assert.True(IPBlacklist.IsIPBlocked("192.0.2.2"));
+        }
+
+        [Fact]
+        public void RemoveBannedIP_StillRaisesTheUnbanEvent()
+        {
+            int unbanned = 0;
+            IPBlacklist.IPUnbanned += (sender, ip) => unbanned++;
+            IPBlacklist.AddBannedIP("192.0.2.18", "x", TimeSpan.FromHours(1));
+
+            Assert.True(IPBlacklist.RemoveBannedIP("192.0.2.18"));
+
+            Assert.Equal(1, unbanned);
+            Assert.False(IPBlacklist.IsIPBlocked("192.0.2.18"));
         }
 
         [Fact]
@@ -118,6 +112,33 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
 
             Assert.True(IPBlacklist.IsIPBlocked("192.0.2.8"));
             Assert.True(IPBlacklist.IsIPBlocked("192.0.2.9"));
+        }
+
+        [Fact]
+        public void Remove_AppliesImmediatelyWithoutRaisingTheUnbanEvent()
+        {
+            int unbanned = 0;
+            IPBlacklist.IPUnbanned += (sender, ip) => unbanned++;
+            IPBlacklist.AddBannedIP("192.0.2.17", "x");
+
+            Assert.True(IPBlacklist.Remove("192.0.2.17"));
+
+            Assert.False(IPBlacklist.IsIPBlocked("192.0.2.17"));
+            Assert.False(IPBlacklist.Remove("192.0.2.17"));
+            Assert.False(IPBlacklist.Remove(null));
+            Assert.Equal(0, unbanned);
+        }
+
+        [Fact]
+        public void ReplaceAll_RejectsBadInput_AndKeepsTheOldList()
+        {
+            IPBlacklist.AddBannedIP("192.0.2.16", "keep");
+
+            Assert.Throws<ArgumentNullException>(() => IPBlacklist.ReplaceAll(NullArgument.Of<IEnumerable<BannedIP>>()));
+            Assert.Throws<ArgumentNullException>(() => IPBlacklist.ReplaceAll(new BannedIP[] { NullArgument.Of<BannedIP>() }));
+            Assert.Throws<ArgumentException>(() => IPBlacklist.ReplaceAll(new[] { new BannedIP("id", null, null, "no ip") }));
+
+            Assert.True(IPBlacklist.IsIPBlocked("192.0.2.16"));
         }
 
         [Fact]
@@ -158,56 +179,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         }
 
         [Fact]
-        public void ReplaceAll_WithEmptyList_UnblocksEveryone()
-        {
-            IPBlacklist.AddBannedIP("192.0.2.15", "x");
-
-            IPBlacklist.ReplaceAll(new List<BannedIP>());
-
-            Assert.False(IPBlacklist.IsIPBlocked("192.0.2.15"));
-        }
-
-        [Fact]
-        public void ReplaceAll_RejectsBadInput_AndKeepsTheOldList()
-        {
-            IPBlacklist.AddBannedIP("192.0.2.16", "keep");
-
-            Assert.Throws<ArgumentNullException>(() => IPBlacklist.ReplaceAll(NullArgument.Of<IEnumerable<BannedIP>>()));
-            Assert.Throws<ArgumentNullException>(() => IPBlacklist.ReplaceAll(new BannedIP[] { NullArgument.Of<BannedIP>() }));
-            Assert.Throws<ArgumentException>(() => IPBlacklist.ReplaceAll(new[] { new BannedIP("id", null, null, "no ip") }));
-
-            Assert.True(IPBlacklist.IsIPBlocked("192.0.2.16"));
-        }
-
-        [Fact]
-        public void Remove_AppliesImmediatelyWithoutRaisingTheUnbanEvent()
-        {
-            int unbanned = 0;
-            IPBlacklist.IPUnbanned += (sender, ip) => unbanned++;
-            IPBlacklist.AddBannedIP("192.0.2.17", "x");
-
-            Assert.True(IPBlacklist.Remove("192.0.2.17"));
-
-            Assert.False(IPBlacklist.IsIPBlocked("192.0.2.17"));
-            Assert.False(IPBlacklist.Remove("192.0.2.17"));
-            Assert.False(IPBlacklist.Remove(null));
-            Assert.Equal(0, unbanned);
-        }
-
-        [Fact]
-        public void RemoveBannedIP_StillRaisesTheUnbanEvent()
-        {
-            int unbanned = 0;
-            IPBlacklist.IPUnbanned += (sender, ip) => unbanned++;
-            IPBlacklist.AddBannedIP("192.0.2.18", "x", TimeSpan.FromHours(1));
-
-            Assert.True(IPBlacklist.RemoveBannedIP("192.0.2.18"));
-
-            Assert.Equal(1, unbanned);
-            Assert.False(IPBlacklist.IsIPBlocked("192.0.2.18"));
-        }
-
-        [Fact]
         public async Task ReplaceAll_WhileReadersRun_NeverThrows()
         {
             List<BannedIP> list = new List<BannedIP> { new BannedIP("id", "192.0.2.19", null, "x") };
@@ -227,11 +198,40 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             {
                 IPBlacklist.ReplaceAll(list);
             }
-            stop.Cancel();
+            await stop.CancelAsync();
             await reader;
 
             Assert.True(IPBlacklist.IsIPBlocked("192.0.2.19"));
             }
+        }
+
+        [Fact]
+        public void ReplaceAll_WithEmptyList_UnblocksEveryone()
+        {
+            IPBlacklist.AddBannedIP("192.0.2.15", "x");
+
+            IPBlacklist.ReplaceAll(new List<BannedIP>());
+
+            Assert.False(IPBlacklist.IsIPBlocked("192.0.2.15"));
+        }
+
+        [Fact]
+        public void TimedBan_CarriesItsExpiryInTheEvent()
+        {
+            BannedIP? seen = null;
+            IPBlacklist.IPBanned += (sender, ban) => seen = ban;
+
+            IPBlacklist.AddBannedIP("192.0.2.5", "temp", TimeSpan.FromMinutes(10));
+
+            Assert.NotNull(seen);
+            Assert.Equal(_clock.GetUtcNow().AddMinutes(10), seen.ExpiresAt);
+        }
+
+        private void Reset()
+        {
+            IPBlacklist.ClearBlacklist();
+            IPBlacklistMiddleware.ClearLogs();
+            IPBlacklist.Time = _clock;
         }
     }
 }

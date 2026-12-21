@@ -20,6 +20,8 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class Agape : Love
     {
+        private const string LeastOfTheseVerse = "Whatever you did for one of the least of these, you did for Me.";
+
         /// <summary>
         /// Initializes a new instance of the <see cref="Agape"/> class conformed to the full
         /// Biblical standard of love.
@@ -60,7 +62,7 @@ namespace AnointedAutomation.Concepts
         /// wins, and a patient, kind deed catches every situation no branch matched.
         /// </summary>
         /// <returns>The root of agape's decision tree.</returns>
-        protected override BehaviorNode BuildBehavior()
+        protected override IBehaviorNode BuildBehavior()
         {
             return new Selector(
                 new Sequence(Condition.For(new Grievance()), new Deed(Forgive())),
@@ -78,24 +80,44 @@ namespace AnointedAutomation.Concepts
                 new Deed(BePatientAndKind()));
         }
 
-        private static LoveAction Forgive()
+        private static LoveAction BePatientAndKind()
         {
             return new LoveAction(
                 true,
-                "Forgive — keep no record of the wrong and release the debt.",
-                "kind; keeps no record of wrongs; not easily angered",
-                "Colossians 3:13; 1 Corinthians 13:5",
-                "Forgive, as the Lord forgave you.");
+                "Be patient and kind — bear with them and seek their good in whatever this is.",
+                "patient; kind",
+                "1 Corinthians 13:4",
+                null);
         }
 
-        private static LoveAction MeetTheNeed()
+        private static LoveAction CareForSick()
         {
             return new LoveAction(
                 true,
-                "Go to them and meet the need at your own cost.",
-                "kind; not self-seeking; protects; perseveres",
-                "Luke 10:33-35",
-                "Go and do likewise.");
+                "Look after them and tend their sickness.",
+                "kind; patient; protects; perseveres",
+                "Matthew 25:36",
+                LeastOfTheseVerse);
+        }
+
+        private static LoveAction Clothe()
+        {
+            return new LoveAction(
+                true,
+                "Clothe them and cover their need.",
+                "kind; not self-seeking",
+                "Matthew 25:36",
+                LeastOfTheseVerse);
+        }
+
+        private static LoveAction Feed()
+        {
+            return new LoveAction(
+                true,
+                "Give them something to eat.",
+                "kind; not self-seeking",
+                "Matthew 25:35",
+                LeastOfTheseVerse);
         }
 
         private static LoveAction FeedYourEnemy()
@@ -108,14 +130,14 @@ namespace AnointedAutomation.Concepts
                 "Do not be overcome by evil, but overcome evil with good.");
         }
 
-        private static LoveAction Feed()
+        private static LoveAction Forgive()
         {
             return new LoveAction(
                 true,
-                "Give them something to eat.",
-                "kind; not self-seeking",
-                "Matthew 25:35",
-                "Whatever you did for one of the least of these, you did for Me.");
+                "Forgive — keep no record of the wrong and release the debt.",
+                "kind; keeps no record of wrongs; not easily angered",
+                "Colossians 3:13; 1 Corinthians 13:5",
+                "Forgive, as the Lord forgave you.");
         }
 
         private static LoveAction GiveDrink()
@@ -125,47 +147,27 @@ namespace AnointedAutomation.Concepts
                 "Give them something to drink.",
                 "kind; not self-seeking",
                 "Matthew 25:35",
-                "Whatever you did for one of the least of these, you did for Me.");
+                LeastOfTheseVerse);
         }
 
-        private static LoveAction Welcome()
+        private static LoveAction LoveEnemy()
         {
             return new LoveAction(
                 true,
-                "Invite them in and make them welcome.",
-                "kind; not self-seeking; protects",
-                "Matthew 25:35",
-                "Whatever you did for one of the least of these, you did for Me.");
+                "Love them and pray for them; return good for evil.",
+                "kind; not self-seeking; keeps no record of wrongs",
+                "Matthew 5:44",
+                "Love your enemies and pray for those who persecute you.");
         }
 
-        private static LoveAction Clothe()
+        private static LoveAction MeetTheNeed()
         {
             return new LoveAction(
                 true,
-                "Clothe them and cover their need.",
-                "kind; not self-seeking",
-                "Matthew 25:36",
-                "Whatever you did for one of the least of these, you did for Me.");
-        }
-
-        private static LoveAction CareForSick()
-        {
-            return new LoveAction(
-                true,
-                "Look after them and tend their sickness.",
-                "kind; patient; protects; perseveres",
-                "Matthew 25:36",
-                "Whatever you did for one of the least of these, you did for Me.");
-        }
-
-        private static LoveAction Visit()
-        {
-            return new LoveAction(
-                true,
-                "Go to them in prison and visit them.",
-                "kind; not self-seeking; perseveres",
-                "Matthew 25:36",
-                "Whatever you did for one of the least of these, you did for Me.");
+                "Go to them and meet the need at your own cost.",
+                "kind; not self-seeking; protects; perseveres",
+                "Luke 10:33-35",
+                "Go and do likewise.");
         }
 
         private static LoveAction MournWith()
@@ -188,24 +190,24 @@ namespace AnointedAutomation.Concepts
                 null);
         }
 
-        private static LoveAction LoveEnemy()
+        private static LoveAction Visit()
         {
             return new LoveAction(
                 true,
-                "Love them and pray for them; return good for evil.",
-                "kind; not self-seeking; keeps no record of wrongs",
-                "Matthew 5:44",
-                "Love your enemies and pray for those who persecute you.");
+                "Go to them in prison and visit them.",
+                "kind; not self-seeking; perseveres",
+                "Matthew 25:36",
+                LeastOfTheseVerse);
         }
 
-        private static LoveAction BePatientAndKind()
+        private static LoveAction Welcome()
         {
             return new LoveAction(
                 true,
-                "Be patient and kind — bear with them and seek their good in whatever this is.",
-                "patient; kind",
-                "1 Corinthians 13:4",
-                null);
+                "Invite them in and make them welcome.",
+                "kind; not self-seeking; protects",
+                "Matthew 25:35",
+                LeastOfTheseVerse);
         }
     }
 }

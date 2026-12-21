@@ -60,12 +60,34 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
-        /// Proves that 1.23 snaps to 1.25 at a step of five cents, the result the fork's Snap(double) gives.
+        /// Proves that both bounds count, so a value on either end is inside the range, as the fork's IsInRange(int)
+        /// says.
         /// </summary>
         [Fact]
-        public void Snap_NearestStep_ReturnsMultiple()
+        public void IsInRange_BoundsIncluded_ReturnsTrue()
         {
-            Assert.Equal(1.25, RangeMath.Snap(1.23, 0.05), 12);
+            Assert.True(RangeMath.IsInRange(1, 1, 10));
+            Assert.True(RangeMath.IsInRange(5, 1, 10));
+            Assert.True(RangeMath.IsInRange(10, 1, 10));
+        }
+
+        /// <summary>
+        /// Proves that a maximum below the minimum is refused, because no value can be inside such a range.
+        /// </summary>
+        [Fact]
+        public void IsInRange_MaxBelowMin_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => RangeMath.IsInRange(5, 10, 0));
+        }
+
+        /// <summary>
+        /// Proves that a value below the minimum or above the maximum is outside, so the check tells both misses.
+        /// </summary>
+        [Fact]
+        public void IsInRange_Outside_ReturnsFalse()
+        {
+            Assert.False(RangeMath.IsInRange(0, 1, 10));
+            Assert.False(RangeMath.IsInRange(11, 1, 10));
         }
 
         /// <summary>
@@ -88,17 +110,6 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
-        /// Proves that a step of zero or less is refused, because the fork returns the value unchanged for a zero step.
-        /// </summary>
-        [Fact]
-        public void Snap_StepZeroOrNegative_Throws()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => RangeMath.Snap(1.23, 0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => RangeMath.Snap(1.23, -0.05));
-            Assert.Throws<ArgumentOutOfRangeException>(() => RangeMath.Snap(1.23, double.PositiveInfinity));
-        }
-
-        /// <summary>
         /// Proves that a NaN argument is refused, because a snap of NaN has no step to land on.
         /// </summary>
         [Fact]
@@ -109,34 +120,23 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
-        /// Proves that both bounds count, so a value on either end is inside the range, as the fork's IsInRange(int)
-        /// says.
+        /// Proves that 1.23 snaps to 1.25 at a step of five cents, the result the fork's Snap(double) gives.
         /// </summary>
         [Fact]
-        public void IsInRange_BoundsIncluded_ReturnsTrue()
+        public void Snap_NearestStep_ReturnsMultiple()
         {
-            Assert.True(RangeMath.IsInRange(1, 1, 10));
-            Assert.True(RangeMath.IsInRange(5, 1, 10));
-            Assert.True(RangeMath.IsInRange(10, 1, 10));
+            Assert.Equal(1.25, RangeMath.Snap(1.23, 0.05), 12);
         }
 
         /// <summary>
-        /// Proves that a value below the minimum or above the maximum is outside, so the check tells both misses.
+        /// Proves that a step of zero or less is refused, because the fork returns the value unchanged for a zero step.
         /// </summary>
         [Fact]
-        public void IsInRange_Outside_ReturnsFalse()
+        public void Snap_StepZeroOrNegative_Throws()
         {
-            Assert.False(RangeMath.IsInRange(0, 1, 10));
-            Assert.False(RangeMath.IsInRange(11, 1, 10));
-        }
-
-        /// <summary>
-        /// Proves that a maximum below the minimum is refused, because no value can be inside such a range.
-        /// </summary>
-        [Fact]
-        public void IsInRange_MaxBelowMin_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => RangeMath.IsInRange(5, 10, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => RangeMath.Snap(1.23, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => RangeMath.Snap(1.23, -0.05));
+            Assert.Throws<ArgumentOutOfRangeException>(() => RangeMath.Snap(1.23, double.PositiveInfinity));
         }
     }
 }

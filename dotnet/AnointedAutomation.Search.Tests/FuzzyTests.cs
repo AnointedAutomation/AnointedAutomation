@@ -15,20 +15,12 @@ namespace AnointedAutomation.Search.Tests
 {
     public class FuzzyTests
     {
-        private static int Levenshtein(string a, string b)
+
+
+        [Fact]
+        public void Builder_RejectsUnsupportedDistance()
         {
-            int[,] d = new int[a.Length + 1, b.Length + 1];
-            for (int i = 0; i <= a.Length; i++) { d[i, 0] = i; }
-            for (int j = 0; j <= b.Length; j++) { d[0, j] = j; }
-            for (int i = 1; i <= a.Length; i++)
-            {
-                for (int j = 1; j <= b.Length; j++)
-                {
-                    int cost = a[i - 1] == b[j - 1] ? 0 : 1;
-                    d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + cost);
-                }
-            }
-            return d[a.Length, b.Length];
+            Assert.Throws<ArgumentOutOfRangeException>(() => new LevenshteinAutomatonBuilder(3, true));
         }
 
         [Fact]
@@ -39,23 +31,6 @@ namespace AnointedAutomation.Search.Tests
             Assert.Equal(LevenshteinDistance.Exact(1), builder.BuildDfa("abc").Eval("abcd"));
             Assert.Equal(LevenshteinDistance.Exact(1), builder.BuildDfa("abcdef").Eval("abddef"));
             Assert.Equal(LevenshteinDistance.Exact(1), builder.BuildDfa("abcdef").Eval("abdcef"));
-        }
-
-        [Fact]
-        public void TranspositionCostsTwoWithoutDamerau()
-        {
-            Assert.Equal(LevenshteinDistance.Exact(2), new LevenshteinAutomatonBuilder(2, false).BuildDfa("abcdef").Eval("abdcef"));
-            Assert.False(new LevenshteinAutomatonBuilder(1, false).BuildDfa("abcdef").Eval("abdcef").IsExact);
-        }
-
-        [Fact]
-        public void Simple_TantivyCases()
-        {
-            LevenshteinDfa dfa = new LevenshteinAutomatonBuilder(2, false).BuildDfa("abcdef");
-            Assert.Equal(LevenshteinDistance.Exact(0), dfa.Eval("abcdef"));
-            Assert.Equal(LevenshteinDistance.Exact(1), dfa.Eval("abcdf"));
-            Assert.Equal(LevenshteinDistance.Exact(1), dfa.Eval("abcdgf"));
-            Assert.Equal(LevenshteinDistance.Exact(1), dfa.Eval("abccdef"));
         }
 
         [Fact]
@@ -72,6 +47,25 @@ namespace AnointedAutomation.Search.Tests
         }
 
         [Fact]
+        public void Enumerator_FindsTermsWithinBudgetHonoringPrefix()
+        {
+            TermDictionary dictionary = new TermDictionary(new[] { "underwear", "underwire", "undershirt", "hoodie", "hoodies", "wonder", "kunderwear" });
+            List<FuzzyMatch> matches = FuzzyTermEnumerator.Enumerate(dictionary, "underware", 2, true, 1);
+            string[] terms = matches.Select(m => m.Term).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            Assert.Equal(new[] { "underwear", "underwire" }, terms);
+            Assert.Equal(2, matches.Single(m => string.Equals(m.Term, "underwear", StringComparison.Ordinal)).Distance);
+            Assert.Equal(1, matches.Single(m => string.Equals(m.Term, "underwire", StringComparison.Ordinal)).Distance);
+
+            List<FuzzyMatch> transposed = FuzzyTermEnumerator.Enumerate(dictionary, "hoodei", 1, true, 1);
+            Assert.Equal(new[] { "hoodie" }, transposed.Select(m => m.Term).ToArray());
+
+            // Without the fixed prefix, a first letter change is allowed.
+            List<FuzzyMatch> free = FuzzyTermEnumerator.Enumerate(dictionary, "xoodie", 1, true, 0);
+            Assert.Equal(new[] { "hoodie" }, free.Select(m => m.Term).ToArray());
+            Assert.Empty(FuzzyTermEnumerator.Enumerate(dictionary, "xoodie", 1, true, 1));
+        }
+
+        [Fact]
         public void Issue3_TantivyCase()
         {
             foreach (bool damerau in new[] { false, true })
@@ -84,37 +78,9 @@ namespace AnointedAutomation.Search.Tests
         }
 
         [Fact]
-        public void Prefix_TantivyCases()
-        {
-            LevenshteinDfa exact = new LevenshteinAutomatonBuilder(0, false).BuildPrefixDfa("abc");
-            Assert.Equal(LevenshteinDistance.Exact(0), exact.Eval("abc"));
-            Assert.False(exact.Eval("a").IsExact);
-            Assert.False(exact.Eval("ab").IsExact);
-            for (int d = 3; d < 10; d++)
-            {
-                Assert.Equal(LevenshteinDistance.Exact(0), exact.Eval("abcdefghij".Substring(0, d)));
-            }
-            LevenshteinAutomatonBuilder one = new LevenshteinAutomatonBuilder(1, false);
-            Assert.Equal(LevenshteinDistance.Exact(1), one.BuildPrefixDfa("a").Eval("b"));
-            Assert.Equal(LevenshteinDistance.Exact(0), one.BuildPrefixDfa("a").Eval("abc"));
-            Assert.Equal(LevenshteinDistance.Exact(1), one.BuildPrefixDfa("masup").Eval("marsupial"));
-            Assert.Equal(LevenshteinDistance.Exact(1), one.BuildPrefixDfa("mas").Eval("mars"));
-        }
-
-        [Fact]
         public void MatchesBruteForceLevenshtein()
         {
-            char[] alphabet = { 'a', 'b', 'c' };
-            List<string> words = new List<string> { string.Empty };
-            for (int len = 1; len <= 4; len++)
-            {
-                List<string> next = new List<string>();
-                foreach (string w in words.Where(x => x.Length == len - 1))
-                {
-                    foreach (char c in alphabet) { next.Add(w + c); }
-                }
-                words.AddRange(next);
-            }
+            List<string> words = BuildCandidateWords();
             Random random = new Random(42);
             for (int max = 0; max <= 2; max++)
             {
@@ -141,22 +107,31 @@ namespace AnointedAutomation.Search.Tests
         }
 
         [Fact]
-        public void Enumerator_FindsTermsWithinBudgetHonoringPrefix()
+        public void Prefix_TantivyCases()
         {
-            TermDictionary dictionary = new TermDictionary(new[] { "underwear", "underwire", "undershirt", "hoodie", "hoodies", "wonder", "kunderwear" });
-            List<FuzzyMatch> matches = FuzzyTermEnumerator.Enumerate(dictionary, "underware", 2, true, 1);
-            string[] terms = matches.Select(m => m.Term).OrderBy(x => x, StringComparer.Ordinal).ToArray();
-            Assert.Equal(new[] { "underwear", "underwire" }, terms);
-            Assert.Equal(2, matches.Single(m => string.Equals(m.Term, "underwear", StringComparison.Ordinal)).Distance);
-            Assert.Equal(1, matches.Single(m => string.Equals(m.Term, "underwire", StringComparison.Ordinal)).Distance);
+            LevenshteinDfa exact = new LevenshteinAutomatonBuilder(0, false).BuildPrefixDfa("abc");
+            Assert.Equal(LevenshteinDistance.Exact(0), exact.Eval("abc"));
+            Assert.False(exact.Eval("a").IsExact);
+            Assert.False(exact.Eval("ab").IsExact);
+            for (int d = 3; d < 10; d++)
+            {
+                Assert.Equal(LevenshteinDistance.Exact(0), exact.Eval("abcdefghij".Substring(0, d)));
+            }
+            LevenshteinAutomatonBuilder one = new LevenshteinAutomatonBuilder(1, false);
+            Assert.Equal(LevenshteinDistance.Exact(1), one.BuildPrefixDfa("a").Eval("b"));
+            Assert.Equal(LevenshteinDistance.Exact(0), one.BuildPrefixDfa("a").Eval("abc"));
+            Assert.Equal(LevenshteinDistance.Exact(1), one.BuildPrefixDfa("masup").Eval("marsupial"));
+            Assert.Equal(LevenshteinDistance.Exact(1), one.BuildPrefixDfa("mas").Eval("mars"));
+        }
 
-            List<FuzzyMatch> transposed = FuzzyTermEnumerator.Enumerate(dictionary, "hoodei", 1, true, 1);
-            Assert.Equal(new[] { "hoodie" }, transposed.Select(m => m.Term).ToArray());
-
-            // Without the fixed prefix, a first letter change is allowed.
-            List<FuzzyMatch> free = FuzzyTermEnumerator.Enumerate(dictionary, "xoodie", 1, true, 0);
-            Assert.Equal(new[] { "hoodie" }, free.Select(m => m.Term).ToArray());
-            Assert.Empty(FuzzyTermEnumerator.Enumerate(dictionary, "xoodie", 1, true, 1));
+        [Fact]
+        public void Simple_TantivyCases()
+        {
+            LevenshteinDfa dfa = new LevenshteinAutomatonBuilder(2, false).BuildDfa("abcdef");
+            Assert.Equal(LevenshteinDistance.Exact(0), dfa.Eval("abcdef"));
+            Assert.Equal(LevenshteinDistance.Exact(1), dfa.Eval("abcdf"));
+            Assert.Equal(LevenshteinDistance.Exact(1), dfa.Eval("abcdgf"));
+            Assert.Equal(LevenshteinDistance.Exact(1), dfa.Eval("abccdef"));
         }
 
         [Fact]
@@ -172,11 +147,42 @@ namespace AnointedAutomation.Search.Tests
             Assert.False(dictionary.Contains("a"));
         }
 
-
         [Fact]
-        public void Builder_RejectsUnsupportedDistance()
+        public void TranspositionCostsTwoWithoutDamerau()
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => new LevenshteinAutomatonBuilder(3, true));
+            Assert.Equal(LevenshteinDistance.Exact(2), new LevenshteinAutomatonBuilder(2, false).BuildDfa("abcdef").Eval("abdcef"));
+            Assert.False(new LevenshteinAutomatonBuilder(1, false).BuildDfa("abcdef").Eval("abdcef").IsExact);
+        }
+
+        private static List<string> BuildCandidateWords()
+        {
+            char[] alphabet = { 'a', 'b', 'c' };
+            List<string> words = new List<string> { string.Empty };
+            for (int len = 1; len <= 4; len++)
+            {
+                List<string> next = new List<string>();
+                foreach (string w in words.Where(x => x.Length == len - 1))
+                {
+                    foreach (char c in alphabet) { next.Add(w + c); }
+                }
+                words.AddRange(next);
+            }
+            return words;
+        }
+        private static int Levenshtein(string a, string b)
+        {
+            int[,] d = new int[a.Length + 1, b.Length + 1];
+            for (int i = 0; i <= a.Length; i++) { d[i, 0] = i; }
+            for (int j = 0; j <= b.Length; j++) { d[0, j] = j; }
+            for (int i = 1; i <= a.Length; i++)
+            {
+                for (int j = 1; j <= b.Length; j++)
+                {
+                    int cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                    d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + cost);
+                }
+            }
+            return d[a.Length, b.Length];
         }
     }
 }

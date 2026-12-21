@@ -16,97 +16,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     /// </summary>
     public class JObjectSerializerTests
     {
-        [Fact]
-        public void Serialize_WithValidJObject_SerializesBsonDocument()
-        {
-            // Arrange
-            JObjectSerializer serializer = new JObjectSerializer();
-            JObject jObject = JObject.Parse("{\"name\":\"test\",\"value\":123}");
-
-            using MemoryStream stream = new MemoryStream();
-            using BsonBinaryWriter writer = new BsonBinaryWriter(stream);
-            BsonSerializationContext context = BsonSerializationContext.CreateRoot(writer);
-            BsonSerializationArgs args = new BsonSerializationArgs();
-
-            // Act
-            serializer.Serialize(context, args, jObject);
-
-            // Assert
-            stream.Position = 0;
-            using BsonBinaryReader reader = new BsonBinaryReader(stream);
-            BsonDocument resultDoc = BsonDocumentSerializer.Instance.Deserialize(
-                BsonDeserializationContext.CreateRoot(reader));
-
-            Assert.Equal("test", resultDoc["name"].AsString);
-            Assert.Equal(123, resultDoc["value"].AsInt32);
-        }
-
-        [Fact]
-        public void Serialize_WithNullJObject_WritesNull()
-        {
-            // Arrange
-            JObjectSerializer serializer = new JObjectSerializer();
-            JObject? jObject = null;
-
-            using MemoryStream stream = new MemoryStream();
-            using BsonBinaryWriter writer = new BsonBinaryWriter(stream);
-
-            // We need to wrap in a document to write null
-            writer.WriteStartDocument();
-            writer.WriteName("testField");
-            BsonSerializationContext context = BsonSerializationContext.CreateRoot(writer);
-            BsonSerializationArgs args = new BsonSerializationArgs();
-
-            // Act
-            serializer.Serialize(context, args, jObject);
-            writer.WriteEndDocument();
-
-            // Assert
-            stream.Position = 0;
-            using BsonBinaryReader reader = new BsonBinaryReader(stream);
-            BsonDocument resultDoc = BsonDocumentSerializer.Instance.Deserialize(
-                BsonDeserializationContext.CreateRoot(reader));
-
-            Assert.True(resultDoc["testField"].IsBsonNull);
-        }
-
-        [Fact]
-        public void Deserialize_WithValidBsonDocument_ReturnsJObject()
-        {
-            // Arrange
-            JObjectSerializer serializer = new JObjectSerializer();
-            BsonDocument bsonDoc = new BsonDocument
-            {
-                { "name", "test" },
-                { "value", 456 }
-            };
-
-            using MemoryStream stream = new MemoryStream();
-            using (BsonBinaryWriter writer = new BsonBinaryWriter(stream))
-            {
-                BsonDocumentSerializer.Instance.Serialize(
-                    BsonSerializationContext.CreateRoot(writer),
-                    new BsonSerializationArgs(),
-                    bsonDoc);
-            }
-
-            stream.Position = 0;
-            using BsonBinaryReader reader = new BsonBinaryReader(stream);
-            BsonDeserializationContext context = BsonDeserializationContext.CreateRoot(reader);
-            BsonDeserializationArgs args = new BsonDeserializationArgs();
-
-            // Act
-            JObject? result = serializer.Deserialize(context, args);
-
-            // Assert
-            Assert.NotNull(result);
-            JToken? name = result["name"];
-            Assert.NotNull(name);
-            Assert.Equal("test", name.ToString());
-            JToken? value = result["value"];
-            Assert.NotNull(value);
-            Assert.Equal(456, value.ToObject<int>());
-        }
 
         [Fact]
         public void Deserialize_WithBsonNull_ReturnsNull()
@@ -148,53 +57,41 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public void Serialize_WithNestedJObject_SerializesNestedStructure()
+        public void Deserialize_WithValidBsonDocument_ReturnsJObject()
         {
             // Arrange
             JObjectSerializer serializer = new JObjectSerializer();
-            JObject jObject = JObject.Parse("{\"outer\":{\"inner\":\"value\"},\"array\":[1,2,3]}");
+            BsonDocument bsonDoc = new BsonDocument
+            {
+                { "name", "test" },
+                { "value", 456 }
+            };
 
             using MemoryStream stream = new MemoryStream();
-            using BsonBinaryWriter writer = new BsonBinaryWriter(stream);
-            BsonSerializationContext context = BsonSerializationContext.CreateRoot(writer);
-            BsonSerializationArgs args = new BsonSerializationArgs();
+            using (BsonBinaryWriter writer = new BsonBinaryWriter(stream))
+            {
+                BsonDocumentSerializer.Instance.Serialize(
+                    BsonSerializationContext.CreateRoot(writer),
+                    new BsonSerializationArgs(),
+                    bsonDoc);
+            }
 
-            // Act
-            serializer.Serialize(context, args, jObject);
-
-            // Assert
             stream.Position = 0;
             using BsonBinaryReader reader = new BsonBinaryReader(stream);
-            BsonDocument resultDoc = BsonDocumentSerializer.Instance.Deserialize(
-                BsonDeserializationContext.CreateRoot(reader));
-
-            Assert.True(resultDoc.Contains("outer"));
-            Assert.True(resultDoc["outer"].IsBsonDocument);
-            Assert.Equal("value", resultDoc["outer"]["inner"].AsString);
-        }
-
-        [Fact]
-        public void Serialize_WithEmptyJObject_SerializesEmptyDocument()
-        {
-            // Arrange
-            JObjectSerializer serializer = new JObjectSerializer();
-            JObject jObject = new JObject();
-
-            using MemoryStream stream = new MemoryStream();
-            using BsonBinaryWriter writer = new BsonBinaryWriter(stream);
-            BsonSerializationContext context = BsonSerializationContext.CreateRoot(writer);
-            BsonSerializationArgs args = new BsonSerializationArgs();
+            BsonDeserializationContext context = BsonDeserializationContext.CreateRoot(reader);
+            BsonDeserializationArgs args = new BsonDeserializationArgs();
 
             // Act
-            serializer.Serialize(context, args, jObject);
+            JObject? result = serializer.Deserialize(context, args);
 
             // Assert
-            stream.Position = 0;
-            using BsonBinaryReader reader = new BsonBinaryReader(stream);
-            BsonDocument resultDoc = BsonDocumentSerializer.Instance.Deserialize(
-                BsonDeserializationContext.CreateRoot(reader));
-
-            Assert.Empty(resultDoc);
+            Assert.NotNull(result);
+            JToken? name = result["name"];
+            Assert.NotNull(name);
+            Assert.Equal("test", name.ToString());
+            JToken? value = result["value"];
+            Assert.NotNull(value);
+            Assert.Equal(456, value.ToObject<int>());
         }
 
         [Fact]
@@ -235,6 +132,109 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.NotNull(originalActive);
             Assert.NotNull(resultActive);
             Assert.Equal(originalActive.ToObject<bool>(), resultActive.ToObject<bool>());
+        }
+
+        [Fact]
+        public void Serialize_WithEmptyJObject_SerializesEmptyDocument()
+        {
+            // Arrange
+            JObjectSerializer serializer = new JObjectSerializer();
+            JObject jObject = new JObject();
+
+            using MemoryStream stream = new MemoryStream();
+            using BsonBinaryWriter writer = new BsonBinaryWriter(stream);
+            BsonSerializationContext context = BsonSerializationContext.CreateRoot(writer);
+            BsonSerializationArgs args = new BsonSerializationArgs();
+
+            // Act
+            serializer.Serialize(context, args, jObject);
+
+            // Assert
+            stream.Position = 0;
+            using BsonBinaryReader reader = new BsonBinaryReader(stream);
+            BsonDocument resultDoc = BsonDocumentSerializer.Instance.Deserialize(
+                BsonDeserializationContext.CreateRoot(reader));
+
+            Assert.Empty(resultDoc);
+        }
+
+        [Fact]
+        public void Serialize_WithNestedJObject_SerializesNestedStructure()
+        {
+            // Arrange
+            JObjectSerializer serializer = new JObjectSerializer();
+            JObject jObject = JObject.Parse("{\"outer\":{\"inner\":\"value\"},\"array\":[1,2,3]}");
+
+            using MemoryStream stream = new MemoryStream();
+            using BsonBinaryWriter writer = new BsonBinaryWriter(stream);
+            BsonSerializationContext context = BsonSerializationContext.CreateRoot(writer);
+            BsonSerializationArgs args = new BsonSerializationArgs();
+
+            // Act
+            serializer.Serialize(context, args, jObject);
+
+            // Assert
+            stream.Position = 0;
+            using BsonBinaryReader reader = new BsonBinaryReader(stream);
+            BsonDocument resultDoc = BsonDocumentSerializer.Instance.Deserialize(
+                BsonDeserializationContext.CreateRoot(reader));
+
+            Assert.True(resultDoc.Contains("outer"));
+            Assert.True(resultDoc["outer"].IsBsonDocument);
+            Assert.Equal("value", resultDoc["outer"]["inner"].AsString);
+        }
+
+        [Fact]
+        public void Serialize_WithNullJObject_WritesNull()
+        {
+            // Arrange
+            JObjectSerializer serializer = new JObjectSerializer();
+            JObject? jObject = null;
+
+            using MemoryStream stream = new MemoryStream();
+            using BsonBinaryWriter writer = new BsonBinaryWriter(stream);
+
+            // We need to wrap in a document to write null
+            writer.WriteStartDocument();
+            writer.WriteName("testField");
+            BsonSerializationContext context = BsonSerializationContext.CreateRoot(writer);
+            BsonSerializationArgs args = new BsonSerializationArgs();
+
+            // Act
+            serializer.Serialize(context, args, jObject);
+            writer.WriteEndDocument();
+
+            // Assert
+            stream.Position = 0;
+            using BsonBinaryReader reader = new BsonBinaryReader(stream);
+            BsonDocument resultDoc = BsonDocumentSerializer.Instance.Deserialize(
+                BsonDeserializationContext.CreateRoot(reader));
+
+            Assert.True(resultDoc["testField"].IsBsonNull);
+        }
+        [Fact]
+        public void Serialize_WithValidJObject_SerializesBsonDocument()
+        {
+            // Arrange
+            JObjectSerializer serializer = new JObjectSerializer();
+            JObject jObject = JObject.Parse("{\"name\":\"test\",\"value\":123}");
+
+            using MemoryStream stream = new MemoryStream();
+            using BsonBinaryWriter writer = new BsonBinaryWriter(stream);
+            BsonSerializationContext context = BsonSerializationContext.CreateRoot(writer);
+            BsonSerializationArgs args = new BsonSerializationArgs();
+
+            // Act
+            serializer.Serialize(context, args, jObject);
+
+            // Assert
+            stream.Position = 0;
+            using BsonBinaryReader reader = new BsonBinaryReader(stream);
+            BsonDocument resultDoc = BsonDocumentSerializer.Instance.Deserialize(
+                BsonDeserializationContext.CreateRoot(reader));
+
+            Assert.Equal("test", resultDoc["name"].AsString);
+            Assert.Equal(123, resultDoc["value"].AsInt32);
         }
     }
 }

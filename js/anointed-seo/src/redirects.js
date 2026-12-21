@@ -306,12 +306,10 @@ export function canonicalizeUrl(url, options) {
     }
   }
 
-  let parsed;
-  try {
-    parsed = new URL(working);
-  } catch {
+  if (!URL.canParse(working)) {
     return canonicalizePath(working, rules);
   }
+  const parsed = new URL(working);
 
   const path = canonicalizePath(parsed.pathname, rules);
   const query = canonicalQuery(parsed.search, rules);

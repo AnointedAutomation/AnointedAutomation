@@ -12,6 +12,17 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
     /// </summary>
     public class PolicyFreshnessTests
     {
+
+        /// <summary>
+        /// Proves that the staleness helper notices an old date and accepts a recent one, so the nudge above is not
+        /// passing by accident.
+        /// </summary>
+        [Fact]
+        public void VerifiedOn_Stale_Detected()
+        {
+            Assert.True(PolicyFreshness.IsStale(new DateOnly(2026, 12, 9), new DateOnly(2027, 7, 1)));
+            Assert.False(PolicyFreshness.IsStale(new DateOnly(2026, 12, 9), new DateOnly(2027, 6, 1)));
+        }
         /// <summary>
         /// Proves that every cited policy page was verified within 180 days of the clock this test fixes at 2026-12-10,
         /// so the shipped citations are current. Move that date to the release date and re-verify the pages when a release
@@ -31,17 +42,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                         + source.verifiedOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
                         + ", more than 180 days before 2026-12-10. Re-verify the page and move PolicySources.VerifiedOn.");
             }
-        }
-
-        /// <summary>
-        /// Proves that the staleness helper notices an old date and accepts a recent one, so the nudge above is not
-        /// passing by accident.
-        /// </summary>
-        [Fact]
-        public void VerifiedOn_Stale_Detected()
-        {
-            Assert.True(PolicyFreshness.IsStale(new DateOnly(2026, 12, 9), new DateOnly(2027, 7, 1)));
-            Assert.False(PolicyFreshness.IsStale(new DateOnly(2026, 12, 9), new DateOnly(2027, 6, 1)));
         }
     }
 

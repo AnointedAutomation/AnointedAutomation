@@ -18,11 +18,13 @@ namespace AnointedAutomation.Algorithms.Cli
     /// </summary>
     internal static class CliApp
     {
-        /// <summary>The exit code of a command that did its work.</summary>
-        internal const int ExitSuccess = 0;
+
+        private const string AlgorithmPrefix = "The algorithm '";
 
         /// <summary>The exit code of a command whose algorithm threw.</summary>
         internal const int ExitAlgorithmFailed = 1;
+        /// <summary>The exit code of a command that did its work.</summary>
+        internal const int ExitSuccess = 0;
 
         /// <summary>The exit code of a bad command, an unknown algorithm or an argument that does not fit its type.</summary>
         internal const int ExitUsage = 2;
@@ -115,20 +117,32 @@ namespace AnointedAutomation.Algorithms.Cli
             return Execute(args, stdout, stderr);
         }
 
-        /// <summary>
-        /// Writes one line per algorithm: its name, a tab, then the pattern it solves.
-        /// </summary>
-        /// <param name="stdout">Where the list goes.</param>
-        /// <returns>0, because listing always succeeds.</returns>
-        private static int List(TextWriter stdout)
+        private static void AddOutputs(string name, IReadOnlyList<ParameterInfo> parameters, object[] values, JsonObject payload)
         {
-            IReadOnlyList<AlgorithmInfo> all = AlgorithmCatalog.All;
-            for (int i = 0; i < all.Count; i++)
+            bool hasOutputs = false;
+            JsonObject outputs = new JsonObject();
+            for (int i = 0; i < parameters.Count; i++)
             {
-                stdout.WriteLine(all[i].Name + "\t" + all[i].Pattern);
+                if (!parameters[i].IsOut)
+                {
+                    continue;
+                }
+
+                string? parameterName = parameters[i].Name;
+                if (parameterName == null)
+                {
+                    throw new InvalidOperationException(
+                        AlgorithmPrefix + name + "' has an out parameter without a name, so its result cannot be reported.");
+                }
+
+                outputs[parameterName] = ToNode(values[i]);
+                hasOutputs = true;
             }
 
-            return ExitSuccess;
+            if (hasOutputs)
+            {
+                payload["outputs"] = outputs;
+            }
         }
 
         /// <summary>
@@ -157,11 +171,16 @@ namespace AnointedAutomation.Algorithms.Cli
             for (int i = 0; i < info.Parameters.Count; i++)
             {
                 ParameterInfo parameter = info.Parameters[i];
+                if (parameter.IsOut)
+                {
+                    continue;
+                }
+
                 string? parameterName = parameter.Name;
                 if (parameterName == null)
                 {
                     throw new InvalidOperationException(
-                        "The algorithm '" + info.Name + "' has a parameter without a name, so the card cannot name it.");
+                        AlgorithmPrefix + info.Name + "' has a parameter without a name, so the card cannot name it.");
                 }
 
                 parameters.Add(new JsonObject
@@ -202,28 +221,27 @@ namespace AnointedAutomation.Algorithms.Cli
             }
 
             IReadOnlyList<ParameterInfo> parameters = info.Parameters;
-            if (args.Length - 1 != parameters.Count)
+            int inputCount = 0;
+            for (int i = 0; i < parameters.Count; i++)
+            {
+                if (!parameters[i].IsOut)
+                {
+                    inputCount++;
+                }
+            }
+
+            if (args.Length - 1 != inputCount)
             {
                 stderr.WriteLine(
-                    name + " expects " + parameters.Count.ToString(CultureInfo.InvariantCulture) + " args: " + info.Inputs);
+                    name + " expects " + inputCount.ToString(CultureInfo.InvariantCulture) + " args: " + info.Inputs);
                 return ExitUsage;
             }
 
             object[] values = new object[parameters.Count];
+            object[] inputsValues = new object[inputCount];
             try
             {
-                for (int i = 0; i < parameters.Count; i++)
-                {
-                    ParameterInfo parameter = parameters[i];
-                    string? parameterName = parameter.Name;
-                    if (parameterName == null)
-                    {
-                        throw new InvalidOperationException(
-                            "The algorithm '" + name + "' has a parameter without a name, so its argument cannot be reported.");
-                    }
-
-                    values[i] = ArgumentConverter.Convert(args[i + 1], parameter.ParameterType, parameterName);
-                }
+                ParseInputs(args, parameters, values, inputsValues);
             }
             catch (FormatException exception)
             {
@@ -243,13 +261,13 @@ namespace AnointedAutomation.Algorithms.Cli
             if (result == null)
             {
                 throw new InvalidOperationException(
-                    "The algorithm '" + name + "' returned nothing, which cannot cross a command line.");
+                    AlgorithmPrefix + name + "' returned nothing, which cannot cross a command line.");
             }
 
             JsonArray inputs = new JsonArray();
-            for (int i = 0; i < values.Length; i++)
+            for (int i = 0; i < inputsValues.Length; i++)
             {
-                inputs.Add(ToNode(values[i]));
+                inputs.Add(ToNode(inputsValues[i]));
             }
 
             JsonObject payload = new JsonObject
@@ -258,21 +276,27 @@ namespace AnointedAutomation.Algorithms.Cli
                 ["inputs"] = inputs,
                 ["result"] = ToNode(result),
             };
+
+            AddOutputs(name, parameters, values, payload);
+
             stdout.WriteLine(payload.ToJsonString(JsonOptions));
             return ExitSuccess;
         }
 
         /// <summary>
-        /// Writes the message of an argument that does not fit its type to the tool's log channel, stderr, so the caller
-        /// reads why the call was refused, and returns the usage exit code.
+        /// Writes one line per algorithm: its name, a tab, then the pattern it solves.
         /// </summary>
-        /// <param name="stderr">Where the message goes.</param>
-        /// <param name="exception">The refusal from the converter.</param>
-        /// <returns>2, the exit code of a usage error.</returns>
-        private static int LogArgumentFailure(TextWriter stderr, FormatException exception)
+        /// <param name="stdout">Where the list goes.</param>
+        /// <returns>0, because listing always succeeds.</returns>
+        private static int List(TextWriter stdout)
         {
-            stderr.WriteLine(exception.Message);
-            return ExitUsage;
+            IReadOnlyList<AlgorithmInfo> all = AlgorithmCatalog.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                stdout.WriteLine(all[i].Name + "\t" + all[i].Pattern);
+            }
+
+            return ExitSuccess;
         }
 
         /// <summary>
@@ -293,6 +317,44 @@ namespace AnointedAutomation.Algorithms.Cli
 
             stderr.WriteLine("error: " + inner.Message);
             return ExitAlgorithmFailed;
+        }
+
+        /// <summary>
+        /// Writes the message of an argument that does not fit its type to the tool's log channel, stderr, so the caller
+        /// reads why the call was refused, and returns the usage exit code.
+        /// </summary>
+        /// <param name="stderr">Where the message goes.</param>
+        /// <param name="exception">The refusal from the converter.</param>
+        /// <returns>2, the exit code of a usage error.</returns>
+        private static int LogArgumentFailure(TextWriter stderr, FormatException exception)
+        {
+            stderr.WriteLine(exception.Message);
+            return ExitUsage;
+        }
+
+        private static void ParseInputs(string[] args, IReadOnlyList<ParameterInfo> parameters, object[] values, object[] inputsValues)
+        {
+            int argument = 0;
+            for (int i = 0; i < parameters.Count; i++)
+            {
+                ParameterInfo parameter = parameters[i];
+                if (parameter.IsOut)
+                {
+                    continue;
+                }
+
+                string? parameterName = parameter.Name;
+                if (parameterName == null)
+                {
+                    throw new InvalidOperationException(
+                        AlgorithmPrefix + args[0] + "' has a parameter without a name, so its argument cannot be reported.");
+                }
+
+                object value = ArgumentConverter.Convert(args[argument + 1], parameter.ParameterType, parameterName);
+                values[i] = value;
+                inputsValues[argument] = value;
+                argument++;
+            }
         }
 
         /// <summary>

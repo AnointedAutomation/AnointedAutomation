@@ -5,6 +5,7 @@
 //Stewarded by Alexander Fields
 
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.Serialization;
 
 namespace AnointedAutomation.Objects.Billing
@@ -12,7 +13,6 @@ namespace AnointedAutomation.Objects.Billing
     /// <summary>
     /// Represents a product with pricing and sales information.
     /// </summary>
-    [System.Serializable]
     public class Product
     {
         /// <summary>
@@ -43,37 +43,6 @@ namespace AnointedAutomation.Objects.Billing
             this.ProductId = productId;
             this.quantitySold = (quantitySold == 0) ? 1 : quantitySold;
             this.Name = name ?? throw new System.ArgumentNullException(nameof(name));
-        }
-
-        /// <summary>
-        /// Validates a three-letter uppercase ISO 4217 currency code and returns it unchanged.
-        /// </summary>
-        /// <param name="currency">The code to validate.</param>
-        /// <param name="paramName">The parameter name reported in the exception.</param>
-        /// <returns>The validated code.</returns>
-        /// <exception cref="System.ArgumentNullException">Thrown when currency is null.</exception>
-        /// <exception cref="System.ArgumentException">Thrown when currency is not three uppercase ASCII letters.</exception>
-        public static string RequireCurrencyCode(string currency, string paramName)
-        {
-            if (currency == null)
-            {
-                throw new System.ArgumentNullException(paramName, "Currency is required; there is no default currency.");
-            }
-
-            if (currency.Length != 3)
-            {
-                throw new System.ArgumentException("Currency must be a three-letter ISO 4217 code, got '" + currency + "'.", paramName);
-            }
-
-            foreach (char c in currency)
-            {
-                if (c < 'A' || c > 'Z')
-                {
-                    throw new System.ArgumentException("Currency must be three uppercase ASCII letters (ISO 4217), got '" + currency + "'.", paramName);
-                }
-            }
-
-            return currency;
         }
 
         /// <summary>
@@ -167,6 +136,34 @@ namespace AnointedAutomation.Objects.Billing
             }
 
             return products;
+        }
+
+        /// <summary>
+        /// Validates a three-letter uppercase ISO 4217 currency code and returns it unchanged.
+        /// </summary>
+        /// <param name="currency">The code to validate.</param>
+        /// <param name="paramName">The parameter name reported in the exception.</param>
+        /// <returns>The validated code.</returns>
+        /// <exception cref="System.ArgumentNullException">Thrown when currency is null.</exception>
+        /// <exception cref="System.ArgumentException">Thrown when currency is not three uppercase ASCII letters.</exception>
+        public static string RequireCurrencyCode(string currency, string paramName)
+        {
+            if (currency == null)
+            {
+                throw new System.ArgumentNullException(paramName, "Currency is required; there is no default currency.");
+            }
+
+            if (currency.Length != 3)
+            {
+                throw new System.ArgumentException("Currency must be a three-letter ISO 4217 code, got '" + currency + "'.", paramName);
+            }
+
+            if (currency.Any(c => c < 'A' || c > 'Z'))
+            {
+                throw new System.ArgumentException("Currency must be three uppercase ASCII letters (ISO 4217), got '" + currency + "'.", paramName);
+            }
+
+            return currency;
         }
     }
 }

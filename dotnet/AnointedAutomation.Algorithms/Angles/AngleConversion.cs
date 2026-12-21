@@ -35,25 +35,6 @@ namespace AnointedAutomation.Algorithms.Angles
         }
 
         /// <summary>
-        /// Converts radians to degrees, as the fork's <c>MathUtil.RadiansToDegrees(float)</c> does.
-        /// </summary>
-        /// <param name="radians">The angle in radians.</param>
-        /// <returns>The angle in degrees.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">The angle is NaN.</exception>
-        /// <example>A half turn: <c>RadiansToDegrees(Math.PI)</c> returns 180.</example>
-        [Algorithm(
-            "radians-to-degrees",
-            "Convert radians to degrees: trigonometry, physics, graphics.",
-            "radians (double)",
-            "double degrees",
-            "radians-to-degrees 3.141592653589793 => 180")]
-        public static double RadiansToDegrees(double radians)
-        {
-            InputGuard.NotNaN(radians, nameof(radians));
-            return radians * (180.0 / Math.PI);
-        }
-
-        /// <summary>
         /// Converts degrees to revolutions, as the fork's <c>MathUtil.DegreesToRevolutions(float)</c> does.
         /// </summary>
         /// <param name="degrees">The angle in degrees.</param>
@@ -70,63 +51,6 @@ namespace AnointedAutomation.Algorithms.Angles
         {
             InputGuard.NotNaN(degrees, nameof(degrees));
             return degrees / 360.0;
-        }
-
-        /// <summary>
-        /// Converts revolutions to degrees, as the fork's <c>MathUtil.RevolutionsToDegrees(float)</c> does.
-        /// </summary>
-        /// <param name="revolutions">The number of full turns.</param>
-        /// <returns>The angle in degrees.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">The angle is NaN.</exception>
-        /// <example>Half a turn: <c>RevolutionsToDegrees(0.5)</c> returns 180.</example>
-        [Algorithm(
-            "revolutions-to-degrees",
-            "Convert revolutions to degrees: turns of a wheel, a motor or a spinner.",
-            "revolutions (double)",
-            "double degrees",
-            "revolutions-to-degrees 0.5 => 180")]
-        public static double RevolutionsToDegrees(double revolutions)
-        {
-            InputGuard.NotNaN(revolutions, nameof(revolutions));
-            return revolutions * 360.0;
-        }
-
-        /// <summary>
-        /// Converts radians to revolutions, as the fork's <c>MathUtil.RadiansToRevolutions(float)</c> does.
-        /// </summary>
-        /// <param name="radians">The angle in radians.</param>
-        /// <returns>The number of full turns.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">The angle is NaN.</exception>
-        /// <example>Half a turn: <c>RadiansToRevolutions(Math.PI)</c> returns 0.5.</example>
-        [Algorithm(
-            "radians-to-revolutions",
-            "Convert radians to revolutions: turns of a wheel, a motor or a spinner.",
-            "radians (double)",
-            "double revolutions",
-            "radians-to-revolutions 3.141592653589793 => 0.5")]
-        public static double RadiansToRevolutions(double radians)
-        {
-            InputGuard.NotNaN(radians, nameof(radians));
-            return radians / TwoPi;
-        }
-
-        /// <summary>
-        /// Converts revolutions to radians, as the fork's <c>MathUtil.RevolutionsToRadians(float)</c> does.
-        /// </summary>
-        /// <param name="revolutions">The number of full turns.</param>
-        /// <returns>The angle in radians.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">The angle is NaN.</exception>
-        /// <example>Half a turn: <c>RevolutionsToRadians(0.5)</c> returns 3.141592653589793.</example>
-        [Algorithm(
-            "revolutions-to-radians",
-            "Convert revolutions to radians: turns of a wheel, a motor or a spinner.",
-            "revolutions (double)",
-            "double radians",
-            "revolutions-to-radians 0.5 => 3.141592653589793")]
-        public static double RevolutionsToRadians(double revolutions)
-        {
-            InputGuard.NotNaN(revolutions, nameof(revolutions));
-            return revolutions * TwoPi;
         }
 
         /// <summary>
@@ -168,6 +92,44 @@ namespace AnointedAutomation.Algorithms.Angles
         }
 
         /// <summary>
+        /// Converts gradians to revolutions, as the fork's <c>MathUtil.GradiansToRevolutions(float)</c> does.
+        /// </summary>
+        /// <param name="gradians">The angle in gradians, where a full turn is 400.</param>
+        /// <returns>The number of full turns.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">The angle is NaN.</exception>
+        /// <example>A half turn: <c>GradiansToRevolutions(200)</c> returns 0.5.</example>
+        [Algorithm(
+            "gradians-to-revolutions",
+            "Convert gradians to revolutions: turns of a wheel, a motor or a spinner.",
+            "gradians (double)",
+            "double revolutions",
+            "gradians-to-revolutions 200 => 0.5")]
+        public static double GradiansToRevolutions(double gradians)
+        {
+            InputGuard.NotNaN(gradians, nameof(gradians));
+            return gradians / 400.0;
+        }
+
+        /// <summary>
+        /// Converts radians to degrees, as the fork's <c>MathUtil.RadiansToDegrees(float)</c> does.
+        /// </summary>
+        /// <param name="radians">The angle in radians.</param>
+        /// <returns>The angle in degrees.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">The angle is NaN.</exception>
+        /// <example>A half turn: <c>RadiansToDegrees(Math.PI)</c> returns 180.</example>
+        [Algorithm(
+            "radians-to-degrees",
+            "Convert radians to degrees: trigonometry, physics, graphics.",
+            "radians (double)",
+            "double degrees",
+            "radians-to-degrees 3.141592653589793 => 180")]
+        public static double RadiansToDegrees(double radians)
+        {
+            InputGuard.NotNaN(radians, nameof(radians));
+            return radians * (180.0 / Math.PI);
+        }
+
+        /// <summary>
         /// Converts radians to gradians, as the fork's <c>MathUtil.RadiansToGradians(float)</c> does.
         /// </summary>
         /// <param name="radians">The angle in radians.</param>
@@ -184,6 +146,44 @@ namespace AnointedAutomation.Algorithms.Angles
         {
             InputGuard.NotNaN(radians, nameof(radians));
             return radians * (200.0 / Math.PI);
+        }
+
+        /// <summary>
+        /// Converts radians to revolutions, as the fork's <c>MathUtil.RadiansToRevolutions(float)</c> does.
+        /// </summary>
+        /// <param name="radians">The angle in radians.</param>
+        /// <returns>The number of full turns.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">The angle is NaN.</exception>
+        /// <example>Half a turn: <c>RadiansToRevolutions(Math.PI)</c> returns 0.5.</example>
+        [Algorithm(
+            "radians-to-revolutions",
+            "Convert radians to revolutions: turns of a wheel, a motor or a spinner.",
+            "radians (double)",
+            "double revolutions",
+            "radians-to-revolutions 3.141592653589793 => 0.5")]
+        public static double RadiansToRevolutions(double radians)
+        {
+            InputGuard.NotNaN(radians, nameof(radians));
+            return radians / TwoPi;
+        }
+
+        /// <summary>
+        /// Converts revolutions to degrees, as the fork's <c>MathUtil.RevolutionsToDegrees(float)</c> does.
+        /// </summary>
+        /// <param name="revolutions">The number of full turns.</param>
+        /// <returns>The angle in degrees.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">The angle is NaN.</exception>
+        /// <example>Half a turn: <c>RevolutionsToDegrees(0.5)</c> returns 180.</example>
+        [Algorithm(
+            "revolutions-to-degrees",
+            "Convert revolutions to degrees: turns of a wheel, a motor or a spinner.",
+            "revolutions (double)",
+            "double degrees",
+            "revolutions-to-degrees 0.5 => 180")]
+        public static double RevolutionsToDegrees(double revolutions)
+        {
+            InputGuard.NotNaN(revolutions, nameof(revolutions));
+            return revolutions * 360.0;
         }
 
         /// <summary>
@@ -206,22 +206,22 @@ namespace AnointedAutomation.Algorithms.Angles
         }
 
         /// <summary>
-        /// Converts gradians to revolutions, as the fork's <c>MathUtil.GradiansToRevolutions(float)</c> does.
+        /// Converts revolutions to radians, as the fork's <c>MathUtil.RevolutionsToRadians(float)</c> does.
         /// </summary>
-        /// <param name="gradians">The angle in gradians, where a full turn is 400.</param>
-        /// <returns>The number of full turns.</returns>
+        /// <param name="revolutions">The number of full turns.</param>
+        /// <returns>The angle in radians.</returns>
         /// <exception cref="ArgumentOutOfRangeException">The angle is NaN.</exception>
-        /// <example>A half turn: <c>GradiansToRevolutions(200)</c> returns 0.5.</example>
+        /// <example>Half a turn: <c>RevolutionsToRadians(0.5)</c> returns 3.141592653589793.</example>
         [Algorithm(
-            "gradians-to-revolutions",
-            "Convert gradians to revolutions: turns of a wheel, a motor or a spinner.",
-            "gradians (double)",
-            "double revolutions",
-            "gradians-to-revolutions 200 => 0.5")]
-        public static double GradiansToRevolutions(double gradians)
+            "revolutions-to-radians",
+            "Convert revolutions to radians: turns of a wheel, a motor or a spinner.",
+            "revolutions (double)",
+            "double radians",
+            "revolutions-to-radians 0.5 => 3.141592653589793")]
+        public static double RevolutionsToRadians(double revolutions)
         {
-            InputGuard.NotNaN(gradians, nameof(gradians));
-            return gradians / 400.0;
+            InputGuard.NotNaN(revolutions, nameof(revolutions));
+            return revolutions * TwoPi;
         }
     }
 }

@@ -21,6 +21,14 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.Equal(512, DerReader.ReadRsaModulusBits(Convert.FromBase64String(DkimFixtures.Rsa512)));
         }
 
+        /// <summary>Proves bytes that are not DER at all return null, so a bad p= becomes a finding.</summary>
+        [Fact]
+        public void NotDer_ReturnsNull()
+        {
+            Assert.Null(DerReader.ReadRsaModulusBits(new byte[] { 0xFF, 0x01, 0x02 }));
+            Assert.Null(DerReader.ReadRsaModulusBits(Array.Empty<byte>()));
+        }
+
         /// <summary>Proves a key cut short of its last bytes returns null instead of a bit count.</summary>
         [Fact]
         public void Truncated_ReturnsNull()
@@ -30,14 +38,6 @@ namespace AnointedAutomation.Deliverability.Tests
             Array.Copy(key, truncated, truncated.Length);
 
             Assert.Null(DerReader.ReadRsaModulusBits(truncated));
-        }
-
-        /// <summary>Proves bytes that are not DER at all return null, so a bad p= becomes a finding.</summary>
-        [Fact]
-        public void NotDer_ReturnsNull()
-        {
-            Assert.Null(DerReader.ReadRsaModulusBits(new byte[] { 0xFF, 0x01, 0x02 }));
-            Assert.Null(DerReader.ReadRsaModulusBits(Array.Empty<byte>()));
         }
     }
 }

@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -14,47 +15,65 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// The Apple privacy label category.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
         public string AppleCategory { get; set; } = string.Empty;
 
         /// <summary>
         /// The Apple privacy label detail.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         public string AppleDetail { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The Apple purpose, for example <c>App Functionality</c>.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [Newtonsoft.Json.JsonProperty(Order = 4)]
+        public string ApplePurpose { get; set; } = string.Empty;
 
         /// <summary>
         /// The Google Data safety category.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
         public string GoogleCategory { get; set; } = string.Empty;
 
         /// <summary>
         /// The Google Data safety detail.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [Newtonsoft.Json.JsonProperty(Order = 3)]
         public string GoogleDetail { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The Apple purpose, for example <c>App Functionality</c>.
-        /// </summary>
-        public string ApplePurpose { get; set; } = string.Empty;
 
         /// <summary>
         /// The Google purpose, for example <c>Analytics</c>.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [Newtonsoft.Json.JsonProperty(Order = 5)]
         public string GooglePurpose { get; set; } = string.Empty;
 
         /// <summary>
         /// True when the data is linked to the user's identity.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        [Newtonsoft.Json.JsonProperty(Order = 6)]
         public bool LinkedToUser { get; set; }
-
-        /// <summary>
-        /// True when the data is used for tracking.
-        /// </summary>
-        public bool UsedForTracking { get; set; }
 
         /// <summary>
         /// True when a third-party SDK receives the data.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        [Newtonsoft.Json.JsonProperty(Order = 8)]
         public bool SharedWithThirdParties { get; set; }
+
+        /// <summary>
+        /// True when the data is used for tracking.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        [Newtonsoft.Json.JsonProperty(Order = 7)]
+        public bool UsedForTracking { get; set; }
     }
 
     /// <summary>
@@ -63,33 +82,39 @@ namespace AnointedAutomation.Compliance
     internal sealed class DetectedSdk
     {
         /// <summary>
+        /// True when the SDK serves or measures advertising.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public bool Advertising { get; set; }
+
+        /// <summary>
+        /// True when the SDK reports analytics.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public bool Analytics { get; set; }
+
+        /// <summary>
+        /// True when the SDK reports crashes.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public bool CrashReporting { get; set; }
+
+        /// <summary>
         /// The stable id of the SDK.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Id { get; set; } = string.Empty;
 
         /// <summary>
         /// The display name of the SDK.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Name { get; set; } = string.Empty;
-
-        /// <summary>
-        /// True when the SDK reports crashes.
-        /// </summary>
-        public bool CrashReporting { get; set; }
-
-        /// <summary>
-        /// True when the SDK reports analytics.
-        /// </summary>
-        public bool Analytics { get; set; }
-
-        /// <summary>
-        /// True when the SDK serves or measures advertising.
-        /// </summary>
-        public bool Advertising { get; set; }
 
         /// <summary>
         /// The data signals the SDK contributes.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public List<DataSignal> Signals { get; set; } = new List<DataSignal>();
     }
 
@@ -99,11 +124,36 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class StoreDataInventory
     {
+        private const string ContactsLabel = "Contacts";
+
+        private const string LocationLabel = "Location";
+
+        private static readonly DataLabels AdvertisingActivity = new DataLabels("Usage Data", "Advertising Data", "App activity", "Other actions");
+        private static readonly DataLabels AdvertisingId = new DataLabels("Identifiers", "Advertising Data", "Device or other IDs", "Advertising ID");
+
+        private static readonly PurposeLabels AdvertisingPurpose = new PurposeLabels("Third-Party Advertising", "Advertising or marketing");
+        private static readonly PurposeLabels AnalyticsPurpose = new PurposeLabels("Analytics", "Analytics");
+        private static readonly DataLabels AudioData = new DataLabels("User Content", "Audio Data", "Audio", "Voice or sound recordings");
+        private static readonly DataLabels CoarseLocation = new DataLabels(LocationLabel, "Coarse Location", LocationLabel, "Approximate location");
+        private static readonly DataLabels ContactName = new DataLabels("Contact Info", "Name", "Personal info", "Name");
+        private static readonly DataLabels Contacts = new DataLabels(ContactsLabel, ContactsLabel, ContactsLabel, ContactsLabel);
+        private static readonly DataLabels CrashData = new DataLabels("Diagnostics", "Crash Data", "App info and performance", "Crash logs");
+        private static readonly DataLabels DeviceId = new DataLabels("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs");
+        private static readonly DataLabels EmailAddress = new DataLabels("Contact Info", "Email Address", "Personal info", "Email address");
+        private static readonly PurposeLabels Functionality = new PurposeLabels("App Functionality", "App functionality");
+        private static readonly DataLabels Health = new DataLabels("Health & Fitness", "Health", "Health and fitness", "Health info");
+        private static readonly DataLabels OtherDiagnosticData = new DataLabels("Diagnostics", "Other Diagnostic Data", "App info and performance", "Diagnostics");
+        private static readonly DataLabels PaymentInfo = new DataLabels("Financial Info", "Payment Info", "Financial info", "Payment info");
+        private static readonly DataLabels PhotosOrVideos = new DataLabels("User Content", "Photos or Videos", "Photos and videos", "Photos");
+        private static readonly DataLabels PreciseLocation = new DataLabels(LocationLabel, "Precise Location", LocationLabel, "Precise location");
+        private static readonly DataLabels ProductInteraction = new DataLabels("Usage Data", "Product Interaction", "App activity", "App interactions");
+        private static readonly DataLabels PurchaseHistory = new DataLabels("Purchases", "Purchase History", "Financial info", "Purchase history");
+
+        private static readonly DataLabels UserId = new DataLabels("Identifiers", "User ID", "Personal info", "User IDs");
         /// <summary>
         /// The Apple privacy label data types.
         /// </summary>
         public List<DataCategoryDraft> Apple { get; } = new List<DataCategoryDraft>();
-
         /// <summary>
         /// The Google Data safety collected data types.
         /// </summary>
@@ -158,6 +208,91 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Merges one signal into both store drafts.
+        /// </summary>
+        /// <param name="signal">The signal to add.</param>
+        private void Add(DataSignal signal)
+        {
+            Merge(Apple, signal.AppleCategory, signal.AppleDetail, signal.ApplePurpose, signal.LinkedToUser, signal.UsedForTracking, false);
+            Merge(Google, signal.GoogleCategory, signal.GoogleDetail, signal.GooglePurpose, signal.LinkedToUser, false, signal.SharedWithThirdParties);
+            if (signal.SharedWithThirdParties)
+            {
+                Merge(GoogleShared, signal.GoogleCategory, signal.GoogleDetail, signal.GooglePurpose, signal.LinkedToUser, false, true);
+            }
+        }
+
+        /// <summary>
+        /// Adds the data the app's own code collects, detected from the platform APIs it calls.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        private void AddFirstPartyData(MobileProjectScan scan)
+        {
+            if (scan.CodeContainsAny(
+                "createUser", "createUserWithEmailAndPassword", "signUp", "SignUp", "registerUser",
+                "FirebaseAuth", "GoogleSignIn", "GIDSignIn", "FBSDKLogin", "Auth0", "ASAuthorizationAppleIDProvider"))
+            {
+                Add(Signal(EmailAddress, Functionality, true, false));
+                Add(Signal(ContactName, Functionality, true, false));
+                Add(Signal(UserId, Functionality, true, false));
+            }
+
+            if (scan.CodeContainsAny("CLLocationManager", "FusedLocationProviderClient", "LocationManager", "getLastLocation", "requestLocationUpdates"))
+            {
+                Add(Signal(PreciseLocation, Functionality, true, false));
+            }
+
+            AddMediaData(scan);
+
+            if (scan.CodeContainsAny("CNContactStore", "ContactsContract"))
+            {
+                Add(Signal(Contacts, Functionality, true, false));
+            }
+
+            if (scan.CodeContainsAny("HKHealthStore", "HealthConnectClient"))
+            {
+                Add(Signal(Health, Functionality, true, false));
+            }
+
+            if (scan.CodeContainsAny("StoreKit", "SKPaymentQueue", "BillingClient", "com.android.billingclient"))
+            {
+                Add(Signal(PurchaseHistory, Functionality, true, false));
+            }
+
+            if (scan.CodeContainsAny("STPAPIClient", "com.stripe", "Braintree", "PayPal", "Paddle"))
+            {
+                Add(Signal(PaymentInfo, Functionality, true, false));
+            }
+
+            if (scan.CodeContainsAny("UNUserNotificationCenter", "FirebaseMessaging", "OneSignal", "NotificationManagerCompat"))
+            {
+                Add(Signal(DeviceId, Functionality, true, false));
+            }
+
+            if (scan.CodeContainsAny("identifierForVendor", "Settings.Secure.ANDROID_ID", "getAndroidId"))
+            {
+                Add(Signal(DeviceId, AnalyticsPurpose, true, false));
+            }
+        }
+
+        private void AddMediaData(MobileProjectScan scan)
+        {
+            if (scan.CodeContainsAny("AVCaptureSession", "AVCaptureDevice", "UIImagePickerController", "CameraX", "CameraManager"))
+            {
+                Add(Signal(PhotosOrVideos, Functionality, true, false));
+            }
+
+            if (scan.CodeContainsAny("AVAudioRecorder", "AVAudioEngine", "AudioRecord", "MediaRecorder", "getUserMedia"))
+            {
+                Add(Signal(AudioData, Functionality, true, false));
+            }
+
+            if (scan.CodeContainsAny("PHPhotoLibrary", "PHPickerViewController", "MediaStore.Images", "PickVisualMedia"))
+            {
+                Add(Signal(PhotosOrVideos, Functionality, true, false));
+            }
+        }
+
+        /// <summary>
         /// Detects the known third-party SDKs in dependency files and source code and adds their data signals.
         /// </summary>
         /// <param name="scan">The checkout scan.</param>
@@ -189,110 +324,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Adds the data the app's own code collects, detected from the platform APIs it calls.
-        /// </summary>
-        /// <param name="scan">The checkout scan.</param>
-        private void AddFirstPartyData(MobileProjectScan scan)
-        {
-            if (scan.CodeContainsAny(
-                "createUser", "createUserWithEmailAndPassword", "signUp", "SignUp", "registerUser",
-                "FirebaseAuth", "GoogleSignIn", "GIDSignIn", "FBSDKLogin", "Auth0", "ASAuthorizationAppleIDProvider"))
-            {
-                Add(Signal("Contact Info", "Email Address", "Personal info", "Email address", "App Functionality", "App functionality", true, false));
-                Add(Signal("Contact Info", "Name", "Personal info", "Name", "App Functionality", "App functionality", true, false));
-                Add(Signal("Identifiers", "User ID", "Personal info", "User IDs", "App Functionality", "App functionality", true, false));
-            }
-
-            if (scan.CodeContainsAny("CLLocationManager", "FusedLocationProviderClient", "LocationManager", "getLastLocation", "requestLocationUpdates"))
-            {
-                Add(Signal("Location", "Precise Location", "Location", "Precise location", "App Functionality", "App functionality", true, false));
-            }
-
-            if (scan.CodeContainsAny("AVCaptureSession", "AVCaptureDevice", "UIImagePickerController", "CameraX", "CameraManager"))
-            {
-                Add(Signal("User Content", "Photos or Videos", "Photos and videos", "Photos", "App Functionality", "App functionality", true, false));
-            }
-
-            if (scan.CodeContainsAny("AVAudioRecorder", "AVAudioEngine", "AudioRecord", "MediaRecorder", "getUserMedia"))
-            {
-                Add(Signal("User Content", "Audio Data", "Audio", "Voice or sound recordings", "App Functionality", "App functionality", true, false));
-            }
-
-            if (scan.CodeContainsAny("PHPhotoLibrary", "PHPickerViewController", "MediaStore.Images", "PickVisualMedia"))
-            {
-                Add(Signal("User Content", "Photos or Videos", "Photos and videos", "Photos", "App Functionality", "App functionality", true, false));
-            }
-
-            if (scan.CodeContainsAny("CNContactStore", "ContactsContract"))
-            {
-                Add(Signal("Contacts", "Contacts", "Contacts", "Contacts", "App Functionality", "App functionality", true, false));
-            }
-
-            if (scan.CodeContainsAny("HKHealthStore", "HealthConnectClient"))
-            {
-                Add(Signal("Health & Fitness", "Health", "Health and fitness", "Health info", "App Functionality", "App functionality", true, false));
-            }
-
-            if (scan.CodeContainsAny("StoreKit", "SKPaymentQueue", "BillingClient", "com.android.billingclient"))
-            {
-                Add(Signal("Purchases", "Purchase History", "Financial info", "Purchase history", "App Functionality", "App functionality", true, false));
-            }
-
-            if (scan.CodeContainsAny("STPAPIClient", "com.stripe", "Braintree", "PayPal", "Paddle"))
-            {
-                Add(Signal("Financial Info", "Payment Info", "Financial info", "Payment info", "App Functionality", "App functionality", true, false));
-            }
-
-            if (scan.CodeContainsAny("UNUserNotificationCenter", "FirebaseMessaging", "OneSignal", "NotificationManagerCompat"))
-            {
-                Add(Signal("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs", "App Functionality", "App functionality", true, false));
-            }
-
-            if (scan.CodeContainsAny("identifierForVendor", "Settings.Secure.ANDROID_ID", "getAndroidId"))
-            {
-                Add(Signal("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs", "Analytics", "Analytics", true, false));
-            }
-        }
-
-        /// <summary>
-        /// Reads the privacy manifest's tracking flag and tracking domains into the inventory.
-        /// </summary>
-        /// <param name="scan">The checkout scan.</param>
-        private void ReadManifest(MobileProjectScan scan)
-        {
-            foreach (PlistDocument manifest in scan.PrivacyManifests)
-            {
-                bool? tracking = manifest.GetBoolean("NSPrivacyTracking");
-                if (tracking == true)
-                {
-                    Tracking = true;
-                }
-
-                foreach (string domain in manifest.GetStringArray("NSPrivacyTrackingDomains"))
-                {
-                    if (!string.IsNullOrWhiteSpace(domain) && !TrackingDomains.Contains(domain))
-                    {
-                        TrackingDomains.Add(domain);
-                    }
-                }
-            }
-        }
-
-        /// <summary>
-        /// Merges one signal into both store drafts.
-        /// </summary>
-        /// <param name="signal">The signal to add.</param>
-        private void Add(DataSignal signal)
-        {
-            Merge(Apple, signal.AppleCategory, signal.AppleDetail, signal.ApplePurpose, signal.LinkedToUser, signal.UsedForTracking, false);
-            Merge(Google, signal.GoogleCategory, signal.GoogleDetail, signal.GooglePurpose, signal.LinkedToUser, false, signal.SharedWithThirdParties);
-            if (signal.SharedWithThirdParties)
-            {
-                Merge(GoogleShared, signal.GoogleCategory, signal.GoogleDetail, signal.GooglePurpose, signal.LinkedToUser, false, true);
-            }
-        }
-
-        /// <summary>
         /// Merges one data type into a list, combining purposes and flags when the type is already present.
         /// </summary>
         /// <param name="items">The list to merge into.</param>
@@ -311,21 +342,20 @@ namespace AnointedAutomation.Compliance
             bool usedForTracking,
             bool shared)
         {
-            foreach (DataCategoryDraft existing in items)
+            DataCategoryDraft? existing = items.FirstOrDefault(existing =>
+                string.Equals(existing.Category, category, StringComparison.Ordinal)
+                && string.Equals(existing.Detail, detail, StringComparison.Ordinal));
+            if (existing != null)
             {
-                if (string.Equals(existing.Category, category, StringComparison.Ordinal)
-                    && string.Equals(existing.Detail, detail, StringComparison.Ordinal))
+                if (!existing.Purposes.Contains(purpose))
                 {
-                    if (!existing.Purposes.Contains(purpose))
-                    {
-                        existing.Purposes.Add(purpose);
-                    }
-
-                    existing.linkedToUser = existing.linkedToUser || linkedToUser;
-                    existing.usedForTracking = existing.usedForTracking || usedForTracking;
-                    existing.sharedWithThirdParties = existing.sharedWithThirdParties || shared;
-                    return;
+                    existing.Purposes.Add(purpose);
                 }
+
+                existing.linkedToUser = existing.linkedToUser || linkedToUser;
+                existing.usedForTracking = existing.usedForTracking || usedForTracking;
+                existing.sharedWithThirdParties = existing.sharedWithThirdParties || shared;
+                return;
             }
 
             DataCategoryDraft item = new DataCategoryDraft
@@ -341,39 +371,24 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Builds one signal.
+        /// Reads the privacy manifest's tracking flag and tracking domains into the inventory.
         /// </summary>
-        /// <param name="appleCategory">The Apple category.</param>
-        /// <param name="appleDetail">The Apple detail.</param>
-        /// <param name="googleCategory">The Google category.</param>
-        /// <param name="googleDetail">The Google detail.</param>
-        /// <param name="applePurpose">The Apple purpose.</param>
-        /// <param name="googlePurpose">The Google purpose.</param>
-        /// <param name="linkedToUser">Whether the data is linked to the user.</param>
-        /// <param name="tracking">Whether the data is used for tracking.</param>
-        /// <returns>The signal.</returns>
-        private static DataSignal Signal(
-            string appleCategory,
-            string appleDetail,
-            string googleCategory,
-            string googleDetail,
-            string applePurpose,
-            string googlePurpose,
-            bool linkedToUser,
-            bool tracking)
+        /// <param name="scan">The checkout scan.</param>
+        private void ReadManifest(MobileProjectScan scan)
         {
-            return new DataSignal
+            foreach (PlistDocument manifest in scan.PrivacyManifests)
             {
-                AppleCategory = appleCategory,
-                AppleDetail = appleDetail,
-                GoogleCategory = googleCategory,
-                GoogleDetail = googleDetail,
-                ApplePurpose = applePurpose,
-                GooglePurpose = googlePurpose,
-                LinkedToUser = linkedToUser,
-                UsedForTracking = tracking,
-                SharedWithThirdParties = false
-            };
+                bool? tracking = manifest.GetBoolean("NSPrivacyTracking");
+                if (tracking == true)
+                {
+                    Tracking = true;
+                }
+
+                foreach (string domain in manifest.GetStringArray("NSPrivacyTrackingDomains").Where(domain => !string.IsNullOrWhiteSpace(domain) && !TrackingDomains.Contains(domain)))
+                {
+                    TrackingDomains.Add(domain);
+                }
+            }
         }
 
         /// <summary>
@@ -393,9 +408,9 @@ namespace AnointedAutomation.Compliance
                     false,
                     () => new List<DataSignal>
                     {
-                        SharedSignal("Usage Data", "Product Interaction", "App activity", "App interactions", "Analytics", "Analytics", false),
-                        SharedSignal("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs", "Analytics", "Analytics", false),
-                        SharedSignal("Diagnostics", "Other Diagnostic Data", "App info and performance", "Diagnostics", "Analytics", "Analytics", false)
+                        SharedSignal(ProductInteraction, AnalyticsPurpose, false),
+                        SharedSignal(DeviceId, AnalyticsPurpose, false),
+                        SharedSignal(OtherDiagnosticData, AnalyticsPurpose, false)
                     }),
                 new SdkRule(
                     "firebase-crashlytics",
@@ -406,8 +421,8 @@ namespace AnointedAutomation.Compliance
                     false,
                     () => new List<DataSignal>
                     {
-                        SharedSignal("Diagnostics", "Crash Data", "App info and performance", "Crash logs", "App Functionality", "App functionality", false),
-                        SharedSignal("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs", "App Functionality", "App functionality", false)
+                        SharedSignal(CrashData, Functionality, false),
+                        SharedSignal(DeviceId, Functionality, false)
                     }),
                 new SdkRule(
                     "sentry",
@@ -418,9 +433,9 @@ namespace AnointedAutomation.Compliance
                     false,
                     () => new List<DataSignal>
                     {
-                        SharedSignal("Diagnostics", "Crash Data", "App info and performance", "Crash logs", "App Functionality", "App functionality", false),
-                        SharedSignal("Diagnostics", "Other Diagnostic Data", "App info and performance", "Diagnostics", "Analytics", "Analytics", false),
-                        SharedSignal("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs", "Analytics", "Analytics", false)
+                        SharedSignal(CrashData, Functionality, false),
+                        SharedSignal(OtherDiagnosticData, AnalyticsPurpose, false),
+                        SharedSignal(DeviceId, AnalyticsPurpose, false)
                     }),
                 new SdkRule(
                     "admob",
@@ -431,10 +446,10 @@ namespace AnointedAutomation.Compliance
                     true,
                     () => new List<DataSignal>
                     {
-                        SharedTrackingSignal("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs", "Analytics", "Analytics"),
-                        SharedTrackingSignal("Identifiers", "Advertising Data", "Device or other IDs", "Advertising ID", "Third-Party Advertising", "Advertising or marketing"),
-                        SharedSignal("Usage Data", "Advertising Data", "App activity", "Other actions", "Analytics", "Analytics", false),
-                        SharedSignal("Location", "Coarse Location", "Location", "Approximate location", "Third-Party Advertising", "Advertising or marketing", true)
+                        SharedTrackingSignal(DeviceId, AnalyticsPurpose),
+                        SharedTrackingSignal(AdvertisingId, AdvertisingPurpose),
+                        SharedSignal(AdvertisingActivity, AnalyticsPurpose, false),
+                        SharedSignal(CoarseLocation, AdvertisingPurpose, true)
                     }),
                 new SdkRule(
                     "facebook-sdk",
@@ -445,10 +460,10 @@ namespace AnointedAutomation.Compliance
                     true,
                     () => new List<DataSignal>
                     {
-                        SharedSignal("Contact Info", "Email Address", "Personal info", "Email address", "App Functionality", "App functionality", true),
-                        SharedSignal("Identifiers", "User ID", "Personal info", "User IDs", "App Functionality", "App functionality", true),
-                        SharedTrackingSignal("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs", "Analytics", "Analytics"),
-                        SharedTrackingSignal("Identifiers", "Advertising Data", "Device or other IDs", "Advertising ID", "Third-Party Advertising", "Advertising or marketing")
+                        SharedSignal(EmailAddress, Functionality, true),
+                        SharedSignal(UserId, Functionality, true),
+                        SharedTrackingSignal(DeviceId, AnalyticsPurpose),
+                        SharedTrackingSignal(AdvertisingId, AdvertisingPurpose)
                     }),
                 new SdkRule(
                     "google-sign-in",
@@ -459,9 +474,9 @@ namespace AnointedAutomation.Compliance
                     false,
                     () => new List<DataSignal>
                     {
-                        SharedSignal("Contact Info", "Email Address", "Personal info", "Email address", "App Functionality", "App functionality", true),
-                        SharedSignal("Contact Info", "Name", "Personal info", "Name", "App Functionality", "App functionality", true),
-                        SharedSignal("Identifiers", "User ID", "Personal info", "User IDs", "App Functionality", "App functionality", true)
+                        SharedSignal(EmailAddress, Functionality, true),
+                        SharedSignal(ContactName, Functionality, true),
+                        SharedSignal(UserId, Functionality, true)
                     }),
                 new SdkRule(
                     "auth0",
@@ -472,8 +487,8 @@ namespace AnointedAutomation.Compliance
                     false,
                     () => new List<DataSignal>
                     {
-                        SharedSignal("Contact Info", "Email Address", "Personal info", "Email address", "App Functionality", "App functionality", true),
-                        SharedSignal("Identifiers", "User ID", "Personal info", "User IDs", "App Functionality", "App functionality", true)
+                        SharedSignal(EmailAddress, Functionality, true),
+                        SharedSignal(UserId, Functionality, true)
                     }),
                 new SdkRule(
                     "amplitude",
@@ -484,8 +499,8 @@ namespace AnointedAutomation.Compliance
                     false,
                     () => new List<DataSignal>
                     {
-                        SharedSignal("Usage Data", "Product Interaction", "App activity", "App interactions", "Analytics", "Analytics", false),
-                        SharedSignal("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs", "Analytics", "Analytics", false)
+                        SharedSignal(ProductInteraction, AnalyticsPurpose, false),
+                        SharedSignal(DeviceId, AnalyticsPurpose, false)
                     }),
                 new SdkRule(
                     "mixpanel",
@@ -496,8 +511,8 @@ namespace AnointedAutomation.Compliance
                     false,
                     () => new List<DataSignal>
                     {
-                        SharedSignal("Usage Data", "Product Interaction", "App activity", "App interactions", "Analytics", "Analytics", false),
-                        SharedSignal("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs", "Analytics", "Analytics", false)
+                        SharedSignal(ProductInteraction, AnalyticsPurpose, false),
+                        SharedSignal(DeviceId, AnalyticsPurpose, false)
                     }),
                 new SdkRule(
                     "segment",
@@ -508,8 +523,8 @@ namespace AnointedAutomation.Compliance
                     false,
                     () => new List<DataSignal>
                     {
-                        SharedSignal("Usage Data", "Product Interaction", "App activity", "App interactions", "Analytics", "Analytics", false),
-                        SharedSignal("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs", "Analytics", "Analytics", false)
+                        SharedSignal(ProductInteraction, AnalyticsPurpose, false),
+                        SharedSignal(DeviceId, AnalyticsPurpose, false)
                     }),
                 new SdkRule(
                     "onesignal",
@@ -520,8 +535,8 @@ namespace AnointedAutomation.Compliance
                     false,
                     () => new List<DataSignal>
                     {
-                        SharedSignal("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs", "App Functionality", "App functionality", false),
-                        SharedSignal("Usage Data", "Product Interaction", "App activity", "App interactions", "Analytics", "Analytics", false)
+                        SharedSignal(DeviceId, Functionality, false),
+                        SharedSignal(ProductInteraction, AnalyticsPurpose, false)
                     }),
                 new SdkRule(
                     "appsflyer",
@@ -532,9 +547,9 @@ namespace AnointedAutomation.Compliance
                     true,
                     () => new List<DataSignal>
                     {
-                        SharedTrackingSignal("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs", "Analytics", "Analytics"),
-                        SharedTrackingSignal("Identifiers", "Advertising Data", "Device or other IDs", "Advertising ID", "Third-Party Advertising", "Advertising or marketing"),
-                        SharedSignal("Usage Data", "Product Interaction", "App activity", "App interactions", "Analytics", "Analytics", false)
+                        SharedTrackingSignal(DeviceId, AnalyticsPurpose),
+                        SharedTrackingSignal(AdvertisingId, AdvertisingPurpose),
+                        SharedSignal(ProductInteraction, AnalyticsPurpose, false)
                     }),
                 new SdkRule(
                     "adjust",
@@ -545,8 +560,8 @@ namespace AnointedAutomation.Compliance
                     true,
                     () => new List<DataSignal>
                     {
-                        SharedTrackingSignal("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs", "Analytics", "Analytics"),
-                        SharedTrackingSignal("Identifiers", "Advertising Data", "Device or other IDs", "Advertising ID", "Third-Party Advertising", "Advertising or marketing")
+                        SharedTrackingSignal(DeviceId, AnalyticsPurpose),
+                        SharedTrackingSignal(AdvertisingId, AdvertisingPurpose)
                     }),
                 new SdkRule(
                     "branch",
@@ -557,8 +572,8 @@ namespace AnointedAutomation.Compliance
                     true,
                     () => new List<DataSignal>
                     {
-                        SharedTrackingSignal("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs", "Analytics", "Analytics"),
-                        SharedSignal("Usage Data", "Product Interaction", "App activity", "App interactions", "Analytics", "Analytics", false)
+                        SharedTrackingSignal(DeviceId, AnalyticsPurpose),
+                        SharedSignal(ProductInteraction, AnalyticsPurpose, false)
                     }),
                 new SdkRule(
                     "stripe",
@@ -569,8 +584,8 @@ namespace AnointedAutomation.Compliance
                     false,
                     () => new List<DataSignal>
                     {
-                        SharedSignal("Financial Info", "Payment Info", "Financial info", "Payment info", "App Functionality", "App functionality", true),
-                        SharedSignal("Purchases", "Purchase History", "Financial info", "Purchase history", "App Functionality", "App functionality", true)
+                        SharedSignal(PaymentInfo, Functionality, true),
+                        SharedSignal(PurchaseHistory, Functionality, true)
                     }),
                 new SdkRule(
                     "braintree",
@@ -581,7 +596,7 @@ namespace AnointedAutomation.Compliance
                     false,
                     () => new List<DataSignal>
                     {
-                        SharedSignal("Financial Info", "Payment Info", "Financial info", "Payment info", "App Functionality", "App functionality", true)
+                        SharedSignal(PaymentInfo, Functionality, true)
                     }),
                 new SdkRule(
                     "paypal",
@@ -592,7 +607,7 @@ namespace AnointedAutomation.Compliance
                     false,
                     () => new List<DataSignal>
                     {
-                        SharedSignal("Financial Info", "Payment Info", "Financial info", "Payment info", "App Functionality", "App functionality", true)
+                        SharedSignal(PaymentInfo, Functionality, true)
                     }),
                 new SdkRule(
                     "revenuecat",
@@ -603,8 +618,8 @@ namespace AnointedAutomation.Compliance
                     false,
                     () => new List<DataSignal>
                     {
-                        SharedSignal("Purchases", "Purchase History", "Financial info", "Purchase history", "App Functionality", "App functionality", true),
-                        SharedSignal("Identifiers", "User ID", "Personal info", "User IDs", "Analytics", "Analytics", true)
+                        SharedSignal(PurchaseHistory, Functionality, true),
+                        SharedSignal(UserId, AnalyticsPurpose, true)
                     })
             };
 
@@ -614,24 +629,16 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// Builds a signal shared with a third-party SDK.
         /// </summary>
-        /// <param name="appleCategory">The Apple category.</param>
-        /// <param name="appleDetail">The Apple detail.</param>
-        /// <param name="googleCategory">The Google category.</param>
-        /// <param name="googleDetail">The Google detail.</param>
-        /// <param name="applePurpose">The Apple purpose.</param>
-        /// <param name="googlePurpose">The Google purpose.</param>
+        /// <param name="labels">The category and detail names for both stores.</param>
+        /// <param name="purpose">The purposes for both stores.</param>
         /// <param name="linkedToUser">Whether the data is linked to the user.</param>
         /// <returns>The signal.</returns>
         private static DataSignal SharedSignal(
-            string appleCategory,
-            string appleDetail,
-            string googleCategory,
-            string googleDetail,
-            string applePurpose,
-            string googlePurpose,
+            DataLabels labels,
+            PurposeLabels purpose,
             bool linkedToUser)
         {
-            DataSignal signal = Signal(appleCategory, appleDetail, googleCategory, googleDetail, applePurpose, googlePurpose, linkedToUser, false);
+            DataSignal signal = Signal(labels, purpose, linkedToUser, false);
             signal.SharedWithThirdParties = true;
             return signal;
         }
@@ -639,25 +646,51 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// Builds a tracking signal shared with a third-party SDK.
         /// </summary>
-        /// <param name="appleCategory">The Apple category.</param>
-        /// <param name="appleDetail">The Apple detail.</param>
-        /// <param name="googleCategory">The Google category.</param>
-        /// <param name="googleDetail">The Google detail.</param>
-        /// <param name="applePurpose">The Apple purpose.</param>
-        /// <param name="googlePurpose">The Google purpose.</param>
+        /// <param name="labels">The category and detail names for both stores.</param>
+        /// <param name="purpose">The purposes for both stores.</param>
         /// <returns>The signal.</returns>
         private static DataSignal SharedTrackingSignal(
-            string appleCategory,
-            string appleDetail,
-            string googleCategory,
-            string googleDetail,
-            string applePurpose,
-            string googlePurpose)
+            DataLabels labels,
+            PurposeLabels purpose)
         {
-            DataSignal signal = SharedSignal(appleCategory, appleDetail, googleCategory, googleDetail, applePurpose, googlePurpose, true);
+            DataSignal signal = SharedSignal(labels, purpose, true);
             signal.UsedForTracking = true;
             return signal;
         }
+
+        /// <summary>
+        /// Builds one signal.
+        /// </summary>
+        /// <param name="labels">The category and detail names for both stores.</param>
+        /// <param name="purpose">The purposes for both stores.</param>
+        /// <param name="linkedToUser">Whether the data is linked to the user.</param>
+        /// <param name="tracking">Whether the data is used for tracking.</param>
+        /// <returns>The signal.</returns>
+        private static DataSignal Signal(
+            DataLabels labels,
+            PurposeLabels purpose,
+            bool linkedToUser,
+            bool tracking)
+        {
+            return new DataSignal
+            {
+                AppleCategory = labels.AppleCategory,
+                AppleDetail = labels.AppleDetail,
+                GoogleCategory = labels.GoogleCategory,
+                GoogleDetail = labels.GoogleDetail,
+                ApplePurpose = purpose.Apple,
+                GooglePurpose = purpose.Google,
+                LinkedToUser = linkedToUser,
+                UsedForTracking = tracking,
+                SharedWithThirdParties = false
+            };
+        }
+
+        /// <summary>Equivalent store-specific labels for one kind of collected data.</summary>
+        private sealed record DataLabels(string AppleCategory, string AppleDetail, string GoogleCategory, string GoogleDetail);
+
+        /// <summary>Equivalent store-specific purposes for a data use.</summary>
+        private sealed record PurposeLabels(string Apple, string Google);
 
         /// <summary>
         /// One SDK detection rule.
@@ -693,39 +726,46 @@ namespace AnointedAutomation.Compliance
             }
 
             /// <summary>
+            /// True when the SDK serves or measures advertising.
+            /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+            public bool Advertising { get; }
+
+            /// <summary>
+            /// True when the SDK reports analytics.
+            /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+            public bool Analytics { get; }
+
+            /// <summary>
+            /// True when the SDK reports crashes.
+            /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+            public bool CrashReporting { get; }
+
+            /// <summary>
             /// The stable id.
             /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string Id { get; }
 
             /// <summary>
             /// The display name.
             /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public string Name { get; }
-
-            /// <summary>
-            /// The tokens that identify the SDK.
-            /// </summary>
-            public string[] Tokens { get; }
-
-            /// <summary>
-            /// True when the SDK reports crashes.
-            /// </summary>
-            public bool CrashReporting { get; }
-
-            /// <summary>
-            /// True when the SDK reports analytics.
-            /// </summary>
-            public bool Analytics { get; }
-
-            /// <summary>
-            /// True when the SDK serves or measures advertising.
-            /// </summary>
-            public bool Advertising { get; }
 
             /// <summary>
             /// Builds the data signals of the SDK.
             /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(6)]
             public Func<List<DataSignal>> SignalFactory { get; }
+
+            /// <summary>
+            /// The tokens that identify the SDK.
+            /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+            public string[] Tokens { get; }
 
             /// <summary>
             /// Builds the data signals of the SDK.

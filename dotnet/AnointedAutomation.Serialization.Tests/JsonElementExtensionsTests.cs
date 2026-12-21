@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using AnointedAutomation.Serialization.Json;
 using Xunit;
 
@@ -14,174 +14,28 @@ namespace AnointedAutomation.Serialization.Tests
 {
     public class JsonElementExtensionsTests
     {
-        private static JsonElement P(string json) => JsonDocument.Parse(json).RootElement.Clone();
-
-        // { "v": <json> }
-        private static JsonElement V(string valueJson) => P("{\"v\":" + valueJson + "}");
 
         private static readonly JsonElement NonObject = P("[1,2]");
         private static readonly JsonElement Undefined = default;
 
+        /// <summary>
+        /// Proves the array readers are total over a present-but-not-an-array property and a missing one: TryGetArray
+        /// leaves its out element undefined and GetStringArray yields an empty list, the behaviour the deleted
+        /// AnointedAutomation.Optimization copy pinned and callers rely on when they chain the result.
+        /// </summary>
         [Fact]
-        public void NonObjectReceivers_NeverThrow()
+        public void ArrayReaders_NonArrayAndMissingPropertiesYieldUndefinedAndEmpty()
         {
-            foreach (JsonElement e in new[] { NonObject, Undefined, P("\"s\""), P("5"), P("null") })
-            {
-                Assert.Null(e.GetStringOrNull("v"));
-                Assert.Equal(string.Empty, e.GetStringOrEmpty("v"));
-                Assert.Null(e.GetStringOrRawTextOrNull("v"));
-                Assert.Null(e.GetStringOrToString("v"));
-                Assert.Equal(string.Empty, e.GetToStringOrEmpty("v"));
-                Assert.Null(e.GetInt64CoercedOrNull("v"));
-                Assert.Null(e.GetDoubleCoercedOrNull("v"));
-                Assert.Null(e.GetDecimalCoercedOrNull("v"));
-                Assert.Null(e.GetBoolOrNull("v"));
-                Assert.False(e.GetBoolLenient("v"));
-                Assert.True(e.GetBoolOrDefault("v", true));
-                Assert.False(e.HasProperty("v"));
-                Assert.Equal(JsonValueKind.Undefined, e.GetElementOrDefault("v").ValueKind);
-                Assert.False(e.TryGetNonNull("v", out _));
-                Assert.False(e.TryGetPropertySafe("v", out _));
-                Assert.Empty(e.GetStringArray("v"));
-                Assert.Empty(e.EnumerateConnection("v"));
-                Assert.Null(e.GetUtcDateTimeOrNull("v"));
-                Assert.Null(e.GetUnixSecondsOrIsoUtcOrNull("a", "b"));
-            }
-        }
+            JsonElement e = P("{\"text\":\"x\",\"arr\":[\"a\",2,\"b\"]}");
 
-        // ---------------- strings
+            Assert.False(e.TryGetArray("text", out JsonElement notArray));
+            Assert.Equal(JsonValueKind.Undefined, notArray.ValueKind);
+            Assert.False(e.TryGetArray("missing", out JsonElement missing));
+            Assert.Equal(JsonValueKind.Undefined, missing.ValueKind);
 
-        [Theory]
-        [InlineData("\"a\"", "a")]
-        [InlineData("\" a \"", " a ")]
-        [InlineData("\"\"", "")]
-        [InlineData("1", null)]
-        [InlineData("true", null)]
-        [InlineData("null", null)]
-        [InlineData("{}", null)]
-        public void GetStringOrNull(string json, string? expected)
-        {
-            Assert.Equal(expected, V(json).GetStringOrNull("v"));
-            string expectedOrEmpty = string.Empty;
-            if (expected != null)
-            {
-                expectedOrEmpty = expected;
-            }
-            Assert.Equal(expectedOrEmpty, V(json).GetStringOrEmpty("v"));
-            Assert.Null(V(json).GetStringOrNull("missing"));
-        }
-
-        [Theory]
-        [InlineData("\"a\"", "a", "a", "a")]
-        [InlineData("\" \"", " ", null, null)]
-        [InlineData("\" a \"", " a ", " a ", "a")]
-        [InlineData("\"\"", null, null, null)]
-        [InlineData("2", null, null, null)]
-        public void EmptyBlankTrimmedVariants(string json, string? nonEmpty, string? nonBlank, string? trimmed)
-        {
-            Assert.Equal(nonEmpty, V(json).GetNonEmptyStringOrNull("v"));
-            Assert.Equal(nonBlank, V(json).GetNonBlankStringOrNull("v"));
-            Assert.Equal(trimmed, V(json).GetTrimmedStringOrNull("v"));
-        }
-
-        [Theory]
-        [InlineData("\"x\"", "x")]
-        [InlineData("12", "12")]
-        [InlineData("1.50", "1.50")]
-        [InlineData("1e3", "1e3")]
-        [InlineData("true", null)]
-        [InlineData("null", null)]
-        [InlineData("[1]", null)]
-        public void GetStringOrNumberStringOrNull(string json, string? expected)
-        {
-            Assert.Equal(expected, V(json).GetStringOrNumberStringOrNull("v"));
-            string expectedOrEmpty = string.Empty;
-            if (expected != null)
-            {
-                expectedOrEmpty = expected;
-            }
-            Assert.Equal(expectedOrEmpty, V(json).GetStringOrNumberStringOrEmpty("v"));
-        }
-
-        [Theory]
-        [InlineData("\" \"", null)]
-        [InlineData("\" 1.5 \"", " 1.5 ")]
-        [InlineData("-84.3", "-84.3")]
-        [InlineData("true", null)]
-        public void GetNonBlankStringOrNumberStringOrNull(string json, string? expected) =>
-            Assert.Equal(expected, V(json).GetNonBlankStringOrNumberStringOrNull("v"));
-
-        [Theory]
-        [InlineData("\"x\"", "x")]
-        [InlineData("\"\"", "")]
-        [InlineData("12.0", "12.0")]
-        [InlineData("true", "true")]
-        [InlineData("false", "false")]
-        [InlineData("{\"a\":1}", "{\"a\":1}")]
-        [InlineData("[1,2]", "[1,2]")]
-        [InlineData("null", null)]
-        public void GetStringOrRawTextOrNull(string json, string? expected) =>
-            Assert.Equal(expected, V(json).GetStringOrRawTextOrNull("v"));
-
-        [Theory]
-        [InlineData("\"x\"", "x")]
-        [InlineData("\" \"", " ")]
-        [InlineData("\"\"", null)]
-        [InlineData("7", "7")]
-        [InlineData("true", "true")]
-        [InlineData("false", "false")]
-        [InlineData("null", null)]
-        [InlineData("{}", null)]
-        [InlineData("[]", null)]
-        public void GetScalarTextOrNull(string json, string? expected) =>
-            Assert.Equal(expected, V(json).GetScalarTextOrNull("v"));
-
-        [Theory]
-        [InlineData("\"x\"", "x")]
-        [InlineData("12", "12")]
-        [InlineData("true", "True")]
-        [InlineData("null", "")]
-        [InlineData("{\"a\":1}", "{\"a\":1}")]
-        public void GetStringOrToString(string json, string expected)
-        {
-            Assert.Equal(expected, V(json).GetStringOrToString("v"));
-            Assert.Equal(expected, V(json).GetToStringOrEmpty("v"));
-            Assert.Null(V(json).GetStringOrToString("missing"));
-            Assert.Equal(string.Empty, V(json).GetToStringOrEmpty("missing"));
-        }
-
-        [Fact]
-        public void GetFirstNonBlankStringOrNull()
-        {
-            JsonElement e = P("{\"a\":\" \",\"b\":5,\"c\":\" x \",\"d\":\"y\"}");
-            Assert.Equal(" x ", e.GetFirstNonBlankStringOrNull("missing", "a", "b", "c", "d"));
-            Assert.Null(e.GetFirstNonBlankStringOrNull("a", "b"));
-            Assert.Null(e.GetFirstNonBlankStringOrNull(null));
-        }
-
-        [Theory]
-        [InlineData("\"x\"", "x", "x", "\"x\"")]
-        [InlineData("5", "5", "5", "5")]
-        [InlineData("true", "true", "True", "true")]
-        [InlineData("null", null, "", null)]
-        public void ValueLevelStrings(string json, string? rawOrNull, string toStr, string? rawText)
-        {
-            JsonElement v = V(json).GetElementOrDefault("v");
-            Assert.Equal(rawOrNull, v.AsStringOrRawTextOrNull());
-            Assert.Equal(toStr, v.AsStringOrToString());
-            Assert.Equal(rawText, v.RawTextOrNull());
-            JsonElement? nullable = v;
-            Assert.Equal(rawText, nullable.RawTextOrNull());
-        }
-
-        [Fact]
-        public void ValueLevel_UndefinedAndNoValue()
-        {
-            Assert.Null(Undefined.AsStringOrRawTextOrNull());
-            Assert.Equal(string.Empty, Undefined.AsStringOrToString());
-            Assert.Null(Undefined.RawTextOrNull());
-            JsonElement? none = null;
-            Assert.Null(none.RawTextOrNull());
+            Assert.Empty(e.GetStringArray("text"));
+            Assert.Empty(e.GetStringArray("missing"));
+            Assert.Equal(new List<string> { "a", "b" }, e.GetStringArray("arr"));
         }
 
         // ---------------- booleans
@@ -211,8 +65,218 @@ namespace AnointedAutomation.Serialization.Tests
         }
 
         [Fact]
+        public void Connections()
+        {
+            JsonElement nodes = P("{\"c\":{\"nodes\":[{\"id\":1},{\"id\":2}]}}");
+            JsonElement edges = P("{\"c\":{\"edges\":[{\"node\":{\"id\":3}},{\"cursor\":\"x\"},5]}}");
+            Assert.Equal(new long?[] { 1, 2 }, nodes.EnumerateConnection("c").Select(x => x.GetInt64OrNull("id")).ToArray());
+            Assert.Equal(new long?[] { 3 }, edges.EnumerateConnection("c").Select(x => x.GetInt64OrNull("id")).ToArray());
+            Assert.Empty(P("{\"c\":5}").EnumerateConnection("c"));
+            Assert.Empty(P("{\"c\":{}}").EnumerateConnection("c"));
+            Assert.Empty(NonObject.EnumerateConnectionNodes());
+        }
+
+        [Theory]
+        [InlineData("19.99", "19.99", "19.99", "19.99")]
+        [InlineData("\"19.99\"", null, "19.99", "19.99")]
+        [InlineData("\"1,234.50\"", null, "1234.50", "1234.50")]
+        [InlineData("\"$5\"", null, null, null)]
+        [InlineData("\"(5)\"", null, null, "-5")]
+        [InlineData("\"1e2\"", null, null, "100")]
+        [InlineData("\" \"", null, null, null)]
+        [InlineData("1e400", null, null, null)]
+        [InlineData("true", null, null, null)]
+        public void Decimals(string json, string? strict, string? number, string? any)
+        {
+            JsonElement e = V(json);
+            Assert.Equal(strict == null ? (decimal?)null : decimal.Parse(strict, CultureInfo.InvariantCulture), e.GetDecimalOrNull("v"));
+            Assert.Equal(number == null ? (decimal?)null : decimal.Parse(number, CultureInfo.InvariantCulture), e.GetDecimalCoercedOrNull("v"));
+            Assert.Equal(any == null ? (decimal?)null : decimal.Parse(any, CultureInfo.InvariantCulture), e.GetDecimalCoercedOrNull("v", NumberStyles.Any));
+        }
+
+        // ---------------- doubles / decimals
+
+        [Theory]
+        [InlineData("1.5", 1.5, 1.5)]
+        [InlineData("\"1.5\"", 1.5, null)]
+        [InlineData("\" 2 \"", 2.0, null)]
+        [InlineData("\"1e3\"", 1000.0, null)]
+        [InlineData("\"1,000\"", null, null)]
+        [InlineData("\"abc\"", null, null)]
+        [InlineData("true", null, null)]
+        [InlineData("null", null, null)]
+        public void Doubles(string json, double? coerced, double? strict)
+        {
+            JsonElement e = V(json);
+            Assert.Equal(coerced, e.GetDoubleCoercedOrNull("v"));
+            double coercedOrZero = 0.0;
+            double coercedOrNine = 9.0;
+            double strictOrSeven = 7.0;
+            if (coerced != null)
+            {
+                coercedOrZero = coerced.Value;
+                coercedOrNine = coerced.Value;
+            }
+            if (strict != null)
+            {
+                strictOrSeven = strict.Value;
+            }
+            Assert.Equal(coercedOrZero, e.GetDoubleCoercedOr("v"));
+            Assert.Equal(coercedOrNine, e.GetDoubleCoercedOr("v", 9));
+            Assert.Equal(strict, e.GetDoubleOrNull("v"));
+            Assert.Equal(strictOrSeven, e.GetDoubleOr("v", 7));
+            Assert.Equal(coerced.HasValue, e.GetElementOrDefault("v").TryGetDoubleLenient(out double d));
+            Assert.Equal(coercedOrZero, d);
+        }
+
+        [Fact]
+        public void Doubles_StylesAreHonored() =>
+            Assert.Equal(1000.0, V("\"1,000\"").GetDoubleCoercedOrNull("v", NumberStyles.Float | NumberStyles.AllowThousands));
+
+        // ---------------- elements
+
+        [Fact]
+        public void Elements()
+        {
+            JsonElement e = P("{\"a\":{\"b\":{\"c\":\"deep\"}},\"n\":null,\"arr\":[\"x\",1,\"y\",null]}");
+            Assert.Equal("deep", e.GetPathOrDefault("a", "b").GetStringOrNull("c"));
+            Assert.Equal("deep", e.GetPathOrDefault("a", "b", "c").GetString());
+            Assert.Equal(JsonValueKind.Undefined, e.GetPathOrDefault("a", "zz", "c").ValueKind);
+            Assert.Equal(JsonValueKind.Object, e.GetPathOrDefault(null).ValueKind);
+            Assert.True(e.HasProperty("n"));
+            Assert.True(e.TryGetPropertySafe("n", out JsonElement n));
+            Assert.Equal(JsonValueKind.Null, n.ValueKind);
+            Assert.False(e.TryGetNonNull("n", out JsonElement nn));
+            Assert.Equal(JsonValueKind.Undefined, nn.ValueKind);
+            Assert.True(e.TryGetNonNull("a", out _));
+            Assert.Equal(new List<string> { "x", "y" }, e.GetStringArray("arr"));
+            Assert.False(e.TryGetArray("a", out _));
+        }
+
+        [Theory]
+        [InlineData("\"a\"", "a", "a", "a")]
+        [InlineData("\" \"", " ", null, null)]
+        [InlineData("\" a \"", " a ", " a ", "a")]
+        [InlineData("\"\"", null, null, null)]
+        [InlineData("2", null, null, null)]
+        public void EmptyBlankTrimmedVariants(string json, string? nonEmpty, string? nonBlank, string? trimmed)
+        {
+            Assert.Equal(nonEmpty, V(json).GetNonEmptyStringOrNull("v"));
+            Assert.Equal(nonBlank, V(json).GetNonBlankStringOrNull("v"));
+            Assert.Equal(trimmed, V(json).GetTrimmedStringOrNull("v"));
+        }
+
+        [Fact]
         public void GetBoolOrDefault_UsesDefaultForNonBool() =>
             Assert.True(V("\"false\"").GetBoolOrDefault("v", true));
+
+        [Fact]
+        public void GetFirstNonBlankStringOrNull()
+        {
+            JsonElement e = P("{\"a\":\" \",\"b\":5,\"c\":\" x \",\"d\":\"y\"}");
+            Assert.Equal(" x ", e.GetFirstNonBlankStringOrNull("missing", "a", "b", "c", "d"));
+            Assert.Null(e.GetFirstNonBlankStringOrNull("a", "b"));
+            Assert.Null(e.GetFirstNonBlankStringOrNull(null));
+        }
+
+        [Theory]
+        [InlineData("\" \"", null)]
+        [InlineData("\" 1.5 \"", " 1.5 ")]
+        [InlineData("-84.3", "-84.3")]
+        [InlineData("true", null)]
+        public void GetNonBlankStringOrNumberStringOrNull(string json, string? expected) =>
+            Assert.Equal(expected, V(json).GetNonBlankStringOrNumberStringOrNull("v"));
+
+        [Theory]
+        [InlineData("\"x\"", "x")]
+        [InlineData("\" \"", " ")]
+        [InlineData("\"\"", null)]
+        [InlineData("7", "7")]
+        [InlineData("true", "true")]
+        [InlineData("false", "false")]
+        [InlineData("null", null)]
+        [InlineData("{}", null)]
+        [InlineData("[]", null)]
+        public void GetScalarTextOrNull(string json, string? expected) =>
+            Assert.Equal(expected, V(json).GetScalarTextOrNull("v"));
+
+        // ---------------- strings
+
+        [Theory]
+        [InlineData("\"a\"", "a")]
+        [InlineData("\" a \"", " a ")]
+        [InlineData("\"\"", "")]
+        [InlineData("1", null)]
+        [InlineData("true", null)]
+        [InlineData("null", null)]
+        [InlineData("{}", null)]
+        public void GetStringOrNull(string json, string? expected)
+        {
+            Assert.Equal(expected, V(json).GetStringOrNull("v"));
+            string expectedOrEmpty = string.Empty;
+            if (expected != null)
+            {
+                expectedOrEmpty = expected;
+            }
+            Assert.Equal(expectedOrEmpty, V(json).GetStringOrEmpty("v"));
+            Assert.Null(V(json).GetStringOrNull("missing"));
+        }
+
+        [Theory]
+        [InlineData("\"x\"", "x")]
+        [InlineData("12", "12")]
+        [InlineData("1.50", "1.50")]
+        [InlineData("1e3", "1e3")]
+        [InlineData("true", null)]
+        [InlineData("null", null)]
+        [InlineData("[1]", null)]
+        public void GetStringOrNumberStringOrNull(string json, string? expected)
+        {
+            Assert.Equal(expected, V(json).GetStringOrNumberStringOrNull("v"));
+            string expectedOrEmpty = string.Empty;
+            if (expected != null)
+            {
+                expectedOrEmpty = expected;
+            }
+            Assert.Equal(expectedOrEmpty, V(json).GetStringOrNumberStringOrEmpty("v"));
+        }
+
+        [Theory]
+        [InlineData("\"x\"", "x")]
+        [InlineData("\"\"", "")]
+        [InlineData("12.0", "12.0")]
+        [InlineData("true", "true")]
+        [InlineData("false", "false")]
+        [InlineData("{\"a\":1}", "{\"a\":1}")]
+        [InlineData("[1,2]", "[1,2]")]
+        [InlineData("null", null)]
+        public void GetStringOrRawTextOrNull(string json, string? expected) =>
+            Assert.Equal(expected, V(json).GetStringOrRawTextOrNull("v"));
+
+        [Theory]
+        [InlineData("\"x\"", "x")]
+        [InlineData("12", "12")]
+        [InlineData("true", "True")]
+        [InlineData("null", "")]
+        [InlineData("{\"a\":1}", "{\"a\":1}")]
+        public void GetStringOrToString(string json, string expected)
+        {
+            Assert.Equal(expected, V(json).GetStringOrToString("v"));
+            Assert.Equal(expected, V(json).GetToStringOrEmpty("v"));
+            Assert.Null(V(json).GetStringOrToString("missing"));
+            Assert.Equal(string.Empty, V(json).GetToStringOrEmpty("missing"));
+        }
+
+        [Fact]
+        public void IgnoreCaseLookup()
+        {
+            JsonElement e = P("{\"Data\":1,\"data\":2}");
+            Assert.True(e.TryGetPropertyIgnoreCase("DATA", out JsonElement v));
+            Assert.Equal(1, v.GetInt32());
+            Assert.False(e.TryGetPropertyIgnoreCase("nope", out JsonElement miss));
+            Assert.Equal(JsonValueKind.Undefined, miss.ValueKind);
+            Assert.False(NonObject.TryGetPropertyIgnoreCase("Data", out _));
+        }
 
         // ---------------- integers
 
@@ -283,63 +347,83 @@ namespace AnointedAutomation.Serialization.Tests
             Assert.Equal(expected, V(json).GetInt64JsParseIntOrNull("v"));
 
         [Fact]
-        public void ParseIntLeading_Null() => Assert.Null(JsonElementExtensions.ParseIntLeading(null));
-
-        // ---------------- doubles / decimals
-
-        [Theory]
-        [InlineData("1.5", 1.5, 1.5)]
-        [InlineData("\"1.5\"", 1.5, null)]
-        [InlineData("\" 2 \"", 2.0, null)]
-        [InlineData("\"1e3\"", 1000.0, null)]
-        [InlineData("\"1,000\"", null, null)]
-        [InlineData("\"abc\"", null, null)]
-        [InlineData("true", null, null)]
-        [InlineData("null", null, null)]
-        public void Doubles(string json, double? coerced, double? strict)
+        public void NonObjectReceivers_NeverThrow()
         {
-            JsonElement e = V(json);
-            Assert.Equal(coerced, e.GetDoubleCoercedOrNull("v"));
-            double coercedOrZero = 0.0;
-            double coercedOrNine = 9.0;
-            double strictOrSeven = 7.0;
-            if (coerced != null)
+            foreach (JsonElement e in new[] { NonObject, Undefined, P("\"s\""), P("5"), P("null") })
             {
-                coercedOrZero = coerced.Value;
-                coercedOrNine = coerced.Value;
+                Assert.Null(e.GetStringOrNull("v"));
+                Assert.Equal(string.Empty, e.GetStringOrEmpty("v"));
+                Assert.Null(e.GetStringOrRawTextOrNull("v"));
+                Assert.Null(e.GetStringOrToString("v"));
+                Assert.Equal(string.Empty, e.GetToStringOrEmpty("v"));
+                Assert.Null(e.GetInt64CoercedOrNull("v"));
+                Assert.Null(e.GetDoubleCoercedOrNull("v"));
+                Assert.Null(e.GetDecimalCoercedOrNull("v"));
+                Assert.Null(e.GetBoolOrNull("v"));
+                Assert.False(e.GetBoolLenient("v"));
+                Assert.True(e.GetBoolOrDefault("v", true));
+                Assert.False(e.HasProperty("v"));
+                Assert.Equal(JsonValueKind.Undefined, e.GetElementOrDefault("v").ValueKind);
+                Assert.False(e.TryGetNonNull("v", out _));
+                Assert.False(e.TryGetPropertySafe("v", out _));
+                Assert.Empty(e.GetStringArray("v"));
+                Assert.Empty(e.EnumerateConnection("v"));
+                Assert.Null(e.GetUtcDateTimeOrNull("v"));
+                Assert.Null(e.GetUnixSecondsOrIsoUtcOrNull("a", "b"));
             }
-            if (strict != null)
-            {
-                strictOrSeven = strict.Value;
-            }
-            Assert.Equal(coercedOrZero, e.GetDoubleCoercedOr("v"));
-            Assert.Equal(coercedOrNine, e.GetDoubleCoercedOr("v", 9));
-            Assert.Equal(strict, e.GetDoubleOrNull("v"));
-            Assert.Equal(strictOrSeven, e.GetDoubleOr("v", 7));
-            Assert.Equal(coerced.HasValue, e.GetElementOrDefault("v").TryGetDoubleLenient(out double d));
-            Assert.Equal(coercedOrZero, d);
         }
 
         [Fact]
-        public void Doubles_StylesAreHonored() =>
-            Assert.Equal(1000.0, V("\"1,000\"").GetDoubleCoercedOrNull("v", NumberStyles.Float | NumberStyles.AllowThousands));
+        public void ParseIntLeading_Null() => Assert.Null(JsonElementExtensions.ParseIntLeading(null));
 
-        [Theory]
-        [InlineData("19.99", "19.99", "19.99", "19.99")]
-        [InlineData("\"19.99\"", null, "19.99", "19.99")]
-        [InlineData("\"1,234.50\"", null, "1234.50", "1234.50")]
-        [InlineData("\"$5\"", null, null, null)]
-        [InlineData("\"(5)\"", null, null, "-5")]
-        [InlineData("\"1e2\"", null, null, "100")]
-        [InlineData("\" \"", null, null, null)]
-        [InlineData("1e400", null, null, null)]
-        [InlineData("true", null, null, null)]
-        public void Decimals(string json, string? strict, string? number, string? any)
+        [Fact]
+        public void ResponseJson_Parses()
         {
-            JsonElement e = V(json);
-            Assert.Equal(strict == null ? (decimal?)null : decimal.Parse(strict, CultureInfo.InvariantCulture), e.GetDecimalOrNull("v"));
-            Assert.Equal(number == null ? (decimal?)null : decimal.Parse(number, CultureInfo.InvariantCulture), e.GetDecimalCoercedOrNull("v"));
-            Assert.Equal(any == null ? (decimal?)null : decimal.Parse(any, CultureInfo.InvariantCulture), e.GetDecimalCoercedOrNull("v", NumberStyles.Any));
+            Assert.Null(ResponseJson.TryParse(null));
+            Assert.Null(ResponseJson.TryParse("   "));
+            Assert.Null(ResponseJson.TryParse("Service Unavailable"));
+            using (JsonDocument? d = ResponseJson.TryParse("{\"a\":1}"))
+            {
+                Assert.NotNull(d);
+                Assert.Equal(1L, d.RootElement.GetInt64OrNull("a"));
+            }
+
+            Assert.True(ResponseJson.IsNotJson("<html>"));
+            Assert.False(ResponseJson.IsNotJson("[]"));
+            Assert.Equal("(empty response)", ResponseJson.Snippet(" "));
+            Assert.Equal("a b", ResponseJson.Snippet(" a\nb "));
+            string longBody = new string('x', 300);
+            Assert.Equal(new string('x', ResponseJson.SnippetLength) + "...", ResponseJson.Snippet(longBody));
+        }
+
+        // ---------------- ResponseJson
+
+        [Fact]
+        public void ResponseJson_TryParse_NotJson_LogsAWarningWithoutTheBody()
+        {
+            using (LogStoreCapture logs = LogStoreCapture.Start())
+            {
+                Assert.Null(ResponseJson.TryParse("Service Unavailable"));
+
+                LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
+                Assert.StartsWith("System.Text.Json.Json", Assert.IsType<string>(log.ExceptionType));
+                Assert.DoesNotContain("Service Unavailable", Assert.IsType<string>(log.Message).Split('\n')[0]);
+            }
+        }
+
+        [Fact]
+        public void UnixSecondsFirst()
+        {
+            DateTime? fromSecs = P("{\"created\":1700000000,\"created_at\":\"2020-01-01T00:00:00Z\"}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at");
+            Assert.Equal(new DateTime(2023, 11, 14, 22, 13, 20, DateTimeKind.Utc), fromSecs);
+            Assert.Equal(DateTimeKind.Utc, Assert.NotNull(fromSecs).Kind);
+
+            DateTime? fromIso = P("{\"created\":\"1700000000\",\"created_at\":\"2020-01-01T05:00:00+05:00\"}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at");
+            Assert.Equal(new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), fromIso);
+            Assert.Equal(DateTimeKind.Utc, Assert.NotNull(fromIso).Kind);
+
+            Assert.Null(P("{\"created\":1.5,\"created_at\":\"nope\"}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at"));
+            Assert.Null(P("{\"created\":99999999999999}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at"));
         }
 
         // ---------------- dates
@@ -364,117 +448,33 @@ namespace AnointedAutomation.Serialization.Tests
             Assert.Equal(DateTime.Parse(expected, CultureInfo.InvariantCulture), actual);
         }
 
-        [Fact]
-        public void UnixSecondsFirst()
+        [Theory]
+        [InlineData("\"x\"", "x", "x", "\"x\"")]
+        [InlineData("5", "5", "5", "5")]
+        [InlineData("true", "true", "True", "true")]
+        [InlineData("null", null, "", null)]
+        public void ValueLevelStrings(string json, string? rawOrNull, string toStr, string? rawText)
         {
-            DateTime? fromSecs = P("{\"created\":1700000000,\"created_at\":\"2020-01-01T00:00:00Z\"}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at");
-            Assert.Equal(new DateTime(2023, 11, 14, 22, 13, 20, DateTimeKind.Utc), fromSecs);
-            Assert.Equal(DateTimeKind.Utc, Assert.NotNull(fromSecs).Kind);
-
-            DateTime? fromIso = P("{\"created\":\"1700000000\",\"created_at\":\"2020-01-01T05:00:00+05:00\"}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at");
-            Assert.Equal(new DateTime(2020, 1, 1, 0, 0, 0), fromIso);
-            Assert.Equal(DateTimeKind.Utc, Assert.NotNull(fromIso).Kind);
-
-            Assert.Null(P("{\"created\":1.5,\"created_at\":\"nope\"}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at"));
-            Assert.Null(P("{\"created\":99999999999999}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at"));
-        }
-
-        // ---------------- elements
-
-        [Fact]
-        public void Elements()
-        {
-            JsonElement e = P("{\"a\":{\"b\":{\"c\":\"deep\"}},\"n\":null,\"arr\":[\"x\",1,\"y\",null]}");
-            Assert.Equal("deep", e.GetPathOrDefault("a", "b").GetStringOrNull("c"));
-            Assert.Equal("deep", e.GetPathOrDefault("a", "b", "c").GetString());
-            Assert.Equal(JsonValueKind.Undefined, e.GetPathOrDefault("a", "zz", "c").ValueKind);
-            Assert.Equal(JsonValueKind.Object, e.GetPathOrDefault(null).ValueKind);
-            Assert.True(e.HasProperty("n"));
-            Assert.True(e.TryGetPropertySafe("n", out JsonElement n));
-            Assert.Equal(JsonValueKind.Null, n.ValueKind);
-            Assert.False(e.TryGetNonNull("n", out JsonElement nn));
-            Assert.Equal(JsonValueKind.Undefined, nn.ValueKind);
-            Assert.True(e.TryGetNonNull("a", out _));
-            Assert.Equal(new List<string> { "x", "y" }, e.GetStringArray("arr"));
-            Assert.False(e.TryGetArray("a", out _));
+            JsonElement v = V(json).GetElementOrDefault("v");
+            Assert.Equal(rawOrNull, v.AsStringOrRawTextOrNull());
+            Assert.Equal(toStr, v.AsStringOrToString());
+            Assert.Equal(rawText, v.RawTextOrNull());
+            JsonElement? nullable = v;
+            Assert.Equal(rawText, nullable.RawTextOrNull());
         }
 
         [Fact]
-        public void IgnoreCaseLookup()
+        public void ValueLevel_UndefinedAndNoValue()
         {
-            JsonElement e = P("{\"Data\":1,\"data\":2}");
-            Assert.True(e.TryGetPropertyIgnoreCase("DATA", out JsonElement v));
-            Assert.Equal(1, v.GetInt32());
-            Assert.False(e.TryGetPropertyIgnoreCase("nope", out JsonElement miss));
-            Assert.Equal(JsonValueKind.Undefined, miss.ValueKind);
-            Assert.False(NonObject.TryGetPropertyIgnoreCase("Data", out _));
+            Assert.Null(Undefined.AsStringOrRawTextOrNull());
+            Assert.Equal(string.Empty, Undefined.AsStringOrToString());
+            Assert.Null(Undefined.RawTextOrNull());
+            JsonElement? none = null;
+            Assert.Null(none.RawTextOrNull());
         }
+        private static JsonElement P(string json) => JsonDocument.Parse(json).RootElement.Clone();
 
-        [Fact]
-        public void Connections()
-        {
-            JsonElement nodes = P("{\"c\":{\"nodes\":[{\"id\":1},{\"id\":2}]}}");
-            JsonElement edges = P("{\"c\":{\"edges\":[{\"node\":{\"id\":3}},{\"cursor\":\"x\"},5]}}");
-            Assert.Equal(new long?[] { 1, 2 }, nodes.EnumerateConnection("c").Select(x => x.GetInt64OrNull("id")).ToArray());
-            Assert.Equal(new long?[] { 3 }, edges.EnumerateConnection("c").Select(x => x.GetInt64OrNull("id")).ToArray());
-            Assert.Empty(P("{\"c\":5}").EnumerateConnection("c"));
-            Assert.Empty(P("{\"c\":{}}").EnumerateConnection("c"));
-            Assert.Empty(NonObject.EnumerateConnectionNodes());
-        }
-
-        /// <summary>
-        /// Proves the array readers are total over a present-but-not-an-array property and a missing one: TryGetArray
-        /// leaves its out element undefined and GetStringArray yields an empty list, the behaviour the deleted
-        /// AnointedAutomation.Optimization copy pinned and callers rely on when they chain the result.
-        /// </summary>
-        [Fact]
-        public void ArrayReaders_NonArrayAndMissingPropertiesYieldUndefinedAndEmpty()
-        {
-            JsonElement e = P("{\"text\":\"x\",\"arr\":[\"a\",2,\"b\"]}");
-
-            Assert.False(e.TryGetArray("text", out JsonElement notArray));
-            Assert.Equal(JsonValueKind.Undefined, notArray.ValueKind);
-            Assert.False(e.TryGetArray("missing", out JsonElement missing));
-            Assert.Equal(JsonValueKind.Undefined, missing.ValueKind);
-
-            Assert.Empty(e.GetStringArray("text"));
-            Assert.Empty(e.GetStringArray("missing"));
-            Assert.Equal(new List<string> { "a", "b" }, e.GetStringArray("arr"));
-        }
-
-        // ---------------- ResponseJson
-
-        [Fact]
-        public void ResponseJson_TryParse_NotJson_LogsAWarningWithoutTheBody()
-        {
-            using (LogStoreCapture logs = LogStoreCapture.Start())
-            {
-                Assert.Null(ResponseJson.TryParse("Service Unavailable"));
-
-                LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
-                Assert.StartsWith("System.Text.Json.Json", Assert.IsType<string>(log.ExceptionType));
-                Assert.DoesNotContain("Service Unavailable", Assert.IsType<string>(log.Message).Split('\n')[0]);
-            }
-        }
-
-        [Fact]
-        public void ResponseJson_Parses()
-        {
-            Assert.Null(ResponseJson.TryParse(null));
-            Assert.Null(ResponseJson.TryParse("   "));
-            Assert.Null(ResponseJson.TryParse("Service Unavailable"));
-            using (JsonDocument? d = ResponseJson.TryParse("{\"a\":1}"))
-            {
-                Assert.NotNull(d);
-                Assert.Equal(1L, d.RootElement.GetInt64OrNull("a"));
-            }
-
-            Assert.True(ResponseJson.IsNotJson("<html>"));
-            Assert.False(ResponseJson.IsNotJson("[]"));
-            Assert.Equal("(empty response)", ResponseJson.Snippet(" "));
-            Assert.Equal("a b", ResponseJson.Snippet(" a\nb "));
-            string longBody = new string('x', 300);
-            Assert.Equal(new string('x', ResponseJson.SnippetLength) + "...", ResponseJson.Snippet(longBody));
-        }
+        // { "v": <json> }
+        private static JsonElement V(string valueJson) => P("{\"v\":" + valueJson + "}");
     }
 }

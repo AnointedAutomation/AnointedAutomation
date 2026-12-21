@@ -7,7 +7,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using AnointedAutomation.Shopify.GraphQL;
 using Xunit;
 
@@ -16,10 +16,6 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
     /// <summary>SendFinalAsync: the final status and body for ANY answer, never a throw for an answer (issue 683, point 1).</summary>
     public class ShopifyGraphQlFinalSendTests
     {
-        private static ShopifyGraphQlRequest Query() => new ShopifyGraphQlRequest(Bodies.Query, null);
-
-        private static ShopifyGraphQlRequest KeyedMutation() => new ShopifyGraphQlRequest(Bodies.KeyedMutation,
-            new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = "k1" });
 
         [Fact]
         public async Task Answered_ReturnsStatusBodyAndEnvelope()
@@ -37,6 +33,18 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Assert.Null(r.Error);
             Assert.Equal(1, r.Attempts);
             Assert.Null(r.RetryNotBefore);
+        }
+
+        [Fact]
+        public async Task ClientError_NonJsonBody_KeepsRawBody()
+        {
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.Forbidden, "<html>forbidden</html>");
+            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Query(), CancellationToken.None);
+            Assert.Equal(ShopifyCallOutcome.Failed, r.Outcome);
+            Assert.Equal(403, r.StatusCode);
+            Assert.Equal("<html>forbidden</html>", r.Body);
+            Assert.Null(r.Response);
         }
 
         [Theory]
@@ -72,45 +80,6 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         }
 
         [Fact]
-        public async Task ClientError_NonJsonBody_KeepsRawBody()
-        {
-            Harness h = new Harness();
-            h.Handler.Json(HttpStatusCode.Forbidden, "<html>forbidden</html>");
-            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Query(), CancellationToken.None);
-            Assert.Equal(ShopifyCallOutcome.Failed, r.Outcome);
-            Assert.Equal(403, r.StatusCode);
-            Assert.Equal("<html>forbidden</html>", r.Body);
-            Assert.Null(r.Response);
-        }
-
-        [Fact]
-        public async Task ServerError_Exhausted_ReturnsLastStatusAndBody()
-        {
-            Harness h = new Harness();
-            h.Handler.Json(HttpStatusCode.InternalServerError, "{}").Json(HttpStatusCode.BadGateway, "{}").Json(HttpStatusCode.ServiceUnavailable, "{\"last\":true}");
-            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Query(), CancellationToken.None);
-            Assert.Equal(ShopifyCallOutcome.Failed, r.Outcome);
-            Assert.Equal(503, r.StatusCode);
-            Assert.Equal("{\"last\":true}", r.Body);
-            Assert.Equal(3, r.Attempts);
-            Assert.Contains("HTTP 503 after 3 attempts", r.Reason);
-        }
-
-        [Fact]
-        public async Task Throttled_Exhausted_ReturnsFinalAnswerAndFlag()
-        {
-            Harness h = new Harness();
-            h.Handler.Json(HttpStatusCode.OK, Bodies.Throttled).Json(HttpStatusCode.OK, Bodies.Throttled).Json(HttpStatusCode.OK, Bodies.Throttled);
-            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Query(), CancellationToken.None);
-            Assert.Equal(ShopifyCallOutcome.Failed, r.Outcome);
-            Assert.True(r.Throttled);
-            Assert.Equal(200, r.StatusCode);
-            Assert.Equal(Bodies.Throttled, r.Body);
-            Assert.Contains("THROTTLED after 3 rounds", r.Reason);
-            Assert.Equal(3, r.Attempts);
-        }
-
-        [Fact]
         public async Task Http429_Exhausted_IsNotFlaggedThrottled()
         {
             Harness h = new Harness();
@@ -122,59 +91,6 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Assert.Equal(ShopifyCallOutcome.Failed, r.Outcome);
             Assert.Equal(429, r.StatusCode);
             Assert.False(r.Throttled);
-        }
-
-        [Fact]
-        public async Task Success2xxWithNonJsonBody_FailsWithBodyAndParseError()
-        {
-            Harness h = new Harness();
-            h.Handler.Json(HttpStatusCode.OK, "not json");
-            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Query(), CancellationToken.None);
-            Assert.Equal(ShopifyCallOutcome.Failed, r.Outcome);
-            Assert.Equal(200, r.StatusCode);
-            Assert.Equal("not json", r.Body);
-            Assert.Null(r.Response);
-            Assert.Equal("non-JSON body", r.Reason);
-            Assert.NotNull(r.Error);
-        }
-
-        [Fact]
-        public async Task UnkeyedMutation_ServerError_IsIndeterminateWithBody()
-        {
-            Harness h = new Harness();
-            h.Handler.Json(HttpStatusCode.BadGateway, "{\"partial\":1}");
-            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(new ShopifyGraphQlRequest(Bodies.Mutation, null), CancellationToken.None);
-            Assert.Equal(ShopifyCallOutcome.Indeterminate, r.Outcome);
-            Assert.Equal(502, r.StatusCode);
-            Assert.Equal("{\"partial\":1}", r.Body);
-            Assert.Single(h.Handler.Requests);
-        }
-
-        [Fact]
-        public async Task NetworkFailure_Exhausted_ReturnsFailedWithError()
-        {
-            Harness h = new Harness();
-            for (int i = 0; i < 3; i++)
-            {
-                h.Handler.Throw(new HttpRequestException("boom"));
-            }
-            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Query(), CancellationToken.None);
-            Assert.Equal(ShopifyCallOutcome.Failed, r.Outcome);
-            Assert.Equal(0, r.StatusCode);
-            Assert.Null(r.Body);
-            Assert.Null(r.Response);
-            Assert.IsType<HttpRequestException>(r.Error);
-            Assert.Equal(3, r.Attempts);
-        }
-
-        [Fact]
-        public async Task RecoversAfterRetry_ReturnsAnswered()
-        {
-            Harness h = new Harness();
-            h.Handler.Json(HttpStatusCode.BadGateway, "{}").Json(HttpStatusCode.OK, Bodies.Ok);
-            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Query(), CancellationToken.None);
-            Assert.Equal(ShopifyCallOutcome.Answered, r.Outcome);
-            Assert.Equal(2, r.Attempts);
         }
 
         [Fact]
@@ -198,14 +114,98 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         }
 
         [Fact]
+        public async Task NetworkFailure_Exhausted_ReturnsFailedWithError()
+        {
+            Harness h = new Harness();
+            for (int i = 0; i < 3; i++)
+            {
+                h.Handler.Throw(new HttpRequestException("boom"));
+            }
+            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Query(), CancellationToken.None);
+            Assert.Equal(ShopifyCallOutcome.Failed, r.Outcome);
+            Assert.Equal(0, r.StatusCode);
+            Assert.Null(r.Body);
+            Assert.Null(r.Response);
+            Assert.IsType<HttpRequestException>(r.Error);
+            Assert.Equal(3, r.Attempts);
+        }
+
+        [Fact]
         public async Task NullRequest_Throws_AndCancellationIsRethrown()
         {
             Harness h = new Harness();
             dynamic? nullArg = null;
             await Assert.ThrowsAsync<ArgumentNullException>(() => h.Client().SendFinalAsync(nullArg, CancellationToken.None));
             using CancellationTokenSource cts = new CancellationTokenSource();
-            cts.Cancel();
+            await cts.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.Client().SendFinalAsync(Query(), cts.Token));
         }
+
+        [Fact]
+        public async Task RecoversAfterRetry_ReturnsAnswered()
+        {
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.BadGateway, "{}").Json(HttpStatusCode.OK, Bodies.Ok);
+            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Query(), CancellationToken.None);
+            Assert.Equal(ShopifyCallOutcome.Answered, r.Outcome);
+            Assert.Equal(2, r.Attempts);
+        }
+
+        [Fact]
+        public async Task ServerError_Exhausted_ReturnsLastStatusAndBody()
+        {
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.InternalServerError, "{}").Json(HttpStatusCode.BadGateway, "{}").Json(HttpStatusCode.ServiceUnavailable, "{\"last\":true}");
+            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Query(), CancellationToken.None);
+            Assert.Equal(ShopifyCallOutcome.Failed, r.Outcome);
+            Assert.Equal(503, r.StatusCode);
+            Assert.Equal("{\"last\":true}", r.Body);
+            Assert.Equal(3, r.Attempts);
+            Assert.Contains("HTTP 503 after 3 attempts", r.Reason);
+        }
+
+        [Fact]
+        public async Task Success2xxWithNonJsonBody_FailsWithBodyAndParseError()
+        {
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.OK, "not json");
+            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Query(), CancellationToken.None);
+            Assert.Equal(ShopifyCallOutcome.Failed, r.Outcome);
+            Assert.Equal(200, r.StatusCode);
+            Assert.Equal("not json", r.Body);
+            Assert.Null(r.Response);
+            Assert.Equal("non-JSON body", r.Reason);
+            Assert.NotNull(r.Error);
+        }
+
+        [Fact]
+        public async Task Throttled_Exhausted_ReturnsFinalAnswerAndFlag()
+        {
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.OK, Bodies.Throttled).Json(HttpStatusCode.OK, Bodies.Throttled).Json(HttpStatusCode.OK, Bodies.Throttled);
+            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(Query(), CancellationToken.None);
+            Assert.Equal(ShopifyCallOutcome.Failed, r.Outcome);
+            Assert.True(r.Throttled);
+            Assert.Equal(200, r.StatusCode);
+            Assert.Equal(Bodies.Throttled, r.Body);
+            Assert.Contains("THROTTLED after 3 rounds", r.Reason);
+            Assert.Equal(3, r.Attempts);
+        }
+
+        [Fact]
+        public async Task UnkeyedMutation_ServerError_IsIndeterminateWithBody()
+        {
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.BadGateway, "{\"partial\":1}");
+            ShopifyGraphQlFinalResult r = await h.Client().SendFinalAsync(new ShopifyGraphQlRequest(Bodies.Mutation, null), CancellationToken.None);
+            Assert.Equal(ShopifyCallOutcome.Indeterminate, r.Outcome);
+            Assert.Equal(502, r.StatusCode);
+            Assert.Equal("{\"partial\":1}", r.Body);
+            Assert.Single(h.Handler.Requests);
+        }
+
+        private static ShopifyGraphQlRequest KeyedMutation() => new ShopifyGraphQlRequest(Bodies.KeyedMutation,
+            new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = "k1" });
+        private static ShopifyGraphQlRequest Query() => new ShopifyGraphQlRequest(Bodies.Query, null);
     }
 }

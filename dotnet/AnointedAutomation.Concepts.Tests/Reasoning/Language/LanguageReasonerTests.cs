@@ -9,16 +9,54 @@ using AnointedAutomation.Concepts.Epistemics;
 using AnointedAutomation.Concepts.Reasoning;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using AnointedAutomation.Concepts.Tests.Reasoning.Canon;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
 {
     public class LanguageReasonerTests
     {
-        private static LanguageReasoner Reasoner(ILanguageModel model)
+
+        [Fact]
+        public async Task Ask_Cancelled_Throws()
         {
-            return new LanguageReasoner(model, LanguageKit.Parser(), new CanonKit.FixedClock(CanonKit.Now));
+            var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), new CancellationToken(true)));
+        }
+
+        [Fact]
+        public async Task Ask_CandidateSinNotInClassification_IsAddedOnce()
+        {
+            string reply = LanguageKit.Golden("reply-valid.json").Replace("\"sinIds\": [\"Abortion\"]", "\"sinIds\": [\"Abortion\", \"Accusing\"]");
+            var model = new LanguageKit.FakeLanguageModel(reply);
+
+            Answer answer = await Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None);
+
+            Assert.Equal(
+                new[] { ConceptRef.Of(SinId.Abortion), new ConceptRef(ConceptRef.MoralConceptKind, "Murder"), ConceptRef.Of(SinId.Accusing) },
+                answer.Classification);
+        }
+
+        [Fact]
+        public async Task Ask_NullQuery_Throws()
+        {
+            var model = new LanguageKit.FakeLanguageModel("{}");
+
+            await Assert.ThrowsAsync<ArgumentNullException>(() => Reasoner(model).Ask(NullArgument.Of<Query>(), CancellationToken.None));
+            Assert.Empty(model.Prompts);
+        }
+
+        [Fact]
+        public async Task Ask_RejectedReply_ThrowsAndLogs()
+        {
+            var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-bad-truth.json"));
+            var logger = LogStoreCapture.Start();
+
+            await Assert.ThrowsAsync<InterpretationRejectedException>(() => Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None));
+
+            Assert.Contains(PromptComposer.Compose(LanguageKit.AbortionViolatesLove()).Id, Assert.Single(logger.Entries).Message);
         }
 
         [Fact]
@@ -44,80 +82,13 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         }
 
         [Fact]
-        public async Task Interpret_OneModelCall_ReturnsTheFullInterpretation()
-        {
-            var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
-
-            LanguageResult result = await Reasoner(model).Interpret(LanguageKit.AbortionViolatesLove(), CancellationToken.None);
-
-            Assert.Single(model.Prompts);
-            Assert.Equal(new[] { SinId.Abortion }, result.Interpretation.SinIds);
-            Assert.Single(result.Interpretation.Assertions);
-            Assert.Equal(new[] { ConceptRef.Of(SinId.Abortion), new ConceptRef(ConceptRef.MoralConceptKind, "Murder") }, result.Answer.Classification);
-        }
-
-        [Fact]
-        public async Task Ask_CandidateSinNotInClassification_IsAddedOnce()
-        {
-            string reply = LanguageKit.Golden("reply-valid.json").Replace("\"sinIds\": [\"Abortion\"]", "\"sinIds\": [\"Abortion\", \"Accusing\"]");
-            var model = new LanguageKit.FakeLanguageModel(reply);
-
-            Answer answer = await Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None);
-
-            Assert.Equal(
-                new[] { ConceptRef.Of(SinId.Abortion), new ConceptRef(ConceptRef.MoralConceptKind, "Murder"), ConceptRef.Of(SinId.Accusing) },
-                answer.Classification);
-        }
-
-        [Fact]
-        public async Task Ask_RejectedReply_ThrowsAndLogs()
-        {
-            var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-bad-truth.json"));
-            var logger = LogStoreCapture.Start();
-
-            await Assert.ThrowsAsync<InterpretationRejected>(() => Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None));
-
-            Assert.Contains(PromptComposer.Compose(LanguageKit.AbortionViolatesLove()).Id, Assert.Single(logger.Entries).Message);
-        }
-
-        [Fact]
-        public async Task Ask_Cancelled_Throws()
-        {
-            var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
-
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), new CancellationToken(true)));
-        }
-
-        [Fact]
         public void Constructor_RequiresEveryDependency()
         {
-            var parser = LanguageKit.Parser();
             var model = new LanguageKit.FakeLanguageModel("{}");
             var clock = new CanonKit.FixedClock(CanonKit.Now);
 
-            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(NullArgument.Of<ILanguageModel>(), parser, clock); });
-            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(model, NullArgument.Of<InterpretationParser>(), clock); });
-            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(model, parser, NullArgument.Of<TimeProvider>()); });
-        }
-
-        [Fact]
-        public async Task Ask_NullQuery_Throws()
-        {
-            var model = new LanguageKit.FakeLanguageModel("{}");
-
-            await Assert.ThrowsAsync<ArgumentNullException>(() => Reasoner(model).Ask(NullArgument.Of<Query>(), CancellationToken.None));
-            Assert.Empty(model.Prompts);
-        }
-
-        [Fact]
-        public async Task Describe_LanguageAnswer_MatchesGolden()
-        {
-            var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
-
-            Answer answer = await Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None);
-
-            Assert.Equal(LanguageKit.Golden("describe-language.txt"), AnswerDescriber.Describe(answer));
+            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(NullArgument.Of<ILanguageModel>(), clock); });
+            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(model, NullArgument.Of<TimeProvider>()); });
         }
 
         [Fact]
@@ -142,9 +113,36 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         }
 
         [Fact]
+        public async Task Describe_LanguageAnswer_MatchesGolden()
+        {
+            var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
+
+            Answer answer = await Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None);
+
+            Assert.Equal(LanguageKit.Golden("describe-language.txt"), AnswerDescriber.Describe(answer));
+        }
+
+        [Fact]
         public void Describe_Null_Throws()
         {
             Assert.Throws<ArgumentNullException>(() => { AnswerDescriber.Describe(NullArgument.Of<Answer>()); });
+        }
+
+        [Fact]
+        public async Task Interpret_OneModelCall_ReturnsTheFullInterpretation()
+        {
+            var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
+
+            LanguageResult result = await Reasoner(model).Interpret(LanguageKit.AbortionViolatesLove(), CancellationToken.None);
+
+            Assert.Single(model.Prompts);
+            Assert.Equal(new[] { SinId.Abortion }, result.Interpretation.SinIds);
+            Assert.Single(result.Interpretation.Assertions);
+            Assert.Equal(new[] { ConceptRef.Of(SinId.Abortion), new ConceptRef(ConceptRef.MoralConceptKind, "Murder") }, result.Answer.Classification);
+        }
+        private static LanguageReasoner Reasoner(ILanguageModel model)
+        {
+            return new LanguageReasoner(model, new CanonKit.FixedClock(CanonKit.Now));
         }
     }
 }

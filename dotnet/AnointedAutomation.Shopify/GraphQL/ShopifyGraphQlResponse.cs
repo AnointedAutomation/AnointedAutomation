@@ -23,17 +23,29 @@ namespace AnointedAutomation.Shopify.GraphQL
             }
         }
 
-        /// <summary>The HTTP status code.</summary>
-        public int StatusCode { get; }
-
         /// <summary>The raw body.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Body { get; }
 
-        /// <summary>The parsed root object.</summary>
-        public JsonElement Root { get; }
+        /// <summary>extensions.cost, or null when absent.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public ShopifyQueryCost? Cost => ShopifyQueryCost.Read(Root);
+
+        /// <summary>Short description of the top-level errors, or null when there are none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public string? ErrorSummary => ShopifyGraphQlErrors.Describe(Root);
 
         /// <summary>True when the root carries a data object.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public bool HasData => TryGetData(out _);
+
+        /// <summary>The parsed root object.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public JsonElement Root { get; }
+
+        /// <summary>The HTTP status code.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public int StatusCode { get; }
 
         /// <summary>The data object, when present.</summary>
         public bool TryGetData(out JsonElement data)
@@ -42,11 +54,5 @@ namespace AnointedAutomation.Shopify.GraphQL
             return Root.ValueKind == JsonValueKind.Object
                 && Root.TryGetProperty("data", out data) && data.ValueKind == JsonValueKind.Object;
         }
-
-        /// <summary>Short description of the top-level errors, or null when there are none.</summary>
-        public string? ErrorSummary => ShopifyGraphQlErrors.Describe(Root);
-
-        /// <summary>extensions.cost, or null when absent.</summary>
-        public ShopifyQueryCost? Cost => ShopifyQueryCost.Read(Root);
     }
 }

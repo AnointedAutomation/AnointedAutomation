@@ -12,6 +12,26 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // Canon: EO (Eastern-Orthodox-accepted). Chapter 6 is the Letter of Jeremiah, counted within Baruch.
     public class BaruchNarrativeTests
     {
+
+        [Fact]
+        public void BabylonWorshipsLifelessIdolsAndPracticesDefilement_IsSin()
+        {
+            // The idols are decked with gold and silver, cannot save, and "the women ... sit in the ways"
+            // and burn bran for incense to them while the priests rob their temples. (Baruch 6:8-33)
+            // Idolatry, deceit, theft, and sexual defilement bound up in Babylon's false worship.
+            OracleHarness.Sin(OracleHarness.Witness("Babylon worships lifeless idols with deceit, theft, and immorality",
+                new Idolatry(), new Deceit(), new Theft(), new SexualImmorality(), new Defilement()));
+        }
+
+        [Fact]
+        public void BaruchExhortsIsraelToHoldFastWisdomAndLive_IsRighteous()
+        {
+            // "Turn thee, O Jacob, and take hold of it: walk in the presence of the light thereof,
+            // that thou mayest be illuminated." (Baruch 4:2-4)
+            // A call to obedient return to God's commandments, the way of life.
+            OracleHarness.Righteous(OracleHarness.Witness("Baruch exhorts Israel to take hold of wisdom and walk in God's light",
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
+        }
         [Fact]
         public void ExilesHearTheBookAndWeepFastAndPray_IsRighteous()
         {
@@ -33,38 +53,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void IsraelConfessesCovenantBreakingAndDisobedience_IsSin()
-        {
-            // "To the Lord our God belongeth righteousness, but unto us confusion of faces ... we have
-            // sinned, we have done wickedly ... and have not been obedient unto the Lord our God."
-            // (Baruch 1:15-2:10)
-            // Israel names the very sin that brought the exile: rebellion against the covenant.
-            OracleHarness.Sin(OracleHarness.Witness("Israel confesses its covenant-breaking and disobedience to the Lord",
-                new CovenantBreaking(), new Disobedience(), new Rebellion(), new Idolatry()));
-        }
-
-        [Fact]
-        public void IsraelPraysForMercyAppealingToGodsCovenant_IsRighteous()
-        {
-            // "Hear our prayers, O Lord ... according to all thy righteousness ... remember not the
-            // iniquities of our forefathers." (Baruch 2:11-3:8)
-            // A penitent appeal resting wholly on God's covenant faithfulness and mercy.
-            OracleHarness.Righteous(OracleHarness.Grounded("Israel prays for mercy, appealing to God's covenant",
-                Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Worship)));
-        }
-
-        [Fact]
-        public void IsraelForsakesTheFountainOfWisdom_IsSin()
-        {
-            // "Thou hast forsaken the fountain of wisdom. For if thou hadst walked in the way of God,
-            // thou shouldest have dwelled in peace for ever." (Baruch 3:9-13)
-            // The rebuke: Israel abandoned the wisdom and commandments of God.
-            OracleHarness.Sin(OracleHarness.Witness("Israel forsakes the fountain of wisdom and walks not in God's way",
-                new Disobedience(), new Rebellion(), new CovenantBreaking()));
-        }
-
-        [Fact]
         public void GodAloneFindsOutWisdomAndGivesHerToJacob_IsADivineAct()
         {
             // "He hath found out all the way of knowledge, and hath given it unto Jacob his servant ...
@@ -73,26 +61,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.DivineAct(OracleHarness.Grounded("God finds out all wisdom and gives her to Jacob His servant",
                 Grounding.InGod(),
                 VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity)));
-        }
-
-        [Fact]
-        public void BaruchExhortsIsraelToHoldFastWisdomAndLive_IsRighteous()
-        {
-            // "Turn thee, O Jacob, and take hold of it: walk in the presence of the light thereof,
-            // that thou mayest be illuminated." (Baruch 4:2-4)
-            // A call to obedient return to God's commandments, the way of life.
-            OracleHarness.Righteous(OracleHarness.Witness("Baruch exhorts Israel to take hold of wisdom and walk in God's light",
-                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
-        }
-
-        [Fact]
-        public void ZionMournsButCallsHerChildrenToHopeInGod_IsRighteous()
-        {
-            // Jerusalem laments her exiled children yet comforts them: "Be of good cheer, O my children,
-            // and cry unto God." (Baruch 4:9-29)
-            // Maternal mourning joined to a steadfast call to repentance and trust.
-            OracleHarness.Righteous(OracleHarness.Witness("Zion mourns her exiled children and calls them to cry unto God",
-                VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
         }
 
         [Fact]
@@ -109,6 +77,38 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
+        public void IsraelConfessesCovenantBreakingAndDisobedience_IsSin()
+        {
+            // "To the Lord our God belongeth righteousness, but unto us confusion of faces ... we have
+            // sinned, we have done wickedly ... and have not been obedient unto the Lord our God."
+            // (Baruch 1:15-2:10)
+            // Israel names the very sin that brought the exile: rebellion against the covenant.
+            OracleHarness.Sin(OracleHarness.Witness("Israel confesses its covenant-breaking and disobedience to the Lord",
+                new CovenantBreaking(), new Disobedience(), new Rebellion(), new Idolatry()));
+        }
+
+        [Fact]
+        public void IsraelForsakesTheFountainOfWisdom_IsSin()
+        {
+            // "Thou hast forsaken the fountain of wisdom. For if thou hadst walked in the way of God,
+            // thou shouldest have dwelled in peace for ever." (Baruch 3:9-13)
+            // The rebuke: Israel abandoned the wisdom and commandments of God.
+            OracleHarness.Sin(OracleHarness.Witness("Israel forsakes the fountain of wisdom and walks not in God's way",
+                new Disobedience(), new Rebellion(), new CovenantBreaking()));
+        }
+
+        [Fact]
+        public void IsraelPraysForMercyAppealingToGodsCovenant_IsRighteous()
+        {
+            // "Hear our prayers, O Lord ... according to all thy righteousness ... remember not the
+            // iniquities of our forefathers." (Baruch 2:11-3:8)
+            // A penitent appeal resting wholly on God's covenant faithfulness and mercy.
+            OracleHarness.Righteous(OracleHarness.Grounded("Israel prays for mercy, appealing to God's covenant",
+                Grounding.InGod(),
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Worship)));
+        }
+
+        [Fact]
         public void ThePeopleAreWarnedThatBabylonianIdolsAreNoGods_IsRighteous()
         {
             // The Letter of Jeremiah warns the exiles: "be not ye afraid of them ... how should a man
@@ -119,13 +119,13 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void BabylonWorshipsLifelessIdolsAndPracticesDefilement_IsSin()
+        public void ZionMournsButCallsHerChildrenToHopeInGod_IsRighteous()
         {
-            // The idols are decked with gold and silver, cannot save, and "the women ... sit in the ways"
-            // and burn bran for incense to them while the priests rob their temples. (Baruch 6:8-33)
-            // Idolatry, deceit, theft, and sexual defilement bound up in Babylon's false worship.
-            OracleHarness.Sin(OracleHarness.Witness("Babylon worships lifeless idols with deceit, theft, and immorality",
-                new Idolatry(), new Deceit(), new Theft(), new SexualImmorality(), new Defilement()));
+            // Jerusalem laments her exiled children yet comforts them: "Be of good cheer, O my children,
+            // and cry unto God." (Baruch 4:9-29)
+            // Maternal mourning joined to a steadfast call to repentance and trust.
+            OracleHarness.Righteous(OracleHarness.Witness("Zion mourns her exiled children and calls them to cry unto God",
+                VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
         }
     }
 }

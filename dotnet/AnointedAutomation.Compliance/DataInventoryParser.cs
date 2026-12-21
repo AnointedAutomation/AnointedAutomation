@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -22,6 +23,17 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
+        /// Tells whether a path names a data inventory file.
+        /// </summary>
+        /// <param name="path">The repository relative path.</param>
+        /// <returns>True when the file name is one of the inventory names.</returns>
+        public static bool IsInventoryFile(string path)
+        {
+            string name = Path.GetFileName(path);
+            return InventoryFileNames.Any(candidate => string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
         /// Reads every inventory entry from the scanned files.
         /// </summary>
         /// <param name="files">The scanned files.</param>
@@ -36,60 +48,46 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                PersonalDataEntry? current = null;
-                string[] lines = file.Text.Split('\n');
-                for (int i = 0; i < lines.Length; i++)
-                {
-                    string trimmed = lines[i].Trim();
-                    if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    string item = trimmed;
-                    if (trimmed.StartsWith("- ", StringComparison.Ordinal))
-                    {
-                        if (current != null)
-                        {
-                            entries.Add(current);
-                        }
-
-                        current = new PersonalDataEntry { FilePath = file.Path, line = i + 1 };
-                        item = trimmed.Substring(2).Trim();
-                    }
-
-                    if (current != null)
-                    {
-                        ApplyField(current, item);
-                    }
-                }
-
-                if (current != null)
-                {
-                    entries.Add(current);
-                }
+                AddEntries(file, entries);
             }
 
             return entries;
         }
 
-        /// <summary>
-        /// Tells whether a path names a data inventory file.
-        /// </summary>
-        /// <param name="path">The repository relative path.</param>
-        /// <returns>True when the file name is one of the inventory names.</returns>
-        public static bool IsInventoryFile(string path)
+        private static void AddEntries(ScannedFile file, List<PersonalDataEntry> entries)
         {
-            string name = Path.GetFileName(path);
-            foreach (string candidate in InventoryFileNames)
+            PersonalDataEntry? current = null;
+            string[] lines = file.Text.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
             {
-                if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
+                string trimmed = lines[i].Trim();
+                if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal))
                 {
-                    return true;
+                    continue;
+                }
+
+                string item = trimmed;
+                if (trimmed.StartsWith("- ", StringComparison.Ordinal))
+                {
+                    if (current != null)
+                    {
+                        entries.Add(current);
+                    }
+
+                    current = new PersonalDataEntry { FilePath = file.Path, line = i + 1 };
+                    item = trimmed.Substring(2).Trim();
+                }
+
+                if (current != null)
+                {
+                    ApplyField(current, item);
                 }
             }
 
-            return false;
+            if (current != null)
+            {
+                entries.Add(current);
+            }
         }
 
         /// <summary>

@@ -15,20 +15,13 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     [Trait("Canon", "EthiopicNonLoadBearing")]
     public class DidascaliaNarrativeTests
     {
-        [Fact]
-        public void Didascalia_ReceivingThePenitentSinnerWithMercy_IsRighteous()
-        {
-            // Did. ch. 6-7: the bishop is to receive the one who repents, heal and restore him, not crush him.
-            OracleHarness.Righteous(OracleHarness.Witness("the bishop receives the penitent and restores him",
-                VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Repentance)));
-        }
 
         [Fact]
-        public void Didascalia_TheBishopJudgingJustlyWithoutPartiality_IsRighteous()
+        public void Didascalia_AcceptingAlmsFromOppressorsAndExtortioners_IsSin()
         {
-            // Did. ch. 11: the bishop is to judge righteously, hearing both sides, without respect of persons.
-            OracleHarness.Righteous(OracleHarness.Witness("the bishop judges justly, without partiality",
-                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.JustRecompense)));
+            // Did. ch. 18: forbids the church to take the gifts of the extortioner and the oppressor for the poor.
+            OracleHarness.Sin(OracleHarness.Witness("taking the gifts of the extortioner and oppressor",
+                new Greed(), new Oppression(), new Theft()));
         }
 
         [Fact]
@@ -48,51 +41,11 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void Didascalia_VisitingTheImprisonedAndTheSick_IsRighteous()
+        public void Didascalia_FleshlyImmoralityAndDrunkennessOfTheWorld_IsSin()
         {
-            // Did. ch. 18-19: the faithful are to visit the sick and minister to those in prison and chains.
-            OracleHarness.Righteous(OracleHarness.Witness("visiting the sick and the imprisoned confessors",
-                VirtueCatalog.Concept(VirtueId.CaringForTheSick), VirtueCatalog.Concept(VirtueId.VisitingThePrisoner), VirtueCatalog.Concept(VirtueId.Kindness)));
-        }
-
-        [Fact]
-        public void Didascalia_HonoringTheBishopAndKeepingChurchOrder_IsRighteous()
-        {
-            // Did. ch. 9: honor the bishop as the steward of God, keeping the order of the church.
-            OracleHarness.Righteous(OracleHarness.Witness("honoring the bishop and keeping church order",
-                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CreationOrder)));
-        }
-
-        [Fact]
-        public void Didascalia_ForgivingTheBrotherWhoTrespasses_IsRighteous()
-        {
-            // Did. ch. 6: be not unforgiving toward the brother who turns; pardon him as God pardons.
-            OracleHarness.Righteous(OracleHarness.Witness("pardoning the brother who turns from his trespass",
-                VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Peacemaking)));
-        }
-
-        [Fact]
-        public void Didascalia_TheRichManFavoredOverThePoorInTheAssembly_IsSin()
-        {
-            // Did. ch. 12: rebukes the bishop who honors the rich man and dishonors the poor man who enters.
-            OracleHarness.Sin(OracleHarness.Witness("favoring the rich and despising the poor in the assembly",
-                new Oppression(), new Indifference()));
-        }
-
-        [Fact]
-        public void Didascalia_TheHarshBishopWhoRefusesThePenitent_IsSin()
-        {
-            // Did. ch. 6: the shepherd who will not heal the wounded sheep but condemns him sins gravely.
-            OracleHarness.Sin(OracleHarness.Witness("the bishop who refuses and condemns the penitent",
-                new Condemnation(), new Unforgiveness(), new Heartlessness()));
-        }
-
-        [Fact]
-        public void Didascalia_KeepingTheBrotherInAGrudgeAndStrife_IsSin()
-        {
-            // Did. ch. 10-11: warns against the man who holds a grudge and sows strife among the brethren.
-            OracleHarness.Sin(OracleHarness.Witness("holding a grudge and stirring strife among brethren",
-                new Grudge(), new Discord(), new SowingDiscord()));
+            // Did. ch. 3 & 22: warns the faithful away from the immorality and drunkenness of the heathen.
+            OracleHarness.Sin(OracleHarness.Witness("the immorality and drunkenness of the world",
+                new SexualImmorality(), new Drunkenness(), new Debauchery()));
         }
 
         [Fact]
@@ -104,19 +57,34 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void Didascalia_AcceptingAlmsFromOppressorsAndExtortioners_IsSin()
+        public void Didascalia_ForgivingTheBrotherWhoTrespasses_IsRighteous()
         {
-            // Did. ch. 18: forbids the church to take the gifts of the extortioner and the oppressor for the poor.
-            OracleHarness.Sin(OracleHarness.Witness("taking the gifts of the extortioner and oppressor",
-                new Greed(), new Oppression(), new Theft()));
+            // Did. ch. 6: be not unforgiving toward the brother who turns; pardon him as God pardons.
+            OracleHarness.Righteous(OracleHarness.Witness("pardoning the brother who turns from his trespass",
+                VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Peacemaking)));
         }
 
         [Fact]
-        public void Didascalia_FleshlyImmoralityAndDrunkennessOfTheWorld_IsSin()
+        public void Didascalia_HonoringTheBishopAndKeepingChurchOrder_IsRighteous()
         {
-            // Did. ch. 3 & 22: warns the faithful away from the immorality and drunkenness of the heathen.
-            OracleHarness.Sin(OracleHarness.Witness("the immorality and drunkenness of the world",
-                new SexualImmorality(), new Drunkenness(), new Debauchery()));
+            // Did. ch. 9: honor the bishop as the steward of God, keeping the order of the church.
+            OracleHarness.Righteous(OracleHarness.Witness("honoring the bishop and keeping church order",
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CreationOrder)));
+        }
+
+        [Fact]
+        public void Didascalia_KeepingTheBrotherInAGrudgeAndStrife_IsSin()
+        {
+            // Did. ch. 10-11: warns against the man who holds a grudge and sows strife among the brethren.
+            OracleHarness.Sin(OracleHarness.Witness("holding a grudge and stirring strife among brethren",
+                new Grudge(), new Discord(), new SowingDiscord()));
+        }
+        [Fact]
+        public void Didascalia_ReceivingThePenitentSinnerWithMercy_IsRighteous()
+        {
+            // Did. ch. 6-7: the bishop is to receive the one who repents, heal and restore him, not crush him.
+            OracleHarness.Righteous(OracleHarness.Witness("the bishop receives the penitent and restores him",
+                VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Repentance)));
         }
 
         [Fact]
@@ -125,6 +93,38 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Did. ch. 23: the heretic and schismatic who tear the one church are likened to wolves.
             OracleHarness.Sin(OracleHarness.Witness("rending the unity of the church by schism",
                 new Faction(), new Rebellion(), new Treachery()));
+        }
+
+        [Fact]
+        public void Didascalia_TheBishopJudgingJustlyWithoutPartiality_IsRighteous()
+        {
+            // Did. ch. 11: the bishop is to judge righteously, hearing both sides, without respect of persons.
+            OracleHarness.Righteous(OracleHarness.Witness("the bishop judges justly, without partiality",
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.JustRecompense)));
+        }
+
+        [Fact]
+        public void Didascalia_TheHarshBishopWhoRefusesThePenitent_IsSin()
+        {
+            // Did. ch. 6: the shepherd who will not heal the wounded sheep but condemns him sins gravely.
+            OracleHarness.Sin(OracleHarness.Witness("the bishop who refuses and condemns the penitent",
+                new Condemnation(), new Unforgiveness(), new Heartlessness()));
+        }
+
+        [Fact]
+        public void Didascalia_TheRichManFavoredOverThePoorInTheAssembly_IsSin()
+        {
+            // Did. ch. 12: rebukes the bishop who honors the rich man and dishonors the poor man who enters.
+            OracleHarness.Sin(OracleHarness.Witness("favoring the rich and despising the poor in the assembly",
+                new Oppression(), new Indifference()));
+        }
+
+        [Fact]
+        public void Didascalia_VisitingTheImprisonedAndTheSick_IsRighteous()
+        {
+            // Did. ch. 18-19: the faithful are to visit the sick and minister to those in prison and chains.
+            OracleHarness.Righteous(OracleHarness.Witness("visiting the sick and the imprisoned confessors",
+                VirtueCatalog.Concept(VirtueId.CaringForTheSick), VirtueCatalog.Concept(VirtueId.VisitingThePrisoner), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
     }
 }

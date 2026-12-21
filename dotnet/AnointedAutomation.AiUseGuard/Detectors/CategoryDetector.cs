@@ -29,14 +29,8 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             _pack = pack;
         }
 
-        /// <summary>The id <c>category.&lt;category&gt;</c>, so an audit entry names the pack that matched.</summary>
-        public string Id { get { return "category." + _pack.Category; } }
-
-        /// <summary>
-        /// The category the pack reports: a pastoral note for <c>pastoral-care</c>, a counseling note for
-        /// <c>counseling</c> and an application-defined category for every other pack.
-        /// </summary>
-        public RedactionCategory category { get { return _pack.mappedCategory; } }
+        /// <summary>The pack's action: mask the sentence, mask the paragraph or block.</summary>
+        public CategoryAction Action { get { return _pack.action; } }
 
         /// <summary>
         /// <see cref="SensitiveContentAction.Block"/> when the pack's action is <see cref="CategoryAction.Block"/>,
@@ -55,8 +49,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
         }
 
-        /// <summary>The pack's action: mask the sentence, mask the paragraph or block.</summary>
-        public CategoryAction Action { get { return _pack.action; } }
+        /// <summary>
+        /// The category the pack reports: a pastoral note for <c>pastoral-care</c>, a counseling note for
+        /// <c>counseling</c> and an application-defined category for every other pack.
+        /// </summary>
+        public RedactionCategory category { get { return _pack.mappedCategory; } }
+
+        /// <summary>The id <c>category.&lt;category&gt;</c>, so an audit entry names the pack that matched.</summary>
+        public string Id { get { return "category." + _pack.Category; } }
 
         /// <summary>
         /// The pack's weight on the one strictness scale of the guard: 100 for <see cref="CategoryAction.Block"/>, 40
@@ -119,6 +119,20 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return matches.AsReadOnly();
         }
 
+        /// <summary>The confidence of a unit, so a caller can drop the weaker guesses: 0.5 plus 0.1 for each hit, at most 1.0.</summary>
+        /// <param name="hits">The number of hits in the unit.</param>
+        /// <returns>The confidence from 0 to 1.</returns>
+        private static double Confidence(int hits)
+        {
+            double confidence = 0.5 + (0.1 * hits);
+            if (confidence > 1.0)
+            {
+                return 1.0;
+            }
+
+            return confidence;
+        }
+
         /// <summary>Counts every phrase occurrence and every pattern match inside one unit.</summary>
         /// <param name="body">The unit text.</param>
         /// <returns>The number of hits.</returns>
@@ -161,6 +175,17 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return count;
         }
 
+        private static int FirstNonWhitespace(string text, int lineStart, int lineEnd)
+        {
+            int first = lineStart;
+            while (first < lineEnd && char.IsWhiteSpace(text[first]))
+            {
+                first++;
+            }
+
+            return first;
+        }
+
         /// <summary>Tells whether a hit stands alone, with no letter or digit on either side.</summary>
         /// <param name="text">The unit text.</param>
         /// <param name="index">The offset of the hit.</param>
@@ -185,18 +210,73 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return char.IsLetterOrDigit(value) || value == '_';
         }
 
-        /// <summary>The confidence of a unit, so a caller can drop the weaker guesses: 0.5 plus 0.1 for each hit, at most 1.0.</summary>
-        /// <param name="hits">The number of hits in the unit.</param>
-        /// <returns>The confidence from 0 to 1.</returns>
-        private static double Confidence(int hits)
+        /// <summary>
+        /// Splits the text into paragraphs: a paragraph is a run of lines with no blank line between them, and a blank
+        /// line (a line with white space only) ends it. A span starts at the first non-space character of its first line
+        /// and ends before the white space that follows its last line.
+        /// </summary>
+        /// <param name="text">The prompt.</param>
+        /// <returns>The paragraph spans.</returns>
+        private static List<UnitSpan> ParagraphSpans(string text)
         {
-            double confidence = 0.5 + (0.1 * hits);
-            if (confidence > 1.0)
+            List<UnitSpan> units = new List<UnitSpan>();
+            int index = 0;
+            int paragraphStart = -1;
+            int paragraphEnd = -1;
+            while (index < text.Length)
             {
-                return 1.0;
+                int lineStart = index;
+                int lineEnd = lineStart;
+                while (lineEnd < text.Length && text[lineEnd] != '\n')
+                {
+                    lineEnd++;
+                }
+
+                bool blank = text.AsSpan(lineStart, lineEnd - lineStart).IsWhiteSpace();
+
+                if (blank)
+                {
+                    if (paragraphStart >= 0)
+                    {
+                        units.Add(new UnitSpan(paragraphStart, paragraphEnd - paragraphStart));
+                        paragraphStart = -1;
+                        paragraphEnd = -1;
+                    }
+                }
+                else
+                {
+                    if (paragraphStart < 0)
+                    {
+                        paragraphStart = FirstNonWhitespace(text, lineStart, lineEnd);
+                    }
+
+                    paragraphEnd = TrimEnd(text, paragraphStart, lineEnd);
+                }
+
+                index = lineEnd + 1;
             }
 
-            return confidence;
+            if (paragraphStart >= 0)
+            {
+                units.Add(new UnitSpan(paragraphStart, paragraphEnd - paragraphStart));
+            }
+
+            return units;
+        }
+
+        private static int ReadSentence(string text, int index)
+        {
+            while (index < text.Length)
+            {
+                char current = text[index];
+                index++;
+                if ((current == '.' || current == '!' || current == '?')
+                    && (index >= text.Length || char.IsWhiteSpace(text[index])))
+                {
+                    break;
+                }
+            }
+            return index;
         }
 
         /// <summary>
@@ -223,22 +303,9 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 }
 
                 int start = index;
-                while (index < text.Length)
-                {
-                    char current = text[index];
-                    index++;
-                    if ((current == '.' || current == '!' || current == '?')
-                        && (index >= text.Length || char.IsWhiteSpace(text[index])))
-                    {
-                        break;
-                    }
-                }
+                index = ReadSentence(text, index);
 
-                int end = index;
-                while (end > start && char.IsWhiteSpace(text[end - 1]))
-                {
-                    end--;
-                }
+                int end = TrimEnd(text, start, index);
 
                 if (end > start)
                 {
@@ -249,81 +316,25 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return units;
         }
 
-        /// <summary>
-        /// Splits the text into paragraphs: a paragraph is a run of lines with no blank line between them, and a blank
-        /// line (a line with white space only) ends it. A span starts at the first non-space character of its first line
-        /// and ends before the white space that follows its last line.
-        /// </summary>
-        /// <param name="text">The prompt.</param>
-        /// <returns>The paragraph spans.</returns>
-        private static List<UnitSpan> ParagraphSpans(string text)
+        private static int TrimEnd(string text, int paragraphStart, int lineEnd)
         {
-            List<UnitSpan> units = new List<UnitSpan>();
-            int index = 0;
-            int paragraphStart = -1;
-            int paragraphEnd = -1;
-            while (index < text.Length)
+            int paragraphEnd = lineEnd;
+            while (paragraphEnd > paragraphStart && char.IsWhiteSpace(text[paragraphEnd - 1]))
             {
-                int lineStart = index;
-                int lineEnd = lineStart;
-                while (lineEnd < text.Length && text[lineEnd] != '\n')
-                {
-                    lineEnd++;
-                }
-
-                bool blank = true;
-                for (int position = lineStart; position < lineEnd; position++)
-                {
-                    if (!char.IsWhiteSpace(text[position]))
-                    {
-                        blank = false;
-                        break;
-                    }
-                }
-
-                if (blank)
-                {
-                    if (paragraphStart >= 0)
-                    {
-                        units.Add(new UnitSpan(paragraphStart, paragraphEnd - paragraphStart));
-                        paragraphStart = -1;
-                        paragraphEnd = -1;
-                    }
-                }
-                else
-                {
-                    if (paragraphStart < 0)
-                    {
-                        int first = lineStart;
-                        while (first < lineEnd && char.IsWhiteSpace(text[first]))
-                        {
-                            first++;
-                        }
-
-                        paragraphStart = first;
-                    }
-
-                    paragraphEnd = lineEnd;
-                    while (paragraphEnd > paragraphStart && char.IsWhiteSpace(text[paragraphEnd - 1]))
-                    {
-                        paragraphEnd--;
-                    }
-                }
-
-                index = lineEnd + 1;
+                paragraphEnd--;
             }
-
-            if (paragraphStart >= 0)
-            {
-                units.Add(new UnitSpan(paragraphStart, paragraphEnd - paragraphStart));
-            }
-
-            return units;
+            return paragraphEnd;
         }
 
         /// <summary>One unit of text the pack can match: its first offset and its length in characters.</summary>
         private sealed class UnitSpan
         {
+
+            /// <summary>The length of the unit in characters.</summary>
+            internal int length;
+
+            /// <summary>The first offset of the unit.</summary>
+            internal int start;
             /// <summary>Creates a span.</summary>
             /// <param name="start">The first offset of the unit.</param>
             /// <param name="length">The length of the unit in characters.</param>
@@ -332,12 +343,6 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 this.start = start;
                 this.length = length;
             }
-
-            /// <summary>The first offset of the unit.</summary>
-            internal int start;
-
-            /// <summary>The length of the unit in characters.</summary>
-            internal int length;
         }
     }
 }

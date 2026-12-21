@@ -6,7 +6,7 @@
 using AnointedAutomation.APIMiddleware.BotDefense;
 using AnointedAutomation.APIMiddleware.Objects;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Concurrent;
@@ -59,8 +59,12 @@ namespace AnointedAutomation.APIMiddleware
         {
             ArgumentNullException.ThrowIfNull(logMessage);
             middlewareLogs.Enqueue(logMessage);
-            while (middlewareLogs.Count > MaxBufferedLogs && middlewareLogs.TryDequeue(out LogMessage? _))
+            while (middlewareLogs.Count > MaxBufferedLogs)
             {
+                if (!middlewareLogs.TryDequeue(out LogMessage? _))
+                {
+                    break;
+                }
             }
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
         }
@@ -93,7 +97,7 @@ namespace AnointedAutomation.APIMiddleware
         /// <returns>A task representing the asynchronous operation.</returns>
         public async Task InvokeAsync(HttpContext context)
         {
-            string clientIP = APIUtility.GetClientPublicIPAddress(context);
+            string clientIP = ApiUtility.GetClientPublicIPAddress(context);
 
             if (IPBlacklist.IsIPBlocked(clientIP))
             {
@@ -104,7 +108,7 @@ namespace AnointedAutomation.APIMiddleware
                     if (TrustedCallerResolver.FirstIpBlacklistBypass(context))
                     {
                         AddLog(LogMessage.Warning(
-                            "IPBlacklist: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + APIUtility.DescribeRequest(context) + "."));
+                            "IPBlacklist: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + ApiUtility.DescribeRequest(context) + "."));
                     }
                     await _next(context);
                     return;

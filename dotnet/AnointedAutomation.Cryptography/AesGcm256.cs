@@ -2,6 +2,7 @@
 
 using System;
 using System.Security.Cryptography;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Cryptography
 {
@@ -76,8 +77,10 @@ namespace AnointedAutomation.Cryptography
                 gcm.Decrypt(nonce, ciphertextAndTag.Slice(0, ciphertextLength), ciphertextAndTag.Slice(ciphertextLength, TagLength), plaintext, aad);
                 return true;
             }
-            catch (CryptographicException)
+            catch (CryptographicException ex)
             {
+                // Key, nonce, associated data and plaintext are never logged: the exception text names none of them.
+                LogMessage.Warning("AES-256-GCM open failed: the sealed value did not authenticate (wrong key, nonce or associated data, or a changed value).", ex);
                 CryptographicOperations.ZeroMemory(plaintext);
                 return false;
             }

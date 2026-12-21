@@ -26,3 +26,4 @@
 
 # The DonationReceipts fixtures are compared byte for byte by both stacks, so git must never change their line ends.
 dotnet/AnointedAutomation.DonationReceipts.Tests/Fixtures/** -text
+dotnet/AnointedAutomation.DonationReceipts.Tests/Snapshots/** -text

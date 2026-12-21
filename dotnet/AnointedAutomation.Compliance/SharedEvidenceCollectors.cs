@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.Compliance
@@ -24,9 +25,9 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The checkout scan.
+        /// The stable id of the control, which is also its rule id.
         /// </summary>
-        protected SharedEvidenceScan Scan { get; }
+        public string ControlId => Definition.Id;
 
         /// <summary>
         /// The catalog definition of the control.
@@ -34,9 +35,9 @@ namespace AnointedAutomation.Compliance
         protected FrameworkControlDefinition Definition { get; }
 
         /// <summary>
-        /// The stable id of the control, which is also its rule id.
+        /// The checkout scan.
         /// </summary>
-        public string ControlId => Definition.Id;
+        protected SharedEvidenceScan Scan { get; }
 
         /// <summary>
         /// Runs the control over the checkout.
@@ -62,12 +63,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Fills the result the collector was given.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        protected abstract void CollectCore(ControlResult result);
-
-        /// <summary>
         /// Builds a finding at the first source or configuration file that carries a token, or with no location when no
         /// file does.
         /// </summary>
@@ -81,36 +76,37 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Builds a finding at a known file and line.
+        /// Builds a finding at the first source file, or with no location when the checkout holds no source file.
         /// </summary>
-        /// <param name="filePath">The repository relative path of the file.</param>
-        /// <param name="line">The one based line, or 0 for the whole file.</param>
         /// <param name="severity">The severity.</param>
         /// <param name="message">What is wrong.</param>
         /// <returns>The finding.</returns>
-        protected Finding InFile(string filePath, int line, FindingSeverity severity, string message)
+        protected Finding AtFirstSource(FindingSeverity severity, string message)
         {
-            return new Finding
+            ScannedFile? file = FirstSourceFile();
+            if (file == null)
             {
-                RuleId = ControlId,
-                severity = severity,
-                Message = message,
-                Remediation = Definition.Remediation,
-                FilePath = filePath,
-                line = line
-            };
+                return At(severity, message);
+            }
+
+            return InFile(file.Path, 1, severity, message);
         }
 
         /// <summary>
-        /// Tells whether a path holds test code, which is a harness rather than product behaviour: a test that asserts a
-        /// throw should never have to write the product log, and a test fixture may write the very pattern the check
-        /// prohibits. A directory named for tests, or a project whose name ends in <c>.Tests</c>, is one.
+        /// Fills the result the collector was given.
         /// </summary>
-        /// <param name="path">The repository relative path.</param>
-        /// <returns>True when the path is test code.</returns>
-        protected static bool IsTestSource(string path)
+        /// <param name="result">The result to fill.</param>
+        protected abstract void CollectCore(ControlResult result);
+
+        /// <summary>
+        /// Marks a control as failing with one finding.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        /// <param name="finding">The finding that explains the failure.</param>
+        protected static void Fail(ControlResult result, Finding finding)
         {
-            return TestSourcePath.IsTestSource(path);
+            result.status = ControlStatus.Fail;
+            result.Findings.Add(finding);
         }
 
         /// <summary>
@@ -122,6 +118,27 @@ namespace AnointedAutomation.Compliance
         protected ScannedFile? FirstCodeOrConfigWith(string[] tokens, out string? token)
         {
             foreach (ScannedFile file in Scan.CodeOrConfigFiles())
+            {
+                token = FirstTokenIn(file, tokens);
+                if (token != null)
+                {
+                    return file;
+                }
+            }
+
+            token = null;
+            return null;
+        }
+
+        /// <summary>
+        /// Finds the first file of any kind that contains one of the tokens.
+        /// </summary>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <param name="token">The token found in the file, or null.</param>
+        /// <returns>The file, or null when no file contains a token.</returns>
+        protected ScannedFile? FirstFileWith(string[] tokens, out string? token)
+        {
+            foreach (ScannedFile file in Scan.Files)
             {
                 token = FirstTokenIn(file, tokens);
                 if (token != null)
@@ -162,24 +179,12 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Finds the first file of any kind that contains one of the tokens.
+        /// Finds the first source file, so a missing control still points at the code that should provide it.
         /// </summary>
-        /// <param name="tokens">The tokens to look for.</param>
-        /// <param name="token">The token found in the file, or null.</param>
-        /// <returns>The file, or null when no file contains a token.</returns>
-        protected ScannedFile? FirstFileWith(string[] tokens, out string? token)
+        /// <returns>The file, or null when the checkout holds no source file.</returns>
+        protected ScannedFile? FirstSourceFile()
         {
-            foreach (ScannedFile file in Scan.Files)
-            {
-                token = FirstTokenIn(file, tokens);
-                if (token != null)
-                {
-                    return file;
-                }
-            }
-
-            token = null;
-            return null;
+            return Scan.CodeFiles().FirstOrDefault();
         }
 
         /// <summary>
@@ -190,104 +195,53 @@ namespace AnointedAutomation.Compliance
         /// <returns>The token, or null when none occurs.</returns>
         protected static string? FirstTokenIn(ScannedFile file, string[] tokens)
         {
-            foreach (string token in tokens)
-            {
-                if (file.Contains(token))
-                {
-                    return token;
-                }
-            }
-
-            return null;
+            return tokens.FirstOrDefault(token => file.Contains(token));
         }
 
         /// <summary>
-        /// Finds the first source file, so a missing control still points at the code that should provide it.
+        /// Builds a finding at a known file and line.
         /// </summary>
-        /// <returns>The file, or null when the checkout holds no source file.</returns>
-        protected ScannedFile? FirstSourceFile()
-        {
-            foreach (ScannedFile file in Scan.CodeFiles())
-            {
-                return file;
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Builds a finding at the first source file, or with no location when the checkout holds no source file.
-        /// </summary>
+        /// <param name="filePath">The repository relative path of the file.</param>
+        /// <param name="line">The one based line, or 0 for the whole file.</param>
         /// <param name="severity">The severity.</param>
         /// <param name="message">What is wrong.</param>
         /// <returns>The finding.</returns>
-        protected Finding AtFirstSource(FindingSeverity severity, string message)
+        protected Finding InFile(string filePath, int line, FindingSeverity severity, string message)
         {
-            ScannedFile? file = FirstSourceFile();
-            if (file == null)
+            return new Finding
             {
-                return At(severity, message);
-            }
-
-            return InFile(file.Path, 1, severity, message);
-        }
-
-        /// <summary>
-        /// Marks a control as passing and records what proves it.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="description">What the evidence shows.</param>
-        protected void Pass(ControlResult result, string description)
-        {
-            result.status = ControlStatus.Pass;
-            result.Evidence.Add(new EvidenceItem
-            {
-                Kind = "scan",
-                Description = description,
-                FilePath = null,
-                line = 0
-            });
-        }
-
-        /// <summary>
-        /// Marks a control as passing and records the file that proves it.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="description">What the evidence shows.</param>
-        /// <param name="filePath">The repository relative path of the file.</param>
-        /// <param name="line">The one based line, or 0 for the whole file.</param>
-        protected void Pass(ControlResult result, string description, string filePath, int line)
-        {
-            result.status = ControlStatus.Pass;
-            result.Evidence.Add(new EvidenceItem
-            {
-                Kind = "source",
-                Description = description,
+                RuleId = ControlId,
+                severity = severity,
+                Message = message,
+                Remediation = Definition.Remediation,
                 FilePath = filePath,
                 line = line
-            });
+            };
+        }
+
+        protected static bool IsCodeComment(string line)
+        {
+            string trimmed = line.Trim();
+            return trimmed.StartsWith("//", StringComparison.Ordinal)
+                || trimmed.StartsWith("#", StringComparison.Ordinal)
+                || trimmed.StartsWith("*", StringComparison.Ordinal);
+        }
+
+        protected static bool IsComment(string line)
+        {
+            return IsCodeComment(line) || line.Trim().StartsWith("<!--", StringComparison.Ordinal);
         }
 
         /// <summary>
-        /// Marks a control as failing with one finding.
+        /// Tells whether a path holds test code, which is a harness rather than product behaviour: a test that asserts a
+        /// throw should never have to write the product log, and a test fixture may write the very pattern the check
+        /// prohibits. A directory named for tests, or a project whose name ends in <c>.Tests</c>, is one.
         /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="finding">The finding that explains the failure.</param>
-        protected void Fail(ControlResult result, Finding finding)
+        /// <param name="path">The repository relative path.</param>
+        /// <returns>True when the path is test code.</returns>
+        protected static bool IsTestSource(string path)
         {
-            result.status = ControlStatus.Fail;
-            result.Findings.Add(finding);
-        }
-
-        /// <summary>
-        /// Marks a control as partially meeting the requirement with one finding.
-        /// </summary>
-        /// <param name="result">The result to fill.</param>
-        /// <param name="finding">The finding that explains the gap.</param>
-        protected void Partial(ControlResult result, Finding finding)
-        {
-            result.status = ControlStatus.Partial;
-            result.Findings.Add(finding);
+            return TestSourcePath.IsTestSource(path);
         }
 
         /// <summary>
@@ -296,7 +250,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         /// <param name="reason">What the checkout did or did not show.</param>
         /// <param name="checklist">What a person must supply.</param>
-        protected void NeedsHuman(ControlResult result, string reason, params string[] checklist)
+        protected static void NeedsHuman(ControlResult result, string reason, params string[] checklist)
         {
             result.status = ControlStatus.NeedsHumanEvidence;
             result.Evidence.Add(new EvidenceItem
@@ -318,7 +272,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="reason">Why the control does not apply.</param>
-        protected void NotApplicable(ControlResult result, string reason)
+        protected static void NotApplicable(ControlResult result, string reason)
         {
             result.status = ControlStatus.NotApplicable;
             result.Evidence.Add(new EvidenceItem
@@ -327,6 +281,53 @@ namespace AnointedAutomation.Compliance
                 Description = reason,
                 FilePath = null,
                 line = 0
+            });
+        }
+
+        /// <summary>
+        /// Marks a control as partially meeting the requirement with one finding.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        /// <param name="finding">The finding that explains the gap.</param>
+        protected static void Partial(ControlResult result, Finding finding)
+        {
+            result.status = ControlStatus.Partial;
+            result.Findings.Add(finding);
+        }
+
+        /// <summary>
+        /// Marks a control as passing and records what proves it.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        /// <param name="description">What the evidence shows.</param>
+        protected static void Pass(ControlResult result, string description)
+        {
+            result.status = ControlStatus.Pass;
+            result.Evidence.Add(new EvidenceItem
+            {
+                Kind = "scan",
+                Description = description,
+                FilePath = null,
+                line = 0
+            });
+        }
+
+        /// <summary>
+        /// Marks a control as passing and records the file that proves it.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        /// <param name="description">What the evidence shows.</param>
+        /// <param name="filePath">The repository relative path of the file.</param>
+        /// <param name="line">The one based line, or 0 for the whole file.</param>
+        protected static void Pass(ControlResult result, string description, string filePath, int line)
+        {
+            result.status = ControlStatus.Pass;
+            result.Evidence.Add(new EvidenceItem
+            {
+                Kind = "source",
+                Description = description,
+                FilePath = filePath,
+                line = line
             });
         }
     }
@@ -347,7 +348,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex CredentialPattern = new Regex(
             @"(password|passwd|pwd|secret|api[_-]?key|apikey|access[_-]?token|auth[_-]?token|client[_-]?secret|private[_-]?key)[""']?\s*[:=]\s*[""'](?<value>[^""'\r\n]{8,})[""']",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// The patterns a whole value must match to be a placeholder or a reference, not a secret. Each is anchored, so a
@@ -355,16 +356,16 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex[] SafeValuePatterns =
         {
-            new Regex(@"^\$\{?[A-Za-z_][\w.:-]*\}?$", RegexOptions.CultureInvariant),
-            new Regex(@"^\$\([^)]*\)$", RegexOptions.CultureInvariant),
-            new Regex(@"^\{\{[^{}]*\}\}$", RegexOptions.CultureInvariant),
-            new Regex(@"^\{[^{}]*\}$", RegexOptions.CultureInvariant),
-            new Regex(@"^<[^<>]*>$", RegexOptions.CultureInvariant),
-            new Regex(@"^%[^%]+%$", RegexOptions.CultureInvariant),
-            new Regex(@"^(process\.env|os\.environ|System\.Environment|Environment\.GetEnvironmentVariable|getenv|env)\b", RegexOptions.CultureInvariant),
-            new Regex(@"^[x*]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
-            new Regex(@"^(changeme|change[-_ ]me|example|placeholder|todo|redacted|none|null|dummy|sample|test-only)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
-            new Regex(@"^(your|replace|example|sample|dummy|placeholder|test-only)[-_ ][A-Za-z0-9_ -]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            new Regex(@"^\$\{?[A-Za-z_][\w.:-]*\}?$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"^\$\([^)]*\)$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"^\{\{[^{}]*\}\}$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"^\{[^{}]*\}$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"^<[^<>]*>$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"^%[^%]+%$", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"^(process\.env|os\.environ|System\.Environment|Environment\.GetEnvironmentVariable|getenv|env)\b", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"^[x*]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"^(changeme|change[-_ ]me|example|placeholder|todo|redacted|none|null|dummy|sample|test-only)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2)),
+            new Regex(@"^(your|replace|example|sample|dummy|placeholder|test-only)[-_ ][A-Za-z0-9_ -]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2))
         };
 
         /// <summary>
@@ -395,16 +396,12 @@ namespace AnointedAutomation.Compliance
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
                 {
-                    string trimmed = lines[i].Trim();
-                    if (trimmed.StartsWith("//", StringComparison.Ordinal)
-                        || trimmed.StartsWith("#", StringComparison.Ordinal)
-                        || trimmed.StartsWith("*", StringComparison.Ordinal)
-                        || trimmed.StartsWith("<!--", StringComparison.Ordinal))
+                    if (IsComment(lines[i]))
                     {
                         continue;
                     }
 
-                    Match match = CredentialPattern.Match(lines[i]);
+                    Match match = CredentialPattern.CheckedMatch(lines[i]);
                     if (!match.Success || IsSafe(match.Groups["value"].Value))
                     {
                         continue;
@@ -433,15 +430,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the value is not a real secret.</returns>
         private static bool IsSafe(string value)
         {
-            foreach (Regex pattern in SafeValuePatterns)
-            {
-                if (pattern.IsMatch(value))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return SafeValuePatterns.Any(pattern => pattern.CheckedIsMatch(value));
         }
     }
 
@@ -536,21 +525,21 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// The markers that prove TLS is enforced or used.
-        /// </summary>
-        private static readonly string[] TlsTokens =
-        {
-            "https://", "useredirection", "usehttpsredirection", "requirehttps", "sslmode", "ssl=true", "tls",
-            "certificate", "httpsredirection", "hsts"
-        };
-
-        /// <summary>
         /// The markers that show the checkout makes network calls.
         /// </summary>
         private static readonly string[] NetworkTokens =
         {
             "httpclient", "fetch(", "axios", "requests.", "webclient", "urllib", "grpc", "okhttp", "resttemplate",
             "socket", "http://", "https://"
+        };
+
+        /// <summary>
+        /// The markers that prove TLS is enforced or used.
+        /// </summary>
+        private static readonly string[] TlsTokens =
+        {
+            "https://", "useredirection", "usehttpsredirection", "requirehttps", "sslmode", "ssl=true", "tls",
+            "certificate", "httpsredirection", "hsts"
         };
 
         /// <summary>
@@ -570,32 +559,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
         {
-            int reported = 0;
-            foreach (ScannedFile file in Scan.CodeOrConfigFiles())
-            {
-                if (IsTestSource(file.Path))
-                {
-                    continue;
-                }
-
-                string[] lines = file.Text.Split('\n');
-                for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
-                {
-                    int index = lines[i].IndexOf("http://", StringComparison.OrdinalIgnoreCase);
-                    if (index < 0 || IsExempt(lines[i]))
-                    {
-                        continue;
-                    }
-
-                    result.status = ControlStatus.Fail;
-                    result.Findings.Add(InFile(
-                        file.Path,
-                        i + 1,
-                        FindingSeverity.High,
-                        "A plaintext http endpoint is configured; data in transit can be read or changed on the path."));
-                    reported++;
-                }
-            }
+            CheckPlaintextEndpoints(result);
 
             if (result.Findings.Count > 0)
             {
@@ -629,6 +593,36 @@ namespace AnointedAutomation.Compliance
             NotApplicable(result, "The checkout makes no network call, so encryption in transit does not apply to its code.");
         }
 
+        private void CheckPlaintextEndpoints(ControlResult result)
+        {
+            int reported = 0;
+            foreach (ScannedFile file in Scan.CodeOrConfigFiles())
+            {
+                if (IsTestSource(file.Path))
+                {
+                    continue;
+                }
+
+                string[] lines = file.Text.Split('\n');
+                for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
+                {
+                    int index = lines[i].IndexOf("http://", StringComparison.OrdinalIgnoreCase);
+                    if (index < 0 || IsExempt(lines[i]))
+                    {
+                        continue;
+                    }
+
+                    result.status = ControlStatus.Fail;
+                    result.Findings.Add(InFile(
+                        file.Path,
+                        i + 1,
+                        FindingSeverity.High,
+                        "A plaintext http endpoint is configured; data in transit can be read or changed on the path."));
+                    reported++;
+                }
+            }
+        }
+
         /// <summary>
         /// Tells whether a line with a plaintext URL is a schema, a documentation link or a local address.
         /// </summary>
@@ -636,15 +630,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the line is exempt.</returns>
         private static bool IsExempt(string line)
         {
-            foreach (string marker in InsecureExemptions)
-            {
-                if (line.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return InsecureExemptions.Any(marker => line.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0);
         }
     }
 
@@ -655,16 +641,6 @@ namespace AnointedAutomation.Compliance
     internal sealed class SharedAccessControlCollector : SharedCollector
     {
         /// <summary>
-        /// The markers that show an endpoint or route exists.
-        /// </summary>
-        private static readonly string[] EndpointTokens =
-        {
-            "[HttpGet", "[HttpPost", "[HttpPut", "[HttpDelete", "MapGet(", "MapPost(", "MapPut(", "MapDelete(",
-            "app.get(", "app.post(", "router.get(", "router.post(", "@app.route", "@get(", "@post(", "@requestmapping",
-            "httpTrigger", "[route(", "httplistener"
-        };
-
-        /// <summary>
         /// The markers that show an authentication or authorization control exists.
         /// </summary>
         private static readonly string[] AuthTokens =
@@ -672,6 +648,16 @@ namespace AnointedAutomation.Compliance
             "[authorize", "addauthentication", "addauthorization", "requireauthenticateduser", "useauthentication",
             "useauthorization", "authenticationmiddleware", "jwt", "oauth", "openidconnect", "passport", "@login_required",
             "isauthenticated", "verifytoken", "requirerole", "requirepermission", "authguard", "authorizationheader"
+        };
+
+        /// <summary>
+        /// The markers that show an endpoint or route exists.
+        /// </summary>
+        private static readonly string[] EndpointTokens =
+        {
+            "[HttpGet", "[HttpPost", "[HttpPut", "[HttpDelete", "MapGet(", "MapPost(", "MapPut(", "MapDelete(",
+            "app.get(", "app.post(", "router.get(", "router.post(", "@app.route", "@get(", "@post(", "@requestmapping",
+            "httpTrigger", "[route(", "httplistener"
         };
 
         /// <summary>
@@ -802,15 +788,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The token, or null when none occurs.</returns>
         private static string? FirstPresent(ScannedFile file, string[] tokens)
         {
-            foreach (string token in tokens)
-            {
-                if (file.Contains(token))
-                {
-                    return token;
-                }
-            }
-
-            return null;
+            return tokens.FirstOrDefault(token => file.Contains(token));
         }
     }
 
@@ -861,15 +839,7 @@ namespace AnointedAutomation.Compliance
                 line = job.LineOfAny(DeletionTokens);
             }
 
-            bool scheduled = false;
-            foreach (string token in ScheduleTokens)
-            {
-                if (job.Contains(token))
-                {
-                    scheduled = true;
-                    break;
-                }
-            }
+            bool scheduled = ScheduleTokens.Any(token => job.Contains(token));
 
             if (!scheduled)
             {
@@ -897,12 +867,9 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                foreach (string token in DeletionTokens)
+                if (DeletionTokens.Any(token => file.Contains(token)))
                 {
-                    if (file.Contains(token))
-                    {
-                        return file;
-                    }
+                    return file;
                 }
             }
 
@@ -972,26 +939,16 @@ namespace AnointedAutomation.Compliance
         private const int MaxFindings = 25;
 
         /// <summary>
+        /// Matches an Include attribute in a package file.
+        /// </summary>
+        private static readonly Regex IncludeAttribute = new Regex(@"Include=""(?<value>[^""]+)""", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
         /// Matches a package.json dependency entry.
         /// </summary>
         private static readonly Regex JsonDependency = new Regex(
             @"""(?<name>[A-Za-z0-9_.@/\-]+)""\s*:\s*""(?<version>[\^~>=< ]*[0-9][^""]*)""",
-            RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// Matches an Include attribute in a package file.
-        /// </summary>
-        private static readonly Regex IncludeAttribute = new Regex(@"Include=""(?<value>[^""]+)""", RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// Matches a Version attribute in a package file.
-        /// </summary>
-        private static readonly Regex VersionAttribute = new Regex(@"Version=""(?<value>[^""]+)""", RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// Matches the first numeric version in a range expression.
-        /// </summary>
-        private static readonly Regex VersionNumber = new Regex(@"(?<value>\d+(\.\d+){0,3})", RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// The markers that show a dependency scanner is configured.
@@ -1001,6 +958,16 @@ namespace AnointedAutomation.Compliance
             "npm audit", "dotnet list package --vulnerable", "osv-scanner", "trivy", "snyk", "safety", "pip-audit",
             "composer audit", "bundle audit", "govulncheck", "dependabot", "renovate", "cargo audit", "nuget audit"
         };
+
+        /// <summary>
+        /// Matches a Version attribute in a package file.
+        /// </summary>
+        private static readonly Regex VersionAttribute = new Regex(@"Version=""(?<value>[^""]+)""", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
+
+        /// <summary>
+        /// Matches the first numeric version in a range expression.
+        /// </summary>
+        private static readonly Regex VersionNumber = new Regex(@"(?<value>\d+(\.\d+){0,3})", RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>
         /// Creates the collector.
@@ -1029,27 +996,7 @@ namespace AnointedAutomation.Compliance
             {
                 foreach (DependencyUse use in ReadDependencies(manifest))
                 {
-                    foreach (DependencyAdvisory advisory in DependencyAdvisories.All)
-                    {
-                        if (result.Findings.Count >= MaxFindings)
-                        {
-                            break;
-                        }
-
-                        if (!string.Equals(advisory.Package, use.Package, StringComparison.OrdinalIgnoreCase)
-                            || !IsBelow(use.Version, advisory.Below))
-                        {
-                            continue;
-                        }
-
-                        result.status = ControlStatus.Fail;
-                        result.Findings.Add(InFile(
-                            manifest.Path,
-                            use.line,
-                            ParseSeverity(advisory.Severity),
-                            "The dependency '" + use.Package + "' " + use.Version + " is below the fixed version "
-                                + advisory.Below + " (" + advisory.Id + ": " + advisory.Summary + ")"));
-                    }
+                    CheckAdvisories(manifest, use, result);
                 }
             }
 
@@ -1074,6 +1021,31 @@ namespace AnointedAutomation.Compliance
                 "No dependency is below a locally known fixed version, and a dependency scanner is configured.",
                 scanner.Path,
                 scanner.LineOfAny(ScannerTokens));
+        }
+
+        private void CheckAdvisories(ScannedFile manifest, DependencyUse use, ControlResult result)
+        {
+            foreach (DependencyAdvisory advisory in DependencyAdvisories.All)
+            {
+                if (result.Findings.Count >= MaxFindings)
+                {
+                    break;
+                }
+
+                if (!string.Equals(advisory.Package, use.Package, StringComparison.OrdinalIgnoreCase)
+                    || !IsBelow(use.Version, advisory.Below))
+                {
+                    continue;
+                }
+
+                result.status = ControlStatus.Fail;
+                result.Findings.Add(InFile(
+                    manifest.Path,
+                    use.line,
+                    ParseSeverity(advisory.Severity),
+                    "The dependency '" + use.Package + "' " + use.Version + " is below the fixed version "
+                        + advisory.Below + " (" + advisory.Id + ": " + advisory.Summary + ")"));
+            }
         }
 
         /// <summary>
@@ -1115,60 +1087,13 @@ namespace AnointedAutomation.Compliance
                     return file;
                 }
 
-                foreach (string token in ScannerTokens)
+                if (ScannerTokens.Any(token => file.Contains(token)))
                 {
-                    if (file.Contains(token))
-                    {
-                        return file;
-                    }
+                    return file;
                 }
             }
 
             return null;
-        }
-
-        /// <summary>
-        /// Reads the packages and versions declared by one manifest.
-        /// </summary>
-        /// <param name="manifest">The manifest to read.</param>
-        /// <returns>The declared dependencies.</returns>
-        private static List<DependencyUse> ReadDependencies(ScannedFile manifest)
-        {
-            List<DependencyUse> uses = new List<DependencyUse>();
-            string[] lines = manifest.Text.Split('\n');
-            for (int i = 0; i < lines.Length; i++)
-            {
-                string line = lines[i];
-                if (line.TrimStart().StartsWith("//", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (System.IO.Path.GetFileName(manifest.Path).Equals("package.json", StringComparison.OrdinalIgnoreCase))
-                {
-                    foreach (Match match in JsonDependency.Matches(line))
-                    {
-                        uses.Add(new DependencyUse(match.Groups["name"].Value, match.Groups["version"].Value, i + 1));
-                    }
-
-                    continue;
-                }
-
-                if (line.IndexOf("<PackageReference", StringComparison.OrdinalIgnoreCase) < 0
-                    && line.IndexOf("<PackageVersion", StringComparison.OrdinalIgnoreCase) < 0)
-                {
-                    continue;
-                }
-
-                Match name = IncludeAttribute.Match(line);
-                Match version = VersionAttribute.Match(line);
-                if (name.Success && version.Success)
-                {
-                    uses.Add(new DependencyUse(name.Groups["value"].Value, version.Groups["value"].Value, i + 1));
-                }
-            }
-
-            return uses;
         }
 
         /// <summary>
@@ -1201,23 +1126,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Parses the first numeric version in a range expression.
-        /// </summary>
-        /// <param name="text">The version or range.</param>
-        /// <returns>The version, or null when it cannot be parsed.</returns>
-        private static Version? ParseVersion(string text)
-        {
-            Match match = VersionNumber.Match(text);
-            if (!match.Success)
-            {
-                return null;
-            }
-
-            Version? version;
-            return Version.TryParse(match.Groups["value"].Value, out version) ? version : null;
-        }
-
-        /// <summary>
         /// Maps an advisory severity to the finding severity.
         /// </summary>
         /// <param name="severity">The advisory severity.</param>
@@ -1235,6 +1143,67 @@ namespace AnointedAutomation.Compliance
                 default:
                     return FindingSeverity.High;
             }
+        }
+
+        /// <summary>
+        /// Parses the first numeric version in a range expression.
+        /// </summary>
+        /// <param name="text">The version or range.</param>
+        /// <returns>The version, or null when it cannot be parsed.</returns>
+        private static Version? ParseVersion(string text)
+        {
+            Match match = VersionNumber.CheckedMatch(text);
+            if (!match.Success)
+            {
+                return null;
+            }
+
+            Version? version;
+            return Version.TryParse(match.Groups["value"].Value, out version) ? version : null;
+        }
+
+        /// <summary>
+        /// Reads the packages and versions declared by one manifest.
+        /// </summary>
+        /// <param name="manifest">The manifest to read.</param>
+        /// <returns>The declared dependencies.</returns>
+        private static List<DependencyUse> ReadDependencies(ScannedFile manifest)
+        {
+            List<DependencyUse> uses = new List<DependencyUse>();
+            string[] lines = manifest.Text.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i];
+                if (line.TrimStart().StartsWith("//", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (System.IO.Path.GetFileName(manifest.Path).Equals("package.json", StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (GroupCollection groups in JsonDependency.ReadMatches(line).Select(match => match.Groups))
+                    {
+                        uses.Add(new DependencyUse(groups["name"].Value, groups["version"].Value, i + 1));
+                    }
+
+                    continue;
+                }
+
+                if (line.IndexOf("<PackageReference", StringComparison.OrdinalIgnoreCase) < 0
+                    && line.IndexOf("<PackageVersion", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    continue;
+                }
+
+                Match name = IncludeAttribute.CheckedMatch(line);
+                Match version = VersionAttribute.CheckedMatch(line);
+                if (name.Success && version.Success)
+                {
+                    uses.Add(new DependencyUse(name.Groups["value"].Value, version.Groups["value"].Value, i + 1));
+                }
+            }
+
+            return uses;
         }
 
         /// <summary>
@@ -1256,19 +1225,22 @@ namespace AnointedAutomation.Compliance
             }
 
             /// <summary>
+            /// The one based line.
+            /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+            public int line { get; }
+
+            /// <summary>
             /// The package name.
             /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string Package { get; }
 
             /// <summary>
             /// The declared version or range.
             /// </summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public string Version { get; }
-
-            /// <summary>
-            /// The one based line.
-            /// </summary>
-            public int line { get; }
         }
     }
 
@@ -1373,12 +1345,9 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                foreach (string token in DataTokens)
+                if (DataTokens.Any(token => file.Contains(token)))
                 {
-                    if (file.Contains(token))
-                    {
-                        return file;
-                    }
+                    return file;
                 }
             }
 
@@ -1393,15 +1362,15 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class HumanEvidenceCollector : SharedCollector
     {
-        /// <summary>
-        /// The tokens that show a document or a configuration already exists.
-        /// </summary>
-        private readonly string[] evidenceTokens;
 
         /// <summary>
         /// What a person must supply.
         /// </summary>
         private readonly string[] checklist;
+        /// <summary>
+        /// The tokens that show a document or a configuration already exists.
+        /// </summary>
+        private readonly string[] evidenceTokens;
 
         /// <summary>
         /// Creates a human evidence collector.
@@ -1428,12 +1397,12 @@ namespace AnointedAutomation.Compliance
             {
                 // Match on word boundaries: the abbreviations SoA, NDA and BAA are short enough that a plain substring
                 // search would point a reviewer at a file that only contains "reasonable", "standard" or "bandwidth".
-                Regex pattern = new Regex("(?<!\\w)" + Regex.Escape(token) + "(?!\\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                Regex pattern = new Regex("(?<!\\w)" + Regex.Escape(token) + "(?!\\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
                 ScannedFile? file = null;
                 int line = 0;
                 foreach (ScannedFile candidate in Scan.Files)
                 {
-                    Match match = pattern.Match(candidate.Text);
+                    Match match = pattern.CheckedMatch(candidate.Text);
                     if (!match.Success)
                     {
                         continue;

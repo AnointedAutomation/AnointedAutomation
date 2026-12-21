@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -20,13 +21,13 @@ namespace AnointedAutomation.Analyzers
     /// </remarks>
     public sealed class AnalyzerOptionsReader
     {
-        // A semicolon starts a comment in an .editorconfig value, so a comma is the separator that survives there.
-        private static readonly char[] ListSeparators = { ';', ',' };
 
         private const string IsTestProjectKey = "build_property.IsTestProject";
+        // A semicolon starts a comment in an .editorconfig value, so a comma is the separator that survives there.
+        private static readonly char[] ListSeparators = { ';', ',' };
+        private readonly List<Diagnostic> diagnostics = new List<Diagnostic>();
 
         private readonly AnalyzerConfigOptionsProvider optionsProvider;
-        private readonly List<Diagnostic> diagnostics = new List<Diagnostic>();
         private readonly HashSet<string> reportedKeys = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>
@@ -73,6 +74,62 @@ namespace AnointedAutomation.Analyzers
         }
 
         /// <summary>
+        /// Reads an option whose value is the name of an enum member, matched case-insensitively.
+        /// </summary>
+        /// <typeparam name="TEnum">The enum type the value names a member of.</typeparam>
+        /// <param name="tree">The tree whose .editorconfig section applies.</param>
+        /// <param name="key">The option key.</param>
+        /// <param name="defaultValue">The value the rule declares for an unset key.</param>
+        /// <returns>
+        /// The named member, or <paramref name="defaultValue"/> when the key is unset or names no member. A number is
+        /// not a member name: <c>1</c> is malformed, so a typo cannot silently select a member by position.
+        /// </returns>
+        public TEnum GetEnum<TEnum>(SyntaxTree tree, string key, TEnum defaultValue)
+            where TEnum : struct, Enum
+        {
+            if (!TryGetValue(tree, key, out string configured))
+            {
+                return defaultValue;
+            }
+
+            string? name = Enum.GetNames(typeof(TEnum))
+                .FirstOrDefault(candidate => string.Equals(candidate, configured, StringComparison.OrdinalIgnoreCase));
+            if (name != null)
+            {
+                return (TEnum)Enum.Parse(typeof(TEnum), name);
+            }
+
+            ReportInvalidValue(key, configured);
+            return defaultValue;
+        }
+
+        /// <summary>
+        /// Reads a whole-number option inside a declared range.
+        /// </summary>
+        /// <param name="tree">The tree whose .editorconfig section applies.</param>
+        /// <param name="key">The option key.</param>
+        /// <param name="defaultValue">The value the rule declares for an unset key.</param>
+        /// <param name="range">The smallest and largest accepted values.</param>
+        /// <returns>The configured value, or <paramref name="defaultValue"/> when the key is unset, unreadable or out of range.</returns>
+        public int GetInt(SyntaxTree tree, string key, int defaultValue, (int Minimum, int Maximum) range)
+        {
+            if (!TryGetValue(tree, key, out string configured))
+            {
+                return defaultValue;
+            }
+
+            if (int.TryParse(configured, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
+                && value >= range.Minimum
+                && value <= range.Maximum)
+            {
+                return value;
+            }
+
+            ReportInvalidValue(key, configured);
+            return defaultValue;
+        }
+
+        /// <summary>
         /// Reads a list option: a <c>;</c> or <c>,</c> separated value with each entry trimmed and empty entries
         /// dropped. A semicolon starts a comment in an <c>.editorconfig</c> value, so a comma is the separator that
         /// carries more than one entry there.
@@ -98,64 +155,6 @@ namespace AnointedAutomation.Analyzers
             }
 
             return values.ToImmutable();
-        }
-
-        /// <summary>
-        /// Reads a whole-number option inside a declared range.
-        /// </summary>
-        /// <param name="tree">The tree whose .editorconfig section applies.</param>
-        /// <param name="key">The option key.</param>
-        /// <param name="defaultValue">The value the rule declares for an unset key.</param>
-        /// <param name="minimum">The smallest accepted value.</param>
-        /// <param name="maximum">The largest accepted value.</param>
-        /// <returns>The configured value, or <paramref name="defaultValue"/> when the key is unset, unreadable or out of range.</returns>
-        public int GetInt(SyntaxTree tree, string key, int defaultValue, int minimum, int maximum)
-        {
-            if (!TryGetValue(tree, key, out string configured))
-            {
-                return defaultValue;
-            }
-
-            if (int.TryParse(configured, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
-                && value >= minimum
-                && value <= maximum)
-            {
-                return value;
-            }
-
-            ReportInvalidValue(key, configured);
-            return defaultValue;
-        }
-
-        /// <summary>
-        /// Reads an option whose value is the name of an enum member, matched case-insensitively.
-        /// </summary>
-        /// <typeparam name="TEnum">The enum type the value names a member of.</typeparam>
-        /// <param name="tree">The tree whose .editorconfig section applies.</param>
-        /// <param name="key">The option key.</param>
-        /// <param name="defaultValue">The value the rule declares for an unset key.</param>
-        /// <returns>
-        /// The named member, or <paramref name="defaultValue"/> when the key is unset or names no member. A number is
-        /// not a member name: <c>1</c> is malformed, so a typo cannot silently select a member by position.
-        /// </returns>
-        public TEnum GetEnum<TEnum>(SyntaxTree tree, string key, TEnum defaultValue)
-            where TEnum : struct, Enum
-        {
-            if (!TryGetValue(tree, key, out string configured))
-            {
-                return defaultValue;
-            }
-
-            foreach (string name in Enum.GetNames(typeof(TEnum)))
-            {
-                if (string.Equals(name, configured, StringComparison.OrdinalIgnoreCase))
-                {
-                    return (TEnum)Enum.Parse(typeof(TEnum), name);
-                }
-            }
-
-            ReportInvalidValue(key, configured);
-            return defaultValue;
         }
 
         /// <summary>
@@ -201,6 +200,17 @@ namespace AnointedAutomation.Analyzers
                 || assemblyName.EndsWith(".Test", StringComparison.OrdinalIgnoreCase);
         }
 
+        private void ReportInvalidValue(string key, string configured)
+        {
+            if (!reportedKeys.Add(key))
+            {
+                return;
+            }
+
+            // The value lives in .editorconfig, not in source, so the error has no source location.
+            diagnostics.Add(Diagnostic.Create(AnalyzerDiagnostics.InvalidOption, Location.None, key, configured));
+        }
+
         private bool TryGetValue(SyntaxTree tree, string key, out string configured)
         {
             if (tree == null)
@@ -221,17 +231,6 @@ namespace AnointedAutomation.Analyzers
 
             configured = string.Empty;
             return false;
-        }
-
-        private void ReportInvalidValue(string key, string configured)
-        {
-            if (!reportedKeys.Add(key))
-            {
-                return;
-            }
-
-            // The value lives in .editorconfig, not in source, so the error has no source location.
-            diagnostics.Add(Diagnostic.Create(AnalyzerDiagnostics.InvalidOption, Location.None, key, configured));
         }
     }
 }

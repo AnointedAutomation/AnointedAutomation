@@ -20,27 +20,65 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 {
     public class MongoHelperBulkAndBoundedTests
     {
-        private static (MongoHelper helper, Mock<IMongoCollection<MongoTestDoc>> collection) Build()
+
+        [Fact]
+        public async Task BulkWriteAsync_Empty_MakesNoCall()
         {
-            Mock<IMongoCollection<MongoTestDoc>> collection = new Mock<IMongoCollection<MongoTestDoc>>();
-            Mock<IMongoDatabase> db = new Mock<IMongoDatabase>();
-            db.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
-                .Returns(collection.Object);
-            MongoHelper helper = new MongoHelper();
-            helper.Database = db.Object;
-            return (helper, collection);
+            (MongoHelper helper, Mock<IMongoCollection<MongoTestDoc>> collection) = Build();
+
+            BulkWriteSummary summary = await helper.BulkWriteAsync("c", new List<WriteModel<MongoTestDoc>>());
+
+            Assert.Equal(BulkWriteSummary.Empty, summary);
+            collection.Verify(c => c.BulkWriteAsync(It.IsAny<IEnumerable<WriteModel<MongoTestDoc>>>(), It.IsAny<BulkWriteOptions>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        private static BulkWriteResult<MongoTestDoc> Acked(int count, List<WriteModel<MongoTestDoc>> requests)
+        [Fact]
+        public async Task BulkWriteAsync_NullModelInList_Throws()
         {
-            return new BulkWriteResult<MongoTestDoc>.Acknowledged(count, 0, 0, count, count, requests, new List<BulkWriteUpsert>());
+            (MongoHelper helper, _) = Build();
+            await Assert.ThrowsAsync<ArgumentException>(() => helper.BulkWriteAsync("c", new List<WriteModel<MongoTestDoc>> { NullArgument.Of<WriteModel<MongoTestDoc>>() }));
         }
 
-        private static List<WriteModel<MongoTestDoc>> Models(int n)
+        [Fact]
+        public async Task BulkWriteAsync_NullModels_Throws()
         {
-            return Enumerable.Range(0, n)
-                .Select(i => (WriteModel<MongoTestDoc>)new InsertOneModel<MongoTestDoc>(new MongoTestDoc { _id = i.ToString(), Name = "n" }))
-                .ToList();
+            (MongoHelper helper, _) = Build();
+            await Assert.ThrowsAsync<ArgumentNullException>(() => helper.BulkWriteAsync<MongoTestDoc>("c", NullArgument.Of<IEnumerable<WriteModel<MongoTestDoc>>>()));
+        }
+
+        [Fact]
+        public async Task BulkWriteAsync_Ordered_FailedBatch_StopsBeforeLaterBatches()
+        {
+            (MongoHelper helper, Mock<IMongoCollection<MongoTestDoc>> collection) = Build();
+            int calls = 0;
+            collection.Setup(c => c.BulkWriteAsync(It.IsAny<IEnumerable<WriteModel<MongoTestDoc>>>(), It.IsAny<BulkWriteOptions>(), It.IsAny<CancellationToken>()))
+                .Returns((IEnumerable<WriteModel<MongoTestDoc>> r, BulkWriteOptions _, CancellationToken __) =>
+                {
+                    calls++;
+                    // Fails at model 0; the driver hands back the other 999 of the batch as unprocessed.
+                    throw BulkFailure(r.Count(), 0, r.Count() - 1);
+                });
+
+            BulkWriteFailedException ex = await Assert.ThrowsAsync<BulkWriteFailedException>(() =>
+                helper.BulkWriteAsync("c", Models(MongoHelper.MaxBulkWriteBatch * 2 + 7), ordered: true));
+
+            Assert.Equal(1, calls);
+            Assert.Equal(1, ex.Summary.Batches);
+            Assert.Single(ex.Failures);
+            Assert.Equal(MongoHelper.MaxBulkWriteBatch - 1 + MongoHelper.MaxBulkWriteBatch + 7, ex.NotAttempted);
+        }
+
+        [Fact]
+        public async Task BulkWriteAsync_Ordered_PassesOrderedOption()
+        {
+            (MongoHelper helper, Mock<IMongoCollection<MongoTestDoc>> collection) = Build();
+            collection.Setup(c => c.BulkWriteAsync(It.IsAny<IEnumerable<WriteModel<MongoTestDoc>>>(), It.Is<BulkWriteOptions>(o => o.IsOrdered), It.IsAny<CancellationToken>()))
+                .Returns((IEnumerable<WriteModel<MongoTestDoc>> r, BulkWriteOptions _, CancellationToken __) => Task.FromResult(Acked(r.Count(), r.ToList())));
+
+            BulkWriteSummary summary = await helper.BulkWriteAsync("c", Models(2), ordered: true);
+
+            Assert.Equal(1, summary.Batches);
+            Assert.Equal(2, summary.Inserted);
         }
 
         [Fact]
@@ -64,33 +102,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.All(ordered, o => Assert.False(o));
             Assert.Equal(3, summary.Batches);
             Assert.Equal(MongoHelper.MaxBulkWriteBatch * 2 + 5, summary.Inserted);
-        }
-
-        [Fact]
-        public async Task BulkWriteAsync_Ordered_PassesOrderedOption()
-        {
-            (MongoHelper helper, Mock<IMongoCollection<MongoTestDoc>> collection) = Build();
-            collection.Setup(c => c.BulkWriteAsync(It.IsAny<IEnumerable<WriteModel<MongoTestDoc>>>(), It.Is<BulkWriteOptions>(o => o.IsOrdered), It.IsAny<CancellationToken>()))
-                .Returns((IEnumerable<WriteModel<MongoTestDoc>> r, BulkWriteOptions _, CancellationToken __) => Task.FromResult(Acked(r.Count(), r.ToList())));
-
-            BulkWriteSummary summary = await helper.BulkWriteAsync("c", Models(2), ordered: true);
-
-            Assert.Equal(1, summary.Batches);
-            Assert.Equal(2, summary.Inserted);
-        }
-
-        private static MongoBulkWriteException<MongoTestDoc> BulkFailure(int batchSize, int failedIndex, int unprocessed = 0)
-        {
-            ConstructorInfo errorCtor = typeof(BulkWriteError).GetConstructors(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance)[0];
-            object?[] errorArgs = errorCtor.GetParameters().Select(p => p.ParameterType == typeof(int) && string.Equals(p.Name, "index", StringComparison.Ordinal) ? (object)failedIndex
-                : p.ParameterType == typeof(int) ? 11000
-                : p.ParameterType == typeof(string) ? "duplicate key"
-                : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null).ToArray();
-            BulkWriteError error = (BulkWriteError)errorCtor.Invoke(errorArgs);
-            ConnectionId connection = new ConnectionId(new ServerId(new ClusterId(), new DnsEndPoint("localhost", 27017)));
-            List<WriteModel<MongoTestDoc>> processed = Models(batchSize);
-            return new MongoBulkWriteException<MongoTestDoc>(connection, Acked(batchSize - 1, processed),
-                new[] { error }, null, Models(unprocessed));
         }
 
         [Fact]
@@ -146,50 +157,9 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public async Task BulkWriteAsync_Ordered_FailedBatch_StopsBeforeLaterBatches()
+        public void BulkWriteSummary_NullResult_Throws()
         {
-            (MongoHelper helper, Mock<IMongoCollection<MongoTestDoc>> collection) = Build();
-            int calls = 0;
-            collection.Setup(c => c.BulkWriteAsync(It.IsAny<IEnumerable<WriteModel<MongoTestDoc>>>(), It.IsAny<BulkWriteOptions>(), It.IsAny<CancellationToken>()))
-                .Returns((IEnumerable<WriteModel<MongoTestDoc>> r, BulkWriteOptions _, CancellationToken __) =>
-                {
-                    calls++;
-                    // Fails at model 0; the driver hands back the other 999 of the batch as unprocessed.
-                    throw BulkFailure(r.Count(), 0, r.Count() - 1);
-                });
-
-            BulkWriteFailedException ex = await Assert.ThrowsAsync<BulkWriteFailedException>(() =>
-                helper.BulkWriteAsync("c", Models(MongoHelper.MaxBulkWriteBatch * 2 + 7), ordered: true));
-
-            Assert.Equal(1, calls);
-            Assert.Equal(1, ex.Summary.Batches);
-            Assert.Single(ex.Failures);
-            Assert.Equal(MongoHelper.MaxBulkWriteBatch - 1 + MongoHelper.MaxBulkWriteBatch + 7, ex.NotAttempted);
-        }
-
-        [Fact]
-        public async Task BulkWriteAsync_Empty_MakesNoCall()
-        {
-            (MongoHelper helper, Mock<IMongoCollection<MongoTestDoc>> collection) = Build();
-
-            BulkWriteSummary summary = await helper.BulkWriteAsync("c", new List<WriteModel<MongoTestDoc>>());
-
-            Assert.Equal(BulkWriteSummary.Empty, summary);
-            collection.Verify(c => c.BulkWriteAsync(It.IsAny<IEnumerable<WriteModel<MongoTestDoc>>>(), It.IsAny<BulkWriteOptions>(), It.IsAny<CancellationToken>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task BulkWriteAsync_NullModels_Throws()
-        {
-            (MongoHelper helper, _) = Build();
-            await Assert.ThrowsAsync<ArgumentNullException>(() => helper.BulkWriteAsync<MongoTestDoc>("c", NullArgument.Of<IEnumerable<WriteModel<MongoTestDoc>>>()));
-        }
-
-        [Fact]
-        public async Task BulkWriteAsync_NullModelInList_Throws()
-        {
-            (MongoHelper helper, _) = Build();
-            await Assert.ThrowsAsync<ArgumentException>(() => helper.BulkWriteAsync("c", new List<WriteModel<MongoTestDoc>> { NullArgument.Of<WriteModel<MongoTestDoc>>() }));
+            Assert.Throws<ArgumentNullException>(() => BulkWriteSummary.Empty.Add<MongoTestDoc>(NullArgument.Of<BulkWriteResult<MongoTestDoc>>()));
         }
 
         [Fact]
@@ -202,9 +172,19 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public void BulkWriteSummary_NullResult_Throws()
+        public async Task DelegatingHelper_ForwardsNewMembers()
         {
-            Assert.Throws<ArgumentNullException>(() => BulkWriteSummary.Empty.Add<MongoTestDoc>(NullArgument.Of<BulkWriteResult<MongoTestDoc>>()));
+            Mock<IMongoHelper> inner = new Mock<IMongoHelper>();
+            inner.Setup(h => h.BulkWriteAsync("c", It.IsAny<IEnumerable<WriteModel<MongoTestDoc>>>(), true)).ReturnsAsync(BulkWriteSummary.Empty);
+            inner.Setup(h => h.GetFilteredDocumentsAsync("c", It.IsAny<FilterDefinition<MongoTestDoc>>(), null, 4)).ReturnsAsync(new List<MongoTestDoc>());
+            inner.Setup(h => h.GetProjectedAsync("c", It.IsAny<FilterDefinition<MongoTestDoc>>(), It.IsAny<ProjectionDefinition<MongoTestDoc, string>>(), null, 4)).ReturnsAsync(new List<string>());
+            Forwarder forwarder = new Forwarder(inner.Object);
+
+            await forwarder.BulkWriteAsync("c", Models(1), true);
+            await forwarder.GetFilteredDocumentsAsync("c", Builders<MongoTestDoc>.Filter.Empty, null, 4);
+            await forwarder.GetProjectedAsync("c", Builders<MongoTestDoc>.Filter.Empty, Builders<MongoTestDoc>.Projection.Expression(d => d.Name), null, 4);
+
+            inner.VerifyAll();
         }
 
         [Theory]
@@ -215,24 +195,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             (MongoHelper helper, _) = Build();
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
                 helper.GetFilteredDocumentsAsync("c", Builders<MongoTestDoc>.Filter.Empty, null, limit));
-        }
-
-        [Theory]
-        [InlineData(0)]
-        [InlineData(-1)]
-        public async Task GetProjectedAsync_Bounded_RejectsNonPositiveLimit(int limit)
-        {
-            (MongoHelper helper, _) = Build();
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-                helper.GetProjectedAsync("c", Builders<MongoTestDoc>.Filter.Empty, Builders<MongoTestDoc>.Projection.Expression(d => d.Name), null, limit));
-        }
-
-        [Fact]
-        public async Task GetProjectedAsync_Bounded_NullProjection_Throws()
-        {
-            (MongoHelper helper, _) = Build();
-            await Assert.ThrowsAsync<ArgumentNullException>(() =>
-                helper.GetProjectedAsync<MongoTestDoc, string>("c", Builders<MongoTestDoc>.Filter.Empty, NullArgument.Of<ProjectionDefinition<MongoTestDoc, string>>(), null, 5));
         }
 
         [Fact]
@@ -253,6 +215,24 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
+        public async Task GetProjectedAsync_Bounded_NullProjection_Throws()
+        {
+            (MongoHelper helper, _) = Build();
+            await Assert.ThrowsAsync<ArgumentNullException>(() =>
+                helper.GetProjectedAsync<MongoTestDoc, string>("c", Builders<MongoTestDoc>.Filter.Empty, NullArgument.Of<ProjectionDefinition<MongoTestDoc, string>>(), null, 5));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        public async Task GetProjectedAsync_Bounded_RejectsNonPositiveLimit(int limit)
+        {
+            (MongoHelper helper, _) = Build();
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+                helper.GetProjectedAsync("c", Builders<MongoTestDoc>.Filter.Empty, Builders<MongoTestDoc>.Projection.Expression(d => d.Name), null, limit));
+        }
+
+        [Fact]
         public async Task GetProjectedAsync_Bounded_SendsLimitAndProjection()
         {
             (MongoHelper helper, Mock<IMongoCollection<MongoTestDoc>> collection) = Build();
@@ -270,27 +250,30 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Null(seen.Sort);
         }
 
-        [Fact]
-        public async Task DelegatingHelper_ForwardsNewMembers()
+        private static BulkWriteResult<MongoTestDoc> Acked(int count, List<WriteModel<MongoTestDoc>> requests)
         {
-            Mock<IMongoHelper> inner = new Mock<IMongoHelper>();
-            inner.Setup(h => h.BulkWriteAsync("c", It.IsAny<IEnumerable<WriteModel<MongoTestDoc>>>(), true)).ReturnsAsync(BulkWriteSummary.Empty);
-            inner.Setup(h => h.GetFilteredDocumentsAsync("c", It.IsAny<FilterDefinition<MongoTestDoc>>(), null, 4)).ReturnsAsync(new List<MongoTestDoc>());
-            inner.Setup(h => h.GetProjectedAsync("c", It.IsAny<FilterDefinition<MongoTestDoc>>(), It.IsAny<ProjectionDefinition<MongoTestDoc, string>>(), null, 4)).ReturnsAsync(new List<string>());
-            Forwarder forwarder = new Forwarder(inner.Object);
-
-            await forwarder.BulkWriteAsync("c", Models(1), true);
-            await forwarder.GetFilteredDocumentsAsync("c", Builders<MongoTestDoc>.Filter.Empty, null, 4);
-            await forwarder.GetProjectedAsync("c", Builders<MongoTestDoc>.Filter.Empty, Builders<MongoTestDoc>.Projection.Expression(d => d.Name), null, 4);
-
-            inner.VerifyAll();
+            return new BulkWriteResult<MongoTestDoc>.Acknowledged(count, 0, 0, count, count, requests, new List<BulkWriteUpsert>());
+        }
+        private static (MongoHelper helper, Mock<IMongoCollection<MongoTestDoc>> collection) Build()
+        {
+            Mock<IMongoCollection<MongoTestDoc>> collection = new Mock<IMongoCollection<MongoTestDoc>>();
+            Mock<IMongoDatabase> db = new Mock<IMongoDatabase>();
+            db.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
+                .Returns(collection.Object);
+            MongoHelper helper = new MongoHelper();
+            helper.Database = db.Object;
+            return (helper, collection);
         }
 
-        private sealed class Forwarder : DelegatingMongoHelper
+        private static MongoBulkWriteException<MongoTestDoc> BulkFailure(int batchSize, int failedIndex, int unprocessed = 0)
         {
-            private readonly IMongoHelper _inner;
-            public Forwarder(IMongoHelper inner) { _inner = inner; }
-            protected override IMongoHelper Current() => _inner;
+            ConstructorInfo errorCtor = typeof(BulkWriteError).GetConstructors(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance)[0];
+            object?[] errorArgs = errorCtor.GetParameters().Select(p => ErrorArgument(p, failedIndex)).ToArray();
+            BulkWriteError error = (BulkWriteError)errorCtor.Invoke(errorArgs);
+            ConnectionId connection = new ConnectionId(new ServerId(new ClusterId(), new DnsEndPoint("localhost", 27017)));
+            List<WriteModel<MongoTestDoc>> processed = Models(batchSize);
+            return new MongoBulkWriteException<MongoTestDoc>(connection, Acked(batchSize - 1, processed),
+                new[] { error }, null, Models(unprocessed));
         }
 
         private static Mock<IAsyncCursor<TItem>> EmptyCursor<TItem>()
@@ -299,6 +282,34 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             cursor.Setup(c => c.MoveNextAsync(It.IsAny<CancellationToken>())).ReturnsAsync(false);
             cursor.Setup(c => c.MoveNext(It.IsAny<CancellationToken>())).Returns(false);
             return cursor;
+        }
+
+        private static object? ErrorArgument(ParameterInfo parameter, int failedIndex)
+        {
+            Type type = parameter.ParameterType;
+            if (type == typeof(int))
+            {
+                return string.Equals(parameter.Name, "index", StringComparison.Ordinal) ? failedIndex : 11000;
+            }
+            if (type == typeof(string))
+            {
+                return "duplicate key";
+            }
+            return type.IsValueType ? Activator.CreateInstance(type) : null;
+        }
+
+        private static List<WriteModel<MongoTestDoc>> Models(int n)
+        {
+            return Enumerable.Range(0, n)
+                .Select(i => (WriteModel<MongoTestDoc>)new InsertOneModel<MongoTestDoc>(new MongoTestDoc { _id = i.ToString(), Name = "n" }))
+                .ToList();
+        }
+
+        private sealed class Forwarder : DelegatingMongoHelper
+        {
+            private readonly IMongoHelper _inner;
+            public Forwarder(IMongoHelper inner) { _inner = inner; }
+            protected override IMongoHelper Current() => _inner;
         }
     }
 }

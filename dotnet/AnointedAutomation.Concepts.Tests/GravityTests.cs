@@ -18,13 +18,6 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
-        public void Murder_IsCapital()
-        {
-            // "Whoever sheds human blood, by humans shall their blood be shed." (Genesis 9:6)
-            Assert.Equal(Gravity.Capital, new Murder().Gravity);
-        }
-
-        [Fact]
         public void Bloodshed_IsCapital()
         {
             // The shedding of innocent blood (Deuteronomy 19; Proverbs 6:17).
@@ -47,10 +40,19 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
-        public void Theft_IsSerious_NotCapital()
+        public void GravityIncreasesInWeight_FromMinorToCapital()
         {
-            // Theft is grave but answered by restitution, not death (Exodus 22:1-4).
-            Assert.Equal(Gravity.Serious, new Theft().Gravity);
+            // The ordering is meaningful: heavier wrongs unleash more destruction.
+            Assert.True(Gravity.Minor < Gravity.Serious);
+            Assert.True(Gravity.Serious < Gravity.Grave);
+            Assert.True(Gravity.Grave < Gravity.Capital);
+        }
+
+        [Fact]
+        public void Murder_IsCapital()
+        {
+            // "Whoever sheds human blood, by humans shall their blood be shed." (Genesis 9:6)
+            Assert.Equal(Gravity.Capital, new Murder().Gravity);
         }
 
         [Fact]
@@ -61,12 +63,10 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
-        public void GravityIncreasesInWeight_FromMinorToCapital()
+        public void Theft_IsSerious_NotCapital()
         {
-            // The ordering is meaningful: heavier wrongs unleash more destruction.
-            Assert.True(Gravity.Minor < Gravity.Serious);
-            Assert.True(Gravity.Serious < Gravity.Grave);
-            Assert.True(Gravity.Grave < Gravity.Capital);
+            // Theft is grave but answered by restitution, not death (Exodus 22:1-4).
+            Assert.Equal(Gravity.Serious, new Theft().Gravity);
         }
     }
 }

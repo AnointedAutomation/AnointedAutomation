@@ -18,65 +18,26 @@ namespace AnointedAutomation.Deliverability.Tests.Dns
         private const ushort QueryId = 0x1234;
         private const ushort TxtType = 16;
 
-        /// <summary>
-        /// Proves the two character-strings of one TXT record are joined with no separator (RFC 7208 section 3.3), so a
-        /// caller sees the record an SPF or DMARC check expects.
-        /// </summary>
+        /// <summary>Proves a query carries the name, the type and an EDNS0 record that advertises 4096 bytes.</summary>
         [Fact]
-        public void Parse_TxtMultiChunk_JoinsChunks()
+        public void BuildQuery_WithEdns_Advertises4096()
+        {
+            byte[] query = DnsMessage.BuildQuery(QueryId, "example.com", TxtType, true);
+
+            Assert.Equal(QueryId, (ushort)((query[0] << 8) | query[1]));
+            Assert.Equal(0x0100, (query[2] << 8) | query[3]);
+            Assert.Equal(1, (query[4] << 8) | query[5]);
+            Assert.Equal(1, (query[10] << 8) | query[11]);
+            Assert.Equal(4096, (query[query.Length - 8] << 8) | query[query.Length - 7]);
+        }
+
+        /// <summary>Proves a response built for another query id is refused, so a late packet cannot answer a query.</summary>
+        [Fact]
+        public void Parse_ForeignId_Throws()
         {
             byte[] response = Fixture("txt-multi-chunk.bin");
 
-            DnsParsed parsed = DnsMessage.Parse(response, QueryId, "example.com", TxtType);
-
-            Assert.Equal(DnsStatus.Ok, parsed.Status);
-            Assert.Equal("v=spf1 include:_spf.example.com -all", Assert.Single(parsed.Records));
-        }
-
-        /// <summary>Proves a response with RCODE 3 is reported as NXDOMAIN, not as an answer or a failure.</summary>
-        [Fact]
-        public void Parse_NxDomain_ReturnsNxDomain()
-        {
-            byte[] response = Fixture("nxdomain.bin");
-
-            DnsParsed parsed = DnsMessage.Parse(response, QueryId, "example.com", TxtType);
-
-            Assert.Equal(DnsStatus.NxDomain, parsed.Status);
-            Assert.Empty(parsed.Records);
-        }
-
-        /// <summary>Proves a NOERROR response with no answer of the asked type is NODATA, not an empty Ok answer.</summary>
-        [Fact]
-        public void Parse_NoAnswers_ReturnsNoData()
-        {
-            byte[] response = Fixture("nodata.bin");
-
-            DnsParsed parsed = DnsMessage.Parse(response, QueryId, "example.com", TxtType);
-
-            Assert.Equal(DnsStatus.NoData, parsed.Status);
-            Assert.Empty(parsed.Records);
-        }
-
-        /// <summary>Proves the truncated bit is read from the header, which is what starts the TCP retry.</summary>
-        [Fact]
-        public void Parse_TruncatedResponse_ReportsTruncation()
-        {
-            byte[] response = Fixture("tc-truncated.bin");
-
-            Assert.True(DnsMessage.IsTruncated(response));
-            Assert.True(DnsMessage.Matches(response, QueryId, "example.com", TxtType));
-        }
-
-        /// <summary>
-        /// Proves a compression pointer that points at itself is rejected instead of looping forever, which is what a
-        /// hostile or broken server would send.
-        /// </summary>
-        [Fact]
-        public void Parse_PointerLoop_Throws()
-        {
-            byte[] response = Fixture("pointer-loop.bin");
-
-            Assert.Throws<DnsParseException>(() => DnsMessage.Parse(response, QueryId, "example.com", TxtType));
+            Assert.Throws<DnsParseException>(() => DnsMessage.Parse(response, 0x4321, "example.com", TxtType));
         }
 
         /// <summary>Proves a compression pointer that points forward is rejected, because it could loop back.</summary>
@@ -97,26 +58,65 @@ namespace AnointedAutomation.Deliverability.Tests.Dns
             Assert.Throws<DnsParseException>(() => DnsMessage.Parse(response, QueryId, "example.com", TxtType));
         }
 
-        /// <summary>Proves a response built for another query id is refused, so a late packet cannot answer a query.</summary>
+        /// <summary>Proves a NOERROR response with no answer of the asked type is NODATA, not an empty Ok answer.</summary>
         [Fact]
-        public void Parse_ForeignId_Throws()
+        public void Parse_NoAnswers_ReturnsNoData()
+        {
+            byte[] response = Fixture("nodata.bin");
+
+            DnsParsed parsed = DnsMessage.Parse(response, QueryId, "example.com", TxtType);
+
+            Assert.Equal(DnsStatus.NoData, parsed.Status);
+            Assert.Empty(parsed.Records);
+        }
+
+        /// <summary>Proves a response with RCODE 3 is reported as NXDOMAIN, not as an answer or a failure.</summary>
+        [Fact]
+        public void Parse_NxDomain_ReturnsNxDomain()
+        {
+            byte[] response = Fixture("nxdomain.bin");
+
+            DnsParsed parsed = DnsMessage.Parse(response, QueryId, "example.com", TxtType);
+
+            Assert.Equal(DnsStatus.NxDomain, parsed.Status);
+            Assert.Empty(parsed.Records);
+        }
+
+        /// <summary>
+        /// Proves a compression pointer that points at itself is rejected instead of looping forever, which is what a
+        /// hostile or broken server would send.
+        /// </summary>
+        [Fact]
+        public void Parse_PointerLoop_Throws()
+        {
+            byte[] response = Fixture("pointer-loop.bin");
+
+            Assert.Throws<DnsParseException>(() => DnsMessage.Parse(response, QueryId, "example.com", TxtType));
+        }
+
+        /// <summary>Proves the truncated bit is read from the header, which is what starts the TCP retry.</summary>
+        [Fact]
+        public void Parse_TruncatedResponse_ReportsTruncation()
+        {
+            byte[] response = Fixture("tc-truncated.bin");
+
+            Assert.True(DnsMessage.IsTruncated(response));
+            Assert.True(DnsMessage.Matches(response, QueryId, "example.com", TxtType));
+        }
+
+        /// <summary>
+        /// Proves the two character-strings of one TXT record are joined with no separator (RFC 7208 section 3.3), so a
+        /// caller sees the record an SPF or DMARC check expects.
+        /// </summary>
+        [Fact]
+        public void Parse_TxtMultiChunk_JoinsChunks()
         {
             byte[] response = Fixture("txt-multi-chunk.bin");
 
-            Assert.Throws<DnsParseException>(() => DnsMessage.Parse(response, 0x4321, "example.com", TxtType));
-        }
+            DnsParsed parsed = DnsMessage.Parse(response, QueryId, "example.com", TxtType);
 
-        /// <summary>Proves a query carries the name, the type and an EDNS0 record that advertises 4096 bytes.</summary>
-        [Fact]
-        public void BuildQuery_WithEdns_Advertises4096()
-        {
-            byte[] query = DnsMessage.BuildQuery(QueryId, "example.com", TxtType, true);
-
-            Assert.Equal(QueryId, (ushort)((query[0] << 8) | query[1]));
-            Assert.Equal(0x0100, (query[2] << 8) | query[3]);
-            Assert.Equal(1, (query[4] << 8) | query[5]);
-            Assert.Equal(1, (query[10] << 8) | query[11]);
-            Assert.Equal(4096, (query[query.Length - 8] << 8) | query[query.Length - 7]);
+            Assert.Equal(DnsStatus.Ok, parsed.Status);
+            Assert.Equal("v=spf1 include:_spf.example.com -all", Assert.Single(parsed.Records));
         }
 
         private static byte[] Fixture(string fileName)

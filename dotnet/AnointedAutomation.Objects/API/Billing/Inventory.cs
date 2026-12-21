@@ -11,6 +11,13 @@ namespace AnointedAutomation.Objects.Billing
     /// </summary>
     public class Inventory
     {
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="Inventory"/> class.
+        /// </summary>
+        public Inventory()
+        {
+        }
         /// <summary>
         /// Initializes a new instance of the <see cref="Inventory"/> class with specified properties.
         /// </summary>
@@ -46,13 +53,6 @@ namespace AnointedAutomation.Objects.Billing
             this.daysPerReorder = daysPerReorder;
             this.itemReorderQuantity = itemReorderQuantity;
             this.itemDiscontinued = itemDiscontinued;
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="Inventory"/> class.
-        /// </summary>
-        public Inventory()
-        {
         }
 
         /// <summary>

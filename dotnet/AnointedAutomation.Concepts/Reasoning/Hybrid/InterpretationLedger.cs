@@ -16,11 +16,11 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
     /// </summary>
     public sealed class InterpretationLedger
     {
-        private readonly IInterpretationStore store;
-        private readonly IPromotionPolicy policy;
         private readonly TimeProvider clock;
         private readonly object gate = new object();
         private readonly Dictionary<string, Task<InterpretationEntry>> inFlight = new Dictionary<string, Task<InterpretationEntry>>(StringComparer.Ordinal);
+        private readonly IPromotionPolicy policy;
+        private readonly IInterpretationStore store;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="InterpretationLedger"/> class.
@@ -33,6 +33,26 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
             this.store = ReasoningGuard.NotNull(store, nameof(store));
             this.policy = ReasoningGuard.NotNull(policy, nameof(policy));
             this.clock = ReasoningGuard.NotNull(clock, nameof(clock));
+        }
+
+        /// <summary>
+        /// Finds one of the owner's entries.
+        /// </summary>
+        /// <param name="owner">The owner.</param>
+        /// <param name="entryId">The entry id.</param>
+        /// <param name="cancellationToken">Cancels the read.</param>
+        /// <returns>The entry; throws <see cref="KeyNotFoundException"/> when the owner has none with that id.</returns>
+        public async Task<InterpretationEntry> Get(OwnerScope owner, string entryId, CancellationToken cancellationToken)
+        {
+            ReasoningGuard.NotNull(owner, nameof(owner));
+            ReasoningGuard.NotBlank(entryId, nameof(entryId));
+            InterpretationEntry? entry = await store.Find(owner, entryId, cancellationToken).ConfigureAwait(false);
+            if (entry == null)
+            {
+                throw new KeyNotFoundException("No ledger entry '" + entryId + "' exists for this owner.");
+            }
+
+            return entry;
         }
 
         /// <summary>
@@ -71,26 +91,6 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
             }
 
             return await pending.WaitAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        /// <summary>
-        /// Finds one of the owner's entries.
-        /// </summary>
-        /// <param name="owner">The owner.</param>
-        /// <param name="entryId">The entry id.</param>
-        /// <param name="cancellationToken">Cancels the read.</param>
-        /// <returns>The entry; throws <see cref="KeyNotFoundException"/> when the owner has none with that id.</returns>
-        public async Task<InterpretationEntry> Get(OwnerScope owner, string entryId, CancellationToken cancellationToken)
-        {
-            ReasoningGuard.NotNull(owner, nameof(owner));
-            ReasoningGuard.NotBlank(entryId, nameof(entryId));
-            InterpretationEntry? entry = await store.Find(owner, entryId, cancellationToken).ConfigureAwait(false);
-            if (entry == null)
-            {
-                throw new KeyNotFoundException("No ledger entry '" + entryId + "' exists for this owner.");
-            }
-
-            return entry;
         }
 
         /// <summary>
@@ -161,42 +161,6 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
             return await Transition(entry, InterpretationStatus.Rejected, note, cancellationToken).ConfigureAwait(false);
         }
 
-        private async Task<InterpretationEntry> Transition(InterpretationEntry entry, InterpretationStatus status, string note, CancellationToken cancellationToken)
-        {
-            if (entry.Status != InterpretationStatus.Unverified)
-            {
-                throw new InvalidOperationException("Entry '" + entry.Id + "' is " + entry.Status + "; only unverified entries can be reviewed.");
-            }
-
-            InterpretationEntry reviewed = entry.Reviewed(status, note);
-            if (!await store.Replace(reviewed, InterpretationStatus.Unverified, cancellationToken).ConfigureAwait(false))
-            {
-                throw new InvalidOperationException("Entry '" + entry.Id + "' was reviewed concurrently.");
-            }
-
-            return reviewed;
-        }
-
-        private async Task<InterpretationEntry> LoadAndRelease(
-            string key,
-            OwnerScope owner,
-            string queryKey,
-            string model,
-            Func<CancellationToken, Task<LanguageResult>> ask)
-        {
-            try
-            {
-                return await Load(owner, queryKey, model, ask, CancellationToken.None).ConfigureAwait(false);
-            }
-            finally
-            {
-                lock (gate)
-                {
-                    inFlight.Remove(key);
-                }
-            }
-        }
-
         private async Task<InterpretationEntry> Load(
             OwnerScope owner,
             string queryKey,
@@ -230,15 +194,54 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
             InterpretationEntry entry = new InterpretationEntry(
                 Guid.NewGuid().ToString("N"),
                 owner,
-                queryKey,
-                result.Answer.Query,
-                result.Answer,
+                new InterpretationExchange
+                {
+                    QueryKey = queryKey,
+                    Query = result.Answer.Query,
+                    Answer = result.Answer
+                },
                 result.Interpretation,
                 provenance,
                 InterpretationStatus.Unverified,
                 string.Empty);
             await store.Add(entry, cancellationToken).ConfigureAwait(false);
             return entry;
+        }
+
+        private async Task<InterpretationEntry> LoadAndRelease(
+            string key,
+            OwnerScope owner,
+            string queryKey,
+            string model,
+            Func<CancellationToken, Task<LanguageResult>> ask)
+        {
+            try
+            {
+                return await Load(owner, queryKey, model, ask, CancellationToken.None).ConfigureAwait(false);
+            }
+            finally
+            {
+                lock (gate)
+                {
+                    inFlight.Remove(key);
+                }
+            }
+        }
+
+        private async Task<InterpretationEntry> Transition(InterpretationEntry entry, InterpretationStatus status, string note, CancellationToken cancellationToken)
+        {
+            if (entry.Status != InterpretationStatus.Unverified)
+            {
+                throw new InvalidOperationException("Entry '" + entry.Id + "' is " + entry.Status + "; only unverified entries can be reviewed.");
+            }
+
+            InterpretationEntry reviewed = entry.Reviewed(status, note);
+            if (!await store.Replace(reviewed, InterpretationStatus.Unverified, cancellationToken).ConfigureAwait(false))
+            {
+                throw new InvalidOperationException("Entry '" + entry.Id + "' was reviewed concurrently.");
+            }
+
+            return reviewed;
         }
     }
 }

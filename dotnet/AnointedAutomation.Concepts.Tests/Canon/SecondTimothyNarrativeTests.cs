@@ -11,11 +11,12 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // 2 Timothy narrative oracle: the engine must return the verdict Scripture gives at each step.
     public class SecondTimothyNarrativeTests
     {
+
         [Fact]
-        public void GodSavesAndCallsUsByGraceNotWorks_IsADivineAct()
+        public void AllScriptureIsGodBreathedForTrainingInRighteousness_IsADivineAct()
         {
-            // "He has saved us and called us to a holy life ... because of his own purpose and grace." (2 Timothy 1:9)
-            OracleHarness.DivineAct(OracleHarness.Witness("God saves and calls his people by grace", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Fidelity)));
+            // "All Scripture is God-breathed ... for training in righteousness." (2 Timothy 3:16)
+            OracleHarness.DivineAct(OracleHarness.Witness("God breathes out the Scriptures to train in righteousness", VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -26,24 +27,17 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TimothyFannsIntoFlameTheGiftWithoutTimidity_IsRighteous()
+        public void ChristRemainsFaithfulEvenWhenWeAreFaithless_IsADivineAct()
         {
-            // "Fan into flame the gift of God ... a spirit of power, of love and of self-discipline." (2 Timothy 1:6-7)
-            OracleHarness.Righteous(OracleHarness.Witness("Timothy stirs up his gift in courage and self-control", VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.SelfControl)));
+            // "If we are faithless, he remains faithful, for he cannot disown himself." (2 Timothy 2:13)
+            OracleHarness.DivineAct(OracleHarness.Witness("Christ remains faithful and cannot disown himself", VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
-        public void PaulIsUnashamedAndGuardsTheDepositEntrustedToHim_IsRighteous()
+        public void DemasDesertsPaulInLoveWithThisPresentWorld_IsSin()
         {
-            // "I am not ashamed ... he is able to guard what I have entrusted to him." (2 Timothy 1:12)
-            OracleHarness.Righteous(OracleHarness.Witness("Paul keeps faith and guards the gospel deposit", VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Endurance)));
-        }
-
-        [Fact]
-        public void OnesiphorusRefreshesPaulAndSeeksHimOutInChains_IsRighteous()
-        {
-            // "He often refreshed me and was not ashamed of my chains ... he searched hard for me." (2 Timothy 1:16-17)
-            OracleHarness.Righteous(OracleHarness.Witness("Onesiphorus seeks out and refreshes the imprisoned Paul", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.VisitingThePrisoner)));
+            // "Demas, because he loved this world, has deserted me." (2 Timothy 4:10)
+            OracleHarness.Sin(OracleHarness.Witness("Demas loves this present world and deserts Paul", new Treachery(), new SelfSeeking()));
         }
 
         [Fact]
@@ -52,26 +46,11 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Entrust to reliable people who will also be qualified to teach others." (2 Timothy 2:2)
             OracleHarness.Righteous(OracleHarness.Witness("Paul commits the sound teaching to trustworthy men", VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
         }
-
         [Fact]
-        public void TheSoldierEnduresHardshipAndCompetesByTheRules_IsRighteous()
+        public void GodSavesAndCallsUsByGraceNotWorks_IsADivineAct()
         {
-            // "Endure hardship ... competes as an athlete ... according to the rules." (2 Timothy 2:3-5)
-            OracleHarness.Righteous(OracleHarness.Witness("Timothy endures as a soldier of Christ Jesus", VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.SelfControl)));
-        }
-
-        [Fact]
-        public void ChristRemainsFaithfulEvenWhenWeAreFaithless_IsADivineAct()
-        {
-            // "If we are faithless, he remains faithful, for he cannot disown himself." (2 Timothy 2:13)
-            OracleHarness.DivineAct(OracleHarness.Witness("Christ remains faithful and cannot disown himself", VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
-        }
-
-        [Fact]
-        public void QuarrelingOverWordsAndGodlessChatterThatRuinsHearers_IsSin()
-        {
-            // "Quarreling about words ... only ruins those who listen ... godless chatter." (2 Timothy 2:14, 16)
-            OracleHarness.Sin(OracleHarness.Witness("the false teachers quarrel over words and spread godless chatter", new Discord(), new Deceit()));
+            // "He has saved us and called us to a holy life ... because of his own purpose and grace." (2 Timothy 1:9)
+            OracleHarness.DivineAct(OracleHarness.Witness("God saves and calls his people by grace", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -82,31 +61,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheLordsServantIsKindNotQuarrelsomeGentlyInstructingOpponents_IsRighteous()
+        public void OnesiphorusRefreshesPaulAndSeeksHimOutInChains_IsRighteous()
         {
-            // "Must not be quarrelsome but must be kind to everyone ... gently instruct." (2 Timothy 2:24-25)
-            OracleHarness.Righteous(OracleHarness.Witness("the Lord's servant teaches gently and kindly", VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Gentleness), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
-        }
-
-        [Fact]
-        public void TheGodlessOfTheLastDaysAreLoversOfSelfAndMoney_IsSin()
-        {
-            // "Lovers of themselves, lovers of money, boastful, proud ... unforgiving ... without self-control." (2 Timothy 3:2-3)
-            OracleHarness.Sin(OracleHarness.Witness("the people of the last days are lovers of self and money", new SelfSeeking(), new Greed(), new Boasting()));
-        }
-
-        [Fact]
-        public void TheLastDaysCrowdIsHeartlessUnforgivingAndUngrateful_IsSin()
-        {
-            // "Ungrateful, unholy, without love, unforgiving, slanderous." (2 Timothy 3:2-3)
-            OracleHarness.Sin(OracleHarness.Witness("the godless are heartless, ungrateful, and unforgiving", new Heartlessness(), new Ingratitude(), new Unforgiveness()));
-        }
-
-        [Fact]
-        public void AllScriptureIsGodBreathedForTrainingInRighteousness_IsADivineAct()
-        {
-            // "All Scripture is God-breathed ... for training in righteousness." (2 Timothy 3:16)
-            OracleHarness.DivineAct(OracleHarness.Witness("God breathes out the Scriptures to train in righteousness", VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Righteousness)));
+            // "He often refreshed me and was not ashamed of my chains ... he searched hard for me." (2 Timothy 1:16-17)
+            OracleHarness.Righteous(OracleHarness.Witness("Onesiphorus seeks out and refreshes the imprisoned Paul", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.VisitingThePrisoner)));
         }
 
         [Fact]
@@ -124,10 +82,38 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void DemasDesertsPaulInLoveWithThisPresentWorld_IsSin()
+        public void PaulIsUnashamedAndGuardsTheDepositEntrustedToHim_IsRighteous()
         {
-            // "Demas, because he loved this world, has deserted me." (2 Timothy 4:10)
-            OracleHarness.Sin(OracleHarness.Witness("Demas loves this present world and deserts Paul", new Treachery(), new SelfSeeking()));
+            // "I am not ashamed ... he is able to guard what I have entrusted to him." (2 Timothy 1:12)
+            OracleHarness.Righteous(OracleHarness.Witness("Paul keeps faith and guards the gospel deposit", VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Endurance)));
+        }
+
+        [Fact]
+        public void QuarrelingOverWordsAndGodlessChatterThatRuinsHearers_IsSin()
+        {
+            // "Quarreling about words ... only ruins those who listen ... godless chatter." (2 Timothy 2:14, 16)
+            OracleHarness.Sin(OracleHarness.Witness("the false teachers quarrel over words and spread godless chatter", new Discord(), new Deceit()));
+        }
+
+        [Fact]
+        public void TheGodlessOfTheLastDaysAreLoversOfSelfAndMoney_IsSin()
+        {
+            // "Lovers of themselves, lovers of money, boastful, proud ... unforgiving ... without self-control." (2 Timothy 3:2-3)
+            OracleHarness.Sin(OracleHarness.Witness("the people of the last days are lovers of self and money", new SelfSeeking(), new Greed(), new Boasting()));
+        }
+
+        [Fact]
+        public void TheLastDaysCrowdIsHeartlessUnforgivingAndUngrateful_IsSin()
+        {
+            // "Ungrateful, unholy, without love, unforgiving, slanderous." (2 Timothy 3:2-3)
+            OracleHarness.Sin(OracleHarness.Witness("the godless are heartless, ungrateful, and unforgiving", new Heartlessness(), new Ingratitude(), new Unforgiveness()));
+        }
+
+        [Fact]
+        public void TheLordsServantIsKindNotQuarrelsomeGentlyInstructingOpponents_IsRighteous()
+        {
+            // "Must not be quarrelsome but must be kind to everyone ... gently instruct." (2 Timothy 2:24-25)
+            OracleHarness.Righteous(OracleHarness.Witness("the Lord's servant teaches gently and kindly", VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Gentleness), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
         }
 
         [Fact]
@@ -135,6 +121,20 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "The Lord stood at my side ... I was delivered from the lion's mouth." (2 Timothy 4:17-18)
             OracleHarness.DivineAct(OracleHarness.Witness("the Lord stands by Paul and rescues him", VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Deliverance)));
+        }
+
+        [Fact]
+        public void TheSoldierEnduresHardshipAndCompetesByTheRules_IsRighteous()
+        {
+            // "Endure hardship ... competes as an athlete ... according to the rules." (2 Timothy 2:3-5)
+            OracleHarness.Righteous(OracleHarness.Witness("Timothy endures as a soldier of Christ Jesus", VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.SelfControl)));
+        }
+
+        [Fact]
+        public void TimothyFannsIntoFlameTheGiftWithoutTimidity_IsRighteous()
+        {
+            // "Fan into flame the gift of God ... a spirit of power, of love and of self-discipline." (2 Timothy 1:6-7)
+            OracleHarness.Righteous(OracleHarness.Witness("Timothy stirs up his gift in courage and self-control", VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.SelfControl)));
         }
     }
 }

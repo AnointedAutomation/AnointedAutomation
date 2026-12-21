@@ -13,120 +13,6 @@ namespace AnointedAutomation.Cryptography.Tests
     public class WycheproofTests
     {
         /// <summary>
-        /// Proves every case of <c>Wycheproof/x25519_test.json</c>: a zero shared secret must fail, and any other case
-        /// must return the published secret.
-        /// </summary>
-        [Fact]
-        public void X25519_WycheproofFile_MatchesVerificationPolicy()
-        {
-            // Arrange
-            using JsonDocument document = TestVectors.Load("Wycheproof", "x25519_test.json");
-
-            // Act and assert
-            foreach (JsonElement group in document.RootElement.GetProperty("testGroups").EnumerateArray())
-            {
-                foreach (JsonElement test in group.GetProperty("tests").EnumerateArray())
-                {
-                    byte[] privateKey = TestVectors.FromHex(test.GetProperty("private").GetString()!);
-                    byte[] publicKey = TestVectors.FromHex(test.GetProperty("public").GetString()!);
-                    byte[] expected = TestVectors.FromHex(test.GetProperty("shared").GetString()!);
-                    byte[] actual = new byte[32];
-                    bool agreed = X25519.TryAgree(privateKey, publicKey, actual);
-                    string identifier = "tcId " + test.GetProperty("tcId").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture) + ": " + test.GetProperty("comment").GetString();
-                    if (IsAllZero(expected))
-                    {
-                        Assert.False(agreed, identifier);
-                    }
-                    else
-                    {
-                        Assert.True(agreed, identifier);
-                        Assert.Equal(expected, actual);
-                    }
-                }
-            }
-        }
-
-        /// <summary>
-        /// Proves every case of <c>Wycheproof/ed25519_test.json</c> under the strict verification policy, including the
-        /// small order and mixed order acceptable cases.
-        /// </summary>
-        [Fact]
-        public void Ed25519_WycheproofFile_MatchesVerificationPolicy()
-        {
-            // Arrange
-            using JsonDocument document = TestVectors.Load("Wycheproof", "ed25519_test.json");
-
-            // Act and assert
-            foreach (JsonElement group in document.RootElement.GetProperty("testGroups").EnumerateArray())
-            {
-                byte[] publicKey = TestVectors.FromHex(group.GetProperty("publicKey").GetProperty("pk").GetString()!);
-                foreach (JsonElement test in group.GetProperty("tests").EnumerateArray())
-                {
-                    byte[] message = TestVectors.FromHex(test.GetProperty("msg").GetString()!);
-                    byte[] signature = TestVectors.FromHex(test.GetProperty("sig").GetString()!);
-                    string result = test.GetProperty("result").GetString()!;
-                    bool smallOrder = HasFlag(test, "SmallOrderPublicKey");
-                    bool mixedOrder = HasFlag(test, "MixedOrderPublicKey");
-                    string identifier = "tcId " + test.GetProperty("tcId").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture) + ": " + test.GetProperty("comment").GetString();
-                    bool verified = Ed25519.VerifyStrict(publicKey, message, signature);
-                    if (string.Equals(result, "valid", StringComparison.Ordinal))
-                    {
-                        Assert.True(verified, identifier);
-                    }
-                    else if (string.Equals(result, "invalid", StringComparison.Ordinal))
-                    {
-                        Assert.False(verified, identifier);
-                    }
-                    else if (smallOrder)
-                    {
-                        Assert.False(verified, identifier);
-                    }
-                    else if (mixedOrder == false)
-                    {
-                        Assert.Fail("An acceptable case has an unexpected flag: " + identifier);
-                    }
-                }
-            }
-        }
-
-        /// <summary>
-        /// Proves every case of <c>Wycheproof/hkdf_sha256_test.json</c>: valid cases match, and a requested output that
-        /// is too long is rejected with an argument error.
-        /// </summary>
-        [Fact]
-        public void Hkdf_WycheproofFile_MatchesVerificationPolicy()
-        {
-            // Arrange
-            using JsonDocument document = TestVectors.Load("Wycheproof", "hkdf_sha256_test.json");
-
-            // Act and assert
-            foreach (JsonElement group in document.RootElement.GetProperty("testGroups").EnumerateArray())
-            {
-                foreach (JsonElement test in group.GetProperty("tests").EnumerateArray())
-                {
-                    byte[] ikm = TestVectors.FromHex(test.GetProperty("ikm").GetString()!);
-                    byte[] salt = TestVectors.FromHex(test.GetProperty("salt").GetString()!);
-                    byte[] info = TestVectors.FromHex(test.GetProperty("info").GetString()!);
-                    int size = test.GetProperty("size").GetInt32();
-                    string result = test.GetProperty("result").GetString()!;
-                    if (string.Equals(result, "invalid", StringComparison.Ordinal))
-                    {
-                        byte[] oversized = new byte[size];
-                        Action derive = () => Hkdf.DeriveSha256(ikm, salt, info, oversized);
-                        Assert.Throws<ArgumentException>(derive);
-                    }
-                    else
-                    {
-                        byte[] expected = TestVectors.FromHex(test.GetProperty("okm").GetString()!);
-                        byte[] actual = new byte[size];
-                        Hkdf.DeriveSha256(ikm, salt, info, actual);
-                        Assert.Equal(expected, actual);
-                    }
-                }
-            }
-        }
-
-        /// <summary>
         /// Proves every case of <c>Wycheproof/aes_gcm_test.json</c>: the supported parameter sets match, and every other
         /// parameter set is rejected with an argument error or a failed authentication.
         /// </summary>
@@ -180,6 +66,86 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
+        /// Proves every case of <c>Wycheproof/ed25519_test.json</c> under the strict verification policy, including the
+        /// small order and mixed order acceptable cases.
+        /// </summary>
+        [Fact]
+        public void Ed25519_WycheproofFile_MatchesVerificationPolicy()
+        {
+            // Arrange
+            using JsonDocument document = TestVectors.Load("Wycheproof", "ed25519_test.json");
+
+            // Act and assert
+            foreach (JsonElement group in document.RootElement.GetProperty("testGroups").EnumerateArray())
+            {
+                byte[] publicKey = TestVectors.FromHex(group.GetProperty("publicKey").GetProperty("pk").GetString()!);
+                foreach (JsonElement test in group.GetProperty("tests").EnumerateArray())
+                {
+                    byte[] message = TestVectors.FromHex(test.GetProperty("msg").GetString()!);
+                    byte[] signature = TestVectors.FromHex(test.GetProperty("sig").GetString()!);
+                    string result = test.GetProperty("result").GetString()!;
+                    bool smallOrder = HasFlag(test, "SmallOrderPublicKey");
+                    bool mixedOrder = HasFlag(test, "MixedOrderPublicKey");
+                    string identifier = "tcId " + test.GetProperty("tcId").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture) + ": " + test.GetProperty("comment").GetString();
+                    bool verified = Ed25519.VerifyStrict(publicKey, message, signature);
+                    if (string.Equals(result, "valid", StringComparison.Ordinal))
+                    {
+                        Assert.True(verified, identifier);
+                    }
+                    else if (string.Equals(result, "invalid", StringComparison.Ordinal))
+                    {
+                        Assert.False(verified, identifier);
+                    }
+                    else if (smallOrder)
+                    {
+                        Assert.False(verified, identifier);
+                    }
+                    else if (!mixedOrder)
+                    {
+                        Assert.Fail("An acceptable case has an unexpected flag: " + identifier);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Proves every case of <c>Wycheproof/hkdf_sha256_test.json</c>: valid cases match, and a requested output that
+        /// is too long is rejected with an argument error.
+        /// </summary>
+        [Fact]
+        public void Hkdf_WycheproofFile_MatchesVerificationPolicy()
+        {
+            // Arrange
+            using JsonDocument document = TestVectors.Load("Wycheproof", "hkdf_sha256_test.json");
+
+            // Act and assert
+            foreach (JsonElement group in document.RootElement.GetProperty("testGroups").EnumerateArray())
+            {
+                foreach (JsonElement test in group.GetProperty("tests").EnumerateArray())
+                {
+                    byte[] ikm = TestVectors.FromHex(test.GetProperty("ikm").GetString()!);
+                    byte[] salt = TestVectors.FromHex(test.GetProperty("salt").GetString()!);
+                    byte[] info = TestVectors.FromHex(test.GetProperty("info").GetString()!);
+                    int size = test.GetProperty("size").GetInt32();
+                    string result = test.GetProperty("result").GetString()!;
+                    if (string.Equals(result, "invalid", StringComparison.Ordinal))
+                    {
+                        byte[] oversized = new byte[size];
+                        Action derive = () => Hkdf.DeriveSha256(ikm, salt, info, oversized);
+                        Assert.Throws<ArgumentException>(derive);
+                    }
+                    else
+                    {
+                        byte[] expected = TestVectors.FromHex(test.GetProperty("okm").GetString()!);
+                        byte[] actual = new byte[size];
+                        Hkdf.DeriveSha256(ikm, salt, info, actual);
+                        Assert.Equal(expected, actual);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
         /// Proves every case of <c>Wycheproof/pbkdf2_hmacsha256_test.json</c> and
         /// <c>Wycheproof/pbkdf2_hmacsha512_test.json</c> with iteration counts up to one million.
         /// </summary>
@@ -213,6 +179,40 @@ namespace AnointedAutomation.Cryptography.Tests
                             Pbkdf2.DeriveSha256Raw(password, salt, iterations, actual);
                         }
 
+                        Assert.Equal(expected, actual);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Proves every case of <c>Wycheproof/x25519_test.json</c>: a zero shared secret must fail, and any other case
+        /// must return the published secret.
+        /// </summary>
+        [Fact]
+        public void X25519_WycheproofFile_MatchesVerificationPolicy()
+        {
+            // Arrange
+            using JsonDocument document = TestVectors.Load("Wycheproof", "x25519_test.json");
+
+            // Act and assert
+            foreach (JsonElement group in document.RootElement.GetProperty("testGroups").EnumerateArray())
+            {
+                foreach (JsonElement test in group.GetProperty("tests").EnumerateArray())
+                {
+                    byte[] privateKey = TestVectors.FromHex(test.GetProperty("private").GetString()!);
+                    byte[] publicKey = TestVectors.FromHex(test.GetProperty("public").GetString()!);
+                    byte[] expected = TestVectors.FromHex(test.GetProperty("shared").GetString()!);
+                    byte[] actual = new byte[32];
+                    bool agreed = X25519.TryAgree(privateKey, publicKey, actual);
+                    string identifier = "tcId " + test.GetProperty("tcId").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture) + ": " + test.GetProperty("comment").GetString();
+                    if (IsAllZero(expected))
+                    {
+                        Assert.False(agreed, identifier);
+                    }
+                    else
+                    {
+                        Assert.True(agreed, identifier);
                         Assert.Equal(expected, actual);
                     }
                 }

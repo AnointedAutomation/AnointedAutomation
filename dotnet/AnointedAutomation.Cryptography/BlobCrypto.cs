@@ -2,6 +2,7 @@
 
 using System;
 using System.Security.Cryptography;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Cryptography
 {
@@ -10,8 +11,11 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     public static class BlobCrypto
     {
+        /// <summary>
+        /// The largest blob that can be sealed, so the sealed length stays below <see cref="int.MaxValue"/>.
+        /// </summary>
+        public const int MaximumBlobLength = int.MaxValue - 64;
         private const int NonceLength = AesGcm256.NonceLength;
-        private const int TagLength = AesGcm256.TagLength;
 
         /// <summary>
         /// The nonce length in bytes at the start of a sealed blob.
@@ -23,10 +27,7 @@ namespace AnointedAutomation.Cryptography
         /// </summary>
         public const int SealedOverhead = NonceLength + TagLength;
 
-        /// <summary>
-        /// The largest blob that can be sealed, so the sealed length stays below <see cref="int.MaxValue"/>.
-        /// </summary>
-        public const int MaximumBlobLength = int.MaxValue - 64;
+        private const int TagLength = AesGcm256.TagLength;
 
         /// <summary>
         /// Generates a fresh random 32 byte blob key.
@@ -35,15 +36,20 @@ namespace AnointedAutomation.Cryptography
         public static byte[] GenerateKey()
         {
             byte[] key = SecretBuffer.Allocate(AesGcm256.KeyLength);
+            bool generated = false;
             try
             {
                 RandomNumberGenerator.Fill(key);
+                generated = true;
                 return key;
             }
-            catch
+            finally
             {
-                CryptographicOperations.ZeroMemory(key);
-                throw;
+                // Zero the key when generation failed; the exception itself propagates to the caller, which owns its report.
+                if (!generated)
+                {
+                    CryptographicOperations.ZeroMemory(key);
+                }
             }
         }
 
@@ -69,35 +75,6 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Seals a blob with a caller chosen nonce. Internal so tests and the vector generator can reproduce bytes.
-        /// </summary>
-        /// <param name="key">The 32 byte key.</param>
-        /// <param name="nonce">The 12 byte nonce.</param>
-        /// <param name="plaintext">The blob to seal.</param>
-        /// <param name="aad">The associated data.</param>
-        /// <returns>The sealed blob.</returns>
-        internal static byte[] SealWithNonce(ReadOnlySpan<byte> key, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> plaintext, ReadOnlySpan<byte> aad)
-        {
-            if (plaintext.Length > MaximumBlobLength)
-            {
-                throw new ArgumentOutOfRangeException(nameof(plaintext), "A blob can be at most " + MaximumBlobLength.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.");
-            }
-
-            byte[] sealedBlob = GC.AllocateUninitializedArray<byte>(SealedOverhead + plaintext.Length, pinned: true);
-            try
-            {
-                nonce.CopyTo(sealedBlob);
-                AesGcm256.Seal(key, nonce, plaintext, aad, sealedBlob.AsSpan(NonceLength));
-                return sealedBlob;
-            }
-            catch
-            {
-                CryptographicOperations.ZeroMemory(sealedBlob);
-                throw;
-            }
-        }
-
-        /// <summary>
         /// Opens a sealed blob.
         /// </summary>
         /// <param name="key">The 32 byte key.</param>
@@ -119,7 +96,7 @@ namespace AnointedAutomation.Cryptography
             try
             {
                 ReadOnlySpan<byte> nonce = sealedBlob.Slice(0, NonceLength);
-                if (AesGcm256.TryOpen(key, nonce, sealedBlob.Slice(NonceLength), aad, buffer.AsSpan(0, plaintextLength)) == false)
+                if (!AesGcm256.TryOpen(key, nonce, sealedBlob.Slice(NonceLength), aad, buffer.AsSpan(0, plaintextLength)))
                 {
                     return false;
                 }
@@ -130,9 +107,43 @@ namespace AnointedAutomation.Cryptography
             }
             finally
             {
-                if (opened == false)
+                if (!opened)
                 {
                     CryptographicOperations.ZeroMemory(buffer);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Seals a blob with a caller chosen nonce. Internal so tests and the vector generator can reproduce bytes.
+        /// </summary>
+        /// <param name="key">The 32 byte key.</param>
+        /// <param name="nonce">The 12 byte nonce.</param>
+        /// <param name="plaintext">The blob to seal.</param>
+        /// <param name="aad">The associated data.</param>
+        /// <returns>The sealed blob.</returns>
+        internal static byte[] SealWithNonce(ReadOnlySpan<byte> key, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> plaintext, ReadOnlySpan<byte> aad)
+        {
+            if (plaintext.Length > MaximumBlobLength)
+            {
+                throw new ArgumentOutOfRangeException(nameof(plaintext), "A blob can be at most " + MaximumBlobLength.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.");
+            }
+
+            byte[] sealedBlob = GC.AllocateUninitializedArray<byte>(SealedOverhead + plaintext.Length, pinned: true);
+            bool sealedOk = false;
+            try
+            {
+                nonce.CopyTo(sealedBlob);
+                AesGcm256.Seal(key, nonce, plaintext, aad, sealedBlob.AsSpan(NonceLength));
+                sealedOk = true;
+                return sealedBlob;
+            }
+            finally
+            {
+                // Zero the partial blob when sealing failed; the exception propagates to the caller.
+                if (!sealedOk)
+                {
+                    CryptographicOperations.ZeroMemory(sealedBlob);
                 }
             }
         }
@@ -149,20 +160,20 @@ namespace AnointedAutomation.Cryptography
         /// </summary>
         public const byte Format = 0x01;
 
+        private const int HeaderLength = 1 + SaltLength + NonceLength;
+
+        private const int KeyLength = AesGcm256.KeyLength;
+        /// <summary>
+        /// The largest backup that can be sealed.
+        /// </summary>
+        public const int MaximumBackupLength = int.MaxValue - 64;
+        private const int NonceLength = AesGcm256.NonceLength;
         /// <summary>
         /// The salt length in bytes.
         /// </summary>
         public const int SaltLength = 16;
 
-        private const int NonceLength = AesGcm256.NonceLength;
         private const int TagLength = AesGcm256.TagLength;
-        private const int KeyLength = AesGcm256.KeyLength;
-        private const int HeaderLength = 1 + SaltLength + NonceLength;
-
-        /// <summary>
-        /// The largest backup that can be sealed.
-        /// </summary>
-        public const int MaximumBackupLength = int.MaxValue - 64;
 
         /// <summary>
         /// Seals a recovery backup: format byte, random salt, random nonce, ciphertext and tag.
@@ -229,71 +240,6 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Seals a backup with a caller chosen salt and nonce. Internal so tests and the vector generator can reproduce
-        /// bytes.
-        /// </summary>
-        /// <param name="password">The password.</param>
-        /// <param name="salt">The 16 byte salt.</param>
-        /// <param name="nonce">The 12 byte nonce.</param>
-        /// <param name="plaintext">The backup contents.</param>
-        /// <returns>The sealed backup.</returns>
-        internal static byte[] SealWithSalt(string password, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> plaintext)
-        {
-            byte[] encoded = Pbkdf2.EncodeUtf8Password(password);
-            try
-            {
-                return SealWithSalt(encoded, salt, nonce, plaintext);
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(encoded);
-            }
-        }
-
-        /// <summary>
-        /// Seals a backup from password bytes with a caller chosen salt and nonce.
-        /// </summary>
-        /// <param name="password">The password bytes.</param>
-        /// <param name="salt">The 16 byte salt.</param>
-        /// <param name="nonce">The 12 byte nonce.</param>
-        /// <param name="plaintext">The backup contents.</param>
-        /// <returns>The sealed backup.</returns>
-        internal static byte[] SealWithSalt(ReadOnlySpan<byte> password, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> plaintext)
-        {
-            if (salt.Length != SaltLength || nonce.Length != NonceLength)
-            {
-                throw new ArgumentException("A recovery backup needs a " + SaltLength.ToString(System.Globalization.CultureInfo.InvariantCulture) + " byte salt and a " + NonceLength.ToString(System.Globalization.CultureInfo.InvariantCulture) + " byte nonce.");
-            }
-
-            if (plaintext.Length > MaximumBackupLength)
-            {
-                throw new ArgumentOutOfRangeException(nameof(plaintext), "A recovery backup can be at most " + MaximumBackupLength.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.");
-            }
-
-            byte[] key = SecretBuffer.Allocate(KeyLength);
-            byte[] sealedBackup = GC.AllocateUninitializedArray<byte>(HeaderLength + plaintext.Length + TagLength, pinned: true);
-            try
-            {
-                Pbkdf2.DeriveSha512(password, salt, Pbkdf2.RecoveryIterations, key);
-                sealedBackup[0] = Format;
-                salt.CopyTo(sealedBackup.AsSpan(1));
-                nonce.CopyTo(sealedBackup.AsSpan(1 + SaltLength));
-                ReadOnlySpan<byte> aad = sealedBackup.AsSpan(0, 1 + SaltLength);
-                AesGcm256.Seal(key, nonce, plaintext, aad, sealedBackup.AsSpan(HeaderLength));
-                return sealedBackup;
-            }
-            catch
-            {
-                CryptographicOperations.ZeroMemory(sealedBackup);
-                throw;
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(key);
-            }
-        }
-
-        /// <summary>
         /// Opens a recovery backup. A wrong password, a changed byte, a truncated input and an unknown format byte all
         /// return false; the method never throws on a malformed input.
         /// </summary>
@@ -356,7 +302,7 @@ namespace AnointedAutomation.Cryptography
             try
             {
                 Pbkdf2.DeriveSha512(password, salt, Pbkdf2.RecoveryIterations, key);
-                if (AesGcm256.TryOpen(key, nonce, sealedBackup.Slice(HeaderLength), aad, buffer.AsSpan(0, plaintextLength)) == false)
+                if (!AesGcm256.TryOpen(key, nonce, sealedBackup.Slice(HeaderLength), aad, buffer.AsSpan(0, plaintextLength)))
                 {
                     return false;
                 }
@@ -365,16 +311,83 @@ namespace AnointedAutomation.Cryptography
                 opened = true;
                 return true;
             }
-            catch (ArgumentException)
+            catch (ArgumentException ex)
             {
+                LogMessage.Warning("Opening a recovery backup failed: an argument was rejected while deriving the key or opening the backup.", ex);
                 return false;
             }
             finally
             {
                 CryptographicOperations.ZeroMemory(key);
-                if (opened == false)
+                if (!opened)
                 {
                     CryptographicOperations.ZeroMemory(buffer);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Seals a backup with a caller chosen salt and nonce. Internal so tests and the vector generator can reproduce
+        /// bytes.
+        /// </summary>
+        /// <param name="password">The password.</param>
+        /// <param name="salt">The 16 byte salt.</param>
+        /// <param name="nonce">The 12 byte nonce.</param>
+        /// <param name="plaintext">The backup contents.</param>
+        /// <returns>The sealed backup.</returns>
+        internal static byte[] SealWithSalt(string password, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> plaintext)
+        {
+            byte[] encoded = Pbkdf2.EncodeUtf8Password(password);
+            try
+            {
+                return SealWithSalt(encoded, salt, nonce, plaintext);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(encoded);
+            }
+        }
+
+        /// <summary>
+        /// Seals a backup from password bytes with a caller chosen salt and nonce.
+        /// </summary>
+        /// <param name="password">The password bytes.</param>
+        /// <param name="salt">The 16 byte salt.</param>
+        /// <param name="nonce">The 12 byte nonce.</param>
+        /// <param name="plaintext">The backup contents.</param>
+        /// <returns>The sealed backup.</returns>
+        internal static byte[] SealWithSalt(ReadOnlySpan<byte> password, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> plaintext)
+        {
+            if (salt.Length != SaltLength || nonce.Length != NonceLength)
+            {
+                throw new ArgumentException("A recovery backup needs a " + SaltLength.ToString(System.Globalization.CultureInfo.InvariantCulture) + " byte salt and a " + NonceLength.ToString(System.Globalization.CultureInfo.InvariantCulture) + " byte nonce.");
+            }
+
+            if (plaintext.Length > MaximumBackupLength)
+            {
+                throw new ArgumentOutOfRangeException(nameof(plaintext), "A recovery backup can be at most " + MaximumBackupLength.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.");
+            }
+
+            byte[] key = SecretBuffer.Allocate(KeyLength);
+            byte[] sealedBackup = GC.AllocateUninitializedArray<byte>(HeaderLength + plaintext.Length + TagLength, pinned: true);
+            bool sealedOk = false;
+            try
+            {
+                Pbkdf2.DeriveSha512(password, salt, Pbkdf2.RecoveryIterations, key);
+                sealedBackup[0] = Format;
+                salt.CopyTo(sealedBackup.AsSpan(1));
+                nonce.CopyTo(sealedBackup.AsSpan(1 + SaltLength));
+                ReadOnlySpan<byte> aad = sealedBackup.AsSpan(0, 1 + SaltLength);
+                AesGcm256.Seal(key, nonce, plaintext, aad, sealedBackup.AsSpan(HeaderLength));
+                sealedOk = true;
+                return sealedBackup;
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(key);
+                if (!sealedOk)
+                {
+                    CryptographicOperations.ZeroMemory(sealedBackup);
                 }
             }
         }

@@ -3,7 +3,7 @@
 using System;
 using System.IO;
 using AnointedAutomation.AdGrantsCompliance.Import;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.AdGrantsCompliance.Cli
 {
@@ -14,19 +14,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
     /// </summary>
     internal static class Program
     {
-        /// <summary>The prefix every message of the tool carries.</summary>
-        private const string Prefix = "adgrants-lint: ";
 
         /// <summary>What failed when a row of an export breaks its format.</summary>
         private const string MalformedExport = "an export is malformed";
+        /// <summary>The prefix every message of the tool carries.</summary>
+        private const string Prefix = "adgrants-lint: ";
 
         /// <summary>What failed when a folder or a file cannot be read.</summary>
         private const string UnreadableFile = "a file could not be read";
-
-        private static int Main(string[] args)
-        {
-            return Run(args, Console.Out, Console.Error);
-        }
 
         /// <summary>Runs the command and reports a failed read or a malformed export as exit code 2.</summary>
         /// <param name="args">The command line, without the program name. Not null.</param>
@@ -73,6 +68,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
         {
             error.WriteLine(Prefix + what + ": " + Sentence(exception.Message) + " Fix the file and run the command again.");
             return 2;
+        }
+
+        private static int Main(string[] args)
+        {
+            return Run(args, Console.Out, Console.Error);
         }
 
         /// <summary>Closes a message that does not end in a sentence mark, so the next sentence reads as one.</summary>

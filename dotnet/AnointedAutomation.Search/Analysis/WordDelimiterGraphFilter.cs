@@ -16,23 +16,32 @@ namespace AnointedAutomation.Search.Analysis
     /// <summary>Which word delimiter outputs to produce (Lucene's WordDelimiterGraphFilter flags).</summary>
     public sealed class WordDelimiterOptions
     {
-        /// <summary>Whether to emit the word parts of a split term.</summary>
-        public bool GenerateWordParts { get; init; }
-        /// <summary>Whether to emit the number parts of a split term.</summary>
-        public bool GenerateNumberParts { get; init; }
-        /// <summary>Whether to emit the word parts joined into one token.</summary>
-        public bool CatenateWords { get; init; }
-        /// <summary>Whether to emit the number parts joined into one token.</summary>
-        public bool CatenateNumbers { get; init; }
         /// <summary>Whether to emit all parts joined into one token.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public bool CatenateAll { get; init; }
+        /// <summary>Whether to emit the number parts joined into one token.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public bool CatenateNumbers { get; init; }
+        /// <summary>Whether to emit the word parts joined into one token.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public bool CatenateWords { get; init; }
+        /// <summary>Whether to emit the number parts of a split term.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public bool GenerateNumberParts { get; init; }
+        /// <summary>Whether to emit the word parts of a split term.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public bool GenerateWordParts { get; init; }
         /// <summary>Whether to also emit the original term.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public bool PreserveOriginal { get; init; }
         /// <summary>Whether to split where letter case changes.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public bool SplitOnCaseChange { get; init; }
         /// <summary>Whether to split between letters and digits.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public bool SplitOnNumerics { get; init; }
         /// <summary>Whether to remove a trailing possessive "s".</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public bool StemEnglishPossessive { get; init; }
     }
 
@@ -52,52 +61,6 @@ namespace AnointedAutomation.Search.Analysis
                 throw new ArgumentNullException(nameof(options));
             }
             _options = options;
-        }
-
-        private sealed class Part
-        {
-            public string? Term;
-            public int StartPos;
-            public int EndPos;
-            public int StartPart;
-            public int EndPart;
-            public int Order;
-        }
-
-        private sealed class Concatenation
-        {
-            public readonly StringBuilder Buffer = new StringBuilder();
-            public int StartPart;
-            public int EndPart;
-            public int StartPos;
-            public int Type;
-            public int SubwordCount;
-
-            public bool IsEmpty => Buffer.Length == 0;
-
-            public void Append(char[] text, int offset, int length)
-            {
-                Buffer.Append(text, offset, length);
-                SubwordCount++;
-            }
-
-            public void Clear()
-            {
-                Buffer.Clear();
-                StartPart = EndPart = Type = SubwordCount = 0;
-            }
-        }
-
-        /// <summary>Per call state (the filter itself stays immutable and thread safe).</summary>
-        private sealed class State
-        {
-            public readonly List<Part> Parts = new List<Part>();
-            public readonly Concatenation Concat = new Concatenation();
-            public readonly Concatenation ConcatAll = new Concatenation();
-            public required WordDelimiterIterator Iterator;
-            public char[] Text = Array.Empty<char>();
-            public int WordPos;
-            public int LastConcatCount;
         }
 
         /// <inheritdoc/>
@@ -138,6 +101,163 @@ namespace AnointedAutomation.Search.Analysis
             return output;
         }
 
+        private static Part AddPart(State st, Part part)
+        {
+            part.Order = st.Parts.Count;
+            st.Parts.Add(part);
+            return part;
+        }
+
+        private static void AppendCurrent(State st)
+        {
+            AddPart(st, new Part
+            {
+                StartPos = st.WordPos,
+                EndPos = st.WordPos + 1,
+                StartPart = st.Iterator.Current,
+                EndPart = st.Iterator.End,
+            });
+            st.WordPos++;
+        }
+
+        private void CollectSubwords(State st)
+        {
+            WordDelimiterIterator iterator = st.Iterator;
+            while (iterator.End != WordDelimiterIterator.Done)
+            {
+                int wordType = iterator.Type();
+                if (!st.Concat.IsEmpty && (st.Concat.Type & wordType) == 0)
+                {
+                    FlushConcatenation(st, st.Concat);
+                }
+                if (ShouldConcatenate(wordType))
+                {
+                    Concatenate(st, st.Concat);
+                }
+                if (_options.CatenateAll)
+                {
+                    Concatenate(st, st.ConcatAll);
+                }
+                if (ShouldGenerateParts(wordType))
+                {
+                    AppendCurrent(st);
+                }
+                iterator.Next();
+            }
+            if (!st.Concat.IsEmpty)
+            {
+                FlushConcatenation(st, st.Concat);
+            }
+            FlushAll(st);
+        }
+
+        /// <summary>Smaller start offset first, then longer end offset; stable.</summary>
+        private static int ComparePart(Part a, Part b)
+        {
+            int cmp = a.StartPart.CompareTo(b.StartPart);
+            if (cmp != 0)
+            {
+                return cmp;
+            }
+            cmp = b.EndPart.CompareTo(a.EndPart);
+            if (cmp != 0)
+            {
+                return cmp;
+            }
+            return a.Order.CompareTo(b.Order);
+        }
+
+        private static void Concatenate(State st, Concatenation concatenation)
+        {
+            WordDelimiterIterator iterator = st.Iterator;
+            if (concatenation.IsEmpty)
+            {
+                concatenation.Type = iterator.Type();
+                concatenation.StartPart = iterator.Current;
+                concatenation.StartPos = st.WordPos;
+            }
+            concatenation.Append(st.Text, iterator.Current, iterator.End - iterator.Current);
+            concatenation.EndPart = iterator.End;
+        }
+
+        private static void Emit(Token token, Part part, int basePos, List<Token> output)
+        {
+            string term = part.Term != null ? part.Term : token.Term.Substring(part.StartPart, part.EndPart - part.StartPart);
+            bool adjust = token.EndOffset - token.StartOffset == token.Term.Length;
+            int start = adjust ? token.StartOffset + part.StartPart : token.StartOffset;
+            int end = adjust ? token.StartOffset + part.EndPart : token.EndOffset;
+            TokenType type = part.Term != null ? TokenType.Catenation : token.Type;
+            output.Add(new Token(term, basePos + part.StartPos, Math.Max(1, part.EndPos - part.StartPos), start, end, type));
+        }
+
+        private static void FlushAll(State st)
+        {
+            if (!st.ConcatAll.IsEmpty)
+            {
+                if (st.ConcatAll.SubwordCount > st.LastConcatCount)
+                {
+                    if (st.WordPos == st.ConcatAll.StartPos)
+                    {
+                        st.WordPos++;
+                    }
+                    Write(st, st.ConcatAll);
+                }
+                st.ConcatAll.Clear();
+            }
+        }
+
+        private void FlushConcatenation(State st, Concatenation concat)
+        {
+            if (st.WordPos == concat.StartPos)
+            {
+                st.WordPos++;
+            }
+            st.LastConcatCount = concat.SubwordCount;
+            if (concat.SubwordCount != 1 || !ShouldGenerateParts(concat.Type))
+            {
+                Write(st, concat);
+            }
+            concat.Clear();
+        }
+
+        private Part? PrepareParts(State st, char[] text)
+        {
+            WordDelimiterIterator iterator = st.Iterator;
+            st.Text = text;
+            st.Parts.Clear();
+            st.Concat.Clear();
+            st.ConcatAll.Clear();
+            st.WordPos = 0;
+            st.LastConcatCount = 0;
+            Part? original = null;
+            if (_options.PreserveOriginal)
+            {
+                original = AddPart(st, new Part { EndPos = 1, EndPart = text.Length });
+            }
+            if (iterator.IsSingleWord())
+            {
+                AppendCurrent(st);
+                iterator.Next();
+            }
+            else
+            {
+                CollectSubwords(st);
+            }
+            return original;
+        }
+
+        private bool ShouldConcatenate(int wordType)
+        {
+            return (_options.CatenateWords && WordDelimiterIterator.IsAlpha(wordType))
+                || (_options.CatenateNumbers && WordDelimiterIterator.IsDigit(wordType));
+        }
+
+        private bool ShouldGenerateParts(int wordType)
+        {
+            return (_options.GenerateWordParts && WordDelimiterIterator.IsAlpha(wordType))
+                || (_options.GenerateNumberParts && WordDelimiterIterator.IsDigit(wordType));
+        }
+
         /// <summary>Emits the token's parts at <paramref name="basePos"/>; returns the positions consumed (0 when dropped).</summary>
         private int Split(Token token, int basePos, State st, List<Token> output)
         {
@@ -161,64 +281,7 @@ namespace AnointedAutomation.Search.Analysis
                 return token.PositionLength;
             }
 
-            st.Text = text;
-            st.Parts.Clear();
-            st.Concat.Clear();
-            st.ConcatAll.Clear();
-            st.WordPos = 0;
-            st.LastConcatCount = 0;
-            Part? original = null;
-            if (_options.PreserveOriginal)
-            {
-                original = Buffer(st, null, 0, 1, 0, termLength);
-            }
-            if (iterator.IsSingleWord())
-            {
-                Buffer(st, null, st.WordPos, st.WordPos + 1, iterator.Current, iterator.End);
-                st.WordPos++;
-                iterator.Next();
-            }
-            else
-            {
-                while (iterator.End != WordDelimiterIterator.Done)
-                {
-                    int wordType = iterator.Type();
-                    if (!st.Concat.IsEmpty && (st.Concat.Type & wordType) == 0)
-                    {
-                        FlushConcatenation(st, st.Concat);
-                    }
-                    if (ShouldConcatenate(wordType))
-                    {
-                        Concatenate(st, st.Concat);
-                    }
-                    if (_options.CatenateAll)
-                    {
-                        Concatenate(st, st.ConcatAll);
-                    }
-                    if (ShouldGenerateParts(wordType))
-                    {
-                        Buffer(st, null, st.WordPos, st.WordPos + 1, iterator.Current, iterator.End);
-                        st.WordPos++;
-                    }
-                    iterator.Next();
-                }
-                if (!st.Concat.IsEmpty)
-                {
-                    FlushConcatenation(st, st.Concat);
-                }
-                if (!st.ConcatAll.IsEmpty)
-                {
-                    if (st.ConcatAll.SubwordCount > st.LastConcatCount)
-                    {
-                        if (st.WordPos == st.ConcatAll.StartPos)
-                        {
-                            st.WordPos++;
-                        }
-                        Write(st, st.ConcatAll);
-                    }
-                    st.ConcatAll.Clear();
-                }
-            }
+            Part? original = PrepareParts(st, text);
             if (original != null)
             {
                 if (st.WordPos == 0)
@@ -243,89 +306,62 @@ namespace AnointedAutomation.Search.Analysis
             return span;
         }
 
-        private static void Emit(Token token, Part part, int basePos, List<Token> output)
-        {
-            string term = part.Term != null ? part.Term : token.Term.Substring(part.StartPart, part.EndPart - part.StartPart);
-            bool adjust = token.EndOffset - token.StartOffset == token.Term.Length;
-            int start = adjust ? token.StartOffset + part.StartPart : token.StartOffset;
-            int end = adjust ? token.StartOffset + part.EndPart : token.EndOffset;
-            TokenType type = part.Term != null ? TokenType.Catenation : token.Type;
-            output.Add(new Token(term, basePos + part.StartPos, Math.Max(1, part.EndPos - part.StartPos), start, end, type));
-        }
-
-        /// <summary>Smaller start offset first, then longer end offset; stable.</summary>
-        private static int ComparePart(Part a, Part b)
-        {
-            int cmp = a.StartPart.CompareTo(b.StartPart);
-            if (cmp != 0)
-            {
-                return cmp;
-            }
-            cmp = b.EndPart.CompareTo(a.EndPart);
-            if (cmp != 0)
-            {
-                return cmp;
-            }
-            return a.Order.CompareTo(b.Order);
-        }
-
-        private static Part Buffer(State st, string? term, int startPos, int endPos, int startPart, int endPart)
-        {
-            Part part = new Part
-            {
-                Term = term,
-                StartPos = startPos,
-                EndPos = endPos,
-                StartPart = startPart,
-                EndPart = endPart,
-                Order = st.Parts.Count,
-            };
-            st.Parts.Add(part);
-            return part;
-        }
-
-        private void FlushConcatenation(State st, Concatenation concat)
-        {
-            if (st.WordPos == concat.StartPos)
-            {
-                st.WordPos++;
-            }
-            st.LastConcatCount = concat.SubwordCount;
-            if (concat.SubwordCount != 1 || !ShouldGenerateParts(concat.Type))
-            {
-                Write(st, concat);
-            }
-            concat.Clear();
-        }
-
         private static void Write(State st, Concatenation concat)
         {
-            Buffer(st, concat.Buffer.ToString(), concat.StartPos, st.WordPos, concat.StartPart, concat.EndPart);
-        }
-
-        private bool ShouldConcatenate(int wordType)
-        {
-            return (_options.CatenateWords && WordDelimiterIterator.IsAlpha(wordType))
-                || (_options.CatenateNumbers && WordDelimiterIterator.IsDigit(wordType));
-        }
-
-        private bool ShouldGenerateParts(int wordType)
-        {
-            return (_options.GenerateWordParts && WordDelimiterIterator.IsAlpha(wordType))
-                || (_options.GenerateNumberParts && WordDelimiterIterator.IsDigit(wordType));
-        }
-
-        private static void Concatenate(State st, Concatenation concatenation)
-        {
-            WordDelimiterIterator iterator = st.Iterator;
-            if (concatenation.IsEmpty)
+            AddPart(st, new Part
             {
-                concatenation.Type = iterator.Type();
-                concatenation.StartPart = iterator.Current;
-                concatenation.StartPos = st.WordPos;
+                Term = concat.Buffer.ToString(),
+                StartPos = concat.StartPos,
+                EndPos = st.WordPos,
+                StartPart = concat.StartPart,
+                EndPart = concat.EndPart,
+            });
+        }
+
+        private sealed class Concatenation
+        {
+            public readonly StringBuilder Buffer = new StringBuilder();
+            public int EndPart;
+            public int StartPart;
+            public int StartPos;
+            public int SubwordCount;
+            public int Type;
+
+            public bool IsEmpty => Buffer.Length == 0;
+
+            public void Append(char[] text, int offset, int length)
+            {
+                Buffer.Append(text, offset, length);
+                SubwordCount++;
             }
-            concatenation.Append(st.Text, iterator.Current, iterator.End - iterator.Current);
-            concatenation.EndPart = iterator.End;
+
+            public void Clear()
+            {
+                Buffer.Clear();
+                StartPart = EndPart = Type = SubwordCount = 0;
+            }
+        }
+
+        private sealed class Part
+        {
+            public int EndPart;
+            public int EndPos;
+            public int Order;
+            public int StartPart;
+            public int StartPos;
+            public string? Term;
+        }
+
+        /// <summary>Per call state (the filter itself stays immutable and thread safe).</summary>
+        private sealed class State
+        {
+            public readonly Concatenation Concat = new Concatenation();
+            public readonly Concatenation ConcatAll = new Concatenation();
+            public readonly List<Part> Parts = new List<Part>();
+            public int LastConcatCount;
+            public int WordPos;
+            public required WordDelimiterIterator Iterator;
+            public char[] Text = Array.Empty<char>();
         }
     }
 }

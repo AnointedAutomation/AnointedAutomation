@@ -19,13 +19,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheWildernessGrumbling_IsSin()
-        {
-            // Refusing to trust God at the border of the land (Numbers 14).
-            OracleHarness.Sin(OracleHarness.Witness("the wilderness rebellion", new Disobedience(), new Rebellion()));
-        }
-
-        [Fact]
         public void TheBronzeSerpentHealing_IsADivineAct()
         {
             // God provides healing for those who look in faith (Numbers 21:8-9; cf. John 3:14).
@@ -39,6 +32,13 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // women in antiquity (Numbers 27:1-11).
             OracleHarness.Righteous(OracleHarness.Witness("the daughters of Zelophehad inherit",
                 VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
+        }
+
+        [Fact]
+        public void TheWildernessGrumbling_IsSin()
+        {
+            // Refusing to trust God at the border of the land (Numbers 14).
+            OracleHarness.Sin(OracleHarness.Witness("the wilderness rebellion", new Disobedience(), new Rebellion()));
         }
     }
 }

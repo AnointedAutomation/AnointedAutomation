@@ -8,30 +8,14 @@ namespace AnointedAutomation.Deliverability.Tests
 {
     /// <summary>
     /// Covers #836: the package metadata the epic fixes. The library is a NuGet package with no runtime package
-    /// reference, and the CLI is the <c>anointed-deliverability</c> dotnet tool at 1.0.0.
+    /// reference (its one dependency is the AnointedAutomation.Logging project), and the CLI is the
+    /// <c>anointed-deliverability</c> dotnet tool.
     /// </summary>
     public class PackageMetadataTests
     {
-        /// <summary>
-        /// Proves the library csproj is the AnointedAutomation.Deliverability package at 1.0.0, packs its README, is
-        /// MIT licensed and has no PackageReference, so the skeleton keeps its "no runtime dependencies" promise.
-        /// </summary>
-        [Fact]
-        public void Library_Csproj_HasNoPackageReference()
-        {
-            string csproj = ProjectFile(
-                "AnointedAutomation.Deliverability",
-                "AnointedAutomation.Deliverability.csproj");
-
-            Assert.Contains("<PackageId>AnointedAutomation.Deliverability</PackageId>", csproj, StringComparison.Ordinal);
-            Assert.Contains("<Version>1.0.0</Version>", csproj, StringComparison.Ordinal);
-            Assert.Contains("<PackageReadmeFile>README.md</PackageReadmeFile>", csproj, StringComparison.Ordinal);
-            Assert.Contains("<PackageLicenseExpression>MIT</PackageLicenseExpression>", csproj, StringComparison.Ordinal);
-            Assert.DoesNotContain("<PackageReference", csproj, StringComparison.Ordinal);
-        }
 
         /// <summary>
-        /// Proves the CLI csproj packs as a dotnet tool named <c>anointed-deliverability</c> at 1.0.0 and can grant
+        /// Proves the CLI csproj packs as a dotnet tool named <c>anointed-deliverability</c> and can grant
         /// internal access to its test project, the same packaging shape as the SEO CLI.
         /// </summary>
         [Fact]
@@ -44,11 +28,28 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.Contains("<PackAsTool>true</PackAsTool>", csproj, StringComparison.Ordinal);
             Assert.Contains("<ToolCommandName>anointed-deliverability</ToolCommandName>", csproj, StringComparison.Ordinal);
             Assert.Contains("<PackageId>AnointedAutomation.Deliverability.Cli</PackageId>", csproj, StringComparison.Ordinal);
-            Assert.Contains("<Version>1.0.0</Version>", csproj, StringComparison.Ordinal);
+            Assert.Contains("<Version>1.0.1</Version>", csproj, StringComparison.Ordinal);
             Assert.Contains(
                 "<InternalsVisibleTo Include=\"AnointedAutomation.Deliverability.Cli.Tests\" />",
                 csproj,
                 StringComparison.Ordinal);
+        }
+        /// <summary>
+        /// Proves the library csproj is the AnointedAutomation.Deliverability package, packs its README, is
+        /// MIT licensed and has no PackageReference, so its only dependency is the AnointedAutomation.Logging project reference.
+        /// </summary>
+        [Fact]
+        public void Library_Csproj_HasNoPackageReference()
+        {
+            string csproj = ProjectFile(
+                "AnointedAutomation.Deliverability",
+                "AnointedAutomation.Deliverability.csproj");
+
+            Assert.Contains("<PackageId>AnointedAutomation.Deliverability</PackageId>", csproj, StringComparison.Ordinal);
+            Assert.Contains("<Version>1.0.1</Version>", csproj, StringComparison.Ordinal);
+            Assert.Contains("<PackageReadmeFile>README.md</PackageReadmeFile>", csproj, StringComparison.Ordinal);
+            Assert.Contains("<PackageLicenseExpression>MIT</PackageLicenseExpression>", csproj, StringComparison.Ordinal);
+            Assert.DoesNotContain("<PackageReference", csproj, StringComparison.Ordinal);
         }
 
         /// <summary>Proves the test csproj is a test project that references the library, not a package copy.</summary>

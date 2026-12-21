@@ -8,14 +8,11 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// </summary>
     public static class DetectorIds
     {
+        /// <summary>A US-style street address or a PO box.</summary>
+        public const string Address = "pii.address";
+
         /// <summary>An email address, plain or obfuscated.</summary>
         public const string Email = "pii.email";
-
-        /// <summary>A US phone number or an E.164 number.</summary>
-        public const string Phone = "pii.phone";
-
-        /// <summary>A US Social Security number.</summary>
-        public const string Ssn = "pii.ssn";
 
         /// <summary>A person name found by a title, a role cue or a capitalised sequence.</summary>
         public const string Name = "pii.name";
@@ -23,7 +20,10 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <summary>A person name found because the caller listed it in the gazetteer.</summary>
         public const string NameGazetteer = "pii.name.gazetteer";
 
-        /// <summary>A US-style street address or a PO box.</summary>
-        public const string Address = "pii.address";
+        /// <summary>A US phone number or an E.164 number.</summary>
+        public const string Phone = "pii.phone";
+
+        /// <summary>A US Social Security number.</summary>
+        public const string Ssn = "pii.ssn";
     }
 }

@@ -73,8 +73,8 @@ Donor pat = new Donor(
 Donor sam = new Donor(
     "donor-2", "Sam Example", "Example", address, new List<string> { "sam@example.com" }, "household-1");
 Gift cash = new Gift(
-    "g-cash", pat.Id, new DateOnly(2026, 12, 1), GiftKind.Cash, 25000L, "USD", null,
-    NonCashCategory.None, "General fund", new List<GiftBenefit>());
+    "g-cash", pat.Id, new DateOnly(2026, 12, 1), (GiftKind.Cash, 25000L, "USD"),
+    (null, NonCashCategory.None), "General fund", new List<GiftBenefit>());
 
 ReceiptOptions options = new ReceiptOptions(
     StatementTexts.Pub1771,
@@ -94,8 +94,8 @@ deductible split:
 
 ```csharp
 Gift quidProQuo = new Gift(
-    "g-quid-pro-quo", sam.Id, new DateOnly(2026, 6, 1), GiftKind.Card, 10000L, "USD", null,
-    NonCashCategory.None, "Spring benefit",
+    "g-quid-pro-quo", sam.Id, new DateOnly(2026, 6, 1), (GiftKind.Card, 10000L, "USD"),
+    (null, NonCashCategory.None), "Spring benefit",
     new List<GiftBenefit> { new GiftBenefit("A concert ticket", 4000L, false, false) });
 
 Receipt receipt = ReceiptBuilder.Build(organization, sam, quidProQuo, options);
@@ -112,8 +112,8 @@ A non-cash gift has no amount and is never valued by the charity:
 
 ```csharp
 Gift piano = new Gift(
-    "g-non-cash", sam.Id, new DateOnly(2026, 9, 15), GiftKind.NonCash, null, "USD",
-    "A used upright piano", NonCashCategory.Property, null, new List<GiftBenefit>());
+    "g-non-cash", sam.Id, new DateOnly(2026, 9, 15), (GiftKind.NonCash, null, "USD"),
+    ("A used upright piano", NonCashCategory.Property), null, new List<GiftBenefit>());
 
 Receipt receipt = ReceiptBuilder.Build(organization, sam, piano, options);
 Console.WriteLine(receipt.NonCashDescription); // Property: A used upright piano
@@ -171,10 +171,10 @@ foreach (Household household in result.Households)
 `household.shared-email` (Warning) reports a join by email, and `household.do-not-merge-honored` (Info) reports a pair
 that stayed apart. A `DoNotMerge` pair is never joined, even when an email matches.
 
-## Templates
+## Templates and PDF
 
-`Receipt` and `YearEndStatement` carry data, never markup. `IReceiptTemplate` turns one receipt into HTML for the
-document and plain text for the email body:
+`Receipt` and `YearEndStatement` carry data, never markup. `IReceiptTemplate` turns one receipt or one year-end
+statement into HTML for the document and plain text for the email body:
 
 ```csharp
 using AnointedAutomation.DonationReceipts.Abstractions;
@@ -190,8 +190,29 @@ public sealed class MyReceiptTemplate : IReceiptTemplate
     {
         return receipt.ReceiptNumber + " " + receipt.DonorName + " " + receipt.Statement;
     }
+
+    public string RenderHtml(YearEndStatement statement)
+    {
+        return "<h1>" + statement.OrganizationName + "</h1><p>Year-end giving statement for " + statement.Year + "</p>";
+    }
+
+    public string RenderText(YearEndStatement statement)
+    {
+        return statement.HouseholdId + " " + statement.Year + " " + statement.OrganizationName;
+    }
 }
 ```
+
+### Stock template
+
+The stock `HtmlReceiptTemplate` turns one `Receipt` or one `YearEndStatement` into a complete HTML document and the
+plain text of an email body. Its header and footer come from `TemplateSections(header, footer)`, and both sections
+support the tokens `{organizationName}`, `{organizationEin}`, `{signerName}`, `{signerTitle}` and `{issuedOn}`. The
+signer values come from the `Organization` that built the receipt or statement, and a null signer renders as an empty
+string only in the token. A token value that carries markup is HTML-encoded before it reaches the page, so a donor name
+or organization name cannot inject HTML; an unknown token throws instead of rendering blank. `TemplateSections` rejects
+a null header or footer. The pass-through `PassThroughHtmlRenderer` returns the rendered HTML as UTF-8 bytes with no
+byte order mark, ready for a PDF engine wired through `IReceiptRenderer`.
 
 The example's `ExampleReceiptTemplate` is a complete small template; copy it as a starting point. A template decides
 wording and layout only, so it must print `Receipt.Statement` as it is: that sentence is what the IRS rules decided.

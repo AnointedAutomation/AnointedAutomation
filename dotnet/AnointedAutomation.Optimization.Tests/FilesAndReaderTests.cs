@@ -13,27 +13,17 @@ namespace AnointedAutomation.Optimization.Tests
 {
     public class ChunkDataReaderTests
     {
-        private static ChunkDataReader BuildReader() => new ChunkDataReader(
-            new[] { "id", "name", "flag" },
-            new[] { typeof(int), typeof(string), typeof(bool) },
-            new List<object?[]>
-            {
-                new object?[] { 1, "a", true },
-                new object?[] { 2, null, false },
-            });
 
         [Fact]
-        public void Read_IteratesRows()
+        public void GetChars_CopiesAtOffsetAndStopsAtFieldEnd()
         {
-            ChunkDataReader reader = BuildReader();
-            Assert.Equal(3, reader.FieldCount);
+            using ChunkDataReader reader = BuildReader();
             Assert.True(reader.Read());
-            Assert.Equal(1, reader.GetInt32(0));
-            Assert.Equal("a", reader.GetString(1));
-            Assert.True(reader.GetBoolean(2));
-            Assert.True(reader.Read());
-            Assert.True(reader.IsDBNull(1));
-            Assert.False(reader.Read());
+            char[] buffer = new char[3];
+            Assert.Equal(1L, reader.GetChars(1, 0, null, 0, 0));
+            Assert.Equal(1L, reader.GetChars(1, 0, buffer, 1, 2));
+            Assert.Equal('a', buffer[1]);
+            Assert.Equal(0L, reader.GetChars(1, 1, buffer, 1, 1));
         }
 
         [Fact]
@@ -70,12 +60,34 @@ namespace AnointedAutomation.Optimization.Tests
         }
 
         [Fact]
+        public void Read_IteratesRows()
+        {
+            ChunkDataReader reader = BuildReader();
+            Assert.Equal(3, reader.FieldCount);
+            Assert.True(reader.Read());
+            Assert.Equal(1, reader.GetInt32(0));
+            Assert.Equal("a", reader.GetString(1));
+            Assert.True(reader.GetBoolean(2));
+            Assert.True(reader.Read());
+            Assert.True(reader.IsDBNull(1));
+            Assert.False(reader.Read());
+        }
+
+        [Fact]
         public void TypedGetter_WrongType_ThrowsInvalidCast()
         {
             ChunkDataReader reader = BuildReader();
             reader.Read();
             Assert.Throws<InvalidCastException>(() => reader.GetString(0));
         }
+        private static ChunkDataReader BuildReader() => new ChunkDataReader(
+            new[] { "id", "name", "flag" },
+            new[] { typeof(int), typeof(string), typeof(bool) },
+            new List<object?[]>
+            {
+                new object?[] { 1, "a", true },
+                new object?[] { 2, null, false },
+            });
     }
 
     public class FileManagementTests
@@ -117,6 +129,15 @@ namespace AnointedAutomation.Optimization.Tests
 
     public class FileComparatorTests
     {
+
+        [Fact]
+        public void CompareFiles_MissingFile_Throws()
+        {
+            Assert.Throws<FileNotFoundException>(() =>
+                FileComparator.CompareFiles(
+                    Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()),
+                    Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())));
+        }
         [Fact]
         public void CompareFiles_TrueWhenDiffer_FalseWhenSame()
         {
@@ -155,15 +176,6 @@ namespace AnointedAutomation.Optimization.Tests
                 File.Delete(a);
                 File.Delete(b);
             }
-        }
-
-        [Fact]
-        public void CompareFiles_MissingFile_Throws()
-        {
-            Assert.Throws<FileNotFoundException>(() =>
-                FileComparator.CompareFiles(
-                    Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()),
-                    Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())));
         }
     }
 }

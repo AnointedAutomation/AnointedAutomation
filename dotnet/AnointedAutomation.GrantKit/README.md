@@ -132,19 +132,162 @@ No findings.
 
 ## Answer bank
 
-An `Answer` has a stable id (`^[a-z0-9][a-z0-9-]{0,63}$`), a title, topic tags and every version of its text.
+An `Answer` has a stable id (`^[a-z0-9][a-z0-9-]{0,63}# AnointedAutomation.GrantKit
+Jesus is King ✝️
+
+Offline grant writing kit for .NET: a versioned answer bank with topic tags, word and character limit checks, JSON and
+YAML funder report templates, a program-data mapper with typed findings, a Candid-friendly organization profile, and
+Markdown, plain text and JSON renderers. It makes no network call, holds no funder or Candid client and has no runtime
+dependency beyond the BCL and `System.Text.Json`.
+
+## Install
+
+MIT licensed. Targets net10.0 and needs the .NET 10 SDK.
+
+```bash
+dotnet add package AnointedAutomation.GrantKit
+```
+
+## Quick start
+
+Add the namespaces you use:
+
+```csharp
+using System;
+using AnointedAutomation.GrantKit;
+using AnointedAutomation.GrantKit.Bank;
+using AnointedAutomation.GrantKit.Mapping;
+using AnointedAutomation.GrantKit.Rendering;
+using AnointedAutomation.GrantKit.Templates;
+```
+
+This is one small template, one bank answer and one program data object. It writes a report, and every problem it
+meets would be a finding rather than an exception.
+
+<!-- ReadmeExampleTests.QuickStart_RunsAndProducesReport runs this block as written, and
+ReadmeExampleTests.Readme_QuickStartOutputMatchesTheRenderedReport checks the report printed below against what it
+writes. Keep them in step. -->
+```csharp
+string templateYaml = @"schemaVersion: 1
+id: example-foundation-annual
+name: Example foundation annual report
+sections:
+  - id: organization
+    title: Organization
+    fields:
+      - id: org-name
+        label: Organization name
+        type: text
+        required: true
+        source: organization.name
+      - id: mission
+        label: Mission statement
+        type: text
+        required: true
+        bankTag: mission
+        limit:
+          max: 40
+          unit: words";
+
+string programJson = @"{ ""organization"": { ""name"": ""Grace Table"" } }";
+
+ReportTemplate template = TemplateLoader.FromYaml(templateYaml);
+ProgramData data = ProgramData.FromJson(programJson);
+
+InMemoryAnswerBankStore store = new InMemoryAnswerBankStore();
+store.Save(new Answer(
+    "mission",
+    "Mission statement",
+    new string[] { "mission" },
+    new AnswerVersion[]
+    {
+        new AnswerVersion(
+            1,
+            "We feed hungry neighbors.",
+            "staff",
+            new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero),
+            null),
+    },
+    1,
+    false));
+
+IGrantClock clock = new FixedGrantClock(new DateTimeOffset(2026, 12, 12, 0, 0, 0, TimeSpan.Zero));
+ReportMapper mapper = new ReportMapper(store, clock, 365);
+MappedReport report = mapper.Map(template, data, null);
+
+string markdown = new MarkdownRenderer().Render(template, report);
+```
+
+The Markdown it writes:
+
+```markdown
+# Example foundation annual report
+
+## Organization
+
+### Organization name
+
+Grace Table
+
+### Mission statement
+
+We feed hungry neighbors.
+
+## Summary
+
+- Filled: 2
+- Missing: 0
+- Over limit: 0
+
+### Missing
+
+- none
+
+### Over limit
+
+- none
+
+### Limits
+
+| Field | Count | Max | Unit |
+| --- | --- | --- | --- |
+| mission | 4 | 40 | words |
+
+### Answers used
+
+| Field | Answer | Version |
+| --- | --- | --- |
+| mission | mission | 1 |
+
+### Findings
+
+No findings.
+```
+
+), a title, topic tags and every version of its text. A version
+carries its number (`version`), text, `AuthorLabel`, `createdAt` (UTC), `wordCount` and `UsedForNote`.
 
 - Versions are numbered 1, 2, 3 and so on with no gaps. `Versions` keeps the history and `Latest` is the current one.
-- `latestVersion` says which version is current. Point it at an earlier version to **roll back**, and save the answer
-  again: the history stays, so nothing is lost. A number that is not one of the versions is an `ArgumentException`.
-- `retired: true` **retires** an answer. The bank keeps it for its history, and a report never fills a field from it.
+- `AnswerBank.Add(id, title, tags, text, authorLabel, usedForNote)` creates version 1. `AddVersion` adds the next
+  number, the highest number plus one, and makes it latest. `Get(id, version)` reads a version, or the latest when the
+  version is null; `Latest(id)` reads the latest wording.
+- `Rollback(id, version)` **rolls back** to an earlier version without deleting history. `latestVersion` says which
+  version is current; a rollback to the current or a later version is an `ArgumentException`.
+- `Retire(id)` **retires** an answer: it leaves `FindByTags` and takes no new version, and the bank keeps it for its
+  history and JSON. `Unretire(id)` brings it back.
 - Tags are trimmed, stored lower-case, de-duplicated and sorted in ordinal order. `FindByTags(tags, TagMatch.Any)` and
-  `TagMatch.All` search them, and a `TagMatch.None` lookup is rejected.
+  `TagMatch.All` search them in id order without retired answers, and a `TagMatch.None` lookup is rejected.
+  `RenameTag(from, to)` and `MergeTags(from, to)` update every answer that carries a tag and return the count changed.
 - `InMemoryAnswerBankStore` is the shipped store: `Save`, `Find` and `All`. Implement `IAnswerBankStore` to keep the
   bank in your own database. `Save` replaces the answer with the same id.
-- `AnswerBank.ToJson()` **exports** the whole bank in a fixed order: `schemaVersion`, then every answer in id order, so
-  the same bank gives the same bytes. There is no bank reader yet: to **import**, read your JSON and call `Save` for
-  each answer you build.
+- `AnswerBank.ToJson()` and `AnswerBankJson.Export(bank)` **export** the whole bank in a fixed order: `schemaVersion`
+  1, then every answer in id order, so the same bank gives the same bytes. `AnswerBankJson.Import(json, store, clock)`
+  **imports** a bank file into an empty store and returns the bank. The schema is `schemaVersion`, then `answers[]`
+  with `id`, `title`, `tags`, `latestVersion`, `retired` and `versions[]` (`version`, `text`, `authorLabel`,
+  `createdAt`, `wordCount`, `usedForNote`). Import recomputes `wordCount`, parses `createdAt` with the exact ISO 8601
+  `O` format, and refuses an unknown property, another schema version, a wrong value kind, a duplicate id, a version gap,
+  a `latestVersion` outside the versions and a word count that does not match its text with a `GrantKitFormatException`
+  that names the JSON path, line and column. Malformed JSON keeps the parser's `JsonException`.
 - `AnswerBank.Latest(id, options)` returns the current version trimmed to a limit, as the Trimming section shows.
 
 A template field with a `bankTag` takes the answer whose tags carry that tag, and a retired answer is skipped. When
@@ -267,8 +410,10 @@ Both files give the same `ReportTemplate`, and the same program data fills both 
 ## Paths and transforms
 
 `ProgramData.FromJson(text)` reads one JSON object. A field `source` is a path: a dotted key walk, with `[n]` for one
-item of a sequence. A malformed path (`a..b`, `a[`, `a[x]`) is an `ArgumentException`, because it is a template
-mistake; a path with no value is a finding.
+item of a sequence, `[*]` for every item, or `[name=value]` for every item whose property `name` reads as `value`.
+A malformed path (`a..b`, `a[`, `a[x]`) is an `ArgumentException`, because it is a template
+mistake; a path with no value is a finding. `DataPath.Parse` reads the same grammar and `PathResolver.Resolve`
+returns every matching value in document order.
 
 Program data:
 
@@ -290,20 +435,23 @@ Program data:
 | `results.served` | the sequence 120, 310 |
 | `results.served[1]` | `310` |
 | `programs[0].name` | `pantry` |
+| `programs[*].name` | `pantry`, `tutoring` |
 
 A sequence with no transform is written as its items joined by a comma and a space. A transform writes invariant text,
-so the same data gives the same bytes on every machine:
+so the same data gives the same bytes on every machine. A transform is written `name` or `name:argument`;
+`TransformRegistry.Parse` refuses an unknown name, a missing argument, an argument where none belongs and a bad
+argument at load, so `round` with no digit count fails before a report is written:
 
 | Transform | What it writes | Example path | Result |
 |---|---|---|---|
 | `sum` | the total of a number sequence | `results.served` | `430` |
 | `count` | how many items a sequence holds | `results.served` | `2` |
-| `average` | the mean, rounded to 2 decimals, half away from zero | `results.served` | `215` |
-| `percent` | a number multiplied by 100, then `%` | `rate` | `25%` |
-| `join` | the scalars of a sequence, comma and space between | `results.served` | `120, 310` |
-| `date-format` | an ISO-8601 date as `yyyy-MM-dd` | `started` | `2026-12-01` |
-| `round` | a number as a whole number, half away from zero | `reviews` | `3` |
-| `currency` | 2 decimals with thousands separators, no symbol | `raised` | `1,234.50` |
+| `average` | the mean of a number sequence, exact | `results.served` | `215` |
+| `percent:<path>` | the source total over the argument path's total, one decimal | `rate` with `percent:total` | `25.0` |
+| `join:<separator>` | the scalars of a sequence, the named separator between | `results.served` with `join:, ` | `120, 310` |
+| `date-format:<.NET format>` | an ISO `yyyy-MM-dd` date with the named format | `started` with `date-format:dd MMMM yyyy` | `01 December 2026` |
+| `round:<0-6>` | a number rounded to that many decimals, half away from zero | `reviews` with `round:0` | `3` |
+| `currency:<ISO 4217>` | 2 decimals with thousands separators, then the code | `raised` with `currency:USD` | `1,234.50 USD` |
 
 `TransformRegistry.IsKnown(name)` tells whether a name is one the kit knows; the loader rejects any other name, so a
 typo fails before a report is written. A value a transform cannot read is a `type-mismatch` finding, never an exception.

@@ -48,51 +48,6 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Seals a message with a caller-supplied key, so the format can be reproduced from a fixed vector.
-        /// </summary>
-        /// <param name="frankingKey">The 32 byte sender franking key.</param>
-        /// <param name="message">The message bytes.</param>
-        /// <returns>The content to encrypt and the commitment the relay stores.</returns>
-        /// <exception cref="ArgumentException">The key is not 32 bytes long.</exception>
-        internal static FrankedContent SealWithKey(ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
-        {
-            if (frankingKey.Length != Length)
-            {
-                throw new ArgumentException("A franking key must be " + Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.", nameof(frankingKey));
-            }
-
-            byte[] content = GC.AllocateUninitializedArray<byte>(Length + message.Length, pinned: true);
-            frankingKey.CopyTo(content);
-            message.CopyTo(content.AsSpan(Length));
-            byte[] commitment = ComputeCommitment(frankingKey, message);
-            return new FrankedContent(content, commitment);
-        }
-
-        /// <summary>
-        /// Splits franked content back into the franking key and the message, so a recipient can report exactly the
-        /// message it received.
-        /// </summary>
-        /// <param name="content">The content produced by <see cref="Seal"/>.</param>
-        /// <param name="frankingKey">The 32 byte sender franking key.</param>
-        /// <param name="message">The message bytes.</param>
-        /// <returns>False when the content is shorter than 32 bytes.</returns>
-        public static bool TryOpen(ReadOnlySpan<byte> content, out byte[] frankingKey, out byte[] message)
-        {
-            if (content.Length < Length)
-            {
-                frankingKey = Array.Empty<byte>();
-                message = Array.Empty<byte>();
-                return false;
-            }
-
-            frankingKey = GC.AllocateUninitializedArray<byte>(Length, pinned: true);
-            content.Slice(0, Length).CopyTo(frankingKey);
-            message = GC.AllocateUninitializedArray<byte>(content.Length - Length, pinned: true);
-            content.Slice(Length).CopyTo(message);
-            return true;
-        }
-
-        /// <summary>
         /// Stamps a commitment and its message metadata with the relay key, so a report cannot be altered or replayed
         /// under another sender, device, message id or time.
         /// </summary>
@@ -128,46 +83,62 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
+        /// Splits franked content back into the franking key and the message, so a recipient can report exactly the
+        /// message it received.
+        /// </summary>
+        /// <param name="content">The content produced by <see cref="Seal"/>.</param>
+        /// <param name="frankingKey">The 32 byte sender franking key.</param>
+        /// <param name="message">The message bytes.</param>
+        /// <returns>False when the content is shorter than 32 bytes.</returns>
+        public static bool TryOpen(ReadOnlySpan<byte> content, out byte[] frankingKey, out byte[] message)
+        {
+            if (content.Length < Length)
+            {
+                frankingKey = Array.Empty<byte>();
+                message = Array.Empty<byte>();
+                return false;
+            }
+
+            frankingKey = GC.AllocateUninitializedArray<byte>(Length, pinned: true);
+            content.Slice(0, Length).CopyTo(frankingKey);
+            message = GC.AllocateUninitializedArray<byte>(content.Length - Length, pinned: true);
+            content.Slice(Length).CopyTo(message);
+            return true;
+        }
+
+        /// <summary>
         /// Checks a report: the franking key must reproduce the commitment and the server stamp must match the report
         /// metadata. Never throws on malformed input.
         /// </summary>
         /// <param name="serverKey">The 32 byte relay franking key.</param>
         /// <param name="commitment">The commitment the relay stored.</param>
         /// <param name="stamp">The stamp the relay issued.</param>
-        /// <param name="senderUserId">The sender user identifier.</param>
-        /// <param name="senderDeviceId">The sender device identifier.</param>
+        /// <param name="metadata">The stored sender identifiers and receive time.</param>
         /// <param name="messageId">The 16 byte message identifier.</param>
-        /// <param name="serverTimeMs">The stored relay receive time in Unix milliseconds.</param>
         /// <param name="frankingKey">The key the reporter reveals.</param>
         /// <param name="message">The message the reporter reveals.</param>
         /// <returns>True only when both the commitment and the stamp verify.</returns>
-        public static bool VerifyReport(ReadOnlySpan<byte> serverKey, ReadOnlySpan<byte> commitment, ReadOnlySpan<byte> stamp, string senderUserId, string senderDeviceId, ReadOnlySpan<byte> messageId, long serverTimeMs, ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
+        public static bool VerifyReport(ReadOnlySpan<byte> serverKey, ReadOnlySpan<byte> commitment, ReadOnlySpan<byte> stamp, FrankingMetadata metadata, ReadOnlySpan<byte> messageId, ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
         {
             if (serverKey.Length != Length || commitment.Length != Length || stamp.Length != Length || messageId.Length != MessageIdLength || frankingKey.Length != Length)
             {
                 return false;
             }
 
-            if (senderUserId == null || senderDeviceId == null || IdentityText.IsValidDeviceId(senderDeviceId) == false)
-            {
-                return false;
-            }
-
-            Span<byte> userBuffer = stackalloc byte[255];
-            if (IdentityText.TryEncode(senderUserId, 1, 255, userBuffer, out _) == false)
+            if (!IsValidSender(metadata.SenderUserId, metadata.SenderDeviceId))
             {
                 return false;
             }
 
             byte[] expectedCommitment = ComputeCommitment(frankingKey, message);
-            if (CryptographicOperations.FixedTimeEquals(expectedCommitment, commitment) == false)
+            if (!CryptographicOperations.FixedTimeEquals(expectedCommitment, commitment))
             {
                 CryptographicOperations.ZeroMemory(expectedCommitment);
                 return false;
             }
 
             CryptographicOperations.ZeroMemory(expectedCommitment);
-            byte[] expectedStamp = BuildStampMessage(commitment, senderUserId, senderDeviceId, messageId, serverTimeMs);
+            byte[] expectedStamp = BuildStampMessage(commitment, metadata.SenderUserId, metadata.SenderDeviceId, messageId, metadata.ServerTimeMs);
             try
             {
                 byte[] computed = HMACSHA256.HashData(serverKey, expectedStamp);
@@ -181,31 +152,36 @@ namespace AnointedAutomation.Cryptography
             }
         }
 
-        private static byte[] ComputeCommitment(ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
+        /// <summary>
+        /// Seals a message with a caller-supplied key, so the format can be reproduced from a fixed vector.
+        /// </summary>
+        /// <param name="frankingKey">The 32 byte sender franking key.</param>
+        /// <param name="message">The message bytes.</param>
+        /// <returns>The content to encrypt and the commitment the relay stores.</returns>
+        /// <exception cref="ArgumentException">The key is not 32 bytes long.</exception>
+        internal static FrankedContent SealWithKey(ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
         {
-            byte[] input = GC.AllocateUninitializedArray<byte>(CommitmentLabel.Length + 1 + message.Length, pinned: true);
-            try
+            if (frankingKey.Length != Length)
             {
-                CommitmentLabel.CopyTo(input, 0);
-                input[CommitmentLabel.Length] = 0;
-                message.CopyTo(input.AsSpan(CommitmentLabel.Length + 1));
-                return HMACSHA256.HashData(frankingKey, input);
+                throw new ArgumentException("A franking key must be " + Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.", nameof(frankingKey));
             }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(input);
-            }
+
+            byte[] content = GC.AllocateUninitializedArray<byte>(Length + message.Length, pinned: true);
+            frankingKey.CopyTo(content);
+            message.CopyTo(content.AsSpan(Length));
+            byte[] commitment = ComputeCommitment(frankingKey, message);
+            return new FrankedContent(content, commitment);
         }
 
         private static byte[] BuildStampMessage(ReadOnlySpan<byte> commitment, string senderUserId, string senderDeviceId, ReadOnlySpan<byte> messageId, long serverTimeMs)
         {
-            if (IdentityText.IsValidDeviceId(senderDeviceId) == false)
+            if (!IdentityText.IsValidDeviceId(senderDeviceId))
             {
                 throw new ArgumentException("A sender device identifier must be 1 to 128 printable ASCII bytes.", nameof(senderDeviceId));
             }
 
             Span<byte> userBuffer = stackalloc byte[255];
-            if (IdentityText.TryEncode(senderUserId, 1, 255, userBuffer, out int userLength) == false)
+            if (!IdentityText.TryEncode(senderUserId, 1, 255, userBuffer, out int userLength))
             {
                 throw new ArgumentException("A sender user identifier must be 1 to 255 UTF-8 bytes.", nameof(senderUserId));
             }
@@ -213,6 +189,7 @@ namespace AnointedAutomation.Cryptography
             byte[] userBytes = userBuffer.Slice(0, userLength).ToArray();
             byte[] deviceBytes = Encoding.ASCII.GetBytes(senderDeviceId);
             byte[] message = GC.AllocateUninitializedArray<byte>(StampLabel.Length + 1 + Length + 1 + userBytes.Length + 1 + deviceBytes.Length + MessageIdLength + 8, pinned: true);
+            bool built = false;
             try
             {
                 StampLabel.CopyTo(message, 0);
@@ -232,18 +209,46 @@ namespace AnointedAutomation.Cryptography
                 messageId.CopyTo(message.AsSpan(offset));
                 offset += MessageIdLength;
                 BinaryPrimitives.WriteInt64BigEndian(message.AsSpan(offset), serverTimeMs);
+                built = true;
                 return message;
-            }
-            catch
-            {
-                CryptographicOperations.ZeroMemory(message);
-                throw;
             }
             finally
             {
+                if (!built)
+                {
+                    CryptographicOperations.ZeroMemory(message);
+                }
+
                 CryptographicOperations.ZeroMemory(userBytes);
                 CryptographicOperations.ZeroMemory(deviceBytes);
             }
+        }
+
+        private static byte[] ComputeCommitment(ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
+        {
+            byte[] input = GC.AllocateUninitializedArray<byte>(CommitmentLabel.Length + 1 + message.Length, pinned: true);
+            try
+            {
+                CommitmentLabel.CopyTo(input, 0);
+                input[CommitmentLabel.Length] = 0;
+                message.CopyTo(input.AsSpan(CommitmentLabel.Length + 1));
+                return HMACSHA256.HashData(frankingKey, input);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(input);
+            }
+        }
+
+        private static bool IsValidSender(string senderUserId, string senderDeviceId)
+        {
+            if (senderUserId == null || senderDeviceId == null || !IdentityText.IsValidDeviceId(senderDeviceId))
+            {
+                return false;
+            }
+
+            Span<byte> userBuffer = stackalloc byte[255];
+            return IdentityText.TryEncode(senderUserId, 1, 255, userBuffer, out _);
         }
     }
 }

@@ -18,7 +18,7 @@
 
 using System;
 using System.Text.Json;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Serialization.Json
 {
@@ -27,6 +27,31 @@ namespace AnointedAutomation.Serialization.Json
     {
         /// <summary>How much of a non-JSON body is worth quoting in a log line.</summary>
         public const int SnippetLength = 200;
+
+        /// <summary>
+        /// True when the body is not JSON, i.e. an upstream error page/plain-text failure rather than
+        /// a payload worth inspecting. Convenience for the common "log it and move on" branch.
+        /// </summary>
+        public static bool IsNotJson(string? body)
+        {
+            using JsonDocument? parsed = TryParse(body);
+            return parsed == null;
+        }
+
+        /// <summary>
+        /// The leading part of a body, single-lined, for a log line that has to say WHAT came back.
+        /// "(empty response)" when there was no body at all: an empty body and a body full of HTML
+        /// are different failures and must not read the same.
+        /// </summary>
+        public static string Snippet(string body)
+        {
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                return "(empty response)";
+            }
+            string flat = body.Replace('\n', ' ').Replace('\r', ' ').Trim();
+            return flat.Length <= SnippetLength ? flat : flat.Substring(0, SnippetLength) + "...";
+        }
 
         /// <summary>
         /// Parse a response body, or return null when it is missing, blank, or not JSON at all.
@@ -48,31 +73,6 @@ namespace AnointedAutomation.Serialization.Json
                 LogMessage.Warning("ResponseJson.TryParse: the response body is not JSON.", ex);
                 return null;
             }
-        }
-
-        /// <summary>
-        /// The leading part of a body, single-lined, for a log line that has to say WHAT came back.
-        /// "(empty response)" when there was no body at all: an empty body and a body full of HTML
-        /// are different failures and must not read the same.
-        /// </summary>
-        public static string Snippet(string body)
-        {
-            if (string.IsNullOrWhiteSpace(body))
-            {
-                return "(empty response)";
-            }
-            string flat = body.Replace('\n', ' ').Replace('\r', ' ').Trim();
-            return flat.Length <= SnippetLength ? flat : flat.Substring(0, SnippetLength) + "...";
-        }
-
-        /// <summary>
-        /// True when the body is not JSON, i.e. an upstream error page/plain-text failure rather than
-        /// a payload worth inspecting. Convenience for the common "log it and move on" branch.
-        /// </summary>
-        public static bool IsNotJson(string? body)
-        {
-            using JsonDocument? parsed = TryParse(body);
-            return parsed == null;
         }
     }
 }

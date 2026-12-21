@@ -3,46 +3,47 @@
 Jesus is King ✝️
 
 This repository publishes `AnointedAutomation.Analyzers` and now builds itself with them. Every rule starts as a
-warning, never as a new build break, except **AA0002**, **AA0003**, **AA0004** and **AA0006**, which are errors with zero hits.
+warning, never as a new build break, except **AA0002**, **AA0003**, **AA0004**, **AA0005** and **AA0006**, which are errors with zero hits.
 The counts below are the real analyzer output of `dotnet build dotnet/AnointedAutomation.sln -c Release -t:Rebuild` on
 2026-12-11, the adoption change. They are semantic, so a hit is a real violation: the regex reference
 `code_rule_sweep.py` counted shapes that the analyzer accepts by design (a typed-result `catch` that returns, a catch
 that delegates to a logging helper, the CLI writing to stderr, the cryptography no-oracle catches).
 
-The build stays green because `dotnet/Directory.Build.props` lists AA0001 and AA0005 in `<WarningsNotAsErrors>`; every
-project keeps `TreatWarningsAsErrors`, so the rules are enforced without a surprise break. AA0002, AA0003, AA0004 and
-AA0006 are not in that list.
+The build stays green because `dotnet/Directory.Build.props` lists AA0001 in `<WarningsNotAsErrors>`; every
+project keeps `TreatWarningsAsErrors`, so the rules are enforced without a surprise break. AA0002, AA0003, AA0004,
+AA0005 and AA0006 are not in that list.
 
 ## Counts at adoption
 
-Totals: AA0001 0, AA0002 61, AA0003 72, AA0004 0, AA0005 36, AA0006 0. That is 169 warnings and no errors. AA0004
+Current totals: AA0001 0, AA0002 0, AA0003 0, AA0004 0, AA0005 0, AA0006 0. AA0004
 reached zero in #933 (the package half) and #932 (the test projects), and #932 then made the rule an error. AA0002
-reached zero in #930, and AA0003 in #931, which then made each rule an error.
+reached zero in #930, AA0003 in #931, and AA0005 in #934, which then made each rule an error.
 
-AA0001, AA0002, AA0003, AA0004 and AA0006 report nothing: the explicit-type principle was already followed, every string
-comparison names its `StringComparison`, every `is` constant comparison is now `==` or `!=`, every fallback default is
-replaced by an explicit null check or a fail-fast throw, and every empty catch is fixed (see below), which is why
-AA0002, AA0003, AA0004 and AA0006 are errors.
+AA0001, AA0002, AA0003, AA0004, AA0005 and AA0006 report nothing: the explicit-type principle was already followed, every
+string comparison names its `StringComparison`, every `is` constant comparison is now `==` or `!=`, every fallback
+default is replaced by an explicit null check or a fail-fast throw, every catch logs the exception at Warning or higher
+or rethrows it, and every empty catch is fixed (see below), which is why AA0002, AA0003, AA0004, AA0005 and AA0006 are
+errors.
 
 | Rule | Project | Count |
 |------|---------|-------|
-| AA0005 | AnointedAutomation.SEO | 14 |
-| AA0005 | AnointedAutomation.SEO.Cli | 6 |
-| AA0005 | AnointedAutomation.APIMiddlewares | 3 |
-| AA0005 | AnointedAutomation.Concepts | 3 |
-| AA0005 | AnointedAutomation.Logging | 2 |
-| AA0005 | AnointedAutomation.Voice | 2 |
-| AA0005 | AnointedAutomation.APIMiddlewares.Tests | 1 |
-| AA0005 | AnointedAutomation.Cryptography | 1 |
-| AA0005 | AnointedAutomation.Cryptography.Tests | 1 |
-| AA0005 | AnointedAutomation.Logging.Tests | 1 |
-| AA0005 | AnointedAutomation.Shopify | 1 |
-| AA0005 | AnointedAutomation.Voice.Tests | 1 |
+| AA0005 | all projects | 0 (done in #934) |
 
-AA0005 rose from the epic's 34 to 36 when the rule stopped counting log calls it cannot verify (#816). The
-`AnointedAutomation.Logging` counts are the union of its two target frameworks, `net472` and `net10.0`.
+AA0005 rose from the epic's 34 to 36 when the rule stopped counting log calls it cannot verify (#816), then reached
+zero in #934, which made the rule an error. The `AnointedAutomation.Logging` counts were the union of its two target
+frameworks, `net472` and `net10.0`.
 
-AA0002 and AA0003 are not in the table: #930 and #931 fixed every hit and made each rule an error, so they now report 0.
+AA0002, AA0003 and AA0005 are not in the table: #930, #931 and #934 fixed every hit and made each rule an error, so
+they now report 0.
+
+## AA0019 (parameter count, replaces Sonar S107)
+
+AA0019 is an error by default in the package, so every consumer that installs it enforces it. This repository adopts it
+the way it adopted AA0001: `.editorconfig` sets it to `warning` and `dotnet/Directory.Build.props` lists it in
+`<WarningsNotAsErrors>`, because the rule counts every parameter (optional and caller-info ones too, which S107 did
+not) and the existing hits have not been measured by a full build yet. The follow-up is one issue per project group
+with a hit: add the smaller overload or group the parameters into a type, then flip AA0019 to `error` and remove it
+from `<WarningsNotAsErrors>` in the pull request that takes the count to zero.
 
 ## Plan to zero
 
@@ -57,7 +58,7 @@ list for a row is the `AA000N` warning lines for those projects in the measureme
 | 2 | AA0003 | Search, Repository.Mongo, Serialization, Search.Tests | 0 (done in #931) | `dotnet format analyzers --diagnostics AA0003` | 4 |
 | 3 | AA0002 | Compliance.Tests, Cryptography.Tests, Shopify.Tests, Concepts.Anthropic.Tests, Concepts.Gemini.Tests, Voice, Voice.Tests, Concepts.OpenAI.Tests, APIMiddlewares, Repository.Mongo.Tests, Compliance | 0 (done in #930) | `dotnet format analyzers --diagnostics AA0002` | 4 |
 | 4 | AA0004 | packages: Objects, Serialization, Repository.Mongo, Optimization, APIMiddlewares, Compliance, Logging, Search, Shopify | 0 (done in #933) | manual | 2 |
-| 5 | AA0005 | SEO, SEO.Cli, APIMiddlewares, Concepts, Logging, Voice, Cryptography, Shopify and their tests | 36 | manual | 2 |
+| 5 | AA0005 | SEO, SEO.Cli, APIMiddlewares, Concepts, Logging, Voice, Cryptography, Shopify and their tests | 0 (done in #934) | manual | 2 |
 
 The maintainers filed the rows as issues: row 1 [#932](https://github.com/AnointedAutomation/AnointedAutomation/issues/932),
 row 2 [#931](https://github.com/AnointedAutomation/AnointedAutomation/issues/931),
@@ -78,9 +79,9 @@ zero, and this page and `CONTRIBUTING.md` are updated with it. The final pull re
 1. `dotnet/Directory.Build.props` references the analyzer assembly for every project except the two analyzer projects
    and their tests, with `PrivateAssets="all"` so the reference never reaches a nuspec. The code fixes are not
    referenced: they run in the IDE and in `dotnet format`, never in a build. It also exposes `IsTestProject` so AA0001
-   can exempt tests, and lists AA0001 and AA0005 in `<WarningsNotAsErrors>`.
-2. The root `.editorconfig` sets every rule's severity (AA0001 and AA0005 `warning`, AA0002, AA0003, AA0004 and AA0006
-   `error`) and this repository's AA0005 options: `aa0005.stderr_assemblies = *.Cli` and
+   can exempt tests, and lists AA0001 in `<WarningsNotAsErrors>`.
+2. The root `.editorconfig` sets every rule's severity (AA0001 `warning`, AA0002, AA0003, AA0004, AA0005 and AA0006
+   `error`) and this repository's AA0005 options: `aa0005.stderr_assemblies = *.Cli, AnointedAutomation.Logging` and
    `aa0005.no_oracle_namespaces = AnointedAutomation.Cryptography`. `aa0005.logger_methods` is unset on purpose, so the
    built-in default list applies and cannot drift.
 3. The empty catches are fixed, so AA0006 is an error from day one: `APIMiddlewares/Security/CountryDataRefresher.cs`,

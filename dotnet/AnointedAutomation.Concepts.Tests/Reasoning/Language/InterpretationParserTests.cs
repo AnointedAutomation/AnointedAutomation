@@ -4,28 +4,13 @@
 using System.Linq;
 using AnointedAutomation.Concepts.Reasoning;
 using AnointedAutomation.Concepts.Reasoning.Language;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
 {
     public class InterpretationParserTests
     {
-        [Fact]
-        public void Parse_ValidReply_Accepted()
-        {
-            var logger = LogStoreCapture.Start();
-
-            Interpretation result = LanguageKit.Parser().Parse(LanguageKit.Golden("reply-valid.json"), "prompt-x", LanguageKit.ModelName);
-
-            Assert.Equal(TruthValue.True, result.Truth);
-            Assert.Equal(0.9, result.Confidence);
-            Assert.Equal(new[] { ConceptRef.Of(SinId.Abortion), new ConceptRef(ConceptRef.MoralConceptKind, "Murder") }, result.Classification);
-            Assert.Equal(new[] { "Exodus 21:22-25", "Jeremiah 1:5", "Psalms 139:13" }, result.Scripture.Select(s => s.ToString()));
-            Assert.Equal(new[] { SinId.Abortion }, result.SinIds);
-            Assert.Equal(new Assertion(ConceptRef.Of(SinId.Abortion), RelationKind.Violates, new ConceptRef(CanonFacts.AttributeKind, "Love")), Assert.Single(result.Assertions));
-            Assert.Empty(logger.Entries);
-        }
 
         [Theory]
         [InlineData("reply-bad-truth.json", "truth must be")]
@@ -39,7 +24,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
             var logger = LogStoreCapture.Start();
             string reply = LanguageKit.Golden(fixture);
 
-            InterpretationRejected rejected = Assert.Throws<InterpretationRejected>(() => LanguageKit.Parser().Parse(reply, "prompt-x", LanguageKit.ModelName));
+            InterpretationRejectedException rejected = Assert.Throws<InterpretationRejectedException>(() => InterpretationParser.Parse(reply, "prompt-x", LanguageKit.ModelName));
 
             Assert.Equal(reply, rejected.Reply);
             Assert.DoesNotContain(reply, rejected.Message);
@@ -52,19 +37,14 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         }
 
         [Theory]
-        [InlineData("")]
-        [InlineData("   ")]
-        [InlineData(null)]
-        [InlineData("[]")]
-        [InlineData("{\"truth\":\"true\"}")]
-        public void Parse_EmptyOrWrongShape_Rejected(string? reply)
+        [InlineData("0")]
+        [InlineData("1")]
+        public void Parse_ConfidenceBounds_Accepted(string value)
         {
-            var logger = LogStoreCapture.Start();
-            // A dynamic local carries the possibly null theory value to the non-nullable parameter.
-            dynamic? blank = reply;
 
-            Assert.Throws<InterpretationRejected>(() => LanguageKit.Parser().Parse(blank, "prompt-x", LanguageKit.ModelName));
-            Assert.Single(logger.Entries);
+            Interpretation result = InterpretationParser.Parse(LanguageKit.Golden("reply-valid.json").Replace("0.9", value), "prompt-x", LanguageKit.ModelName);
+
+            Assert.Equal(double.Parse(value, System.Globalization.CultureInfo.InvariantCulture), result.Confidence);
         }
 
         [Theory]
@@ -92,7 +72,23 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
             string valid = LanguageKit.Golden("reply-valid.json");
             Assert.Contains(find, valid);
 
-            Assert.Throws<InterpretationRejected>(() => LanguageKit.Parser().Parse(valid.Replace(find, replace), "prompt-x", LanguageKit.ModelName));
+            Assert.Throws<InterpretationRejectedException>(() => InterpretationParser.Parse(valid.Replace(find, replace), "prompt-x", LanguageKit.ModelName));
+            Assert.Single(logger.Entries);
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("   ")]
+        [InlineData(null)]
+        [InlineData("[]")]
+        [InlineData("{\"truth\":\"true\"}")]
+        public void Parse_EmptyOrWrongShape_Rejected(string? reply)
+        {
+            var logger = LogStoreCapture.Start();
+            // A dynamic local carries the possibly null theory value to the non-nullable parameter.
+            dynamic? blank = reply;
+
+            Assert.Throws<InterpretationRejectedException>(() => InterpretationParser.Parse(blank, "prompt-x", LanguageKit.ModelName));
             Assert.Single(logger.Entries);
         }
 
@@ -102,20 +98,24 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         public void Parse_OtherTruths_Accepted(string find, string replace, TruthValue expected)
         {
 
-            Interpretation result = LanguageKit.Parser().Parse(LanguageKit.Golden("reply-valid.json").Replace(find, replace), "prompt-x", LanguageKit.ModelName);
+            Interpretation result = InterpretationParser.Parse(LanguageKit.Golden("reply-valid.json").Replace(find, replace), "prompt-x", LanguageKit.ModelName);
 
             Assert.Equal(expected, result.Truth);
         }
-
-        [Theory]
-        [InlineData("0")]
-        [InlineData("1")]
-        public void Parse_ConfidenceBounds_Accepted(string value)
+        [Fact]
+        public void Parse_ValidReply_Accepted()
         {
+            var logger = LogStoreCapture.Start();
 
-            Interpretation result = LanguageKit.Parser().Parse(LanguageKit.Golden("reply-valid.json").Replace("0.9", value), "prompt-x", LanguageKit.ModelName);
+            Interpretation result = InterpretationParser.Parse(LanguageKit.Golden("reply-valid.json"), "prompt-x", LanguageKit.ModelName);
 
-            Assert.Equal(double.Parse(value, System.Globalization.CultureInfo.InvariantCulture), result.Confidence);
+            Assert.Equal(TruthValue.True, result.Truth);
+            Assert.Equal(0.9, result.Confidence);
+            Assert.Equal(new[] { ConceptRef.Of(SinId.Abortion), new ConceptRef(ConceptRef.MoralConceptKind, "Murder") }, result.Classification);
+            Assert.Equal(new[] { "Exodus 21:22-25", "Jeremiah 1:5", "Psalms 139:13" }, result.Scripture.Select(s => s.ToString()));
+            Assert.Equal(new[] { SinId.Abortion }, result.SinIds);
+            Assert.Equal(new Assertion(ConceptRef.Of(SinId.Abortion), RelationKind.Violates, new ConceptRef(CanonFacts.AttributeKind, "Love")), Assert.Single(result.Assertions));
+            Assert.Empty(logger.Entries);
         }
 
     }

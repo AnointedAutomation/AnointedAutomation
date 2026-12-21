@@ -20,6 +20,8 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class Reality
     {
+
+        private readonly DivineCharacter character;
         /// <summary>
         /// Initializes a new instance of the <see cref="Reality"/> class grounded in a given
         /// character of God, upon fresh, fully ordered tablets.
@@ -35,8 +37,6 @@ namespace AnointedAutomation.Concepts
             this.character = character;
             Tablets = new HeavenlyTablets();
         }
-
-        private readonly DivineCharacter character;
 
         /// <summary>
         /// Gets the whole character of God this reality is grounded in (added in 1.1.0).
@@ -56,6 +56,17 @@ namespace AnointedAutomation.Concepts
         public HeavenlyTablets Tablets
         {
             get;
+        }
+
+        /// <summary>
+        /// Reveals reality already grounded in God's character. "In the beginning was the Word ...
+        /// all things were made through him." (John 1:1-3). The standard facets are all live at once.
+        /// </summary>
+        /// <returns>A <see cref="Reality"/> grounded in the revealed character of God.</returns>
+        public static Reality Revealed()
+        {
+            return new Reality(new DivineCharacter(
+                new LoveFacet(), new Justice(), new Mercy(), new Faithfulness()));
         }
 
         /// <summary>
@@ -134,17 +145,6 @@ namespace AnointedAutomation.Concepts
             Resolution completed = new Resolution(coherence, disorder, conformed.Readings, conformed.Restoration);
             Tablets.Record(completed);
             return completed;
-        }
-
-        /// <summary>
-        /// Reveals reality already grounded in God's character. "In the beginning was the Word ...
-        /// all things were made through him." (John 1:1-3). The standard facets are all live at once.
-        /// </summary>
-        /// <returns>A <see cref="Reality"/> grounded in the revealed character of God.</returns>
-        public static Reality Revealed()
-        {
-            return new Reality(new DivineCharacter(
-                new LoveFacet(), new Justice(), new Mercy(), new Faithfulness()));
         }
     }
 }

@@ -13,6 +13,177 @@ namespace AnointedAutomation.Compliance.Tests
     /// </summary>
     public class SarifExportTests
     {
+
+        /// <summary>
+        /// A rooted path with no drive sits outside the repo root, so it is reported as a file URI instead of throwing
+        /// <see cref="UriFormatException"/> out of the whole run. <c>new Uri("/other/x.cs")</c> refuses a forward-slashed
+        /// drive-less rooted path on Windows, which would take every other finding down with it.
+        /// </summary>
+        [Fact]
+        public void ToSarif_DriveLessRootedPathOutsideRoot_IsFileUri()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-6",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                RootPath = @"C:\repo",
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"\other\x.cs", severity = FindingSeverity.High }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("file:///other/x.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+        }
+
+        /// <summary>
+        /// The hand-built absolute file URI still percent-encodes a space and a hash in each segment, so a real path
+        /// outside the root stays a single valid reference instead of being split at the hash or left with a raw space.
+        /// </summary>
+        [Fact]
+        public void ToSarif_DriveLessRootedPathWithSpaceAndHash_IsPercentEncoded()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-6",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                RootPath = @"C:\repo",
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"\logs\My Run#1\x.cs", severity = FindingSeverity.High }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("file:///logs/My%20Run%231/x.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+        }
+
+        /// <summary>
+        /// A run that was given no repository root still reports the finding's own path with forward slashes and
+        /// nothing trimmed from it. Scans run without a root would otherwise lose the location of the problem, leaving
+        /// nobody able to tell which file to open.
+        /// </summary>
+        [Fact]
+        public void ToSarif_EmptyRootPath_ReportsTheFilePath()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-7",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                RootPath = string.Empty,
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"src\app.cs", severity = FindingSeverity.High }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("src/app.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+        }
+
+        /// <summary>
+        /// A run whose first finding has a blank rule id is handed to the exporter alongside a second, properly named
+        /// finding, and the export must refuse with the message that a finding has no rule id. This keeps an unlabelled
+        /// finding out of the upload, where it could not be tied to a rule or tracked over time and would make the whole
+        /// report invalid, so a genuine issue would vanish along with the log.
+        /// </summary>
+        [Fact]
+        public void ToSarif_EmptyRuleId_IsRejectedByValidation()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-3",
+                framework = ComplianceFramework.Gdpr,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "Art.32",
+                Title = "Security of processing",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = string.Empty, Message = "Nameless.", severity = FindingSeverity.High },
+                    new Finding { RuleId = "kept", Message = "Named.", severity = FindingSeverity.High }
+                }
+            });
+
+            // ToSarif validates the run first, so the model invariant (Finding.Validate) rejects the empty rule id.
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => SarifExport.ToSarif(run));
+
+            Assert.Equal("A finding has no rule id.", exception.Message);
+        }
+
+        /// <summary>
+        /// A run built without a version stamp exports a driver that names the tool and links to it but carries no
+        /// version field at all, rather than an empty one. The SARIF schema would accept a blank version, but an empty
+        /// string carries no information, so the driver leaves the field out instead of publishing a meaningless value.
+        /// </summary>
+        [Fact]
+        public void ToSarif_EmptyToolVersion_OmitsVersion()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-4",
+                framework = ComplianceFramework.Hipaa,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                ToolVersion = string.Empty
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "164.312",
+                Title = "Access control",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-1", Message = "Issue.", severity = FindingSeverity.Low }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("AnointedAutomation.Compliance", (string?)Req(log, "runs[0].tool.driver.name"));
+            Assert.Null(log.SelectToken("runs[0].tool.driver.version"));
+        }
         /// <summary>
         /// Handing the exporter no run at all is refused immediately with an argument error instead of producing an
         /// empty log. This matters because a caller that forgot to pass a run would otherwise upload a blank report and
@@ -23,6 +194,155 @@ namespace AnointedAutomation.Compliance.Tests
         {
             // The null is intentional: it exercises the ArgumentNullException guard.
             Assert.Throws<ArgumentNullException>(() => SarifExport.ToSarif(NullArgument.Of<ComplianceRun>()));
+        }
+
+        /// <summary>
+        /// A finding on a drive outside the repository root the run inspected cannot be made relative, so it is
+        /// reported as a file URI of its full path. A bare <c>D:/...</c> path would be read as the scheme <c>D</c>,
+        /// which is not a usable location and would leave a real problem outside the tree unopenable.
+        /// </summary>
+        [Fact]
+        public void ToSarif_PathOutsideRoot_IsFileUri()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-6",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                RootPath = @"C:\repo",
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"D:\elsewhere\file.cs", severity = FindingSeverity.High }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("file:///D:/elsewhere/file.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+        }
+
+        /// <summary>
+        /// A finding in a file whose name contains a hash is reported with the hash percent-encoded instead of being
+        /// read as a fragment. Left bare, <c>src/a#b.cs</c> names the file <c>src/a</c> with fragment <c>b.cs</c>, so the
+        /// location would point at a file that does not exist.
+        /// </summary>
+        [Fact]
+        public void ToSarif_PathWithHash_IsPercentEncoded()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-10",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                RootPath = @"C:\repo",
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"C:\repo\src\a#b.cs", severity = FindingSeverity.High }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("src/a%23b.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+        }
+
+        /// <summary>
+        /// A finding in a file whose name contains a space is reported with the space percent-encoded. SARIF requires
+        /// artifactLocation.uri to be a valid URI reference, and a raw space is not one, so an upload with the space
+        /// left bare could be rejected or pin the finding to a file nobody can find.
+        /// </summary>
+        [Fact]
+        public void ToSarif_PathWithSpace_IsPercentEncoded()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-9",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                RootPath = @"C:\repo",
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"C:\repo\docs\My Policy.md", severity = FindingSeverity.High }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("docs/My%20Policy.md", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+        }
+
+        /// <summary>
+        /// Three findings share two rule ids, appearing as the shared id, then a different one, then the shared id
+        /// again. The log must define exactly two rules in the order they were first seen, each named and described by
+        /// its rule id, while all three findings still appear as separate results. Repeating a rule per finding would
+        /// bloat the report and shuffle its order between runs, which makes two scans of the same code hard to compare
+        /// and hides whether anything actually changed.
+        /// </summary>
+        [Fact]
+        public void ToSarif_SharedRuleId_WritesOneRuleInFirstSeenOrder()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-2",
+                framework = ComplianceFramework.Iso27001,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "A.5.1",
+                Title = "Policies",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "shared", Message = "First message.", severity = FindingSeverity.Medium },
+                    new Finding { RuleId = "other", Message = "Other message.", severity = FindingSeverity.Medium },
+                    new Finding { RuleId = "shared", Message = "Second message.", severity = FindingSeverity.Medium }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal(2, ((JArray)Req(log, "runs[0].tool.driver.rules")).Count);
+            Assert.Equal("shared", (string?)Req(log, "runs[0].tool.driver.rules[0].id"));
+            Assert.Equal("shared", (string?)Req(log, "runs[0].tool.driver.rules[0].name"));
+            Assert.Equal("shared", (string?)Req(log, "runs[0].tool.driver.rules[0].shortDescription.text"));
+            Assert.Equal("other", (string?)Req(log, "runs[0].tool.driver.rules[1].id"));
+            Assert.Equal("other", (string?)Req(log, "runs[0].tool.driver.rules[1].shortDescription.text"));
+
+            Assert.Equal(3, ((JArray)Req(log, "runs[0].results")).Count);
+            Assert.Equal("warning", (string?)Req(log, "runs[0].results[0].level"));
+            Assert.Equal("warning", (string?)Req(log, "runs[0].results[1].level"));
+            Assert.Equal("warning", (string?)Req(log, "runs[0].results[2].level"));
         }
 
         /// <summary>
@@ -126,137 +446,20 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// Three findings share two rule ids, appearing as the shared id, then a different one, then the shared id
-        /// again. The log must define exactly two rules in the order they were first seen, each named and described by
-        /// its rule id, while all three findings still appear as separate results. Repeating a rule per finding would
-        /// bloat the report and shuffle its order between runs, which makes two scans of the same code hard to compare
-        /// and hides whether anything actually changed.
+        /// A UNC path outside the root is reported as a file URI with the server as the authority, rather than throwing
+        /// <see cref="UriFormatException"/> out of the whole run. <c>new Uri("//server/share/x.cs")</c> has no scheme for
+        /// <see cref="Uri"/> to read on Windows, so a single such finding would end the export.
         /// </summary>
         [Fact]
-        public void ToSarif_SharedRuleId_WritesOneRuleInFirstSeenOrder()
+        public void ToSarif_UncPathOutsideRoot_IsFileUri()
         {
             ComplianceRun run = new ComplianceRun
             {
-                Id = "run-2",
-                framework = ComplianceFramework.Iso27001,
-                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
-                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
-                ToolVersion = "1.2.3"
-            };
-
-            run.Controls.Add(new ControlResult
-            {
-                ControlId = "A.5.1",
-                Title = "Policies",
-                status = ControlStatus.Fail,
-                Findings = new List<Finding>
-                {
-                    new Finding { RuleId = "shared", Message = "First message.", severity = FindingSeverity.Medium },
-                    new Finding { RuleId = "other", Message = "Other message.", severity = FindingSeverity.Medium },
-                    new Finding { RuleId = "shared", Message = "Second message.", severity = FindingSeverity.Medium }
-                }
-            });
-
-            JObject log = JObject.Parse(SarifExport.ToSarif(run));
-
-            Assert.Equal(2, ((JArray)Req(log, "runs[0].tool.driver.rules")).Count);
-            Assert.Equal("shared", (string?)Req(log, "runs[0].tool.driver.rules[0].id"));
-            Assert.Equal("shared", (string?)Req(log, "runs[0].tool.driver.rules[0].name"));
-            Assert.Equal("shared", (string?)Req(log, "runs[0].tool.driver.rules[0].shortDescription.text"));
-            Assert.Equal("other", (string?)Req(log, "runs[0].tool.driver.rules[1].id"));
-            Assert.Equal("other", (string?)Req(log, "runs[0].tool.driver.rules[1].shortDescription.text"));
-
-            Assert.Equal(3, ((JArray)Req(log, "runs[0].results")).Count);
-            Assert.Equal("warning", (string?)Req(log, "runs[0].results[0].level"));
-            Assert.Equal("warning", (string?)Req(log, "runs[0].results[1].level"));
-            Assert.Equal("warning", (string?)Req(log, "runs[0].results[2].level"));
-        }
-
-        /// <summary>
-        /// A run whose first finding has a blank rule id is handed to the exporter alongside a second, properly named
-        /// finding, and the export must refuse with the message that a finding has no rule id. This keeps an unlabelled
-        /// finding out of the upload, where it could not be tied to a rule or tracked over time and would make the whole
-        /// report invalid, so a genuine issue would vanish along with the log.
-        /// </summary>
-        [Fact]
-        public void ToSarif_EmptyRuleId_IsRejectedByValidation()
-        {
-            ComplianceRun run = new ComplianceRun
-            {
-                Id = "run-3",
-                framework = ComplianceFramework.Gdpr,
-                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
-                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
-                ToolVersion = "1.2.3"
-            };
-
-            run.Controls.Add(new ControlResult
-            {
-                ControlId = "Art.32",
-                Title = "Security of processing",
-                status = ControlStatus.Fail,
-                Findings = new List<Finding>
-                {
-                    new Finding { RuleId = string.Empty, Message = "Nameless.", severity = FindingSeverity.High },
-                    new Finding { RuleId = "kept", Message = "Named.", severity = FindingSeverity.High }
-                }
-            });
-
-            // ToSarif validates the run first, so the model invariant (Finding.Validate) rejects the empty rule id.
-            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => SarifExport.ToSarif(run));
-
-            Assert.Equal("A finding has no rule id.", exception.Message);
-        }
-
-        /// <summary>
-        /// A run built without a version stamp exports a driver that names the tool and links to it but carries no
-        /// version field at all, rather than an empty one. The SARIF schema would accept a blank version, but an empty
-        /// string carries no information, so the driver leaves the field out instead of publishing a meaningless value.
-        /// </summary>
-        [Fact]
-        public void ToSarif_EmptyToolVersion_OmitsVersion()
-        {
-            ComplianceRun run = new ComplianceRun
-            {
-                Id = "run-4",
-                framework = ComplianceFramework.Hipaa,
-                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
-                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
-                ToolVersion = string.Empty
-            };
-
-            run.Controls.Add(new ControlResult
-            {
-                ControlId = "164.312",
-                Title = "Access control",
-                status = ControlStatus.Fail,
-                Findings = new List<Finding>
-                {
-                    new Finding { RuleId = "rule-1", Message = "Issue.", severity = FindingSeverity.Low }
-                }
-            });
-
-            JObject log = JObject.Parse(SarifExport.ToSarif(run));
-
-            Assert.Equal("AnointedAutomation.Compliance", (string?)Req(log, "runs[0].tool.driver.name"));
-            Assert.Null(log.SelectToken("runs[0].tool.driver.version"));
-        }
-
-        /// <summary>
-        /// A finding left at the "unknown" severity is rejected with the message that it has no severity, instead of
-        /// being quietly mapped to some default level. This is the safeguard against an un-triaged finding being
-        /// published as a harmless note, which would bury a real problem in the upload rather than forcing someone to
-        /// grade it.
-        /// </summary>
-        [Fact]
-        public void ToSarif_UnknownSeverity_IsRejected()
-        {
-            ComplianceRun run = new ComplianceRun
-            {
-                Id = "run-5",
+                Id = "run-6",
                 framework = ComplianceFramework.Soc2,
                 startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
                 finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                RootPath = @"C:\repo",
                 ToolVersion = "1.2.3"
             };
 
@@ -267,13 +470,13 @@ namespace AnointedAutomation.Compliance.Tests
                 status = ControlStatus.Fail,
                 Findings = new List<Finding>
                 {
-                    new Finding { RuleId = "rule-unknown", Message = "Unrated.", severity = FindingSeverity.Unknown }
+                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"\\server\share\x.cs", severity = FindingSeverity.High }
                 }
             });
 
-            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => SarifExport.ToSarif(run));
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
 
-            Assert.Equal("Finding rule-unknown has no severity.", exception.Message);
+            Assert.Equal("file://server/share/x.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
         }
 
         /// <summary>
@@ -311,20 +514,20 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// A finding on a drive outside the repository root the run inspected cannot be made relative, so it is
-        /// reported as a file URI of its full path. A bare <c>D:/...</c> path would be read as the scheme <c>D</c>,
-        /// which is not a usable location and would leave a real problem outside the tree unopenable.
+        /// A finding left at the "unknown" severity is rejected with the message that it has no severity, instead of
+        /// being quietly mapped to some default level. This is the safeguard against an un-triaged finding being
+        /// published as a harmless note, which would bury a real problem in the upload rather than forcing someone to
+        /// grade it.
         /// </summary>
         [Fact]
-        public void ToSarif_PathOutsideRoot_IsFileUri()
+        public void ToSarif_UnknownSeverity_IsRejected()
         {
             ComplianceRun run = new ComplianceRun
             {
-                Id = "run-6",
+                Id = "run-5",
                 framework = ComplianceFramework.Soc2,
                 startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
                 finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
-                RootPath = @"C:\repo",
                 ToolVersion = "1.2.3"
             };
 
@@ -335,216 +538,13 @@ namespace AnointedAutomation.Compliance.Tests
                 status = ControlStatus.Fail,
                 Findings = new List<Finding>
                 {
-                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"D:\elsewhere\file.cs", severity = FindingSeverity.High }
+                    new Finding { RuleId = "rule-unknown", Message = "Unrated.", severity = FindingSeverity.Unknown }
                 }
             });
 
-            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => SarifExport.ToSarif(run));
 
-            Assert.Equal("file:///D:/elsewhere/file.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
-        }
-
-        /// <summary>
-        /// A rooted path with no drive sits outside the repo root, so it is reported as a file URI instead of throwing
-        /// <see cref="UriFormatException"/> out of the whole run. <c>new Uri("/other/x.cs")</c> refuses a forward-slashed
-        /// drive-less rooted path on Windows, which would take every other finding down with it.
-        /// </summary>
-        [Fact]
-        public void ToSarif_DriveLessRootedPathOutsideRoot_IsFileUri()
-        {
-            ComplianceRun run = new ComplianceRun
-            {
-                Id = "run-6",
-                framework = ComplianceFramework.Soc2,
-                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
-                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
-                RootPath = @"C:\repo",
-                ToolVersion = "1.2.3"
-            };
-
-            run.Controls.Add(new ControlResult
-            {
-                ControlId = "CC6.1",
-                Title = "Logical access",
-                status = ControlStatus.Fail,
-                Findings = new List<Finding>
-                {
-                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"\other\x.cs", severity = FindingSeverity.High }
-                }
-            });
-
-            JObject log = JObject.Parse(SarifExport.ToSarif(run));
-
-            Assert.Equal("file:///other/x.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
-        }
-
-        /// <summary>
-        /// A UNC path outside the root is reported as a file URI with the server as the authority, rather than throwing
-        /// <see cref="UriFormatException"/> out of the whole run. <c>new Uri("//server/share/x.cs")</c> has no scheme for
-        /// <see cref="Uri"/> to read on Windows, so a single such finding would end the export.
-        /// </summary>
-        [Fact]
-        public void ToSarif_UncPathOutsideRoot_IsFileUri()
-        {
-            ComplianceRun run = new ComplianceRun
-            {
-                Id = "run-6",
-                framework = ComplianceFramework.Soc2,
-                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
-                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
-                RootPath = @"C:\repo",
-                ToolVersion = "1.2.3"
-            };
-
-            run.Controls.Add(new ControlResult
-            {
-                ControlId = "CC6.1",
-                Title = "Logical access",
-                status = ControlStatus.Fail,
-                Findings = new List<Finding>
-                {
-                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"\\server\share\x.cs", severity = FindingSeverity.High }
-                }
-            });
-
-            JObject log = JObject.Parse(SarifExport.ToSarif(run));
-
-            Assert.Equal("file://server/share/x.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
-        }
-
-        /// <summary>
-        /// The hand-built absolute file URI still percent-encodes a space and a hash in each segment, so a real path
-        /// outside the root stays a single valid reference instead of being split at the hash or left with a raw space.
-        /// </summary>
-        [Fact]
-        public void ToSarif_DriveLessRootedPathWithSpaceAndHash_IsPercentEncoded()
-        {
-            ComplianceRun run = new ComplianceRun
-            {
-                Id = "run-6",
-                framework = ComplianceFramework.Soc2,
-                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
-                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
-                RootPath = @"C:\repo",
-                ToolVersion = "1.2.3"
-            };
-
-            run.Controls.Add(new ControlResult
-            {
-                ControlId = "CC6.1",
-                Title = "Logical access",
-                status = ControlStatus.Fail,
-                Findings = new List<Finding>
-                {
-                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"\logs\My Run#1\x.cs", severity = FindingSeverity.High }
-                }
-            });
-
-            JObject log = JObject.Parse(SarifExport.ToSarif(run));
-
-            Assert.Equal("file:///logs/My%20Run%231/x.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
-        }
-
-        /// <summary>
-        /// A finding in a file whose name contains a space is reported with the space percent-encoded. SARIF requires
-        /// artifactLocation.uri to be a valid URI reference, and a raw space is not one, so an upload with the space
-        /// left bare could be rejected or pin the finding to a file nobody can find.
-        /// </summary>
-        [Fact]
-        public void ToSarif_PathWithSpace_IsPercentEncoded()
-        {
-            ComplianceRun run = new ComplianceRun
-            {
-                Id = "run-9",
-                framework = ComplianceFramework.Soc2,
-                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
-                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
-                RootPath = @"C:\repo",
-                ToolVersion = "1.2.3"
-            };
-
-            run.Controls.Add(new ControlResult
-            {
-                ControlId = "CC6.1",
-                Title = "Logical access",
-                status = ControlStatus.Fail,
-                Findings = new List<Finding>
-                {
-                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"C:\repo\docs\My Policy.md", severity = FindingSeverity.High }
-                }
-            });
-
-            JObject log = JObject.Parse(SarifExport.ToSarif(run));
-
-            Assert.Equal("docs/My%20Policy.md", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
-        }
-
-        /// <summary>
-        /// A finding in a file whose name contains a hash is reported with the hash percent-encoded instead of being
-        /// read as a fragment. Left bare, <c>src/a#b.cs</c> names the file <c>src/a</c> with fragment <c>b.cs</c>, so the
-        /// location would point at a file that does not exist.
-        /// </summary>
-        [Fact]
-        public void ToSarif_PathWithHash_IsPercentEncoded()
-        {
-            ComplianceRun run = new ComplianceRun
-            {
-                Id = "run-10",
-                framework = ComplianceFramework.Soc2,
-                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
-                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
-                RootPath = @"C:\repo",
-                ToolVersion = "1.2.3"
-            };
-
-            run.Controls.Add(new ControlResult
-            {
-                ControlId = "CC6.1",
-                Title = "Logical access",
-                status = ControlStatus.Fail,
-                Findings = new List<Finding>
-                {
-                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"C:\repo\src\a#b.cs", severity = FindingSeverity.High }
-                }
-            });
-
-            JObject log = JObject.Parse(SarifExport.ToSarif(run));
-
-            Assert.Equal("src/a%23b.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
-        }
-
-        /// <summary>
-        /// A run that was given no repository root still reports the finding's own path with forward slashes and
-        /// nothing trimmed from it. Scans run without a root would otherwise lose the location of the problem, leaving
-        /// nobody able to tell which file to open.
-        /// </summary>
-        [Fact]
-        public void ToSarif_EmptyRootPath_ReportsTheFilePath()
-        {
-            ComplianceRun run = new ComplianceRun
-            {
-                Id = "run-7",
-                framework = ComplianceFramework.Soc2,
-                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
-                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
-                RootPath = string.Empty,
-                ToolVersion = "1.2.3"
-            };
-
-            run.Controls.Add(new ControlResult
-            {
-                ControlId = "CC6.1",
-                Title = "Logical access",
-                status = ControlStatus.Fail,
-                Findings = new List<Finding>
-                {
-                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"src\app.cs", severity = FindingSeverity.High }
-                }
-            });
-
-            JObject log = JObject.Parse(SarifExport.ToSarif(run));
-
-            Assert.Equal("src/app.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+            Assert.Equal("Finding rule-unknown has no severity.", exception.Message);
         }
 
         /// <summary>

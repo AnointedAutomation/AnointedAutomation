@@ -8,6 +8,7 @@ namespace AnointedAutomation\Sso;
 use Closure;
 use GuzzleHttp\Psr7\Request;
 use Psr\Http\Client\ClientInterface;
+use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
@@ -24,6 +25,7 @@ final class SessionStatusClient
     public function __construct(
         private readonly string $apiKey,
         private readonly string $appName,
+        private readonly LoggerInterface $logger,
         private readonly string $baseUrl = SsoConfig::ISSUER,
         ?ClientInterface $http = null,
         ?MetadataCache $cache = null,
@@ -57,6 +59,7 @@ final class SessionStatusClient
         try {
             $answer = $this->query($userId, $grant);
         } catch (Throwable $e) {
+            $this->logger->warning('The session status check failed, so the session is treated as unknown (fail-open).', ['exception' => $e]);
             return SessionCheck::unknown($e->getMessage());
         }
         if ($answer->outcome !== SessionCheck::UNKNOWN && $this->answerCacheSeconds > 0) {

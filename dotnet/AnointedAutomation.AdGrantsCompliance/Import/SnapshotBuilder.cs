@@ -17,6 +17,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
     /// </summary>
     public static class SnapshotBuilder
     {
+        private const string AdGroupColumn = "Ad group";
+        private const string CampaignColumn = "Campaign";
+        private const string ClicksColumn = "Clicks";
+        private const string ImpressionsColumn = "Impr.";
+
         private static readonly ReportType[] ReportOrder =
         {
             ReportType.Campaign,
@@ -47,21 +52,15 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
         /// <exception cref="AdGrantsCsvException">A report cannot be read.</exception>
         public static AccountSnapshot FromReports(ReportSet reports, ColumnOverrides overrides)
         {
-            if (reports == null)
-            {
-                throw new ArgumentNullException(nameof(reports));
-            }
-            if (overrides == null)
-            {
-                throw new ArgumentNullException(nameof(overrides));
-            }
+            ArgumentNullException.ThrowIfNull(reports);
+            ArgumentNullException.ThrowIfNull(overrides);
 
             List<CampaignDraft> campaigns = new List<CampaignDraft>();
             Dictionary<string, CampaignDraft> campaignsByName = new Dictionary<string, CampaignDraft>(StringComparer.Ordinal);
             Dictionary<string, AdGroupDraft> adGroups = new Dictionary<string, AdGroupDraft>(StringComparer.Ordinal);
             List<ReportType> loadedReports = new List<ReportType>();
             Dictionary<DateOnly, MonthDraft> months = new Dictionary<DateOnly, MonthDraft>();
-            int sitelinkAssets = 0;
+            List<SitelinkAsset> sitelinks = new List<SitelinkAsset>();
             List<ConversionAction> conversionActions = new List<ConversionAction>();
 
             for (int i = 0; i < ReportOrder.Length; i++)
@@ -74,40 +73,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
 
                 Report report = Read(reportType, reports, overrides);
                 loadedReports.Add(reportType);
-                switch (reportType)
-                {
-                    case ReportType.Campaign:
-                        ReadCampaigns(report, campaigns, campaignsByName);
-                        break;
-                    case ReportType.AdGroup:
-                        ReadAdGroups(report, campaignsByName, adGroups);
-                        break;
-                    case ReportType.Ad:
-                        ReadAds(report, campaignsByName, adGroups);
-                        break;
-                    case ReportType.Keyword:
-                        ReadKeywords(report, campaignsByName, adGroups);
-                        break;
-                    case ReportType.Location:
-                        ReadLocations(report, campaignsByName);
-                        break;
-                    case ReportType.SitelinkAsset:
-                        sitelinkAssets = ReadSitelinkAssets(report, campaignsByName);
-                        break;
-                    case ReportType.Conversion:
-                        ReadConversions(report, conversionActions);
-                        break;
-                    default:
-                        ReadMonthlyAccountStats(report, months);
-                        break;
-                }
+                ApplyReport(reportType, report, (campaigns, campaignsByName), adGroups, sitelinks, conversionActions, months);
             }
 
             if (campaigns.Count == 0)
             {
                 throw new AdGrantsCsvException(
                     ReportType.Campaign,
-                    "Campaign",
+                    CampaignColumn,
                     1,
                     "The report holds no campaign row, and a snapshot needs at least one campaign.");
             }
@@ -131,6 +104,79 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 campaignList.Add(campaigns[i].ToCampaignData());
             }
 
+            return new AccountSnapshot(
+                campaignList.AsReadOnly(),
+                monthList.AsReadOnly(),
+                sitelinks.AsReadOnly(),
+                BuildTracking(conversionActions),
+                conversionActions.AsReadOnly(),
+                loadedReports.AsReadOnly());
+        }
+
+        /// <summary>Finds the ad group a row names.</summary>
+        /// <param name="report">The report.</param>
+        /// <param name="adGroups">The ad groups by campaign and name.</param>
+        /// <param name="campaign">The campaign the row names.</param>
+        /// <param name="row">The row.</param>
+        /// <returns>The ad group.</returns>
+        /// <exception cref="AdGrantsCsvException">The ad group report does not include the ad group.</exception>
+        private static AdGroupDraft AdGroup(
+            Report report,
+            Dictionary<string, AdGroupDraft> adGroups,
+            CampaignDraft campaign,
+            CsvRow row)
+        {
+            string name = report.Required(row, AdGroupColumn);
+            AdGroupDraft? adGroup;
+            if (!adGroups.TryGetValue(Key(campaign.Name, name), out adGroup))
+            {
+                throw new AdGrantsCsvException(
+                    report.Type,
+                    AdGroupColumn,
+                    row.LineNumber,
+                    "The ad group '" + name + "' is not in the ad group report of campaign '" + campaign.Name + "'.");
+            }
+
+            return adGroup;
+        }
+
+        private static void ApplyReport(ReportType reportType, Report report,
+            (List<CampaignDraft> Items, Dictionary<string, CampaignDraft> ByName) campaignIndex,
+            Dictionary<string, AdGroupDraft> adGroups, List<SitelinkAsset> sitelinks,
+            List<ConversionAction> conversionActions, Dictionary<DateOnly, MonthDraft> months)
+        {
+            switch (reportType)
+            {
+                case ReportType.Campaign:
+                    ReadCampaigns(report, campaignIndex.Items, campaignIndex.ByName);
+                    break;
+                case ReportType.AdGroup:
+                    ReadAdGroups(report, campaignIndex.ByName, adGroups);
+                    break;
+                case ReportType.Ad:
+                    ReadAds(report, campaignIndex.ByName, adGroups);
+                    break;
+                case ReportType.Keyword:
+                    ReadKeywords(report, campaignIndex.ByName, adGroups);
+                    break;
+                case ReportType.Location:
+                    ReadLocations(report, campaignIndex.ByName);
+                    break;
+                case ReportType.SitelinkAsset:
+                    ReadSitelinkAssets(report, campaignIndex.ByName, sitelinks);
+                    break;
+                case ReportType.Conversion:
+                    ReadConversions(report, conversionActions);
+                    break;
+                default:
+                    ReadMonthlyAccountStats(report, months);
+                    break;
+            }
+        }
+
+
+        private static ConversionTracking BuildTracking(List<ConversionAction> conversionActions)
+        {
             bool tracked = false;
             bool otherCategory = false;
             for (int i = 0; i < conversionActions.Count; i++)
@@ -155,270 +201,272 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 category = ConversionCategory.Other;
             }
 
-            return new AccountSnapshot(
-                campaignList.AsReadOnly(),
-                monthList.AsReadOnly(),
-                sitelinkAssets,
-                new ConversionTracking(tracked, category),
-                conversionActions.AsReadOnly(),
-                loadedReports.AsReadOnly());
+            return new ConversionTracking(tracked, category);
         }
 
-        /// <summary>Reads the campaign report.</summary>
-        /// <param name="report">The report.</param>
-        /// <param name="campaigns">The campaigns in file order.</param>
-        /// <param name="campaignsByName">The campaigns by name.</param>
-        /// <exception cref="AdGrantsCsvException">A value is not valid, or a name appears twice.</exception>
-        private static void ReadCampaigns(
-            Report report,
-            List<CampaignDraft> campaigns,
-            Dictionary<string, CampaignDraft> campaignsByName)
-        {
-            for (int i = 0; i < report.Rows.Count; i++)
-            {
-                CsvRow row = report.Rows[i];
-                string name = report.Required(row, "Campaign");
-                EntityStatus status = ParseStatus(row, report, "Campaign status");
-                CampaignType type = ParseCampaignType(row, report, "Campaign type");
-                if (campaignsByName.ContainsKey(name))
-                {
-                    throw new AdGrantsCsvException(
-                        ReportType.Campaign,
-                        "Campaign",
-                        row.LineNumber,
-                        "The campaign '" + name + "' appears twice.");
-                }
-
-                CampaignDraft draft = new CampaignDraft(name, status, type);
-                campaigns.Add(draft);
-                campaignsByName.Add(name, draft);
-            }
-        }
-
-        /// <summary>Reads the ad group report.</summary>
+        /// <summary>Finds the campaign a row names.</summary>
         /// <param name="report">The report.</param>
         /// <param name="campaignsByName">The campaigns by name.</param>
-        /// <param name="adGroups">The ad groups by campaign and name.</param>
-        /// <exception cref="AdGrantsCsvException">A value is not valid, a campaign is unknown, or a name appears twice.</exception>
-        private static void ReadAdGroups(
+        /// <param name="row">The row.</param>
+        /// <returns>The campaign.</returns>
+        /// <exception cref="AdGrantsCsvException">The report does not include the campaign.</exception>
+        private static CampaignDraft Campaign(
             Report report,
             Dictionary<string, CampaignDraft> campaignsByName,
-            Dictionary<string, AdGroupDraft> adGroups)
+            CsvRow row)
         {
-            for (int i = 0; i < report.Rows.Count; i++)
+            string name = report.Required(row, CampaignColumn);
+            CampaignDraft? campaign;
+            if (!campaignsByName.TryGetValue(name, out campaign))
             {
-                CsvRow row = report.Rows[i];
-                CampaignDraft campaign = Campaign(report, campaignsByName, row);
-                string name = report.Required(row, "Ad group");
-                EntityStatus status = ParseStatus(row, report, "Ad group status");
-                string key = Key(campaign.Name, name);
-                if (adGroups.ContainsKey(key))
-                {
-                    throw new AdGrantsCsvException(
-                        ReportType.AdGroup,
-                        "Ad group",
-                        row.LineNumber,
-                        "The ad group '" + name + "' appears twice in campaign '" + campaign.Name + "'.");
-                }
-
-                AdGroupDraft draft = new AdGroupDraft(name, status);
-                campaign.AdGroups.Add(draft);
-                adGroups.Add(key, draft);
+                throw new AdGrantsCsvException(
+                    report.Type,
+                    CampaignColumn,
+                    row.LineNumber,
+                    "The campaign '" + name + "' is not in the campaign report.");
             }
+
+            return campaign;
         }
 
-        /// <summary>Reads the ad report.</summary>
-        /// <param name="report">The report.</param>
-        /// <param name="campaignsByName">The campaigns by name.</param>
-        /// <param name="adGroups">The ad groups by campaign and name.</param>
-        /// <exception cref="AdGrantsCsvException">A value is not valid, or a campaign or ad group is unknown.</exception>
-        private static void ReadAds(
-            Report report,
-            Dictionary<string, CampaignDraft> campaignsByName,
-            Dictionary<string, AdGroupDraft> adGroups)
-        {
-            for (int i = 0; i < report.Rows.Count; i++)
-            {
-                CsvRow row = report.Rows[i];
-                CampaignDraft campaign = Campaign(report, campaignsByName, row);
-                AdGroupDraft adGroup = AdGroup(report, adGroups, campaign, row);
-                AdType type = ParseAdType(report.Required(row, "Ad type"), row, report, "Ad type");
-                AdStatus status = ParseAdStatus(report.Required(row, "Ad status"), row, report, "Ad status");
-                int ordinal = adGroup.Ads.Count + 1;
-                string id = campaign.Name + " / " + adGroup.Name + " ad " + ordinal.ToString(CultureInfo.InvariantCulture);
-                adGroup.Ads.Add(new AdData(id, type, status));
-            }
-        }
-
-        /// <summary>Reads the keyword report.</summary>
-        /// <param name="report">The report.</param>
-        /// <param name="campaignsByName">The campaigns by name.</param>
-        /// <param name="adGroups">The ad groups by campaign and name.</param>
-        /// <exception cref="AdGrantsCsvException">A value is not valid, or a campaign or ad group is unknown.</exception>
-        private static void ReadKeywords(
-            Report report,
-            Dictionary<string, CampaignDraft> campaignsByName,
-            Dictionary<string, AdGroupDraft> adGroups)
-        {
-            for (int i = 0; i < report.Rows.Count; i++)
-            {
-                CsvRow row = report.Rows[i];
-                CampaignDraft campaign = Campaign(report, campaignsByName, row);
-                AdGroupDraft adGroup = AdGroup(report, adGroups, campaign, row);
-                string text = report.Required(row, "Keyword");
-                string matchType = report.Required(row, "Match type");
-                EntityStatus status = ParseStatus(row, report, "Keyword status");
-                int? score = NumberParser.ParseQualityScore(
-                    report.Required(row, "Quality Score"),
-                    ReportType.Keyword,
-                    "Quality Score",
-                    row.LineNumber);
-                long? impressions = NumberParser.ParseCount(
-                    report.Cell(row, "Impr."),
-                    ReportType.Keyword,
-                    "Impr.",
-                    row.LineNumber);
-                long? clicks = NumberParser.ParseCount(
-                    report.Cell(row, "Clicks"),
-                    ReportType.Keyword,
-                    "Clicks",
-                    row.LineNumber);
-                int qualityScore = 0;
-                if (score.HasValue)
-                {
-                    qualityScore = score.Value;
-                }
-
-                adGroup.Keywords.Add(new KeywordData(text, qualityScore, impressions, clicks, matchType, status));
-            }
-        }
-
-        /// <summary>Reads the campaign location report.</summary>
-        /// <param name="report">The report.</param>
-        /// <param name="campaignsByName">The campaigns by name.</param>
-        /// <exception cref="AdGrantsCsvException">A campaign is unknown, or a value is missing.</exception>
-        private static void ReadLocations(Report report, Dictionary<string, CampaignDraft> campaignsByName)
-        {
-            for (int i = 0; i < report.Rows.Count; i++)
-            {
-                CsvRow row = report.Rows[i];
-                CampaignDraft campaign = Campaign(report, campaignsByName, row);
-                string location = report.Required(row, "Location");
-                string? targeting = report.Value(row, "Targeting");
-                bool excluded = false;
-                if (targeting != null)
-                {
-                    excluded = string.Equals(targeting, "Excluded", StringComparison.OrdinalIgnoreCase);
-                }
-
-                campaign.GeoTargets.Add(new GeoTarget(location, GeoSpecificity.Unknown, excluded));
-            }
-        }
-
-        /// <summary>Reads the sitelink asset report and counts the assets.</summary>
-        /// <param name="report">The report.</param>
-        /// <param name="campaignsByName">The campaigns by name.</param>
-        /// <returns>The number of sitelink assets.</returns>
-        /// <exception cref="AdGrantsCsvException">A value is missing or not valid, or a campaign is unknown.</exception>
-        private static int ReadSitelinkAssets(
-            Report report,
-            Dictionary<string, CampaignDraft> campaignsByName)
+        /// <summary>Counts the required columns of a row.</summary>
+        /// <param name="columns">The canonical column indexes of the row.</param>
+        /// <param name="required">The required canonical names.</param>
+        /// <returns>The number of required columns the row holds.</returns>
+        private static int CountRequired(Dictionary<string, int> columns, IReadOnlyList<string> required)
         {
             int count = 0;
-            for (int i = 0; i < report.Rows.Count; i++)
+            for (int i = 0; i < required.Count; i++)
             {
-                CsvRow row = report.Rows[i];
-                report.Required(row, "Sitelink text");
-                report.Required(row, "Final URL");
-                ParseStatus(row, report, "Status");
-                string? campaignName = report.Value(row, "Campaign");
-                if (campaignName != null && !campaignsByName.ContainsKey(campaignName))
+                if (columns.ContainsKey(required[i]))
                 {
-                    throw new AdGrantsCsvException(
-                        ReportType.SitelinkAsset,
-                        "Campaign",
-                        row.LineNumber,
-                        "The campaign '" + campaignName + "' is not in the campaign report.");
+                    count++;
                 }
-
-                count++;
             }
 
             return count;
         }
 
-        /// <summary>Reads the conversion action report.</summary>
-        /// <param name="report">The report.</param>
-        /// <param name="actions">The actions in file order.</param>
-        /// <exception cref="AdGrantsCsvException">A value is missing or not valid.</exception>
-        private static void ReadConversions(Report report, List<ConversionAction> actions)
+        /// <summary>Finds the first required column a row does not hold.</summary>
+        /// <param name="columns">The canonical column indexes of the row.</param>
+        /// <param name="required">The required canonical names.</param>
+        /// <returns>The first missing required canonical name.</returns>
+        private static string FirstMissing(Dictionary<string, int> columns, IReadOnlyList<string> required)
         {
-            for (int i = 0; i < report.Rows.Count; i++)
+            for (int i = 0; i < required.Count; i++)
             {
-                CsvRow row = report.Rows[i];
-                string name = report.Required(row, "Conversion action");
-                string category = report.Required(row, "Category");
-                string type = report.Required(row, "Type");
-                EntityStatus status = ParseStatus(row, report, "Status");
-                string includeText = report.Required(row, "Include in \"Conversions\"");
-                bool include;
-                if (string.Equals(includeText, "Yes", StringComparison.OrdinalIgnoreCase))
+                if (!columns.ContainsKey(required[i]))
                 {
-                    include = true;
+                    return required[i];
                 }
-                else if (string.Equals(includeText, "No", StringComparison.OrdinalIgnoreCase))
-                {
-                    include = false;
-                }
-                else
-                {
-                    throw new AdGrantsCsvException(
-                        ReportType.Conversion,
-                        "Include in \"Conversions\"",
-                        row.LineNumber,
-                        "The value '" + includeText + "' is not Yes or No.");
-                }
-
-                actions.Add(new ConversionAction(name, type, category, status, include));
             }
+
+            return required[0];
         }
 
-        /// <summary>Reads the monthly account performance report and sums the rows of each month.</summary>
-        /// <param name="report">The report.</param>
-        /// <param name="months">The sums by month.</param>
-        /// <exception cref="AdGrantsCsvException">A month or a number is not valid.</exception>
-        private static void ReadMonthlyAccountStats(Report report, Dictionary<DateOnly, MonthDraft> months)
+        /// <summary>Builds the key of an ad group, which is its campaign and its name.</summary>
+        /// <param name="campaignName">The campaign name.</param>
+        /// <param name="adGroupName">The ad group name.</param>
+        /// <returns>The key.</returns>
+        private static string Key(string campaignName, string adGroupName)
         {
-            for (int i = 0; i < report.Rows.Count; i++)
-            {
-                CsvRow row = report.Rows[i];
-                DateOnly month = ParseMonth(report.Required(row, "Month"), row, report);
-                long? impressions = NumberParser.ParseCount(
-                    report.Required(row, "Impr."),
-                    ReportType.MonthlyAccountStats,
-                    "Impr.",
-                    row.LineNumber);
-                long? clicks = NumberParser.ParseCount(
-                    report.Required(row, "Clicks"),
-                    ReportType.MonthlyAccountStats,
-                    "Clicks",
-                    row.LineNumber);
-                // Conversions are fractional: an attribution model gives part of a conversion, such as 7.50.
-                decimal? conversions = NumberParser.ParseDecimal(
-                    report.Required(row, "Conversions"),
-                    ReportType.MonthlyAccountStats,
-                    "Conversions",
-                    row.LineNumber);
+            return campaignName + "\u0000" + adGroupName;
+        }
 
-                MonthDraft? draft;
-                if (!months.TryGetValue(month, out draft))
+        /// <summary>Reads the canonical column indexes of one row.</summary>
+        /// <param name="row">The row, which may be a title row.</param>
+        /// <param name="reportType">The report type.</param>
+        /// <param name="overrides">The header text to read a canonical column from.</param>
+        /// <returns>The canonical name to cell index map of the columns the row holds.</returns>
+        private static Dictionary<string, int> Match(CsvRow row, ReportType reportType, ColumnOverrides overrides)
+        {
+            Dictionary<string, int> found = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < row.Cells.Count; i++)
+            {
+                string header = row.Cells[i].Trim();
+                if (header.Length == 0 || found.ContainsKey(header))
                 {
-                    draft = new MonthDraft();
-                    months.Add(month, draft);
+                    continue;
                 }
 
-                draft.Add(impressions, clicks, conversions);
+                found.Add(header, i);
             }
+
+            Dictionary<string, int> columns = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (string canonical in ColumnMap.For(reportType).Keys)
+            {
+                int index;
+                if (found.TryGetValue(overrides.Header(reportType, canonical), out index))
+                {
+                    columns.Add(canonical, index);
+                }
+            }
+
+            return columns;
+        }
+
+        /// <summary>Reads an ad status cell.</summary>
+        /// <param name="text">The cell text.</param>
+        /// <param name="row">The row.</param>
+        /// <param name="report">The report.</param>
+        /// <param name="column">The canonical column name.</param>
+        /// <returns>The status.</returns>
+        /// <exception cref="AdGrantsCsvException">The cell is not a status Google Ads reports.</exception>
+        private static AdStatus ParseAdStatus(string text, CsvRow row, Report report, string column)
+        {
+            if (string.Equals(text, "Enabled", StringComparison.OrdinalIgnoreCase))
+            {
+                return AdStatus.Enabled;
+            }
+            if (string.Equals(text, "Paused", StringComparison.OrdinalIgnoreCase))
+            {
+                return AdStatus.Paused;
+            }
+            if (string.Equals(text, "Removed", StringComparison.OrdinalIgnoreCase))
+            {
+                return AdStatus.Removed;
+            }
+
+            throw new AdGrantsCsvException(
+                report.Type,
+                column,
+                row.LineNumber,
+                "The ad status '" + text + "' is not Enabled, Paused or Removed.");
+        }
+
+        /// <summary>Reads an ad type cell.</summary>
+        /// <param name="text">The cell text.</param>
+        /// <param name="row">The row.</param>
+        /// <param name="report">The report.</param>
+        /// <param name="column">The canonical column name.</param>
+        /// <returns>The ad type, or <see cref="AdType.Other"/> for a kind this kit does not name.</returns>
+        /// <exception cref="AdGrantsCsvException">The cell is blank.</exception>
+        private static AdType ParseAdType(string text, CsvRow row, Report report, string column)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                throw new AdGrantsCsvException(report.Type, column, row.LineNumber, "The ad type has no value.");
+            }
+            if (string.Equals(text, "Text", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(text, "Text ad", StringComparison.OrdinalIgnoreCase))
+            {
+                return AdType.Text;
+            }
+            if (string.Equals(text, "Responsive search ad", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(text, "Responsive search", StringComparison.OrdinalIgnoreCase))
+            {
+                return AdType.ResponsiveSearch;
+            }
+            if (string.Equals(text, "Responsive display ad", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(text, "Responsive display", StringComparison.OrdinalIgnoreCase))
+            {
+                return AdType.ResponsiveDisplay;
+            }
+
+            return AdType.Other;
+        }
+
+        /// <summary>Reads a campaign type cell.</summary>
+        /// <param name="row">The row.</param>
+        /// <param name="report">The report.</param>
+        /// <param name="column">The canonical column name.</param>
+        /// <returns>The campaign type.</returns>
+        /// <exception cref="AdGrantsCsvException">The cell is not a campaign type Google Ads reports.</exception>
+        private static CampaignType ParseCampaignType(CsvRow row, Report report, string column)
+        {
+            string text = report.Required(row, column);
+            if (string.Equals(text, "Search", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignType.Search;
+            }
+            if (string.Equals(text, "Smart", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignType.Smart;
+            }
+            if (string.Equals(text, "Display", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignType.Display;
+            }
+            if (string.Equals(text, "Performance Max", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignType.PerformanceMax;
+            }
+            if (string.Equals(text, "Video", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignType.Video;
+            }
+            if (string.Equals(text, "Shopping", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignType.Shopping;
+            }
+            if (string.Equals(text, "Demand Gen", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignType.DemandGen;
+            }
+            if (string.Equals(text, "App", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignType.App;
+            }
+
+            throw new AdGrantsCsvException(
+                report.Type,
+                column,
+                row.LineNumber,
+                "The campaign type '" + text + "' is not a type Google Ads reports.");
+        }
+
+        /// <summary>Reads a month cell, which is <c>MMMM yyyy</c> or <c>yyyy-MM-dd</c>.</summary>
+        /// <param name="text">The cell text.</param>
+        /// <param name="row">The row.</param>
+        /// <param name="report">The report.</param>
+        /// <returns>The first day of the month.</returns>
+        /// <exception cref="AdGrantsCsvException">The cell is not a month in either shape.</exception>
+        private static DateOnly ParseMonth(string text, CsvRow row, Report report)
+        {
+            DateTime value;
+            if (DateTime.TryParseExact(text, "MMMM yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out value))
+            {
+                return new DateOnly(value.Year, value.Month, 1);
+            }
+            if (DateTime.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out value))
+            {
+                return new DateOnly(value.Year, value.Month, 1);
+            }
+
+            throw new AdGrantsCsvException(
+                report.Type,
+                "Month",
+                row.LineNumber,
+                "The month '" + text + "' is not 'MMMM yyyy' or 'yyyy-MM-dd'.");
+        }
+
+        /// <summary>Reads an entity status cell.</summary>
+        /// <param name="row">The row.</param>
+        /// <param name="report">The report.</param>
+        /// <param name="column">The canonical column name.</param>
+        /// <returns>The status.</returns>
+        /// <exception cref="AdGrantsCsvException">The cell is not a status Google Ads reports.</exception>
+        private static EntityStatus ParseStatus(CsvRow row, Report report, string column)
+        {
+            string text = report.Required(row, column);
+            if (string.Equals(text, "Enabled", StringComparison.OrdinalIgnoreCase))
+            {
+                return EntityStatus.Enabled;
+            }
+            if (string.Equals(text, "Paused", StringComparison.OrdinalIgnoreCase))
+            {
+                return EntityStatus.Paused;
+            }
+            if (string.Equals(text, "Removed", StringComparison.OrdinalIgnoreCase))
+            {
+                return EntityStatus.Removed;
+            }
+
+            throw new AdGrantsCsvException(
+                report.Type,
+                column,
+                row.LineNumber,
+                "The status '" + text + "' is not Enabled, Paused or Removed.");
         }
 
         /// <summary>Parses the CSV text of one report and finds its header row.</summary>
@@ -480,363 +528,295 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             return new Report(reportType, columns, data.AsReadOnly());
         }
 
-        /// <summary>Reads the canonical column indexes of one row.</summary>
-        /// <param name="row">The row, which may be a title row.</param>
-        /// <param name="reportType">The report type.</param>
-        /// <param name="overrides">The header text to read a canonical column from.</param>
-        /// <returns>The canonical name to cell index map of the columns the row holds.</returns>
-        private static Dictionary<string, int> Match(CsvRow row, ReportType reportType, ColumnOverrides overrides)
-        {
-            Dictionary<string, int> found = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < row.Cells.Count; i++)
-            {
-                string header = row.Cells[i].Trim();
-                if (header.Length == 0 || found.ContainsKey(header))
-                {
-                    continue;
-                }
-
-                found.Add(header, i);
-            }
-
-            Dictionary<string, int> columns = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (string canonical in ColumnMap.For(reportType).Keys)
-            {
-                int index;
-                if (found.TryGetValue(overrides.Header(reportType, canonical), out index))
-                {
-                    columns.Add(canonical, index);
-                }
-            }
-
-            return columns;
-        }
-
-        /// <summary>Counts the required columns of a row.</summary>
-        /// <param name="columns">The canonical column indexes of the row.</param>
-        /// <param name="required">The required canonical names.</param>
-        /// <returns>The number of required columns the row holds.</returns>
-        private static int CountRequired(Dictionary<string, int> columns, IReadOnlyList<string> required)
-        {
-            int count = 0;
-            for (int i = 0; i < required.Count; i++)
-            {
-                if (columns.ContainsKey(required[i]))
-                {
-                    count++;
-                }
-            }
-
-            return count;
-        }
-
-        /// <summary>Finds the first required column a row does not hold.</summary>
-        /// <param name="columns">The canonical column indexes of the row.</param>
-        /// <param name="required">The required canonical names.</param>
-        /// <returns>The first missing required canonical name.</returns>
-        private static string FirstMissing(Dictionary<string, int> columns, IReadOnlyList<string> required)
-        {
-            for (int i = 0; i < required.Count; i++)
-            {
-                if (!columns.ContainsKey(required[i]))
-                {
-                    return required[i];
-                }
-            }
-
-            return required[0];
-        }
-
-        /// <summary>Finds the campaign a row names.</summary>
+        /// <summary>Reads the ad group report.</summary>
         /// <param name="report">The report.</param>
         /// <param name="campaignsByName">The campaigns by name.</param>
-        /// <param name="row">The row.</param>
-        /// <returns>The campaign.</returns>
-        /// <exception cref="AdGrantsCsvException">The report does not include the campaign.</exception>
-        private static CampaignDraft Campaign(
+        /// <param name="adGroups">The ad groups by campaign and name.</param>
+        /// <exception cref="AdGrantsCsvException">A value is not valid, a campaign is unknown, or a name appears twice.</exception>
+        private static void ReadAdGroups(
             Report report,
             Dictionary<string, CampaignDraft> campaignsByName,
-            CsvRow row)
+            Dictionary<string, AdGroupDraft> adGroups)
         {
-            string name = report.Required(row, "Campaign");
-            CampaignDraft? campaign;
-            if (!campaignsByName.TryGetValue(name, out campaign))
+            for (int i = 0; i < report.Rows.Count; i++)
             {
-                throw new AdGrantsCsvException(
-                    report.Type,
-                    "Campaign",
-                    row.LineNumber,
-                    "The campaign '" + name + "' is not in the campaign report.");
-            }
-
-            return campaign;
-        }
-
-        /// <summary>Finds the ad group a row names.</summary>
-        /// <param name="report">The report.</param>
-        /// <param name="adGroups">The ad groups by campaign and name.</param>
-        /// <param name="campaign">The campaign the row names.</param>
-        /// <param name="row">The row.</param>
-        /// <returns>The ad group.</returns>
-        /// <exception cref="AdGrantsCsvException">The ad group report does not include the ad group.</exception>
-        private static AdGroupDraft AdGroup(
-            Report report,
-            Dictionary<string, AdGroupDraft> adGroups,
-            CampaignDraft campaign,
-            CsvRow row)
-        {
-            string name = report.Required(row, "Ad group");
-            AdGroupDraft? adGroup;
-            if (!adGroups.TryGetValue(Key(campaign.Name, name), out adGroup))
-            {
-                throw new AdGrantsCsvException(
-                    report.Type,
-                    "Ad group",
-                    row.LineNumber,
-                    "The ad group '" + name + "' is not in the ad group report of campaign '" + campaign.Name + "'.");
-            }
-
-            return adGroup;
-        }
-
-        /// <summary>Builds the key of an ad group, which is its campaign and its name.</summary>
-        /// <param name="campaignName">The campaign name.</param>
-        /// <param name="adGroupName">The ad group name.</param>
-        /// <returns>The key.</returns>
-        private static string Key(string campaignName, string adGroupName)
-        {
-            return campaignName + "\u0000" + adGroupName;
-        }
-
-        /// <summary>Reads an entity status cell.</summary>
-        /// <param name="row">The row.</param>
-        /// <param name="report">The report.</param>
-        /// <param name="column">The canonical column name.</param>
-        /// <returns>The status.</returns>
-        /// <exception cref="AdGrantsCsvException">The cell is not a status Google Ads reports.</exception>
-        private static EntityStatus ParseStatus(CsvRow row, Report report, string column)
-        {
-            string text = report.Required(row, column);
-            if (string.Equals(text, "Enabled", StringComparison.OrdinalIgnoreCase))
-            {
-                return EntityStatus.Enabled;
-            }
-            if (string.Equals(text, "Paused", StringComparison.OrdinalIgnoreCase))
-            {
-                return EntityStatus.Paused;
-            }
-            if (string.Equals(text, "Removed", StringComparison.OrdinalIgnoreCase))
-            {
-                return EntityStatus.Removed;
-            }
-
-            throw new AdGrantsCsvException(
-                report.Type,
-                column,
-                row.LineNumber,
-                "The status '" + text + "' is not Enabled, Paused or Removed.");
-        }
-
-        /// <summary>Reads a campaign type cell.</summary>
-        /// <param name="row">The row.</param>
-        /// <param name="report">The report.</param>
-        /// <param name="column">The canonical column name.</param>
-        /// <returns>The campaign type.</returns>
-        /// <exception cref="AdGrantsCsvException">The cell is not a campaign type Google Ads reports.</exception>
-        private static CampaignType ParseCampaignType(CsvRow row, Report report, string column)
-        {
-            string text = report.Required(row, column);
-            if (string.Equals(text, "Search", StringComparison.OrdinalIgnoreCase))
-            {
-                return CampaignType.Search;
-            }
-            if (string.Equals(text, "Smart", StringComparison.OrdinalIgnoreCase))
-            {
-                return CampaignType.Smart;
-            }
-            if (string.Equals(text, "Display", StringComparison.OrdinalIgnoreCase))
-            {
-                return CampaignType.Display;
-            }
-            if (string.Equals(text, "Performance Max", StringComparison.OrdinalIgnoreCase))
-            {
-                return CampaignType.PerformanceMax;
-            }
-            if (string.Equals(text, "Video", StringComparison.OrdinalIgnoreCase))
-            {
-                return CampaignType.Video;
-            }
-            if (string.Equals(text, "Shopping", StringComparison.OrdinalIgnoreCase))
-            {
-                return CampaignType.Shopping;
-            }
-            if (string.Equals(text, "Demand Gen", StringComparison.OrdinalIgnoreCase))
-            {
-                return CampaignType.DemandGen;
-            }
-            if (string.Equals(text, "App", StringComparison.OrdinalIgnoreCase))
-            {
-                return CampaignType.App;
-            }
-
-            throw new AdGrantsCsvException(
-                report.Type,
-                column,
-                row.LineNumber,
-                "The campaign type '" + text + "' is not a type Google Ads reports.");
-        }
-
-        /// <summary>Reads an ad type cell.</summary>
-        /// <param name="text">The cell text.</param>
-        /// <param name="row">The row.</param>
-        /// <param name="report">The report.</param>
-        /// <param name="column">The canonical column name.</param>
-        /// <returns>The ad type, or <see cref="AdType.Other"/> for a kind this kit does not name.</returns>
-        /// <exception cref="AdGrantsCsvException">The cell is blank.</exception>
-        private static AdType ParseAdType(string text, CsvRow row, Report report, string column)
-        {
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                throw new AdGrantsCsvException(report.Type, column, row.LineNumber, "The ad type has no value.");
-            }
-            if (string.Equals(text, "Text", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(text, "Text ad", StringComparison.OrdinalIgnoreCase))
-            {
-                return AdType.Text;
-            }
-            if (string.Equals(text, "Responsive search ad", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(text, "Responsive search", StringComparison.OrdinalIgnoreCase))
-            {
-                return AdType.ResponsiveSearch;
-            }
-            if (string.Equals(text, "Responsive display ad", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(text, "Responsive display", StringComparison.OrdinalIgnoreCase))
-            {
-                return AdType.ResponsiveDisplay;
-            }
-
-            return AdType.Other;
-        }
-
-        /// <summary>Reads an ad status cell.</summary>
-        /// <param name="text">The cell text.</param>
-        /// <param name="row">The row.</param>
-        /// <param name="report">The report.</param>
-        /// <param name="column">The canonical column name.</param>
-        /// <returns>The status.</returns>
-        /// <exception cref="AdGrantsCsvException">The cell is not a status Google Ads reports.</exception>
-        private static AdStatus ParseAdStatus(string text, CsvRow row, Report report, string column)
-        {
-            if (string.Equals(text, "Enabled", StringComparison.OrdinalIgnoreCase))
-            {
-                return AdStatus.Enabled;
-            }
-            if (string.Equals(text, "Paused", StringComparison.OrdinalIgnoreCase))
-            {
-                return AdStatus.Paused;
-            }
-            if (string.Equals(text, "Removed", StringComparison.OrdinalIgnoreCase))
-            {
-                return AdStatus.Removed;
-            }
-
-            throw new AdGrantsCsvException(
-                report.Type,
-                column,
-                row.LineNumber,
-                "The ad status '" + text + "' is not Enabled, Paused or Removed.");
-        }
-
-        /// <summary>Reads a month cell, which is <c>MMMM yyyy</c> or <c>yyyy-MM-dd</c>.</summary>
-        /// <param name="text">The cell text.</param>
-        /// <param name="row">The row.</param>
-        /// <param name="report">The report.</param>
-        /// <returns>The first day of the month.</returns>
-        /// <exception cref="AdGrantsCsvException">The cell is not a month in either shape.</exception>
-        private static DateOnly ParseMonth(string text, CsvRow row, Report report)
-        {
-            DateTime value;
-            if (DateTime.TryParseExact(text, "MMMM yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out value))
-            {
-                return new DateOnly(value.Year, value.Month, 1);
-            }
-            if (DateTime.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out value))
-            {
-                return new DateOnly(value.Year, value.Month, 1);
-            }
-
-            throw new AdGrantsCsvException(
-                report.Type,
-                "Month",
-                row.LineNumber,
-                "The month '" + text + "' is not 'MMMM yyyy' or 'yyyy-MM-dd'.");
-        }
-
-        /// <summary>One parsed report: its type, the canonical column indexes, and its data rows.</summary>
-        private sealed class Report
-        {
-            private readonly IReadOnlyDictionary<string, int> _columns;
-
-            internal Report(ReportType Type, IReadOnlyDictionary<string, int> columns, IReadOnlyList<CsvRow> Rows)
-            {
-                this.Type = Type;
-                this._columns = columns;
-                this.Rows = Rows;
-            }
-
-            internal ReportType Type { get; }
-
-            internal IReadOnlyList<CsvRow> Rows { get; }
-
-            internal string Cell(CsvRow row, string canonical)
-            {
-                int index;
-                if (!this._columns.TryGetValue(canonical, out index))
-                {
-                    return string.Empty;
-                }
-                if (index >= row.Cells.Count)
-                {
-                    return string.Empty;
-                }
-
-                return row.Cells[index].Trim();
-            }
-
-            internal string? Value(CsvRow row, string canonical)
-            {
-                int index;
-                if (!this._columns.TryGetValue(canonical, out index))
-                {
-                    return null;
-                }
-                if (index >= row.Cells.Count)
-                {
-                    return null;
-                }
-
-                string text = row.Cells[index].Trim();
-                if (text.Length == 0)
-                {
-                    return null;
-                }
-
-                return text;
-            }
-
-            internal string Required(CsvRow row, string canonical)
-            {
-                string? value = this.Value(row, canonical);
-                if (value == null)
+                CsvRow row = report.Rows[i];
+                CampaignDraft campaign = Campaign(report, campaignsByName, row);
+                string name = report.Required(row, AdGroupColumn);
+                EntityStatus status = ParseStatus(row, report, "Ad group status");
+                string key = Key(campaign.Name, name);
+                if (adGroups.ContainsKey(key))
                 {
                     throw new AdGrantsCsvException(
-                        this.Type,
-                        canonical,
+                        ReportType.AdGroup,
+                        AdGroupColumn,
                         row.LineNumber,
-                        "The column has no value.");
+                        "The ad group '" + name + "' appears twice in campaign '" + campaign.Name + "'.");
                 }
 
-                return value;
+                AdGroupDraft draft = new AdGroupDraft(name, status);
+                campaign.AdGroups.Add(draft);
+                adGroups.Add(key, draft);
+            }
+        }
+
+        /// <summary>Reads the ad report.</summary>
+        /// <param name="report">The report.</param>
+        /// <param name="campaignsByName">The campaigns by name.</param>
+        /// <param name="adGroups">The ad groups by campaign and name.</param>
+        /// <exception cref="AdGrantsCsvException">A value is not valid, or a campaign or ad group is unknown.</exception>
+        private static void ReadAds(
+            Report report,
+            Dictionary<string, CampaignDraft> campaignsByName,
+            Dictionary<string, AdGroupDraft> adGroups)
+        {
+            for (int i = 0; i < report.Rows.Count; i++)
+            {
+                CsvRow row = report.Rows[i];
+                CampaignDraft campaign = Campaign(report, campaignsByName, row);
+                AdGroupDraft adGroup = AdGroup(report, adGroups, campaign, row);
+                AdType type = ParseAdType(report.Required(row, "Ad type"), row, report, "Ad type");
+                AdStatus status = ParseAdStatus(report.Required(row, "Ad status"), row, report, "Ad status");
+                int ordinal = adGroup.Ads.Count + 1;
+                string id = campaign.Name + " / " + adGroup.Name + " ad " + ordinal.ToString(CultureInfo.InvariantCulture);
+                adGroup.Ads.Add(new AdData(id, type, status));
+            }
+        }
+
+        /// <summary>Reads the campaign report.</summary>
+        /// <param name="report">The report.</param>
+        /// <param name="campaigns">The campaigns in file order.</param>
+        /// <param name="campaignsByName">The campaigns by name.</param>
+        /// <exception cref="AdGrantsCsvException">A value is not valid, or a name appears twice.</exception>
+        private static void ReadCampaigns(
+            Report report,
+            List<CampaignDraft> campaigns,
+            Dictionary<string, CampaignDraft> campaignsByName)
+        {
+            for (int i = 0; i < report.Rows.Count; i++)
+            {
+                CsvRow row = report.Rows[i];
+                string name = report.Required(row, CampaignColumn);
+                EntityStatus status = ParseStatus(row, report, "Campaign status");
+                CampaignType type = ParseCampaignType(row, report, "Campaign type");
+                if (campaignsByName.ContainsKey(name))
+                {
+                    throw new AdGrantsCsvException(
+                        ReportType.Campaign,
+                        CampaignColumn,
+                        row.LineNumber,
+                        "The campaign '" + name + "' appears twice.");
+                }
+
+                CampaignDraft draft = new CampaignDraft(name, status, type);
+                campaigns.Add(draft);
+                campaignsByName.Add(name, draft);
+            }
+        }
+
+        /// <summary>Reads the conversion action report.</summary>
+        /// <param name="report">The report.</param>
+        /// <param name="actions">The actions in file order.</param>
+        /// <exception cref="AdGrantsCsvException">A value is missing or not valid.</exception>
+        private static void ReadConversions(Report report, List<ConversionAction> actions)
+        {
+            for (int i = 0; i < report.Rows.Count; i++)
+            {
+                CsvRow row = report.Rows[i];
+                string name = report.Required(row, "Conversion action");
+                string category = report.Required(row, "Category");
+                string type = report.Required(row, "Type");
+                EntityStatus status = ParseStatus(row, report, "Status");
+                string includeText = report.Required(row, "Include in \"Conversions\"");
+                bool include;
+                if (string.Equals(includeText, "Yes", StringComparison.OrdinalIgnoreCase))
+                {
+                    include = true;
+                }
+                else if (string.Equals(includeText, "No", StringComparison.OrdinalIgnoreCase))
+                {
+                    include = false;
+                }
+                else
+                {
+                    throw new AdGrantsCsvException(
+                        ReportType.Conversion,
+                        "Include in \"Conversions\"",
+                        row.LineNumber,
+                        "The value '" + includeText + "' is not Yes or No.");
+                }
+
+                actions.Add(new ConversionAction(name, type, category, status, include));
+            }
+        }
+
+        /// <summary>Reads the keyword report.</summary>
+        /// <param name="report">The report.</param>
+        /// <param name="campaignsByName">The campaigns by name.</param>
+        /// <param name="adGroups">The ad groups by campaign and name.</param>
+        /// <exception cref="AdGrantsCsvException">A value is not valid, or a campaign or ad group is unknown.</exception>
+        private static void ReadKeywords(
+            Report report,
+            Dictionary<string, CampaignDraft> campaignsByName,
+            Dictionary<string, AdGroupDraft> adGroups)
+        {
+            for (int i = 0; i < report.Rows.Count; i++)
+            {
+                CsvRow row = report.Rows[i];
+                CampaignDraft campaign = Campaign(report, campaignsByName, row);
+                AdGroupDraft adGroup = AdGroup(report, adGroups, campaign, row);
+                string text = report.Required(row, "Keyword");
+                string matchType = report.Required(row, "Match type");
+                EntityStatus status = ParseStatus(row, report, "Keyword status");
+                int? score = NumberParser.ParseQualityScore(
+                    report.Required(row, "Quality Score"),
+                    ReportType.Keyword,
+                    "Quality Score",
+                    row.LineNumber);
+                long? impressions = NumberParser.ParseCount(
+                    report.Cell(row, ImpressionsColumn),
+                    ReportType.Keyword,
+                    ImpressionsColumn,
+                    row.LineNumber);
+                long? clicks = NumberParser.ParseCount(
+                    report.Cell(row, ClicksColumn),
+                    ReportType.Keyword,
+                    ClicksColumn,
+                    row.LineNumber);
+                int qualityScore = 0;
+                if (score.HasValue)
+                {
+                    qualityScore = score.Value;
+                }
+
+                adGroup.Keywords.Add(new KeywordData(text, qualityScore, impressions, clicks, matchType, status));
+            }
+        }
+
+        /// <summary>Reads the campaign location report.</summary>
+        /// <param name="report">The report.</param>
+        /// <param name="campaignsByName">The campaigns by name.</param>
+        /// <exception cref="AdGrantsCsvException">A campaign is unknown, or a value is missing.</exception>
+        private static void ReadLocations(Report report, Dictionary<string, CampaignDraft> campaignsByName)
+        {
+            for (int i = 0; i < report.Rows.Count; i++)
+            {
+                CsvRow row = report.Rows[i];
+                CampaignDraft campaign = Campaign(report, campaignsByName, row);
+                string location = report.Required(row, "Location");
+                string? targeting = report.Value(row, "Targeting");
+                bool excluded = false;
+                if (targeting != null)
+                {
+                    excluded = string.Equals(targeting, "Excluded", StringComparison.OrdinalIgnoreCase);
+                }
+
+                campaign.GeoTargets.Add(new GeoTarget(location, GeoSpecificity.Unknown, excluded));
+            }
+        }
+
+        /// <summary>Reads the monthly account performance report and sums the rows of each month.</summary>
+        /// <param name="report">The report.</param>
+        /// <param name="months">The sums by month.</param>
+        /// <exception cref="AdGrantsCsvException">A month or a number is not valid.</exception>
+        private static void ReadMonthlyAccountStats(Report report, Dictionary<DateOnly, MonthDraft> months)
+        {
+            for (int i = 0; i < report.Rows.Count; i++)
+            {
+                CsvRow row = report.Rows[i];
+                DateOnly month = ParseMonth(report.Required(row, "Month"), row, report);
+                long? impressions = NumberParser.ParseCount(
+                    report.Required(row, ImpressionsColumn),
+                    ReportType.MonthlyAccountStats,
+                    ImpressionsColumn,
+                    row.LineNumber);
+                long? clicks = NumberParser.ParseCount(
+                    report.Required(row, ClicksColumn),
+                    ReportType.MonthlyAccountStats,
+                    ClicksColumn,
+                    row.LineNumber);
+                // Conversions are fractional: an attribution model gives part of a conversion, such as 7.50.
+                decimal? conversions = NumberParser.ParseDecimal(
+                    report.Required(row, "Conversions"),
+                    ReportType.MonthlyAccountStats,
+                    "Conversions",
+                    row.LineNumber);
+
+                MonthDraft? draft;
+                if (!months.TryGetValue(month, out draft))
+                {
+                    draft = new MonthDraft();
+                    months.Add(month, draft);
+                }
+
+                draft.Add(impressions, clicks, conversions);
+            }
+        }
+
+        /// <summary>Reads the sitelink asset report into the sitelink assets.</summary>
+        /// <param name="report">The report.</param>
+        /// <param name="campaignsByName">The campaigns by name.</param>
+        /// <param name="sitelinks">The sitelink assets, in file order.</param>
+        /// <exception cref="AdGrantsCsvException">A value is missing or not valid, or a campaign is unknown.</exception>
+        private static void ReadSitelinkAssets(
+            Report report,
+            Dictionary<string, CampaignDraft> campaignsByName,
+            List<SitelinkAsset> sitelinks)
+        {
+            for (int i = 0; i < report.Rows.Count; i++)
+            {
+                CsvRow row = report.Rows[i];
+                string text = report.Required(row, "Sitelink text");
+                string finalUrl = report.Required(row, "Final URL");
+                EntityStatus status = ParseStatus(row, report, "Status");
+                string? campaignName = report.Value(row, CampaignColumn);
+                if (campaignName != null && !campaignsByName.ContainsKey(campaignName))
+                {
+                    throw new AdGrantsCsvException(
+                        ReportType.SitelinkAsset,
+                        CampaignColumn,
+                        row.LineNumber,
+                        "The campaign '" + campaignName + "' is not in the campaign report.");
+                }
+
+                if (!SitelinkAsset.IsWebAddress(finalUrl))
+                {
+                    throw new AdGrantsCsvException(
+                        ReportType.SitelinkAsset,
+                        "Final URL",
+                        row.LineNumber,
+                        "The final URL '" + finalUrl + "' is not an absolute web address.");
+                }
+
+                sitelinks.Add(new SitelinkAsset(text, finalUrl, status, campaignName));
+            }
+        }
+
+        /// <summary>One ad group while it is being read.</summary>
+        private sealed class AdGroupDraft
+        {
+            internal AdGroupDraft(string Name, EntityStatus status)
+            {
+                this.Name = Name;
+                this.status = status;
+            }
+
+            internal List<AdData> Ads { get; } = new List<AdData>();
+
+            internal List<KeywordData> Keywords { get; } = new List<KeywordData>();
+
+            internal string Name { get; }
+
+            internal EntityStatus status { get; }
+
+            internal AdGroupData ToAdGroupData()
+            {
+                return new AdGroupData(
+                    this.Name,
+                    this.Name,
+                    this.Ads.AsReadOnly(),
+                    this.Keywords.AsReadOnly(),
+                    this.status);
             }
         }
 
@@ -850,15 +830,15 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 this.type = type;
             }
 
+            internal List<AdGroupDraft> AdGroups { get; } = new List<AdGroupDraft>();
+
+            internal List<GeoTarget> GeoTargets { get; } = new List<GeoTarget>();
+
             internal string Name { get; }
 
             internal EntityStatus status { get; }
 
             internal CampaignType type { get; }
-
-            internal List<AdGroupDraft> AdGroups { get; } = new List<AdGroupDraft>();
-
-            internal List<GeoTarget> GeoTargets { get; } = new List<GeoTarget>();
 
             internal CampaignData ToCampaignData()
             {
@@ -879,56 +859,15 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             }
         }
 
-        /// <summary>One ad group while it is being read.</summary>
-        private sealed class AdGroupDraft
-        {
-            internal AdGroupDraft(string Name, EntityStatus status)
-            {
-                this.Name = Name;
-                this.status = status;
-            }
-
-            internal string Name { get; }
-
-            internal EntityStatus status { get; }
-
-            internal List<AdData> Ads { get; } = new List<AdData>();
-
-            internal List<KeywordData> Keywords { get; } = new List<KeywordData>();
-
-            internal AdGroupData ToAdGroupData()
-            {
-                return new AdGroupData(
-                    this.Name,
-                    this.Name,
-                    this.Ads.AsReadOnly(),
-                    this.Keywords.AsReadOnly(),
-                    this.status);
-            }
-        }
-
         /// <summary>The sums of one month while the report is being read.</summary>
         private sealed class MonthDraft
         {
-            private bool _hasImpressions;
-            private bool _hasClicks;
-            private bool _hasConversions;
-            private long _impressions;
             private long _clicks;
             private decimal _conversions;
-
-            internal long? impressions
-            {
-                get
-                {
-                    if (!this._hasImpressions)
-                    {
-                        return null;
-                    }
-
-                    return this._impressions;
-                }
-            }
+            private bool _hasClicks;
+            private bool _hasConversions;
+            private bool _hasImpressions;
+            private long _impressions;
 
             internal long? clicks
             {
@@ -956,6 +895,19 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 }
             }
 
+            internal long? impressions
+            {
+                get
+                {
+                    if (!this._hasImpressions)
+                    {
+                        return null;
+                    }
+
+                    return this._impressions;
+                }
+            }
+
             internal void Add(long? impressions, long? clicks, decimal? conversions)
             {
                 AddCount(impressions, ref this._impressions, ref this._hasImpressions);
@@ -976,6 +928,74 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
 
                 total = total + value.Value;
                 hasValue = true;
+            }
+        }
+
+        /// <summary>One parsed report: its type, the canonical column indexes, and its data rows.</summary>
+        private sealed class Report
+        {
+            private readonly IReadOnlyDictionary<string, int> _columns;
+
+            internal Report(ReportType Type, IReadOnlyDictionary<string, int> columns, IReadOnlyList<CsvRow> Rows)
+            {
+                this.Type = Type;
+                this._columns = columns;
+                this.Rows = Rows;
+            }
+
+            internal IReadOnlyList<CsvRow> Rows { get; }
+
+            internal ReportType Type { get; }
+
+            internal string Cell(CsvRow row, string canonical)
+            {
+                int index;
+                if (!this._columns.TryGetValue(canonical, out index))
+                {
+                    return string.Empty;
+                }
+                if (index >= row.Cells.Count)
+                {
+                    return string.Empty;
+                }
+
+                return row.Cells[index].Trim();
+            }
+
+            internal string Required(CsvRow row, string canonical)
+            {
+                string? value = this.Value(row, canonical);
+                if (value == null)
+                {
+                    throw new AdGrantsCsvException(
+                        this.Type,
+                        canonical,
+                        row.LineNumber,
+                        "The column has no value.");
+                }
+
+                return value;
+            }
+
+            internal string? Value(CsvRow row, string canonical)
+            {
+                int index;
+                if (!this._columns.TryGetValue(canonical, out index))
+                {
+                    return null;
+                }
+                if (index >= row.Cells.Count)
+                {
+                    return null;
+                }
+
+                string text = row.Cells[index].Trim();
+                if (text.Length == 0)
+                {
+                    return null;
+                }
+
+                return text;
             }
         }
     }

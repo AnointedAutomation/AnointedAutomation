@@ -27,6 +27,25 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         private static readonly object Gate = new object();
         private static readonly HashSet<string> RegisteredPrefixes = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>The type filter <see cref="Register"/> uses: namespace starts with the prefix and simple name not denied.</summary>
+        public static Func<Type, bool> BuildFilter(string namespacePrefix, IEnumerable<string>? denyList)
+        {
+            if (namespacePrefix == null)
+            {
+                throw new ArgumentNullException(nameof(namespacePrefix));
+            }
+
+            string[] deny = denyList == null ? Array.Empty<string>() : denyList.ToArray();
+            return t =>
+            {
+                string? ns = t.Namespace;
+                // A type in the global namespace has no namespace, so it matches no prefix.
+                return ns != null
+                    && ns.StartsWith(namespacePrefix, StringComparison.Ordinal)
+                    && !deny.Contains(t.Name, StringComparer.Ordinal);
+            };
+        }
+
         /// <summary>
         /// Registers the hybrid convention, runs <paramref name="registerClassMaps"/>, then the tolerance loop, in that
         /// order. The convention applies to every type whose namespace starts with <paramref name="namespacePrefix"/>
@@ -70,25 +89,6 @@ namespace AnointedAutomation.Repository.Mongo.Bson
                 BsonToleranceRegistrar.RegisterIgnoreExtraElements(assemblies, namespacePrefix);
                 RegisteredPrefixes.Add(namespacePrefix);
             }
-        }
-
-        /// <summary>The type filter <see cref="Register"/> uses: namespace starts with the prefix and simple name not denied.</summary>
-        public static Func<Type, bool> BuildFilter(string namespacePrefix, IEnumerable<string>? denyList)
-        {
-            if (namespacePrefix == null)
-            {
-                throw new ArgumentNullException(nameof(namespacePrefix));
-            }
-
-            string[] deny = denyList == null ? Array.Empty<string>() : denyList.ToArray();
-            return t =>
-            {
-                string? ns = t.Namespace;
-                // A type in the global namespace has no namespace, so it matches no prefix.
-                return ns != null
-                    && ns.StartsWith(namespacePrefix, StringComparison.Ordinal)
-                    && !deny.Contains(t.Name, StringComparer.Ordinal);
-            };
         }
 
         private static void RegisterConvention(string namespacePrefix, string[] deny, bool ignoreExtraElements)

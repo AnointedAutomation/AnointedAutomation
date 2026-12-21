@@ -20,6 +20,8 @@ namespace AnointedAutomation.DonationReceipts.Example
     /// </summary>
     internal static class Program
     {
+        private const string DateFormat = "yyyy-MM-dd";
+
         /// <summary>Runs the four cases: a cash receipt, a quid pro quo receipt, a non-cash receipt and a statement.</summary>
         private static void Main()
         {
@@ -43,44 +45,32 @@ namespace AnointedAutomation.DonationReceipts.Example
                     "g-cash",
                     pat.Id,
                     new DateOnly(2026, 12, 1),
-                    GiftKind.Cash,
-                    25000L,
-                    "USD",
-                    null,
-                    NonCashCategory.None,
+                    (GiftKind.Cash, 25000L, "USD"),
+                    (null, NonCashCategory.None),
                     "General fund",
                     new List<GiftBenefit>()),
                 new Gift(
                     "g-quid-pro-quo",
                     sam.Id,
                     new DateOnly(2026, 6, 1),
-                    GiftKind.Card,
-                    10000L,
-                    "USD",
-                    null,
-                    NonCashCategory.None,
+                    (GiftKind.Card, 10000L, "USD"),
+                    (null, NonCashCategory.None),
                     "Spring benefit",
                     new List<GiftBenefit> { new GiftBenefit("A concert ticket", 4000L, false, false) }),
                 new Gift(
                     "g-non-cash",
                     sam.Id,
                     new DateOnly(2026, 9, 15),
-                    GiftKind.NonCash,
-                    null,
-                    "USD",
-                    "A used upright piano",
-                    NonCashCategory.Property,
+                    (GiftKind.NonCash, null, "USD"),
+                    ("A used upright piano", NonCashCategory.Property),
                     null,
                     new List<GiftBenefit>()),
                 new Gift(
                     "g-carried",
                     pat.Id,
                     new DateOnly(2025, 12, 31),
-                    GiftKind.Check,
-                    1000L,
-                    "USD",
-                    null,
-                    NonCashCategory.None,
+                    (GiftKind.Check, 1000L, "USD"),
+                    (null, NonCashCategory.None),
                     null,
                     new List<GiftBenefit>()),
             };
@@ -140,12 +130,12 @@ namespace AnointedAutomation.DonationReceipts.Example
             text.Append("Year-end giving statement for ")
                 .Append(statement.Year.ToString(CultureInfo.InvariantCulture))
                 .Append(", issued ")
-                .Append(statement.IssuedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+                .Append(statement.IssuedOn.ToString(DateFormat, CultureInfo.InvariantCulture))
                 .AppendLine(".");
             for (int i = 0; i < statement.Lines.Count; i++)
             {
                 StatementLine line = statement.Lines[i];
-                text.Append(line.GiftDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+                text.Append(line.GiftDate.ToString(DateFormat, CultureInfo.InvariantCulture))
                     .Append("  ")
                     .Append(line.GiftId.PadRight(16));
                 if (line.AmountMinor.HasValue)
@@ -188,10 +178,10 @@ namespace AnointedAutomation.DonationReceipts.Example
                 html.Append("<h1>").Append(WebUtility.HtmlEncode(receipt.OrganizationName)).AppendLine("</h1>");
                 html.Append("<p>EIN ").Append(WebUtility.HtmlEncode(receipt.OrganizationEin)).AppendLine("</p>");
                 html.Append("<p>Receipt ").Append(WebUtility.HtmlEncode(receipt.ReceiptNumber))
-                    .Append(" issued ").Append(receipt.IssuedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+                    .Append(" issued ").Append(receipt.IssuedOn.ToString(DateFormat, CultureInfo.InvariantCulture))
                     .Append(" to ").Append(WebUtility.HtmlEncode(receipt.DonorName))
                     .Append(" for gift ").Append(WebUtility.HtmlEncode(receipt.GiftId))
-                    .Append(" given on ").Append(receipt.GiftDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+                    .Append(" given on ").Append(receipt.GiftDate.ToString(DateFormat, CultureInfo.InvariantCulture))
                     .AppendLine(".</p>");
                 if (receipt.AmountMinor.HasValue)
                 {
@@ -208,6 +198,36 @@ namespace AnointedAutomation.DonationReceipts.Example
                 return html.ToString();
             }
 
+            /// <summary>Renders the year-end statement as one HTML document.</summary>
+            /// <param name="statement">The statement to render.</param>
+            /// <returns>The HTML document.</returns>
+            public string RenderHtml(YearEndStatement statement)
+            {
+                StringBuilder html = new StringBuilder();
+                html.AppendLine("<!doctype html>");
+                html.AppendLine("<html lang=\"en\">");
+                html.Append("<head><meta charset=\"utf-8\"><title>Year-end giving statement ")
+                    .Append(statement.Year.ToString(CultureInfo.InvariantCulture))
+                    .AppendLine("</title></head>");
+                html.AppendLine("<body>");
+                html.Append("<h1>").Append(WebUtility.HtmlEncode(statement.OrganizationName)).AppendLine("</h1>");
+                html.Append("<p>Household ").Append(WebUtility.HtmlEncode(statement.HouseholdId))
+                    .Append(" for ").Append(statement.Year.ToString(CultureInfo.InvariantCulture)).AppendLine("</p>");
+                for (int i = 0; i < statement.Lines.Count; i++)
+                {
+                    StatementLine line = statement.Lines[i];
+                    string amount = line.AmountMinor.HasValue
+                        ? MoneyFormat.Usd(line.AmountMinor.Value)
+                        : WebUtility.HtmlEncode(line.NonCashDescription) + " (not valued)";
+                    html.Append("<p>").Append(WebUtility.HtmlEncode(line.GiftId)).Append(' ')
+                        .Append(amount).Append(" ").Append(WebUtility.HtmlEncode(line.Statement)).AppendLine("</p>");
+                }
+
+                html.AppendLine("</body>");
+                html.AppendLine("</html>");
+                return html.ToString();
+            }
+
             /// <summary>Renders the receipt as one line of plain text.</summary>
             /// <param name="receipt">The receipt to render.</param>
             /// <returns>The plain text.</returns>
@@ -216,8 +236,18 @@ namespace AnointedAutomation.DonationReceipts.Example
                 string amount = receipt.AmountMinor.HasValue
                     ? MoneyFormat.Usd(receipt.AmountMinor.Value)
                     : receipt.NonCashDescription + " (not valued)";
-                return receipt.ReceiptNumber + " " + receipt.IssuedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                return receipt.ReceiptNumber + " " + receipt.IssuedOn.ToString(DateFormat, CultureInfo.InvariantCulture)
                     + " " + receipt.DonorName + " " + amount + " " + receipt.Statement;
+            }
+
+            /// <summary>Renders the year-end statement as plain text.</summary>
+            /// <param name="statement">The statement to render.</param>
+            /// <returns>The plain text.</returns>
+            public string RenderText(YearEndStatement statement)
+            {
+                string amount = MoneyFormat.Usd(statement.CashTotalMinor);
+                return statement.HouseholdId + " " + statement.Year.ToString(CultureInfo.InvariantCulture)
+                    + " " + amount + " " + statement.OrganizationName;
             }
         }
     }

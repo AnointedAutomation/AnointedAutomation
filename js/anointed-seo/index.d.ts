@@ -605,3 +605,18 @@ export interface WebBotAuthResult {
 }
 
 export function verifyWebBotAuth(request: unknown, options?: Record<string, unknown>): Promise<WebBotAuthResult>;
+
+/** The level of a log line: Warning or Error, never lower. */
+export type SeoLogLevel = "warning" | "error";
+
+/** The sink of the kit's log lines, called before a caught failure is returned, rethrown or handled. */
+export type SeoLogger = (level: SeoLogLevel, id: string, message: string, cause?: unknown) => void;
+
+/** The prefix of every log line the kit writes. */
+export const LOG_PREFIX: string;
+/** Routes the log lines of the kit to another sink. */
+export function setLogger(logger: SeoLogger): void;
+/** Puts the default console logger back. */
+export function resetLogger(): void;
+export function logWarning(id: string, message: string, cause?: unknown): void;
+export function logError(id: string, message: string, cause?: unknown): void;

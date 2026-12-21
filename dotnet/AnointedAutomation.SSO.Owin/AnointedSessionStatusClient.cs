@@ -1,8 +1,9 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using System;
+using System.Linq;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
@@ -23,9 +24,12 @@ namespace AnointedAutomation.SSO.Owin
     /// </summary>
     public class AnointedSessionStatusClient : IAnointedSessionStatus
     {
-        private readonly HttpClient _httpClient;
-        private readonly AnointedSessionStatusOptions _options;
         private readonly AnointedSessionStatusCache _cache;
+
+        private readonly HttpClient _httpClient;
+
+        private readonly AnointedSessionStatusOptions _options;
+
         private readonly TimeProvider _timeProvider;
 
         /// <summary>Creates the client. <see cref="Create"/> builds one with its own HttpClient and cache.</summary>
@@ -56,28 +60,6 @@ namespace AnointedAutomation.SSO.Owin
             _options = options;
             _cache = cache;
             _timeProvider = timeProvider;
-        }
-
-        /// <summary>
-        /// Builds a client with its own HttpClient (base address from the options, timeout twice the per-request
-        /// timeout), a new cache and the system clock. Keep ONE instance for the app (for example in a static
-        /// field set in Startup): the machine token and the answers are cached on it.
-        /// </summary>
-        /// <param name="options">Settings; validated here, so a missing ApiKey or AppName throws at startup.</param>
-        /// <returns>The client.</returns>
-        public static AnointedSessionStatusClient Create(AnointedSessionStatusOptions options)
-        {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
-            options.Validate();
-            HttpClient httpClient = new HttpClient
-            {
-                BaseAddress = options.BaseAddress,
-                Timeout = options.Timeout + options.Timeout,
-            };
-            return new AnointedSessionStatusClient(httpClient, options, new AnointedSessionStatusCache(), TimeProvider.System);
         }
 
         /// <summary>Checks one user's session. Never throws for provider or network failures (fail open).</summary>
@@ -136,60 +118,49 @@ namespace AnointedAutomation.SSO.Owin
             return answer;
         }
 
-        /// <summary>Calls session-status with a machine token, re-exchanging it once on a 401.</summary>
-        /// <param name="userId">The user id.</param>
-        /// <param name="grant">The grant flag.</param>
-        /// <param name="cancellationToken">The caller's token.</param>
-        /// <returns>The parsed answer, or Unknown for a non-200.</returns>
-        private async Task<AnointedSessionCheck> QueryAsync(string userId, bool grant, CancellationToken cancellationToken)
+        /// <summary>
+        /// Builds a client with its own HttpClient (base address from the options, timeout twice the per-request
+        /// timeout), a new cache and the system clock. Keep ONE instance for the app (for example in a static
+        /// field set in Startup): the machine token and the answers are cached on it.
+        /// </summary>
+        /// <param name="options">Settings; validated here, so a missing ApiKey or AppName throws at startup.</param>
+        /// <returns>The client.</returns>
+        public static AnointedSessionStatusClient Create(AnointedSessionStatusOptions options)
         {
-            string token = await GetMachineTokenAsync(null, cancellationToken).ConfigureAwait(false);
-            using (HttpResponseMessage first = await SendStatusAsync(userId, grant, token, cancellationToken).ConfigureAwait(false))
+            if (options == null)
             {
-                if (first.StatusCode != HttpStatusCode.Unauthorized)
+                throw new ArgumentNullException(nameof(options));
+            }
+            options.Validate();
+            HttpClient httpClient = new HttpClient
+            {
+                BaseAddress = options.BaseAddress,
+                Timeout = options.Timeout + options.Timeout,
+            };
+            return new AnointedSessionStatusClient(httpClient, options, new AnointedSessionStatusCache(), TimeProvider.System);
+        }
+
+        /// <summary>Parses <c>{"Data":{"token":"...","expiresAt":"..."}}</c> case-insensitively.</summary>
+        /// <param name="body">The JSON body.</param>
+        /// <returns>The token and its expiry.</returns>
+        /// <exception cref="AnointedSessionStatusException">A field is missing or unreadable.</exception>
+        internal static MachineToken ParseMachineToken(string body)
+        {
+            using (JsonDocument document = JsonDocument.Parse(body))
+            {
+                JsonElement root = document.RootElement;
+                if (root.ValueKind != JsonValueKind.Object || !TryFind(root, "data", out JsonElement data) || data.ValueKind != JsonValueKind.Object)
                 {
-                    return await ReadStatusAsync(first, cancellationToken).ConfigureAwait(false);
+                    throw new AnointedSessionStatusException("machine-token body has no Data object");
                 }
+                string token = ReadMachineToken(data);
+                if (!TryFind(data, "expiresAt", out JsonElement expiresElement) || expiresElement.ValueKind != JsonValueKind.String
+                    || !DateTimeOffset.TryParse(expiresElement.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset expiresAt))
+                {
+                    throw new AnointedSessionStatusException("machine-token body has no readable expiresAt");
+                }
+                return new MachineToken(token, expiresAt);
             }
-            token = await GetMachineTokenAsync(token, cancellationToken).ConfigureAwait(false);
-            using (HttpResponseMessage second = await SendStatusAsync(userId, grant, token, cancellationToken).ConfigureAwait(false))
-            {
-                return await ReadStatusAsync(second, cancellationToken).ConfigureAwait(false);
-            }
-        }
-
-        /// <summary>Sends one session-status request with the per-request timeout.</summary>
-        /// <param name="userId">The user id.</param>
-        /// <param name="grant">The grant flag.</param>
-        /// <param name="token">The machine token.</param>
-        /// <param name="cancellationToken">The caller's token.</param>
-        /// <returns>The response (the caller disposes it).</returns>
-        private async Task<HttpResponseMessage> SendStatusAsync(string userId, bool grant, string token, CancellationToken cancellationToken)
-        {
-            string relative = AnointedAutomationDefaults.SessionStatusPath + "?userId=" + Uri.EscapeDataString(userId) + "&grant=" + (grant ? "true" : "false");
-            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, new Uri(_options.BaseAddress, relative)))
-            using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-            {
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-                timeout.CancelAfter(_options.Timeout);
-                HttpResponseMessage response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, timeout.Token).ConfigureAwait(false);
-                return response;
-            }
-        }
-
-        /// <summary>Turns a session-status response into a check.</summary>
-        /// <param name="response">The response.</param>
-        /// <param name="cancellationToken">The caller's token.</param>
-        /// <returns>Active or Ended for a well-formed 200; Unknown for any other status.</returns>
-        private static async Task<AnointedSessionCheck> ReadStatusAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-        {
-            if (response.StatusCode != HttpStatusCode.OK)
-            {
-                return AnointedSessionCheck.Unknown("session-status answered HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
-            }
-            string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-            return ParseStatus(body);
         }
 
         /// <summary>
@@ -217,16 +188,35 @@ namespace AnointedAutomation.SSO.Owin
                 {
                     throw new AnointedSessionStatusException("session-status body has no Data object");
                 }
-                if (!TryFind(data, "active", out JsonElement active) || (active.ValueKind != JsonValueKind.True && active.ValueKind != JsonValueKind.False))
+                return ReadStatus(data);
+            }
+        }
+
+        /// <summary>POSTs the API key to the machine token endpoint.</summary>
+        /// <param name="cancellationToken">The caller's token.</param>
+        /// <returns>The token and its expiry.</returns>
+        /// <exception cref="AnointedSessionStatusException">The exchange did not answer 200 with a token.</exception>
+        private async Task<MachineToken> ExchangeAsync(CancellationToken cancellationToken)
+        {
+            Dictionary<string, string> payload = new Dictionary<string, string>
+            {
+                { "apiKey", AnointedRequiredSetting.Text(_options.ApiKey, "AnointedSessionStatusOptions.ApiKey") },
+                { "name", AnointedRequiredSetting.Text(_options.AppName, "AnointedSessionStatusOptions.AppName") },
+            };
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, new Uri(_options.BaseAddress, AnointedAutomationDefaults.MachineTokenPath)))
+            using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+                timeout.CancelAfter(_options.Timeout);
+                using (HttpResponseMessage response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, timeout.Token).ConfigureAwait(false))
                 {
-                    throw new AnointedSessionStatusException("session-status Data.active is not a boolean");
+                    if (response.StatusCode != HttpStatusCode.OK)
+                    {
+                        throw new AnointedSessionStatusException("machine-token exchange answered HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
+                    }
+                    string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    return ParseMachineToken(body);
                 }
-                string? reason = null;
-                if (TryFind(data, "reason", out JsonElement reasonElement) && reasonElement.ValueKind == JsonValueKind.String)
-                {
-                    reason = reasonElement.GetString();
-                }
-                return active.ValueKind == JsonValueKind.True ? AnointedSessionCheck.Active(reason) : AnointedSessionCheck.Ended(reason);
             }
         }
 
@@ -260,62 +250,86 @@ namespace AnointedAutomation.SSO.Owin
             }
         }
 
-        /// <summary>POSTs the API key to the machine token endpoint.</summary>
+        /// <summary>Calls session-status with a machine token, re-exchanging it once on a 401.</summary>
+        /// <param name="userId">The user id.</param>
+        /// <param name="grant">The grant flag.</param>
         /// <param name="cancellationToken">The caller's token.</param>
-        /// <returns>The token and its expiry.</returns>
-        /// <exception cref="AnointedSessionStatusException">The exchange did not answer 200 with a token.</exception>
-        private async Task<MachineToken> ExchangeAsync(CancellationToken cancellationToken)
+        /// <returns>The parsed answer, or Unknown for a non-200.</returns>
+        private async Task<AnointedSessionCheck> QueryAsync(string userId, bool grant, CancellationToken cancellationToken)
         {
-            Dictionary<string, string> payload = new Dictionary<string, string>
+            string token = await GetMachineTokenAsync(null, cancellationToken).ConfigureAwait(false);
+            using (HttpResponseMessage first = await SendStatusAsync(userId, grant, token, cancellationToken).ConfigureAwait(false))
             {
-                { "apiKey", AnointedRequiredSetting.Text(_options.ApiKey, "AnointedSessionStatusOptions.ApiKey") },
-                { "name", AnointedRequiredSetting.Text(_options.AppName, "AnointedSessionStatusOptions.AppName") },
-            };
-            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, new Uri(_options.BaseAddress, AnointedAutomationDefaults.MachineTokenPath)))
-            using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
-            {
-                request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
-                timeout.CancelAfter(_options.Timeout);
-                using (HttpResponseMessage response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, timeout.Token).ConfigureAwait(false))
+                if (first.StatusCode != HttpStatusCode.Unauthorized)
                 {
-                    if (response.StatusCode != HttpStatusCode.OK)
-                    {
-                        throw new AnointedSessionStatusException("machine-token exchange answered HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
-                    }
-                    string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    return ParseMachineToken(body);
+                    return await ReadStatusAsync(first).ConfigureAwait(false);
                 }
+            }
+            token = await GetMachineTokenAsync(token, cancellationToken).ConfigureAwait(false);
+            using (HttpResponseMessage second = await SendStatusAsync(userId, grant, token, cancellationToken).ConfigureAwait(false))
+            {
+                return await ReadStatusAsync(second).ConfigureAwait(false);
             }
         }
 
-        /// <summary>Parses <c>{"Data":{"token":"...","expiresAt":"..."}}</c> case-insensitively.</summary>
-        /// <param name="body">The JSON body.</param>
-        /// <returns>The token and its expiry.</returns>
-        /// <exception cref="AnointedSessionStatusException">A field is missing or unreadable.</exception>
-        internal static MachineToken ParseMachineToken(string body)
+        private static string ReadMachineToken(JsonElement data)
         {
-            using (JsonDocument document = JsonDocument.Parse(body))
+            string? token = null;
+            if (TryFind(data, "token", out JsonElement tokenElement) && tokenElement.ValueKind == JsonValueKind.String)
             {
-                JsonElement root = document.RootElement;
-                if (root.ValueKind != JsonValueKind.Object || !TryFind(root, "data", out JsonElement data) || data.ValueKind != JsonValueKind.Object)
-                {
-                    throw new AnointedSessionStatusException("machine-token body has no Data object");
-                }
-                string? token = null;
-                if (TryFind(data, "token", out JsonElement tokenElement) && tokenElement.ValueKind == JsonValueKind.String)
-                {
-                    token = tokenElement.GetString();
-                }
-                if (token == null || token.Length == 0)
-                {
-                    throw new AnointedSessionStatusException("machine-token body has no token");
-                }
-                if (!TryFind(data, "expiresAt", out JsonElement expiresElement) || expiresElement.ValueKind != JsonValueKind.String
-                    || !DateTimeOffset.TryParse(expiresElement.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset expiresAt))
-                {
-                    throw new AnointedSessionStatusException("machine-token body has no readable expiresAt");
-                }
-                return new MachineToken(token, expiresAt);
+                token = tokenElement.GetString();
+            }
+            if (token == null || token.Length == 0)
+            {
+                throw new AnointedSessionStatusException("machine-token body has no token");
+            }
+            return token;
+        }
+
+        private static AnointedSessionCheck ReadStatus(JsonElement data)
+        {
+            if (!TryFind(data, "active", out JsonElement active) || (active.ValueKind != JsonValueKind.True && active.ValueKind != JsonValueKind.False))
+            {
+                throw new AnointedSessionStatusException("session-status Data.active is not a boolean");
+            }
+            string? reason = null;
+            if (TryFind(data, "reason", out JsonElement reasonElement) && reasonElement.ValueKind == JsonValueKind.String)
+            {
+                reason = reasonElement.GetString();
+            }
+            return active.ValueKind == JsonValueKind.True ? AnointedSessionCheck.Active(reason) : AnointedSessionCheck.Ended(reason);
+        }
+
+        /// <summary>Turns a session-status response into a check.</summary>
+        /// <param name="response">The response.</param>
+        /// <returns>Active or Ended for a well-formed 200; Unknown for any other status.</returns>
+        private static async Task<AnointedSessionCheck> ReadStatusAsync(HttpResponseMessage response)
+        {
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                return AnointedSessionCheck.Unknown("session-status answered HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
+            }
+            string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            return ParseStatus(body);
+        }
+
+        /// <summary>Sends one session-status request with the per-request timeout.</summary>
+        /// <param name="userId">The user id.</param>
+        /// <param name="grant">The grant flag.</param>
+        /// <param name="token">The machine token.</param>
+        /// <param name="cancellationToken">The caller's token.</param>
+        /// <returns>The response (the caller disposes it).</returns>
+        private async Task<HttpResponseMessage> SendStatusAsync(string userId, bool grant, string token, CancellationToken cancellationToken)
+        {
+            string relative = AnointedAutomationDefaults.SessionStatusPath + "?userId=" + Uri.EscapeDataString(userId) + "&grant=" + (grant ? "true" : "false");
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, new Uri(_options.BaseAddress, relative)))
+            using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                timeout.CancelAfter(_options.Timeout);
+                HttpResponseMessage response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, timeout.Token).ConfigureAwait(false);
+                return response;
             }
         }
 
@@ -326,16 +340,11 @@ namespace AnointedAutomation.SSO.Owin
         /// <returns>True when found.</returns>
         private static bool TryFind(JsonElement element, string name, out JsonElement value)
         {
-            foreach (JsonProperty property in element.EnumerateObject())
-            {
-                if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    value = property.Value;
-                    return true;
-                }
-            }
-            value = default(JsonElement);
-            return false;
+            value = element.EnumerateObject()
+                .Where(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase))
+                .Select(item => item.Value)
+                .FirstOrDefault();
+            return value.ValueKind != JsonValueKind.Undefined;
         }
 
         /// <summary>A machine token and when it expires.</summary>
@@ -350,11 +359,13 @@ namespace AnointedAutomation.SSO.Owin
                 ExpiresAt = expiresAt;
             }
 
-            /// <summary>The bearer token.</summary>
-            public string Token { get; }
-
             /// <summary>When the token expires.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
             public DateTimeOffset ExpiresAt { get; }
+
+            /// <summary>The bearer token.</summary>
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public string Token { get; }
         }
     }
 
@@ -364,46 +375,25 @@ namespace AnointedAutomation.SSO.Owin
     /// </summary>
     public class AnointedSessionStatusCache
     {
-        private readonly ConcurrentDictionary<string, CachedAnswer> _answers = new ConcurrentDictionary<string, CachedAnswer>(StringComparer.Ordinal);
-
-        private readonly object _failureLogGate = new object();
-        private DateTimeOffset _failureLogWindowStart = DateTimeOffset.MinValue;
-        private int _suppressedFailureLogs;
-
         /// <summary>How long one logged fail-open warning covers; the rest in that window are counted, not logged.</summary>
         internal static readonly TimeSpan FailureLogWindow = TimeSpan.FromMinutes(5);
 
-        /// <summary>
-        /// True for the first fail-open failure in a window (log it as a Warning); false for the rest (counted).
-        /// </summary>
-        /// <param name="now">The current time.</param>
-        /// <param name="suppressedBefore">On true: how many failures were not logged in the previous window.</param>
-        /// <returns>True to log at Warning.</returns>
-        internal bool TryStartFailureLogWindow(DateTimeOffset now, out int suppressedBefore)
-        {
-            lock (_failureLogGate)
-            {
-                if (now - _failureLogWindowStart >= FailureLogWindow)
-                {
-                    suppressedBefore = _suppressedFailureLogs;
-                    _suppressedFailureLogs = 0;
-                    _failureLogWindowStart = now;
-                    return true;
-                }
-                _suppressedFailureLogs++;
-                suppressedBefore = 0;
-                return false;
-            }
-        }
+        private readonly ConcurrentDictionary<string, CachedAnswer> _answers = new ConcurrentDictionary<string, CachedAnswer>(StringComparer.Ordinal);
 
-        /// <summary>Serializes machine token exchanges.</summary>
-        internal SemaphoreSlim TokenGate { get; } = new SemaphoreSlim(1, 1);
+        private readonly object _failureLogGate = new object();
+
+        private DateTimeOffset _failureLogWindowStart = DateTimeOffset.MinValue;
+
+        private int _suppressedFailureLogs;
 
         /// <summary>The current machine token, or null.</summary>
         internal string? MachineToken { get; set; }
 
         /// <summary>When the current machine token must be re-exchanged.</summary>
         internal DateTimeOffset MachineTokenRefreshAt { get; set; }
+
+        /// <summary>Serializes machine token exchanges.</summary>
+        internal SemaphoreSlim TokenGate { get; } = new SemaphoreSlim(1, 1);
 
         /// <summary>Reads a cached answer that has not expired.</summary>
         /// <param name="key">The (grant, userId) key.</param>
@@ -433,6 +423,29 @@ namespace AnointedAutomation.SSO.Owin
                 }
             }
             _answers[key] = new CachedAnswer(answer, now + lifetime);
+        }
+
+        /// <summary>
+        /// True for the first fail-open failure in a window (log it as a Warning); false for the rest (counted).
+        /// </summary>
+        /// <param name="now">The current time.</param>
+        /// <param name="suppressedBefore">On true: how many failures were not logged in the previous window.</param>
+        /// <returns>True to log at Warning.</returns>
+        internal bool TryStartFailureLogWindow(DateTimeOffset now, out int suppressedBefore)
+        {
+            lock (_failureLogGate)
+            {
+                if (now - _failureLogWindowStart >= FailureLogWindow)
+                {
+                    suppressedBefore = _suppressedFailureLogs;
+                    _suppressedFailureLogs = 0;
+                    _failureLogWindowStart = now;
+                    return true;
+                }
+                _suppressedFailureLogs++;
+                suppressedBefore = 0;
+                return false;
+            }
         }
 
         /// <summary>A cached answer and its expiry.</summary>

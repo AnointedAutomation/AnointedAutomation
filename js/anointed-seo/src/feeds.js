@@ -2,6 +2,7 @@
 
 import { gzipSync } from "node:zlib";
 import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
+import { isAbsoluteHttpUrl as isHttpUrl } from "./url.js";
 
 /** Product condition values, matching AnointedAutomation.SEO.Feeds.ProductCondition. */
 export const ProductCondition = Object.freeze({
@@ -413,18 +414,6 @@ function tsvCell(value) {
 
 function blank(value) {
   return value === undefined || value === null || (typeof value === "string" && value.trim() === "");
-}
-
-function isHttpUrl(value) {
-  if (typeof value !== "string") {
-    return false;
-  }
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
 }
 
 function assertPublishable(products, target) {

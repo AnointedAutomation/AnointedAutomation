@@ -15,6 +15,30 @@ namespace AnointedAutomation.Mathematics.Tests
     /// </summary>
     public class UniversalPropositionsTests
     {
+
+        [Fact]
+        public void All_ContainsEveryDeclaredProposition()
+        {
+            Assert.Equal(79, UniversalPropositions.All.Count);
+        }
+
+        [Fact]
+        public void All_HasNoDuplicateNames()
+        {
+            HashSet<string> names = new HashSet<string>(System.StringComparer.Ordinal);
+            foreach (Proposition proposition in UniversalPropositions.All)
+            {
+                Assert.True(names.Add(proposition.Name));
+            }
+        }
+
+        [Fact]
+        public void ConjectureBackedPropositions_StandNull()
+        {
+            Assert.Equal(TruthValue.Unknown, UniversalPropositions.CollatzTerminates.Standing);
+            Assert.Equal(TruthValue.Unknown, UniversalPropositions.GoldbachHolds.Standing);
+            Assert.Equal(TruthValue.Unknown, UniversalPropositions.RiemannZerosOnCriticalLine.Standing);
+        }
         [Fact]
         public void EveryProposition_IsNotNull()
         {
@@ -42,15 +66,6 @@ namespace AnointedAutomation.Mathematics.Tests
         }
 
         [Fact]
-        public void NothingHere_IsBeyondObservation()
-        {
-            foreach (Proposition proposition in UniversalPropositions.All)
-            {
-                Assert.Equal(Testability.EmpiricallyTestable, proposition.Testability);
-            }
-        }
-
-        [Fact]
         public void LawPropositions_StandTrue()
         {
             Assert.Equal(TruthValue.True, UniversalPropositions.NonContradiction.Standing);
@@ -72,27 +87,12 @@ namespace AnointedAutomation.Mathematics.Tests
         }
 
         [Fact]
-        public void ConjectureBackedPropositions_StandNull()
+        public void NothingHere_IsBeyondObservation()
         {
-            Assert.Equal(TruthValue.Unknown, UniversalPropositions.CollatzTerminates.Standing);
-            Assert.Equal(TruthValue.Unknown, UniversalPropositions.GoldbachHolds.Standing);
-            Assert.Equal(TruthValue.Unknown, UniversalPropositions.RiemannZerosOnCriticalLine.Standing);
-        }
-
-        [Fact]
-        public void All_HasNoDuplicateNames()
-        {
-            HashSet<string> names = new HashSet<string>(System.StringComparer.Ordinal);
             foreach (Proposition proposition in UniversalPropositions.All)
             {
-                Assert.True(names.Add(proposition.Name));
+                Assert.Equal(Testability.EmpiricallyTestable, proposition.Testability);
             }
-        }
-
-        [Fact]
-        public void All_ContainsEveryDeclaredProposition()
-        {
-            Assert.Equal(79, UniversalPropositions.All.Count);
         }
     }
 }

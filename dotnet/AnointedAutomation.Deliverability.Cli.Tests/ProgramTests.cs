@@ -31,27 +31,6 @@ namespace AnointedAutomation.Deliverability.Cli.Tests
             Assert.Contains("Usage: anointed-deliverability", output.ToString(), StringComparison.Ordinal);
         }
 
-        /// <summary>Proves an unknown argument prints the usage to standard error and exits 2.</summary>
-        [Fact]
-        public async Task Main_UnknownArg_Returns2()
-        {
-            StringWriter error = new StringWriter();
-            TextWriter originalError = Console.Error;
-            Console.SetError(error);
-            int exitCode;
-            try
-            {
-                exitCode = await Program.Main(new[] { "--bogus" });
-            }
-            finally
-            {
-                Console.SetError(originalError);
-            }
-
-            Assert.Equal(2, exitCode);
-            Assert.Contains("Usage: anointed-deliverability", error.ToString(), StringComparison.Ordinal);
-        }
-
         /// <summary>Proves no arguments is a usage error, not a silent success.</summary>
         [Fact]
         public async Task Main_NoArgs_Returns2()
@@ -78,6 +57,27 @@ namespace AnointedAutomation.Deliverability.Cli.Tests
         public async Task Main_NullArgs_Throws()
         {
             await Assert.ThrowsAsync<ArgumentNullException>(() => Program.Main(null!));
+        }
+
+        /// <summary>Proves an unknown argument prints the usage to standard error and exits 2.</summary>
+        [Fact]
+        public async Task Main_UnknownArg_Returns2()
+        {
+            StringWriter error = new StringWriter();
+            TextWriter originalError = Console.Error;
+            Console.SetError(error);
+            int exitCode;
+            try
+            {
+                exitCode = await Program.Main(new[] { "--bogus" });
+            }
+            finally
+            {
+                Console.SetError(originalError);
+            }
+
+            Assert.Equal(2, exitCode);
+            Assert.Contains("Usage: anointed-deliverability", error.ToString(), StringComparison.Ordinal);
         }
     }
 }

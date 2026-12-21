@@ -12,7 +12,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>ASP.NET Core middleware for the Anointed SEO kit: permanent redirects from a RedirectTable with canonical URL enforcement, and Markdown content negotiation (Accept: text/markdown and .md URLs) with Vary: Accept.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <PackageTags>seo;aspnetcore;middleware;redirects;canonical;markdown;agents</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/develop/dotnet/AnointedAutomation.SEO.AspNetCore</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>

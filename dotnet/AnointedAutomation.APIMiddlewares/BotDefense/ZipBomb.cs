@@ -15,10 +15,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     /// </summary>
     public static class ZipBomb
     {
-        /// <summary>The largest expanded size accepted (16 GiB).</summary>
-        public const long MaxExpandedBytes = 16L * 1024 * 1024 * 1024;
 
         private const int ChunkBytes = 1024 * 1024;
+        /// <summary>The largest expanded size accepted (16 GiB).</summary>
+        public const long MaxExpandedBytes = 16L * 1024 * 1024 * 1024;
 
         private static readonly ConcurrentDictionary<long, byte[]> Cache = new ConcurrentDictionary<long, byte[]>();
 

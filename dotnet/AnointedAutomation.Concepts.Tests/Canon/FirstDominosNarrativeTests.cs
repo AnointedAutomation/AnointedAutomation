@@ -20,18 +20,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     [Trait("Canon", "EthiopicNonLoadBearing")]
     public class FirstDominosNarrativeTests
     {
-        [Fact]
-        public void TheRisenLordRevealsHimselfToTheApostlesAfterTheResurrection_IsADivineAct()
-        {
-            // On the evening after His resurrection the Lord shows Himself living to the apostles and,
-            // at their request, begins to teach them the things that must come to pass. (1 Covenant /
-            // Testamentum Domini I, prologue: the self-revelation of the risen Lord)
-            // Christ, raised, teaching truth and keeping His covenant promise to His own.
-            OracleHarness.DivineAct(OracleHarness.Grounded("the risen Lord reveals Himself to the apostles and teaches them after His resurrection",
-                Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.PromiseFulfilled),
-                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
-        }
 
         [Fact]
         public void ChristForetellsTheSignsOfTheEndToWarnAndPrepareTheFaithful_IsADivineAct()
@@ -46,16 +34,13 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheLordChargesTheFaithfulToEndureAndKeepCovenantInPersecution_IsRighteous()
+        public void FalseTeachersCorruptTheApostlesDoctrineAndLeadTheFlockAstray_IsSin()
         {
-            // The faithful are set in the midst of wolves, despised by the worldly; the Lord charges them
-            // to stand firm, keep His covenant, and hold fast in patience. (1 Covenant I: exhortation to
-            // endurance amid persecution)
-            // The disciple's steadfastness: courageous faith, patient endurance, and covenant loyalty.
-            OracleHarness.Righteous(OracleHarness.Grounded("the faithful endure persecution and keep the Lord's covenant",
-                Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Patience),
-                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
+            // The Order commands that heretics and false teachers who corrupt the doctrine of the Lord and
+            // His apostles be rejected. (1 Covenant I: against false teaching and heresy)
+            // Deceit and rebellion against the truth, sowing division among the faithful.
+            OracleHarness.Sin(OracleHarness.Witness("false teachers corrupt the apostolic doctrine and lead the flock astray",
+                new Deceit(), new FalseWitness(), new Rebellion(), new SowingDiscord(), new Blasphemy()));
         }
 
         [Fact]
@@ -83,17 +68,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheChurchOrdainsTheBishopToShepherdAndGuardTheFlock_IsRighteous()
-        {
-            // The Order sets out the ordination of the bishop, who is to feed, guard, and teach the flock
-            // as a faithful shepherd. (1 Covenant I: the ordination and office of the bishop)
-            // Faithful obedience that protects and teaches the people of God.
-            OracleHarness.Righteous(OracleHarness.Witness("the Church ordains the bishop to shepherd, guard, and teach the flock",
-                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.TeachingTruth),
-                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
-        }
-
-        [Fact]
         public void TheBishopMustBeBlamelessMercifulAndHospitable_IsRighteous()
         {
             // The bishop is to be without reproach, self-controlled, gentle, merciful to the poor, and
@@ -105,17 +79,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheWidowsAndDeaconsServeThePoorSickAndImprisoned_IsRighteous()
-        {
-            // The Order appoints the widows to prayer and the deacons to minister to the poor, the sick,
-            // and those in prison. (1 Covenant I: the order of widows and deacons; the care of the needy)
-            // Mercy embodied: feeding the hungry, tending the sick, and visiting the imprisoned.
-            OracleHarness.Righteous(OracleHarness.Witness("the widows pray and the deacons serve the poor, the sick, and the imprisoned",
-                VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.CaringForTheSick), VirtueCatalog.Concept(VirtueId.VisitingThePrisoner),
-                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Kindness)));
-        }
-
-        [Fact]
         public void TheChurchClothesTheNakedAndGivesDrinkToTheThirsty_IsRighteous()
         {
             // The faithful bring their offerings so that the naked are clothed and the thirsty given drink
@@ -124,17 +87,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.Righteous(OracleHarness.Witness("the Church clothes the naked and gives drink to the thirsty from its offerings",
                 VirtueCatalog.Concept(VirtueId.ClothingTheNaked), VirtueCatalog.Concept(VirtueId.GivingDrink), VirtueCatalog.Concept(VirtueId.Generosity),
                 VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Compassion)));
-        }
-
-        [Fact]
-        public void TheConvertRenouncesEvilAndIsBaptizedUntoTheLord_IsRighteous()
-        {
-            // The Order of baptism: the catechumen renounces the devil and his works, is washed, and is
-            // sealed unto the Lord. (1 Covenant I: the order of baptism)
-            // A turning from evil to God: repentance, cleansing, and faithful worship.
-            OracleHarness.Righteous(OracleHarness.Witness("the convert renounces evil and is baptized and sealed unto the Lord",
-                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Worship),
-                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]
@@ -151,14 +103,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheUnworthyManSeizesTheHolyOfficeForGain_IsSin()
+        public void TheChurchOrdainsTheBishopToShepherdAndGuardTheFlock_IsRighteous()
         {
-            // The Order warns against the man who pushes himself forward to office out of pride and greed
-            // rather than calling. (1 Covenant I: against unworthy and ambitious ordination)
-            // Ambition and avarice corrupting the holy office: pride, greed, and self-seeking.
-            OracleHarness.Sin(OracleHarness.Grounded("an unworthy, greedy man seizes the holy office for gain",
-                Grounding.InIdol("self"),
-                new Pride(), new Greed(), new SelfishAmbition(), new SelfSeeking(), new Boasting()));
+            // The Order sets out the ordination of the bishop, who is to feed, guard, and teach the flock
+            // as a faithful shepherd. (1 Covenant I: the ordination and office of the bishop)
+            // Faithful obedience that protects and teaches the people of God.
+            OracleHarness.Righteous(OracleHarness.Witness("the Church ordains the bishop to shepherd, guard, and teach the flock",
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.TeachingTruth),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -172,13 +124,61 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void FalseTeachersCorruptTheApostlesDoctrineAndLeadTheFlockAstray_IsSin()
+        public void TheConvertRenouncesEvilAndIsBaptizedUntoTheLord_IsRighteous()
         {
-            // The Order commands that heretics and false teachers who corrupt the doctrine of the Lord and
-            // His apostles be rejected. (1 Covenant I: against false teaching and heresy)
-            // Deceit and rebellion against the truth, sowing division among the faithful.
-            OracleHarness.Sin(OracleHarness.Witness("false teachers corrupt the apostolic doctrine and lead the flock astray",
-                new Deceit(), new FalseWitness(), new Rebellion(), new SowingDiscord(), new Blasphemy()));
+            // The Order of baptism: the catechumen renounces the devil and his works, is washed, and is
+            // sealed unto the Lord. (1 Covenant I: the order of baptism)
+            // A turning from evil to God: repentance, cleansing, and faithful worship.
+            OracleHarness.Righteous(OracleHarness.Witness("the convert renounces evil and is baptized and sealed unto the Lord",
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Worship),
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
+        }
+
+        [Fact]
+        public void TheLordChargesTheFaithfulToEndureAndKeepCovenantInPersecution_IsRighteous()
+        {
+            // The faithful are set in the midst of wolves, despised by the worldly; the Lord charges them
+            // to stand firm, keep His covenant, and hold fast in patience. (1 Covenant I: exhortation to
+            // endurance amid persecution)
+            // The disciple's steadfastness: courageous faith, patient endurance, and covenant loyalty.
+            OracleHarness.Righteous(OracleHarness.Grounded("the faithful endure persecution and keep the Lord's covenant",
+                Grounding.InGod(),
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Patience),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
+        }
+        [Fact]
+        public void TheRisenLordRevealsHimselfToTheApostlesAfterTheResurrection_IsADivineAct()
+        {
+            // On the evening after His resurrection the Lord shows Himself living to the apostles and,
+            // at their request, begins to teach them the things that must come to pass. (1 Covenant /
+            // Testamentum Domini I, prologue: the self-revelation of the risen Lord)
+            // Christ, raised, teaching truth and keeping His covenant promise to His own.
+            OracleHarness.DivineAct(OracleHarness.Grounded("the risen Lord reveals Himself to the apostles and teaches them after His resurrection",
+                Grounding.InGod(),
+                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.PromiseFulfilled),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
+        }
+
+        [Fact]
+        public void TheUnworthyManSeizesTheHolyOfficeForGain_IsSin()
+        {
+            // The Order warns against the man who pushes himself forward to office out of pride and greed
+            // rather than calling. (1 Covenant I: against unworthy and ambitious ordination)
+            // Ambition and avarice corrupting the holy office: pride, greed, and self-seeking.
+            OracleHarness.Sin(OracleHarness.Grounded("an unworthy, greedy man seizes the holy office for gain",
+                Grounding.InIdol("self"),
+                new Pride(), new Greed(), new SelfishAmbition(), new SelfSeeking(), new Boasting()));
+        }
+
+        [Fact]
+        public void TheWidowsAndDeaconsServeThePoorSickAndImprisoned_IsRighteous()
+        {
+            // The Order appoints the widows to prayer and the deacons to minister to the poor, the sick,
+            // and those in prison. (1 Covenant I: the order of widows and deacons; the care of the needy)
+            // Mercy embodied: feeding the hungry, tending the sick, and visiting the imprisoned.
+            OracleHarness.Righteous(OracleHarness.Witness("the widows pray and the deacons serve the poor, the sick, and the imprisoned",
+                VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.CaringForTheSick), VirtueCatalog.Concept(VirtueId.VisitingThePrisoner),
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
     }
 }

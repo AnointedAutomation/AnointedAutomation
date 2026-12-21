@@ -12,6 +12,13 @@ namespace AnointedAutomation.Voice.Tests
 {
     public class NullRejectionTests
     {
+
+        [Fact]
+        public void TokenIssuerAndValidator_RejectNullSecret()
+        {
+            Assert.Throws<ArgumentException>(() => new VoiceTokenIssuer(NullArgument.Of<byte[]>()));
+            Assert.Throws<ArgumentException>(() => new VoiceTokenValidator(NullArgument.Of<byte[]>()));
+        }
         [Fact]
         public void VoiceRegistry_RejectsNullOptionsMetricsAndClock()
         {
@@ -28,13 +35,6 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Throws<ArgumentNullException>(() => new VoiceServer(NullArgument.Of<VoiceServerOptions>(), NullArgument.Of<X509Certificate2>(), validator, secret));
             Assert.Throws<ArgumentNullException>(() => new VoiceServer(new VoiceServerOptions(), NullArgument.Of<X509Certificate2>(), validator, secret));
             Assert.Throws<ArgumentNullException>(() => new VoiceServer(new VoiceServerOptions(), NullArgument.Of<X509Certificate2>(), NullArgument.Of<VoiceTokenValidator>(), secret));
-        }
-
-        [Fact]
-        public void TokenIssuerAndValidator_RejectNullSecret()
-        {
-            Assert.Throws<ArgumentException>(() => new VoiceTokenIssuer(NullArgument.Of<byte[]>()));
-            Assert.Throws<ArgumentException>(() => new VoiceTokenValidator(NullArgument.Of<byte[]>()));
         }
     }
 }

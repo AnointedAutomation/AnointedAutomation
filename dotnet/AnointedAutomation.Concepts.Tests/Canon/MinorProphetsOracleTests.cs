@@ -11,11 +11,12 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // Oracle 33-44: the Twelve (Hosea through Malachi).
     public class MinorProphetsOracleTests
     {
+
         [Fact]
-        public void Hosea_IDesireMercyNotSacrifice_IsADivineAct()
+        public void Amos_LetJusticeRollOn_IsRighteous()
         {
-            // "I desire mercy, not sacrifice." (Hosea 6:6) God's redeeming love for the unfaithful.
-            OracleHarness.DivineAct(OracleHarness.Witness("I desire mercy", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
+            // "Let justice roll on like a river." (Amos 5:24)
+            OracleHarness.Righteous(OracleHarness.Witness("let justice roll", VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.DefendingTheWeak)));
         }
 
         [Fact]
@@ -26,19 +27,23 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void Amos_LetJusticeRollOn_IsRighteous()
+        public void Habakkuk_TheRighteousLiveByFaith_IsRighteous()
         {
-            // "Let justice roll on like a river." (Amos 5:24)
-            OracleHarness.Righteous(OracleHarness.Witness("let justice roll", VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.DefendingTheWeak)));
+            // "The righteous person will live by his faithfulness." (Habakkuk 2:4)
+            OracleHarness.Righteous(OracleHarness.Witness("the righteous live by faith", VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
-        public void Micah_ActJustlyLoveMercyWalkHumbly_IsRighteous()
+        public void Haggai_RebuildTheHousePutGodFirst_IsRighteous()
         {
-            // "Act justly, love mercy, walk humbly with your God." (Micah 6:8) The whole of God's
-            // character in one calling.
-            OracleHarness.Righteous(OracleHarness.Witness("act justly, love mercy, walk humbly",
-                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Humility)));
+            // "Give careful thought to your ways ... build the house." (Haggai 1:7-8)
+            OracleHarness.Righteous(OracleHarness.Witness("rebuild the LORD's house", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
+        }
+        [Fact]
+        public void Hosea_IDesireMercyNotSacrifice_IsADivineAct()
+        {
+            // "I desire mercy, not sacrifice." (Hosea 6:6) God's redeeming love for the unfaithful.
+            OracleHarness.DivineAct(OracleHarness.Witness("I desire mercy", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -49,17 +54,26 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void Obadiah_GloatingOverABrothersFall_IsSin()
-        {
-            // Edom gloats and joins in the violence against Jacob (Obadiah 10-14).
-            OracleHarness.Sin(OracleHarness.Witness("Edom gloats over Jacob", new DelightingInEvil(), new Wrongdoing()));
-        }
-
-        [Fact]
         public void Jonah_GodsMercyToTheRepentantEnemyCity_IsADivineAct()
         {
             // God spares Nineveh when it repents, to Jonah's displeasure (Jonah 3-4).
             OracleHarness.DivineAct(OracleHarness.Witness("God spares Nineveh", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Pardon)));
+        }
+
+        [Fact]
+        public void Malachi_BreakingFaithWithTheWifeOfYouth_IsSin()
+        {
+            // "Do not break faith ... I hate divorce." (Malachi 2:14-16) Covenant treachery.
+            OracleHarness.Sin(OracleHarness.Witness("breaking faith with the wife of youth", new Treachery(), new Adultery()));
+        }
+
+        [Fact]
+        public void Micah_ActJustlyLoveMercyWalkHumbly_IsRighteous()
+        {
+            // "Act justly, love mercy, walk humbly with your God." (Micah 6:8) The whole of God's
+            // character in one calling.
+            OracleHarness.Righteous(OracleHarness.Witness("act justly, love mercy, walk humbly",
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Humility)));
         }
 
         [Fact]
@@ -73,24 +87,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void Habakkuk_TheRighteousLiveByFaith_IsRighteous()
+        public void Obadiah_GloatingOverABrothersFall_IsSin()
         {
-            // "The righteous person will live by his faithfulness." (Habakkuk 2:4)
-            OracleHarness.Righteous(OracleHarness.Witness("the righteous live by faith", VirtueCatalog.Concept(VirtueId.Trust)));
-        }
-
-        [Fact]
-        public void Zephaniah_GodRejoicesOverHisPeople_IsADivineAct()
-        {
-            // "He will rejoice over you with singing." (Zephaniah 3:17)
-            OracleHarness.DivineAct(OracleHarness.Witness("God rejoices over His people", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
-        }
-
-        [Fact]
-        public void Haggai_RebuildTheHousePutGodFirst_IsRighteous()
-        {
-            // "Give careful thought to your ways ... build the house." (Haggai 1:7-8)
-            OracleHarness.Righteous(OracleHarness.Witness("rebuild the LORD's house", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
+            // Edom gloats and joins in the violence against Jacob (Obadiah 10-14).
+            OracleHarness.Sin(OracleHarness.Witness("Edom gloats over Jacob", new DelightingInEvil(), new Wrongdoing()));
         }
 
         [Fact]
@@ -101,10 +101,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void Malachi_BreakingFaithWithTheWifeOfYouth_IsSin()
+        public void Zephaniah_GodRejoicesOverHisPeople_IsADivineAct()
         {
-            // "Do not break faith ... I hate divorce." (Malachi 2:14-16) Covenant treachery.
-            OracleHarness.Sin(OracleHarness.Witness("breaking faith with the wife of youth", new Treachery(), new Adultery()));
+            // "He will rejoice over you with singing." (Zephaniah 3:17)
+            OracleHarness.DivineAct(OracleHarness.Witness("God rejoices over His people", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
     }
 }

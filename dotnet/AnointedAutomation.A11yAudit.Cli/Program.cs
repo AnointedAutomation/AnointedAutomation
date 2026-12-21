@@ -9,7 +9,7 @@ using System.Threading;
 using AnointedAutomation.A11yAudit.Axe;
 using AnointedAutomation.A11yAudit.Crawl;
 using AnointedAutomation.A11yAudit.Report;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.A11yAudit.Cli
 {
@@ -21,14 +21,17 @@ namespace AnointedAutomation.A11yAudit.Cli
     /// </summary>
     internal static class Program
     {
-        /// <summary>The exit code of a pass, and of help, version and the rule list.</summary>
-        internal const int ExitPass = 0;
-
         /// <summary>The exit code of a run that fails the gate.</summary>
         internal const int ExitGateFailed = 1;
 
         /// <summary>The exit code for bad arguments or an unreadable input file.</summary>
         internal const int ExitInvalidArguments = 2;
+
+        /// <summary>The exit code of a pass, and of help, version and the rule list.</summary>
+        internal const int ExitPass = 0;
+
+        /// <summary>The start of every message the tool writes to the error writer.</summary>
+        private const string ToolPrefix = "anointed-a11y-audit: ";
 
         /// <summary>Runs the tool.</summary>
         /// <param name="args">The command-line arguments.</param>
@@ -79,7 +82,7 @@ namespace AnointedAutomation.A11yAudit.Cli
             catch (CliArgumentException exception)
             {
                 LogMessage.Error("anointed-a11y-audit refused the arguments: " + exception.Message, exception);
-                error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                error.WriteLine(ToolPrefix + exception.Message);
                 error.WriteLine("Run 'anointed-a11y-audit --help' for the options.");
                 return ExitInvalidArguments;
             }
@@ -107,19 +110,19 @@ namespace AnointedAutomation.A11yAudit.Cli
             catch (FileNotFoundException exception)
             {
                 LogMessage.Error("anointed-a11y-audit could not read an input file.", exception);
-                error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                error.WriteLine(ToolPrefix + exception.Message);
                 return ExitInvalidArguments;
             }
             catch (DirectoryNotFoundException exception)
             {
                 LogMessage.Error("anointed-a11y-audit could not read an input file.", exception);
-                error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                error.WriteLine(ToolPrefix + exception.Message);
                 return ExitInvalidArguments;
             }
             catch (ArgumentException exception)
             {
                 LogMessage.Error("anointed-a11y-audit could not run the audit.", exception);
-                error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                error.WriteLine(ToolPrefix + exception.Message);
                 return ExitInvalidArguments;
             }
         }
@@ -144,20 +147,9 @@ namespace AnointedAutomation.A11yAudit.Cli
                 requests.Wrap(transport), GuardedFetcher.DefaultTimeout, GuardedFetcher.DefaultMaxBytes, options.userAgent);
 
             List<AxePageResults> imports = new List<AxePageResults>();
-            for (int i = 0; i < options.AxePaths.Count; i++)
+            if (!TryImportAxeResults(options, imports, error))
             {
-                string path = options.AxePaths[i];
-                try
-                {
-                    IReadOnlyList<AxePageResults> pages = AxeResultsImporter.Parse(File.ReadAllText(path), path);
-                    imports.AddRange(pages);
-                }
-                catch (AxeImportException exception)
-                {
-                    LogMessage.Warning("A11yCli: axe results file " + path + " rejected", exception);
-                    error.WriteLine("anointed-a11y-audit: " + exception.Message);
-                    return ExitInvalidArguments;
-                }
+                return ExitInvalidArguments;
             }
 
             A11yBaseline? baseline = null;
@@ -185,40 +177,188 @@ namespace AnointedAutomation.A11yAudit.Cli
 
             if (options.writeBaselinePath != null)
             {
-                List<A11yFinding> failed = new List<A11yFinding>();
-                IReadOnlyList<A11yFinding> all = A11yFindings.All(site);
-                for (int i = 0; i < all.Count; i++)
-                {
-                    if (all[i].status == A11yStatus.Failed)
-                    {
-                        failed.Add(all[i]);
-                    }
-                }
-
-                File.WriteAllText(options.writeBaselinePath, A11yBaseline.FromFindings(failed).ToJson());
+                WriteBaseline(site, options.writeBaselinePath);
             }
 
             requests.Write(error, site, options.delayMs);
 
             A11yGateResult gate = A11yGate.Evaluate(site, options.failUnder, baseline);
-            int counted = gate.newFailed;
-            string countedLabel = "new problem";
-            if (options.failOn == FailOn.Any)
-            {
-                counted = gate.failed;
-                countedLabel = "problem";
-            }
-            else if (options.failOn == FailOn.Never)
-            {
-                counted = 0;
-                countedLabel = "problem";
-            }
-
+            (int counted, string countedLabel) = GetCountedAndLabel(gate, options.failOn);
             // A site the audit could not reach is not a clean site, whatever --fail-on and --fail-under say.
             bool passed = counted <= options.failUnder && !gate.readNothing;
             error.WriteLine(Summary(gate, site, options.failOn, counted, countedLabel, passed));
 
             return passed ? ExitPass : ExitGateFailed;
+        }
+
+        /// <summary>Names the gate mode in the summary.</summary>
+        /// <param name="failOn">The mode.</param>
+        /// <returns>The name, for example <c>new</c>.</returns>
+        private static string FailOnName(FailOn failOn)
+        {
+            switch (failOn)
+            {
+                case FailOn.Any:
+                    return "any";
+                case FailOn.Never:
+                    return "none";
+                default:
+                    return "new";
+            }
+        }
+
+        /// <summary>Gets the counted problems and label based on the gate mode.</summary>
+        /// <param name="gate">The gate result.</param>
+        /// <param name="failOn">The fail-on mode.</param>
+        /// <returns>A tuple of (counted problems, label).</returns>
+        private static (int counted, string countedLabel) GetCountedAndLabel(A11yGateResult gate, FailOn failOn)
+        {
+            int counted = gate.newFailed;
+            string countedLabel = "new problem";
+            if (failOn == FailOn.Any)
+            {
+                counted = gate.failed;
+                countedLabel = "problem";
+            }
+            else if (failOn == FailOn.Never)
+            {
+                counted = 0;
+                countedLabel = "problem";
+            }
+
+            return (counted, countedLabel);
+        }
+
+        /// <summary>Names the report file of one format, so an output directory holds one file per format.</summary>
+        /// <param name="format">The format.</param>
+        /// <returns>The file name, for example <c>a11y-report.json</c>.</returns>
+        private static string ReportFileName(ReportFormat format)
+        {
+            switch (format)
+            {
+                case ReportFormat.Markdown:
+                    return "a11y-report.md";
+                case ReportFormat.Html:
+                    return "a11y-report.html";
+                case ReportFormat.Json:
+                    return "a11y-report.json";
+                case ReportFormat.Sarif:
+                    return "a11y-report.sarif";
+                default:
+                    return "a11y-report.txt";
+            }
+        }
+
+        /// <summary>Writes the one line a pipeline reads: the pages read, the counts, the mode and the verdict.</summary>
+        /// <param name="gate">The gate decision. Not null.</param>
+        /// <param name="site">The run the gate judged. Not null.</param>
+        /// <param name="failOn">What the gate counted.</param>
+        /// <param name="counted">How many problems the mode counted.</param>
+        /// <param name="countedLabel">What one counted problem is called, for example <c>new problem</c>.</param>
+        /// <param name="passed">True when the run passes the gate.</param>
+        /// <returns>The summary line.</returns>
+        private static string Summary(
+            A11yGateResult gate,
+            A11ySiteResult site,
+            FailOn failOn,
+            int counted,
+            string countedLabel,
+            bool passed)
+        {
+            string line = ToolPrefix + "read " + gate.pagesRead.ToString(CultureInfo.InvariantCulture)
+                + " of " + site.pagesAudited.ToString(CultureInfo.InvariantCulture)
+                + (site.pagesAudited == 1 ? " page; " : " pages; ")
+                + counted.ToString(CultureInfo.InvariantCulture) + " " + countedLabel
+                + (counted == 1 ? string.Empty : "s") + " ("
+                + gate.acceptedByBaseline.ToString(CultureInfo.InvariantCulture) + " accepted by the baseline, "
+                + gate.needsReview.ToString(CultureInfo.InvariantCulture) + " to review), fail-under "
+                + gate.failUnder.ToString(CultureInfo.InvariantCulture) + ": "
+                + (passed ? "pass" : "fail") + " (fail-on " + FailOnName(failOn) + ").";
+            if (gate.readNothing)
+            {
+                line += " No page could be read, so the gate fails.";
+            }
+
+            return line;
+        }
+
+        /// <summary>Imports every axe-core results file the call names, or reports the first file it cannot read.</summary>
+        /// <param name="options">The parsed arguments.</param>
+        /// <param name="imports">The list that receives the imported pages.</param>
+        /// <param name="error">Where the message goes.</param>
+        /// <returns>True when every file was read.</returns>
+        private static bool TryImportAxeResults(CliOptions options, List<AxePageResults> imports, TextWriter error)
+        {
+            for (int i = 0; i < options.AxePaths.Count; i++)
+            {
+                string path = options.AxePaths[i];
+                try
+                {
+                    IReadOnlyList<AxePageResults> pages = AxeResultsImporter.Parse(File.ReadAllText(path), path);
+                    imports.AddRange(pages);
+                }
+                catch (AxeImportException exception)
+                {
+                    LogMessage.Warning("A11yCli: axe results file " + path + " rejected", exception);
+                    error.WriteLine(ToolPrefix + exception.Message);
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Reads the tool's own version.</summary>
+        /// <returns>The version as major.minor.build.</returns>
+        /// <exception cref="InvalidOperationException">The assembly carries no version.</exception>
+        private static string Version()
+        {
+            System.Version? version = Assembly.GetExecutingAssembly().GetName().Version;
+            if (version == null)
+            {
+                throw new InvalidOperationException("The tool assembly carries no version, so --version cannot answer.");
+            }
+
+            return version.Major + "." + version.Minor + "." + version.Build;
+        }
+
+        /// <summary>Writes the failed findings of the run to a baseline file.</summary>
+        /// <param name="site">The run to write.</param>
+        /// <param name="path">Where the baseline goes.</param>
+        private static void WriteBaseline(A11ySiteResult site, string path)
+        {
+            List<A11yFinding> failed = new List<A11yFinding>();
+            IReadOnlyList<A11yFinding> all = A11yFindings.All(site);
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].status == A11yStatus.Failed)
+                {
+                    failed.Add(all[i]);
+                }
+            }
+
+            File.WriteAllText(path, A11yBaseline.FromFindings(failed).ToJson());
+        }
+
+        /// <summary>Writes the report in the format the call asked for.</summary>
+        /// <param name="site">The run to write.</param>
+        /// <param name="format">The format.</param>
+        /// <returns>The report text.</returns>
+        private static string WriteReport(A11ySiteResult site, ReportFormat format)
+        {
+            switch (format)
+            {
+                case ReportFormat.Markdown:
+                    return A11yReportWriter.ToMarkdown(site);
+                case ReportFormat.Html:
+                    return A11yReportWriter.ToHtml(site);
+                case ReportFormat.Json:
+                    return A11yJsonReport.Write(site);
+                case ReportFormat.Sarif:
+                    return A11ySarifExport.Write(site);
+                default:
+                    return A11yReportWriter.ToText(site);
+            }
         }
 
         /// <summary>Writes one report to the terminal or a file, or one file per format into the output directory.</summary>
@@ -255,96 +395,6 @@ namespace AnointedAutomation.A11yAudit.Cli
             }
         }
 
-        /// <summary>Names the report file of one format, so an output directory holds one file per format.</summary>
-        /// <param name="format">The format.</param>
-        /// <returns>The file name, for example <c>a11y-report.json</c>.</returns>
-        private static string ReportFileName(ReportFormat format)
-        {
-            switch (format)
-            {
-                case ReportFormat.Markdown:
-                    return "a11y-report.md";
-                case ReportFormat.Html:
-                    return "a11y-report.html";
-                case ReportFormat.Json:
-                    return "a11y-report.json";
-                case ReportFormat.Sarif:
-                    return "a11y-report.sarif";
-                default:
-                    return "a11y-report.txt";
-            }
-        }
-
-        /// <summary>Names the gate mode in the summary.</summary>
-        /// <param name="failOn">The mode.</param>
-        /// <returns>The name, for example <c>new</c>.</returns>
-        private static string FailOnName(FailOn failOn)
-        {
-            switch (failOn)
-            {
-                case FailOn.Any:
-                    return "any";
-                case FailOn.Never:
-                    return "none";
-                default:
-                    return "new";
-            }
-        }
-
-        /// <summary>Writes the one line a pipeline reads: the pages read, the counts, the mode and the verdict.</summary>
-        /// <param name="gate">The gate decision. Not null.</param>
-        /// <param name="site">The run the gate judged. Not null.</param>
-        /// <param name="failOn">What the gate counted.</param>
-        /// <param name="counted">How many problems the mode counted.</param>
-        /// <param name="countedLabel">What one counted problem is called, for example <c>new problem</c>.</param>
-        /// <param name="passed">True when the run passes the gate.</param>
-        /// <returns>The summary line.</returns>
-        private static string Summary(
-            A11yGateResult gate,
-            A11ySiteResult site,
-            FailOn failOn,
-            int counted,
-            string countedLabel,
-            bool passed)
-        {
-            string line = "anointed-a11y-audit: read " + gate.pagesRead.ToString(CultureInfo.InvariantCulture)
-                + " of " + site.pagesAudited.ToString(CultureInfo.InvariantCulture)
-                + (site.pagesAudited == 1 ? " page; " : " pages; ")
-                + counted.ToString(CultureInfo.InvariantCulture) + " " + countedLabel
-                + (counted == 1 ? string.Empty : "s") + " ("
-                + gate.acceptedByBaseline.ToString(CultureInfo.InvariantCulture) + " accepted by the baseline, "
-                + gate.needsReview.ToString(CultureInfo.InvariantCulture) + " to review), fail-under "
-                + gate.failUnder.ToString(CultureInfo.InvariantCulture) + ": "
-                + (passed ? "pass" : "fail") + " (fail-on " + FailOnName(failOn) + ").";
-            if (gate.readNothing)
-            {
-                line += " No page could be read, so the gate fails.";
-            }
-
-            return line;
-        }
-
-        /// <summary>Writes the report in the format the call asked for.</summary>
-        /// <param name="site">The run to write.</param>
-        /// <param name="format">The format.</param>
-        /// <returns>The report text.</returns>
-        private static string WriteReport(A11ySiteResult site, ReportFormat format)
-        {
-            switch (format)
-            {
-                case ReportFormat.Markdown:
-                    return A11yReportWriter.ToMarkdown(site);
-                case ReportFormat.Html:
-                    return A11yReportWriter.ToHtml(site);
-                case ReportFormat.Json:
-                    return A11yJsonReport.Write(site);
-                case ReportFormat.Sarif:
-                    return A11ySarifExport.Write(site);
-                default:
-                    return A11yReportWriter.ToText(site);
-            }
-        }
-
         /// <summary>Writes every rule of the kit, so a user can see what is checked.</summary>
         /// <param name="writer">Where the list goes.</param>
         private static void WriteRules(TextWriter writer)
@@ -359,20 +409,6 @@ namespace AnointedAutomation.A11yAudit.Cli
                 writer.WriteLine("    " + rule.Help);
                 writer.WriteLine("    " + rule.HelpUrl);
             }
-        }
-
-        /// <summary>Reads the tool's own version.</summary>
-        /// <returns>The version as major.minor.build.</returns>
-        /// <exception cref="InvalidOperationException">The assembly carries no version.</exception>
-        private static string Version()
-        {
-            System.Version? version = Assembly.GetExecutingAssembly().GetName().Version;
-            if (version == null)
-            {
-                throw new InvalidOperationException("The tool assembly carries no version, so --version cannot answer.");
-            }
-
-            return version.Major + "." + version.Minor + "." + version.Build;
         }
 
         /// <summary>Writes the usage text.</summary>

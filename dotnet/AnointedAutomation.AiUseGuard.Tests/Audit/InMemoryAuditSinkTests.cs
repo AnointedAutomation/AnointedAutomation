@@ -27,6 +27,16 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
             Assert.Same(second, sink.Entries[1]);
         }
 
+        /// <summary>Proves the in-memory sink rejects a null entry instead of storing it.</summary>
+        [Fact]
+        public async Task WriteAsync_NullEntry_ThrowsArgumentNullException()
+        {
+            InMemoryAuditSink sink = new InMemoryAuditSink();
+
+            await Assert.ThrowsAsync<ArgumentNullException>(() => sink.WriteAsync(null!, CancellationToken.None));
+            Assert.Empty(sink.Entries);
+        }
+
         /// <summary>Proves the sink keeps a detection entry and a summary entry of one call.</summary>
         [Fact]
         public async Task WriteAsync_TwoEntries_EntriesHasBoth()
@@ -45,16 +55,6 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
             Assert.Equal(2, sink.Entries.Count);
             Assert.Equal(RedactionCategory.Email, sink.Entries[0].category);
             Assert.Equal(AuditEntryKind.Summary, sink.Entries[1].kind);
-        }
-
-        /// <summary>Proves the in-memory sink rejects a null entry instead of storing it.</summary>
-        [Fact]
-        public async Task WriteAsync_NullEntry_ThrowsArgumentNullException()
-        {
-            InMemoryAuditSink sink = new InMemoryAuditSink();
-
-            await Assert.ThrowsAsync<ArgumentNullException>(() => sink.WriteAsync(null!, CancellationToken.None));
-            Assert.Empty(sink.Entries);
         }
     }
 }

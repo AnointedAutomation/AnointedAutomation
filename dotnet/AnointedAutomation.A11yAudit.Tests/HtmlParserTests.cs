@@ -14,38 +14,6 @@ namespace AnointedAutomation.A11yAudit.Tests
     /// </summary>
     public class HtmlParserTests
     {
-        /// <summary>
-        /// Proves nested and unclosed tags build the tree a browser builds: a second paragraph closes the first, and an
-        /// end tag closes every element opened after its match.
-        /// </summary>
-        [Fact]
-        public void Parse_NestedAndUnclosedTags_BuildsExpectedTree()
-        {
-            HtmlDocument document = HtmlDocument.Parse("<div><p>a<p>b</div>");
-
-            HtmlElement div = First(document, "div");
-
-            Assert.Equal(2, div.Children.Count);
-            Assert.Equal("p", div.Children[0].TagName);
-            Assert.Equal("p", div.Children[1].TagName);
-            Assert.Equal("a", div.Children[0].TextContent());
-            Assert.Equal("b", div.Children[1].TextContent());
-        }
-
-        /// <summary>Proves a void element never takes children, so the following element goes to the parent.</summary>
-        [Fact]
-        public void Parse_VoidElements_TakeNoChildren()
-        {
-            HtmlDocument document = HtmlDocument.Parse("<img src=x><span>t</span>");
-
-            HtmlElement image = First(document, "img");
-            HtmlElement span = First(document, "span");
-
-            Assert.Empty(image.Children);
-            HtmlElement? parent = span.Parent;
-            Assert.False(parent == null, "The span has no parent.");
-            Assert.Equal("body", parent.TagName);
-        }
 
         /// <summary>Proves double-quoted, single-quoted and unquoted attribute values all read, and a valueless attribute is empty.</summary>
         [Fact]
@@ -71,37 +39,36 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal("&<AB\u00A0&foo;", First(document, "p").TextContent());
         }
 
-        /// <summary>Proves an attribute name inside <c>svg</c> keeps its source case, so <c>viewBox</c> is readable.</summary>
+        /// <summary>
+        /// Proves the recorded position points into the source: the tag of <c>"\n &lt;b&gt;"</c> is on the second line, at
+        /// the second character of that line, which is its <c>&lt;</c>.
+        /// </summary>
         [Fact]
-        public void Parse_Svg_KeepsViewBoxCase()
+        public void Parse_LineAndColumn_Recorded()
         {
-            HtmlDocument document = HtmlDocument.Parse("<svg viewBox=\"0 0 10 10\"><circle cx=\"5\"></circle></svg>");
+            HtmlDocument document = HtmlDocument.Parse("\n <b>");
 
-            Assert.Equal("0 0 10 10", First(document, "svg").GetAttribute("viewBox"));
+            HtmlElement bold = First(document, "b");
+
+            Assert.Equal(2, bold.line);
+            Assert.Equal(2, bold.column);
         }
-
-        /// <summary>Proves a template and its whole subtree are dropped, so a rule never audits content the page hides.</summary>
+        /// <summary>
+        /// Proves nested and unclosed tags build the tree a browser builds: a second paragraph closes the first, and an
+        /// end tag closes every element opened after its match.
+        /// </summary>
         [Fact]
-        public void Parse_Template_Dropped()
+        public void Parse_NestedAndUnclosedTags_BuildsExpectedTree()
         {
-            HtmlDocument document = HtmlDocument.Parse("<template><img src=\"x\"></template><p>b</p>");
+            HtmlDocument document = HtmlDocument.Parse("<div><p>a<p>b</div>");
 
-            Assert.DoesNotContain(document.AllElements, element => string.Equals(element.TagName, "img", StringComparison.Ordinal));
-        }
+            HtmlElement div = First(document, "div");
 
-        /// <summary>Proves script content and comments are skipped: the script keeps no children and neither reaches the page text.</summary>
-        [Fact]
-        public void Parse_ScriptAndComments_Skipped()
-        {
-            HtmlDocument document = HtmlDocument.Parse("<script>var hidden = 1;</script><!--secret--><p>shown</p>");
-
-            HtmlElement script = First(document, "script");
-            string pageText = document.Root.TextContent();
-
-            Assert.Empty(script.Children);
-            Assert.DoesNotContain("secret", pageText, StringComparison.Ordinal);
-            Assert.DoesNotContain("var hidden", pageText, StringComparison.Ordinal);
-            Assert.Equal("shown", First(document, "p").TextContent());
+            Assert.Equal(2, div.Children.Count);
+            Assert.Equal("p", div.Children[0].TagName);
+            Assert.Equal("p", div.Children[1].TagName);
+            Assert.Equal("a", div.Children[0].TextContent());
+            Assert.Equal("b", div.Children[1].TextContent());
         }
 
         /// <summary>Proves the content of <c>noscript</c> is parsed as normal HTML, so an image inside it is audited.</summary>
@@ -117,19 +84,11 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal("noscript", parent.TagName);
         }
 
-        /// <summary>
-        /// Proves the recorded position points into the source: the tag of <c>"\n &lt;b&gt;"</c> is on the second line, at
-        /// the second character of that line, which is its <c>&lt;</c>.
-        /// </summary>
+        /// <summary>Proves null input fails fast instead of returning an empty page that would hide a bug.</summary>
         [Fact]
-        public void Parse_LineAndColumn_Recorded()
+        public void Parse_Null_Throws()
         {
-            HtmlDocument document = HtmlDocument.Parse("\n <b>");
-
-            HtmlElement bold = First(document, "b");
-
-            Assert.Equal(2, bold.line);
-            Assert.Equal(2, bold.column);
+            Assert.Throws<ArgumentNullException>(() => HtmlDocument.Parse(null!));
         }
 
         /// <summary>Proves a one megabyte page parses in under one second, so a full crawl stays fast.</summary>
@@ -153,11 +112,52 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.True(watch.ElapsedMilliseconds < 1000, "The parse took " + watch.ElapsedMilliseconds + " ms.");
         }
 
-        /// <summary>Proves null input fails fast instead of returning an empty page that would hide a bug.</summary>
+        /// <summary>Proves script content and comments are skipped: the script keeps no children and neither reaches the page text.</summary>
         [Fact]
-        public void Parse_Null_Throws()
+        public void Parse_ScriptAndComments_Skipped()
         {
-            Assert.Throws<ArgumentNullException>(() => HtmlDocument.Parse(null!));
+            HtmlDocument document = HtmlDocument.Parse("<script>var hidden = 1;</script><!--secret--><p>shown</p>");
+
+            HtmlElement script = First(document, "script");
+            string pageText = document.Root.TextContent();
+
+            Assert.Empty(script.Children);
+            Assert.DoesNotContain("secret", pageText, StringComparison.Ordinal);
+            Assert.DoesNotContain("var hidden", pageText, StringComparison.Ordinal);
+            Assert.Equal("shown", First(document, "p").TextContent());
+        }
+
+        /// <summary>Proves an attribute name inside <c>svg</c> keeps its source case, so <c>viewBox</c> is readable.</summary>
+        [Fact]
+        public void Parse_Svg_KeepsViewBoxCase()
+        {
+            HtmlDocument document = HtmlDocument.Parse("<svg viewBox=\"0 0 10 10\"><circle cx=\"5\"></circle></svg>");
+
+            Assert.Equal("0 0 10 10", First(document, "svg").GetAttribute("viewBox"));
+        }
+
+        /// <summary>Proves a template and its whole subtree are dropped, so a rule never audits content the page hides.</summary>
+        [Fact]
+        public void Parse_Template_Dropped()
+        {
+            HtmlDocument document = HtmlDocument.Parse("<template><img src=\"x\"></template><p>b</p>");
+
+            Assert.DoesNotContain(document.AllElements, element => string.Equals(element.TagName, "img", StringComparison.Ordinal));
+        }
+
+        /// <summary>Proves a void element never takes children, so the following element goes to the parent.</summary>
+        [Fact]
+        public void Parse_VoidElements_TakeNoChildren()
+        {
+            HtmlDocument document = HtmlDocument.Parse("<img src=x><span>t</span>");
+
+            HtmlElement image = First(document, "img");
+            HtmlElement span = First(document, "span");
+
+            Assert.Empty(image.Children);
+            HtmlElement? parent = span.Parent;
+            Assert.False(parent == null, "The span has no parent.");
+            Assert.Equal("body", parent.TagName);
         }
 
         /// <summary>Finds the first element with a tag, for a readable assertion.</summary>

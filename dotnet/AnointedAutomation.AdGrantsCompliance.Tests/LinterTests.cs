@@ -10,30 +10,33 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
 {
     public sealed class LinterTests
     {
-        /// <summary>The rules run in the documented order, so two runs list the findings the same way.</summary>
-        [Fact]
-        public void Linter_Rules_AreInPolicyOrder()
-        {
-            ComplianceLinter linter = new ComplianceLinter(Options());
-            string[] expected =
-            {
-                "account-ctr",
-                "quality-score",
-                "single-word-keyword",
-                "geo-targeting",
-                "structure.ad-groups-per-campaign",
-                "structure.ads-per-ad-group",
-                "sitelinks",
-                "conversion.none",
-                "conversion.zero-month",
-                "conversion.non-qualifying",
-            };
 
-            Assert.Equal(expected.Length, linter.Rules.Count);
-            for (int i = 0; i < expected.Length; i++)
-            {
-                Assert.Equal(expected[i], linter.Rules[i].Id);
-            }
+        /// <summary>A declared service area that holds a blank entry is refused before a run starts.</summary>
+        [Fact]
+        public void Linter_BlankServiceAreaLocation_Throws()
+        {
+            ComplianceOptions options = Options();
+            options.ServiceAreaLocations = new List<string> { "Denver", " " }.AsReadOnly();
+
+            Assert.Throws<ArgumentException>(() => new ComplianceLinter(options));
+        }
+
+        /// <summary>
+        /// A compliant account passes: its only finding is the Info skip of the breadth rule, because no service area is
+        /// declared, so nothing fails the gate.
+        /// </summary>
+        [Fact]
+        public void Linter_CompliantAccount_Passes()
+        {
+            AccountSnapshot snapshot = SampleAccount.Snapshot(
+                SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")));
+
+            ComplianceReport report = new ComplianceLinter(Options()).Run(snapshot);
+
+            Assert.True(report.Passed);
+            AdGrantsFinding finding = Assert.Single(report.Findings);
+            Assert.Equal(AdGrantSeverity.Info, finding.severity);
+            Assert.Equal("geo.broader-than-service-area", finding.RuleId);
         }
 
         /// <summary>Every rule cites an https policy page checked on the release date.</summary>
@@ -48,24 +51,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 Assert.Equal(PolicySources.VerifiedOn, linter.Rules[i].Source.verifiedOn);
             }
 
-            Assert.Equal(FindingConfidence.Unconfirmed, linter.Rules[1].confidence);
-            Assert.Equal(FindingConfidence.Unconfirmed, linter.Rules[5].confidence);
+            Assert.Equal(FindingConfidence.Unconfirmed, linter.Rules[2].confidence);
+            Assert.Equal(FindingConfidence.Unconfirmed, linter.Rules[8].confidence);
         }
 
-        /// <summary>A compliant account passes with no findings.</summary>
-        [Fact]
-        public void Linter_CompliantAccount_Passes()
-        {
-            AccountSnapshot snapshot = SampleAccount.Snapshot(
-                SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")));
-
-            ComplianceReport report = new ComplianceLinter(Options()).Run(snapshot);
-
-            Assert.True(report.Passed);
-            Assert.Empty(report.Findings);
-        }
-
-        /// <summary>The committed fixture account fails with five errors and one warning.</summary>
+        /// <summary>The committed fixture account fails with five errors, two warnings and one info finding.</summary>
         [Fact]
         public void Linter_FixtureAccount_FailsWithTheExpectedCounts()
         {
@@ -73,86 +63,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
 
             Assert.False(report.Passed);
             Assert.Equal(5, report.errorCount);
-            Assert.Equal(1, report.warningCount);
-            Assert.Equal(0, report.infoCount);
-        }
-
-        /// <summary>The text report is exactly the committed golden file.</summary>
-        [Fact]
-        public void Writer_Text_MatchesGolden()
-        {
-            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
-            string expected = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "report.txt"));
-
-            Assert.Equal(expected, ComplianceReportWriter.ToText(report));
-        }
-
-        /// <summary>The text report uses LF endings and ends with one newline, so it is byte identical on every run.</summary>
-        [Fact]
-        public void Writer_Text_TwoRuns_AreIdentical()
-        {
-            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
-            string first = ComplianceReportWriter.ToText(report);
-            string second = ComplianceReportWriter.ToText(report);
-
-            Assert.Equal(first, second);
-            Assert.DoesNotContain("\r", first, StringComparison.Ordinal);
-            Assert.EndsWith("\n", first, StringComparison.Ordinal);
-        }
-
-        /// <summary>An unconfirmed rule is marked in the text, so a reader knows the policy wording is not settled.</summary>
-        [Fact]
-        public void Writer_Text_MarksTheUnconfirmedRules()
-        {
-            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
-            string text = ComplianceReportWriter.ToText(report);
-
-            Assert.Contains("[unconfirmed wording]", text, StringComparison.Ordinal);
-            Assert.Contains("verified 2026-12-09", text, StringComparison.Ordinal);
-        }
-
-        /// <summary>The JSON parses, holds the counts, and repeats the policy URL and date on every finding.</summary>
-        [Fact]
-        public void Writer_Json_ParsesWithCountsAndVerifiedDate()
-        {
-            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
-            string json = ComplianceReportWriter.ToJson(report);
-
-            using (JsonDocument document = JsonDocument.Parse(json))
-            {
-                JsonElement root = document.RootElement;
-                Assert.False(root.GetProperty("passed").GetBoolean());
-                Assert.Equal(5, root.GetProperty("counts").GetProperty("error").GetInt32());
-                JsonElement firstFinding = root.GetProperty("findings")[0];
-                Assert.Equal("account-ctr", firstFinding.GetProperty("ruleId").GetString());
-                Assert.Equal(
-                    "https://support.google.com/nonprofits/answer/117827",
-                    firstFinding.GetProperty("sourceUrl").GetString());
-                Assert.Equal("2026-12-09", firstFinding.GetProperty("verifiedOn").GetString());
-                Assert.Equal(3, root.GetProperty("policySources").GetArrayLength());
-            }
-        }
-
-        /// <summary>The JSON uses LF endings and ends with one newline.</summary>
-        [Fact]
-        public void Writer_Json_TwoRuns_AreIdentical()
-        {
-            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
-            string first = ComplianceReportWriter.ToJson(report);
-
-            Assert.Equal(first, ComplianceReportWriter.ToJson(report));
-            Assert.DoesNotContain("\r", first, StringComparison.Ordinal);
-            Assert.EndsWith("\n", first, StringComparison.Ordinal);
-        }
-
-        /// <summary>A setting outside its range is refused before a run starts.</summary>
-        [Fact]
-        public void Linter_ThresholdOutsideItsRange_Throws()
-        {
-            ComplianceOptions options = Options();
-            options.qualityScoreThreshold = 11;
-
-            Assert.Throws<ArgumentException>(() => new ComplianceLinter(options));
+            Assert.Equal(2, report.warningCount);
+            Assert.Equal(1, report.infoCount);
         }
 
         /// <summary>A null term list is refused, because the keyword rule would have nothing to read.</summary>
@@ -170,6 +82,55 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         public void Linter_NullClock_Throws()
         {
             ComplianceOptions options = new ComplianceOptions();
+
+            Assert.Throws<ArgumentException>(() => new ComplianceLinter(options));
+        }
+
+        /// <summary>A null service area location list is refused before a run starts.</summary>
+        [Fact]
+        public void Linter_NullServiceAreaLocations_Throws()
+        {
+            ComplianceOptions options = Options();
+            options.ServiceAreaLocations = null!;
+
+            Assert.Throws<ArgumentException>(() => new ComplianceLinter(options));
+        }
+        /// <summary>The rules run in the documented order, so two runs list the findings the same way.</summary>
+        [Fact]
+        public void Linter_Rules_AreInPolicyOrder()
+        {
+            ComplianceLinter linter = new ComplianceLinter(Options());
+            string[] expected =
+            {
+                "ctr.monthly-below-5",
+                "ctr.two-consecutive-months",
+                "quality-score",
+                "single-word-keyword",
+                "geo-targeting",
+                "geo.missing",
+                "geo.broader-than-service-area",
+                "structure.ad-groups-per-campaign",
+                "structure.ads-per-ad-group",
+                "sitelinks",
+                "sitelinks.minimum",
+                "conversion.none",
+                "conversion.zero-month",
+                "conversion.non-qualifying",
+            };
+
+            Assert.Equal(expected.Length, linter.Rules.Count);
+            for (int i = 0; i < expected.Length; i++)
+            {
+                Assert.Equal(expected[i], linter.Rules[i].Id);
+            }
+        }
+
+        /// <summary>A setting outside its range is refused before a run starts.</summary>
+        [Fact]
+        public void Linter_ThresholdOutsideItsRange_Throws()
+        {
+            ComplianceOptions options = Options();
+            options.qualityScoreThreshold = 11;
 
             Assert.Throws<ArgumentException>(() => new ComplianceLinter(options));
         }
@@ -195,6 +156,74 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             }
 
             Assert.Equal(firstLines, secondLines);
+        }
+
+        /// <summary>The JSON parses, holds the counts, and repeats the policy URL and date on every finding.</summary>
+        [Fact]
+        public void Writer_Json_ParsesWithCountsAndVerifiedDate()
+        {
+            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
+            string json = ComplianceReportWriter.ToJson(report);
+
+            using (JsonDocument document = JsonDocument.Parse(json))
+            {
+                JsonElement root = document.RootElement;
+                Assert.False(root.GetProperty("passed").GetBoolean());
+                Assert.Equal(5, root.GetProperty("counts").GetProperty("error").GetInt32());
+                JsonElement firstFinding = root.GetProperty("findings")[0];
+                Assert.Equal("ctr.monthly-below-5", firstFinding.GetProperty("ruleId").GetString());
+                Assert.Equal(
+                    "https://support.google.com/nonprofits/answer/117827",
+                    firstFinding.GetProperty("sourceUrl").GetString());
+                Assert.Equal("2026-12-09", firstFinding.GetProperty("verifiedOn").GetString());
+                Assert.Equal(3, root.GetProperty("policySources").GetArrayLength());
+            }
+        }
+
+        /// <summary>The JSON uses LF endings and ends with one newline.</summary>
+        [Fact]
+        public void Writer_Json_TwoRuns_AreIdentical()
+        {
+            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
+            string first = ComplianceReportWriter.ToJson(report);
+
+            Assert.Equal(first, ComplianceReportWriter.ToJson(report));
+            Assert.DoesNotContain("\r", first, StringComparison.Ordinal);
+            Assert.EndsWith("\n", first, StringComparison.Ordinal);
+        }
+
+        /// <summary>An unconfirmed rule is marked in the text, so a reader knows the policy wording is not settled.</summary>
+        [Fact]
+        public void Writer_Text_MarksTheUnconfirmedRules()
+        {
+            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
+            string text = ComplianceReportWriter.ToText(report);
+
+            Assert.Contains("[unconfirmed wording]", text, StringComparison.Ordinal);
+            Assert.Contains("verified 2026-12-09", text, StringComparison.Ordinal);
+        }
+
+        /// <summary>The text report is exactly the committed golden file.</summary>
+        [Fact]
+        public void Writer_Text_MatchesGolden()
+        {
+            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
+            string expected = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "report.txt"));
+
+            Assert.Equal(expected, ComplianceReportWriter.ToText(report));
+        }
+
+        /// <summary>The text report uses LF endings and ends with one newline, so it is byte identical on every run.</summary>
+        [Fact]
+        public void Writer_Text_TwoRuns_AreIdentical()
+        {
+            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
+            string first = ComplianceReportWriter.ToText(report);
+            string second = ComplianceReportWriter.ToText(report);
+
+            Assert.Equal(first, second);
+            Assert.DoesNotContain("\r", first, StringComparison.Ordinal);
+            Assert.EndsWith("\n", first, StringComparison.Ordinal);
         }
 
         private static ComplianceOptions Options()

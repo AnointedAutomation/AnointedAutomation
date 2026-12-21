@@ -31,15 +31,28 @@ namespace AnointedAutomation.Serialization.SystemTextJson
         /// </summary>
         public static JsonSerializerOptions Options { get; } = CreateOptions();
 
-        private static JsonSerializerOptions CreateOptions()
+        /// <summary>The type-info modifier that applies the hybrid rule. Public so callers composing their own resolver can reuse it.</summary>
+        public static void ApplyConvention(JsonTypeInfo typeInfo)
         {
-            JsonSerializerOptions options = new JsonSerializerOptions
+            if (typeInfo.Kind != JsonTypeInfoKind.Object)
             {
-                PropertyNamingPolicy = null,
-                DictionaryKeyPolicy = null,
-            };
-            Configure(options);
-            return options;
+                return;
+            }
+
+            if (IsAnonymousType(typeInfo.Type))
+            {
+                return;
+            }
+
+            foreach (JsonPropertyInfo property in typeInfo.Properties)
+            {
+                if (HasExplicitName(property))
+                {
+                    continue;
+                }
+
+                property.Name = NamingRules.ToHybrid(property.Name, typeInfo.Type, property.PropertyType, CamelStyle.SystemTextJson);
+            }
         }
 
         /// <summary>
@@ -63,28 +76,15 @@ namespace AnointedAutomation.Serialization.SystemTextJson
             options.TypeInfoResolver = resolver;
         }
 
-        /// <summary>The type-info modifier that applies the hybrid rule. Public so callers composing their own resolver can reuse it.</summary>
-        public static void ApplyConvention(JsonTypeInfo typeInfo)
+        private static JsonSerializerOptions CreateOptions()
         {
-            if (typeInfo.Kind != JsonTypeInfoKind.Object)
+            JsonSerializerOptions options = new JsonSerializerOptions
             {
-                return;
-            }
-
-            if (IsAnonymousType(typeInfo.Type))
-            {
-                return;
-            }
-
-            foreach (JsonPropertyInfo property in typeInfo.Properties)
-            {
-                if (HasExplicitName(property))
-                {
-                    continue;
-                }
-
-                property.Name = NamingRules.ToHybrid(property.Name, typeInfo.Type, property.PropertyType, CamelStyle.SystemTextJson);
-            }
+                PropertyNamingPolicy = null,
+                DictionaryKeyPolicy = null,
+            };
+            Configure(options);
+            return options;
         }
 
         private static bool HasExplicitName(JsonPropertyInfo property)

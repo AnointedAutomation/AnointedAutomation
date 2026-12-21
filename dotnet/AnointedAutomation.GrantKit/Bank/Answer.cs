@@ -27,15 +27,7 @@ namespace AnointedAutomation.GrantKit.Bank
             int latestVersion,
             bool retired)
         {
-            if (Id == null)
-            {
-                throw new ArgumentNullException(nameof(Id));
-            }
-            if (!IdRules.IsValid(Id))
-            {
-                throw new ArgumentException(
-                    "Answer id '" + Id + "' must match " + IdRules.DisplayPattern + ".");
-            }
+            IdRules.Require(Id, "Answer", nameof(Id));
             if (string.IsNullOrWhiteSpace(Title))
             {
                 throw new ArgumentException("An answer needs a title.", nameof(Title));
@@ -53,16 +45,7 @@ namespace AnointedAutomation.GrantKit.Bank
                 throw new ArgumentException("An answer needs at least one version.", nameof(Versions));
             }
 
-            SortedSet<string> normalizedTags = new SortedSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < Tags.Count; i++)
-            {
-                string tag = Tags[i];
-                if (string.IsNullOrWhiteSpace(tag))
-                {
-                    throw new ArgumentException("An answer tag must not be blank.", nameof(Tags));
-                }
-                normalizedTags.Add(tag.Trim().ToLowerInvariant());
-            }
+            SortedSet<string> normalizedTags = new SortedSet<string>(BankRules.NormalizeTags(Tags), StringComparer.Ordinal);
 
             List<AnswerVersion> orderedVersions = new List<AnswerVersion>(Versions.Count);
             for (int i = 0; i < Versions.Count; i++)
@@ -101,14 +84,8 @@ namespace AnointedAutomation.GrantKit.Bank
         /// <summary>The stable id.</summary>
         public string Id { get; }
 
-        /// <summary>The short title.</summary>
-        public string Title { get; }
-
-        /// <summary>The topic tags, lower-case, distinct and sorted in ordinal order.</summary>
-        public IReadOnlyList<string> Tags { get; }
-
-        /// <summary>Every version, in version order.</summary>
-        public IReadOnlyList<AnswerVersion> Versions { get; }
+        /// <summary>The current version.</summary>
+        public AnswerVersion Latest { get; }
 
         /// <summary>The number of the current version.</summary>
         public int latestVersion { get; }
@@ -116,7 +93,23 @@ namespace AnointedAutomation.GrantKit.Bank
         /// <summary>True when the answer is no longer used.</summary>
         public bool retired { get; }
 
-        /// <summary>The current version.</summary>
-        public AnswerVersion Latest { get; }
+        /// <summary>The topic tags, lower-case, distinct and sorted in ordinal order.</summary>
+        public IReadOnlyList<string> Tags { get; }
+
+        /// <summary>The short title.</summary>
+        public string Title { get; }
+
+        /// <summary>Every version, in version order.</summary>
+        public IReadOnlyList<AnswerVersion> Versions { get; }
+
+        /// <summary>Creates a copy of this answer with a different latest version, retired flag or tags.</summary>
+        /// <param name="latestVersion">The latest version of the copy.</param>
+        /// <param name="retired">The retired flag of the copy.</param>
+        /// <param name="tags">The tags of the copy.</param>
+        /// <returns>The copy; this answer is not changed.</returns>
+        internal Answer CopyWith(int latestVersion, bool retired, IReadOnlyList<string> tags)
+        {
+            return new Answer(Id, Title, tags, Versions, latestVersion, retired);
+        }
     }
 }

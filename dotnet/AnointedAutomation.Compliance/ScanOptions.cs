@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -115,15 +116,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when a glob matches.</returns>
         internal bool IsExcluded(string relativePath, bool isDirectory)
         {
-            foreach (PathGlob glob in Globs)
-            {
-                if (glob.IsMatch(relativePath, isDirectory))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return Globs.Any(glob => glob.IsMatch(relativePath, isDirectory));
         }
     }
 }

@@ -24,23 +24,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.True(findings[0].line <= findings[1].line);
         }
 
-        /// <summary>Proves the site rule runs over every page: a site where one page has a help link and another does not fails consistent-help.</summary>
-        [Fact]
-        public void EvaluateSite_ReportsThePageWithoutTheHelpLink()
-        {
-            List<(PageContext Context, string Html)> pages = new List<(PageContext, string)>
-            {
-                (new PageContext("https://example.com/", false), "<html lang=\"en\"><head><title>a</title></head><body><main><a href=\"/help\">Help</a></main></body></html>"),
-                (new PageContext("https://example.com/about", false), "<html lang=\"en\"><head><title>b</title></head><body><main><a href=\"/\">Home</a></main></body></html>")
-            };
-
-            IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluateSite(pages);
-
-            A11yFinding finding = Assert.Single(findings);
-            Assert.Equal("consistent-help", finding.RuleId);
-            Assert.Equal("https://example.com/about", finding.PageUrl);
-        }
-
         /// <summary>Proves a site with no help link on any page asks a person to look, because WCAG 3.2.6 then may not apply.</summary>
         [Fact]
         public void EvaluateSite_NoHelpOnAnyPage_NeedsReview()
@@ -68,6 +51,23 @@ namespace AnointedAutomation.A11yAudit.Tests
             };
 
             Assert.Throws<System.ArgumentException>(() => A11yEngine.EvaluateSite(pages));
+        }
+
+        /// <summary>Proves the site rule runs over every page: a site where one page has a help link and another does not fails consistent-help.</summary>
+        [Fact]
+        public void EvaluateSite_ReportsThePageWithoutTheHelpLink()
+        {
+            List<(PageContext Context, string Html)> pages = new List<(PageContext, string)>
+            {
+                (new PageContext("https://example.com/", false), "<html lang=\"en\"><head><title>a</title></head><body><main><a href=\"/help\">Help</a></main></body></html>"),
+                (new PageContext("https://example.com/about", false), "<html lang=\"en\"><head><title>b</title></head><body><main><a href=\"/\">Home</a></main></body></html>")
+            };
+
+            IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluateSite(pages);
+
+            A11yFinding finding = Assert.Single(findings);
+            Assert.Equal("consistent-help", finding.RuleId);
+            Assert.Equal("https://example.com/about", finding.PageUrl);
         }
 
         /// <summary>Counts the findings of one rule.</summary>

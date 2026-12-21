@@ -70,6 +70,21 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             }
         }
 
+        /// <summary>Finds one axe fixture in the test output.</summary>
+        /// <param name="name">The fixture file name.</param>
+        /// <returns>The path.</returns>
+        /// <exception cref="InvalidOperationException">The build did not copy the fixture.</exception>
+        private static string Fixture(string name)
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "fixtures", "axe", name);
+            if (!File.Exists(path))
+            {
+                throw new InvalidOperationException("The axe fixture was not copied to the test output: " + path);
+            }
+
+            return path;
+        }
+
         /// <summary>Answers every path with one page, so a CLI test never touches the network.</summary>
         /// <param name="html">The page body of the site.</param>
         /// <returns>The transport.</returns>
@@ -85,21 +100,6 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
 
                 return Task.FromResult(new CrawlHttpResponse(200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html), null));
             };
-        }
-
-        /// <summary>Finds one axe fixture in the test output.</summary>
-        /// <param name="name">The fixture file name.</param>
-        /// <returns>The path.</returns>
-        /// <exception cref="InvalidOperationException">The build did not copy the fixture.</exception>
-        private static string Fixture(string name)
-        {
-            string path = Path.Combine(AppContext.BaseDirectory, "fixtures", "axe", name);
-            if (!File.Exists(path))
-            {
-                throw new InvalidOperationException("The axe fixture was not copied to the test output: " + path);
-            }
-
-            return path;
         }
     }
 }

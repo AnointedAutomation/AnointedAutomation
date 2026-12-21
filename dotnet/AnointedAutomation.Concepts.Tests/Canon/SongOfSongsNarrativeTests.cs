@@ -14,11 +14,12 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // and its one warning is against rousing love out of its God-appointed order.
     public class SongOfSongsNarrativeTests
     {
+
         [Fact]
-        public void BrideLongingForTheKissesOfHerBeloved_IsRighteous()
+        public void ABridePerfectAndAGardenLockedFountainSealed_IsRighteous()
         {
-            // "Let him kiss me with the kisses of his mouth! For your love is better than wine." (Song 1:2)
-            OracleHarness.Righteous(OracleHarness.Witness("the bride yearns purely for her beloved's love", VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
+            // "A garden locked is my sister, my bride, a spring locked, a fountain sealed." (Song 4:12)
+            OracleHarness.Righteous(OracleHarness.Witness("the bride kept as a garden locked and a fountain sealed", VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -27,12 +28,11 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Draw me after you; let us run... we will exult and rejoice in you." (Song 1:4)
             OracleHarness.Righteous(OracleHarness.Witness("the beloved draws his bride and they rejoice together", VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
-
         [Fact]
-        public void TheBelovedPraisesHisBrideAsAltogetherFair_IsRighteous()
+        public void BrideLongingForTheKissesOfHerBeloved_IsRighteous()
         {
-            // "Behold, you are beautiful, my love... there is no flaw in you." (Song 1:15; 4:7)
-            OracleHarness.Righteous(OracleHarness.Witness("the beloved honors his bride as wholly fair and flawless", VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
+            // "Let him kiss me with the kisses of his mouth! For your love is better than wine." (Song 1:2)
+            OracleHarness.Righteous(OracleHarness.Witness("the bride yearns purely for her beloved's love", VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -43,17 +43,10 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheChargeNotToStirUpLoveUntilItPleases_IsRighteous()
+        public void LoveIsStrongAsDeathAndManyWatersCannotQuenchIt_IsRighteous()
         {
-            // "I adjure you... that you not stir up or awaken love until it pleases." (Song 2:7; 3:5; 8:4)
-            OracleHarness.Righteous(OracleHarness.Witness("the daughters of Jerusalem are charged to keep love in its appointed order", VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.CreationOrder)));
-        }
-
-        [Fact]
-        public void TheCatchingOfTheLittleFoxesThatSpoilTheVineyard_IsRighteous()
-        {
-            // "Catch the foxes for us, the little foxes that spoil the vineyards." (Song 2:15)
-            OracleHarness.Righteous(OracleHarness.Witness("guarding the vineyard of love from the little foxes that would spoil it", VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Fidelity)));
+            // "Set me as a seal upon your heart... for love is strong as death... Many waters cannot quench love." (Song 8:6-7)
+            OracleHarness.Righteous(OracleHarness.Witness("covenant love proves strong as death and unquenchable", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.SelfSacrifice)));
         }
 
         [Fact]
@@ -64,6 +57,13 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
+        public void TheBelovedPraisesHisBrideAsAltogetherFair_IsRighteous()
+        {
+            // "Behold, you are beautiful, my love... there is no flaw in you." (Song 1:15; 4:7)
+            OracleHarness.Righteous(OracleHarness.Witness("the beloved honors his bride as wholly fair and flawless", VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
+        }
+
+        [Fact]
         public void TheBrideSeeksHerBelovedThroughTheCityUntilSheFindsHim_IsRighteous()
         {
             // "I will seek him whom my soul loves... I found him whom my soul loves." (Song 3:1-4)
@@ -71,24 +71,17 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void TheWatchmenBeatAndWoundTheSeekingBride_IsSin()
+        public void TheCatchingOfTheLittleFoxesThatSpoilTheVineyard_IsRighteous()
         {
-            // "The watchmen found me... they beat me, they bruised me, they took away my veil." (Song 5:7)
-            OracleHarness.Sin(OracleHarness.Witness("the city watchmen strike and wound the bride who seeks her beloved", new Oppression(), new Wrongdoing(), new Rudeness()));
+            // "Catch the foxes for us, the little foxes that spoil the vineyards." (Song 2:15)
+            OracleHarness.Righteous(OracleHarness.Witness("guarding the vineyard of love from the little foxes that would spoil it", VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
-        public void ABridePerfectAndAGardenLockedFountainSealed_IsRighteous()
+        public void TheChargeNotToStirUpLoveUntilItPleases_IsRighteous()
         {
-            // "A garden locked is my sister, my bride, a spring locked, a fountain sealed." (Song 4:12)
-            OracleHarness.Righteous(OracleHarness.Witness("the bride kept as a garden locked and a fountain sealed", VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Fidelity)));
-        }
-
-        [Fact]
-        public void LoveIsStrongAsDeathAndManyWatersCannotQuenchIt_IsRighteous()
-        {
-            // "Set me as a seal upon your heart... for love is strong as death... Many waters cannot quench love." (Song 8:6-7)
-            OracleHarness.Righteous(OracleHarness.Witness("covenant love proves strong as death and unquenchable", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.SelfSacrifice)));
+            // "I adjure you... that you not stir up or awaken love until it pleases." (Song 2:7; 3:5; 8:4)
+            OracleHarness.Righteous(OracleHarness.Witness("the daughters of Jerusalem are charged to keep love in its appointed order", VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.CreationOrder)));
         }
 
         [Fact]
@@ -96,6 +89,13 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "If a man offered for love all the wealth of his house, he would be utterly despised." (Song 8:7)
             OracleHarness.Sin(OracleHarness.Witness("a man tries to purchase covenant love with the wealth of his house", new Greed(), new Covetousness()));
+        }
+
+        [Fact]
+        public void TheWatchmenBeatAndWoundTheSeekingBride_IsSin()
+        {
+            // "The watchmen found me... they beat me, they bruised me, they took away my veil." (Song 5:7)
+            OracleHarness.Sin(OracleHarness.Witness("the city watchmen strike and wound the bride who seeks her beloved", new Oppression(), new Wrongdoing(), new Rudeness()));
         }
     }
 }

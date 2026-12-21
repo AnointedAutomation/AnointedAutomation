@@ -15,8 +15,8 @@ namespace AnointedAutomation.Search.Fuzzy
         public const int SinkState = 0;
 
         private readonly int[] _defaults;
-        private readonly Dictionary<char, int>?[] _transitions;
         private readonly LevenshteinDistance[] _distances;
+        private readonly Dictionary<char, int>?[] _transitions;
 
         internal LevenshteinDfa(int[] defaults, Dictionary<char, int>?[] transitions, LevenshteinDistance[] distances, int initialState)
         {
@@ -31,23 +31,6 @@ namespace AnointedAutomation.Search.Fuzzy
 
         /// <summary>The number of states in the automaton.</summary>
         public int StateCount => _defaults.Length;
-
-        /// <summary>
-        /// Gets the state reached from a state on one input character.
-        /// </summary>
-        /// <param name="state">The current state.</param>
-        /// <param name="c">The next input character.</param>
-        /// <returns>The next state.</returns>
-        public int Transition(int state, char c)
-        {
-            Dictionary<char, int>? map = _transitions[state];
-            int next;
-            if (map != null && map.TryGetValue(c, out next))
-            {
-                return next;
-            }
-            return _defaults[state];
-        }
 
         /// <summary>
         /// Gets the edit distance a state stands for.
@@ -65,6 +48,23 @@ namespace AnointedAutomation.Search.Fuzzy
                 state = Transition(state, c);
             }
             return Distance(state);
+        }
+
+        /// <summary>
+        /// Gets the state reached from a state on one input character.
+        /// </summary>
+        /// <param name="state">The current state.</param>
+        /// <param name="c">The next input character.</param>
+        /// <returns>The next state.</returns>
+        public int Transition(int state, char c)
+        {
+            Dictionary<char, int>? map = _transitions[state];
+            int next;
+            if (map != null && map.TryGetValue(c, out next))
+            {
+                return next;
+            }
+            return _defaults[state];
         }
     }
 }

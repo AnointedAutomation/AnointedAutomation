@@ -10,18 +10,24 @@ namespace AnointedAutomation.Algorithms
     /// </summary>
     internal static class InputGuard
     {
+
         /// <summary>
-        /// Refuses NaN, because every arithmetic answer with NaN in it is NaN and no caller can act on that.
+        /// Refuses an alignment that is not a power of two greater than zero, because the bit mask the alignment is
+        /// applied with only names a whole number of groups for such an alignment.
         /// </summary>
-        /// <param name="value">The value to check.</param>
-        /// <param name="parameterName">The parameter name, used in the error message.</param>
-        /// <exception cref="ArgumentOutOfRangeException">The value is NaN.</exception>
-        internal static void NotNaN(double value, string parameterName)
+        /// <param name="alignment">The alignment to check.</param>
+        /// <returns>The mask, which is the alignment minus one.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">The alignment is not a power of two greater than zero.</exception>
+        internal static int AlignmentMask(int alignment)
         {
-            if (double.IsNaN(value))
+            if (alignment <= 0 || (alignment & (alignment - 1)) != 0)
             {
-                throw new ArgumentOutOfRangeException(parameterName, "The value must be a number, but it is NaN.");
+                throw new ArgumentOutOfRangeException(
+                    nameof(alignment),
+                    "The alignment must be a power of two greater than zero, but it is " + alignment + ".");
             }
+
+            return alignment - 1;
         }
 
         /// <summary>
@@ -41,6 +47,19 @@ namespace AnointedAutomation.Algorithms
                     maximumName);
             }
         }
+        /// <summary>
+        /// Refuses NaN, because every arithmetic answer with NaN in it is NaN and no caller can act on that.
+        /// </summary>
+        /// <param name="value">The value to check.</param>
+        /// <param name="parameterName">The parameter name, used in the error message.</param>
+        /// <exception cref="ArgumentOutOfRangeException">The value is NaN.</exception>
+        internal static void NotNaN(double value, string parameterName)
+        {
+            if (double.IsNaN(value))
+            {
+                throw new ArgumentOutOfRangeException(parameterName, "The value must be a number, but it is NaN.");
+            }
+        }
 
         /// <summary>
         /// Refuses a step that is not greater than zero, or that is infinite, because a step of no size cannot place a
@@ -57,25 +76,6 @@ namespace AnointedAutomation.Algorithms
                     parameterName,
                     "The step must be greater than zero and finite, but it is " + step + ".");
             }
-        }
-
-        /// <summary>
-        /// Refuses an alignment that is not a power of two greater than zero, because the bit mask the alignment is
-        /// applied with only names a whole number of groups for such an alignment.
-        /// </summary>
-        /// <param name="alignment">The alignment to check.</param>
-        /// <returns>The mask, which is the alignment minus one.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">The alignment is not a power of two greater than zero.</exception>
-        internal static int AlignmentMask(int alignment)
-        {
-            if (alignment <= 0 || (alignment & (alignment - 1)) != 0)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(alignment),
-                    "The alignment must be a power of two greater than zero, but it is " + alignment + ".");
-            }
-
-            return alignment - 1;
         }
     }
 }

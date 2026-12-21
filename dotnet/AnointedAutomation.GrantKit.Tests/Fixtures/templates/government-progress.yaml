@@ -24,7 +24,7 @@ sections:
         type: date
         required: true
         source: report.quarterEnd
-        transform: date-format
+        transform: date-format:yyyy-MM-dd
       - id: budget-table
         label: Budget by line item
         type: table
@@ -34,8 +34,8 @@ sections:
         label: Match percentage
         type: number
         required: false
-        source: budget.matchPercent
-        transform: percent
+        source: budget.matchAmount
+        transform: percent:budget.totalBudget
         limit:
           max: 20
           unit: characters

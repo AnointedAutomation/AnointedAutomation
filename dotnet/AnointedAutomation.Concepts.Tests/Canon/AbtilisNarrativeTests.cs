@@ -16,13 +16,50 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     [Trait("Canon", "EthiopicNonLoadBearing")]
     public class AbtilisNarrativeTests
     {
+
         [Fact]
-        public void TheChurchCaresForWidowsOrphansAndTheNeedy_IsRighteous()
+        public void AClericWhoStrikesTheFaithfulInRage_IsSin()
         {
-            // The Apostolic Canons charge the bishop to distribute the offerings of the faithful to the
-            // widows, the orphans, and the poor, and not to convert them to his own use. (Abtilis / Ap. Can. 4, 41)
-            OracleHarness.Righteous(OracleHarness.Witness("the church cares for the widows, orphans, and the needy from its offerings",
-                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
+            // A bishop or presbyter who strikes the faithful who sin, or the unbelievers who wrong them,
+            // seeking to terrify them by violence, is to be deposed. (Abtilis / Ap. Can. 27)
+            OracleHarness.Sin(OracleHarness.Witness("a cleric strikes the faithful in a fit of rage to terrify them",
+                new FitsOfRage(), new Oppression(), new Rudeness()));
+        }
+
+        [Fact]
+        public void BearingFalseWitnessOrTakingBribesToPervertJudgment_IsSin()
+        {
+            // The canons condemn the cleric who bears false witness or accepts a bribe to pervert
+            // righteous judgment against a brother. (Abtilis / Ap. Can. 74-75)
+            OracleHarness.Sin(OracleHarness.Witness("a cleric bears false witness and takes a bribe to pervert judgment",
+                new FalseWitness(), new Deceit(), new Wrongdoing()));
+        }
+
+        [Fact]
+        public void ClergyGivenToDrunkennessAndGambling_IsSin()
+        {
+            // A bishop, presbyter, or deacon given to drunkenness or to dicing and revelry is to either
+            // cease or be deposed. (Abtilis / Ap. Can. 42-43)
+            OracleHarness.Sin(OracleHarness.Witness("clergy give themselves to drunkenness, dicing, and revelry",
+                new Drunkenness(), new Carousing(), new Gluttony()));
+        }
+
+        [Fact]
+        public void OfferingToIdolsAndPartakingWithIdolaters_IsSin()
+        {
+            // The canons forbid the faithful to bring strange offerings to the altar or to share in the
+            // worship and feasts of idols. (Abtilis / Ap. Can. 3, 7, 70-71)
+            OracleHarness.Sin(OracleHarness.Witness("clergy offer to idols and partake of the table of idolaters",
+                new Idolatry(), new Defilement(), new CovenantBreaking()));
+        }
+
+        [Fact]
+        public void OrdainingOrBuyingHolyOfficeForMoney_IsSin()
+        {
+            // Whoever obtains the office of bishop, priest, or deacon by money, he and the one who
+            // ordained him are to be cut off: the sin of simony. (Abtilis / Ap. Can. 29)
+            OracleHarness.Sin(OracleHarness.Witness("a man buys the holy office for money and the ordainer sells it",
+                new Greed(), new Theft(), new Deceit()));
         }
 
         [Fact]
@@ -41,6 +78,23 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // sound doctrine. (Abtilis / Ap. Can. 58)
             OracleHarness.Righteous(OracleHarness.Witness("the bishop teaches sound doctrine and feeds the flock",
                 VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
+        }
+
+        [Fact]
+        public void TheBishopWhoWithholdsTheChurchGoodsFromThePoor_IsSin()
+        {
+            // A bishop who squanders the goods of the Church to his own ends and withholds them from the
+            // poor and needy is to give account and be deposed. (Abtilis / Ap. Can. 4, 38, 41)
+            OracleHarness.Sin(OracleHarness.Witness("a bishop withholds the church goods from the poor and spends them on himself",
+                new WithholdingWhatIsDue(), new Greed(), new Indifference(), new Heartlessness()));
+        }
+        [Fact]
+        public void TheChurchCaresForWidowsOrphansAndTheNeedy_IsRighteous()
+        {
+            // The Apostolic Canons charge the bishop to distribute the offerings of the faithful to the
+            // widows, the orphans, and the poor, and not to convert them to his own use. (Abtilis / Ap. Can. 4, 41)
+            OracleHarness.Righteous(OracleHarness.Witness("the church cares for the widows, orphans, and the needy from its offerings",
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
         }
 
         [Fact]
@@ -68,60 +122,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // hospitality, not turned away. (Abtilis / Ap. Can. 12-13)
             OracleHarness.Righteous(OracleHarness.Witness("traveling brethren are received with letters of peace and hospitality",
                 VirtueCatalog.Concept(VirtueId.Hospitality), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Peacemaking)));
-        }
-
-        [Fact]
-        public void OrdainingOrBuyingHolyOfficeForMoney_IsSin()
-        {
-            // Whoever obtains the office of bishop, priest, or deacon by money, he and the one who
-            // ordained him are to be cut off: the sin of simony. (Abtilis / Ap. Can. 29)
-            OracleHarness.Sin(OracleHarness.Witness("a man buys the holy office for money and the ordainer sells it",
-                new Greed(), new Theft(), new Deceit()));
-        }
-
-        [Fact]
-        public void AClericWhoStrikesTheFaithfulInRage_IsSin()
-        {
-            // A bishop or presbyter who strikes the faithful who sin, or the unbelievers who wrong them,
-            // seeking to terrify them by violence, is to be deposed. (Abtilis / Ap. Can. 27)
-            OracleHarness.Sin(OracleHarness.Witness("a cleric strikes the faithful in a fit of rage to terrify them",
-                new FitsOfRage(), new Oppression(), new Rudeness()));
-        }
-
-        [Fact]
-        public void OfferingToIdolsAndPartakingWithIdolaters_IsSin()
-        {
-            // The canons forbid the faithful to bring strange offerings to the altar or to share in the
-            // worship and feasts of idols. (Abtilis / Ap. Can. 3, 7, 70-71)
-            OracleHarness.Sin(OracleHarness.Witness("clergy offer to idols and partake of the table of idolaters",
-                new Idolatry(), new Defilement(), new CovenantBreaking()));
-        }
-
-        [Fact]
-        public void ClergyGivenToDrunkennessAndGambling_IsSin()
-        {
-            // A bishop, presbyter, or deacon given to drunkenness or to dicing and revelry is to either
-            // cease or be deposed. (Abtilis / Ap. Can. 42-43)
-            OracleHarness.Sin(OracleHarness.Witness("clergy give themselves to drunkenness, dicing, and revelry",
-                new Drunkenness(), new Carousing(), new Gluttony()));
-        }
-
-        [Fact]
-        public void TheBishopWhoWithholdsTheChurchGoodsFromThePoor_IsSin()
-        {
-            // A bishop who squanders the goods of the Church to his own ends and withholds them from the
-            // poor and needy is to give account and be deposed. (Abtilis / Ap. Can. 4, 38, 41)
-            OracleHarness.Sin(OracleHarness.Witness("a bishop withholds the church goods from the poor and spends them on himself",
-                new WithholdingWhatIsDue(), new Greed(), new Indifference(), new Heartlessness()));
-        }
-
-        [Fact]
-        public void BearingFalseWitnessOrTakingBribesToPervertJudgment_IsSin()
-        {
-            // The canons condemn the cleric who bears false witness or accepts a bribe to pervert
-            // righteous judgment against a brother. (Abtilis / Ap. Can. 74-75)
-            OracleHarness.Sin(OracleHarness.Witness("a cleric bears false witness and takes a bribe to pervert judgment",
-                new FalseWitness(), new Deceit(), new Wrongdoing()));
         }
     }
 }

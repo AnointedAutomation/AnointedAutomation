@@ -9,8 +9,8 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// <summary>
     /// The process-wide client IP header: the one place that says which request header carries the real client
     /// address when the host's edge overwrites it (for example <c>X-Real-IP</c>). Every client IP read in
-    /// this package goes through it, so <c>APIUtility</c> (the blacklist, the invalid endpoint tracker
-    /// and <c>APIKeyAttribute</c>) and <c>ClientIpResolver</c> (bot defense, the form guard, the IP
+    /// this package goes through it, so <c>ApiUtility</c> (the blacklist, the invalid endpoint tracker
+    /// and <c>ApiKeyAttribute</c>) and <c>ClientIpResolver</c> (bot defense, the form guard, the IP
     /// allowlist and the country block) see the same address and bans and records agree. Nothing is set by default.
     /// </summary>
     public static class ClientIpHeaderSetting
@@ -31,6 +31,17 @@ namespace AnointedAutomation.APIMiddleware.Security
         public static void Configure(string headerName)
         {
             Volatile.Write(ref _current, Normalize(headerName));
+        }
+
+        /// <summary>
+        /// The header a read should use: the one set on the section's options when it names one, otherwise the
+        /// process-wide <see cref="Current"/>.
+        /// </summary>
+        /// <param name="sectionHeader"><see cref="ClientIpOptions.ClientIpHeader"/> of the section being read, or null.</param>
+        /// <returns>The header name, or null when client IP headers are not in use (forwarded headers behave as before).</returns>
+        public static string? Effective(string? sectionHeader)
+        {
+            return string.IsNullOrWhiteSpace(sectionHeader) ? Current : sectionHeader.Trim();
         }
 
         /// <summary>
@@ -55,17 +66,6 @@ namespace AnointedAutomation.APIMiddleware.Security
                 }
             }
             return name;
-        }
-
-        /// <summary>
-        /// The header a read should use: the one set on the section's options when it names one, otherwise the
-        /// process-wide <see cref="Current"/>.
-        /// </summary>
-        /// <param name="sectionHeader"><see cref="ClientIpOptions.ClientIpHeader"/> of the section being read, or null.</param>
-        /// <returns>The header name, or null when client IP headers are not in use (forwarded headers behave as before).</returns>
-        public static string? Effective(string? sectionHeader)
-        {
-            return string.IsNullOrWhiteSpace(sectionHeader) ? Current : sectionHeader.Trim();
         }
 
         /// <summary>Clears the setting (tests).</summary>

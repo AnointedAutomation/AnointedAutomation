@@ -11,6 +11,13 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // Oracle 06: Joshua.
     public class JoshuaOracleTests
     {
+
+        [Fact]
+        public void AchansTreachery_IsSin()
+        {
+            // Achan takes what was devoted and hides it (Joshua 7).
+            OracleHarness.Sin(OracleHarness.Witness("Achan's theft", new Theft(), new Disobedience()));
+        }
         [Fact]
         public void GodKeepsThePromiseOfTheLand_IsADivineAct()
         {
@@ -25,13 +32,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Rahab shelters the messengers, trusting Israel's God (Joshua 2; Hebrews 11:31).
             OracleHarness.Righteous(OracleHarness.Witness("Rahab hides the spies",
                 VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Protection)));
-        }
-
-        [Fact]
-        public void AchansTreachery_IsSin()
-        {
-            // Achan takes what was devoted and hides it (Joshua 7).
-            OracleHarness.Sin(OracleHarness.Witness("Achan's theft", new Theft(), new Disobedience()));
         }
     }
 }

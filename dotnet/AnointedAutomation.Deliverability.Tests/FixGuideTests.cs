@@ -18,6 +18,22 @@ namespace AnointedAutomation.Deliverability.Tests
         private static readonly string GuidePath = Path.Combine(AppContext.BaseDirectory, "fix-guide.md");
 
         /// <summary>
+        /// Proves each guide entry carries the three labelled parts a non-technical reader needs: what the finding means,
+        /// why Gmail and Yahoo (or, for the 10DLC codes, the carriers) care, and the fix with its example record or field.
+        /// </summary>
+        [Fact]
+        public void EveryEntry_HasThreeLabelledParts()
+        {
+            foreach (KeyValuePair<string, string> section in Sections())
+            {
+                Assert.Contains("**What it means:**", section.Value, StringComparison.Ordinal);
+                Assert.Contains("**Fix:**", section.Value, StringComparison.Ordinal);
+                Assert.Matches(@"\*\*Why [^*]* care:\*\*", section.Value);
+                Assert.Contains("```", section.Value, StringComparison.Ordinal);
+            }
+        }
+
+        /// <summary>
         /// Proves every code in <see cref="FindingCodes.All"/> has a <c>### &lt;code&gt;</c> heading in the fix guide, so a
         /// reader who sees a finding in a report always finds an entry that explains it.
         /// </summary>
@@ -55,22 +71,6 @@ namespace AnointedAutomation.Deliverability.Tests
             }
 
             Assert.True(stale.Count == 0, "The fix guide has headings for unknown codes: " + string.Join(", ", stale));
-        }
-
-        /// <summary>
-        /// Proves each guide entry carries the three labelled parts a non-technical reader needs: what the finding means,
-        /// why Gmail and Yahoo (or, for the 10DLC codes, the carriers) care, and the fix with its example record or field.
-        /// </summary>
-        [Fact]
-        public void EveryEntry_HasThreeLabelledParts()
-        {
-            foreach (KeyValuePair<string, string> section in Sections())
-            {
-                Assert.Contains("**What it means:**", section.Value, StringComparison.Ordinal);
-                Assert.Contains("**Fix:**", section.Value, StringComparison.Ordinal);
-                Assert.Matches(@"\*\*Why [^*]* care:\*\*", section.Value);
-                Assert.Contains("```", section.Value, StringComparison.Ordinal);
-            }
         }
 
         /// <summary>Reads the guide and splits it into one body per <c>###</c> heading.</summary>

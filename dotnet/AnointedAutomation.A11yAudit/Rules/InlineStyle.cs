@@ -12,6 +12,26 @@ namespace AnointedAutomation.A11yAudit.Rules
     /// </summary>
     internal static class InlineStyle
     {
+
+        /// <summary>Tells whether a declaration value carries a length in a unit other than pixels.</summary>
+        /// <param name="value">The declaration value, or null.</param>
+        /// <returns>True when the value is a length that is not an integer pixel length.</returns>
+        internal static bool HasOtherUnit(string? value)
+        {
+            if (value == null)
+            {
+                return false;
+            }
+
+            string trimmed = value.Trim();
+            if (trimmed.Length == 0 || PixelValue(trimmed) != null)
+            {
+                return false;
+            }
+
+            char last = trimmed[trimmed.Length - 1];
+            return char.IsLetter(last) || last == '%';
+        }
         /// <summary>Parses a style attribute into its declarations.</summary>
         /// <param name="style">The attribute value, or null when the element has none.</param>
         /// <returns>The declarations, keyed by lower-case property name; the last value of a repeated property wins.</returns>
@@ -46,28 +66,6 @@ namespace AnointedAutomation.A11yAudit.Rules
             return declarations;
         }
 
-        /// <summary>Reads one declaration of a style attribute.</summary>
-        /// <param name="style">The attribute value, or null.</param>
-        /// <param name="property">The lower-case property name, for example <c>width</c>.</param>
-        /// <returns>The value, or null when the element does not declare it.</returns>
-        /// <exception cref="ArgumentException"><paramref name="property"/> is null or blank.</exception>
-        internal static string? Value(string? style, string property)
-        {
-            if (string.IsNullOrWhiteSpace(property))
-            {
-                throw new ArgumentException("A style lookup needs a property name.", nameof(property));
-            }
-
-            IReadOnlyDictionary<string, string> declarations = Parse(style);
-            string? value;
-            if (!declarations.TryGetValue(property, out value))
-            {
-                return null;
-            }
-
-            return value;
-        }
-
         /// <summary>Reads a pixel length, the only length a static audit can turn into a number.</summary>
         /// <param name="value">The declaration value, for example <c>24px</c>.</param>
         /// <returns>The length in pixels, or null when the value is not an integer pixel length.</returns>
@@ -94,24 +92,26 @@ namespace AnointedAutomation.A11yAudit.Rules
             return pixels;
         }
 
-        /// <summary>Tells whether a declaration value carries a length in a unit other than pixels.</summary>
-        /// <param name="value">The declaration value, or null.</param>
-        /// <returns>True when the value is a length that is not an integer pixel length.</returns>
-        internal static bool HasOtherUnit(string? value)
+        /// <summary>Reads one declaration of a style attribute.</summary>
+        /// <param name="style">The attribute value, or null.</param>
+        /// <param name="property">The lower-case property name, for example <c>width</c>.</param>
+        /// <returns>The value, or null when the element does not declare it.</returns>
+        /// <exception cref="ArgumentException"><paramref name="property"/> is null or blank.</exception>
+        internal static string? Value(string? style, string property)
         {
-            if (value == null)
+            if (string.IsNullOrWhiteSpace(property))
             {
-                return false;
+                throw new ArgumentException("A style lookup needs a property name.", nameof(property));
             }
 
-            string trimmed = value.Trim();
-            if (trimmed.Length == 0 || PixelValue(trimmed) != null)
+            IReadOnlyDictionary<string, string> declarations = Parse(style);
+            string? value;
+            if (!declarations.TryGetValue(property, out value))
             {
-                return false;
+                return null;
             }
 
-            char last = trimmed[trimmed.Length - 1];
-            return char.IsLetter(last) || last == '%';
+            return value;
         }
     }
 }

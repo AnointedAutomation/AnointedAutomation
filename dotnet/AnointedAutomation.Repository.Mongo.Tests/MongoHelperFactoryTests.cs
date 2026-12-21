@@ -10,22 +10,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     /// </summary>
     public class MongoHelperFactoryTests
     {
-        [Fact]
-        public void Create_ReturnsNewMongoHelper_WhenNotCached()
-        {
-            // Arrange
-            MongoHelperFactory factory = new MongoHelperFactory();
-            string dbName = "test-db";
-            string connectionString = "mongodb://localhost:27017";
-
-            // Act
-            IMongoHelper result = factory.Create(dbName, connectionString);
-
-            // Assert
-            Assert.NotNull(result);
-            Assert.NotNull(result.Database);
-            Assert.Equal(dbName, result.DbName);
-        }
 
         [Fact]
         public void Create_ReturnsCachedMongoHelper_WhenCalledTwice()
@@ -41,25 +25,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Assert
             Assert.Same(first, second);
-        }
-
-        [Fact]
-        public void Create_ReturnsDifferentMongoHelpers_ForDifferentDatabases()
-        {
-            // Arrange
-            MongoHelperFactory factory = new MongoHelperFactory();
-            string dbName1 = "test-db-1";
-            string dbName2 = "test-db-2";
-            string connectionString = "mongodb://localhost:27017";
-
-            // Act
-            IMongoHelper first = factory.Create(dbName1, connectionString);
-            IMongoHelper second = factory.Create(dbName2, connectionString);
-
-            // Assert
-            Assert.NotSame(first, second);
-            Assert.Equal(dbName1, first.DbName);
-            Assert.Equal(dbName2, second.DbName);
         }
 
         [Fact]
@@ -80,18 +45,38 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public void Create_SetsDbNameCorrectly()
+        public void Create_ReturnsDifferentMongoHelpers_ForDifferentDatabases()
         {
             // Arrange
             MongoHelperFactory factory = new MongoHelperFactory();
-            string expectedDbName = "my-database";
+            string dbName1 = "test-db-1";
+            string dbName2 = "test-db-2";
             string connectionString = "mongodb://localhost:27017";
 
             // Act
-            IMongoHelper result = factory.Create(expectedDbName, connectionString);
+            IMongoHelper first = factory.Create(dbName1, connectionString);
+            IMongoHelper second = factory.Create(dbName2, connectionString);
 
             // Assert
-            Assert.Equal(expectedDbName, result.DbName);
+            Assert.NotSame(first, second);
+            Assert.Equal(dbName1, first.DbName);
+            Assert.Equal(dbName2, second.DbName);
+        }
+        [Fact]
+        public void Create_ReturnsNewMongoHelper_WhenNotCached()
+        {
+            // Arrange
+            MongoHelperFactory factory = new MongoHelperFactory();
+            string dbName = "test-db";
+            string connectionString = "mongodb://localhost:27017";
+
+            // Act
+            IMongoHelper result = factory.Create(dbName, connectionString);
+
+            // Assert
+            Assert.NotNull(result);
+            Assert.NotNull(result.Database);
+            Assert.Equal(dbName, result.DbName);
         }
 
         [Fact]
@@ -107,6 +92,21 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Assert
             Assert.NotNull(result.Database);
+        }
+
+        [Fact]
+        public void Create_SetsDbNameCorrectly()
+        {
+            // Arrange
+            MongoHelperFactory factory = new MongoHelperFactory();
+            string expectedDbName = "my-database";
+            string connectionString = "mongodb://localhost:27017";
+
+            // Act
+            IMongoHelper result = factory.Create(expectedDbName, connectionString);
+
+            // Assert
+            Assert.Equal(expectedDbName, result.DbName);
         }
 
         [Fact]

@@ -11,32 +11,37 @@ namespace AnointedAutomation.Shopify;
 public class WeightBasedShippingRate : ShopifyObject
 {
     /// <summary>
-    /// Minimum order weight
-    /// </summary>
-    [JsonProperty("weight_low")]
-    public decimal? WeightLow { get; set; }
-
-    /// <summary>
-    /// Maximum order weight
-    /// </summary>
-    [JsonProperty("weight_high")]
-    public decimal? WeightHigh { get; set; }
-
-    /// <summary>
     /// Name of weight based rate
     /// </summary>
-    [JsonProperty("name")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+    [JsonProperty("name", Order = -998)]
     public string? Name { get; set; }
 
     /// <summary>
     /// Rate amount
     /// </summary>
-    [JsonProperty("price")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
+    [JsonProperty("price", Order = -997)]
     public decimal? Price { get; set; }
 
     /// <summary>
     /// Shipping zone id
     /// </summary>
-    [JsonProperty("shipping_zone_id")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
+    [JsonProperty("shipping_zone_id", Order = -996)]
     public long? ShippingZoneId { get; set; }
+
+    /// <summary>
+    /// Maximum order weight
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+    [JsonProperty("weight_high", Order = -999)]
+    public decimal? WeightHigh { get; set; }
+
+    /// <summary>
+    /// Minimum order weight
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+    [JsonProperty("weight_low", Order = -1000)]
+    public decimal? WeightLow { get; set; }
 }

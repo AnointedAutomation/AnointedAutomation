@@ -18,7 +18,14 @@ namespace LenientStringProbe
 
     public sealed class LenientStringSerializerTests
     {
-        private static ImageHashEntryProbe Roundtrip(BsonDocument doc) => BsonSerializer.Deserialize<ImageHashEntryProbe>(doc);
+
+        [Fact]
+        public void Bool_Throws() =>
+            Assert.ThrowsAny<System.Exception>(() => Roundtrip(new BsonDocument { { "ProductId", true } }));
+
+        [Fact]
+        public void Double_Deserializes_As_RoundTrip_String() =>
+            Assert.Equal("1.5", Roundtrip(new BsonDocument { { "ProductId", 1.5 } }).ProductId);
 
         [Fact]
         public void Int32_Deserializes_As_String() =>
@@ -29,20 +36,8 @@ namespace LenientStringProbe
             Assert.Equal("15387259469935", Roundtrip(new BsonDocument { { "ProductId", 15387259469935L } }).ProductId);
 
         [Fact]
-        public void Double_Deserializes_As_RoundTrip_String() =>
-            Assert.Equal("1.5", Roundtrip(new BsonDocument { { "ProductId", 1.5 } }).ProductId);
-
-        [Fact]
-        public void String_Deserializes_Unchanged() =>
-            Assert.Equal("gid://shopify/Product/123", Roundtrip(new BsonDocument { { "ProductId", "gid://shopify/Product/123" } }).ProductId);
-
-        [Fact]
         public void Null_Deserializes_As_Null() =>
             Assert.Null(Roundtrip(new BsonDocument { { "ProductId", BsonNull.Value } }).ProductId);
-
-        [Fact]
-        public void Bool_Throws() =>
-            Assert.ThrowsAny<System.Exception>(() => Roundtrip(new BsonDocument { { "ProductId", true } }));
 
         [Fact]
         public void Serializes_Back_As_String()
@@ -52,5 +47,10 @@ namespace LenientStringProbe
             Assert.Equal("2800158", doc["ProductId"].AsString);
             Assert.Equal(BsonType.Null, new ImageHashEntryProbe().ToBsonDocument()["ProductId"].BsonType);
         }
+
+        [Fact]
+        public void String_Deserializes_Unchanged() =>
+            Assert.Equal("gid://shopify/Product/123", Roundtrip(new BsonDocument { { "ProductId", "gid://shopify/Product/123" } }).ProductId);
+        private static ImageHashEntryProbe Roundtrip(BsonDocument doc) => BsonSerializer.Deserialize<ImageHashEntryProbe>(doc);
     }
 }

@@ -40,31 +40,7 @@ namespace AnointedAutomation.Algorithms.Ranges
                     nameof(max));
             }
 
-            return value < min ? min : value > max ? max : value;
-        }
-
-        /// <summary>
-        /// Rounds a value to the nearest multiple of a step, as the fork's <c>MathUtil.Snap(double, double)</c> does,
-        /// except that a step of zero or less is refused instead of returning the value unchanged.
-        /// </summary>
-        /// <param name="value">The value to snap.</param>
-        /// <param name="step">The step to snap to. Must be greater than zero.</param>
-        /// <returns>The nearest multiple of <paramref name="step"/>; a halfway value goes away from zero.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">An argument is NaN, or the step is zero, negative or infinite.</exception>
-        /// <example>A price rounded to five cents: <c>Snap(1.23, 0.05)</c> returns 1.25.</example>
-        [Algorithm(
-            "snap",
-            "Round to the nearest step: grid snapping, price rounding to .05, time slots.",
-            "value (double), step (double > 0)",
-            "double, a multiple of step",
-            "snap 1.23 0.05 => 1.25")]
-        public static double Snap(double value, double step)
-        {
-            InputGuard.NotNaN(value, nameof(value));
-            InputGuard.NotNaN(step, nameof(step));
-            InputGuard.PositiveStep(step, nameof(step));
-
-            return Math.Round(value / step, MidpointRounding.AwayFromZero) * step;
+            return Math.Clamp(value, min, max);
         }
 
         /// <summary>
@@ -93,6 +69,30 @@ namespace AnointedAutomation.Algorithms.Ranges
             }
 
             return min <= value && value <= max;
+        }
+
+        /// <summary>
+        /// Rounds a value to the nearest multiple of a step, as the fork's <c>MathUtil.Snap(double, double)</c> does,
+        /// except that a step of zero or less is refused instead of returning the value unchanged.
+        /// </summary>
+        /// <param name="value">The value to snap.</param>
+        /// <param name="step">The step to snap to. Must be greater than zero.</param>
+        /// <returns>The nearest multiple of <paramref name="step"/>; a halfway value goes away from zero.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An argument is NaN, or the step is zero, negative or infinite.</exception>
+        /// <example>A price rounded to five cents: <c>Snap(1.23, 0.05)</c> returns 1.25.</example>
+        [Algorithm(
+            "snap",
+            "Round to the nearest step: grid snapping, price rounding to .05, time slots.",
+            "value (double), step (double > 0)",
+            "double, a multiple of step",
+            "snap 1.23 0.05 => 1.25")]
+        public static double Snap(double value, double step)
+        {
+            InputGuard.NotNaN(value, nameof(value));
+            InputGuard.NotNaN(step, nameof(step));
+            InputGuard.PositiveStep(step, nameof(step));
+
+            return Math.Round(value / step, MidpointRounding.AwayFromZero) * step;
         }
     }
 }

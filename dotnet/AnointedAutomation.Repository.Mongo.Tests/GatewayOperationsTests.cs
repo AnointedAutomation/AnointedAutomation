@@ -24,9 +24,12 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 {
     public class GatewayOperationsTests : IClassFixture<MongoServerFixture>
     {
+        // ---- Per-operation durability on update, upsert, find-and-modify and delete ----
+
+        private static readonly MongoDurabilityPolicy MoneyPolicy = new MongoDurabilityPolicy(MongoWriteConcernMode.W1, true);
         private readonly IMongoHelper _concrete;
-        private readonly IMongoHelper _defaults;
         private readonly IMongoDatabase _database;
+        private readonly IMongoHelper _defaults;
 
         public GatewayOperationsTests(MongoServerFixture fixture)
         {
@@ -37,63 +40,498 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             _defaults = mock.Object;
         }
 
-        // The default-bodies mock only runs the interface default bodies; its abstract members (CreateDocumentAsync(name, doc), CountAsync, GetSingleAsync) do nothing,
-        // so setup and verification reads always go through _concrete, which uses the same database.
-        private IMongoHelper Pick(bool useDefaultBodies) => useDefaultBodies ? _defaults : _concrete;
-
-        private static string NewCollection() => "o_" + Guid.NewGuid().ToString("N");
-
-        private static TestDoc Doc(string name, int value)
+        [Fact]
+        public async Task CreateCollection_BlankName_Throws()
         {
-            return new TestDoc { Id = ObjectId.GenerateNewId().ToString(), Name = name, Value = value };
+            await Assert.ThrowsAsync<ArgumentException>(() => _concrete.CreateCollectionAsync(" ", MongoBlockCompressor.Zstd, CancellationToken.None));
         }
 
-        // ---- TryInsertAsync ----
+        [Fact]
+        public async Task CreateCollection_NoneCompressor_Throws()
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _concrete.CreateCollectionAsync(NewCollection(), MongoBlockCompressor.None, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task CreateCollection_ServerDefault_PassesNoStorageEngine()
+        {
+            string coll = NewCollection();
+
+            bool created = await _concrete.CreateCollectionAsync(coll, MongoBlockCompressor.ServerDefault, CancellationToken.None);
+
+            Assert.True(created);
+            using (IAsyncCursor<BsonDocument> cursor = await _database.ListCollectionsAsync(new ListCollectionsOptions { Filter = new BsonDocument("name", coll) }))
+            {
+                BsonDocument listed = (await cursor.ToListAsync()).Single();
+                Assert.False(listed["options"].AsBsonDocument.Contains("storageEngine"));
+            }
+        }
+
+        [Fact]
+        public async Task CreateCollection_UnknownCompressor_Throws()
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _concrete.CreateCollectionAsync(NewCollection(), (MongoBlockCompressor)99, CancellationToken.None));
+        }
+
+        // ---- CreateCollectionAsync ----
 
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
-        public async Task TryInsert_NewDocument_ReturnsTrueAndStoresIt(bool useDefaultBodies)
+        public async Task CreateCollection_Zstd_CreatesItWithTheCompressorOnce(bool useDefaultBodies)
         {
             IMongoHelper helper = Pick(useDefaultBodies);
             string coll = NewCollection();
-            TestDoc doc = Doc("a", 1);
 
-            bool inserted = await helper.TryInsertAsync(coll, doc, new MongoDurabilityPolicy(MongoWriteConcernMode.W1, true), CancellationToken.None);
+            bool first = await helper.CreateCollectionAsync(coll, MongoBlockCompressor.Zstd, CancellationToken.None);
+            bool second = await helper.CreateCollectionAsync(coll, MongoBlockCompressor.Zstd, CancellationToken.None);
 
-            Assert.True(inserted);
-            Assert.Equal(1, await _concrete.CountAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, doc.Id)));
+            Assert.True(first);
+            Assert.False(second);
+            using (IAsyncCursor<BsonDocument> cursor = await _database.ListCollectionsAsync(new ListCollectionsOptions { Filter = new BsonDocument("name", coll) }))
+            {
+                BsonDocument listed = (await cursor.ToListAsync()).Single();
+                string config = listed["options"]["storageEngine"]["wiredTiger"]["configString"].AsString;
+                Assert.Contains("block_compressor=zstd", config);
+            }
+        }
+
+        [Fact]
+        public async Task DeleteDocument_WithDurability_RunsOnTheScopedCollection()
+        {
+            ScopedCollectionRig rig = new ScopedCollectionRig(true);
+            rig.Scoped.Setup(c => c.DeleteOneAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new DeleteResult.Acknowledged(1));
+
+            DeleteResult result = await rig.Helper.DeleteDocumentAsync("docs", Builders<TestDoc>.Filter.Empty, MoneyPolicy, CancellationToken.None);
+
+            Assert.Equal(1, result.DeletedCount);
+            AssertMoneyConcern(rig.Applied);
+        }
+
+        [Fact]
+        public async Task DeleteMany_WithDurability_RunsOnTheScopedCollection()
+        {
+            ScopedCollectionRig rig = new ScopedCollectionRig(true);
+            rig.Scoped.Setup(c => c.DeleteManyAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new DeleteResult.Acknowledged(4));
+
+            DeleteResult result = await rig.Helper.DeleteManyAsync("docs", Builders<TestDoc>.Filter.Empty, MoneyPolicy, CancellationToken.None);
+
+            Assert.Equal(4, result.DeletedCount);
+            AssertMoneyConcern(rig.Applied);
         }
 
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
-        public async Task TryInsert_DuplicateKey_ReturnsFalseAndKeepsTheFirstDocument(bool useDefaultBodies)
+        public async Task DurabilityWrites_AgainstARealServer_UpdateUpsertFindAndDelete(bool useDefaultBodies)
         {
             IMongoHelper helper = Pick(useDefaultBodies);
             string coll = NewCollection();
-            TestDoc first = Doc("first", 1);
-            await _concrete.CreateDocumentAsync(coll, first);
-            TestDoc second = new TestDoc { Id = first.Id, Name = "second", Value = 2 };
+            TestDoc first = Doc("a", 1);
+            TestDoc second = Doc("b", 1);
+            await helper.CreateDocumentAsync(coll, first, CancellationToken.None);
+            await helper.CreateDocumentAsync(coll, second, CancellationToken.None);
 
-            bool inserted = await helper.TryInsertAsync(coll, second, MongoDurabilityPolicy.Default, CancellationToken.None);
+            UpdateResult one = await helper.UpdateDocumentAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, first.Id), Builders<TestDoc>.Update.Set(d => d.Value, 5), MoneyPolicy, CancellationToken.None);
+            UpdateResult many = await helper.UpdateManyAsync(coll, Builders<TestDoc>.Filter.Empty, Builders<TestDoc>.Update.Inc(d => d.Value, 10), MoneyPolicy, CancellationToken.None);
+            TestDoc upsertDoc = Doc("c", 0);
+            UpdateResult upserted = await helper.UpsertAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, upsertDoc.Id), Builders<TestDoc>.Update.Set(d => d.Name, "c"), MoneyPolicy, CancellationToken.None);
+            TestDoc? claimed = await helper.FindOneAndUpdateAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, second.Id), Builders<TestDoc>.Update.Set(d => d.Value, 99),
+                new FindOneAndUpdateOptions<TestDoc, TestDoc> { ReturnDocument = ReturnDocument.After }, MoneyPolicy, CancellationToken.None);
+            DeleteResult deletedOne = await helper.DeleteDocumentAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, first.Id), MoneyPolicy, CancellationToken.None);
+            DeleteResult deletedMany = await helper.DeleteManyAsync(coll, Builders<TestDoc>.Filter.Empty, MoneyPolicy, CancellationToken.None);
 
-            Assert.False(inserted);
-            TestDoc? stored = await _concrete.GetSingleAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, first.Id), CancellationToken.None);
-            Assert.NotNull(stored);
-            Assert.Equal("first", stored.Name);
+            Assert.Equal(1, one.ModifiedCount);
+            Assert.Equal(2, many.ModifiedCount);
+            Assert.NotNull(upserted.UpsertedId);
+            Assert.NotNull(claimed);
+            Assert.Equal(99, claimed.Value);
+            Assert.Equal(1, deletedOne.DeletedCount);
+            Assert.Equal(2, deletedMany.DeletedCount);
+            Assert.Equal(0, await _concrete.CountAsync(coll, Builders<TestDoc>.Filter.Empty));
         }
 
         [Fact]
-        public async Task TryInsert_NullDocument_Throws()
+        public async Task DurabilityWrites_DefaultPolicy_LeaveTheCollectionWriteConcernAlone()
         {
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.TryInsertAsync<TestDoc>(NewCollection(), null!, MongoDurabilityPolicy.Default, CancellationToken.None));
+            ScopedCollectionRig rig = new ScopedCollectionRig(false);
+            rig.Collection.Setup(c => c.UpdateOneAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<UpdateDefinition<TestDoc>>(), It.IsAny<UpdateOptions>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new UpdateResult.Acknowledged(1, 1, null));
+            rig.Collection.Setup(c => c.DeleteOneAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new DeleteResult.Acknowledged(1));
+
+            await rig.Helper.UpdateDocumentAsync("docs", Builders<TestDoc>.Filter.Empty, Builders<TestDoc>.Update.Set(d => d.Value, 2), MongoDurabilityPolicy.Default, CancellationToken.None);
+            await rig.Helper.DeleteDocumentAsync("docs", Builders<TestDoc>.Filter.Empty, MongoDurabilityPolicy.Default, CancellationToken.None);
+
+            rig.Collection.Verify(c => c.WithWriteConcern(It.IsAny<WriteConcern>()), Times.Never);
         }
 
         [Fact]
-        public async Task TryInsert_NullDurability_Throws()
+        public async Task DurabilityWrites_NullDurability_Throws()
         {
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.TryInsertAsync(NewCollection(), Doc("a", 1), null!, CancellationToken.None));
+            FilterDefinition<TestDoc> filter = Builders<TestDoc>.Filter.Empty;
+            UpdateDefinition<TestDoc> update = Builders<TestDoc>.Update.Set(d => d.Value, 2);
+            string coll = NewCollection();
+
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.UpdateDocumentAsync(coll, filter, update, null!, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.UpdateManyAsync(coll, filter, update, null!, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.UpsertAsync(coll, filter, update, null!, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.DeleteDocumentAsync(coll, filter, null!, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.DeleteManyAsync(coll, filter, null!, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.FindOneAndUpdateAsync(coll, filter, update, new FindOneAndUpdateOptions<TestDoc, TestDoc>(), null!, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task EnsureIndexesRecreating_ConflictInOne_DropsAndRecreatesOnlyTheConflictingIndex()
+        {
+            MongoCommandException conflict = IndexConflict();
+            CreateIndexModel<TestDoc> conflicting = new CreateIndexModel<TestDoc>(
+                Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name", Unique = true });
+            CreateIndexModel<TestDoc> untouched = new CreateIndexModel<TestDoc>(
+                Builders<TestDoc>.IndexKeys.Descending(d => d.Value), new CreateIndexOptions { Name = "by_value_desc" });
+            List<CreateIndexModel<TestDoc>> models = new List<CreateIndexModel<TestDoc>> { conflicting, untouched };
+
+            Mock<IMongoIndexManager<TestDoc>> indexes = new Mock<IMongoIndexManager<TestDoc>>();
+            indexes.Setup(i => i.CreateManyAsync(It.IsAny<IEnumerable<CreateIndexModel<TestDoc>>>(), It.IsAny<CancellationToken>())).ThrowsAsync(conflict);
+            bool conflictingDropped = false;
+            indexes.Setup(i => i.DropOneAsync("by_name", It.IsAny<CancellationToken>())).Callback(() => conflictingDropped = true).Returns(Task.CompletedTask);
+            indexes.Setup(i => i.CreateOneAsync(conflicting, It.IsAny<CreateOneIndexOptions>(), It.IsAny<CancellationToken>()))
+                .Returns(() => conflictingDropped ? Task.FromResult("by_name") : Task.FromException<string>(conflict));
+            indexes.Setup(i => i.CreateOneAsync(untouched, It.IsAny<CreateOneIndexOptions>(), It.IsAny<CancellationToken>())).ReturnsAsync("by_value_desc");
+            Mock<IMongoCollection<TestDoc>> collection = new Mock<IMongoCollection<TestDoc>>();
+            collection.SetupGet(c => c.Indexes).Returns(indexes.Object);
+            collection.SetupGet(c => c.CollectionNamespace).Returns(new CollectionNamespace("db", "c"));
+            Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
+            database.Setup(d => d.GetCollection<TestDoc>("c", It.IsAny<MongoCollectionSettings>())).Returns(collection.Object);
+            Mock<IMongoHelper> helperMock = new Mock<IMongoHelper> { CallBase = true };
+            helperMock.SetupGet(h => h.Database).Returns(database.Object);
+
+            List<string> names = await helperMock.Object.EnsureIndexesRecreatingOnConflictAsync("c", models, CancellationToken.None);
+
+            Assert.Equal(new List<string> { "by_name", "by_value_desc" }, names);
+            indexes.Verify(i => i.DropOneAsync("by_name", It.IsAny<CancellationToken>()), Times.Once);
+            indexes.Verify(i => i.DropOneAsync("by_value_desc", It.IsAny<CancellationToken>()), Times.Never);
+            indexes.Verify(i => i.CreateOneAsync(untouched, It.IsAny<CreateOneIndexOptions>(), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task EnsureIndexesRecreating_ConflictInOne_ReplacesItAndCreatesTheRest(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            await helper.EnsureIndexAsync(coll, new CreateIndexModel<TestDoc>(
+                Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name" }), CancellationToken.None);
+            List<CreateIndexModel<TestDoc>> models = new List<CreateIndexModel<TestDoc>>
+            {
+                new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name", Unique = true }),
+                new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Descending(d => d.Value), new CreateIndexOptions { Name = "by_value_desc" })
+            };
+
+            List<string> names = await helper.EnsureIndexesRecreatingOnConflictAsync(coll, models, CancellationToken.None);
+
+            Assert.Equal(2, names.Count);
+            Assert.Contains("by_name", names);
+            Assert.Contains("by_value_desc", names);
+        }
+
+        [Fact]
+        public async Task EnsureIndexesRecreating_EmptySequence_MakesNoCall()
+        {
+            List<string> names = await _concrete.EnsureIndexesRecreatingOnConflictAsync(NewCollection(), new List<CreateIndexModel<TestDoc>>(), CancellationToken.None);
+
+            Assert.Empty(names);
+        }
+
+        // ---- EnsureIndexRecreatingOnConflictAsync ----
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task EnsureIndexRecreating_ConflictingDefinition_ReplacesTheStoredIndex(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            await helper.EnsureIndexAsync(coll, new CreateIndexModel<TestDoc>(
+                Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name" }), CancellationToken.None);
+            CreateIndexModel<TestDoc> unique = new CreateIndexModel<TestDoc>(
+                Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name", Unique = true });
+
+            string name = await helper.EnsureIndexRecreatingOnConflictAsync(coll, unique, CancellationToken.None);
+
+            Assert.Equal("by_name", name);
+            await _concrete.CreateDocumentAsync(coll, Doc("dup", 1));
+            await Assert.ThrowsAsync<MongoWriteException>(() => helper.CreateDocumentAsync(coll, Doc("dup", 2), CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task EnsureIndexRecreating_NullModel_Throws()
+        {
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.EnsureIndexRecreatingOnConflictAsync<TestDoc>(NewCollection(), null!, CancellationToken.None));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task EnsureIndexRecreating_SameDefinitionTwice_IsIdempotent(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            CreateIndexModel<TestDoc> model = new CreateIndexModel<TestDoc>(
+                Builders<TestDoc>.IndexKeys.Ascending(d => d.Value), new CreateIndexOptions { Name = "by_value" });
+
+            string first = await helper.EnsureIndexRecreatingOnConflictAsync(coll, model, CancellationToken.None);
+            string second = await helper.EnsureIndexRecreatingOnConflictAsync(coll, model, CancellationToken.None);
+
+            Assert.Equal("by_value", first);
+            Assert.Equal("by_value", second);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task EnsureIndexRecreating_UnnamedModel_IsRejectedBeforeAnyIndexIsTouched(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            CreateIndexModel<TestDoc> noOptions = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name));
+            CreateIndexModel<TestDoc> emptyName = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "" });
+
+            await Assert.ThrowsAsync<ArgumentException>(() => helper.EnsureIndexRecreatingOnConflictAsync(coll, noOptions, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentException>(() => helper.EnsureIndexRecreatingOnConflictAsync(coll, emptyName, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentException>(() => helper.EnsureIndexesRecreatingOnConflictAsync(coll, new[] { emptyName }, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task FindOneAndUpdate_WithDurability_RunsOnTheScopedCollectionWithTheOptions()
+        {
+            ScopedCollectionRig rig = new ScopedCollectionRig(true);
+            TestDoc found = Doc("a", 1);
+            FindOneAndUpdateOptions<TestDoc, TestDoc> options = new FindOneAndUpdateOptions<TestDoc, TestDoc> { ReturnDocument = ReturnDocument.After };
+            FindOneAndUpdateOptions<TestDoc, TestDoc>? seen = null;
+            rig.Scoped.Setup(c => c.FindOneAndUpdateAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<UpdateDefinition<TestDoc>>(), It.IsAny<FindOneAndUpdateOptions<TestDoc, TestDoc>>(), It.IsAny<CancellationToken>()))
+                .Callback<FilterDefinition<TestDoc>, UpdateDefinition<TestDoc>, FindOneAndUpdateOptions<TestDoc, TestDoc>, CancellationToken>((f, u, o, t) => seen = o)
+                .ReturnsAsync(found);
+
+            TestDoc? result = await rig.Helper.FindOneAndUpdateAsync("docs", Builders<TestDoc>.Filter.Empty, Builders<TestDoc>.Update.Set(d => d.Value, 2), options, MoneyPolicy, CancellationToken.None);
+
+            Assert.Same(found, result);
+            Assert.Same(options, seen);
+            AssertMoneyConcern(rig.Applied);
+        }
+
+        [Fact]
+        public async Task LeasedQueue_ClaimBatch_StopsWhenNothingIsLeftAndHonoursTheMaximum()
+        {
+            DateTime now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+            string coll = await SeedJobsAsync(NewJob(1, JobStatus.Queued, null), NewJob(2, JobStatus.Queued, null), NewJob(3, JobStatus.Queued, null));
+            JobQueue queue = new JobQueue(_concrete, coll);
+
+            IReadOnlyList<Job> two = await queue.ClaimManyAsync(2, now);
+            IReadOnlyList<Job> rest = await queue.ClaimManyAsync(5, now);
+
+            Assert.Equal(new[] { 1, 2 }, two.Select(j => j.Priority).ToArray());
+            Assert.Equal(new[] { 3 }, rest.Select(j => j.Priority).ToArray());
+        }
+
+        [Fact]
+        public async Task LeasedQueue_Claim_SkipsARunningJobWithALiveLeaseButTakesAnExpiredOne()
+        {
+            DateTime now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+            Job live = NewJob(1, JobStatus.Running, now.AddMinutes(1));
+            Job expired = NewJob(2, JobStatus.Running, now.AddMinutes(-1));
+            string coll = await SeedJobsAsync(live, expired);
+            JobQueue queue = new JobQueue(_concrete, coll);
+
+            Job? claimed = await queue.ClaimAsync(now);
+
+            Assert.NotNull(claimed);
+            Assert.Equal(expired.Id, claimed.Id);
+            Assert.Null(await queue.ClaimAsync(now));
+        }
+
+        [Fact]
+        public async Task LeasedQueue_Claim_TakesTheLowestPriorityQueuedJobAndLeasesIt()
+        {
+            DateTime now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+            string coll = await SeedJobsAsync(NewJob(2, JobStatus.Queued, null), NewJob(1, JobStatus.Queued, null));
+            JobQueue queue = new JobQueue(_concrete, coll);
+
+            Job? claimed = await queue.ClaimAsync(now);
+
+            Assert.NotNull(claimed);
+            Assert.Equal(1, claimed.Priority);
+            Assert.Equal(JobStatus.Running, claimed.Status);
+            Assert.Equal(1, claimed.Attempts);
+            Assert.Equal(now.AddMinutes(5), claimed.LeaseUntil);
+        }
+
+        [Fact]
+        public async Task LeasedQueue_Finish_ClearsTheLease()
+        {
+            DateTime now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+            string coll = await SeedJobsAsync(NewJob(1, JobStatus.Queued, null));
+            JobQueue queue = new JobQueue(_concrete, coll);
+            Job? claimed = await queue.ClaimAsync(now);
+            Assert.NotNull(claimed);
+            Assert.NotNull(claimed.Id);
+
+            await queue.FinishAsync(claimed.Id);
+
+            Job? done = await _concrete.GetSingleAsync(coll, Builders<Job>.Filter.Eq(j => j.Id, claimed.Id), CancellationToken.None);
+            Assert.NotNull(done);
+            Assert.Equal(JobStatus.Done, done.Status);
+            Assert.Null(done.LeaseUntil);
+        }
+
+        [Fact]
+        public void LeasedQueue_NullHelperOrBlankCollection_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new JobQueue(null!, "jobs"));
+            Assert.Throws<ArgumentException>(() => new JobQueue(_concrete, " "));
+        }
+
+        [Fact]
+        public async Task LeasedQueue_Reclaim_ReturnsLapsedRunningJobsToQueuedAndClearsTheLease()
+        {
+            DateTime now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+            Job lapsed = NewJob(1, JobStatus.Running, now.AddMinutes(-1));
+            Job live = NewJob(2, JobStatus.Running, now.AddMinutes(1));
+            string coll = await SeedJobsAsync(lapsed, live);
+            JobQueue queue = new JobQueue(_concrete, coll);
+
+            long reclaimed = await queue.ReclaimAsync(now);
+
+            Assert.Equal(1, reclaimed);
+            Job? back = await _concrete.GetSingleAsync(coll, Builders<Job>.Filter.Eq(j => j.Id, lapsed.Id), CancellationToken.None);
+            Assert.NotNull(back);
+            Assert.Equal(JobStatus.Queued, back.Status);
+            Assert.Null(back.LeaseUntil);
+            Job? untouched = await _concrete.GetSingleAsync(coll, Builders<Job>.Filter.Eq(j => j.Id, live.Id), CancellationToken.None);
+            Assert.NotNull(untouched);
+            Assert.Equal(JobStatus.Running, untouched.Status);
+        }
+
+        [Fact]
+        public void OncePerDatabase_BlankScopeOrDatabase_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => MongoOncePerDatabase.Run(" ", "tenant_a", () => { }));
+            Assert.Throws<ArgumentException>(() => MongoOncePerDatabase.Run("scope", "", () => { }));
+        }
+
+        [Fact]
+        public async Task OncePerDatabase_ConcurrentCallersOfAFailedRun_AllFailAndTheNextCallRetries()
+        {
+            string scope = "scope_" + Guid.NewGuid().ToString("N");
+            int runs = 0;
+            TaskCompletionSource release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Func<Task> failing = async () =>
+            {
+                Interlocked.Increment(ref runs);
+                await release.Task;
+                throw new InvalidOperationException("boom");
+            };
+
+            Task[] callers = Enumerable.Range(0, 8).Select(_ => Task.Run(() => MongoOncePerDatabase.RunAsync(scope, "tenant_a", failing))).ToArray();
+            await Task.Delay(100);
+            release.SetResult();
+            foreach (Task caller in callers)
+            {
+                await Assert.ThrowsAsync<InvalidOperationException>(() => caller);
+            }
+            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { Interlocked.Increment(ref runs); return Task.CompletedTask; });
+
+            Assert.Equal(2, runs);
+            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
+        }
+
+        [Fact]
+        public async Task OncePerDatabase_ConcurrentFirstCallers_RunTheWorkOnce()
+        {
+            string scope = "scope_" + Guid.NewGuid().ToString("N");
+            int runs = 0;
+            TaskCompletionSource release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Func<Task> work = async () =>
+            {
+                Interlocked.Increment(ref runs);
+                await release.Task;
+            };
+
+            Task[] callers = Enumerable.Range(0, 16).Select(_ => Task.Run(() => MongoOncePerDatabase.RunAsync(scope, "tenant_a", work))).ToArray();
+            await Task.Delay(100);
+            Assert.False(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
+            release.SetResult();
+            await Task.WhenAll(callers);
+
+            Assert.Equal(1, runs);
+            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
+        }
+
+        [Fact]
+        public async Task OncePerDatabase_DifferentDatabaseNames_EachRunOnce()
+        {
+            string scope = "scope_" + Guid.NewGuid().ToString("N");
+            int runs = 0;
+
+            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
+            await MongoOncePerDatabase.RunAsync(scope, "tenant_b", () => { runs++; return Task.CompletedTask; });
+
+            Assert.Equal(2, runs);
+        }
+
+        [Fact]
+        public async Task OncePerDatabase_FailedWork_IsNotMarkedAndRunsAgain()
+        {
+            string scope = "scope_" + Guid.NewGuid().ToString("N");
+            int runs = 0;
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; throw new InvalidOperationException("boom"); }));
+            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
+
+            Assert.Equal(2, runs);
+            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
+        }
+
+        [Fact]
+        public async Task OncePerDatabase_KeyedByTheDatabaseOfADatabaseHandle()
+        {
+            string scope = "scope_" + Guid.NewGuid().ToString("N");
+            int runs = 0;
+
+            await MongoOncePerDatabase.RunAsync(scope, _database, () => { runs++; return Task.CompletedTask; });
+            await MongoOncePerDatabase.RunAsync(scope, _database.DatabaseNamespace.DatabaseName, () => { runs++; return Task.CompletedTask; });
+
+            Assert.Equal(1, runs);
+        }
+
+        [Fact]
+        public void OncePerDatabase_Run_RunsSynchronousWorkOnce()
+        {
+            string scope = "scope_" + Guid.NewGuid().ToString("N");
+            int runs = 0;
+
+            MongoOncePerDatabase.Run(scope, "tenant_a", () => runs++);
+            MongoOncePerDatabase.Run(scope, "tenant_a", () => runs++);
+
+            Assert.Equal(1, runs);
+        }
+
+        // ---- MongoOncePerDatabase ----
+
+        [Fact]
+        public async Task OncePerDatabase_SameScopeAndDatabase_RunsOnce()
+        {
+            string scope = "scope_" + Guid.NewGuid().ToString("N");
+            int runs = 0;
+
+            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
+            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
+
+            Assert.Equal(1, runs);
+            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
         }
 
         [Fact]
@@ -140,41 +578,52 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             collection.Verify(c => c.WithWriteConcern(It.IsAny<WriteConcern>()), Times.Never);
         }
 
-        // ---- Per-operation durability on update, upsert, find-and-modify and delete ----
-
-        private static readonly MongoDurabilityPolicy MoneyPolicy = new MongoDurabilityPolicy(MongoWriteConcernMode.W1, true);
-
-        private static void AssertMoneyConcern(WriteConcern? applied)
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task TryInsert_DuplicateKey_ReturnsFalseAndKeepsTheFirstDocument(bool useDefaultBodies)
         {
-            Assert.NotNull(applied);
-            WriteConcern.WCount count = Assert.IsType<WriteConcern.WCount>(applied.W);
-            Assert.Equal(1, count.Value);
-            Assert.Equal(true, applied.Journal);
-            Assert.Equal(TimeSpan.FromSeconds(7), applied.WTimeout);
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            TestDoc first = Doc("first", 1);
+            await _concrete.CreateDocumentAsync(coll, first);
+            TestDoc second = new TestDoc { Id = first.Id, Name = "second", Value = 2 };
+
+            bool inserted = await helper.TryInsertAsync(coll, second, MongoDurabilityPolicy.Default, CancellationToken.None);
+
+            Assert.False(inserted);
+            TestDoc? stored = await _concrete.GetSingleAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, first.Id), CancellationToken.None);
+            Assert.NotNull(stored);
+            Assert.Equal("first", stored.Name);
         }
 
-        private sealed class ScopedCollectionRig
-        {
-            public Mock<IMongoCollection<TestDoc>> Collection { get; } = new Mock<IMongoCollection<TestDoc>>();
-            public Mock<IMongoCollection<TestDoc>> Scoped { get; } = new Mock<IMongoCollection<TestDoc>>();
-            public WriteConcern? Applied { get; private set; }
-            public IMongoHelper Helper { get; }
+        // ---- TryInsertAsync ----
 
-            public ScopedCollectionRig(bool applyConcern)
-            {
-                MongoCollectionSettings settings = new MongoCollectionSettings { WriteConcern = WriteConcern.Acknowledged.With(wTimeout: TimeSpan.FromSeconds(7)) };
-                Collection.SetupGet(c => c.Settings).Returns(settings);
-                Collection.SetupGet(c => c.CollectionNamespace).Returns(new CollectionNamespace("db", "docs"));
-                if (applyConcern)
-                {
-                    Collection.Setup(c => c.WithWriteConcern(It.IsAny<WriteConcern>())).Callback<WriteConcern>(w => Applied = w).Returns(Scoped.Object);
-                }
-                Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
-                database.Setup(d => d.GetCollection<TestDoc>("docs", It.IsAny<MongoCollectionSettings>())).Returns(Collection.Object);
-                Mock<IMongoHelper> mock = new Mock<IMongoHelper> { CallBase = true };
-                mock.SetupGet(h => h.Database).Returns(database.Object);
-                Helper = mock.Object;
-            }
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task TryInsert_NewDocument_ReturnsTrueAndStoresIt(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            TestDoc doc = Doc("a", 1);
+
+            bool inserted = await helper.TryInsertAsync(coll, doc, new MongoDurabilityPolicy(MongoWriteConcernMode.W1, true), CancellationToken.None);
+
+            Assert.True(inserted);
+            Assert.Equal(1, await _concrete.CountAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, doc.Id)));
+        }
+
+        [Fact]
+        public async Task TryInsert_NullDocument_Throws()
+        {
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.TryInsertAsync<TestDoc>(NewCollection(), null!, MongoDurabilityPolicy.Default, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task TryInsert_NullDurability_Throws()
+        {
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.TryInsertAsync(NewCollection(), Doc("a", 1), null!, CancellationToken.None));
         }
 
         [Fact]
@@ -220,443 +669,69 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.True(seen.IsUpsert);
         }
 
-        [Fact]
-        public async Task FindOneAndUpdate_WithDurability_RunsOnTheScopedCollectionWithTheOptions()
+        private static void AssertMoneyConcern(WriteConcern? applied)
         {
-            ScopedCollectionRig rig = new ScopedCollectionRig(true);
-            TestDoc found = Doc("a", 1);
-            FindOneAndUpdateOptions<TestDoc, TestDoc> options = new FindOneAndUpdateOptions<TestDoc, TestDoc> { ReturnDocument = ReturnDocument.After };
-            FindOneAndUpdateOptions<TestDoc, TestDoc>? seen = null;
-            rig.Scoped.Setup(c => c.FindOneAndUpdateAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<UpdateDefinition<TestDoc>>(), It.IsAny<FindOneAndUpdateOptions<TestDoc, TestDoc>>(), It.IsAny<CancellationToken>()))
-                .Callback<FilterDefinition<TestDoc>, UpdateDefinition<TestDoc>, FindOneAndUpdateOptions<TestDoc, TestDoc>, CancellationToken>((f, u, o, t) => seen = o)
-                .ReturnsAsync(found);
-
-            TestDoc? result = await rig.Helper.FindOneAndUpdateAsync("docs", Builders<TestDoc>.Filter.Empty, Builders<TestDoc>.Update.Set(d => d.Value, 2), options, MoneyPolicy, CancellationToken.None);
-
-            Assert.Same(found, result);
-            Assert.Same(options, seen);
-            AssertMoneyConcern(rig.Applied);
+            Assert.NotNull(applied);
+            WriteConcern.WCount count = Assert.IsType<WriteConcern.WCount>(applied.W);
+            Assert.Equal(1, count.Value);
+            Assert.Equal(true, applied.Journal);
+            Assert.Equal(TimeSpan.FromSeconds(7), applied.WTimeout);
         }
 
-        [Fact]
-        public async Task DeleteDocument_WithDurability_RunsOnTheScopedCollection()
+        private static TestDoc Doc(string name, int value)
         {
-            ScopedCollectionRig rig = new ScopedCollectionRig(true);
-            rig.Scoped.Setup(c => c.DeleteOneAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new DeleteResult.Acknowledged(1));
-
-            DeleteResult result = await rig.Helper.DeleteDocumentAsync("docs", Builders<TestDoc>.Filter.Empty, MoneyPolicy, CancellationToken.None);
-
-            Assert.Equal(1, result.DeletedCount);
-            AssertMoneyConcern(rig.Applied);
+            return new TestDoc { Id = ObjectId.GenerateNewId().ToString(), Name = name, Value = value };
         }
 
-        [Fact]
-        public async Task DeleteMany_WithDurability_RunsOnTheScopedCollection()
-        {
-            ScopedCollectionRig rig = new ScopedCollectionRig(true);
-            rig.Scoped.Setup(c => c.DeleteManyAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new DeleteResult.Acknowledged(4));
-
-            DeleteResult result = await rig.Helper.DeleteManyAsync("docs", Builders<TestDoc>.Filter.Empty, MoneyPolicy, CancellationToken.None);
-
-            Assert.Equal(4, result.DeletedCount);
-            AssertMoneyConcern(rig.Applied);
-        }
-
-        [Fact]
-        public async Task DurabilityWrites_DefaultPolicy_LeaveTheCollectionWriteConcernAlone()
-        {
-            ScopedCollectionRig rig = new ScopedCollectionRig(false);
-            rig.Collection.Setup(c => c.UpdateOneAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<UpdateDefinition<TestDoc>>(), It.IsAny<UpdateOptions>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new UpdateResult.Acknowledged(1, 1, null));
-            rig.Collection.Setup(c => c.DeleteOneAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new DeleteResult.Acknowledged(1));
-
-            await rig.Helper.UpdateDocumentAsync("docs", Builders<TestDoc>.Filter.Empty, Builders<TestDoc>.Update.Set(d => d.Value, 2), MongoDurabilityPolicy.Default, CancellationToken.None);
-            await rig.Helper.DeleteDocumentAsync("docs", Builders<TestDoc>.Filter.Empty, MongoDurabilityPolicy.Default, CancellationToken.None);
-
-            rig.Collection.Verify(c => c.WithWriteConcern(It.IsAny<WriteConcern>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task DurabilityWrites_NullDurability_Throws()
-        {
-            FilterDefinition<TestDoc> filter = Builders<TestDoc>.Filter.Empty;
-            UpdateDefinition<TestDoc> update = Builders<TestDoc>.Update.Set(d => d.Value, 2);
-            string coll = NewCollection();
-
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.UpdateDocumentAsync(coll, filter, update, null!, CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.UpdateManyAsync(coll, filter, update, null!, CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.UpsertAsync(coll, filter, update, null!, CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.DeleteDocumentAsync(coll, filter, null!, CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.DeleteManyAsync(coll, filter, null!, CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.FindOneAndUpdateAsync(coll, filter, update, new FindOneAndUpdateOptions<TestDoc, TestDoc>(), null!, CancellationToken.None));
-        }
-
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public async Task DurabilityWrites_AgainstARealServer_UpdateUpsertFindAndDelete(bool useDefaultBodies)
-        {
-            IMongoHelper helper = Pick(useDefaultBodies);
-            string coll = NewCollection();
-            TestDoc first = Doc("a", 1);
-            TestDoc second = Doc("b", 1);
-            await helper.CreateDocumentAsync(coll, first, CancellationToken.None);
-            await helper.CreateDocumentAsync(coll, second, CancellationToken.None);
-
-            UpdateResult one = await helper.UpdateDocumentAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, first.Id), Builders<TestDoc>.Update.Set(d => d.Value, 5), MoneyPolicy, CancellationToken.None);
-            UpdateResult many = await helper.UpdateManyAsync(coll, Builders<TestDoc>.Filter.Empty, Builders<TestDoc>.Update.Inc(d => d.Value, 10), MoneyPolicy, CancellationToken.None);
-            TestDoc upsertDoc = Doc("c", 0);
-            UpdateResult upserted = await helper.UpsertAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, upsertDoc.Id), Builders<TestDoc>.Update.Set(d => d.Name, "c"), MoneyPolicy, CancellationToken.None);
-            TestDoc? claimed = await helper.FindOneAndUpdateAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, second.Id), Builders<TestDoc>.Update.Set(d => d.Value, 99),
-                new FindOneAndUpdateOptions<TestDoc, TestDoc> { ReturnDocument = ReturnDocument.After }, MoneyPolicy, CancellationToken.None);
-            DeleteResult deletedOne = await helper.DeleteDocumentAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, first.Id), MoneyPolicy, CancellationToken.None);
-            DeleteResult deletedMany = await helper.DeleteManyAsync(coll, Builders<TestDoc>.Filter.Empty, MoneyPolicy, CancellationToken.None);
-
-            Assert.Equal(1, one.ModifiedCount);
-            Assert.Equal(2, many.ModifiedCount);
-            Assert.NotNull(upserted.UpsertedId);
-            Assert.NotNull(claimed);
-            Assert.Equal(99, claimed.Value);
-            Assert.Equal(1, deletedOne.DeletedCount);
-            Assert.Equal(2, deletedMany.DeletedCount);
-            Assert.Equal(0, await _concrete.CountAsync(coll, Builders<TestDoc>.Filter.Empty));
-        }
-
-        // ---- EnsureIndexRecreatingOnConflictAsync ----
-
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public async Task EnsureIndexRecreating_ConflictingDefinition_ReplacesTheStoredIndex(bool useDefaultBodies)
-        {
-            IMongoHelper helper = Pick(useDefaultBodies);
-            string coll = NewCollection();
-            await helper.EnsureIndexAsync(coll, new CreateIndexModel<TestDoc>(
-                Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name" }), CancellationToken.None);
-            CreateIndexModel<TestDoc> unique = new CreateIndexModel<TestDoc>(
-                Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name", Unique = true });
-
-            string name = await helper.EnsureIndexRecreatingOnConflictAsync(coll, unique, CancellationToken.None);
-
-            Assert.Equal("by_name", name);
-            await _concrete.CreateDocumentAsync(coll, Doc("dup", 1));
-            await Assert.ThrowsAsync<MongoWriteException>(() => helper.CreateDocumentAsync(coll, Doc("dup", 2), CancellationToken.None));
-        }
-
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public async Task EnsureIndexRecreating_SameDefinitionTwice_IsIdempotent(bool useDefaultBodies)
-        {
-            IMongoHelper helper = Pick(useDefaultBodies);
-            string coll = NewCollection();
-            CreateIndexModel<TestDoc> model = new CreateIndexModel<TestDoc>(
-                Builders<TestDoc>.IndexKeys.Ascending(d => d.Value), new CreateIndexOptions { Name = "by_value" });
-
-            string first = await helper.EnsureIndexRecreatingOnConflictAsync(coll, model, CancellationToken.None);
-            string second = await helper.EnsureIndexRecreatingOnConflictAsync(coll, model, CancellationToken.None);
-
-            Assert.Equal("by_value", first);
-            Assert.Equal("by_value", second);
-        }
-
-        [Fact]
-        public async Task EnsureIndexRecreating_NullModel_Throws()
-        {
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.EnsureIndexRecreatingOnConflictAsync<TestDoc>(NewCollection(), null!, CancellationToken.None));
-        }
-
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public async Task EnsureIndexesRecreating_ConflictInOne_ReplacesItAndCreatesTheRest(bool useDefaultBodies)
-        {
-            IMongoHelper helper = Pick(useDefaultBodies);
-            string coll = NewCollection();
-            await helper.EnsureIndexAsync(coll, new CreateIndexModel<TestDoc>(
-                Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name" }), CancellationToken.None);
-            List<CreateIndexModel<TestDoc>> models = new List<CreateIndexModel<TestDoc>>
-            {
-                new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name", Unique = true }),
-                new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Descending(d => d.Value), new CreateIndexOptions { Name = "by_value_desc" })
-            };
-
-            List<string> names = await helper.EnsureIndexesRecreatingOnConflictAsync(coll, models, CancellationToken.None);
-
-            Assert.Equal(2, names.Count);
-            Assert.Contains("by_name", names);
-            Assert.Contains("by_value_desc", names);
-        }
-
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public async Task EnsureIndexRecreating_UnnamedModel_IsRejectedBeforeAnyIndexIsTouched(bool useDefaultBodies)
-        {
-            IMongoHelper helper = Pick(useDefaultBodies);
-            string coll = NewCollection();
-            CreateIndexModel<TestDoc> noOptions = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name));
-            CreateIndexModel<TestDoc> emptyName = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "" });
-
-            await Assert.ThrowsAsync<ArgumentException>(() => helper.EnsureIndexRecreatingOnConflictAsync(coll, noOptions, CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentException>(() => helper.EnsureIndexRecreatingOnConflictAsync(coll, emptyName, CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentException>(() => helper.EnsureIndexesRecreatingOnConflictAsync(coll, new[] { emptyName }, CancellationToken.None));
-        }
-
-        [Fact]
-        public async Task EnsureIndexesRecreating_ConflictInOne_DropsAndRecreatesOnlyTheConflictingIndex()
+        private static MongoCommandException IndexConflict()
         {
             ConnectionId connection = new ConnectionId(new ServerId(new ClusterId(1), new DnsEndPoint("localhost", 27017)));
-            MongoCommandException conflict = new MongoCommandException(connection, "index conflict", new BsonDocument("createIndexes", "c"),
+            return new MongoCommandException(connection, "index conflict", new BsonDocument("createIndexes", "c"),
                 new BsonDocument { { "ok", 0 }, { "code", 85 }, { "codeName", "IndexOptionsConflict" } });
-            CreateIndexModel<TestDoc> conflicting = new CreateIndexModel<TestDoc>(
-                Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name", Unique = true });
-            CreateIndexModel<TestDoc> untouched = new CreateIndexModel<TestDoc>(
-                Builders<TestDoc>.IndexKeys.Descending(d => d.Value), new CreateIndexOptions { Name = "by_value_desc" });
-            List<CreateIndexModel<TestDoc>> models = new List<CreateIndexModel<TestDoc>> { conflicting, untouched };
-
-            Mock<IMongoIndexManager<TestDoc>> indexes = new Mock<IMongoIndexManager<TestDoc>>();
-            indexes.Setup(i => i.CreateManyAsync(It.IsAny<IEnumerable<CreateIndexModel<TestDoc>>>(), It.IsAny<CancellationToken>())).ThrowsAsync(conflict);
-            bool conflictingDropped = false;
-            indexes.Setup(i => i.DropOneAsync("by_name", It.IsAny<CancellationToken>())).Callback(() => conflictingDropped = true).Returns(Task.CompletedTask);
-            indexes.Setup(i => i.CreateOneAsync(conflicting, It.IsAny<CreateOneIndexOptions>(), It.IsAny<CancellationToken>()))
-                .Returns(() => conflictingDropped ? Task.FromResult("by_name") : Task.FromException<string>(conflict));
-            indexes.Setup(i => i.CreateOneAsync(untouched, It.IsAny<CreateOneIndexOptions>(), It.IsAny<CancellationToken>())).ReturnsAsync("by_value_desc");
-            Mock<IMongoCollection<TestDoc>> collection = new Mock<IMongoCollection<TestDoc>>();
-            collection.SetupGet(c => c.Indexes).Returns(indexes.Object);
-            collection.SetupGet(c => c.CollectionNamespace).Returns(new CollectionNamespace("db", "c"));
-            Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
-            database.Setup(d => d.GetCollection<TestDoc>("c", It.IsAny<MongoCollectionSettings>())).Returns(collection.Object);
-            Mock<IMongoHelper> helperMock = new Mock<IMongoHelper> { CallBase = true };
-            helperMock.SetupGet(h => h.Database).Returns(database.Object);
-
-            List<string> names = await helperMock.Object.EnsureIndexesRecreatingOnConflictAsync("c", models, CancellationToken.None);
-
-            Assert.Equal(new List<string> { "by_name", "by_value_desc" }, names);
-            indexes.Verify(i => i.DropOneAsync("by_name", It.IsAny<CancellationToken>()), Times.Once);
-            indexes.Verify(i => i.DropOneAsync("by_value_desc", It.IsAny<CancellationToken>()), Times.Never);
-            indexes.Verify(i => i.CreateOneAsync(untouched, It.IsAny<CreateOneIndexOptions>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        [Fact]
-        public async Task EnsureIndexesRecreating_EmptySequence_MakesNoCall()
+        private static string NewCollection() => "o_" + Guid.NewGuid().ToString("N");
+
+        private static Job NewJob(int priority, JobStatus status, DateTime? lease)
         {
-            List<string> names = await _concrete.EnsureIndexesRecreatingOnConflictAsync(NewCollection(), new List<CreateIndexModel<TestDoc>>(), CancellationToken.None);
-
-            Assert.Empty(names);
+            return new Job { Id = ObjectId.GenerateNewId().ToString(), Priority = priority, Status = status, LeaseUntil = lease };
         }
 
-        // ---- CreateCollectionAsync ----
+        // The default-bodies mock only runs the interface default bodies; its abstract members (CreateDocumentAsync(name, doc), CountAsync, GetSingleAsync) do nothing,
+        // so setup and verification reads always go through _concrete, which uses the same database.
+        private IMongoHelper Pick(bool useDefaultBodies) => useDefaultBodies ? _defaults : _concrete;
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public async Task CreateCollection_Zstd_CreatesItWithTheCompressorOnce(bool useDefaultBodies)
-        {
-            IMongoHelper helper = Pick(useDefaultBodies);
-            string coll = NewCollection();
-
-            bool first = await helper.CreateCollectionAsync(coll, MongoBlockCompressor.Zstd, CancellationToken.None);
-            bool second = await helper.CreateCollectionAsync(coll, MongoBlockCompressor.Zstd, CancellationToken.None);
-
-            Assert.True(first);
-            Assert.False(second);
-            using (IAsyncCursor<BsonDocument> cursor = await _database.ListCollectionsAsync(new ListCollectionsOptions { Filter = new BsonDocument("name", coll) }))
-            {
-                BsonDocument listed = (await cursor.ToListAsync()).Single();
-                string config = listed["options"]["storageEngine"]["wiredTiger"]["configString"].AsString;
-                Assert.Contains("block_compressor=zstd", config);
-            }
-        }
-
-        [Fact]
-        public async Task CreateCollection_ServerDefault_PassesNoStorageEngine()
+        private async Task<string> SeedJobsAsync(params Job[] jobs)
         {
             string coll = NewCollection();
-
-            bool created = await _concrete.CreateCollectionAsync(coll, MongoBlockCompressor.ServerDefault, CancellationToken.None);
-
-            Assert.True(created);
-            using (IAsyncCursor<BsonDocument> cursor = await _database.ListCollectionsAsync(new ListCollectionsOptions { Filter = new BsonDocument("name", coll) }))
-            {
-                BsonDocument listed = (await cursor.ToListAsync()).Single();
-                Assert.False(listed["options"].AsBsonDocument.Contains("storageEngine"));
-            }
-        }
-
-        [Fact]
-        public async Task CreateCollection_BlankName_Throws()
-        {
-            await Assert.ThrowsAsync<ArgumentException>(() => _concrete.CreateCollectionAsync(" ", MongoBlockCompressor.Zstd, CancellationToken.None));
-        }
-
-        [Fact]
-        public async Task CreateCollection_NoneCompressor_Throws()
-        {
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _concrete.CreateCollectionAsync(NewCollection(), MongoBlockCompressor.None, CancellationToken.None));
-        }
-
-        [Fact]
-        public async Task CreateCollection_UnknownCompressor_Throws()
-        {
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _concrete.CreateCollectionAsync(NewCollection(), (MongoBlockCompressor)99, CancellationToken.None));
-        }
-
-        // ---- MongoOncePerDatabase ----
-
-        [Fact]
-        public async Task OncePerDatabase_SameScopeAndDatabase_RunsOnce()
-        {
-            string scope = "scope_" + Guid.NewGuid().ToString("N");
-            int runs = 0;
-
-            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
-            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
-
-            Assert.Equal(1, runs);
-            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
-        }
-
-        [Fact]
-        public async Task OncePerDatabase_DifferentDatabaseNames_EachRunOnce()
-        {
-            string scope = "scope_" + Guid.NewGuid().ToString("N");
-            int runs = 0;
-
-            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
-            await MongoOncePerDatabase.RunAsync(scope, "tenant_b", () => { runs++; return Task.CompletedTask; });
-
-            Assert.Equal(2, runs);
-        }
-
-        [Fact]
-        public async Task OncePerDatabase_ConcurrentFirstCallers_RunTheWorkOnce()
-        {
-            string scope = "scope_" + Guid.NewGuid().ToString("N");
-            int runs = 0;
-            TaskCompletionSource release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            Func<Task> work = async () =>
-            {
-                Interlocked.Increment(ref runs);
-                await release.Task;
-            };
-
-            Task[] callers = Enumerable.Range(0, 16).Select(_ => Task.Run(() => MongoOncePerDatabase.RunAsync(scope, "tenant_a", work))).ToArray();
-            await Task.Delay(100);
-            Assert.False(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
-            release.SetResult();
-            await Task.WhenAll(callers);
-
-            Assert.Equal(1, runs);
-            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
-        }
-
-        [Fact]
-        public async Task OncePerDatabase_ConcurrentCallersOfAFailedRun_AllFailAndTheNextCallRetries()
-        {
-            string scope = "scope_" + Guid.NewGuid().ToString("N");
-            int runs = 0;
-            TaskCompletionSource release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            Func<Task> failing = async () =>
-            {
-                Interlocked.Increment(ref runs);
-                await release.Task;
-                throw new InvalidOperationException("boom");
-            };
-
-            Task[] callers = Enumerable.Range(0, 8).Select(_ => Task.Run(() => MongoOncePerDatabase.RunAsync(scope, "tenant_a", failing))).ToArray();
-            await Task.Delay(100);
-            release.SetResult();
-            foreach (Task caller in callers)
-            {
-                await Assert.ThrowsAsync<InvalidOperationException>(() => caller);
-            }
-            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { Interlocked.Increment(ref runs); return Task.CompletedTask; });
-
-            Assert.Equal(2, runs);
-            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
-        }
-
-        [Fact]
-        public async Task OncePerDatabase_FailedWork_IsNotMarkedAndRunsAgain()
-        {
-            string scope = "scope_" + Guid.NewGuid().ToString("N");
-            int runs = 0;
-
-            await Assert.ThrowsAsync<InvalidOperationException>(() => MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; throw new InvalidOperationException("boom"); }));
-            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { runs++; return Task.CompletedTask; });
-
-            Assert.Equal(2, runs);
-            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
-        }
-
-        [Fact]
-        public async Task OncePerDatabase_KeyedByTheDatabaseOfADatabaseHandle()
-        {
-            string scope = "scope_" + Guid.NewGuid().ToString("N");
-            int runs = 0;
-
-            await MongoOncePerDatabase.RunAsync(scope, _database, () => { runs++; return Task.CompletedTask; });
-            await MongoOncePerDatabase.RunAsync(scope, _database.DatabaseNamespace.DatabaseName, () => { runs++; return Task.CompletedTask; });
-
-            Assert.Equal(1, runs);
-        }
-
-        [Fact]
-        public void OncePerDatabase_Run_RunsSynchronousWorkOnce()
-        {
-            string scope = "scope_" + Guid.NewGuid().ToString("N");
-            int runs = 0;
-
-            MongoOncePerDatabase.Run(scope, "tenant_a", () => runs++);
-            MongoOncePerDatabase.Run(scope, "tenant_a", () => runs++);
-
-            Assert.Equal(1, runs);
-        }
-
-        [Fact]
-        public void OncePerDatabase_BlankScopeOrDatabase_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => MongoOncePerDatabase.Run(" ", "tenant_a", () => { }));
-            Assert.Throws<ArgumentException>(() => MongoOncePerDatabase.Run("scope", "", () => { }));
-        }
-
-        // ---- MongoLeasedQueueBase ----
-
-        public enum JobStatus
-        {
-            Queued = 0,
-            Running = 1,
-            Done = 2
+            await _concrete.CreateManyAsync(coll, jobs);
+            return coll;
         }
 
         public class Job
         {
+
+            public int Attempts { get; set; }
             [BsonId]
             [BsonRepresentation(BsonType.ObjectId)]
             public string? Id { get; set; }
 
+            public DateTime? LeaseUntil { get; set; }
+
             public int Priority { get; set; }
 
             public JobStatus Status { get; set; }
-
-            public DateTime? LeaseUntil { get; set; }
-
-            public int Attempts { get; set; }
         }
 
         private sealed class JobQueue : MongoLeasedQueueBase<Job, JobStatus>
         {
             public JobQueue(IMongoHelper mongo, string collection) : base(mongo, collection) { }
 
-            protected override System.Linq.Expressions.Expression<Func<Job, JobStatus>> StatusField => j => j.Status;
+            protected override System.Linq.Expressions.Expression<Func<Job, int>> AttemptsField => j => j.Attempts;
 
             protected override System.Linq.Expressions.Expression<Func<Job, DateTime?>> LeaseField => j => j.LeaseUntil;
 
-            protected override System.Linq.Expressions.Expression<Func<Job, int>> AttemptsField => j => j.Attempts;
+            protected override System.Linq.Expressions.Expression<Func<Job, JobStatus>> StatusField => j => j.Status;
 
             public Task<Job?> ClaimAsync(DateTime now)
             {
@@ -677,120 +752,49 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                     CancellationToken.None);
             }
 
-            public Task<long> ReclaimAsync(DateTime now)
-            {
-                return ReclaimExpiredAsync(JobStatus.Running, JobStatus.Queued, now, Builders<Job>.Update.Inc(AttemptsField, 0), CancellationToken.None);
-            }
-
             public Task FinishAsync(string id)
             {
                 return Mongo.UpdateDocumentAsync(CollectionName, Builders<Job>.Filter.Eq(j => j.Id, id),
                     Builders<Job>.Update.Combine(Builders<Job>.Update.Set(StatusField, JobStatus.Done), ClearLease()), CancellationToken.None);
             }
+
+            public Task<long> ReclaimAsync(DateTime now)
+            {
+                return ReclaimExpiredAsync(JobStatus.Running, JobStatus.Queued, now, Builders<Job>.Update.Inc(AttemptsField, 0), CancellationToken.None);
+            }
         }
 
-        private async Task<string> SeedJobsAsync(params Job[] jobs)
+        // ---- MongoLeasedQueueBase ----
+
+        public enum JobStatus
         {
-            string coll = NewCollection();
-            await _concrete.CreateManyAsync(coll, jobs);
-            return coll;
+            Queued = 0,
+            Running = 1,
+            Done = 2
         }
 
-        private static Job NewJob(int priority, JobStatus status, DateTime? lease)
+        private sealed class ScopedCollectionRig
         {
-            return new Job { Id = ObjectId.GenerateNewId().ToString(), Priority = priority, Status = status, LeaseUntil = lease };
-        }
 
-        [Fact]
-        public async Task LeasedQueue_Claim_TakesTheLowestPriorityQueuedJobAndLeasesIt()
-        {
-            DateTime now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
-            string coll = await SeedJobsAsync(NewJob(2, JobStatus.Queued, null), NewJob(1, JobStatus.Queued, null));
-            JobQueue queue = new JobQueue(_concrete, coll);
-
-            Job? claimed = await queue.ClaimAsync(now);
-
-            Assert.NotNull(claimed);
-            Assert.Equal(1, claimed.Priority);
-            Assert.Equal(JobStatus.Running, claimed.Status);
-            Assert.Equal(1, claimed.Attempts);
-            Assert.Equal(now.AddMinutes(5), claimed.LeaseUntil);
-        }
-
-        [Fact]
-        public async Task LeasedQueue_Claim_SkipsARunningJobWithALiveLeaseButTakesAnExpiredOne()
-        {
-            DateTime now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
-            Job live = NewJob(1, JobStatus.Running, now.AddMinutes(1));
-            Job expired = NewJob(2, JobStatus.Running, now.AddMinutes(-1));
-            string coll = await SeedJobsAsync(live, expired);
-            JobQueue queue = new JobQueue(_concrete, coll);
-
-            Job? claimed = await queue.ClaimAsync(now);
-
-            Assert.NotNull(claimed);
-            Assert.Equal(expired.Id, claimed.Id);
-            Assert.Null(await queue.ClaimAsync(now));
-        }
-
-        [Fact]
-        public async Task LeasedQueue_ClaimBatch_StopsWhenNothingIsLeftAndHonoursTheMaximum()
-        {
-            DateTime now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
-            string coll = await SeedJobsAsync(NewJob(1, JobStatus.Queued, null), NewJob(2, JobStatus.Queued, null), NewJob(3, JobStatus.Queued, null));
-            JobQueue queue = new JobQueue(_concrete, coll);
-
-            IReadOnlyList<Job> two = await queue.ClaimManyAsync(2, now);
-            IReadOnlyList<Job> rest = await queue.ClaimManyAsync(5, now);
-
-            Assert.Equal(new[] { 1, 2 }, two.Select(j => j.Priority).ToArray());
-            Assert.Equal(new[] { 3 }, rest.Select(j => j.Priority).ToArray());
-        }
-
-        [Fact]
-        public async Task LeasedQueue_Reclaim_ReturnsLapsedRunningJobsToQueuedAndClearsTheLease()
-        {
-            DateTime now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
-            Job lapsed = NewJob(1, JobStatus.Running, now.AddMinutes(-1));
-            Job live = NewJob(2, JobStatus.Running, now.AddMinutes(1));
-            string coll = await SeedJobsAsync(lapsed, live);
-            JobQueue queue = new JobQueue(_concrete, coll);
-
-            long reclaimed = await queue.ReclaimAsync(now);
-
-            Assert.Equal(1, reclaimed);
-            Job? back = await _concrete.GetSingleAsync(coll, Builders<Job>.Filter.Eq(j => j.Id, lapsed.Id), CancellationToken.None);
-            Assert.NotNull(back);
-            Assert.Equal(JobStatus.Queued, back.Status);
-            Assert.Null(back.LeaseUntil);
-            Job? untouched = await _concrete.GetSingleAsync(coll, Builders<Job>.Filter.Eq(j => j.Id, live.Id), CancellationToken.None);
-            Assert.NotNull(untouched);
-            Assert.Equal(JobStatus.Running, untouched.Status);
-        }
-
-        [Fact]
-        public async Task LeasedQueue_Finish_ClearsTheLease()
-        {
-            DateTime now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
-            string coll = await SeedJobsAsync(NewJob(1, JobStatus.Queued, null));
-            JobQueue queue = new JobQueue(_concrete, coll);
-            Job? claimed = await queue.ClaimAsync(now);
-            Assert.NotNull(claimed);
-            Assert.NotNull(claimed.Id);
-
-            await queue.FinishAsync(claimed.Id);
-
-            Job? done = await _concrete.GetSingleAsync(coll, Builders<Job>.Filter.Eq(j => j.Id, claimed.Id), CancellationToken.None);
-            Assert.NotNull(done);
-            Assert.Equal(JobStatus.Done, done.Status);
-            Assert.Null(done.LeaseUntil);
-        }
-
-        [Fact]
-        public void LeasedQueue_NullHelperOrBlankCollection_Throws()
-        {
-            Assert.Throws<ArgumentNullException>(() => new JobQueue(null!, "jobs"));
-            Assert.Throws<ArgumentException>(() => new JobQueue(_concrete, " "));
+            public ScopedCollectionRig(bool applyConcern)
+            {
+                MongoCollectionSettings settings = new MongoCollectionSettings { WriteConcern = WriteConcern.Acknowledged.With(wTimeout: TimeSpan.FromSeconds(7)) };
+                Collection.SetupGet(c => c.Settings).Returns(settings);
+                Collection.SetupGet(c => c.CollectionNamespace).Returns(new CollectionNamespace("db", "docs"));
+                if (applyConcern)
+                {
+                    Collection.Setup(c => c.WithWriteConcern(It.IsAny<WriteConcern>())).Callback<WriteConcern>(w => Applied = w).Returns(Scoped.Object);
+                }
+                Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
+                database.Setup(d => d.GetCollection<TestDoc>("docs", It.IsAny<MongoCollectionSettings>())).Returns(Collection.Object);
+                Mock<IMongoHelper> mock = new Mock<IMongoHelper> { CallBase = true };
+                mock.SetupGet(h => h.Database).Returns(database.Object);
+                Helper = mock.Object;
+            }
+            public WriteConcern? Applied { get; private set; }
+            public Mock<IMongoCollection<TestDoc>> Collection { get; } = new Mock<IMongoCollection<TestDoc>>();
+            public IMongoHelper Helper { get; }
+            public Mock<IMongoCollection<TestDoc>> Scoped { get; } = new Mock<IMongoCollection<TestDoc>>();
         }
     }
 }

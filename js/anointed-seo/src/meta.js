@@ -527,20 +527,15 @@ function decodeEntities(value) {
 }
 
 function isAbsoluteUrl(value) {
-  try {
-    new URL(value);
-    return true;
-  } catch {
-    return false;
-  }
+  return URL.canParse(value);
 }
 
 function normalizePage(url) {
-  try {
-    return canonicalizeUrl(url);
-  } catch {
+  // canonicalizeUrl throws a TypeError for a value that is not a string, is blank or is only a fragment.
+  if (typeof url !== "string" || url.trim() === "" || url.trim().startsWith("#")) {
     return String(url).trim();
   }
+  return canonicalizeUrl(url);
 }
 
 /** The page URL from a URL string or a `{url}` descriptor, so both compare the same way. */

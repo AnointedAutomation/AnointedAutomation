@@ -14,6 +14,15 @@ it stays quiet (generated code, test projects).
 | AA0005 | [AA0005.md](AA0005.md) | Log the exception at Warning or higher, or rethrow it | Warning, no fix |
 | AA0006 | [AA0006.md](AA0006.md) | No empty catch | Error, no fix |
 | AA0007 | [AA0007.md](AA0007.md) | Use the Anointed hybrid member casing | Warning, code fix |
+| AA0011 | [AA0011.md](AA0011.md) | Order sections, accessibility groups and events | Info, code fix |
+| AA0012 | [AA0012.md](AA0012.md) | Alphabetize fields within each group | Info, code fix |
+| AA0013 | [AA0013.md](AA0013.md) | Alphabetize properties within each accessibility group | Info, code fix |
+| AA0014 | [AA0014.md](AA0014.md) | Alphabetize methods within each accessibility group | Info, code fix |
+| AA0015 | [AA0015.md](AA0015.md) | Place instance value fields before reference fields | Info, code fix |
+| AA0016 | [AA0016.md](AA0016.md) | Order constructors by increasing parameter count | Info, code fix |
+| AA0017 | [AA0017.md](AA0017.md) | Keep overloads together within each accessibility group | Info, code fix |
+| AA0018 | [AA0018.md](AA0018.md) | Alphabetize nested types | Info, code fix |
+| AA0019 | [AA0019.md](AA0019.md) | Too many parameters without a smaller overload | Error, no fix |
 
 AA9000 is not a rule: it is the error the analyzer infrastructure reports when an analyzer option cannot be read.
 

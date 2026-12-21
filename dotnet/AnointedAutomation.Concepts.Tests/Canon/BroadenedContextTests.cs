@@ -16,9 +16,21 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     /// </summary>
     public class BroadenedContextTests
     {
-        private static Circumstance[] Context(string name)
+
+        [Fact]
+        public void AWorkOfMercyOnTheSabbath_DoesNotBreakIt()
         {
-            return new[] { new Circumstance(name) };
+            // "It is lawful to do good on the Sabbath." (Matthew 12:11-12)
+            Resolution r = OracleHarness.WitnessInContext("healing on the Sabbath",
+                Context("workOfMercy"), new SabbathBreaking(), VirtueCatalog.Concept(VirtueId.Healing));
+
+            OracleHarness.Righteous(r);
+        }
+
+        [Fact]
+        public void ProfaningTheSabbath_WithoutMercy_IsStillSin()
+        {
+            OracleHarness.Sin(OracleHarness.Witness("profaning the Sabbath", new SabbathBreaking()));
         }
 
         [Fact]
@@ -36,21 +48,9 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             OracleHarness.Sin(OracleHarness.Witness("taking what is not yours", new Theft()));
         }
-
-        [Fact]
-        public void AWorkOfMercyOnTheSabbath_DoesNotBreakIt()
+        private static Circumstance[] Context(string name)
         {
-            // "It is lawful to do good on the Sabbath." (Matthew 12:11-12)
-            Resolution r = OracleHarness.WitnessInContext("healing on the Sabbath",
-                Context("workOfMercy"), new SabbathBreaking(), VirtueCatalog.Concept(VirtueId.Healing));
-
-            OracleHarness.Righteous(r);
-        }
-
-        [Fact]
-        public void ProfaningTheSabbath_WithoutMercy_IsStillSin()
-        {
-            OracleHarness.Sin(OracleHarness.Witness("profaning the Sabbath", new SabbathBreaking()));
+            return new[] { new Circumstance(name) };
         }
     }
 }

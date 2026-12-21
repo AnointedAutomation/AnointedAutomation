@@ -16,6 +16,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.DonationReceipts](https://www.nuget.org/packages/AnointedAutomation.DonationReceipts/)
 - [AnointedAutomation.Deliverability](https://www.nuget.org/packages/AnointedAutomation.Deliverability/)
 - [AnointedAutomation.Deliverability.Cli](https://www.nuget.org/packages/AnointedAutomation.Deliverability.Cli/) (`anointed-deliverability` dotnet tool; publish after Deliverability)
+- [AnointedAutomation.Reporting](https://www.nuget.org/packages/AnointedAutomation.Reporting/)
 - [AnointedAutomation.Search](https://www.nuget.org/packages/AnointedAutomation.Search/)
 - [AnointedAutomation.APIMiddlewares](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares/)
 - [AnointedAutomation.Concepts](https://www.nuget.org/packages/AnointedAutomation.Concepts/)
@@ -25,10 +26,13 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.AiUseGuard](https://www.nuget.org/packages/AnointedAutomation.AiUseGuard/) (prompt-side PII and sensitive-content redaction with an AI-use policy template; publish after Concepts)
 - [AnointedAutomation.Serialization](https://www.nuget.org/packages/AnointedAutomation.Serialization/)
 - [AnointedAutomation.Optimization](https://www.nuget.org/packages/AnointedAutomation.Optimization/) (publish after Serialization)
+- [AnointedAutomation.Scheduling](https://www.nuget.org/packages/AnointedAutomation.Scheduling/)
 - [AnointedAutomation.Shopify](https://www.nuget.org/packages/AnointedAutomation.Shopify/) (publish after Serialization)
 - [AnointedAutomation.Enums](https://www.nuget.org/packages/AnointedAutomation.Enums/)
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging/)
 - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging/)
+- [AnointedAutomation.GraphTheory](https://www.nuget.org/packages/AnointedAutomation.GraphTheory/) (publish after Algorithms)
+- [AnointedAutomation.DataMapper](https://www.nuget.org/packages/AnointedAutomation.DataMapper/) (publish after Algorithms)
 - [AnointedAutomation.Mathematics](https://www.nuget.org/packages/AnointedAutomation.Mathematics/)
 - [AnointedAutomation.Memory](https://www.nuget.org/packages/AnointedAutomation.Memory/)
 - [AnointedAutomation.Compliance](https://www.nuget.org/packages/AnointedAutomation.Compliance/)
@@ -41,6 +45,16 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.SSO.Owin](https://www.nuget.org/packages/AnointedAutomation.SSO.Owin/) (.NET Framework 4.7.2; its tests also run on net48 in a Windows CI job)
 - [AnointedAutomation.SSO.UI](https://www.nuget.org/packages/AnointedAutomation.SSO.UI/)
 - [AnointedAutomation.Templates](https://www.nuget.org/packages/AnointedAutomation.Templates/) (`dotnet new` template pack, project at `templates/AnointedAutomation.Templates`)
+- [AnointedAutomation.Webhooks](https://www.nuget.org/packages/AnointedAutomation.Webhooks/) (provider-independent webhook delivery decisions with no I/O; publish after Algorithms and Logging)
+- [AnointedAutomation.Reconciliation](https://www.nuget.org/packages/AnointedAutomation.Reconciliation/) (match two record sets by key, currency and amount tolerance: matched pairs, unmatched records, conflicts, ambiguous sets and per-currency totals)
+- [AnointedAutomation.StateMachines](https://www.nuget.org/packages/AnointedAutomation.StateMachines/) (define states, triggers, guarded transitions and terminal states once, then ask `Fire(currentState, trigger)` for an explicit result without storing state)
+- [AnointedAutomation.Forms](https://www.nuget.org/packages/AnointedAutomation.Forms/) (pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code)
+- [AnointedAutomation.Notifications](https://www.nuget.org/packages/AnointedAutomation.Notifications/) (channel-independent messages, validation findings, per-channel formatting and delivery-channel resolution from recipient preferences)
+- [AnointedAutomation.Pipelines](https://www.nuget.org/packages/AnointedAutomation.Pipelines/) (ordered sync and async processing stages with cancellation and one result naming the responsible stage; publish after Logging)
+- [AnointedAutomation.Workflows](https://www.nuget.org/packages/AnointedAutomation.Workflows/) (offline immutable dependency graph of workflow steps that reports ready, running, succeeded, failed and blocked steps one event at a time; publish after Algorithms and StateMachines)
+- [AnointedAutomation.Units](https://www.nuget.org/packages/AnointedAutomation.Units/) (typed quantities with explicit units for length, mass, duration and temperature: conversion, dimension checks, absolute temperature versus temperature difference and derived dimensions through multiplication and division)
+- [AnointedAutomation.Firecrawl](https://www.nuget.org/packages/AnointedAutomation.Firecrawl/) (typed Firecrawl v2 client for product extraction and team credit usage: strict response validation, per-request timeout, Retry-After reporting and no automatic retries)
+- [AnointedAutomation.RulesEngine](https://www.nuget.org/packages/AnointedAutomation.RulesEngine/) (evaluate typed conditions against supplied facts with three-valued logic, ordered evaluated expression ids and missing-fact, null-fact and type-mismatch problems)
 
 `AnointedAutomation.Objects.Mongo` still exists on NuGet.org but no longer lives in this repository and is not
 published from it.
@@ -57,7 +71,7 @@ published from it.
    version on NuGet.org. Unchanged packages are skipped.
 
 Publish order: Serialization, Optimization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates, SEO,
-SEO.AspNetCore, SEO.Cli, GrantKit, AdGrantsCompliance, AdGrantsCompliance.Cli, A11yAudit, A11yAudit.Cli, Deliverability, Deliverability.Cli, AiUseGuard, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
+SEO.AspNetCore, SEO.Cli, GrantKit, GraphTheory, AdGrantsCompliance, AdGrantsCompliance.Cli, A11yAudit, A11yAudit.Cli, Deliverability, Deliverability.Cli, AiUseGuard, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
 `templates/AnointedAutomation.Templates/content/*/*.csproj`; our own packages are never pinned, and the
 version-increment workflow does not touch those references.
 
@@ -87,8 +101,8 @@ package list comes from the files that changed since the last release, so a pack
 3. Check the package is in every list. `.github/scripts/check-package-lists.sh` does this for every packable .NET project
    and every public npm package, and the `package-lists` job in `build-and-test.yml` runs it on every pull request, so a
    gap fails the pull request. Run it by hand before you push. The lists:
-   - .NET: `.github/workflows/nuget-publish.yml`, `.github/workflows/version-increment.yml` and `dotnet/publish-packages.sh`
-     (the same `["Folder/Folder.csproj"]="lowercase id"` entry in each), plus the package list in this file.
+   - .NET: the package list in this file. The publish workflows and `publish-packages.sh` need no entry: they find every
+     packable csproj under `dotnet/` themselves (`.github/scripts/dotnet-packages.sh`, dependencies first).
    - npm: `.github/workflows/npm-publish.yml` finds `js/*/package.json` by itself, so a new folder needs no entry there.
    - PyPI and Maven: the matching workflow (`pypi-publish.yml`, `maven-publish.yml`); read it for how it finds packages.
    - Docs, for every package: the root `README.md` package table, `llms.txt`, `llms.md` and `llms.json`; for every .NET
@@ -121,9 +135,8 @@ automation leaves a version alone once it differs from `master`.
    `Directory.Build.props` adds the shared settings (XML documentation file, repository metadata) to every
    project except the tests automatically.
    New projects live under `dotnet/` and are added to `dotnet/AnointedAutomation.sln`.
-2. Add the project to the package lists in `.github/workflows/version-increment.yml`,
-   `.github/workflows/nuget-publish.yml` and `dotnet/publish-packages.sh`. Paths in those lists are relative to
-   `dotnet/` (the workflows run there).
+2. Give the csproj a `<Version>`. The workflows find it by themselves and publish it after the packages it references;
+   never list a package inside a workflow (agent tokens cannot push workflow files).
 3. Add a row to the package table in the root `README.md` and to the list above, then finish the
    [Release checklist](#release-checklist): `llms.txt`, `llms.md`, `llms.json` and `PROJECT_STRUCTURE_LIBRARIES.md` too.
    `.github/scripts/check-package-lists.sh` fails the pull request until every list names the package.
