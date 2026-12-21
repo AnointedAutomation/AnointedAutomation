@@ -1387,6 +1387,10 @@ if (intake.Outcome == IntakeOutcome.Accepted)
 }
 ```
 
+## Source-only .NET projects
+
+- [AnointedAutomation.Cryptography](dotnet/AnointedAutomation.Cryptography/README.md) is unpublished pending security review #743. ChannelKeyring.RunCleanupAsync(TimeSpan interval, CancellationToken cancellationToken) runs opt-in periodic pruning of in-memory keys. Hosts own cancellation and persistence.
+
 ## JavaScript packages
 
 ### @anointedautomation/anointed-seo 1.4.0
