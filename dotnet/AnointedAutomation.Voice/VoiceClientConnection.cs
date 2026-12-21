@@ -114,6 +114,95 @@ namespace AnointedAutomation.Voice
             LogMessage.Info("Voice connection closed", (RelayLogFields.ConnectionId, ConnectionId), (RelayLogFields.UserId, UserId), (RelayLogFields.RoomId, RoomId), ("reason", CloseReason.ToString()));
         }
 
+        private async Task<int> DrainQueueAsync(byte[] buffer, CancellationTokenSource writeCts)
+        {
+            int used = 0;
+            byte[]? frame;
+            while (TryDequeue(out frame))
+            {
+                if (frame.Length > CoalesceBufferSize - used)
+                {
+                    if (used > 0)
+                    {
+                        await WriteFrameAsync(buffer, used, writeCts).ConfigureAwait(false);
+                        used = 0;
+                    }
+                    if (frame.Length > CoalesceBufferSize)
+                    {
+                        // A media frame is larger than the coalesce buffer: write it on its own.
+                        await WriteFrameAsync(frame, frame.Length, writeCts).ConfigureAwait(false);
+                        continue;
+                    }
+                }
+                Buffer.BlockCopy(frame, 0, buffer, used, frame.Length);
+                used += frame.Length;
+                if (used == CoalesceBufferSize)
+                {
+                    break;
+                }
+            }
+            return used;
+        }
+
+        private bool ForwardAudio(VoiceRoom room, TokenBucket frameBucket, TokenBucket byteBucket, byte[] payload, int length, ref int violations)
+        {
+            _metrics.CountFrameIn(length);
+            long now = Stopwatch.GetTimestamp();
+            if (!frameBucket.TryTake(1, now) || !byteBucket.TryTake(length, now))
+            {
+                _metrics.CountRateDrop();
+                violations++;
+                if (violations > _options.MaxRateViolations)
+                {
+                    Close(VoiceCloseReason.RateLimited);
+                    return false;
+                }
+                return true;
+            }
+            byte[] frame = VoiceProtocol.BuildAudioOut(_userIdAscii, payload.AsSpan(0, length));
+            int dropped;
+            int delivered = room.Forward(UserId, frame, out dropped);
+            _metrics.CountForwarded(delivered, dropped);
+            return true;
+        }
+
+        private bool ForwardMedia(VoiceRoom room, TokenBucket mediaBucket, byte[] payload, int length)
+        {
+            if (!VoiceProtocol.IsValidMediaPayload(payload.AsSpan(0, length)))
+            {
+                Close(VoiceCloseReason.ProtocolViolation);
+                return false;
+            }
+            _metrics.CountMediaFrameIn();
+            if (!mediaBucket.TryTake(length, Stopwatch.GetTimestamp()))
+            {
+                // Media over its own limit is dropped, never fatal: audio keeps flowing and the connection stays open.
+                _metrics.CountMediaRateDrop();
+                return true;
+            }
+            byte[] mediaFrame = VoiceProtocol.BuildMediaOut(_userIdAscii, payload.AsSpan(0, length));
+            int mediaDropped;
+            int mediaDelivered = room.ForwardMedia(UserId, mediaFrame, out mediaDropped);
+            _metrics.CountMediaForwarded(mediaDelivered);
+            _metrics.CountMediaQueueDrop(mediaDropped);
+            return true;
+        }
+
+        private static bool IsValidLength(VoiceFrameType type, int length)
+        {
+            switch (type)
+            {
+                case VoiceFrameType.Audio:
+                    return VoiceProtocol.IsValidAudioPayloadLength(length);
+                case VoiceFrameType.Media:
+                    return length <= VoiceProtocol.MaxMediaPayload;
+                case VoiceFrameType.Ping:
+                    return length <= VoiceProtocol.MaxPingBytes;
+                default:
+                    return false;
+            }
+        }
+
         private async Task ReadLoopAsync(VoiceRoom room)
         {
             byte[] header = new byte[VoiceProtocol.HeaderSize];
@@ -135,31 +224,7 @@ namespace AnointedAutomation.Voice
                         }
                         VoiceFrameType type = (VoiceFrameType)header[0];
                         int length = (header[1] << 8) | header[2];
-                        if (type == VoiceFrameType.Audio)
-                        {
-                            if (!VoiceProtocol.IsValidAudioPayloadLength(length))
-                            {
-                                Close(VoiceCloseReason.ProtocolViolation);
-                                return;
-                            }
-                        }
-                        else if (type == VoiceFrameType.Media)
-                        {
-                            if (length > VoiceProtocol.MaxMediaPayload)
-                            {
-                                Close(VoiceCloseReason.ProtocolViolation);
-                                return;
-                            }
-                        }
-                        else if (type == VoiceFrameType.Ping)
-                        {
-                            if (length > VoiceProtocol.MaxPingBytes)
-                            {
-                                Close(VoiceCloseReason.ProtocolViolation);
-                                return;
-                            }
-                        }
-                        else
+                        if (!IsValidLength(type, length))
                         {
                             Close(VoiceCloseReason.ProtocolViolation);
                             return;
@@ -168,50 +233,24 @@ namespace AnointedAutomation.Voice
                         {
                             return;
                         }
-                        if (type == VoiceFrameType.Ping)
+                        bool keepReading;
+                        switch (type)
                         {
-                            _queue.Enqueue(VoiceProtocol.BuildFrame(VoiceFrameType.Pong, payload.AsSpan(0, length)));
-                            SignalWriter();
-                            continue;
-                        }
-                        if (type == VoiceFrameType.Media)
-                        {
-                            if (!VoiceProtocol.IsValidMediaPayload(payload.AsSpan(0, length)))
-                            {
-                                Close(VoiceCloseReason.ProtocolViolation);
-                                return;
-                            }
-                            _metrics.CountMediaFrameIn();
-                            if (!mediaBucket.TryTake(length, Stopwatch.GetTimestamp()))
-                            {
-                                // Media over its own limit is dropped, never fatal: audio keeps flowing and the connection stays open.
-                                _metrics.CountMediaRateDrop();
+                            case VoiceFrameType.Ping:
+                                _queue.Enqueue(VoiceProtocol.BuildFrame(VoiceFrameType.Pong, payload.AsSpan(0, length)));
+                                SignalWriter();
                                 continue;
-                            }
-                            byte[] mediaFrame = VoiceProtocol.BuildMediaOut(_userIdAscii, payload.AsSpan(0, length));
-                            int mediaDropped;
-                            int mediaDelivered = room.ForwardMedia(UserId, mediaFrame, out mediaDropped);
-                            _metrics.CountMediaForwarded(mediaDelivered);
-                            _metrics.CountMediaQueueDrop(mediaDropped);
-                            continue;
+                            case VoiceFrameType.Media:
+                                keepReading = ForwardMedia(room, mediaBucket, payload, length);
+                                break;
+                            default:
+                                keepReading = ForwardAudio(room, frameBucket, byteBucket, payload, length, ref violations);
+                                break;
                         }
-                        _metrics.CountFrameIn(length);
-                        long now = Stopwatch.GetTimestamp();
-                        if (!frameBucket.TryTake(1, now) || !byteBucket.TryTake(length, now))
+                        if (!keepReading)
                         {
-                            _metrics.CountRateDrop();
-                            violations++;
-                            if (violations > _options.MaxRateViolations)
-                            {
-                                Close(VoiceCloseReason.RateLimited);
-                                return;
-                            }
-                            continue;
+                            return;
                         }
-                        byte[] frame = VoiceProtocol.BuildAudioOut(_userIdAscii, payload.AsSpan(0, length));
-                        int dropped;
-                        int delivered = room.Forward(UserId, frame, out dropped);
-                        _metrics.CountForwarded(delivered, dropped);
                     }
                 }
                 catch (OperationCanceledException)
@@ -269,31 +308,7 @@ namespace AnointedAutomation.Voice
                 {
                     while (true)
                     {
-                        int used = 0;
-                        byte[]? frame;
-                        while (TryDequeue(out frame))
-                        {
-                            if (frame.Length > CoalesceBufferSize - used)
-                            {
-                                if (used > 0)
-                                {
-                                    await WriteFrameAsync(buffer, used, writeCts).ConfigureAwait(false);
-                                    used = 0;
-                                }
-                                if (frame.Length > CoalesceBufferSize)
-                                {
-                                    // A media frame is larger than the coalesce buffer: write it on its own.
-                                    await WriteFrameAsync(frame, frame.Length, writeCts).ConfigureAwait(false);
-                                    continue;
-                                }
-                            }
-                            Buffer.BlockCopy(frame, 0, buffer, used, frame.Length);
-                            used += frame.Length;
-                            if (used == CoalesceBufferSize)
-                            {
-                                break;
-                            }
-                        }
+                        int used = await DrainQueueAsync(buffer, writeCts).ConfigureAwait(false);
                         if (used > 0)
                         {
                             await WriteFrameAsync(buffer, used, writeCts).ConfigureAwait(false);

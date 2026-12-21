@@ -209,6 +209,47 @@ namespace AnointedAutomation.Voice.Chat
             return frame;
         }
 
+        private async Task<ChatStatus> CheckRecipientsAsync(IReadOnlyList<string> recipients, List<string> known)
+        {
+            for (int index = 0; index < recipients.Count; index++)
+            {
+                string? owner = await _store.FindUserOfDeviceAsync(recipients[index], _stopCts.Token).ConfigureAwait(false);
+                if (owner == null)
+                {
+                    return ChatStatus.UnknownRecipient;
+                }
+
+                known.Add(recipients[index]);
+            }
+
+            Dictionary<string, int> fanOut = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int index = 0; index < known.Count; index++)
+            {
+                int queued;
+                fanOut.TryGetValue(known[index], out queued);
+                fanOut[known[index]] = queued + 1;
+            }
+
+            foreach (KeyValuePair<string, int> recipient in fanOut)
+            {
+                if (!await _store.CanEnqueueAsync(recipient.Key, recipient.Value, _stopCts.Token).ConfigureAwait(false))
+                {
+                    return ChatStatus.QueueFull;
+                }
+            }
+            return ChatStatus.Ok;
+        }
+
+        private void DeliverIfConnected(string deviceId, ChatQueuedMessage message)
+        {
+            ChatConnection? recipient;
+            if (_connections.TryGetValue(deviceId, out recipient) && !recipient.IsClosed)
+            {
+                recipient.Enqueue(BuildFrame(ChatFrameType.Deliver, ChatCodec.WriteDeliver(message)));
+                Metrics.CountEnvelopeDelivered();
+            }
+        }
+
         private async Task DispatchAsync(ChatConnection connection, ChatFrameType type, byte[] payload)
         {
             try
@@ -504,33 +545,11 @@ namespace AnointedAutomation.Voice.Chat
             }
 
             List<string> known = new List<string>(recipients.Count);
-            for (int index = 0; index < recipients.Count; index++)
+            ChatStatus admission = await CheckRecipientsAsync(recipients, known).ConfigureAwait(false);
+            if (admission != ChatStatus.Ok)
             {
-                string? owner = await _store.FindUserOfDeviceAsync(recipients[index], _stopCts.Token).ConfigureAwait(false);
-                if (owner == null)
-                {
-                    connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteMessageResult(messageId, ChatStatus.UnknownRecipient)));
-                    return;
-                }
-
-                known.Add(recipients[index]);
-            }
-
-            Dictionary<string, int> fanOut = new Dictionary<string, int>(StringComparer.Ordinal);
-            for (int index = 0; index < known.Count; index++)
-            {
-                int queued;
-                fanOut.TryGetValue(known[index], out queued);
-                fanOut[known[index]] = queued + 1;
-            }
-
-            foreach (KeyValuePair<string, int> recipient in fanOut)
-            {
-                if (!await _store.CanEnqueueAsync(recipient.Key, recipient.Value, _stopCts.Token).ConfigureAwait(false))
-                {
-                    connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteMessageResult(messageId, ChatStatus.QueueFull)));
-                    return;
-                }
+                connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteMessageResult(messageId, admission)));
+                return;
             }
 
             long serverTimeMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -548,12 +567,7 @@ namespace AnointedAutomation.Voice.Chat
 
                 Metrics.CountEnvelopeAccepted();
                 Metrics.CountEnvelopeQueued();
-                ChatConnection? recipient;
-                if (_connections.TryGetValue(known[index], out recipient) && !recipient.IsClosed)
-                {
-                    recipient.Enqueue(BuildFrame(ChatFrameType.Deliver, ChatCodec.WriteDeliver(message)));
-                    Metrics.CountEnvelopeDelivered();
-                }
+                DeliverIfConnected(known[index], message);
             }
 
             connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteMessageResult(messageId, result)));
@@ -670,7 +684,7 @@ namespace AnointedAutomation.Voice.Chat
             }
         }
 
-        private async Task TrySendClosingAsync(Stream stream, VoiceCloseReason reason)
+        private static async Task TrySendClosingAsync(Stream stream, VoiceCloseReason reason)
         {
             try
             {

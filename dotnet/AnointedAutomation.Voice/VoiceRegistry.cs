@@ -126,18 +126,7 @@ namespace AnointedAutomation.Voice
                     return ApplyToRoom(command);
                 case VoiceControlOp.Kick:
                 {
-                    VoiceRoom? room = FindRoom(command.RoomId);
-                    if (room != null)
-                    {
-                        IVoiceConnection? connection = room.Revoke(command.UserId, _clock());
-                        if (connection != null)
-                        {
-                            _metrics.PlayerLeft();
-                            _metrics.CountKick();
-                            connection.Close(VoiceCloseReason.Kicked);
-                        }
-                        EvictIfEmpty(room, HostStateCutoff());
-                    }
+                    Kick(command);
                     return VoiceControlStatus.Ok;
                 }
                 case VoiceControlOp.Invalidate:
@@ -148,13 +137,7 @@ namespace AnointedAutomation.Voice
                     VoiceRoom? room;
                     if (_rooms.TryRemove(command.RoomId, out room))
                     {
-                        _metrics.RoomClosed();
-                        List<IVoiceConnection> members = room.RemoveAllMembers();
-                        for (int i = 0; i < members.Count; i++)
-                        {
-                            members[i].Close(VoiceCloseReason.RoomClosed);
-                        }
-                        _metrics.PlayersLeft(members.Count);
+                        CloseMembers(room, VoiceCloseReason.RoomClosed);
                     }
                     return VoiceControlStatus.Ok;
                 }
@@ -175,13 +158,7 @@ namespace AnointedAutomation.Voice
                 {
                     continue;
                 }
-                _metrics.RoomClosed();
-                List<IVoiceConnection> members = pair.Value.RemoveAllMembers();
-                for (int i = 0; i < members.Count; i++)
-                {
-                    members[i].Close(reason);
-                }
-                _metrics.PlayersLeft(members.Count);
+                CloseMembers(pair.Value, reason);
             }
         }
 
@@ -327,6 +304,17 @@ namespace AnointedAutomation.Voice
             }
         }
 
+        private void CloseMembers(VoiceRoom room, VoiceCloseReason reason)
+        {
+            _metrics.RoomClosed();
+            List<IVoiceConnection> members = room.RemoveAllMembers();
+            for (int i = 0; i < members.Count; i++)
+            {
+                members[i].Close(reason);
+            }
+            _metrics.PlayersLeft(members.Count);
+        }
+
         private bool EvictIfEmpty(VoiceRoom room, long hostStateCutoff)
         {
             if (!room.TryEvict(hostStateCutoff))
@@ -346,6 +334,22 @@ namespace AnointedAutomation.Voice
         private long HostStateCutoff()
         {
             return _clock() - EmptyRoomMaxAgeSeconds;
+        }
+
+        private void Kick(VoiceControlCommand command)
+        {
+            VoiceRoom? room = FindRoom(command.RoomId);
+            if (room != null)
+            {
+                IVoiceConnection? connection = room.Revoke(command.UserId, _clock());
+                if (connection != null)
+                {
+                    _metrics.PlayerLeft();
+                    _metrics.CountKick();
+                    connection.Close(VoiceCloseReason.Kicked);
+                }
+                EvictIfEmpty(room, HostStateCutoff());
+            }
         }
     }
 }
