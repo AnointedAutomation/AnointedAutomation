@@ -312,7 +312,7 @@ namespace AnointedAutomation.A11yAudit.Tests
                 {
                   "id": "color-contrast",
                   "impact": "serious",
-                  "tags": ["wcag143", "wcag12", "wcag143x", "wcag22aa"],
+                  "tags": ["wcag143", "wcag2411", "wcag12", "wcag143x", "wcag22aa"],
                   "help": "Text must contrast enough with its background.",
                   "helpUrl": "https://example.com/axe/color-contrast",
                   "nodes": [
@@ -331,7 +331,7 @@ namespace AnointedAutomation.A11yAudit.Tests
             AxePageResults page = Single(AxeResultsImporter.Parse(json, "inline.json"));
             A11yRule rule = Assert.Single(page.ImportedRules);
 
-            Assert.Equal(new[] { "1.4.3" }, rule.Criteria);
+            Assert.Equal(new[] { "1.4.3", "2.4.11" }, rule.Criteria);
         }
 
         /// <summary>Finds one axe fixture in the test output.</summary>
