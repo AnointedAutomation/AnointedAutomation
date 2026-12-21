@@ -806,7 +806,7 @@ snapshot = graph.Apply(snapshot, "fetch", StepEvent.Succeed);
 IReadOnlyList<string> ready = graph.GetReadySteps(snapshot);
 ```
 
-### AnointedAutomation.Mathematics 2.0.2
+### AnointedAutomation.Mathematics 3.0.0
 
 Ready-made foundational claims to seed an EpistemicLedger. A curated catalog of laws, theories, and conjectures from logic, mathematics, physics, and chemistry, modeled as foundational claims for the AnointedAutomation.Concepts epistemics engine.
 
