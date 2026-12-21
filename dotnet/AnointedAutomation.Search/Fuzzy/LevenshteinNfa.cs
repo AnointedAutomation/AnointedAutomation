@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace AnointedAutomation.Search.Fuzzy
@@ -21,9 +22,19 @@ namespace AnointedAutomation.Search.Fuzzy
             InTranspose = inTranspose;
         }
 
-        public int Offset { get; }
         public int Distance { get; }
         public bool InTranspose { get; }
+        public int Offset { get; }
+
+        public static bool operator ==(NfaState left, NfaState right) => left.Equals(right);
+        public static bool operator !=(NfaState left, NfaState right) => !left.Equals(right);
+        public static bool operator <(NfaState left, NfaState right) => left.CompareTo(right) < 0;
+        public static bool operator <=(NfaState left, NfaState right) => left.CompareTo(right) <= 0;
+        public static bool operator >(NfaState left, NfaState right) => left.CompareTo(right) > 0;
+        public static bool operator >=(NfaState left, NfaState right) => left.CompareTo(right) >= 0;
+
+        public override bool Equals(object? obj) => obj is NfaState other && CompareTo(other) == 0;
+        public override int GetHashCode() => HashCode.Combine(Offset, Distance, InTranspose);
 
         /// <summary>True when this state makes <paramref name="other"/> redundant.</summary>
         public bool Imply(NfaState other)
@@ -39,11 +50,11 @@ namespace AnointedAutomation.Search.Fuzzy
 
         public int CompareTo(NfaState other)
         {
-            int c = Offset.CompareTo(other.Offset);
+            int c = Distance.CompareTo(other.Distance);
             if (c != 0) { return c; }
-            c = Distance.CompareTo(other.Distance);
+            c = InTranspose.CompareTo(other.InTranspose);
             if (c != 0) { return c; }
-            return InTranspose.CompareTo(other.InTranspose);
+            return Offset.CompareTo(other.Offset);
         }
     }
 
@@ -54,12 +65,9 @@ namespace AnointedAutomation.Search.Fuzzy
 
         public void AddState(NfaState newState)
         {
-            foreach (NfaState s in States)
+            if (States.Any(s => s.Imply(newState)))
             {
-                if (s.Imply(newState))
-                {
-                    return;
-                }
+                return;
             }
             int i = 0;
             while (i < States.Count)
@@ -101,20 +109,11 @@ namespace AnointedAutomation.Search.Fuzzy
         /// <summary>Shifts offsets so the smallest is 0; returns the shift.</summary>
         public int Normalize()
         {
-            int min = 0;
-            if (States.Count > 0)
-            {
-                min = int.MaxValue;
-                foreach (NfaState s in States)
-                {
-                    if (s.Offset < min) { min = s.Offset; }
-                }
-            }
-            for (int i = 0; i < States.Count; i++)
-            {
-                NfaState s = States[i];
-                States[i] = new NfaState(s.Offset - min, s.Distance, s.InTranspose);
-            }
+            if (States.Count == 0) return 0;
+            int min = States.Min(s => s.Offset);
+            var newStates = States.Select(s => new NfaState(s.Offset - min, s.Distance, s.InTranspose)).ToList();
+            States.Clear();
+            States.AddRange(newStates);
             States.Sort();
             return min;
         }
