@@ -14,39 +14,225 @@ namespace AnointedAutomation.Matching.Tests
     public sealed class MatchScorerTests
     {
         /// <summary>
-        /// Weights of 3 and 1 with similarities 1.0 and 0.0 produce a score of 0.75, with contributions 0.75 and 0.0.
+        /// Two fields with the same ordinal name are rejected because contributions could not be told apart.
         /// </summary>
         [Fact]
-        public void Score_WeightedFields_ExplainsContributions()
+        public void Ctor_DuplicateFieldName_Throws()
+        {
+            Assert.Throws<ArgumentException>(() =>
+                new MatchScorer<Record>(
+                    new MatchField<Record>[]
+                    {
+                        new MatchField<Record>("name", 1.0, record => record.Name),
+                        new MatchField<Record>("name", 2.0, record => record.Code),
+                    },
+                    record => record.Id,
+                    0.5,
+                    0.1,
+                    false));
+        }
+
+        /// <summary>
+        /// A NaN field weight is rejected instead of poisoning every score.
+        /// </summary>
+        [Fact]
+        public void Ctor_NaNWeight_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new MatchScorer<Record>(
+                    new MatchField<Record>[]
+                    {
+                        new MatchField<Record>("name", double.NaN, record => record.Name),
+                    },
+                    record => record.Id,
+                    0.5,
+                    0.1,
+                    false));
+        }
+
+        /// <summary>
+        /// An empty field list is rejected because a scorer with no fields could never score anything.
+        /// </summary>
+        [Fact]
+        public void Ctor_NoFields_Throws()
+        {
+            Assert.Throws<ArgumentException>(() =>
+                new MatchScorer<Record>(
+                    new MatchField<Record>[0],
+                    record => record.Id,
+                    0.5,
+                    0.1,
+                    false));
+        }
+
+        /// <summary>
+        /// A threshold above 1.0 is rejected because no similarity score can reach it.
+        /// </summary>
+        [Fact]
+        public void Ctor_ThresholdAboveOne_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new MatchScorer<Record>(
+                    new MatchField<Record>[]
+                    {
+                        new MatchField<Record>("name", 1.0, record => record.Name),
+                    },
+                    record => record.Id,
+                    1.1,
+                    0.1,
+                    false));
+        }
+
+        /// <summary>
+        /// A field weight of zero is rejected instead of silently removing the field from the score.
+        /// </summary>
+        [Fact]
+        public void Ctor_ZeroWeight_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new MatchScorer<Record>(
+                    new MatchField<Record>[]
+                    {
+                        new MatchField<Record>("name", 0.0, record => record.Name),
+                    },
+                    record => record.Id,
+                    0.5,
+                    0.1,
+                    false));
+        }
+
+        /// <summary>
+        /// A candidate whose score is below the threshold is reported in All but left out of Accepted.
+        /// </summary>
+        [Fact]
+        public void Rank_BelowThreshold_Excluded()
+        {
+            MatchScorer<Record> scorer = Scorer(0.5, 0.1);
+            Record query = new Record("q", "alpha", null);
+            Record[] candidates = new Record[] { new Record("c", "zzzzz", null) };
+
+            MatchResult<Record> result = scorer.Rank(query, candidates);
+
+            Assert.Empty(result.Accepted);
+            Assert.Single(result.All);
+            Assert.Equal("c", result.All[0].Id);
+            Assert.Null(result.Best);
+        }
+
+        /// <summary>
+        /// When the top accepted score leads the second by more than the margin, the result is clear and names the
+        /// top candidate as best.
+        /// </summary>
+        [Fact]
+        public void Rank_ClearWinner_BestSet()
+        {
+            MatchScorer<Record> scorer = Scorer(0.5, 0.1);
+            Record query = new Record("q", "alpha", null);
+            Record[] candidates = new Record[]
+            {
+                new Record("a", "alpha", null),
+                new Record("b", "alpxa", null),
+            };
+
+            MatchResult<Record> result = scorer.Rank(query, candidates);
+
+            Assert.Equal(2, result.Accepted.Count);
+            Assert.False(result.IsAmbiguous);
+            Assert.NotNull(result.Best);
+            Assert.Equal("a", result.Best!.Id);
+        }
+
+        /// <summary>
+        /// When the top two accepted scores are within the ambiguity margin the result is ambiguous and names no best
+        /// candidate, leaving the choice to a person.
+        /// </summary>
+        [Fact]
+        public void Rank_CloseTopTwo_IsAmbiguousAndBestNull()
+        {
+            MatchScorer<Record> scorer = Scorer(0.5, 0.1);
+            Record query = new Record("q", "abcd", null);
+            Record[] candidates = new Record[]
+            {
+                new Record("b", "abc", null),
+                new Record("a", "abce", null),
+            };
+
+            MatchResult<Record> result = scorer.Rank(query, candidates);
+
+            Assert.Equal(2, result.Accepted.Count);
+            Assert.True(result.IsAmbiguous);
+            Assert.Null(result.Best);
+        }
+
+        /// <summary>
+        /// Two candidates with the same id are rejected because ties could not be ordered and results could not be
+        /// matched to records.
+        /// </summary>
+        [Fact]
+        public void Rank_DuplicateIds_Throws()
+        {
+            MatchScorer<Record> scorer = Scorer(0.5, 0.1);
+            Record query = new Record("q", "alpha", null);
+            Record[] candidates = new Record[]
+            {
+                new Record("x", "alpha", null),
+                new Record("x", "alpha", null),
+            };
+
+            ArgumentException exception = Assert.Throws<ArgumentException>(() => scorer.Rank(query, candidates));
+
+            Assert.Equal("candidates", exception.ParamName);
+        }
+
+        /// <summary>
+        /// Two accepted candidates with equal scores are ordered by id ascending ordinally, whatever the input order.
+        /// </summary>
+        [Fact]
+        public void Rank_TiedScores_OrderedById()
+        {
+            MatchScorer<Record> scorer = Scorer(0.5, 0.1);
+            Record query = new Record("q", "alpha", null);
+            Record[] candidates = new Record[]
+            {
+                new Record("b", "alpha", null),
+                new Record("a", "alpha", null),
+            };
+
+            MatchResult<Record> result = scorer.Rank(query, candidates);
+
+            Assert.Equal(2, result.Accepted.Count);
+            Assert.Equal("a", result.Accepted[0].Id);
+            Assert.Equal("b", result.Accepted[1].Id);
+        }
+
+        /// <summary>
+        /// When every field is missing the score is null and the candidate is never accepted, even at threshold 0.
+        /// </summary>
+        [Fact]
+        public void Score_AllMissing_IsNull()
         {
             MatchScorer<Record> scorer = new MatchScorer<Record>(
                 new MatchField<Record>[]
                 {
-                    new MatchField<Record>("name", 3.0, record => record.Name),
+                    new MatchField<Record>("name", 1.0, record => record.Name),
                     new MatchField<Record>("code", 1.0, record => record.Code),
                 },
                 record => record.Id,
-                0.5,
+                0.0,
                 0.1,
                 false);
 
             Record query = new Record("q", "alpha", "abc");
-            Record candidate = new Record("c", "alpha", "xyz");
-
+            Record candidate = new Record("c", null, null);
             MatchCandidate<Record> scored = scorer.Score(query, candidate);
+            MatchResult<Record> result = scorer.Rank(query, new Record[] { candidate });
 
-            Assert.Equal(0.75, scored.Score);
-            Assert.Equal(2, scored.Contributions.Count);
-            Assert.Equal("name", scored.Contributions[0].FieldName);
-            Assert.Equal(3.0, scored.Contributions[0].Weight);
-            Assert.False(scored.Contributions[0].Missing);
-            Assert.Equal(1.0, scored.Contributions[0].Similarity);
-            Assert.Equal(0.75, scored.Contributions[0].WeightedContribution);
-            Assert.Equal("code", scored.Contributions[1].FieldName);
-            Assert.Equal(1.0, scored.Contributions[1].Weight);
-            Assert.False(scored.Contributions[1].Missing);
-            Assert.Equal(0.0, scored.Contributions[1].Similarity);
-            Assert.Equal(0.0, scored.Contributions[1].WeightedContribution);
+            Assert.Null(scored.Score);
+            Assert.All(scored.Contributions, contribution => Assert.True(contribution.Missing));
+            Assert.Empty(result.Accepted);
+            Assert.Single(result.All);
+            Assert.Null(result.All[0].Score);
+            Assert.Null(result.Best);
         }
 
         /// <summary>
@@ -81,225 +267,39 @@ namespace AnointedAutomation.Matching.Tests
         }
 
         /// <summary>
-        /// When every field is missing the score is null and the candidate is never accepted, even at threshold 0.
+        /// Weights of 3 and 1 with similarities 1.0 and 0.0 produce a score of 0.75, with contributions 0.75 and 0.0.
         /// </summary>
         [Fact]
-        public void Score_AllMissing_IsNull()
+        public void Score_WeightedFields_ExplainsContributions()
         {
             MatchScorer<Record> scorer = new MatchScorer<Record>(
                 new MatchField<Record>[]
                 {
-                    new MatchField<Record>("name", 1.0, record => record.Name),
+                    new MatchField<Record>("name", 3.0, record => record.Name),
                     new MatchField<Record>("code", 1.0, record => record.Code),
                 },
                 record => record.Id,
-                0.0,
+                0.5,
                 0.1,
                 false);
 
             Record query = new Record("q", "alpha", "abc");
-            Record candidate = new Record("c", null, null);
+            Record candidate = new Record("c", "alpha", "xyz");
+
             MatchCandidate<Record> scored = scorer.Score(query, candidate);
-            MatchResult<Record> result = scorer.Rank(query, new Record[] { candidate });
 
-            Assert.Null(scored.Score);
-            Assert.All(scored.Contributions, contribution => Assert.True(contribution.Missing));
-            Assert.Empty(result.Accepted);
-            Assert.Single(result.All);
-            Assert.Null(result.All[0].Score);
-            Assert.Null(result.Best);
-        }
-
-        /// <summary>
-        /// A field weight of zero is rejected instead of silently removing the field from the score.
-        /// </summary>
-        [Fact]
-        public void Ctor_ZeroWeight_Throws()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
-                new MatchScorer<Record>(
-                    new MatchField<Record>[]
-                    {
-                        new MatchField<Record>("name", 0.0, record => record.Name),
-                    },
-                    record => record.Id,
-                    0.5,
-                    0.1,
-                    false));
-        }
-
-        /// <summary>
-        /// A NaN field weight is rejected instead of poisoning every score.
-        /// </summary>
-        [Fact]
-        public void Ctor_NaNWeight_Throws()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
-                new MatchScorer<Record>(
-                    new MatchField<Record>[]
-                    {
-                        new MatchField<Record>("name", double.NaN, record => record.Name),
-                    },
-                    record => record.Id,
-                    0.5,
-                    0.1,
-                    false));
-        }
-
-        /// <summary>
-        /// Two fields with the same ordinal name are rejected because contributions could not be told apart.
-        /// </summary>
-        [Fact]
-        public void Ctor_DuplicateFieldName_Throws()
-        {
-            Assert.Throws<ArgumentException>(() =>
-                new MatchScorer<Record>(
-                    new MatchField<Record>[]
-                    {
-                        new MatchField<Record>("name", 1.0, record => record.Name),
-                        new MatchField<Record>("name", 2.0, record => record.Code),
-                    },
-                    record => record.Id,
-                    0.5,
-                    0.1,
-                    false));
-        }
-
-        /// <summary>
-        /// A threshold above 1.0 is rejected because no similarity score can reach it.
-        /// </summary>
-        [Fact]
-        public void Ctor_ThresholdAboveOne_Throws()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
-                new MatchScorer<Record>(
-                    new MatchField<Record>[]
-                    {
-                        new MatchField<Record>("name", 1.0, record => record.Name),
-                    },
-                    record => record.Id,
-                    1.1,
-                    0.1,
-                    false));
-        }
-
-        /// <summary>
-        /// An empty field list is rejected because a scorer with no fields could never score anything.
-        /// </summary>
-        [Fact]
-        public void Ctor_NoFields_Throws()
-        {
-            Assert.Throws<ArgumentException>(() =>
-                new MatchScorer<Record>(
-                    new MatchField<Record>[0],
-                    record => record.Id,
-                    0.5,
-                    0.1,
-                    false));
-        }
-
-        /// <summary>
-        /// A candidate whose score is below the threshold is reported in All but left out of Accepted.
-        /// </summary>
-        [Fact]
-        public void Rank_BelowThreshold_Excluded()
-        {
-            MatchScorer<Record> scorer = Scorer(0.5, 0.1);
-            Record query = new Record("q", "alpha", null);
-            Record[] candidates = new Record[] { new Record("c", "zzzzz", null) };
-
-            MatchResult<Record> result = scorer.Rank(query, candidates);
-
-            Assert.Empty(result.Accepted);
-            Assert.Single(result.All);
-            Assert.Equal("c", result.All[0].Id);
-            Assert.Null(result.Best);
-        }
-
-        /// <summary>
-        /// Two accepted candidates with equal scores are ordered by id ascending ordinally, whatever the input order.
-        /// </summary>
-        [Fact]
-        public void Rank_TiedScores_OrderedById()
-        {
-            MatchScorer<Record> scorer = Scorer(0.5, 0.1);
-            Record query = new Record("q", "alpha", null);
-            Record[] candidates = new Record[]
-            {
-                new Record("b", "alpha", null),
-                new Record("a", "alpha", null),
-            };
-
-            MatchResult<Record> result = scorer.Rank(query, candidates);
-
-            Assert.Equal(2, result.Accepted.Count);
-            Assert.Equal("a", result.Accepted[0].Id);
-            Assert.Equal("b", result.Accepted[1].Id);
-        }
-
-        /// <summary>
-        /// When the top two accepted scores are within the ambiguity margin the result is ambiguous and names no best
-        /// candidate, leaving the choice to a person.
-        /// </summary>
-        [Fact]
-        public void Rank_CloseTopTwo_IsAmbiguousAndBestNull()
-        {
-            MatchScorer<Record> scorer = Scorer(0.5, 0.1);
-            Record query = new Record("q", "abcd", null);
-            Record[] candidates = new Record[]
-            {
-                new Record("b", "abc", null),
-                new Record("a", "abce", null),
-            };
-
-            MatchResult<Record> result = scorer.Rank(query, candidates);
-
-            Assert.Equal(2, result.Accepted.Count);
-            Assert.True(result.IsAmbiguous);
-            Assert.Null(result.Best);
-        }
-
-        /// <summary>
-        /// When the top accepted score leads the second by more than the margin, the result is clear and names the
-        /// top candidate as best.
-        /// </summary>
-        [Fact]
-        public void Rank_ClearWinner_BestSet()
-        {
-            MatchScorer<Record> scorer = Scorer(0.5, 0.1);
-            Record query = new Record("q", "alpha", null);
-            Record[] candidates = new Record[]
-            {
-                new Record("a", "alpha", null),
-                new Record("b", "alpxa", null),
-            };
-
-            MatchResult<Record> result = scorer.Rank(query, candidates);
-
-            Assert.Equal(2, result.Accepted.Count);
-            Assert.False(result.IsAmbiguous);
-            Assert.NotNull(result.Best);
-            Assert.Equal("a", result.Best!.Id);
-        }
-
-        /// <summary>
-        /// Two candidates with the same id are rejected because ties could not be ordered and results could not be
-        /// matched to records.
-        /// </summary>
-        [Fact]
-        public void Rank_DuplicateIds_Throws()
-        {
-            MatchScorer<Record> scorer = Scorer(0.5, 0.1);
-            Record query = new Record("q", "alpha", null);
-            Record[] candidates = new Record[]
-            {
-                new Record("x", "alpha", null),
-                new Record("x", "alpha", null),
-            };
-
-            ArgumentException exception = Assert.Throws<ArgumentException>(() => scorer.Rank(query, candidates));
-
-            Assert.Equal("candidates", exception.ParamName);
+            Assert.Equal(0.75, scored.Score);
+            Assert.Equal(2, scored.Contributions.Count);
+            Assert.Equal("name", scored.Contributions[0].FieldName);
+            Assert.Equal(3.0, scored.Contributions[0].Weight);
+            Assert.False(scored.Contributions[0].Missing);
+            Assert.Equal(1.0, scored.Contributions[0].Similarity);
+            Assert.Equal(0.75, scored.Contributions[0].WeightedContribution);
+            Assert.Equal("code", scored.Contributions[1].FieldName);
+            Assert.Equal(1.0, scored.Contributions[1].Weight);
+            Assert.False(scored.Contributions[1].Missing);
+            Assert.Equal(0.0, scored.Contributions[1].Similarity);
+            Assert.Equal(0.0, scored.Contributions[1].WeightedContribution);
         }
 
         /// <summary>
@@ -339,14 +339,14 @@ namespace AnointedAutomation.Matching.Tests
                 Code = code;
             }
 
+            /// <summary>Gets the code field, or null when missing.</summary>
+            public string? Code { get; }
+
             /// <summary>Gets the record id.</summary>
             public string Id { get; }
 
             /// <summary>Gets the name field, or null when missing.</summary>
             public string? Name { get; }
-
-            /// <summary>Gets the code field, or null when missing.</summary>
-            public string? Code { get; }
         }
     }
 }
