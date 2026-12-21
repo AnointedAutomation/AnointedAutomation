@@ -11,7 +11,6 @@ namespace AnointedAutomation.Objects.Billing
     /// <summary>
     /// Represents a physical address with contact information.
     /// </summary>
-    [System.Serializable]
     public class Address
     {
         /// <summary>

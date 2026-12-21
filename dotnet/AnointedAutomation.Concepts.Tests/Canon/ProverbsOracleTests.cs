@@ -11,6 +11,13 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // Oracle 24: Proverbs.
     public class ProverbsOracleTests
     {
+
+        [Fact]
+        public void KindnessToThePoor_IsRighteous()
+        {
+            // "Whoever is kind to the poor lends to the LORD." (Proverbs 19:17)
+            OracleHarness.Righteous(OracleHarness.Witness("kindness to the poor", VirtueCatalog.Concept(VirtueId.Generosity)));
+        }
         [Fact]
         public void TheFearOfTheLordIsTheBeginningOfWisdom_IsRighteous()
         {
@@ -26,13 +33,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
 
             OracleHarness.Sin(r);
             Assert.Equal(1.0, r.Disorder);
-        }
-
-        [Fact]
-        public void KindnessToThePoor_IsRighteous()
-        {
-            // "Whoever is kind to the poor lends to the LORD." (Proverbs 19:17)
-            OracleHarness.Righteous(OracleHarness.Witness("kindness to the poor", VirtueCatalog.Concept(VirtueId.Generosity)));
         }
     }
 }

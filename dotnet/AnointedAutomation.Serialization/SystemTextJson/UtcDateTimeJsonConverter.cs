@@ -23,10 +23,6 @@ namespace AnointedAutomation.Serialization.SystemTextJson
         public override DateTime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
             reader.GetDateTime();
 
-        /// <inheritdoc />
-        public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions options) =>
-            writer.WriteStringValue(ToUtc(value));
-
         /// <summary>Normalizes a DateTime to Kind Utc using the platform rule (Unspecified means UTC).</summary>
         public static DateTime ToUtc(DateTime value) => value.Kind switch
         {
@@ -34,5 +30,9 @@ namespace AnointedAutomation.Serialization.SystemTextJson
             DateTimeKind.Local => value.ToUniversalTime(),
             _ => DateTime.SpecifyKind(value, DateTimeKind.Utc),
         };
+
+        /// <inheritdoc />
+        public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions options) =>
+            writer.WriteStringValue(ToUtc(value));
     }
 }

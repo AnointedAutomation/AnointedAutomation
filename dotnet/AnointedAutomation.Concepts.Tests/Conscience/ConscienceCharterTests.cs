@@ -37,6 +37,72 @@ namespace AnointedAutomation.Concepts.Tests
             CharterFacetId.EnduresAllThings,
         };
 
+        /// <summary>The creed JSON carries the charter, its tenets and its facets.</summary>
+        [Fact]
+        public void Creed_ToJson_ContainsConscienceCharter()
+        {
+            string json = Creed.ToJson();
+
+            Assert.Contains("\"conscienceCharter\"", json, StringComparison.Ordinal);
+            Assert.Contains("\"tenetOrder\"", json, StringComparison.Ordinal);
+            Assert.Contains("\"LoveGod\"", json, StringComparison.Ordinal);
+            Assert.Contains("RejoicesInTheTruth", json, StringComparison.Ordinal);
+            Assert.Contains("Is it honest, with nothing false or hidden?", json, StringComparison.Ordinal);
+        }
+
+        /// <summary>The creed prompt carries a conscience charter section with a question per facet.</summary>
+        [Fact]
+        public void Creed_ToPrompt_ContainsConscienceSection()
+        {
+            string prompt = Creed.ToPrompt();
+
+            Assert.Contains("## Conscience charter", prompt, StringComparison.Ordinal);
+            Assert.Contains("LoveGod", prompt, StringComparison.Ordinal);
+            Assert.Contains("Does it give for the good of the other, even at our cost?", prompt, StringComparison.Ordinal);
+        }
+
+        /// <summary>Every facet upholds at least one virtue, and every named virtue is in the catalog.</summary>
+        [Fact]
+        public void Facets_EveryFacet_MapsToAtLeastOneVirtue()
+        {
+            Assert.NotEmpty(ConscienceCharter.Facets);
+            for (int i = 0; i < ConscienceCharter.Facets.Count; i++)
+            {
+                CharterFacet facet = ConscienceCharter.Facets[i];
+                Assert.True(facet.Virtues.Count > 0, facet.Id + " has no virtue.");
+                for (int j = 0; j < facet.Virtues.Count; j++)
+                {
+                    Assert.True(VirtueCatalog.TryGet(facet.Virtues[j], out _), facet.Id + " names a virtue that is not catalogued.");
+                }
+            }
+        }
+
+        /// <summary>Every id except Unknown has one facet, so the catalog cannot silently lose an entry.</summary>
+        [Fact]
+        public void Facets_EveryId_IsCatalogued()
+        {
+            uint[] values = (uint[])Enum.GetValues(typeof(CharterFacetId));
+            Assert.Equal(values.Length - 1, ConscienceCharter.Facets.Count);
+            for (int i = 0; i < ConscienceCharter.Facets.Count; i++)
+            {
+                Assert.Equal((CharterFacetId)(i + 1), ConscienceCharter.Facets[i].Id);
+            }
+        }
+
+        /// <summary>Every sin a facet opposes is in the sin catalog, so the map never drifts.</summary>
+        [Fact]
+        public void Facets_EverySin_ExistsInSinCatalog()
+        {
+            for (int i = 0; i < ConscienceCharter.Facets.Count; i++)
+            {
+                CharterFacet facet = ConscienceCharter.Facets[i];
+                for (int j = 0; j < facet.Sins.Count; j++)
+                {
+                    Assert.True(SinCatalog.TryGet(facet.Sins[j], out _), facet.Id + " names a sin that is not catalogued.");
+                }
+            }
+        }
+
         /// <summary>Every trait of 1 Corinthians 13:4-7 is a facet, so an agent can test each one.</summary>
         [Fact]
         public void Facets_EveryVerse4To7Trait_Exists()
@@ -54,20 +120,24 @@ namespace AnointedAutomation.Concepts.Tests
             }
         }
 
-        /// <summary>Every facet upholds at least one virtue, and every named virtue is in the catalog.</summary>
+        /// <summary>A facet that names a love member names a real property of <see cref="Love"/>.</summary>
         [Fact]
-        public void Facets_EveryFacet_MapsToAtLeastOneVirtue()
+        public void Facets_LoveMember_NamesARealLoveProperty()
         {
-            Assert.NotEmpty(ConscienceCharter.Facets);
+            int named = 0;
             for (int i = 0; i < ConscienceCharter.Facets.Count; i++)
             {
                 CharterFacet facet = ConscienceCharter.Facets[i];
-                Assert.True(facet.Virtues.Count > 0, facet.Id + " has no virtue.");
-                for (int j = 0; j < facet.Virtues.Count; j++)
+                if (facet.LoveMember == null)
                 {
-                    Assert.True(VirtueCatalog.TryGet(facet.Virtues[j], out _), facet.Id + " names a virtue that is not catalogued.");
+                    continue;
                 }
+
+                named++;
+                Assert.NotNull(typeof(Love).GetProperty(facet.LoveMember));
             }
+
+            Assert.Equal(15, named);
         }
 
         /// <summary>Each 13:4-7 trait cites the 1 Corinthians 13 verse it comes from.</summary>
@@ -102,40 +172,6 @@ namespace AnointedAutomation.Concepts.Tests
             }
         }
 
-        /// <summary>A facet that names a love member names a real property of <see cref="Love"/>.</summary>
-        [Fact]
-        public void Facets_LoveMember_NamesARealLoveProperty()
-        {
-            int named = 0;
-            for (int i = 0; i < ConscienceCharter.Facets.Count; i++)
-            {
-                CharterFacet facet = ConscienceCharter.Facets[i];
-                if (facet.LoveMember == null)
-                {
-                    continue;
-                }
-
-                named++;
-                Assert.NotNull(typeof(Love).GetProperty(facet.LoveMember));
-            }
-
-            Assert.Equal(15, named);
-        }
-
-        /// <summary>Every sin a facet opposes is in the sin catalog, so the map never drifts.</summary>
-        [Fact]
-        public void Facets_EverySin_ExistsInSinCatalog()
-        {
-            for (int i = 0; i < ConscienceCharter.Facets.Count; i++)
-            {
-                CharterFacet facet = ConscienceCharter.Facets[i];
-                for (int j = 0; j < facet.Sins.Count; j++)
-                {
-                    Assert.True(SinCatalog.TryGet(facet.Sins[j], out _), facet.Id + " names a sin that is not catalogued.");
-                }
-            }
-        }
-
         /// <summary>The charter holds all thirteen verses of 1 Corinthians 13, in order, ending on love greatest.</summary>
         [Fact]
         public void FirstCorinthians13_HasAllThirteenVerses_InOrder()
@@ -153,36 +189,6 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.EndsWith("the greatest of these is charity.", ConscienceCharter.FirstCorinthians13[12].Text, StringComparison.Ordinal);
         }
 
-        /// <summary>God comes first: the first tenet is love God, the second love neighbor.</summary>
-        [Fact]
-        public void TenetOrder_LoveGodFirst()
-        {
-            Assert.Equal(2, ConscienceCharter.TenetOrder.Count);
-            Assert.Equal(Tenet.LoveGod, ConscienceCharter.TenetOrder[0]);
-            Assert.Equal(Tenet.LoveNeighbor, ConscienceCharter.TenetOrder[1]);
-            Assert.Equal("Love", ConscienceCharter.GreatestOrder[0]);
-        }
-
-        /// <summary>An unknown or unset id is refused, so a caller cannot read a facet that does not exist.</summary>
-        [Fact]
-        public void Get_UnknownId_Throws()
-        {
-            Assert.Throws<KeyNotFoundException>(() => ConscienceCharter.Get(CharterFacetId.Unknown));
-            Assert.Throws<KeyNotFoundException>(() => ConscienceCharter.Get((CharterFacetId)999));
-        }
-
-        /// <summary>Every id except Unknown has one facet, so the catalog cannot silently lose an entry.</summary>
-        [Fact]
-        public void Facets_EveryId_IsCatalogued()
-        {
-            uint[] values = (uint[])Enum.GetValues(typeof(CharterFacetId));
-            Assert.Equal(values.Length - 1, ConscienceCharter.Facets.Count);
-            for (int i = 0; i < ConscienceCharter.Facets.Count; i++)
-            {
-                Assert.Equal((CharterFacetId)(i + 1), ConscienceCharter.Facets[i].Id);
-            }
-        }
-
         /// <summary>The two tenets split the facets between them, and both tenet queries are non-empty.</summary>
         [Fact]
         public void ForTenet_SplitsEveryFacet()
@@ -194,28 +200,22 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Equal(ConscienceCharter.Facets.Count, total);
         }
 
-        /// <summary>The creed JSON carries the charter, its tenets and its facets.</summary>
+        /// <summary>An unknown or unset id is refused, so a caller cannot read a facet that does not exist.</summary>
         [Fact]
-        public void Creed_ToJson_ContainsConscienceCharter()
+        public void Get_UnknownId_Throws()
         {
-            string json = Creed.ToJson();
-
-            Assert.Contains("\"conscienceCharter\"", json, StringComparison.Ordinal);
-            Assert.Contains("\"tenetOrder\"", json, StringComparison.Ordinal);
-            Assert.Contains("\"LoveGod\"", json, StringComparison.Ordinal);
-            Assert.Contains("RejoicesInTheTruth", json, StringComparison.Ordinal);
-            Assert.Contains("Is it honest, with nothing false or hidden?", json, StringComparison.Ordinal);
+            Assert.Throws<KeyNotFoundException>(() => ConscienceCharter.Get(CharterFacetId.Unknown));
+            Assert.Throws<KeyNotFoundException>(() => ConscienceCharter.Get((CharterFacetId)999));
         }
 
-        /// <summary>The creed prompt carries a conscience charter section with a question per facet.</summary>
+        /// <summary>God comes first: the first tenet is love God, the second love neighbor.</summary>
         [Fact]
-        public void Creed_ToPrompt_ContainsConscienceSection()
+        public void TenetOrder_LoveGodFirst()
         {
-            string prompt = Creed.ToPrompt();
-
-            Assert.Contains("## Conscience charter", prompt, StringComparison.Ordinal);
-            Assert.Contains("LoveGod", prompt, StringComparison.Ordinal);
-            Assert.Contains("Does it give for the good of the other, even at our cost?", prompt, StringComparison.Ordinal);
+            Assert.Equal(2, ConscienceCharter.TenetOrder.Count);
+            Assert.Equal(Tenet.LoveGod, ConscienceCharter.TenetOrder[0]);
+            Assert.Equal(Tenet.LoveNeighbor, ConscienceCharter.TenetOrder[1]);
+            Assert.Equal("Love", ConscienceCharter.GreatestOrder[0]);
         }
     }
 }

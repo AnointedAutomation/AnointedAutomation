@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,6 +28,26 @@ namespace AnointedAutomation.Templates.Tests
             _packed = packed;
         }
 
+        [Fact]
+        public void EveryContentFolder_HasTemplateJsonMatchingItsFolderNameAndProjectName()
+        {
+            string[] folders = Directory.GetDirectories(Path.Combine(TemplateRepoPaths.TemplatesProjectDirectory(), "content"));
+            Assert.Equal(2, folders.Length);
+            foreach (string folder in folders)
+            {
+                string shortName = Path.GetFileName(folder);
+                string[] projects = Directory.GetFiles(folder, "*.csproj");
+                Assert.Single(projects);
+                string jsonPath = Path.Combine(folder, ".template.config", "template.json");
+                Assert.True(File.Exists(jsonPath), jsonPath + " is missing.");
+                using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(jsonPath)))
+                {
+                    Assert.Equal(shortName, doc.RootElement.GetProperty("shortName").GetString());
+                    Assert.Equal(Path.GetFileNameWithoutExtension(projects[0]), doc.RootElement.GetProperty("sourceName").GetString());
+                }
+            }
+        }
+
         [Theory]
         [InlineData("anointed-razor", "AnointedRazorApp")]
         [InlineData("anointed-blazor", "AnointedBlazorApp")]
@@ -45,26 +66,6 @@ namespace AnointedAutomation.Templates.Tests
                 {
                     Assert.Equal(shortName, doc.RootElement.GetProperty("shortName").GetString());
                     Assert.Equal(sourceName, doc.RootElement.GetProperty("sourceName").GetString());
-                }
-            }
-        }
-
-        [Fact]
-        public void EveryContentFolder_HasTemplateJsonMatchingItsFolderNameAndProjectName()
-        {
-            string[] folders = Directory.GetDirectories(Path.Combine(TemplateRepoPaths.TemplatesProjectDirectory(), "content"));
-            Assert.Equal(2, folders.Length);
-            foreach (string folder in folders)
-            {
-                string shortName = Path.GetFileName(folder);
-                string[] projects = Directory.GetFiles(folder, "*.csproj");
-                Assert.Single(projects);
-                string jsonPath = Path.Combine(folder, ".template.config", "template.json");
-                Assert.True(File.Exists(jsonPath), jsonPath + " is missing.");
-                using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(jsonPath)))
-                {
-                    Assert.Equal(shortName, doc.RootElement.GetProperty("shortName").GetString());
-                    Assert.Equal(Path.GetFileNameWithoutExtension(projects[0]), doc.RootElement.GetProperty("sourceName").GetString());
                 }
             }
         }
@@ -90,22 +91,6 @@ namespace AnointedAutomation.Templates.Tests
 
         public string NupkgPath { get; private set; } = string.Empty;
 
-        public async Task InitializeAsync()
-        {
-            _outputDirectory = Path.Combine(Path.GetTempPath(), "anointed-templates-pack-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(_outputDirectory);
-            string project = Path.Combine(TemplateRepoPaths.TemplatesProjectDirectory(), "AnointedAutomation.Templates.csproj");
-            ProcessResult result = await ProcessRunner.RunAsync(
-                "dotnet",
-                new[] { "pack", project, "--configuration", "Release", "--output", _outputDirectory, "--nologo" },
-                TemplateRepoPaths.TemplatesProjectDirectory());
-            Assert.True(result.ExitCode == 0, "dotnet pack failed (exit " + result.ExitCode + "): " + result.Output);
-
-            string[] packages = Directory.GetFiles(_outputDirectory, "AnointedAutomation.Templates.*.nupkg");
-            Assert.Single(packages);
-            NupkgPath = packages[0];
-        }
-
         public Task DisposeAsync()
         {
             if (Directory.Exists(_outputDirectory))
@@ -113,6 +98,22 @@ namespace AnointedAutomation.Templates.Tests
                 Directory.Delete(_outputDirectory, true);
             }
             return Task.CompletedTask;
+        }
+
+        public async Task InitializeAsync()
+        {
+            _outputDirectory = Path.Combine(Path.GetTempPath(), "anointed-templates-pack-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_outputDirectory);
+            string project = Path.Combine(TemplateRepoPaths.TemplatesProjectDirectory(), "AnointedAutomation.Templates.csproj");
+            ProcessResult result = await ProcessRunner.RunAsync(
+                "dotnet",
+                new[] { "pack", project, "--disable-build-servers", "--configuration", "Release", "--output", _outputDirectory, "--nologo" },
+                TemplateRepoPaths.TemplatesProjectDirectory());
+            Assert.True(result.ExitCode == 0, "dotnet pack failed (exit " + result.ExitCode + "): " + result.Output);
+
+            string[] packages = Directory.GetFiles(_outputDirectory, "AnointedAutomation.Templates.*.nupkg");
+            Assert.Single(packages);
+            NupkgPath = packages[0];
         }
     }
 
@@ -174,28 +175,73 @@ namespace AnointedAutomation.Templates.Tests
             using (Process process = new Process { StartInfo = startInfo })
             {
                 process.Start();
-                Task<string> output = process.StandardOutput.ReadToEndAsync();
-                Task<string> error = process.StandardError.ReadToEndAsync();
-                using (CancellationTokenSource timeout = new CancellationTokenSource(Timeout))
+                using CancellationTokenSource timeout = new CancellationTokenSource(Timeout);
+                // A child can inherit a pipe and keep it open after the direct process exits.
+                StringBuilder output = new StringBuilder();
+                StringBuilder error = new StringBuilder();
+                Task stdout = DrainAsync(process.StandardOutput, output, timeout.Token);
+                Task stderr = DrainAsync(process.StandardError, error, timeout.Token);
+                try
                 {
-                    try
-                    {
-                        await process.WaitForExitAsync(timeout.Token);
-                    }
-                    catch (OperationCanceledException ex) when (timeout.IsCancellationRequested)
-                    {
-                        if (!process.HasExited)
-                        {
-                            process.Kill(entireProcessTree: true);
-                        }
-                        await process.WaitForExitAsync();
-                        string partialOutput = (await output) + (await error);
-                        throw new XunitException(
-                            fileName + " did not exit within " + Timeout + " and its process tree was killed. Output so far:" + Environment.NewLine + partialOutput,
-                            ex);
-                    }
+                    await process.WaitForExitAsync(timeout.Token);
+                    await Task.WhenAll(stdout, stderr).WaitAsync(timeout.Token);
+                    return new ProcessResult(process.ExitCode, output.ToString() + error.ToString());
                 }
-                return new ProcessResult(process.ExitCode, (await output) + (await error));
+                catch (OperationCanceledException ex) when (timeout.IsCancellationRequested)
+                {
+                    string message = fileName + " exceeded " + Timeout + " while running or draining output.";
+                    Trace.TraceError(message);
+                    string shutdown = await StopAsync(process);
+                    throw new XunitException(message + " " + shutdown + Environment.NewLine
+                        + Snapshot(output) + Environment.NewLine + Snapshot(error), ex);
+                }
+            }
+        }
+
+        private static async Task DrainAsync(StreamReader reader, StringBuilder buffer, CancellationToken token)
+        {
+            char[] chunk = new char[4096];
+            int count;
+            while ((count = await reader.ReadAsync(chunk.AsMemory(), token)) > 0)
+            {
+                lock (buffer)
+                {
+                    buffer.Append(chunk, 0, count);
+                }
+            }
+        }
+
+        private static string Snapshot(StringBuilder buffer)
+        {
+            lock (buffer)
+            {
+                return buffer.ToString();
+            }
+        }
+
+        private static async Task<string> StopAsync(Process process)
+        {
+            if (process.HasExited)
+            {
+                return "Process already exited.";
+            }
+
+            using CancellationTokenSource shutdown = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            try
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync(shutdown.Token);
+                return "Kill completed.";
+            }
+            catch (OperationCanceledException ex) when (shutdown.IsCancellationRequested)
+            {
+                Trace.TraceError("Shutdown timed out. {0}", ex);
+                return "Kill did not complete within ten seconds. " + ex.Message;
+            }
+            catch (Exception ex) when (ex.GetType() == typeof(InvalidOperationException) || ex.GetType() == typeof(System.ComponentModel.Win32Exception) || ex.GetType() == typeof(AggregateException))
+            {
+                Trace.TraceError("Shutdown failed. {0}", ex);
+                return "Kill failed. " + ex.Message;
             }
         }
     }

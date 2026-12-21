@@ -15,38 +15,44 @@ namespace AnointedAutomation.AiUseGuard.Tests.Detectors
     /// </summary>
     public class CategoryDetectorTests
     {
-        private const string CounselingPack =
-            "{ \"category\": \"counseling\", \"action\": \"mask-sentence\", \"phrases\": [\"confession\", \"counseling session\"], \"patterns\": [], \"minHits\": 2 }";
-
-        private const string ParagraphPack =
-            "{ \"category\": \"counseling\", \"action\": \"mask-paragraph\", \"phrases\": [\"confession\", \"abuse\"], \"patterns\": [], \"minHits\": 2 }";
 
         private const string BlockPack =
             "{ \"category\": \"counseling\", \"action\": \"block\", \"phrases\": [\"confession\", \"abuse\"], \"patterns\": [], \"minHits\": 2 }";
 
         private const string ConflictPatternPack =
             "{ \"category\": \"medical\", \"action\": \"mask-sentence\", \"phrases\": [\"chart\"], \"patterns\": [\"[0-9]{3}-[0-9]{2}-[0-9]{4}\"], \"minHits\": 2 }";
+        private const string CounselingPack =
+            "{ \"category\": \"counseling\", \"action\": \"mask-sentence\", \"phrases\": [\"confession\", \"counseling session\"], \"patterns\": [], \"minHits\": 2 }";
 
-        private const string TwoPhraseSentencePack =
-            "{ \"category\": \"counseling\", \"action\": \"mask-sentence\", \"phrases\": [\"confession\", \"abuse\"], \"patterns\": [], \"minHits\": 2 }";
+        private const string ParagraphPack =
+            "{ \"category\": \"counseling\", \"action\": \"mask-paragraph\", \"phrases\": [\"confession\", \"abuse\"], \"patterns\": [], \"minHits\": 2 }";
 
         private const string SinglePhrasePack =
             "{ \"category\": \"pastoral-care\", \"action\": \"mask-sentence\", \"phrases\": [\"affair\"], \"patterns\": [], \"minHits\": 1 }";
 
-        /// <summary>Proves a sentence that holds two phrases is masked as one whole sentence, not as the two phrases.</summary>
+        private const string TwoPhraseSentencePack =
+            "{ \"category\": \"counseling\", \"action\": \"mask-sentence\", \"phrases\": [\"confession\", \"abuse\"], \"patterns\": [], \"minHits\": 2 }";
+
+        /// <summary>Proves a blank prompt gives no detection instead of an error.</summary>
         [Fact]
-        public void Detect_SentenceWithTwoPhrases_MinHitsTwo_MasksWholeSentence()
+        public void Detect_BlankText_FindsNothing()
         {
             CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(CounselingPack));
 
-            IReadOnlyList<Detection> matches = detector.Detect(
-                "We had a counseling session and a confession. The weather was fine.");
+            Assert.Empty(detector.Detect("   "));
+            Assert.Empty(detector.Detect(string.Empty));
+        }
 
-            Detection match = Assert.Single(matches);
-            Assert.Equal("We had a counseling session and a confession.", match.Value);
-            Assert.Equal(0, match.start);
-            Assert.Equal(45, match.length);
-            Assert.Equal("category.counseling", match.DetectorId);
+        /// <summary>Proves a block pack reports the block action and the strictest weight on the shared scale.</summary>
+        [Fact]
+        public void Detect_BlockAction_ReturnsStrictness100AndActionBlock()
+        {
+            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(BlockPack));
+
+            Assert.Equal(CategoryAction.Block, detector.Action);
+            Assert.Equal(SensitiveContentAction.Block, detector.action);
+            Assert.Equal(100, detector.Strictness);
+            Assert.Single(detector.Detect("Her confession and the abuse came out."));
         }
 
         /// <summary>Proves the category a pack reports comes from its name: a counseling pack is a counseling note.</summary>
@@ -62,28 +68,26 @@ namespace AnointedAutomation.AiUseGuard.Tests.Detectors
             Assert.Equal(0.7, matches[0].confidence, 6);
         }
 
-        /// <summary>
-        /// Proves a stop ends a sentence only when white space or the end of the text follows it, so two stops in a row
-        /// and a stop with no space stay inside one unit and their phrases still add up to the threshold.
-        /// </summary>
+        /// <summary>Proves the sentence and paragraph actions carry the weights below a block.</summary>
         [Fact]
-        public void Detect_StopWithoutFollowingWhitespace_DoesNotSplitTheSentence()
+        public void Detect_MaskActions_ReturnTheirStrictness()
         {
-            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(TwoPhraseSentencePack));
+            CategoryDetector paragraph = new CategoryDetector(CategoryPackLoader.FromJson(ParagraphPack));
+            CategoryDetector sentence = new CategoryDetector(CategoryPackLoader.FromJson(CounselingPack));
 
-            IReadOnlyList<Detection> matches = detector.Detect("Really?! A confession!abuse report.");
-
-            Detection match = Assert.Single(matches);
-            Assert.Equal("A confession!abuse report.", match.Value);
+            Assert.Equal(40, paragraph.Strictness);
+            Assert.Equal(SensitiveContentAction.Mask, paragraph.action);
+            Assert.Equal(30, sentence.Strictness);
+            Assert.Equal(SensitiveContentAction.Mask, sentence.action);
         }
 
-        /// <summary>Proves a sentence below the pack's threshold is left alone.</summary>
+        /// <summary>Proves a paragraph below the threshold is left alone, so a blank line splits the units.</summary>
         [Fact]
-        public void Detect_SentenceWithOnePhrase_MinHitsTwo_FindsNothing()
+        public void Detect_MaskParagraph_BelowThreshold_FindsNothing()
         {
-            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(CounselingPack));
+            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(ParagraphPack));
 
-            Assert.Empty(detector.Detect("We had a counseling session. The weather was fine."));
+            Assert.Empty(detector.Detect("First line has a confession.\n\nSecond line has nothing."));
         }
 
         /// <summary>Proves the paragraph action masks the whole paragraph, across its lines, and only that paragraph.</summary>
@@ -100,53 +104,42 @@ namespace AnointedAutomation.AiUseGuard.Tests.Detectors
             Assert.Equal("First line has a confession\nand an abuse report.", match.Value);
         }
 
-        /// <summary>Proves a paragraph below the threshold is left alone, so a blank line splits the units.</summary>
+        /// <summary>Proves the detector rejects a null pack and a null prompt.</summary>
         [Fact]
-        public void Detect_MaskParagraph_BelowThreshold_FindsNothing()
+        public void Detect_NullInput_Throws()
         {
-            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(ParagraphPack));
+            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(CounselingPack));
 
-            Assert.Empty(detector.Detect("First line has a confession.\n\nSecond line has nothing."));
+            Assert.Throws<ArgumentNullException>(() => new CategoryDetector(null!));
+            Assert.Throws<ArgumentNullException>(() => detector.Detect(null!));
         }
 
-        /// <summary>Proves a block pack reports the block action and the strictest weight on the shared scale.</summary>
+        /// <summary>Proves one sentence with two phrases gives one detection, so a sentence is masked once.</summary>
         [Fact]
-        public void Detect_BlockAction_ReturnsStrictness100AndActionBlock()
+        public void Detect_OneSentence_ReturnsOneDetection()
         {
-            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(BlockPack));
+            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(CounselingPack));
 
-            Assert.Equal(CategoryAction.Block, detector.Action);
-            Assert.Equal(SensitiveContentAction.Block, detector.action);
-            Assert.Equal(100, detector.Strictness);
-            Assert.Single(detector.Detect("Her confession and the abuse came out."));
+            Assert.Single(detector.Detect("A confession inside a counseling session."));
         }
 
-        /// <summary>Proves the sentence and paragraph actions carry the weights below a block.</summary>
+        /// <summary>Proves a pattern counts toward the threshold, so phrases and patterns share the hit count.</summary>
         [Fact]
-        public void Detect_MaskActions_ReturnTheirStrictness()
+        public void Detect_Pattern_CountsTowardTheThreshold()
         {
-            CategoryDetector paragraph = new CategoryDetector(CategoryPackLoader.FromJson(ParagraphPack));
-            CategoryDetector sentence = new CategoryDetector(CategoryPackLoader.FromJson(CounselingPack));
+            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(ConflictPatternPack));
 
-            Assert.Equal(40, paragraph.Strictness);
-            Assert.Equal(SensitiveContentAction.Mask, paragraph.action);
-            Assert.Equal(30, sentence.Strictness);
-            Assert.Equal(SensitiveContentAction.Mask, sentence.action);
+            Assert.Single(detector.Detect("Chart 123-45-6789 filed."));
+            Assert.Empty(detector.Detect("Chart filed."));
         }
 
-        /// <summary>Proves a block pack makes the engine refuse the prompt, with the category and no raw text.</summary>
+        /// <summary>Proves a phrase is found in any case.</summary>
         [Fact]
-        public void Redact_BlockPack_ReturnsBlockedWithTheCategoryAndNoText()
+        public void Detect_PhraseInAnotherCase_IsCounted()
         {
-            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(BlockPack));
-            RedactionPolicy policy = new RedactionPolicy(new IDetector[] { detector }, MaskingKind.Label);
+            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(SinglePhrasePack));
 
-            RedactionResult result = new RedactionEngine().Redact("Her confession and the abuse came out.", policy);
-
-            Assert.True(result.IsBlocked);
-            Assert.Null(result.MaskedText);
-            Assert.Equal(RedactionCategory.CounselingNote, result.blockedCategory);
-            Assert.DoesNotContain("confession", result.ToJson());
+            Assert.Single(detector.Detect("Their AFFAIR was quiet."));
         }
 
         /// <summary>Proves a phrase inside a longer word is not counted, so <c>affairsx</c> does not match <c>affair</c>.</summary>
@@ -160,23 +153,29 @@ namespace AnointedAutomation.AiUseGuard.Tests.Detectors
             Assert.Single(detector.Detect("Their affair was quiet."));
         }
 
-        /// <summary>Proves a phrase is found in any case.</summary>
+        /// <summary>Proves a sentence below the pack's threshold is left alone.</summary>
         [Fact]
-        public void Detect_PhraseInAnotherCase_IsCounted()
+        public void Detect_SentenceWithOnePhrase_MinHitsTwo_FindsNothing()
         {
-            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(SinglePhrasePack));
+            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(CounselingPack));
 
-            Assert.Single(detector.Detect("Their AFFAIR was quiet."));
+            Assert.Empty(detector.Detect("We had a counseling session. The weather was fine."));
         }
 
-        /// <summary>Proves a pattern counts toward the threshold, so phrases and patterns share the hit count.</summary>
+        /// <summary>Proves a sentence that holds two phrases is masked as one whole sentence, not as the two phrases.</summary>
         [Fact]
-        public void Detect_Pattern_CountsTowardTheThreshold()
+        public void Detect_SentenceWithTwoPhrases_MinHitsTwo_MasksWholeSentence()
         {
-            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(ConflictPatternPack));
+            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(CounselingPack));
 
-            Assert.Single(detector.Detect("Chart 123-45-6789 filed."));
-            Assert.Empty(detector.Detect("Chart filed."));
+            IReadOnlyList<Detection> matches = detector.Detect(
+                "We had a counseling session and a confession. The weather was fine.");
+
+            Detection match = Assert.Single(matches);
+            Assert.Equal("We had a counseling session and a confession.", match.Value);
+            Assert.Equal(0, match.start);
+            Assert.Equal(45, match.length);
+            Assert.Equal("category.counseling", match.DetectorId);
         }
 
         /// <summary>
@@ -195,33 +194,46 @@ namespace AnointedAutomation.AiUseGuard.Tests.Detectors
             Assert.Equal("Pastoral visit: mary@example.org asked for prayer.", match.Value);
         }
 
-        /// <summary>Proves one sentence with two phrases gives one detection, so a sentence is masked once.</summary>
+        /// <summary>
+        /// Proves a stop ends a sentence only when white space or the end of the text follows it, so two stops in a row
+        /// and a stop with no space stay inside one unit and their phrases still add up to the threshold.
+        /// </summary>
         [Fact]
-        public void Detect_OneSentence_ReturnsOneDetection()
+        public void Detect_StopWithoutFollowingWhitespace_DoesNotSplitTheSentence()
         {
-            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(CounselingPack));
+            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(TwoPhraseSentencePack));
 
-            Assert.Single(detector.Detect("A confession inside a counseling session."));
+            IReadOnlyList<Detection> matches = detector.Detect("Really?! A confession!abuse report.");
+
+            Detection match = Assert.Single(matches);
+            Assert.Equal("A confession!abuse report.", match.Value);
         }
 
-        /// <summary>Proves a blank prompt gives no detection instead of an error.</summary>
+        /// <summary>Proves trailing text with no sentence terminator is still scanned as a sentence.</summary>
         [Fact]
-        public void Detect_BlankText_FindsNothing()
+        public void Detect_UnterminatedTrailingText_ScansLastSentence()
         {
             CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(CounselingPack));
 
-            Assert.Empty(detector.Detect("   "));
-            Assert.Empty(detector.Detect(string.Empty));
+            IReadOnlyList<Detection> matches = detector.Detect("Hi. a counseling session and a confession");
+
+            Detection match = Assert.Single(matches);
+            Assert.Equal("a counseling session and a confession", match.Value);
         }
 
-        /// <summary>Proves the detector rejects a null pack and a null prompt.</summary>
+        /// <summary>Proves a block pack makes the engine refuse the prompt, with the category and no raw text.</summary>
         [Fact]
-        public void Detect_NullInput_Throws()
+        public void Redact_BlockPack_ReturnsBlockedWithTheCategoryAndNoText()
         {
-            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(CounselingPack));
+            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(BlockPack));
+            RedactionPolicy policy = new RedactionPolicy(new IDetector[] { detector }, MaskingKind.Label);
 
-            Assert.Throws<ArgumentNullException>(() => new CategoryDetector(null!));
-            Assert.Throws<ArgumentNullException>(() => detector.Detect(null!));
+            RedactionResult result = RedactionEngine.Redact("Her confession and the abuse came out.", policy);
+
+            Assert.True(result.IsBlocked);
+            Assert.Null(result.MaskedText);
+            Assert.Equal(RedactionCategory.CounselingNote, result.blockedCategory);
+            Assert.DoesNotContain("confession", result.ToJson());
         }
     }
 }

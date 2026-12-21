@@ -1,7 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
-using AnointedAutomation.GrantKit.Mapping;
 
 namespace AnointedAutomation.GrantKit.Templates
 {
@@ -28,7 +27,7 @@ namespace AnointedAutomation.GrantKit.Templates
                 throw new ArgumentException("The JSON template text is blank.", nameof(json));
             }
             TemplateNode root = JsonTemplateReader.Read(json);
-            return new TemplateBuilder(TransformRegistry.IsKnown).Build(root);
+            return TemplateBuilder.Build(root);
         }
 
         /// <summary>Loads a template written in the documented YAML subset.</summary>
@@ -49,7 +48,7 @@ namespace AnointedAutomation.GrantKit.Templates
                 throw new ArgumentException("The YAML template text is blank.", nameof(yaml));
             }
             TemplateNode root = YamlSubsetReader.Read(yaml);
-            return new TemplateBuilder(TransformRegistry.IsKnown).Build(root);
+            return TemplateBuilder.Build(root);
         }
     }
 }

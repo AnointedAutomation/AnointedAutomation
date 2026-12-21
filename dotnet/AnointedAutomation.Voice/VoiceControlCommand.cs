@@ -27,35 +27,40 @@ namespace AnointedAutomation.Voice
             Remove = remove == null ? Empty : remove;
         }
 
+        /// <summary>Speakers to set (SetAllowed) or add (ChangeAllowed).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public IReadOnlyList<string> Add { get; }
+
         /// <summary>The operation.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public VoiceControlOp Op { get; }
 
+        /// <summary>Speakers to remove (ChangeAllowed).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public IReadOnlyList<string> Remove { get; }
+
         /// <summary>The room (empty for <see cref="VoiceControlOp.Invalidate"/>).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string RoomId { get; }
 
         /// <summary>The listener for allowed-set ops, otherwise the target user.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string UserId { get; }
 
-        /// <summary>Speakers to set (SetAllowed) or add (ChangeAllowed).</summary>
-        public IReadOnlyList<string> Add { get; }
-
-        /// <summary>Speakers to remove (ChangeAllowed).</summary>
-        public IReadOnlyList<string> Remove { get; }
-
-        /// <summary>Replace a listener's allowed set.</summary>
-        public static VoiceControlCommand SetAllowed(string roomId, string listenerId, IReadOnlyList<string> speakerIds) { return new VoiceControlCommand(VoiceControlOp.SetAllowed, roomId, listenerId, speakerIds, null); }
         /// <summary>Add and remove speakers.</summary>
         public static VoiceControlCommand ChangeAllowed(string roomId, string listenerId, IReadOnlyList<string>? add, IReadOnlyList<string>? remove) { return new VoiceControlCommand(VoiceControlOp.ChangeAllowed, roomId, listenerId, add, remove); }
-        /// <summary>Mute a user in a room.</summary>
-        public static VoiceControlCommand Mute(string roomId, string userId) { return new VoiceControlCommand(VoiceControlOp.Mute, roomId, userId, null, null); }
-        /// <summary>Unmute a user in a room.</summary>
-        public static VoiceControlCommand Unmute(string roomId, string userId) { return new VoiceControlCommand(VoiceControlOp.Unmute, roomId, userId, null, null); }
-        /// <summary>Kick a user from a room.</summary>
-        public static VoiceControlCommand Kick(string roomId, string userId) { return new VoiceControlCommand(VoiceControlOp.Kick, roomId, userId, null, null); }
-        /// <summary>Invalidate every session of a user.</summary>
-        public static VoiceControlCommand Invalidate(string userId) { return new VoiceControlCommand(VoiceControlOp.Invalidate, string.Empty, userId, null, null); }
         /// <summary>Close a room.</summary>
         public static VoiceControlCommand CloseRoom(string roomId) { return new VoiceControlCommand(VoiceControlOp.CloseRoom, roomId, string.Empty, null, null); }
+        /// <summary>Invalidate every session of a user.</summary>
+        public static VoiceControlCommand Invalidate(string userId) { return new VoiceControlCommand(VoiceControlOp.Invalidate, string.Empty, userId, null, null); }
+        /// <summary>Kick a user from a room.</summary>
+        public static VoiceControlCommand Kick(string roomId, string userId) { return new VoiceControlCommand(VoiceControlOp.Kick, roomId, userId, null, null); }
+        /// <summary>Mute a user in a room.</summary>
+        public static VoiceControlCommand Mute(string roomId, string userId) { return new VoiceControlCommand(VoiceControlOp.Mute, roomId, userId, null, null); }
+        /// <summary>Replace a listener's allowed set.</summary>
+        public static VoiceControlCommand SetAllowed(string roomId, string listenerId, IReadOnlyList<string> speakerIds) { return new VoiceControlCommand(VoiceControlOp.SetAllowed, roomId, listenerId, speakerIds, null); }
+        /// <summary>Unmute a user in a room.</summary>
+        public static VoiceControlCommand Unmute(string roomId, string userId) { return new VoiceControlCommand(VoiceControlOp.Unmute, roomId, userId, null, null); }
     }
 
     /// <summary>
@@ -126,6 +131,33 @@ namespace AnointedAutomation.Voice
             return true;
         }
 
+        private static bool HasValidIds(IReadOnlyList<string> ids)
+        {
+            for (int i = 0; i < ids.Count; i++)
+            {
+                if (!VoiceProtocol.IsValidId(ids[i]))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool HasValidLists(VoiceControlCommand command)
+        {
+            bool takesAdd = command.Op == VoiceControlOp.SetAllowed || command.Op == VoiceControlOp.ChangeAllowed;
+            bool takesRemove = command.Op == VoiceControlOp.ChangeAllowed;
+            if ((!takesAdd && command.Add.Count != 0) || (!takesRemove && command.Remove.Count != 0))
+            {
+                return false;
+            }
+            if (command.Add.Count > MaxIdsPerList || command.Remove.Count > MaxIdsPerList)
+            {
+                return false;
+            }
+            return true;
+        }
+
         private static bool HasValidShape(VoiceControlCommand command)
         {
             if (command == null || command.RoomId == null || command.UserId == null)
@@ -142,54 +174,7 @@ namespace AnointedAutomation.Voice
             {
                 return false;
             }
-            bool takesAdd = command.Op == VoiceControlOp.SetAllowed || command.Op == VoiceControlOp.ChangeAllowed;
-            bool takesRemove = command.Op == VoiceControlOp.ChangeAllowed;
-            if ((!takesAdd && command.Add.Count != 0) || (!takesRemove && command.Remove.Count != 0))
-            {
-                return false;
-            }
-            if (command.Add.Count > MaxIdsPerList || command.Remove.Count > MaxIdsPerList)
-            {
-                return false;
-            }
-            for (int i = 0; i < command.Add.Count; i++) { if (!VoiceProtocol.IsValidId(command.Add[i])) { return false; } }
-            for (int i = 0; i < command.Remove.Count; i++) { if (!VoiceProtocol.IsValidId(command.Remove[i])) { return false; } }
-            return true;
-        }
-
-        private static int WriteString(byte[] buffer, int offset, string value)
-        {
-            buffer[offset++] = (byte)value.Length;
-            Encoding.ASCII.GetBytes(value, 0, value.Length, buffer, offset);
-            return offset + value.Length;
-        }
-
-        private static int WriteList(byte[] buffer, int offset, IReadOnlyList<string> values)
-        {
-            BinaryPrimitives.WriteUInt16BigEndian(buffer.AsSpan(offset, 2), (ushort)values.Count);
-            offset += 2;
-            for (int i = 0; i < values.Count; i++)
-            {
-                offset = WriteString(buffer, offset, values[i]);
-            }
-            return offset;
-        }
-
-        private static bool TryReadString(ReadOnlySpan<byte> payload, ref int offset, [NotNullWhen(true)] out string? value)
-        {
-            value = null;
-            if (offset >= payload.Length)
-            {
-                return false;
-            }
-            int length = payload[offset++];
-            if (length > VoiceProtocol.MaxIdLength || offset + length > payload.Length)
-            {
-                return false;
-            }
-            value = Encoding.ASCII.GetString(payload.Slice(offset, length));
-            offset += length;
-            return true;
+            return HasValidLists(command) && HasValidIds(command.Add) && HasValidIds(command.Remove);
         }
 
         private static bool TryReadList(ReadOnlySpan<byte> payload, ref int offset, [NotNullWhen(true)] out string[]? values)
@@ -217,6 +202,41 @@ namespace AnointedAutomation.Voice
             }
             values = list;
             return true;
+        }
+
+        private static bool TryReadString(ReadOnlySpan<byte> payload, ref int offset, [NotNullWhen(true)] out string? value)
+        {
+            value = null;
+            if (offset >= payload.Length)
+            {
+                return false;
+            }
+            int length = payload[offset++];
+            if (length > VoiceProtocol.MaxIdLength || offset + length > payload.Length)
+            {
+                return false;
+            }
+            value = Encoding.ASCII.GetString(payload.Slice(offset, length));
+            offset += length;
+            return true;
+        }
+
+        private static int WriteList(byte[] buffer, int offset, IReadOnlyList<string> values)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(buffer.AsSpan(offset, 2), (ushort)values.Count);
+            offset += 2;
+            for (int i = 0; i < values.Count; i++)
+            {
+                offset = WriteString(buffer, offset, values[i]);
+            }
+            return offset;
+        }
+
+        private static int WriteString(byte[] buffer, int offset, string value)
+        {
+            buffer[offset++] = (byte)value.Length;
+            Encoding.ASCII.GetBytes(value, 0, value.Length, buffer, offset);
+            return offset + value.Length;
         }
     }
 }

@@ -4,10 +4,11 @@
 // Edited by Alexander Fields https://www.alexanderfields.me 2026-11-29 00:00:00
 using AnointedAutomation.APIMiddleware.Security;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Threading;
@@ -20,29 +21,11 @@ namespace AnointedAutomation.APIMiddleware.Objects
     /// </summary>
     public static class IPBlacklist
     {
-        private sealed class BanEntry
-        {
-            internal BanEntry(string? reason, DateTimeOffset? expiresAt)
-            {
-                Reason = reason;
-                ExpiresAt = expiresAt;
-            }
-
-            internal string? Reason { get; }
-
-            /// <summary>Null means the ban is permanent.</summary>
-            internal DateTimeOffset? ExpiresAt { get; }
-
-            internal bool IsActive(DateTimeOffset now)
-            {
-                return !ExpiresAt.HasValue || ExpiresAt.Value > now;
-            }
-        }
 
         private static ConcurrentDictionary<string, BanEntry> blacklistedIPs = NewMap();
 
         /// <summary>The clock for ban expiry. Tests replace it; <see cref="ClearBlacklist"/> restores the system clock.</summary>
-        internal static TimeProvider Time = TimeProvider.System;
+        internal static TimeProvider Time { get; set; } = TimeProvider.System;
 
         // Event declaration for when a new IP is added
         /// <summary>
@@ -55,11 +38,6 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// Event triggered when an IP address is unbanned by <see cref="RemoveBannedIP"/>.
         /// </summary>
         public static event EventHandler<string>? IPUnbanned;
-
-        private static ConcurrentDictionary<string, BanEntry> NewMap()
-        {
-            return new ConcurrentDictionary<string, BanEntry>(StringComparer.Ordinal);
-        }
 
         /// <summary>
         /// Adds a permanent ban for an IP address.
@@ -91,71 +69,17 @@ namespace AnointedAutomation.APIMiddleware.Objects
             Add(ip, reason, expiresAt);
         }
 
-        private static void Add(string? ip, string? reason, DateTimeOffset? expiresAt)
+        // Method to clear all blacklisted IPs (for testing purposes)
+        /// <summary>
+        /// Clears all blacklisted IPs and event handlers and restores the system clock (for testing purposes).
+        /// </summary>
+        public static void ClearBlacklist()
         {
-            if (string.IsNullOrWhiteSpace(ip))
-            {
-                IPBlacklistMiddleware.AddLog(
-                    LogMessage.Warning("Attempted to add null or empty IP to blacklist. Ignoring.")
-                );
-                return;
-            }
-            // A non-public address is never a real visitor, and the unknown-address placeholder is not an address to ban.
-            if (IsNeverBanned(ip))
-            {
-                IPBlacklistMiddleware.AddLog(
-                    LogMessage.Warning("IPBlacklist: refused to ban non-public or unknown address " + ip + ". Reason it would have been banned for: " + reason)
-                );
-                return;
-            }
-
-            DateTimeOffset now = Time.GetUtcNow();
-            BanEntry entry = new BanEntry(reason, expiresAt);
-            ConcurrentDictionary<string, BanEntry> map = blacklistedIPs;
-            while (true)
-            {
-                BanEntry? existing;
-                if (!map.TryGetValue(ip, out existing))
-                {
-                    if (map.TryAdd(ip, entry))
-                    {
-                        break;
-                    }
-                    continue;
-                }
-                if (existing.IsActive(now) && !Extends(expiresAt, existing.ExpiresAt))
-                {
-                    return;
-                }
-                if (map.TryUpdate(ip, entry, existing))
-                {
-                    break;
-                }
-            }
-            IPBanned?.Invoke(null, new BannedIP(null, ip, null, reason) { ExpiresAt = expiresAt });
-        }
-
-        // A non-public address is never a real visitor and the unknown placeholder is not an address: it is refused
-        // whichever way a ban arrives, including a shared list loaded with ReplaceAll.
-        private static bool IsNeverBanned(string? ip)
-        {
-            IPAddress? parsed;
-            return string.Equals(ip, APIUtility.UnknownClientIp, StringComparison.Ordinal)
-                || (IPAddress.TryParse(ip, out parsed) && ClientIpResolver.IsNonPublic(parsed));
-        }
-
-        // True when the candidate end is later than the existing one (null = permanent = latest).
-        private static bool Extends(DateTimeOffset? candidate, DateTimeOffset? existing)
-        {
-            if (!existing.HasValue)
-            {
-                return false;
-            }
-            if (!candidate.HasValue)
-            {
-                return true;
-            }
-            return candidate.Value > existing.Value;
+            Interlocked.Exchange(ref blacklistedIPs, NewMap());
+            Time = TimeProvider.System;
+            // Clear all event handlers
+            IPBanned = null;
+            IPUnbanned = null;
         }
 
         // Optionally, provide a method to get the block reason for a specific IP
@@ -184,47 +108,8 @@ namespace AnointedAutomation.APIMiddleware.Objects
             {
                 return false;
             }
-            IPBlacklistMiddleware.AddLog(LogMessage.Info($"{ipAddress} was already blocked! Reason: {entry.Reason}"));
+            IPBlacklistMiddleware.AddLog(LogMessage.Info($"{AddressLog.ForLog(ipAddress)} was already blocked! Reason: {entry.Reason}"));
             return true;
-        }
-
-        private static BanEntry? GetActive(string? ipAddress)
-        {
-            if (string.IsNullOrWhiteSpace(ipAddress))
-            {
-                return null;
-            }
-            ConcurrentDictionary<string, BanEntry> map = blacklistedIPs;
-            BanEntry? entry;
-            if (!map.TryGetValue(ipAddress, out entry))
-            {
-                return null;
-            }
-            if (entry.IsActive(Time.GetUtcNow()))
-            {
-                return entry;
-            }
-            map.TryRemove(new KeyValuePair<string, BanEntry>(ipAddress, entry));
-            return null;
-        }
-
-        /// <summary>
-        /// Removes an IP address from the blacklist and raises <see cref="IPUnbanned"/>.
-        /// </summary>
-        /// <param name="ip">The IP address to unban.</param>
-        /// <returns>True if the IP was removed, false if it wasn't in the blacklist.</returns>
-        public static bool RemoveBannedIP(string? ip)
-        {
-            if (Remove(ip))
-            {
-                IPUnbanned?.Invoke(null, ip);
-                IPBlacklistMiddleware.AddLog(
-                    LogMessage.Informational($"IP {ip} removed from blacklist")
-                );
-                return true;
-            }
-
-            return false;
         }
 
         /// <summary>
@@ -245,11 +130,41 @@ namespace AnointedAutomation.APIMiddleware.Objects
         }
 
         /// <summary>
+        /// Removes an IP address from the blacklist and raises <see cref="IPUnbanned"/>.
+        /// </summary>
+        /// <param name="ip">The IP address to unban.</param>
+        /// <returns>True if the IP was removed, false if it wasn't in the blacklist.</returns>
+        public static bool RemoveBannedIP(string? ip)
+        {
+            if (Remove(ip))
+            {
+                IPUnbanned?.Invoke(null, ip);
+                IPBlacklistMiddleware.AddLog(
+                    LogMessage.Informational($"IP {AddressLog.ForLog(ip)} removed from blacklist")
+                );
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Drops every ban whose expiry has passed, so IPs that never come back do not stay in memory.
+        /// </summary>
+        /// <returns>The number of bans dropped.</returns>
+        public static int RemoveExpired()
+        {
+            DateTimeOffset now = Time.GetUtcNow();
+            ConcurrentDictionary<string, BanEntry> map = blacklistedIPs;
+            return map.Count(pair => !pair.Value.IsActive(now) && map.TryRemove(pair));
+        }
+
+        /// <summary>
         /// Replaces the whole in-memory blacklist with the given bans in one atomic swap, so readers see the old list
         /// or the new one, never a mix. Meant for a refresher that reloads the authoritative list from a shared store
         /// so a ban or unban made by another instance takes effect here. Bans that are already expired are skipped, and
         /// so are entries for loopback, shared, private, link-local or unspecified addresses and the
-        /// <see cref="APIUtility.UnknownClientIp"/> placeholder, so a bad entry in a shared list cannot lock out
+        /// <see cref="ApiUtility.UnknownClientIp"/> placeholder, so a bad entry in a shared list cannot lock out
         /// localhost. Both <see cref="BannedIP.Ipv4"/> and <see cref="BannedIP.Ipv6"/> are blocked when set, a null
         /// <see cref="BannedIP.ExpiresAt"/> is a permanent ban, and no event is raised.
         /// </summary>
@@ -287,6 +202,50 @@ namespace AnointedAutomation.APIMiddleware.Objects
             return fresh.Count;
         }
 
+        private static void Add(string? ip, string? reason, DateTimeOffset? expiresAt)
+        {
+            if (string.IsNullOrWhiteSpace(ip))
+            {
+                IPBlacklistMiddleware.AddLog(
+                    LogMessage.Warning("Attempted to add null or empty IP to blacklist. Ignoring.")
+                );
+                return;
+            }
+            // A non-public address is never a real visitor, and the unknown-address placeholder is not an address to ban.
+            if (IsNeverBanned(ip))
+            {
+                IPBlacklistMiddleware.AddLog(
+                    LogMessage.Warning("IPBlacklist: refused to ban non-public or unknown address " + AddressLog.ForLog(ip) + ". Reason it would have been banned for: " + reason)
+                );
+                return;
+            }
+
+            DateTimeOffset now = Time.GetUtcNow();
+            BanEntry entry = new BanEntry(reason, expiresAt);
+            ConcurrentDictionary<string, BanEntry> map = blacklistedIPs;
+            while (true)
+            {
+                BanEntry? existing;
+                if (!map.TryGetValue(ip, out existing))
+                {
+                    if (map.TryAdd(ip, entry))
+                    {
+                        break;
+                    }
+                    continue;
+                }
+                if (existing.IsActive(now) && !Extends(expiresAt, existing.ExpiresAt))
+                {
+                    return;
+                }
+                if (map.TryUpdate(ip, entry, existing))
+                {
+                    break;
+                }
+            }
+            IPBanned?.Invoke(null, new BannedIP(null, ip, null, reason) { ExpiresAt = expiresAt });
+        }
+
         // When one IP appears twice, the ban that lasts longer wins.
         private static void AddLonger(ConcurrentDictionary<string, BanEntry> map, string? ip, BanEntry entry)
         {
@@ -297,43 +256,77 @@ namespace AnointedAutomation.APIMiddleware.Objects
             if (IsNeverBanned(ip))
             {
                 IPBlacklistMiddleware.AddLog(
-                    LogMessage.Warning("IPBlacklist.ReplaceAll: refused to load a ban on non-public or unknown address " + ip + ". Reason: " + entry.Reason)
+                    LogMessage.Warning("IPBlacklist.ReplaceAll: refused to load a ban on non-public or unknown address " + AddressLog.ForLog(ip) + ". Reason: " + entry.Reason)
                 );
                 return;
             }
             map.AddOrUpdate(ip, entry, (key, existing) => Extends(entry.ExpiresAt, existing.ExpiresAt) ? entry : existing);
         }
 
-        /// <summary>
-        /// Drops every ban whose expiry has passed, so IPs that never come back do not stay in memory.
-        /// </summary>
-        /// <returns>The number of bans dropped.</returns>
-        public static int RemoveExpired()
+        // True when the candidate end is later than the existing one (null = permanent = latest).
+        private static bool Extends(DateTimeOffset? candidate, DateTimeOffset? existing)
         {
-            DateTimeOffset now = Time.GetUtcNow();
-            ConcurrentDictionary<string, BanEntry> map = blacklistedIPs;
-            int removed = 0;
-            foreach (KeyValuePair<string, BanEntry> pair in map)
+            if (!existing.HasValue)
             {
-                if (!pair.Value.IsActive(now) && map.TryRemove(pair))
-                {
-                    removed++;
-                }
+                return false;
             }
-            return removed;
+            if (!candidate.HasValue)
+            {
+                return true;
+            }
+            return candidate.Value > existing.Value;
         }
 
-        // Method to clear all blacklisted IPs (for testing purposes)
-        /// <summary>
-        /// Clears all blacklisted IPs and event handlers and restores the system clock (for testing purposes).
-        /// </summary>
-        public static void ClearBlacklist()
+        private static BanEntry? GetActive(string? ipAddress)
         {
-            Interlocked.Exchange(ref blacklistedIPs, NewMap());
-            Time = TimeProvider.System;
-            // Clear all event handlers
-            IPBanned = null;
-            IPUnbanned = null;
+            if (string.IsNullOrWhiteSpace(ipAddress))
+            {
+                return null;
+            }
+            ConcurrentDictionary<string, BanEntry> map = blacklistedIPs;
+            BanEntry? entry;
+            if (!map.TryGetValue(ipAddress, out entry))
+            {
+                return null;
+            }
+            if (entry.IsActive(Time.GetUtcNow()))
+            {
+                return entry;
+            }
+            map.TryRemove(new KeyValuePair<string, BanEntry>(ipAddress, entry));
+            return null;
+        }
+
+        // A non-public address is never a real visitor and the unknown placeholder is not an address: it is refused
+        // whichever way a ban arrives, including a shared list loaded with ReplaceAll.
+        private static bool IsNeverBanned(string? ip)
+        {
+            IPAddress? parsed;
+            return string.Equals(ip, ApiUtility.UnknownClientIp, StringComparison.Ordinal)
+                || (IPAddress.TryParse(ip, out parsed) && ClientIpResolver.IsNonPublic(parsed));
+        }
+
+        private static ConcurrentDictionary<string, BanEntry> NewMap()
+        {
+            return new ConcurrentDictionary<string, BanEntry>(StringComparer.Ordinal);
+        }
+        private sealed class BanEntry
+        {
+            internal BanEntry(string? reason, DateTimeOffset? expiresAt)
+            {
+                Reason = reason;
+                ExpiresAt = expiresAt;
+            }
+
+            /// <summary>Null means the ban is permanent.</summary>
+            internal DateTimeOffset? ExpiresAt { get; }
+
+            internal string? Reason { get; }
+
+            internal bool IsActive(DateTimeOffset now)
+            {
+                return !ExpiresAt.HasValue || ExpiresAt.Value > now;
+            }
         }
     }
 }

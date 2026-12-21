@@ -30,18 +30,18 @@ namespace AnointedAutomation.SSO.Owin.Tests
         /// <summary>The current time.</summary>
         public DateTimeOffset Now { get; set; }
 
-        /// <summary>Returns <see cref="Now"/>.</summary>
-        /// <returns>The current time.</returns>
-        public override DateTimeOffset GetUtcNow()
-        {
-            return Now;
-        }
-
         /// <summary>Moves the clock forward.</summary>
         /// <param name="by">How far.</param>
         public void Advance(TimeSpan by)
         {
             Now = Now + by;
+        }
+
+        /// <summary>Returns <see cref="Now"/>.</summary>
+        /// <returns>The current time.</returns>
+        public override DateTimeOffset GetUtcNow()
+        {
+            return Now;
         }
     }
 
@@ -62,11 +62,11 @@ namespace AnointedAutomation.SSO.Owin.Tests
         /// <summary>The configuration served after a refresh request.</summary>
         public OpenIdConnectConfiguration? AfterRefresh { get; set; }
 
-        /// <summary>How many times a refresh was requested.</summary>
-        public int RefreshCount { get; private set; }
-
         /// <summary>When true, every read throws (keys unavailable).</summary>
         public bool Fail { get; set; }
+
+        /// <summary>How many times a refresh was requested.</summary>
+        public int RefreshCount { get; private set; }
 
         /// <summary>Serves the current configuration.</summary>
         /// <param name="cancel">Unused.</param>
@@ -94,8 +94,8 @@ namespace AnointedAutomation.SSO.Owin.Tests
     /// <summary>RSA test keys and a Logout Token builder. Nothing here talks to the real provider.</summary>
     internal sealed class TestKeys
     {
-        public const string Issuer = "https://issuer.test/";
         public const string ClientId = "aa_test123";
+        public const string Issuer = "https://issuer.test/";
 
         /// <summary>Creates a key pair with the given key id.</summary>
         /// <param name="kid">The key id.</param>
@@ -128,6 +128,52 @@ namespace AnointedAutomation.SSO.Owin.Tests
             return configuration;
         }
 
+        /// <summary>Signs a header and payload with HS256 (an algorithm the validator must refuse).</summary>
+        /// <param name="header">The header.</param>
+        /// <param name="payload">The payload.</param>
+        /// <returns>A compact JWS.</returns>
+        public static string SignHs256(Dictionary<string, object> header, Dictionary<string, object> payload)
+        {
+            string signingInput = Encode(header) + "." + Encode(payload);
+            using (HMACSHA256 hmac = new HMACSHA256(Encoding.UTF8.GetBytes("a-shared-secret-that-is-long-enough-1234")))
+            {
+                byte[] signature = hmac.ComputeHash(Encoding.ASCII.GetBytes(signingInput));
+                return signingInput + "." + Base64UrlEncoder.Encode(signature);
+            }
+        }
+
+        /// <summary>Signs a header and payload with RS256 using this key.</summary>
+        /// <param name="header">The header.</param>
+        /// <param name="payload">The payload.</param>
+        /// <returns>A compact JWS.</returns>
+        public string SignRs256(Dictionary<string, object> header, Dictionary<string, object> payload)
+        {
+            string signingInput = Encode(header) + "." + Encode(payload);
+            byte[] signature = Rsa.SignData(Encoding.ASCII.GetBytes(signingInput), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            return signingInput + "." + Base64UrlEncoder.Encode(signature);
+        }
+
+        /// <summary>An unsigned token (<c>alg: none</c>).</summary>
+        /// <param name="header">The header.</param>
+        /// <param name="payload">The payload.</param>
+        /// <returns>A compact JWS with an empty signature.</returns>
+        public static string Unsigned(Dictionary<string, object> header, Dictionary<string, object> payload)
+        {
+            return Encode(header) + "." + Encode(payload) + ".";
+        }
+
+        /// <summary>A valid Logout Token header for this key.</summary>
+        /// <returns>A mutable header.</returns>
+        public Dictionary<string, object> ValidHeader()
+        {
+            return new Dictionary<string, object>
+            {
+                { "alg", "RS256" },
+                { "typ", AnointedAutomationDefaults.LogoutTokenType },
+                { "kid", Kid },
+            };
+        }
+
         /// <summary>A valid Logout Token payload issued at <paramref name="now"/>.</summary>
         /// <param name="now">The issue time.</param>
         /// <returns>A mutable claim set.</returns>
@@ -144,52 +190,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
                 { "sid", "grant-1" },
                 { "events", new Dictionary<string, object> { { AnointedAutomationDefaults.BackchannelLogoutEvent, new Dictionary<string, object>() } } },
             };
-        }
-
-        /// <summary>A valid Logout Token header for this key.</summary>
-        /// <returns>A mutable header.</returns>
-        public Dictionary<string, object> ValidHeader()
-        {
-            return new Dictionary<string, object>
-            {
-                { "alg", "RS256" },
-                { "typ", AnointedAutomationDefaults.LogoutTokenType },
-                { "kid", Kid },
-            };
-        }
-
-        /// <summary>Signs a header and payload with RS256 using this key.</summary>
-        /// <param name="header">The header.</param>
-        /// <param name="payload">The payload.</param>
-        /// <returns>A compact JWS.</returns>
-        public string SignRs256(Dictionary<string, object> header, Dictionary<string, object> payload)
-        {
-            string signingInput = Encode(header) + "." + Encode(payload);
-            byte[] signature = Rsa.SignData(Encoding.ASCII.GetBytes(signingInput), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-            return signingInput + "." + Base64UrlEncoder.Encode(signature);
-        }
-
-        /// <summary>Signs a header and payload with HS256 (an algorithm the validator must refuse).</summary>
-        /// <param name="header">The header.</param>
-        /// <param name="payload">The payload.</param>
-        /// <returns>A compact JWS.</returns>
-        public static string SignHs256(Dictionary<string, object> header, Dictionary<string, object> payload)
-        {
-            string signingInput = Encode(header) + "." + Encode(payload);
-            using (HMACSHA256 hmac = new HMACSHA256(Encoding.UTF8.GetBytes("a-shared-secret-that-is-long-enough-1234")))
-            {
-                byte[] signature = hmac.ComputeHash(Encoding.ASCII.GetBytes(signingInput));
-                return signingInput + "." + Base64UrlEncoder.Encode(signature);
-            }
-        }
-
-        /// <summary>An unsigned token (<c>alg: none</c>).</summary>
-        /// <param name="header">The header.</param>
-        /// <param name="payload">The payload.</param>
-        /// <returns>A compact JWS with an empty signature.</returns>
-        public static string Unsigned(Dictionary<string, object> header, Dictionary<string, object> payload)
-        {
-            return Encode(header) + "." + Encode(payload) + ".";
         }
 
         /// <summary>Base64url JSON.</summary>
@@ -213,11 +213,11 @@ namespace AnointedAutomation.SSO.Owin.Tests
             _respond = respond;
         }
 
-        /// <summary>Every request seen, in order.</summary>
-        public List<HttpRequestMessage> Requests { get; } = new List<HttpRequestMessage>();
-
         /// <summary>The body of every request seen, in order.</summary>
         public List<string?> Bodies { get; } = new List<string?>();
+
+        /// <summary>Every request seen, in order.</summary>
+        public List<HttpRequestMessage> Requests { get; } = new List<HttpRequestMessage>();
 
         /// <summary>How many requests hit a path ending with <paramref name="suffix"/>.</summary>
         /// <param name="suffix">The path suffix.</param>
@@ -233,6 +233,16 @@ namespace AnointedAutomation.SSO.Owin.Tests
                 }
             }
             return count;
+        }
+
+        /// <summary>A JSON response.</summary>
+        /// <param name="status">The status code.</param>
+        /// <param name="json">The body.</param>
+        /// <returns>The response.</returns>
+        public static Task<HttpResponseMessage> Json(HttpStatusCode status, string json)
+        {
+            HttpResponseMessage response = new HttpResponseMessage(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+            return Task.FromResult(response);
         }
 
         /// <summary>Records and answers the request.</summary>
@@ -259,16 +269,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
                 }
                 return await response.ConfigureAwait(false);
             }
-        }
-
-        /// <summary>A JSON response.</summary>
-        /// <param name="status">The status code.</param>
-        /// <param name="json">The body.</param>
-        /// <returns>The response.</returns>
-        public static Task<HttpResponseMessage> Json(HttpStatusCode status, string json)
-        {
-            HttpResponseMessage response = new HttpResponseMessage(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
-            return Task.FromResult(response);
         }
     }
 }

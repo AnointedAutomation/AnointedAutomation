@@ -53,7 +53,7 @@ using AnointedAutomation.Concepts.Reasoning.Hybrid;
 using AnointedAutomation.Concepts.Reasoning.Language;
 
 ILanguageModel languageModel = services.GetRequiredService<ILanguageModel>();
-LanguageReasoner language = new LanguageReasoner(languageModel, new InterpretationParser(), TimeProvider.System);
+LanguageReasoner language = new LanguageReasoner(languageModel, TimeProvider.System);
 InterpretationLedger ledger = new InterpretationLedger(new InMemoryInterpretationStore(), ownerOnlyPolicy, TimeProvider.System);
 HybridReasoner reasoner = new HybridReasoner(new CanonReasoner(TimeProvider.System), language, ledger, new OwnerScope("chat-123"));
 
@@ -68,7 +68,7 @@ policy must allow only the owner's `Reviewer` (there is no default policy).
 
 - One Chat Completions request per question. The core prompt asks for every field at once, and the reply is
   constrained with structured outputs (`response_format`, a JSON schema built from `PromptComposer.ReplySchema`).
-  The core `InterpretationParser` still validates every reply and throws `InterpretationRejected` for anything
+  The core `InterpretationParser` still validates every reply and throws `InterpretationRejectedException` for anything
   malformed.
 - 429, 408, 5xx, network errors and timeouts are retried with exponential backoff (starting at
   `RetryBaseDelayMilliseconds`, capped at 30 seconds) for at most `MaxAttempts` calls in total, then raised as

@@ -60,6 +60,11 @@ namespace AnointedAutomation.Objects.Demo
             Console.WriteLine();
         }
 
+        private static string Format(double value)
+        {
+            return value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         private static void Witness(Reality reality, string title, Act act)
         {
             Resolution r = reality.Witness(act);
@@ -69,11 +74,6 @@ namespace AnointedAutomation.Objects.Demo
                 + ", Mercy " + Format(r.Reading("Mercy")) + ", Order " + Format(r.Reading("Order")));
             Console.WriteLine("  standing order of reality now: " + Format(reality.Tablets.Coherence()));
             Console.WriteLine();
-        }
-
-        private static string Format(double value)
-        {
-            return value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
         }
     }
 }

@@ -11,9 +11,9 @@ using System;
 
 namespace AnointedAutomation.SSO.UI.Tests
 {
-    public class ComponentTests : IDisposable
+    public sealed class ComponentTests : IDisposable
     {
-        private BunitContext _context;
+        private readonly BunitContext _context;
 
         public ComponentTests()
         {
@@ -24,6 +24,12 @@ namespace AnointedAutomation.SSO.UI.Tests
         public void Dispose()
         {
             _context.Dispose();
+        }
+
+        [Fact]
+        public void SignInButton_MissingStartUrl_Throws()
+        {
+            Assert.Throws<InvalidOperationException>(() => _context.Render<AnointedSignInButton>());
         }
 
         [Fact]
@@ -57,9 +63,9 @@ namespace AnointedAutomation.SSO.UI.Tests
         }
 
         [Fact]
-        public void SignInButton_MissingStartUrl_Throws()
+        public void SignOutButton_MissingAction_Throws()
         {
-            Assert.Throws<InvalidOperationException>(() => _context.Render<AnointedSignInButton>());
+            Assert.Throws<InvalidOperationException>(() => _context.Render<AnointedSignOutButton>());
         }
 
         [Fact]
@@ -76,12 +82,6 @@ namespace AnointedAutomation.SSO.UI.Tests
             Assert.Equal("/bye", cut.Find("input[name=returnTo]").GetAttribute("value"));
             Assert.Equal("submit", cut.Find("button").GetAttribute("type"));
             Assert.Equal(AnointedButtonLook.DefaultSignOutLabel, cut.Find("button span").TextContent);
-        }
-
-        [Fact]
-        public void SignOutButton_MissingAction_Throws()
-        {
-            Assert.Throws<InvalidOperationException>(() => _context.Render<AnointedSignOutButton>());
         }
 
         private sealed class FakeAntiforgeryStateProvider : AntiforgeryStateProvider

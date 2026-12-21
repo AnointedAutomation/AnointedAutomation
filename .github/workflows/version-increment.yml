@@ -61,53 +61,20 @@ jobs:
           # Fetch master branch for comparison
           git fetch origin master:master
 
-          # Define all project files and their directories to check
-          declare -A PROJECTS=(
-            ["AnointedAutomation.Algorithms/AnointedAutomation.Algorithms.csproj"]="AnointedAutomation.Algorithms"
-            ["AnointedAutomation.Algorithms.Cli/AnointedAutomation.Algorithms.Cli.csproj"]="AnointedAutomation.Algorithms.Cli"
-            ["AnointedAutomation.Search/AnointedAutomation.Search.csproj"]="AnointedAutomation.Search"
-            ["AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"]="AnointedAutomation.SEO"
-            ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="AnointedAutomation.SEO.AspNetCore"
-            ["AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"]="AnointedAutomation.SEO.Cli"
-            ["AnointedAutomation.GrantKit/AnointedAutomation.GrantKit.csproj"]="AnointedAutomation.GrantKit"
-            ["AnointedAutomation.AdGrantsCompliance/AnointedAutomation.AdGrantsCompliance.csproj"]="AnointedAutomation.AdGrantsCompliance"
-            ["AnointedAutomation.AdGrantsCompliance.Cli/AnointedAutomation.AdGrantsCompliance.Cli.csproj"]="AnointedAutomation.AdGrantsCompliance.Cli"
-            ["AnointedAutomation.A11yAudit/AnointedAutomation.A11yAudit.csproj"]="AnointedAutomation.A11yAudit"
-            ["AnointedAutomation.A11yAudit.Cli/AnointedAutomation.A11yAudit.Cli.csproj"]="AnointedAutomation.A11yAudit.Cli"
-            ["AnointedAutomation.DonationReceipts/AnointedAutomation.DonationReceipts.csproj"]="AnointedAutomation.DonationReceipts"
-            ["AnointedAutomation.Deliverability/AnointedAutomation.Deliverability.csproj"]="AnointedAutomation.Deliverability"
-            ["AnointedAutomation.Deliverability.Cli/AnointedAutomation.Deliverability.Cli.csproj"]="AnointedAutomation.Deliverability.Cli"
-            ["AnointedAutomation.Imaging/AnointedAutomation.Imaging.csproj"]="AnointedAutomation.Imaging"
-            ["AnointedAutomation.Enums/AnointedAutomation.Enums.csproj"]="AnointedAutomation.Enums"
-            ["AnointedAutomation.Logging/AnointedAutomation.Logging.csproj"]="AnointedAutomation.Logging"
-            ["AnointedAutomation.Memory/AnointedAutomation.Memory.csproj"]="AnointedAutomation.Memory"
-            ["AnointedAutomation.Compliance/AnointedAutomation.Compliance.csproj"]="AnointedAutomation.Compliance"
-            ["AnointedAutomation.Voice/AnointedAutomation.Voice.csproj"]="AnointedAutomation.Voice"
-            ["AnointedAutomation.APIMiddlewares/AnointedAutomation.APIMiddlewares.csproj"]="AnointedAutomation.APIMiddlewares"
-            ["AnointedAutomation.Repository.Mongo/AnointedAutomation.Repository.Mongo.csproj"]="AnointedAutomation.Repository.Mongo"
-            ["AnointedAutomation.Repository.MySql/AnointedAutomation.Repository.MySql.csproj"]="AnointedAutomation.Repository.MySql"
-            ["AnointedAutomation.Objects/AnointedAutomation.Objects.csproj"]="AnointedAutomation.Objects"
-            ["AnointedAutomation.Objects.API/AnointedAutomation.Objects.API.csproj"]="AnointedAutomation.Objects.API"
-            ["AnointedAutomation.Concepts/AnointedAutomation.Concepts.csproj"]="AnointedAutomation.Concepts"
-            ["AnointedAutomation.AiUseGuard/AnointedAutomation.AiUseGuard.csproj"]="AnointedAutomation.AiUseGuard"
-            ["AnointedAutomation.Concepts.Anthropic/AnointedAutomation.Concepts.Anthropic.csproj"]="AnointedAutomation.Concepts.Anthropic"
-            ["AnointedAutomation.Concepts.Gemini/AnointedAutomation.Concepts.Gemini.csproj"]="AnointedAutomation.Concepts.Gemini"
-            ["AnointedAutomation.Concepts.OpenAI/AnointedAutomation.Concepts.OpenAI.csproj"]="AnointedAutomation.Concepts.OpenAI"
-            ["AnointedAutomation.Mathematics/AnointedAutomation.Mathematics.csproj"]="AnointedAutomation.Mathematics"
-            ["AnointedAutomation.Optimization/AnointedAutomation.Optimization.csproj"]="AnointedAutomation.Optimization"
-            ["AnointedAutomation.Shopify/AnointedAutomation.Shopify.csproj"]="AnointedAutomation.Shopify"
-            ["AnointedAutomation.Serialization/AnointedAutomation.Serialization.csproj"]="AnointedAutomation.Serialization"
-            ["AnointedAutomation.SSO/AnointedAutomation.SSO.csproj"]="AnointedAutomation.SSO"
-            ["AnointedAutomation.SSO.Owin/AnointedAutomation.SSO.Owin.csproj"]="AnointedAutomation.SSO.Owin"
-            ["AnointedAutomation.SSO.UI/AnointedAutomation.SSO.UI.csproj"]="AnointedAutomation.SSO.UI"
-            ["AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj"]="AnointedAutomation.Analyzers"
-            ["templates/AnointedAutomation.Templates/AnointedAutomation.Templates.csproj"]="templates/AnointedAutomation.Templates"
-          )
+          # Every packable csproj under dotnet/, dependencies first (.github/scripts/dotnet-packages.sh); never list packages here.
+          PACKAGE_LIST="$(../.github/scripts/dotnet-packages.sh)"
+          if [ -z "$PACKAGE_LIST" ]; then echo "::error::dotnet-packages.sh listed no packages"; exit 1; fi
+          PACKAGE_ORDER=()
+          declare -A PROJECTS=()
+          while IFS=$'\t' read -r PROJECT_PATH PACKAGE_ID; do
+            PACKAGE_ORDER+=("$PROJECT_PATH")
+            PROJECTS["$PROJECT_PATH"]=$(dirname "$PROJECT_PATH")
+          done <<< "$PACKAGE_LIST"
 
           VERSIONS_UPDATED=0
           UPDATED_PROJECTS=""
 
-          for PROJECT_PATH in "${!PROJECTS[@]}"; do
+          for PROJECT_PATH in "${PACKAGE_ORDER[@]}"; do
             PROJECT_DIR="${PROJECTS[$PROJECT_PATH]}"
 
             if [ ! -f "$PROJECT_PATH" ]; then
@@ -121,10 +88,15 @@ jobs:
             # Check if there are any code changes in this project directory
             CODE_CHANGES=$(git diff --name-only master...HEAD -- "$PROJECT_DIR" | grep -v "\.csproj$" | wc -l)
 
-            echo "  Code changes detected: $CODE_CHANGES file(s)"
+            # The package's own csproj counts as a change too (a dependency bump or a metadata edit ships in the
+            # package), unless the only edited line is <Version> itself: that is the bump, and counting it would
+            # loop. grep -v exits 1 when nothing is left, hence the { ... || true; } wrappers.
+            CSPROJ_CHANGES=$(git diff -U0 master...HEAD -- "$PROJECT_PATH" | { grep -E '^[+-]' || true; } | { grep -vE '^(\+\+\+|---)' || true; } | { grep -vE '^[+-][[:space:]]*<Version>[^<]*</Version>[[:space:]]*$' || true; } | wc -l)
 
-            # Skip if no code changes (excluding .csproj file itself)
-            if [ "$CODE_CHANGES" -eq 0 ]; then
+            echo "  Code changes detected: $CODE_CHANGES file(s), csproj lines changed other than <Version>: $CSPROJ_CHANGES"
+
+            # Skip if nothing but the <Version> line of the csproj changed
+            if [ "$CODE_CHANGES" -eq 0 ] && [ "$CSPROJ_CHANGES" -eq 0 ]; then
               echo "  ✓ No code changes - skipping version check"
               continue
             fi

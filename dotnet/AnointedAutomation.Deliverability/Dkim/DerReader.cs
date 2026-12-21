@@ -23,10 +23,7 @@ namespace AnointedAutomation.Deliverability.Dkim
         /// <exception cref="ArgumentNullException"><paramref name="der"/> is null.</exception>
         internal static int? ReadRsaModulusBits(byte[] der)
         {
-            if (der == null)
-            {
-                throw new ArgumentNullException(nameof(der));
-            }
+            ArgumentNullException.ThrowIfNull(der);
 
             int offset = 0;
             if (!TryReadTlv(der, ref offset, der.Length, out byte outerTag, out int outerStart, out int outerEnd))
@@ -53,26 +50,58 @@ namespace AnointedAutomation.Deliverability.Dkim
                 return null;
             }
 
-            int algorithm = firstStart;
-            if (!TryReadTlv(der, ref algorithm, firstEnd, out byte oidTag, out int oidStart, out int oidEnd))
+            return UsesRsa(der, firstStart, firstEnd) ? ReadBitString(der, firstEnd, outerEnd) : null;
+        }
+
+        /// <summary>Compares a DER OBJECT IDENTIFIER value with the rsaEncryption OID body.</summary>
+        /// <param name="data">The DER bytes.</param>
+        /// <param name="start">The first value byte.</param>
+        /// <param name="end">The byte after the last value byte.</param>
+        /// <returns>True when the OID is 1.2.840.113549.1.1.1.</returns>
+        private static bool MatchesOid(byte[] data, int start, int end)
+        {
+            if (end - start != RsaEncryptionOid.Length)
+            {
+                return false;
+            }
+            for (int i = 0; i < RsaEncryptionOid.Length; i++)
+            {
+                if (data[start + i] != RsaEncryptionOid[i])
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>Counts the bits of a DER INTEGER value, dropping the sign byte and leading zero bytes.</summary>
+        /// <param name="data">The DER bytes.</param>
+        /// <param name="start">The first value byte.</param>
+        /// <param name="end">The byte after the last value byte.</param>
+        /// <returns>The bit length, or null for a zero modulus.</returns>
+        private static int? ModulusBits(byte[] data, int start, int end)
+        {
+            while (start < end && data[start] == 0)
+            {
+                start++;
+            }
+            if (start == end)
             {
                 return null;
             }
-            if (oidTag != 0x06 || !MatchesOid(der, oidStart, oidEnd))
+
+            int bits = (end - start) * 8;
+            byte first = data[start];
+            while ((first & 0x80) == 0)
             {
-                return null;
+                bits--;
+                first = (byte)(first << 1);
             }
-            if (algorithm < firstEnd)
-            {
-                if (!TryReadTlv(der, ref algorithm, firstEnd, out byte nullTag, out int nullStart, out int nullEnd))
-                {
-                    return null;
-                }
-                if (nullTag != 0x05 || nullEnd != nullStart || algorithm != firstEnd)
-                {
-                    return null;
-                }
-            }
+            return bits;
+        }
+
+        private static int? ReadBitString(byte[] der, int firstEnd, int outerEnd)
+        {
             if (firstEnd >= outerEnd)
             {
                 return null;
@@ -92,6 +121,11 @@ namespace AnointedAutomation.Deliverability.Dkim
                 return null;
             }
 
+            return ReadKey(der, bitStart, bitEnd);
+        }
+
+        private static int? ReadKey(byte[] der, int bitStart, int bitEnd)
+        {
             int key = bitStart + 1;
             if (!TryReadTlv(der, ref key, bitEnd, out byte keyTag, out int keyStart, out int keyEnd))
             {
@@ -121,32 +155,6 @@ namespace AnointedAutomation.Deliverability.Dkim
             }
 
             return ModulusBits(der, modulusStart, modulusEnd);
-        }
-
-        /// <summary>Counts the bits of a DER INTEGER value, dropping the sign byte and leading zero bytes.</summary>
-        /// <param name="data">The DER bytes.</param>
-        /// <param name="start">The first value byte.</param>
-        /// <param name="end">The byte after the last value byte.</param>
-        /// <returns>The bit length, or null for a zero modulus.</returns>
-        private static int? ModulusBits(byte[] data, int start, int end)
-        {
-            while (start < end && data[start] == 0)
-            {
-                start++;
-            }
-            if (start == end)
-            {
-                return null;
-            }
-
-            int bits = (end - start) * 8;
-            byte first = data[start];
-            while ((first & 0x80) == 0)
-            {
-                bits--;
-                first = (byte)(first << 1);
-            }
-            return bits;
         }
 
         /// <summary>Reads one DER tag, length and value window.</summary>
@@ -210,20 +218,24 @@ namespace AnointedAutomation.Deliverability.Dkim
             return true;
         }
 
-        /// <summary>Compares a DER OBJECT IDENTIFIER value with the rsaEncryption OID body.</summary>
-        /// <param name="data">The DER bytes.</param>
-        /// <param name="start">The first value byte.</param>
-        /// <param name="end">The byte after the last value byte.</param>
-        /// <returns>True when the OID is 1.2.840.113549.1.1.1.</returns>
-        private static bool MatchesOid(byte[] data, int start, int end)
+        private static bool UsesRsa(byte[] der, int firstStart, int firstEnd)
         {
-            if (end - start != RsaEncryptionOid.Length)
+            int algorithm = firstStart;
+            if (!TryReadTlv(der, ref algorithm, firstEnd, out byte oidTag, out int oidStart, out int oidEnd))
             {
                 return false;
             }
-            for (int i = 0; i < RsaEncryptionOid.Length; i++)
+            if (oidTag != 0x06 || !MatchesOid(der, oidStart, oidEnd))
             {
-                if (data[start + i] != RsaEncryptionOid[i])
+                return false;
+            }
+            if (algorithm < firstEnd)
+            {
+                if (!TryReadTlv(der, ref algorithm, firstEnd, out byte nullTag, out int nullStart, out int nullEnd))
+                {
+                    return false;
+                }
+                if (nullTag != 0x05 || nullEnd != nullStart || algorithm != firstEnd)
                 {
                     return false;
                 }

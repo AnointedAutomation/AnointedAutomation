@@ -14,35 +14,23 @@ namespace AnointedAutomation.Voice.Tests
     {
         private long _now = 1000;
 
-        private VoiceRegistry NewRegistry(VoiceMetrics metrics)
-        {
-            return new VoiceRegistry(new VoiceServerOptions(), metrics, () => _now);
-        }
-
         [Fact]
-        public void RoomsActive_TracksEveryOpenRoom_AndReturnsToZero()
+        public void CloseAll_CountsEveryRoomAndPlayerOut()
         {
             VoiceMetrics metrics = new VoiceMetrics();
             VoiceRegistry registry = NewRegistry(metrics);
-            const int rooms = 5;
-            for (int i = 0; i < rooms; i++)
-            {
-                Assert.Equal(VoiceControlStatus.Ok, registry.Apply(VoiceControlCommand.Mute("room-" + i, "u"), 1));
-            }
-            Assert.Equal(rooms, metrics.RoomsActive);
-            Assert.Equal(rooms, registry.RoomCount);
+            VoiceCloseReason reason;
+            Assert.NotNull(registry.Admit(new FakeConnection("a", "r1"), 1, out reason));
+            Assert.NotNull(registry.Admit(new FakeConnection("b", "r1"), 1, out reason));
+            Assert.NotNull(registry.Admit(new FakeConnection("c", "r2"), 1, out reason));
+            Assert.Equal(2, metrics.RoomsActive);
+            Assert.Equal(3, metrics.PlayersActive);
 
-            // CloseRoom removes one room and counts it once, even though the sweep below walks over nothing for it.
-            Assert.Equal(VoiceControlStatus.Ok, registry.Apply(VoiceControlCommand.CloseRoom("room-0"), 2));
-            Assert.Equal(rooms - 1, metrics.RoomsActive);
+            registry.CloseAll(VoiceCloseReason.ServerShutdown);
 
-            // The rest keep host state until it expires; the sweep evicts and counts each one exactly once.
-            _now += VoiceRegistry.EmptyRoomMaxAgeSeconds;
-            Assert.Equal(rooms - 1, registry.SweepEmptyRooms());
             Assert.Equal(0, metrics.RoomsActive);
+            Assert.Equal(0, metrics.PlayersActive);
             Assert.Equal(0, registry.RoomCount);
-            Assert.Equal(0, registry.SweepEmptyRooms());
-            Assert.Equal(0, metrics.RoomsActive);
         }
 
         [Fact]
@@ -72,45 +60,6 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal(0, metrics.PlayersActive);
             Assert.Equal(0, metrics.RoomsActive);
             Assert.True(metrics.PlayersActive >= 0);
-        }
-
-        [Fact]
-        public void PlayersActive_ReplacementKeepsTheCountAtOne()
-        {
-            VoiceMetrics metrics = new VoiceMetrics();
-            VoiceRegistry registry = NewRegistry(metrics);
-            VoiceCloseReason reason;
-            Assert.NotNull(registry.Admit(new FakeConnection("a", "r"), 1, out reason));
-            FakeConnection replacement = new FakeConnection("a", "r");
-            Assert.NotNull(registry.Admit(replacement, 1, out reason));
-            Assert.Equal(1, metrics.PlayersActive);
-
-            // The replaced connection's own Remove must not decrement the member that replaced it.
-            registry.Remove(new FakeConnection("a", "r"));
-            Assert.Equal(1, metrics.PlayersActive);
-
-            registry.Remove(replacement);
-            Assert.Equal(0, metrics.PlayersActive);
-            Assert.Equal(0, metrics.RoomsActive);
-        }
-
-        [Fact]
-        public void CloseAll_CountsEveryRoomAndPlayerOut()
-        {
-            VoiceMetrics metrics = new VoiceMetrics();
-            VoiceRegistry registry = NewRegistry(metrics);
-            VoiceCloseReason reason;
-            Assert.NotNull(registry.Admit(new FakeConnection("a", "r1"), 1, out reason));
-            Assert.NotNull(registry.Admit(new FakeConnection("b", "r1"), 1, out reason));
-            Assert.NotNull(registry.Admit(new FakeConnection("c", "r2"), 1, out reason));
-            Assert.Equal(2, metrics.RoomsActive);
-            Assert.Equal(3, metrics.PlayersActive);
-
-            registry.CloseAll(VoiceCloseReason.ServerShutdown);
-
-            Assert.Equal(0, metrics.RoomsActive);
-            Assert.Equal(0, metrics.PlayersActive);
-            Assert.Equal(0, registry.RoomCount);
         }
 
         [Fact]
@@ -146,6 +95,57 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal(VoiceCloseReason.Invalidated, reason);
             Assert.Equal(0, metrics.PlayersActive);
             Assert.Equal(0, metrics.RoomsActive);
+        }
+
+        [Fact]
+        public void PlayersActive_ReplacementKeepsTheCountAtOne()
+        {
+            VoiceMetrics metrics = new VoiceMetrics();
+            VoiceRegistry registry = NewRegistry(metrics);
+            VoiceCloseReason reason;
+            Assert.NotNull(registry.Admit(new FakeConnection("a", "r"), 1, out reason));
+            FakeConnection replacement = new FakeConnection("a", "r");
+            Assert.NotNull(registry.Admit(replacement, 1, out reason));
+            Assert.Equal(1, metrics.PlayersActive);
+
+            // The replaced connection's own Remove must not decrement the member that replaced it.
+            registry.Remove(new FakeConnection("a", "r"));
+            Assert.Equal(1, metrics.PlayersActive);
+
+            registry.Remove(replacement);
+            Assert.Equal(0, metrics.PlayersActive);
+            Assert.Equal(0, metrics.RoomsActive);
+        }
+
+        [Fact]
+        public void RoomsActive_TracksEveryOpenRoom_AndReturnsToZero()
+        {
+            VoiceMetrics metrics = new VoiceMetrics();
+            VoiceRegistry registry = NewRegistry(metrics);
+            const int rooms = 5;
+            for (int i = 0; i < rooms; i++)
+            {
+                Assert.Equal(VoiceControlStatus.Ok, registry.Apply(VoiceControlCommand.Mute("room-" + i, "u"), 1));
+            }
+            Assert.Equal(rooms, metrics.RoomsActive);
+            Assert.Equal(rooms, registry.RoomCount);
+
+            // CloseRoom removes one room and counts it once, even though the sweep below walks over nothing for it.
+            Assert.Equal(VoiceControlStatus.Ok, registry.Apply(VoiceControlCommand.CloseRoom("room-0"), 2));
+            Assert.Equal(rooms - 1, metrics.RoomsActive);
+
+            // The rest keep host state until it expires; the sweep evicts and counts each one exactly once.
+            _now += VoiceRegistry.EmptyRoomMaxAgeSeconds;
+            Assert.Equal(rooms - 1, registry.SweepEmptyRooms());
+            Assert.Equal(0, metrics.RoomsActive);
+            Assert.Equal(0, registry.RoomCount);
+            Assert.Equal(0, registry.SweepEmptyRooms());
+            Assert.Equal(0, metrics.RoomsActive);
+        }
+
+        private VoiceRegistry NewRegistry(VoiceMetrics metrics)
+        {
+            return new VoiceRegistry(new VoiceServerOptions(), metrics, () => _now);
         }
     }
 }

@@ -9,13 +9,6 @@ namespace AnointedAutomation.Voice.Tests
     /// <summary>Proves the relay refuses unsafe or incomplete configuration at construction.</summary>
     public sealed class ChatRelayOptionsTests
     {
-        private static ChatRelayOptions Defaults()
-        {
-            ChatRelayOptions options = new ChatRelayOptions();
-            options.Port = 0;
-            options.FrankingServerKey = new byte[32];
-            return options;
-        }
 
         /// <summary>Proves a complete default configuration validates.</summary>
         [Fact]
@@ -43,6 +36,30 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Throws<ArgumentException>(() => options.Validate());
         }
 
+        /// <summary>Proves a non-positive queue lifetime is rejected.</summary>
+        [Fact]
+        public void Validate_NegativeQueueTimeToLive_Throws()
+        {
+            // Arrange
+            ChatRelayOptions options = Defaults();
+            options.QueueTimeToLive = TimeSpan.FromDays(-1);
+
+            // Act / Assert
+            Assert.Throws<ArgumentOutOfRangeException>(() => options.Validate());
+        }
+
+        /// <summary>Proves an out-of-range port is rejected.</summary>
+        [Fact]
+        public void Validate_PortAboveSixteenBits_Throws()
+        {
+            // Arrange
+            ChatRelayOptions options = Defaults();
+            options.Port = 70000;
+
+            // Act / Assert
+            Assert.Throws<ArgumentOutOfRangeException>(() => options.Validate());
+        }
+
         /// <summary>Proves a franking key of the wrong length is rejected.</summary>
         [Fact]
         public void Validate_TwentyByteFrankingKey_Throws()
@@ -67,18 +84,6 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => options.Validate());
         }
 
-        /// <summary>Proves a non-positive queue lifetime is rejected.</summary>
-        [Fact]
-        public void Validate_NegativeQueueTimeToLive_Throws()
-        {
-            // Arrange
-            ChatRelayOptions options = Defaults();
-            options.QueueTimeToLive = TimeSpan.FromDays(-1);
-
-            // Act / Assert
-            Assert.Throws<ArgumentOutOfRangeException>(() => options.Validate());
-        }
-
         /// <summary>Proves a zero send rate is rejected.</summary>
         [Fact]
         public void Validate_ZeroSendsPerSecond_Throws()
@@ -90,17 +95,12 @@ namespace AnointedAutomation.Voice.Tests
             // Act / Assert
             Assert.Throws<ArgumentOutOfRangeException>(() => options.Validate());
         }
-
-        /// <summary>Proves an out-of-range port is rejected.</summary>
-        [Fact]
-        public void Validate_PortAboveSixteenBits_Throws()
+        private static ChatRelayOptions Defaults()
         {
-            // Arrange
-            ChatRelayOptions options = Defaults();
-            options.Port = 70000;
-
-            // Act / Assert
-            Assert.Throws<ArgumentOutOfRangeException>(() => options.Validate());
+            ChatRelayOptions options = new ChatRelayOptions();
+            options.Port = 0;
+            options.FrankingServerKey = new byte[32];
+            return options;
         }
     }
 }

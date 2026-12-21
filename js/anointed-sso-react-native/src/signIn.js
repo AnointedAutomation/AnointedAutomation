@@ -2,6 +2,7 @@
 // Runs one sign-in: open the start route in a system auth session, read the deep-link callback, check the state.
 
 import { AnointedSignInError, ERROR_CODES, createSignInRequest } from "./request.js";
+import { assertLoggerSet, logError, markReported } from "./log.js";
 import { createExpoOpener } from "./openers.js";
 
 /**
@@ -15,6 +16,7 @@ import { createExpoOpener } from "./openers.js";
  * @returns {{signIn: () => Promise<Record<string, string>>}}
  */
 export function createAnointedSignIn(options) {
+  assertLoggerSet();
   if (typeof options !== "object" || options === null) {
     throw new AnointedSignInError(ERROR_CODES.CONFIG, "@anointedautomation/sso-react-native: options with start and callback are required");
   }
@@ -34,8 +36,10 @@ export function createAnointedSignIn(options) {
     try {
       result = await opener(request.startUrl, request.callbackUrl, { ephemeral: options.ephemeral === true });
     } catch (error) {
-      if (error instanceof AnointedSignInError) throw error;
-      throw new AnointedSignInError(ERROR_CODES.PRESENTATION, error instanceof Error ? error.message : String(error));
+      logError("signIn.signIn", "The opener failed to show the sign-in, so the call stops.", error);
+      // The hook logs the sign-in failures it sees, but not this one: it is logged here, so it is marked as reported.
+      if (error instanceof AnointedSignInError) throw markReported(error);
+      throw markReported(new AnointedSignInError(ERROR_CODES.PRESENTATION, error instanceof Error ? error.message : String(error)));
     }
     if (typeof result !== "object" || result === null) throw new AnointedSignInError(ERROR_CODES.PRESENTATION, "the opener returned nothing");
     if (result.type === "cancel" || result.type === "dismiss") throw new AnointedSignInError(ERROR_CODES.CANCELLED, "the person closed the sign-in");

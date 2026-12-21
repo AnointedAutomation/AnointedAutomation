@@ -37,6 +37,42 @@ namespace AnointedAutomation.Concepts.Conscience
             VirtueId[] virtues,
             SinId[] sins)
         {
+            ValidateIdentity(id, tenet, question, loveMember);
+            ValidateVirtues(virtues);
+            ValidateSins(sins);
+
+            this.Id = id;
+            this.Tenet = tenet;
+            this.Verse = verse;
+            this.Question = question;
+            this.LoveMember = loveMember;
+            this.Virtues = Array.AsReadOnly((VirtueId[])virtues.Clone());
+            this.Sins = Array.AsReadOnly((SinId[])sins.Clone());
+        }
+
+        /// <summary>The stable id.</summary>
+        public CharterFacetId Id { get; }
+
+        /// <summary>The name of the <see cref="Love"/> bool that models it, or null when no love flag fits.</summary>
+        public string? LoveMember { get; }
+
+        /// <summary>The plain question an agent answers about a proposed action.</summary>
+        public string Question { get; }
+
+        /// <summary>The sins it opposes.</summary>
+        public IReadOnlyList<SinId> Sins { get; }
+
+        /// <summary>The tenet this facet serves.</summary>
+        public Tenet Tenet { get; }
+
+        /// <summary>The verse that states it.</summary>
+        public ScriptureReference Verse { get; }
+
+        /// <summary>The virtues it upholds.</summary>
+        public IReadOnlyList<VirtueId> Virtues { get; }
+
+        private static void ValidateIdentity(CharterFacetId id, Tenet tenet, string question, string? loveMember)
+        {
             if (id == CharterFacetId.Unknown)
             {
                 throw new ArgumentException("A charter facet needs an id.", nameof(id));
@@ -57,6 +93,30 @@ namespace AnointedAutomation.Concepts.Conscience
                 throw new ArgumentException("A charter facet needs a question.", nameof(question));
             }
 
+            if (loveMember != null && typeof(Love).GetProperty(loveMember) == null)
+            {
+                throw new ArgumentException("Love has no property named '" + loveMember + "'.", nameof(loveMember));
+            }
+        }
+
+        private static void ValidateSins(SinId[] sins)
+        {
+            if (sins == null)
+            {
+                throw new ArgumentNullException(nameof(sins));
+            }
+
+            for (int i = 0; i < sins.Length; i++)
+            {
+                if (!SinCatalog.TryGet(sins[i], out _))
+                {
+                    throw new ArgumentException("No catalogued sin has id " + (uint)sins[i] + ".", nameof(sins));
+                }
+            }
+        }
+
+        private static void ValidateVirtues(VirtueId[] virtues)
+        {
             if (virtues == null)
             {
                 throw new ArgumentNullException(nameof(virtues));
@@ -67,16 +127,6 @@ namespace AnointedAutomation.Concepts.Conscience
                 throw new ArgumentException("A charter facet upholds at least one virtue.", nameof(virtues));
             }
 
-            if (sins == null)
-            {
-                throw new ArgumentNullException(nameof(sins));
-            }
-
-            if (loveMember != null && typeof(Love).GetProperty(loveMember) == null)
-            {
-                throw new ArgumentException("Love has no property named '" + loveMember + "'.", nameof(loveMember));
-            }
-
             for (int i = 0; i < virtues.Length; i++)
             {
                 if (!VirtueCatalog.TryGet(virtues[i], out _))
@@ -84,43 +134,6 @@ namespace AnointedAutomation.Concepts.Conscience
                     throw new ArgumentException("No catalogued virtue has id " + (uint)virtues[i] + ".", nameof(virtues));
                 }
             }
-
-            for (int i = 0; i < sins.Length; i++)
-            {
-                if (!SinCatalog.TryGet(sins[i], out _))
-                {
-                    throw new ArgumentException("No catalogued sin has id " + (uint)sins[i] + ".", nameof(sins));
-                }
-            }
-
-            this.Id = id;
-            this.Tenet = tenet;
-            this.Verse = verse;
-            this.Question = question;
-            this.LoveMember = loveMember;
-            this.Virtues = Array.AsReadOnly((VirtueId[])virtues.Clone());
-            this.Sins = Array.AsReadOnly((SinId[])sins.Clone());
         }
-
-        /// <summary>The stable id.</summary>
-        public CharterFacetId Id { get; }
-
-        /// <summary>The tenet this facet serves.</summary>
-        public Tenet Tenet { get; }
-
-        /// <summary>The verse that states it.</summary>
-        public ScriptureReference Verse { get; }
-
-        /// <summary>The plain question an agent answers about a proposed action.</summary>
-        public string Question { get; }
-
-        /// <summary>The name of the <see cref="Love"/> bool that models it, or null when no love flag fits.</summary>
-        public string? LoveMember { get; }
-
-        /// <summary>The virtues it upholds.</summary>
-        public IReadOnlyList<VirtueId> Virtues { get; }
-
-        /// <summary>The sins it opposes.</summary>
-        public IReadOnlyList<SinId> Sins { get; }
     }
 }

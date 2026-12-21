@@ -14,28 +14,36 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <summary>The configuration section name used by the configuration overload of AddIpAllowlist.</summary>
         public const string SectionName = "IpAllowlist";
 
-        /// <summary>Gets or sets whether the allowlist is enforced. Off by default.</summary>
-        public bool Enabled { get; set; }
-
         /// <summary>Gets or sets allowed single IPs and CIDR ranges, IPv4 and IPv6.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public List<string> Allowlist { get; set; } = new List<string>();
 
-        /// <summary>Gets or sets provider preset names whose published ranges are allowed (Cloudflare, Fastly, CloudFront).</summary>
-        public List<string> Providers { get; set; } = new List<string>();
-
-        /// <summary>Gets or sets path prefixes (health checks, webhooks) that skip the allowlist.</summary>
-        public List<string> ExemptPaths { get; set; } = new List<string>();
-
         /// <summary>Gets or sets how the client IP is found behind proxies.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public ClientIpOptions ClientIp { get; set; } = new ClientIpOptions();
 
+        /// <summary>Gets or sets whether the allowlist is enforced. Off by default.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public bool Enabled { get; set; }
+
+        /// <summary>Gets or sets path prefixes (health checks, webhooks) that skip the allowlist.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public List<string> ExemptPaths { get; set; } = new List<string>();
+
+        /// <summary>Gets or sets provider preset names whose published ranges are allowed (Cloudflare, Fastly, CloudFront).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public List<string> Providers { get; set; } = new List<string>();
+
         /// <summary>Gets or sets whether provider ranges are refreshed from the provider's published list on a schedule.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public bool RefreshEnabled { get; set; }
 
         /// <summary>Gets or sets how often to refresh. The shipped ranges stay in use until the first success.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public TimeSpan RefreshInterval { get; set; } = TimeSpan.FromHours(24);
 
         /// <summary>Gets or sets the timeout of one provider download.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public TimeSpan RefreshTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
         /// <summary>
@@ -50,6 +58,21 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 return;
             }
+            ValidateSources();
+            PathExemptions.Parse(ExemptPaths);
+            if (ClientIp == null)
+            {
+                throw new InvalidOperationException("IpAllowlist ClientIp options must not be null.");
+            }
+            ClientIp.Validate();
+            if (RefreshEnabled && (RefreshInterval <= TimeSpan.Zero || RefreshTimeout <= TimeSpan.Zero))
+            {
+                throw new InvalidOperationException("IpAllowlist RefreshInterval and RefreshTimeout must be positive.");
+            }
+        }
+
+        private void ValidateSources()
+        {
             if ((Allowlist == null || Allowlist.Count == 0) && (Providers == null || Providers.Count == 0))
             {
                 throw new InvalidOperationException("IpAllowlist is enabled but Allowlist and Providers are both empty; that would block every request. Add an entry or disable it.");
@@ -61,16 +84,6 @@ namespace AnointedAutomation.APIMiddleware.Security
                 {
                     IpProviderPresets.GetSource(provider);
                 }
-            }
-            new PathExemptions(ExemptPaths);
-            if (ClientIp == null)
-            {
-                throw new InvalidOperationException("IpAllowlist ClientIp options must not be null.");
-            }
-            ClientIp.Validate();
-            if (RefreshEnabled && (RefreshInterval <= TimeSpan.Zero || RefreshTimeout <= TimeSpan.Zero))
-            {
-                throw new InvalidOperationException("IpAllowlist RefreshInterval and RefreshTimeout must be positive.");
             }
         }
     }

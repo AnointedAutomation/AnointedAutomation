@@ -16,9 +16,9 @@
     <Title>AnointedAutomation.Analyzers</Title>
     <Company>Anointed Automation Corporation - Alexander Fields</Company>
     <Copyright>Copyright © 2023 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
-    <Description>Roslyn analyzers for the Anointed Automation conventions: shared diagnostic ids (AA0001 to AA0006), a typed .editorconfig option reader with AA9000 for a malformed value, and a generated-code guard. Installs as a development dependency and adds no reference to your application.</Description>
+    <Description>Roslyn analyzers for the Anointed Automation conventions: shared diagnostic ids (AA0001 to AA0019), excluding reserved AA0008-10, a typed .editorconfig option reader with AA9000 for a malformed value, and a generated-code guard. Installs as a development dependency and adds no reference to your application.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.0.0</Version>
+    <Version>1.2.0</Version>
     <PackageTags>analyzers;roslyn;code-quality;anointedautomation</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Analyzers</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
@@ -55,6 +55,7 @@
          package path names the file, not just the folder: a folder path would keep the project's own build/ folder
          in front and produce build/build/AnointedAutomation.Analyzers.props. -->
     <None Update="build\AnointedAutomation.Analyzers.props" Pack="true" PackagePath="build\AnointedAutomation.Analyzers.props" Visible="false" />
+    <None Update="build\AnointedAutomation.Analyzers.globalconfig" Pack="true" PackagePath="build\AnointedAutomation.Analyzers.globalconfig" Visible="false" />
     <None Include="$(OutputPath)AnointedAutomation.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     <None Include="..\AnointedAutomation.Analyzers.CodeFixes\bin\$(Configuration)\netstandard2.0\AnointedAutomation.Analyzers.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
   </ItemGroup>

@@ -10,7 +10,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Reasoning.Language;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using OpenAI;
 using OpenAI.Chat;
 
@@ -32,12 +32,12 @@ namespace AnointedAutomation.Concepts.OpenAI
             + "the JSON schema in the user's message, answering every field in this single reply. No prose, no code fences.";
 
         private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
+        private readonly int maxAttempts;
+        private readonly int maxTokens;
+        private readonly int retryBaseDelayMilliseconds;
 
         private readonly ChatClient client;
         private readonly string model;
-        private readonly int maxTokens;
-        private readonly int maxAttempts;
-        private readonly int retryBaseDelayMilliseconds;
         private readonly string replySchema;
         private readonly ConcurrentDictionary<string, string> schemas =
             new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
@@ -109,56 +109,46 @@ namespace AnointedAutomation.Concepts.OpenAI
                 ResponseFormat = ChatResponseFormat.CreateJsonSchemaFormat("reply", BinaryData.FromString(schemaText), jsonSchemaIsStrict: true),
             };
 
-            for (int attempt = 1; ; attempt++)
+            int attempt = 0;
+            while (true)
             {
+                attempt++;
                 RetryAfterSlot retryAfter = new RetryAfterSlot();
                 RetryAfterRecorder.Current.Value = retryAfter;
-                try
+                string? reply = await TryComplete(prompt, completionOptions, attempt, retryAfter, ct).ConfigureAwait(false);
+                if (reply != null)
                 {
-                    ClientResult<ChatCompletion> result = await client.CompleteChatAsync(
-                        new ChatMessage[] { new SystemChatMessage(SystemInstruction), new UserChatMessage(prompt) },
-                        completionOptions,
-                        ct).ConfigureAwait(false);
-                    return ReadText(result.Value);
-                }
-                catch (ClientResultException ex) when (ex.Status == 401 || ex.Status == 403)
-                {
-                    throw AuthFailure(ex, ex.Status);
-                }
-                catch (ClientResultException ex) when (ex.Status == 429)
-                {
-                    await Backoff(ex, "429 rate limit", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (ClientResultException ex) when (ex.Status == 408)
-                {
-                    await Backoff(ex, "408 request timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (ClientResultException ex) when (ex.Status >= 500 && ex.Status <= 599)
-                {
-                    await Backoff(ex, "5xx server error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (ClientResultException ex) when (ex.Status == 0)
-                {
-                    await Backoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (ClientResultException ex)
-                {
-                    LogMessage.Error($"OpenAI request to model {model} failed with a non-retryable error (HTTP {ex.Status}) on attempt {attempt}.", ex);
-                    throw;
-                }
-                catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
-                {
-                    await Backoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (TimeoutException ex)
-                {
-                    await Backoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (HttpRequestException ex)
-                {
-                    await Backoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    return reply;
                 }
             }
+        }
+
+        private async Task LogAndBackoff(Exception ex, string kind, int attempt, TimeSpan? retryAfter, CancellationToken ct)
+        {
+            // A caller's cancellation is shutdown, not a failure: rethrow it quietly instead of retrying.
+            ct.ThrowIfCancellationRequested();
+            if (attempt >= maxAttempts)
+            {
+                OpenAITransientException failed = new OpenAITransientException(
+                    "The OpenAI API kept failing (" + kind + ") for model " + model + " after " + attempt + " attempts.", attempt, ex);
+                LogMessage.Error($"OpenAI request to model {model} failed after {attempt} attempts; last error: {kind}.", failed);
+                throw failed;
+            }
+
+            // The server's Retry-After hint wins when present; otherwise exponential backoff. Both are capped.
+            double wanted = retryAfter.HasValue ? retryAfter.Value.TotalMilliseconds : retryBaseDelayMilliseconds * Math.Pow(2, attempt - 1);
+            double milliseconds = Math.Min(wanted, MaxBackoff.TotalMilliseconds);
+            TimeSpan delay = TimeSpan.FromMilliseconds(milliseconds);
+            LogMessage.Warning($"OpenAI transient failure ({kind}) on attempt {attempt} of {maxAttempts} for model {model}; retrying in {(long)milliseconds} ms.", ex);
+            await Task.Delay(delay, ct).ConfigureAwait(false);
+        }
+
+        private OpenAIConfigurationException LogAuthFailure(Exception ex, int status)
+        {
+            OpenAIConfigurationException failed = new OpenAIConfigurationException(
+                "The OpenAI API rejected the configured API key or its permissions (HTTP " + status + ") for model " + model + ".", ex);
+            LogMessage.Critical($"OpenAI rejected the configured credentials with HTTP {status} for model {model}; fix the ApiKey setting.", failed);
+            return failed;
         }
 
         private string ReadText(ChatCompletion completion)
@@ -185,32 +175,55 @@ namespace AnointedAutomation.Concepts.OpenAI
             return text.ToString();
         }
 
-        private OpenAIConfigurationException AuthFailure(Exception ex, int status)
+        private async Task<string?> TryComplete(string prompt, ChatCompletionOptions completionOptions, int attempt, RetryAfterSlot retryAfter, CancellationToken ct)
         {
-            OpenAIConfigurationException failed = new OpenAIConfigurationException(
-                "The OpenAI API rejected the configured API key or its permissions (HTTP " + status + ") for model " + model + ".", ex);
-            LogMessage.Critical($"OpenAI rejected the configured credentials with HTTP {status} for model {model}; fix the ApiKey setting.", failed);
-            return failed;
-        }
-
-        private async Task Backoff(Exception ex, string kind, int attempt, TimeSpan? retryAfter, CancellationToken ct)
-        {
-            // A caller's cancellation is shutdown, not a failure: rethrow it quietly instead of retrying.
-            ct.ThrowIfCancellationRequested();
-            if (attempt >= maxAttempts)
+            try
             {
-                OpenAITransientException failed = new OpenAITransientException(
-                    "The OpenAI API kept failing (" + kind + ") for model " + model + " after " + attempt + " attempts.", attempt, ex);
-                LogMessage.Error($"OpenAI request to model {model} failed after {attempt} attempts; last error: {kind}.", failed);
-                throw failed;
+                ClientResult<ChatCompletion> result = await client.CompleteChatAsync(
+                    new ChatMessage[] { new SystemChatMessage(SystemInstruction), new UserChatMessage(prompt) },
+                    completionOptions,
+                    ct).ConfigureAwait(false);
+                return ReadText(result.Value);
+            }
+            catch (ClientResultException ex) when (ex.Status == 401 || ex.Status == 403)
+            {
+                throw LogAuthFailure(ex, ex.Status);
+            }
+            catch (ClientResultException ex) when (ex.Status == 429)
+            {
+                await LogAndBackoff(ex, "429 rate limit", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (ClientResultException ex) when (ex.Status == 408)
+            {
+                await LogAndBackoff(ex, "408 request timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (ClientResultException ex) when (ex.Status >= 500 && ex.Status <= 599)
+            {
+                await LogAndBackoff(ex, "5xx server error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (ClientResultException ex) when (ex.Status == 0)
+            {
+                await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (ClientResultException ex)
+            {
+                LogMessage.Error($"OpenAI request to model {model} failed with a non-retryable error (HTTP {ex.Status}) on attempt {attempt}.", ex);
+                throw;
+            }
+            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+            {
+                await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (TimeoutException ex)
+            {
+                await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex)
+            {
+                await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
             }
 
-            // The server's Retry-After hint wins when present; otherwise exponential backoff. Both are capped.
-            double wanted = retryAfter.HasValue ? retryAfter.Value.TotalMilliseconds : retryBaseDelayMilliseconds * Math.Pow(2, attempt - 1);
-            double milliseconds = Math.Min(wanted, MaxBackoff.TotalMilliseconds);
-            TimeSpan delay = TimeSpan.FromMilliseconds(milliseconds);
-            LogMessage.Warning($"OpenAI transient failure ({kind}) on attempt {attempt} of {maxAttempts} for model {model}; retrying in {(long)milliseconds} ms.", ex);
-            await Task.Delay(delay, ct).ConfigureAwait(false);
+            return null;
         }
     }
 }

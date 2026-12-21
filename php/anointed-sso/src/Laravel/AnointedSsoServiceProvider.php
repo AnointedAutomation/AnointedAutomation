@@ -13,6 +13,7 @@ use AnointedAutomation\Sso\SsoConfig;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Psr\Log\LoggerInterface;
 
 /** Auto-discovered. Publish the config with `php artisan vendor:publish --tag=anointed-sso-config`. */
 final class AnointedSsoServiceProvider extends ServiceProvider
@@ -24,10 +25,10 @@ final class AnointedSsoServiceProvider extends ServiceProvider
         $this->app->singleton(SsoConfig::class, static fn ($app): SsoConfig => SsoConfig::fromArray($app['config']->get('anointed-sso')));
         $this->app->singleton(MetadataCache::class, fn ($app): MetadataCache => new LaravelMetadataCache($this->store($app)));
         $this->app->singleton(LogoutReplayStore::class, fn ($app): LogoutReplayStore => new LaravelLogoutReplayStore($this->store($app)));
-        $this->app->singleton(Client::class, static fn ($app): Client => new Client($app->make(SsoConfig::class), null, $app->make(MetadataCache::class)));
+        $this->app->singleton(Client::class, static fn ($app): Client => new Client($app->make(SsoConfig::class), $app->make(LoggerInterface::class), null, $app->make(MetadataCache::class)));
         $this->app->singleton(SessionStatusClient::class, static function ($app): SessionStatusClient {
             $c = $app['config']->get('anointed-sso.session_status');
-            return new SessionStatusClient((string) ($c['api_key'] ?? ''), (string) ($c['app_name'] ?? ''), SsoConfig::ISSUER, null, $app->make(MetadataCache::class));
+            return new SessionStatusClient((string) ($c['api_key'] ?? ''), (string) ($c['app_name'] ?? ''), $app->make(LoggerInterface::class), SsoConfig::ISSUER, null, $app->make(MetadataCache::class));
         });
     }
 

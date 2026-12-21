@@ -1,18 +1,6 @@
 # Google Ad Grants compliance report
 
-Result: FAIL. Errors: 1. Warnings: 1. Info: 0.
-
-## The account click-through rate is at least 5 percent each month (account-ctr)
-
-**Status:** Pass
-
-**What the policy says:** The account keeps a click-through rate of at least 5 percent each month.
-
-**Why it matters:** A second month below the line can deactivate the account, so the rate is the first number the program checks.
-
-- Nothing to fix.
-
-**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+Result: FAIL. Errors: 1. Warnings: 1. Info: 1.
 
 ## Non-qualifying conversions are excluded (conversion.non-qualifying)
 
@@ -50,6 +38,30 @@ Result: FAIL. Errors: 1. Warnings: 1. Info: 0.
 
 **Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
 
+## Account CTR at least 5% each month (ctr.monthly-below-5)
+
+**Status:** Pass
+
+**What the policy says:** The account keeps a click-through rate of at least 5 percent each month.
+
+**Why it matters:** A month below 5 percent is the first miss toward losing the grant, so the rate is the first number the program checks.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
+## No two consecutive months under 5% CTR (ctr.two-consecutive-months)
+
+**Status:** Pass
+
+**What the policy says:** The account must not fall below 5 percent click-through rate in two calendar months in a row.
+
+**Why it matters:** Two consecutive months below 5 percent can deactivate the account.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
 ## Campaigns use proper location settings and specific geo-targeting (geo-targeting)
 
 **Status:** Pass
@@ -57,6 +69,30 @@ Result: FAIL. Errors: 1. Warnings: 1. Info: 0.
 **What the policy says:** Each campaign uses the presence setting and targets the cities or the region the organization serves.
 
 **Why it matters:** A presence or interest setting and a country-wide target spend the grant on people outside the community.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
+## Location targeting stays within the service area (geo.broader-than-service-area)
+
+**Status:** Info
+
+**What the policy says:** Each targeted location of an enabled campaign is inside the service area the organization declares.
+
+**Why it matters:** Ads outside the community the organization serves spend the grant on people it cannot help.
+
+- Skipped: no ServiceAreaLocations were declared, so targeting breadth was not judged.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
+## Every campaign has specific location targeting (geo.missing)
+
+**Status:** Pass
+
+**What the policy says:** Each enabled campaign targets specific locations and does not target every country.
+
+**Why it matters:** Ads shown where nobody can use the service spend the grant without results.
 
 - Nothing to fix.
 
@@ -93,6 +129,18 @@ Result: FAIL. Errors: 1. Warnings: 1. Info: 0.
 **Status:** Pass
 
 **What the policy says:** The account holds at least 2 sitelink assets.
+
+**Why it matters:** Sitelinks take a person to the page they want and make the ad larger, which raises the click-through rate.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
+## At least 2 unique sitelink assets (sitelinks.minimum)
+
+**Status:** Pass
+
+**What the policy says:** The account holds at least 2 unique enabled sitelink assets with different text and landing pages.
 
 **Why it matters:** Sitelinks take a person to the page they want and make the ad larger, which raises the click-through rate.
 

@@ -23,11 +23,12 @@ namespace AnointedAutomation.Deliverability.Dkim
     /// </summary>
     public static class DkimChecker
     {
-        private const string KeyRecordDocUrl = "https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1";
-        private const string Sha1DocUrl = "https://www.rfc-editor.org/rfc/rfc8301#section-3.1";
-        private const int MaxCnameHops = 8;
-        private const int Ed25519KeyBytes = 32;
         private const int Ed25519KeyBits = 256;
+        private const int Ed25519KeyBytes = 32;
+        private const string KeyRecordPrefix = "The key record of ";
+
+        private const int MaxCnameHops = 8;
+        private const string SelectorPrefix = "The selector ";
 
         /// <summary>
         /// Generic selector names worth probing when the caller does not know them: <c>default</c>,
@@ -142,7 +143,7 @@ namespace AnointedAutomation.Deliverability.Dkim
                     DeliverabilitySeverity.Error,
                     "No DKIM key was found for " + domain + " under the selectors that were checked, so receivers cannot verify a signature.",
                     "selectors: " + string.Join(", ", selectors),
-                    KeyRecordDocUrl));
+                    FindingLinks.DkimRecord));
             }
 
             return new DkimResult(domain, results, report.Findings);
@@ -193,7 +194,7 @@ namespace AnointedAutomation.Deliverability.Dkim
                     DeliverabilitySeverity.Error,
                     "The CNAME chain for " + selector + " at " + domain + " is longer than " + MaxCnameHops.ToString(CultureInfo.InvariantCulture) + " hops, so its key record was not read.",
                     string.Join(" -> ", chain),
-                    KeyRecordDocUrl));
+                    FindingLinks.DkimRecord));
                 return new DkimSelectorResult(selector, false, null, null, false, false);
             }
 
@@ -205,7 +206,7 @@ namespace AnointedAutomation.Deliverability.Dkim
                     DeliverabilitySeverity.Warning,
                     "The DNS TXT query for " + current + " returned " + answer.Status + ", so the selector was not checked.",
                     "TXT " + current + " returned " + answer.Status,
-                    KeyRecordDocUrl));
+                    FindingLinks.DkimRecord));
                 return new DkimSelectorResult(selector, false, null, null, false, false);
             }
             if (answer.Status != DnsStatus.Ok)
@@ -215,9 +216,9 @@ namespace AnointedAutomation.Deliverability.Dkim
                     report.Add(Finding(
                         "dkim.selector-missing",
                         DeliverabilitySeverity.Error,
-                        "The selector " + selector + " has no key record at " + current + ", so a signature made with it cannot be verified.",
+                        SelectorPrefix + selector + " has no key record at " + current + ", so a signature made with it cannot be verified.",
                         "no TXT record at " + current,
-                        KeyRecordDocUrl));
+                        FindingLinks.DkimRecord));
                 }
                 return new DkimSelectorResult(selector, false, null, null, false, false);
             }
@@ -230,185 +231,42 @@ namespace AnointedAutomation.Deliverability.Dkim
                 report.Add(Finding(
                     "dkim.syntax",
                     DeliverabilitySeverity.Error,
-                    "The selector " + selector + " publishes " + answer.Records.Count.ToString(CultureInfo.InvariantCulture) + " TXT records, and RFC 6376 allows one key record per selector.",
+                    SelectorPrefix + selector + " publishes " + answer.Records.Count.ToString(CultureInfo.InvariantCulture) + " TXT records, and RFC 6376 allows one key record per selector.",
                     string.Join(" | ", ordered),
-                    KeyRecordDocUrl));
+                    FindingLinks.DkimRecord));
                 return new DkimSelectorResult(selector, true, null, null, false, false);
             }
 
             return ParseRecord(selector, answer.Records[0], report);
         }
 
-        /// <summary>Parses one DKIM key record and adds the findings it deserves.</summary>
-        /// <param name="selector">The selector the record belongs to.</param>
-        /// <param name="record">The TXT record.</param>
-        /// <param name="report">The report that collects findings.</param>
-        /// <returns>The selector result.</returns>
-        private static DkimSelectorResult ParseRecord(string selector, string record, DeliverabilityReport report)
+        /// <summary>Builds a finding with a stable code, a severity and the RFC 6376 key record URL.</summary>
+        /// <param name="code">The stable dotted code.</param>
+        /// <param name="severity">How much it matters.</param>
+        /// <param name="message">The explanation.</param>
+        /// <param name="evidence">The record, name or value it is about.</param>
+        /// <param name="docUrl">The RFC section that explains the rule.</param>
+        /// <returns>The finding.</returns>
+        private static DeliverabilityFinding Finding(string code, DeliverabilitySeverity severity, string message, string evidence, string docUrl)
         {
-            string folded = FoldWhitespace(record);
-            if (folded.Length == 0)
+            return new DeliverabilityFinding(code, severity, message, evidence, docUrl);
+        }
+
+        /// <summary>Removes the folding white space RFC 6376 section 3.2 allows between tag characters.</summary>
+        /// <param name="value">The record text.</param>
+        /// <returns>The record without spaces, tabs, carriage returns or line feeds.</returns>
+        private static string FoldWhitespace(string value)
+        {
+            StringBuilder builder = new StringBuilder(value.Length);
+            for (int i = 0; i < value.Length; i++)
             {
-                report.Add(Syntax("The key record of " + selector + " is empty.", record));
-                return new DkimSelectorResult(selector, true, null, null, false, false);
-            }
-
-            Dictionary<string, string> tags = new Dictionary<string, string>(StringComparer.Ordinal);
-            List<string> order = new List<string>();
-            string[] parts = folded.Split(';');
-            for (int i = 0; i < parts.Length; i++)
-            {
-                string part = parts[i];
-                if (part.Length == 0)
+                char c = value[i];
+                if (c != ' ' && c != '\t' && c != '\r' && c != '\n')
                 {
-                    continue;
-                }
-
-                int equals = part.IndexOf('=');
-                string name = equals < 1 ? string.Empty : part.Substring(0, equals);
-                if (name.Length == 0)
-                {
-                    report.Add(Syntax("The key record of " + selector + " has a tag without name=value.", record));
-                    return new DkimSelectorResult(selector, true, null, null, false, false);
-                }
-                if (tags.ContainsKey(name))
-                {
-                    report.Add(Syntax("The key record of " + selector + " repeats the tag " + name + ".", record));
-                    return new DkimSelectorResult(selector, true, null, null, false, false);
-                }
-
-                tags.Add(name, part.Substring(equals + 1));
-                order.Add(name);
-            }
-
-            if (order.Count == 0)
-            {
-                report.Add(Syntax("The key record of " + selector + " has no tags.", record));
-                return new DkimSelectorResult(selector, true, null, null, false, false);
-            }
-
-            string? version;
-            if (tags.TryGetValue("v", out version) && version != null)
-            {
-                if (!string.Equals(order[0], "v", StringComparison.Ordinal))
-                {
-                    report.Add(Syntax("The v= tag of " + selector + " is not the first tag, which RFC 6376 section 3.6.1 requires.", record));
-                    return new DkimSelectorResult(selector, true, null, null, false, false);
-                }
-                if (!string.Equals(version, "DKIM1", StringComparison.Ordinal))
-                {
-                    report.Add(Syntax("The v= tag of " + selector + " is not DKIM1.", record));
-                    return new DkimSelectorResult(selector, true, null, null, false, false);
+                    builder.Append(c);
                 }
             }
-
-            string keyType = "rsa";
-            string? statedType;
-            if (tags.TryGetValue("k", out statedType) && statedType != null)
-            {
-                keyType = statedType;
-            }
-            if (!string.Equals(keyType, "rsa", StringComparison.Ordinal) && !string.Equals(keyType, "ed25519", StringComparison.Ordinal))
-            {
-                report.Add(Finding(
-                    "dkim.key-type",
-                    DeliverabilitySeverity.Error,
-                    "The selector " + selector + " states k=" + keyType + ", and RFC 6376 defines rsa and ed25519.",
-                    record,
-                    KeyRecordDocUrl));
-                return new DkimSelectorResult(selector, true, keyType, null, false, false);
-            }
-
-            string? publicKey;
-            if (!tags.TryGetValue("p", out publicKey) || publicKey == null)
-            {
-                report.Add(Syntax("The key record of " + selector + " has no p= tag.", record));
-                return new DkimSelectorResult(selector, true, keyType, null, false, false);
-            }
-
-            bool testMode = HasTestFlag(tags);
-            if (testMode)
-            {
-                report.Add(Finding(
-                    "dkim.test-mode",
-                    DeliverabilitySeverity.Warning,
-                    "The selector " + selector + " sets t=y, so receivers may treat the key as a test key and ignore its signatures.",
-                    record,
-                    KeyRecordDocUrl));
-            }
-
-            string? algorithms;
-            if (tags.TryGetValue("h", out algorithms) && algorithms != null && IsSha1Only(algorithms))
-            {
-                report.Add(Finding(
-                    "dkim.sha1-only",
-                    DeliverabilitySeverity.Warning,
-                    "The selector " + selector + " allows only the sha1 hash in h=, which RFC 8301 deprecates.",
-                    record,
-                    Sha1DocUrl));
-            }
-
-            if (publicKey.Length == 0)
-            {
-                report.Add(Finding(
-                    "dkim.key-revoked",
-                    DeliverabilitySeverity.Warning,
-                    "The selector " + selector + " publishes an empty p=, which revokes the key.",
-                    record,
-                    KeyRecordDocUrl));
-                return new DkimSelectorResult(selector, true, keyType, null, true, testMode);
-            }
-
-            byte[] keyBytes = new byte[(publicKey.Length / 4 + 1) * 3];
-            int keyByteCount;
-            if (!Convert.TryFromBase64String(publicKey, keyBytes, out keyByteCount))
-            {
-                report.Add(Syntax("The p= of " + selector + " is not valid base64.", record));
-                return new DkimSelectorResult(selector, true, keyType, null, false, testMode);
-            }
-
-            if (string.Equals(keyType, "ed25519", StringComparison.Ordinal))
-            {
-                if (keyByteCount != Ed25519KeyBytes)
-                {
-                    report.Add(Syntax(
-                        "The ed25519 key of " + selector + " is " + keyByteCount.ToString(CultureInfo.InvariantCulture) + " bytes, and RFC 8463 defines 32.",
-                        record));
-                    return new DkimSelectorResult(selector, true, keyType, null, false, testMode);
-                }
-                return new DkimSelectorResult(selector, true, keyType, Ed25519KeyBits, false, testMode);
-            }
-
-            byte[] der = new byte[keyByteCount];
-            Array.Copy(keyBytes, der, keyByteCount);
-            int? keyBits = DerReader.ReadRsaModulusBits(der);
-            if (!keyBits.HasValue)
-            {
-                report.Add(Syntax("The p= of " + selector + " is not a readable DER RSA public key.", record));
-                return new DkimSelectorResult(selector, true, keyType, null, false, testMode);
-            }
-
-            int bits = keyBits.Value;
-            if (bits < 1024)
-            {
-                report.Add(Finding(
-                    "dkim.key-too-short",
-                    DeliverabilitySeverity.Error,
-                    "The RSA key of " + selector + " is " + bits.ToString(CultureInfo.InvariantCulture) + " bits, under the 1024-bit minimum receivers accept.",
-                    record,
-                    KeyRecordDocUrl));
-            }
-            else if (bits < 2048)
-            {
-                report.Add(Finding(
-                    "dkim.key-short",
-                    DeliverabilitySeverity.Info,
-                    "The RSA key of " + selector + " is " + bits.ToString(CultureInfo.InvariantCulture) + " bits, and 2048 is the recommended size.",
-                    record,
-                    KeyRecordDocUrl));
-            }
-
-            return new DkimSelectorResult(selector, true, keyType, bits, false, testMode);
+            return builder.ToString();
         }
 
         /// <summary>Reads the t= flags and reports whether the testing flag y is set.</summary>
@@ -455,21 +313,17 @@ namespace AnointedAutomation.Deliverability.Dkim
             return any;
         }
 
-        /// <summary>Removes the folding white space RFC 6376 section 3.2 allows between tag characters.</summary>
-        /// <param name="value">The record text.</param>
-        /// <returns>The record without spaces, tabs, carriage returns or line feeds.</returns>
-        private static string FoldWhitespace(string value)
+        /// <summary>Normalizes a DNS name: trimmed, one trailing dot removed, lower case.</summary>
+        /// <param name="name">The name.</param>
+        /// <returns>The normalized name.</returns>
+        private static string NormalizeName(string name)
         {
-            StringBuilder builder = new StringBuilder(value.Length);
-            for (int i = 0; i < value.Length; i++)
+            string trimmed = name.Trim();
+            if (trimmed.EndsWith(".", StringComparison.Ordinal))
             {
-                char c = value[i];
-                if (c != ' ' && c != '\t' && c != '\r' && c != '\n')
-                {
-                    builder.Append(c);
-                }
+                trimmed = trimmed.Substring(0, trimmed.Length - 1);
             }
-            return builder.ToString();
+            return trimmed.ToLowerInvariant();
         }
 
         /// <summary>Normalizes selector names: trimmed, lower case, no duplicates, in the caller's order.</summary>
@@ -496,17 +350,187 @@ namespace AnointedAutomation.Deliverability.Dkim
             return normalized;
         }
 
-        /// <summary>Normalizes a DNS name: trimmed, one trailing dot removed, lower case.</summary>
-        /// <param name="name">The name.</param>
-        /// <returns>The normalized name.</returns>
-        private static string NormalizeName(string name)
+        /// <summary>Parses one DKIM key record and adds the findings it deserves.</summary>
+        /// <param name="selector">The selector the record belongs to.</param>
+        /// <param name="record">The TXT record.</param>
+        /// <param name="report">The report that collects findings.</param>
+        /// <returns>The selector result.</returns>
+        private static DkimSelectorResult ParseRecord(string selector, string record, DeliverabilityReport report)
         {
-            string trimmed = name.Trim();
-            if (trimmed.EndsWith(".", StringComparison.Ordinal))
+            Dictionary<string, string>? tags = ParseTags(selector, record, report);
+            if (tags == null)
             {
-                trimmed = trimmed.Substring(0, trimmed.Length - 1);
+                return new DkimSelectorResult(selector, true, null, null, false, false);
             }
-            return trimmed.ToLowerInvariant();
+
+            string keyType = "rsa";
+            string? statedType;
+            if (tags.TryGetValue("k", out statedType) && statedType != null)
+            {
+                keyType = statedType;
+            }
+            if (!string.Equals(keyType, "rsa", StringComparison.Ordinal) && !string.Equals(keyType, "ed25519", StringComparison.Ordinal))
+            {
+                report.Add(Finding(
+                    "dkim.key-type",
+                    DeliverabilitySeverity.Error,
+                    SelectorPrefix + selector + " states k=" + keyType + ", and RFC 6376 defines rsa and ed25519.",
+                    record,
+                    FindingLinks.DkimRecord));
+                return new DkimSelectorResult(selector, true, keyType, null, false, false);
+            }
+
+            string? publicKey;
+            if (!tags.TryGetValue("p", out publicKey) || publicKey == null)
+            {
+                report.Add(Syntax(KeyRecordPrefix + selector + " has no p= tag.", record));
+                return new DkimSelectorResult(selector, true, keyType, null, false, false);
+            }
+
+            bool testMode = ParseRestrictions(tags, selector, record, report);
+
+            return ReadKey(selector, record, report, keyType, testMode, publicKey);
+        }
+
+        private static bool ParseRestrictions(Dictionary<string, string> tags, string selector, string record, DeliverabilityReport report)
+        {
+            bool testMode = HasTestFlag(tags);
+            if (testMode)
+            {
+                report.Add(Finding(
+                    "dkim.test-mode",
+                    DeliverabilitySeverity.Warning,
+                    SelectorPrefix + selector + " sets t=y, so receivers may treat the key as a test key and ignore its signatures.",
+                    record,
+                    FindingLinks.DkimRecord));
+            }
+
+            string? algorithms;
+            if (tags.TryGetValue("h", out algorithms) && algorithms != null && IsSha1Only(algorithms))
+            {
+                report.Add(Finding(
+                    "dkim.sha1-only",
+                    DeliverabilitySeverity.Warning,
+                    SelectorPrefix + selector + " allows only the sha1 hash in h=, which RFC 8301 deprecates.",
+                    record,
+                    FindingLinks.DkimSha1));
+            }
+            return testMode;
+        }
+
+        private static DkimSelectorResult ParseRsaKey(string selector, string record, DeliverabilityReport report, string keyType, bool testMode, byte[] keyBytes, int keyByteCount)
+        {
+            byte[] der = new byte[keyByteCount];
+            Array.Copy(keyBytes, der, keyByteCount);
+            int? keyBits = DerReader.ReadRsaModulusBits(der);
+            if (!keyBits.HasValue)
+            {
+                report.Add(Syntax("The p= of " + selector + " is not a readable DER RSA public key.", record));
+                return new DkimSelectorResult(selector, true, keyType, null, false, testMode);
+            }
+
+            int bits = keyBits.Value;
+            if (bits < 1024)
+            {
+                report.Add(Finding(
+                    "dkim.key-too-short",
+                    DeliverabilitySeverity.Error,
+                    "The RSA key of " + selector + " is " + bits.ToString(CultureInfo.InvariantCulture) + " bits, under the 1024-bit minimum receivers accept.",
+                    record,
+                    FindingLinks.DkimRecord));
+            }
+            else if (bits < 2048)
+            {
+                report.Add(Finding(
+                    "dkim.key-short",
+                    DeliverabilitySeverity.Info,
+                    "The RSA key of " + selector + " is " + bits.ToString(CultureInfo.InvariantCulture) + " bits, and 2048 is the recommended size.",
+                    record,
+                    FindingLinks.DkimRecord));
+            }
+
+            return new DkimSelectorResult(selector, true, keyType, bits, false, testMode);
+        }
+
+        private static Dictionary<string, string>? ParseTags(string selector, string record, DeliverabilityReport report)
+        {
+            string folded = FoldWhitespace(record);
+            if (folded.Length == 0)
+            {
+                report.Add(Syntax(KeyRecordPrefix + selector + " is empty.", record));
+                return null;
+            }
+
+            Dictionary<string, string> tags = new Dictionary<string, string>(StringComparer.Ordinal);
+            List<string> order = new List<string>();
+            string[] parts = folded.Split(';');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string part = parts[i];
+                if (part.Length == 0)
+                {
+                    continue;
+                }
+
+                int equals = part.IndexOf('=');
+                string name = equals < 1 ? string.Empty : part.Substring(0, equals);
+                if (name.Length == 0)
+                {
+                    report.Add(Syntax(KeyRecordPrefix + selector + " has a tag without name=value.", record));
+                    return null;
+                }
+                if (tags.ContainsKey(name))
+                {
+                    report.Add(Syntax(KeyRecordPrefix + selector + " repeats the tag " + name + ".", record));
+                    return null;
+                }
+
+                tags.Add(name, part.Substring(equals + 1));
+                order.Add(name);
+            }
+
+            if (order.Count == 0)
+            {
+                report.Add(Syntax(KeyRecordPrefix + selector + " has no tags.", record));
+                return null;
+            }
+            return ValidVersion(selector, record, report, tags, order[0]) ? tags : null;
+        }
+
+        private static DkimSelectorResult ReadKey(string selector, string record, DeliverabilityReport report, string keyType, bool testMode, string publicKey)
+        {
+            if (publicKey.Length == 0)
+            {
+                report.Add(Finding(
+                    "dkim.key-revoked",
+                    DeliverabilitySeverity.Warning,
+                    SelectorPrefix + selector + " publishes an empty p=, which revokes the key.",
+                    record,
+                    FindingLinks.DkimRecord));
+                return new DkimSelectorResult(selector, true, keyType, null, true, testMode);
+            }
+
+            byte[] keyBytes = new byte[(publicKey.Length / 4 + 1) * 3];
+            int keyByteCount;
+            if (!Convert.TryFromBase64String(publicKey, keyBytes, out keyByteCount))
+            {
+                report.Add(Syntax("The p= of " + selector + " is not valid base64.", record));
+                return new DkimSelectorResult(selector, true, keyType, null, false, testMode);
+            }
+
+            if (string.Equals(keyType, "ed25519", StringComparison.Ordinal))
+            {
+                if (keyByteCount != Ed25519KeyBytes)
+                {
+                    report.Add(Syntax(
+                        "The ed25519 key of " + selector + " is " + keyByteCount.ToString(CultureInfo.InvariantCulture) + " bytes, and RFC 8463 defines 32.",
+                        record));
+                    return new DkimSelectorResult(selector, true, keyType, null, false, testMode);
+                }
+                return new DkimSelectorResult(selector, true, keyType, Ed25519KeyBits, false, testMode);
+            }
+
+            return ParseRsaKey(selector, record, report, keyType, testMode, keyBytes, keyByteCount);
         }
 
         /// <summary>Builds the finding for a key record that RFC 6376 section 3.6.1 does not allow.</summary>
@@ -515,19 +539,26 @@ namespace AnointedAutomation.Deliverability.Dkim
         /// <returns>The error finding.</returns>
         private static DeliverabilityFinding Syntax(string message, string evidence)
         {
-            return Finding("dkim.syntax", DeliverabilitySeverity.Error, message, evidence, KeyRecordDocUrl);
+            return Finding("dkim.syntax", DeliverabilitySeverity.Error, message, evidence, FindingLinks.DkimRecord);
         }
 
-        /// <summary>Builds a finding with a stable code, a severity and the RFC 6376 key record URL.</summary>
-        /// <param name="code">The stable dotted code.</param>
-        /// <param name="severity">How much it matters.</param>
-        /// <param name="message">The explanation.</param>
-        /// <param name="evidence">The record, name or value it is about.</param>
-        /// <param name="docUrl">The RFC section that explains the rule.</param>
-        /// <returns>The finding.</returns>
-        private static DeliverabilityFinding Finding(string code, DeliverabilitySeverity severity, string message, string evidence, string docUrl)
+        private static bool ValidVersion(string selector, string record, DeliverabilityReport report, Dictionary<string, string> tags, string firstTag)
         {
-            return new DeliverabilityFinding(code, severity, message, evidence, docUrl);
+            string? version;
+            if (tags.TryGetValue("v", out version) && version != null)
+            {
+                if (!string.Equals(firstTag, "v", StringComparison.Ordinal))
+                {
+                    report.Add(Syntax("The v= tag of " + selector + " is not the first tag, which RFC 6376 section 3.6.1 requires.", record));
+                    return false;
+                }
+                if (!string.Equals(version, "DKIM1", StringComparison.Ordinal))
+                {
+                    report.Add(Syntax("The v= tag of " + selector + " is not DKIM1.", record));
+                    return false;
+                }
+            }
+            return true;
         }
     }
 }

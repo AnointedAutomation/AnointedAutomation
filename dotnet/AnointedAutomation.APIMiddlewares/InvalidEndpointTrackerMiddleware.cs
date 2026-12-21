@@ -5,7 +5,7 @@
 using AnointedAutomation.APIMiddleware.BotDefense;
 using AnointedAutomation.APIMiddleware.Objects;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Concurrent;
@@ -26,31 +26,12 @@ namespace AnointedAutomation.APIMiddleware
     /// </summary>
     public class InvalidEndpointTrackerMiddleware
     {
-        private sealed class IpAttempts
-        {
-            internal readonly object Gate = new object();
-            internal readonly Queue<KeyValuePair<DateTimeOffset, string>> Hits = new Queue<KeyValuePair<DateTimeOffset, string>>();
-            internal bool Evicted;
-        }
 
-        private sealed class Offense
-        {
-            internal Offense(int count, DateTimeOffset lastBanAt)
-            {
-                Count = count;
-                LastBanAt = lastBanAt;
-            }
-
-            internal int Count { get; }
-
-            internal DateTimeOffset LastBanAt { get; }
-        }
+        private const string Source = "InvalidEndpointTracker";
 
         private static readonly ConcurrentDictionary<string, IpAttempts> _failedAttempts = new ConcurrentDictionary<string, IpAttempts>(StringComparer.Ordinal);
         private static readonly ConcurrentDictionary<string, Offense> _offenses = new ConcurrentDictionary<string, Offense>(StringComparer.Ordinal);
         private static long _lastSweepTicks;
-
-        private const string Source = "InvalidEndpointTracker";
 
         private readonly RequestDelegate _next;
         private readonly InvalidEndpointTrackerOptions _options;
@@ -71,6 +52,23 @@ namespace AnointedAutomation.APIMiddleware
             _options = options;
         }
 
+        /// <summary>Gets how many IPs currently have a window entry (used by tests).</summary>
+        internal static int TrackedIpCount
+        {
+            get { return _failedAttempts.Count; }
+        }
+
+        // Method to clear failed attempts (for testing purposes)
+        /// <summary>
+        /// Clears all tracked failed attempts and offense history (used for testing purposes and by the admin unban-all action).
+        /// </summary>
+        public static void ClearFailedAttempts()
+        {
+            _failedAttempts.Clear();
+            _offenses.Clear();
+            Interlocked.Exchange(ref _lastSweepTicks, 0);
+        }
+
         /// <summary>
         /// Invokes the middleware to track and handle invalid endpoint access attempts.
         /// </summary>
@@ -80,101 +78,149 @@ namespace AnointedAutomation.APIMiddleware
         {
             SweepIfDue();
 
-            string clientIP = APIUtility.GetClientPublicIPAddress(context);
+            string clientIP = ApiUtility.GetClientPublicIPAddress(context);
             string requestedPath = context.Request.Path;
 
             string? trustedCaller = null;
             if (IPBlacklist.IsIPBlocked(clientIP))
             {
                 trustedCaller = await TrustedCallerResolver.ResolveFromServicesAsync(context, clientIP, Source);
-                if (trustedCaller != null)
-                {
-                    // Owner ruling: a request that authenticated successfully is never banned, so its ban is not enforced.
-                    if (TrustedCallerResolver.FirstIpBlacklistBypass(context))
-                    {
-                        IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                            "InvalidEndpointTracker: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + APIUtility.DescribeRequest(context) + "."));
-                    }
-                }
-                else
+                if (trustedCaller == null)
                 {
                     context.Items[IPBlacklistMiddleware.SelfProducedForbiddenKey] = true;
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
                     return;
                 }
-            }
-
-            // In ASP.NET Core 2.x, we need to track the original response body
-            // to detect if the next middleware wrote anything
-            Stream originalBodyStream = context.Response.Body;
-            long originalResponseLength = 0;
-
-            try
-            {
-                // Create a temporary stream to capture response
-                using (MemoryStream responseBody = new System.IO.MemoryStream())
+                // Owner ruling: a request that authenticated successfully is never banned, so its ban is not enforced.
+                if (TrustedCallerResolver.FirstIpBlacklistBypass(context))
                 {
-                    context.Response.Body = responseBody;
-
-                    await _next(context);
-
-                    // Check if any content was written
-                    originalResponseLength = responseBody.Length;
-
-                    // Copy the response back to the original stream
-                    responseBody.Seek(0, System.IO.SeekOrigin.Begin);
-                    await responseBody.CopyToAsync(originalBodyStream);
+                    LogBanNotEnforced(clientIP, trustedCaller, context);
                 }
             }
-            finally
+
+            long originalResponseLength = await InvokeAndCaptureAsync(context);
+
+            await EvaluateResponseAsync(context, clientIP, requestedPath, originalResponseLength, trustedCaller);
+        }
+
+        /// <summary>
+        /// Gets how many failures from an IP are inside the current window (used by tests).
+        /// </summary>
+        /// <param name="ipAddress">The IP address.</param>
+        /// <returns>The count, 0 when none.</returns>
+        internal int GetAttemptCount(string ipAddress)
+        {
+            IpAttempts? attempts;
+            if (!_failedAttempts.TryGetValue(ipAddress, out attempts))
             {
-                context.Response.Body = originalBodyStream;
+                return 0;
             }
+            lock (attempts.Gate)
+            {
+                Prune(attempts, IPBlacklist.Time.GetUtcNow());
+                return attempts.Hits.Count;
+            }
+        }
 
-            // In ASP.NET Core 2.x, a truly non-existent endpoint typically results in:
-            // - 404 status code
-            // - No response body (or default 404 body)
-            // - No controller/action was executed
-            // - Exclude root path "/" as it's valid to hit even without an explicit endpoint
-            bool isNonExistentEndpoint = context.Response.StatusCode == StatusCodes.Status404NotFound &&
-                                         originalResponseLength == 0 &&
-                                         !string.Equals(requestedPath, "/", StringComparison.Ordinal);
+        // BanDuration * RepeatBanMultiplier^(offense - 1), capped at MaxBanDuration without overflowing.
+        private TimeSpan BanLength(int offense)
+        {
+            double ticks = _options.BanDuration.Ticks * Math.Pow(_options.RepeatBanMultiplier, offense - 1);
+            if (double.IsInfinity(ticks) || ticks >= _options.MaxBanDuration.Ticks)
+            {
+                return _options.MaxBanDuration;
+            }
+            return TimeSpan.FromTicks((long)ticks);
+        }
 
-            // Only track if we believe this is a non-existent endpoint
-            if (isNonExistentEndpoint)
+        // A signed-in caller that is refused is not probing, so it must not count toward a ban.
+        private bool CarriedCredentials(HttpRequest request)
+        {
+            if (!string.IsNullOrEmpty(request.Headers.Authorization.ToString()))
+            {
+                return true;
+            }
+            string? cookie;
+            return request.Cookies.TryGetValue(_options.RequireAuthCookieName(), out cookie) && !string.IsNullOrEmpty(cookie);
+        }
+
+        private async Task EvaluateResponseAsync(HttpContext context, string clientIP, string requestedPath, long originalResponseLength, string? trustedCaller)
+        {
+            int statusCode = context.Response.StatusCode;
+            // In ASP.NET Core 2.x a truly non-existent endpoint answers 404 with no body and no controller/action
+            // executed. The root path "/" is valid even without an explicit endpoint, so it is never tracked.
+            if (IsNonExistentEndpoint(statusCode, originalResponseLength, requestedPath))
             {
                 if (await IsTrustedAsync(context, clientIP, trustedCaller))
                 {
                     return;
                 }
                 RecordFailedAttempt(clientIP, requestedPath);
+                return;
             }
-            else if (context.Response.StatusCode == StatusCodes.Status401Unauthorized)
+
+            if (statusCode == StatusCodes.Status401Unauthorized)
             {
-                if (CarriedCredentials(context.Request) || await IsTrustedAsync(context, clientIP, trustedCaller))
-                {
-                    return;
-                }
-                IPBlacklistMiddleware.AddLog(
-                    LogMessage.Informational(
-                        $"{clientIP} attempted to access {requestedPath} and was not authorized."
-                    )
-                );
-                RecordFailedAttempt(clientIP, requestedPath);
+                await HandleUnauthorizedAsync(context, clientIP, requestedPath, trustedCaller);
             }
-            else if (context.Response.StatusCode == StatusCodes.Status403Forbidden)
+            else if (statusCode == StatusCodes.Status403Forbidden)
             {
-                if (context.Items.ContainsKey(IPBlacklistMiddleware.SelfProducedForbiddenKey) || CarriedCredentials(context.Request) || await IsTrustedAsync(context, clientIP, trustedCaller))
-                {
-                    return;
-                }
-                IPBlacklistMiddleware.AddLog(
-                    LogMessage.Informational(
-                        $"{clientIP} attempted to access {requestedPath} and was forbidden."
-                    )
-                );
-                RecordFailedAttempt(clientIP, requestedPath);
+                await HandleForbiddenAsync(context, clientIP, requestedPath, trustedCaller);
             }
+        }
+
+        private async Task HandleForbiddenAsync(HttpContext context, string clientIP, string requestedPath, string? trustedCaller)
+        {
+            if (context.Items.ContainsKey(IPBlacklistMiddleware.SelfProducedForbiddenKey)
+                || CarriedCredentials(context.Request)
+                || await IsTrustedAsync(context, clientIP, trustedCaller))
+            {
+                return;
+            }
+            IPBlacklistMiddleware.AddLog(LogMessage.Informational(
+                $"{AddressLog.ForLog(clientIP)} attempted to access {requestedPath} and was forbidden."));
+            RecordFailedAttempt(clientIP, requestedPath);
+        }
+
+        private async Task HandleUnauthorizedAsync(HttpContext context, string clientIP, string requestedPath, string? trustedCaller)
+        {
+            if (CarriedCredentials(context.Request) || await IsTrustedAsync(context, clientIP, trustedCaller))
+            {
+                return;
+            }
+            IPBlacklistMiddleware.AddLog(LogMessage.Informational(
+                $"{AddressLog.ForLog(clientIP)} attempted to access {requestedPath} and was not authorized."));
+            RecordFailedAttempt(clientIP, requestedPath);
+        }
+
+        private async Task<long> InvokeAndCaptureAsync(HttpContext context)
+        {
+            Stream originalBodyStream = context.Response.Body;
+            long originalResponseLength = 0;
+            try
+            {
+                // Temporarily swap the body so the response written by the next middleware can be measured and copied back.
+                using (MemoryStream responseBody = new MemoryStream())
+                {
+                    context.Response.Body = responseBody;
+                    await _next(context);
+                    originalResponseLength = responseBody.Length;
+                    responseBody.Seek(0, SeekOrigin.Begin);
+                    await responseBody.CopyToAsync(originalBodyStream, context.RequestAborted);
+                }
+            }
+            finally
+            {
+                context.Response.Body = originalBodyStream;
+            }
+            return originalResponseLength;
+        }
+
+        private static bool IsNonExistentEndpoint(int statusCode, long responseLength, string requestedPath)
+        {
+            return statusCode == StatusCodes.Status404NotFound
+                && responseLength == 0
+                && !string.Equals(requestedPath, "/", StringComparison.Ordinal);
         }
 
         // A trusted caller (BotDefenseOptions.TrustedCaller) is never counted toward a ban. The hook runs at most once per request.
@@ -188,15 +234,94 @@ namespace AnointedAutomation.APIMiddleware
             return trustedCaller != null;
         }
 
-        // A signed-in caller that is refused is not probing, so it must not count toward a ban.
-        private bool CarriedCredentials(HttpRequest request)
+        private static void LogBanNotEnforced(string clientIP, string trustedCaller, HttpContext context)
         {
-            if (!string.IsNullOrEmpty(request.Headers.Authorization.ToString()))
+            IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                "InvalidEndpointTracker: ban on " + AddressLog.ForLog(clientIP) + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + ApiUtility.DescribeRequest(context) + "."));
+        }
+
+        private TimeSpan OffenseMemory()
+        {
+            return TimeSpan.FromTicks(_options.MaxBanDuration.Ticks > long.MaxValue / 2 ? long.MaxValue : _options.MaxBanDuration.Ticks * 2);
+        }
+
+        // Caller holds the gate.
+        private void Prune(IpAttempts attempts, DateTimeOffset now)
+        {
+            while (attempts.Hits.Count > 0 && now - attempts.Hits.Peek().Key >= _options.AttemptWindow)
             {
-                return true;
+                attempts.Hits.Dequeue();
             }
-            string? cookie;
-            return request.Cookies.TryGetValue(_options.RequireAuthCookieName(), out cookie) && !string.IsNullOrEmpty(cookie);
+        }
+
+        /// <summary>
+        /// Records a failed attempt and bans the IP when it reaches the maximum inside the window.
+        /// </summary>
+        /// <param name="ipAddress">The IP address making the attempt.</param>
+        /// <param name="requestedPath">The path that was attempted to be accessed.</param>
+        private void RecordFailedAttempt(string ipAddress, string requestedPath)
+        {
+            if (requestedPath.EndsWith(".env"))
+            {
+                IPBlacklist.AddBannedIP(ipAddress, $"Blocked for unauthorized access attempt onto secure path: {requestedPath}.");
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning($"IP {AddressLog.ForLog(ipAddress)} banned: requested {requestedPath} (.env probe)."));
+                return;
+            }
+
+            DateTimeOffset now = IPBlacklist.Time.GetUtcNow();
+            int count;
+            string[] paths;
+            while (true)
+            {
+                IpAttempts attempts = _failedAttempts.GetOrAdd(ipAddress, key => new IpAttempts());
+                lock (attempts.Gate)
+                {
+                    if (attempts.Evicted)
+                    {
+                        continue;
+                    }
+                    Prune(attempts, now);
+                    attempts.Hits.Enqueue(new KeyValuePair<DateTimeOffset, string>(now, requestedPath));
+                    while (attempts.Hits.Count > _options.MaxAttemptsPerWindow)
+                    {
+                        attempts.Hits.Dequeue();
+                    }
+                    count = attempts.Hits.Count;
+                    paths = attempts.Hits.Select(hit => hit.Value).Distinct(StringComparer.Ordinal).ToArray();
+                    if (count >= _options.MaxAttemptsPerWindow)
+                    {
+                        attempts.Evicted = true;
+                        _failedAttempts.TryRemove(new KeyValuePair<string, IpAttempts>(ipAddress, attempts));
+                    }
+                }
+                break;
+            }
+
+            IPBlacklistMiddleware.AddLog(
+                LogMessage.Informational(
+                    $"{AddressLog.ForLog(ipAddress)} attempted to access {requestedPath}. Attempts in the last {_options.AttemptWindow}: {count}. Distinct paths: {paths.Length}."
+                )
+            );
+
+            if (count >= _options.MaxAttemptsPerWindow)
+            {
+                string allPaths = string.Join(", ", paths);
+                Offense offense = _offenses.AddOrUpdate(
+                    ipAddress,
+                    key => new Offense(1, now),
+                    (key, existing) => new Offense(now - existing.LastBanAt > OffenseMemory() ? 1 : existing.Count + 1, now));
+                TimeSpan duration = BanLength(offense.Count);
+                IPBlacklist.AddBannedIP(
+                    ipAddress,
+                    $"Blocked after repeated unauthorized attempts on paths: {allPaths}. Failed attempts in {_options.AttemptWindow}: {count}. Ban {offense.Count}, lasts {duration}.",
+                    duration
+                );
+                IPBlacklistMiddleware.AddLog(
+                    LogMessage.Warning(
+                        $"IP {AddressLog.ForLog(ipAddress)} banned for {duration} (ban {offense.Count}) after {count} failed attempts in {_options.AttemptWindow} on {paths.Length} distinct path(s): {allPaths}"
+                    )
+                );
+            }
         }
 
         /// <summary>
@@ -238,136 +363,24 @@ namespace AnointedAutomation.APIMiddleware
             }
             IPBlacklist.RemoveExpired();
         }
-
-        private TimeSpan OffenseMemory()
+        private sealed class IpAttempts
         {
-            return TimeSpan.FromTicks(_options.MaxBanDuration.Ticks > long.MaxValue / 2 ? long.MaxValue : _options.MaxBanDuration.Ticks * 2);
+            internal readonly object Gate = new object();
+            internal readonly Queue<KeyValuePair<DateTimeOffset, string>> Hits = new Queue<KeyValuePair<DateTimeOffset, string>>();
+            internal bool Evicted;
         }
 
-        // Caller holds the gate.
-        private void Prune(IpAttempts attempts, DateTimeOffset now)
+        private sealed class Offense
         {
-            while (attempts.Hits.Count > 0 && now - attempts.Hits.Peek().Key >= _options.AttemptWindow)
+            internal Offense(int count, DateTimeOffset lastBanAt)
             {
-                attempts.Hits.Dequeue();
-            }
-        }
-
-        /// <summary>
-        /// Records a failed attempt and bans the IP when it reaches the maximum inside the window.
-        /// </summary>
-        /// <param name="ipAddress">The IP address making the attempt.</param>
-        /// <param name="requestedPath">The path that was attempted to be accessed.</param>
-        private void RecordFailedAttempt(string ipAddress, string requestedPath)
-        {
-            if (requestedPath.EndsWith(".env"))
-            {
-                IPBlacklist.AddBannedIP(ipAddress, $"Blocked for unauthorized access attempt onto secure path: {requestedPath}.");
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning($"IP {ipAddress} banned: requested {requestedPath} (.env probe)."));
-                return;
+                Count = count;
+                LastBanAt = lastBanAt;
             }
 
-            DateTimeOffset now = IPBlacklist.Time.GetUtcNow();
-            int count;
-            string[] paths;
-            while (true)
-            {
-                IpAttempts attempts = _failedAttempts.GetOrAdd(ipAddress, key => new IpAttempts());
-                lock (attempts.Gate)
-                {
-                    if (attempts.Evicted)
-                    {
-                        continue;
-                    }
-                    Prune(attempts, now);
-                    attempts.Hits.Enqueue(new KeyValuePair<DateTimeOffset, string>(now, requestedPath));
-                    while (attempts.Hits.Count > _options.MaxAttemptsPerWindow)
-                    {
-                        attempts.Hits.Dequeue();
-                    }
-                    count = attempts.Hits.Count;
-                    paths = attempts.Hits.Select(hit => hit.Value).Distinct(StringComparer.Ordinal).ToArray();
-                    if (count >= _options.MaxAttemptsPerWindow)
-                    {
-                        attempts.Evicted = true;
-                        _failedAttempts.TryRemove(new KeyValuePair<string, IpAttempts>(ipAddress, attempts));
-                    }
-                }
-                break;
-            }
+            internal int Count { get; }
 
-            IPBlacklistMiddleware.AddLog(
-                LogMessage.Informational(
-                    $"{ipAddress} attempted to access {requestedPath}. Attempts in the last {_options.AttemptWindow}: {count}. Distinct paths: {paths.Length}."
-                )
-            );
-
-            if (count >= _options.MaxAttemptsPerWindow)
-            {
-                string allPaths = string.Join(", ", paths);
-                Offense offense = _offenses.AddOrUpdate(
-                    ipAddress,
-                    key => new Offense(1, now),
-                    (key, existing) => new Offense(now - existing.LastBanAt > OffenseMemory() ? 1 : existing.Count + 1, now));
-                TimeSpan duration = BanLength(offense.Count);
-                IPBlacklist.AddBannedIP(
-                    ipAddress,
-                    $"Blocked after repeated unauthorized attempts on paths: {allPaths}. Failed attempts in {_options.AttemptWindow}: {count}. Ban {offense.Count}, lasts {duration}.",
-                    duration
-                );
-                IPBlacklistMiddleware.AddLog(
-                    LogMessage.Warning(
-                        $"IP {ipAddress} banned for {duration} (ban {offense.Count}) after {count} failed attempts in {_options.AttemptWindow} on {paths.Length} distinct path(s): {allPaths}"
-                    )
-                );
-            }
-        }
-
-        // BanDuration * RepeatBanMultiplier^(offense - 1), capped at MaxBanDuration without overflowing.
-        private TimeSpan BanLength(int offense)
-        {
-            double ticks = _options.BanDuration.Ticks * Math.Pow(_options.RepeatBanMultiplier, offense - 1);
-            if (double.IsInfinity(ticks) || ticks >= _options.MaxBanDuration.Ticks)
-            {
-                return _options.MaxBanDuration;
-            }
-            return TimeSpan.FromTicks((long)ticks);
-        }
-
-        /// <summary>Gets how many IPs currently have a window entry (used by tests).</summary>
-        internal static int TrackedIpCount
-        {
-            get { return _failedAttempts.Count; }
-        }
-
-        /// <summary>
-        /// Gets how many failures from an IP are inside the current window (used by tests).
-        /// </summary>
-        /// <param name="ipAddress">The IP address.</param>
-        /// <returns>The count, 0 when none.</returns>
-        internal int GetAttemptCount(string ipAddress)
-        {
-            IpAttempts? attempts;
-            if (!_failedAttempts.TryGetValue(ipAddress, out attempts))
-            {
-                return 0;
-            }
-            lock (attempts.Gate)
-            {
-                Prune(attempts, IPBlacklist.Time.GetUtcNow());
-                return attempts.Hits.Count;
-            }
-        }
-
-        // Method to clear failed attempts (for testing purposes)
-        /// <summary>
-        /// Clears all tracked failed attempts and offense history (used for testing purposes and by the admin unban-all action).
-        /// </summary>
-        public static void ClearFailedAttempts()
-        {
-            _failedAttempts.Clear();
-            _offenses.Clear();
-            Interlocked.Exchange(ref _lastSweepTicks, 0);
+            internal DateTimeOffset LastBanAt { get; }
         }
     }
 }

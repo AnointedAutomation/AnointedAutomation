@@ -7,12 +7,28 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Search.Scoring
 {
     /// <summary>Phrase and proximity checks over sorted position lists.</summary>
     public static class PositionIntersection
     {
+
+        /// <summary>True when some position of <paramref name="second"/> follows one of <paramref name="first"/>
+        /// by 1 to <paramref name="maxGap"/> positions.</summary>
+        public static bool Follows(int[] first, int[] second, int maxGap)
+        {
+            for (int x = 0; x < first.Length; x++)
+            {
+                int next = FirstAtLeast(second, first[x] + 1);
+                if (next >= 0 && next - first[x] <= maxGap)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
         /// <summary>True when the sorted arrays share a value (tantivy intersection_exists).</summary>
         public static bool IntersectionExists(int[] left, int[] right)
         {
@@ -44,14 +60,7 @@ namespace AnointedAutomation.Search.Scoring
             {
                 return false;
             }
-            foreach (int start in positions[0])
-            {
-                if (Extend(positions, 1, start, slop))
-                {
-                    return true;
-                }
-            }
-            return false;
+            return positions[0].Any(start => Extend(positions, 1, start, slop));
         }
 
         /// <summary>Backtracking extension: some position of term i lies 1 to slop + 1 after prev.</summary>
@@ -66,21 +75,6 @@ namespace AnointedAutomation.Search.Scoring
             for (int k = lo; k < list.Length && list[k] - prev - 1 <= slop; k++)
             {
                 if (Extend(positions, i + 1, list[k], slop))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /// <summary>True when some position of <paramref name="second"/> follows one of <paramref name="first"/>
-        /// by 1 to <paramref name="maxGap"/> positions.</summary>
-        public static bool Follows(int[] first, int[] second, int maxGap)
-        {
-            for (int x = 0; x < first.Length; x++)
-            {
-                int next = FirstAtLeast(second, first[x] + 1);
-                if (next >= 0 && next - first[x] <= maxGap)
                 {
                     return true;
                 }

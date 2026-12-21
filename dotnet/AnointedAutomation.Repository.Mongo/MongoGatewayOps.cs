@@ -1,6 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using System;
@@ -20,51 +20,33 @@ namespace AnointedAutomation.Repository.Mongo
         /// <summary>The server error code of "namespace already exists".</summary>
         internal const int NamespaceExistsCode = 48;
 
-        internal static IMongoCollection<T> WithPolicy<T>(IMongoCollection<T> collection, MongoDurabilityPolicy durability)
+        internal static async Task<bool> CreateCollectionIfMissingAsync(IMongoDatabase database, string collectionName, MongoBlockCompressor compressor, CancellationToken cancellationToken)
         {
-            ArgumentNullException.ThrowIfNull(durability);
-            if (durability.IsDefault)
+            ArgumentException.ThrowIfNullOrWhiteSpace(collectionName);
+            BsonDocument? storageEngine = StorageEngineFor(compressor);
+            ListCollectionNamesOptions listOptions = new ListCollectionNamesOptions { Filter = new BsonDocument("name", collectionName) };
+            using (IAsyncCursor<string> names = await database.ListCollectionNamesAsync(listOptions, cancellationToken).ConfigureAwait(false))
             {
-                return collection;
+                List<string> found = await names.ToListAsync(cancellationToken).ConfigureAwait(false);
+                if (found.Any())
+                {
+                    return false;
+                }
             }
-            return collection.WithWriteConcern(durability.ApplyTo(collection.Settings.WriteConcern));
-        }
-
-        internal static async Task<bool> TryInsertAsync<T>(IMongoCollection<T> collection, T document, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
-        {
-            ArgumentNullException.ThrowIfNull(document);
-            IMongoCollection<T> target = WithPolicy(collection, durability);
+            CreateCollectionOptions options = new CreateCollectionOptions();
+            if (storageEngine != null)
+            {
+                options.StorageEngine = storageEngine;
+            }
             try
             {
-                await target.InsertOneAsync(document, cancellationToken: cancellationToken).ConfigureAwait(false);
+                await database.CreateCollectionAsync(collectionName, options, cancellationToken).ConfigureAwait(false);
                 return true;
             }
-            catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
+            catch (MongoCommandException ex) when (ex.Code == NamespaceExistsCode)
             {
-                LogMessage.Warning($"TryInsertAsync: a document with the same key already exists in {collection.CollectionNamespace.FullName}; nothing inserted", ex);
+                LogMessage.Warning($"CreateCollectionAsync: {database.DatabaseNamespace.DatabaseName}.{collectionName} was created concurrently by another caller", ex);
                 return false;
-            }
-        }
-
-        internal static bool IsIndexSpecConflict(MongoCommandException ex)
-        {
-            return string.Equals(ex.CodeName, "IndexOptionsConflict", StringComparison.Ordinal)
-                || string.Equals(ex.CodeName, "IndexKeySpecsConflict", StringComparison.Ordinal);
-        }
-
-        internal static async Task<string> EnsureIndexRecreatingAsync<T>(IMongoCollection<T> collection, CreateIndexModel<T> model, CancellationToken cancellationToken)
-        {
-            ArgumentNullException.ThrowIfNull(model);
-            string name = RequireIndexName(model);
-            try
-            {
-                return await collection.Indexes.CreateOneAsync(model, cancellationToken: cancellationToken).ConfigureAwait(false);
-            }
-            catch (MongoCommandException ex) when (IsIndexSpecConflict(ex))
-            {
-                LogMessage.Warning($"EnsureIndexRecreatingOnConflictAsync: index {name} on {collection.CollectionNamespace.FullName} conflicts with the stored one ({ex.CodeName}); dropping it by name and recreating", ex);
-                await DropByNameAsync(collection, new[] { model }, cancellationToken).ConfigureAwait(false);
-                return await collection.Indexes.CreateOneAsync(model, cancellationToken: cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -97,35 +79,26 @@ namespace AnointedAutomation.Repository.Mongo
             }
         }
 
-        /// <summary>
-        /// The name of an index model. A recreate-on-conflict call drops the stored index by name, so a model without
-        /// an explicit name is rejected up front instead of failing later on the same conflict it was meant to resolve.
-        /// </summary>
-        /// <exception cref="ArgumentException">The model has no options or its name is empty.</exception>
-        private static string RequireIndexName<T>(CreateIndexModel<T> model)
+        internal static async Task<string> EnsureIndexRecreatingAsync<T>(IMongoCollection<T> collection, CreateIndexModel<T> model, CancellationToken cancellationToken)
         {
-            CreateIndexOptions? options = model.Options;
-            if (options == null || string.IsNullOrEmpty(options.Name))
+            ArgumentNullException.ThrowIfNull(model);
+            string name = RequireIndexName(model);
+            try
             {
-                throw new ArgumentException("The index model has no name; set CreateIndexOptions.Name so a conflicting index can be dropped by name and recreated.", nameof(model));
+                return await collection.Indexes.CreateOneAsync(model, cancellationToken: cancellationToken).ConfigureAwait(false);
             }
-            return options.Name;
+            catch (MongoCommandException ex) when (IsIndexSpecConflict(ex))
+            {
+                LogMessage.Warning($"EnsureIndexRecreatingOnConflictAsync: index {name} on {collection.CollectionNamespace.FullName} conflicts with the stored one ({ex.CodeName}); dropping it by name and recreating", ex);
+                await DropByNameAsync(collection, new[] { model }, cancellationToken).ConfigureAwait(false);
+                return await collection.Indexes.CreateOneAsync(model, cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
         }
 
-        private static async Task DropByNameAsync<T>(IMongoCollection<T> collection, IEnumerable<CreateIndexModel<T>> models, CancellationToken cancellationToken)
+        internal static bool IsIndexSpecConflict(MongoCommandException ex)
         {
-            foreach (CreateIndexModel<T> model in models)
-            {
-                string name = RequireIndexName(model);
-                try
-                {
-                    await collection.Indexes.DropOneAsync(name, cancellationToken).ConfigureAwait(false);
-                }
-                catch (MongoCommandException ex) when (string.Equals(ex.CodeName, "IndexNotFound", StringComparison.Ordinal))
-                {
-                    LogMessage.Warning($"DropByNameAsync: index {name} on {collection.CollectionNamespace.FullName} was not present to drop ({ex.CodeName})", ex);
-                }
-            }
+            return string.Equals(ex.CodeName, "IndexOptionsConflict", StringComparison.Ordinal)
+                || string.Equals(ex.CodeName, "IndexKeySpecsConflict", StringComparison.Ordinal);
         }
 
         internal static BsonDocument? StorageEngineFor(MongoBlockCompressor compressor)
@@ -152,34 +125,61 @@ namespace AnointedAutomation.Repository.Mongo
             return new BsonDocument("wiredTiger", new BsonDocument("configString", "block_compressor=" + name));
         }
 
-        internal static async Task<bool> CreateCollectionIfMissingAsync(IMongoDatabase database, string collectionName, MongoBlockCompressor compressor, CancellationToken cancellationToken)
+        internal static async Task<bool> TryInsertAsync<T>(IMongoCollection<T> collection, T document, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(collectionName);
-            BsonDocument? storageEngine = StorageEngineFor(compressor);
-            ListCollectionNamesOptions listOptions = new ListCollectionNamesOptions { Filter = new BsonDocument("name", collectionName) };
-            using (IAsyncCursor<string> names = await database.ListCollectionNamesAsync(listOptions, cancellationToken).ConfigureAwait(false))
-            {
-                List<string> found = await names.ToListAsync(cancellationToken).ConfigureAwait(false);
-                if (found.Any())
-                {
-                    return false;
-                }
-            }
-            CreateCollectionOptions options = new CreateCollectionOptions();
-            if (storageEngine != null)
-            {
-                options.StorageEngine = storageEngine;
-            }
+            ArgumentNullException.ThrowIfNull(document);
+            IMongoCollection<T> target = WithPolicy(collection, durability);
             try
             {
-                await database.CreateCollectionAsync(collectionName, options, cancellationToken).ConfigureAwait(false);
+                await target.InsertOneAsync(document, cancellationToken: cancellationToken).ConfigureAwait(false);
                 return true;
             }
-            catch (MongoCommandException ex) when (ex.Code == NamespaceExistsCode)
+            catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
             {
-                LogMessage.Warning($"CreateCollectionAsync: {database.DatabaseNamespace.DatabaseName}.{collectionName} was created concurrently by another caller", ex);
+                LogMessage.Warning($"TryInsertAsync: a document with the same key already exists in {collection.CollectionNamespace.FullName}; nothing inserted", ex);
                 return false;
             }
+        }
+
+        internal static IMongoCollection<T> WithPolicy<T>(IMongoCollection<T> collection, MongoDurabilityPolicy durability)
+        {
+            ArgumentNullException.ThrowIfNull(durability);
+            if (durability.IsDefault)
+            {
+                return collection;
+            }
+            return collection.WithWriteConcern(durability.ApplyTo(collection.Settings.WriteConcern));
+        }
+
+        private static async Task DropByNameAsync<T>(IMongoCollection<T> collection, IEnumerable<CreateIndexModel<T>> models, CancellationToken cancellationToken)
+        {
+            foreach (CreateIndexModel<T> model in models)
+            {
+                string name = RequireIndexName(model);
+                try
+                {
+                    await collection.Indexes.DropOneAsync(name, cancellationToken).ConfigureAwait(false);
+                }
+                catch (MongoCommandException ex) when (string.Equals(ex.CodeName, "IndexNotFound", StringComparison.Ordinal))
+                {
+                    LogMessage.Warning($"DropByNameAsync: index {name} on {collection.CollectionNamespace.FullName} was not present to drop ({ex.CodeName})", ex);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The name of an index model. A recreate-on-conflict call drops the stored index by name, so a model without
+        /// an explicit name is rejected up front instead of failing later on the same conflict it was meant to resolve.
+        /// </summary>
+        /// <exception cref="ArgumentException">The model has no options or its name is empty.</exception>
+        private static string RequireIndexName<T>(CreateIndexModel<T> model)
+        {
+            CreateIndexOptions? options = model.Options;
+            if (options == null || string.IsNullOrEmpty(options.Name))
+            {
+                throw new ArgumentException("The index model has no name; set CreateIndexOptions.Name so a conflicting index can be dropped by name and recreated.", nameof(model));
+            }
+            return options.Name;
         }
     }
 }

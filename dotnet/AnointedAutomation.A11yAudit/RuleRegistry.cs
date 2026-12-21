@@ -25,6 +25,26 @@ namespace AnointedAutomation.A11yAudit
         public static IReadOnlyList<ISiteRule> SiteRules { get { return Array.AsReadOnly(SiteRuleList); } }
 
         /// <summary>
+        /// Lists every rule of the kit, page rules first, then site rules, each group in registry order.
+        /// </summary>
+        /// <returns>Every rule's <see cref="IA11yRule.Rule"/>, sorted by id.</returns>
+        public static IReadOnlyList<A11yRule> AllRules()
+        {
+            List<A11yRule> rules = new List<A11yRule>(PageRuleList.Length + SiteRuleList.Length);
+            for (int i = 0; i < PageRuleList.Length; i++)
+            {
+                rules.Add(PageRuleList[i].Rule);
+            }
+            for (int i = 0; i < SiteRuleList.Length; i++)
+            {
+                rules.Add(SiteRuleList[i].Rule);
+            }
+
+            rules.Sort(CompareRules);
+            return rules.AsReadOnly();
+        }
+
+        /// <summary>
         /// Finds a rule by id, page rules first, then site rules.
         /// </summary>
         /// <param name="ruleId">The stable kebab-case id, for example <c>img-alt</c>.</param>
@@ -57,24 +77,13 @@ namespace AnointedAutomation.A11yAudit
             throw new KeyNotFoundException("No accessibility rule has the id '" + ruleId + "'.");
         }
 
-        /// <summary>
-        /// Lists every rule of the kit, page rules first, then site rules, each group in registry order.
-        /// </summary>
-        /// <returns>Every rule's <see cref="IA11yRule.Rule"/>, sorted by id.</returns>
-        public static IReadOnlyList<A11yRule> AllRules()
+        /// <summary>Orders rules by id, ordinal, so the list never depends on registration order within a group.</summary>
+        /// <param name="left">The first rule.</param>
+        /// <param name="right">The second rule.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareRules(A11yRule left, A11yRule right)
         {
-            List<A11yRule> rules = new List<A11yRule>(PageRuleList.Length + SiteRuleList.Length);
-            for (int i = 0; i < PageRuleList.Length; i++)
-            {
-                rules.Add(PageRuleList[i].Rule);
-            }
-            for (int i = 0; i < SiteRuleList.Length; i++)
-            {
-                rules.Add(SiteRuleList[i].Rule);
-            }
-
-            rules.Sort(CompareRules);
-            return rules.AsReadOnly();
+            return string.CompareOrdinal(left.Id, right.Id);
         }
 
         /// <summary>Copies a rule list into the fixed array the registry publishes.</summary>
@@ -90,15 +99,6 @@ namespace AnointedAutomation.A11yAudit
             }
 
             return copy;
-        }
-
-        /// <summary>Orders rules by id, ordinal, so the list never depends on registration order within a group.</summary>
-        /// <param name="left">The first rule.</param>
-        /// <param name="right">The second rule.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareRules(A11yRule left, A11yRule right)
-        {
-            return string.CompareOrdinal(left.Id, right.Id);
         }
     }
 }

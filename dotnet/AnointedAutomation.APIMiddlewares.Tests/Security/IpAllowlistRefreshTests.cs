@@ -9,102 +9,18 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware;
 using AnointedAutomation.APIMiddleware.Security;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
 {
     [Collection("Sequential")]
-    public class IpAllowlistRefreshTests : IDisposable
+    public sealed class IpAllowlistRefreshTests : IDisposable
     {
         private readonly SecurityTestLogs.Window _logs = new SecurityTestLogs.Window();
 
-        private sealed class FakeFetcher : IProviderRangeFetcher
-        {
-            public Dictionary<string, string> Bodies = new Dictionary<string, string>();
-            public Exception? Throw;
-            public int Calls;
-
-            public Task<string> FetchAsync(string url, CancellationToken cancellationToken)
-            {
-                Calls++;
-                if (Throw != null)
-                {
-                    throw Throw;
-                }
-                return Task.FromResult(Bodies[url]);
-            }
-        }
-
         public IpAllowlistRefreshTests()
         {
-        }
-
-        public void Dispose()
-        {
-        }
-
-        private static string? Rule(IpAllowlistState state, string address)
-        {
-            return state.FindAllowingRule(IPAddress.Parse(address), IPAddress.Parse(address));
-        }
-
-        private static IpAllowlistState Cloudflare()
-        {
-            IpAllowlistOptions options = new IpAllowlistOptions { Enabled = true };
-            options.Providers.Add("Cloudflare");
-            return new IpAllowlistState(options);
-        }
-
-        private static FakeFetcher GoodCloudflare(string v4, string v6)
-        {
-            FakeFetcher fetcher = new FakeFetcher();
-            fetcher.Bodies["https://www.cloudflare.com/ips-v4"] = v4;
-            fetcher.Bodies["https://www.cloudflare.com/ips-v6"] = v6;
-            return fetcher;
-        }
-
-        [Fact]
-        public async Task Success_ReplacesShippedListWithPublishedOne()
-        {
-            IpAllowlistState state = Cloudflare();
-            FakeFetcher fetcher = GoodCloudflare("198.18.0.0/15\n", "2001:db8::/32");
-            int failures = await new IpAllowlistRefresher(state, fetcher).RefreshAllAsync(CancellationToken.None);
-            Assert.Equal(0, failures);
-            Assert.NotNull(Rule(state, "198.18.1.1"));
-            Assert.Null(Rule(state, "173.245.48.9"));
-            Assert.Empty(_logs.Get());
-        }
-
-        [Fact]
-        public async Task NetworkFailure_LogsErrorKeepsLastGoodListAndStaysClosed()
-        {
-            IpAllowlistState state = Cloudflare();
-            FakeFetcher fetcher = new FakeFetcher { Throw = new HttpRequestExceptionForTest() };
-            int failures = await new IpAllowlistRefresher(state, fetcher).RefreshAllAsync(CancellationToken.None);
-            Assert.Equal(1, failures);
-            Assert.NotNull(Rule(state, "173.245.48.9"));
-            Assert.Null(Rule(state, "198.51.100.1"));
-            LogMessage log = _logs.Get().Single();
-            Assert.Equal(MessageType.Error, log.messageType);
-            Assert.Contains("Cloudflare", log.Message);
-            Assert.Contains("HttpRequestExceptionForTest", log.ExceptionType + log.Message);
-        }
-
-        [Theory]
-        [InlineData("", "")]
-        [InlineData("not a cidr", "2001:db8::/32")]
-        [InlineData("198.18.0.0/15", "")]
-        [InlineData("198.18.0.0/15\n999.1.1.1/8", "2001:db8::/32")]
-        public async Task MalformedOrEmptyDownload_KeepsLastGoodList(string v4, string v6)
-        {
-            IpAllowlistState state = Cloudflare();
-            int before = state.GetProviderRangeCount("Cloudflare");
-            int failures = await new IpAllowlistRefresher(state, GoodCloudflare(v4, v6)).RefreshAllAsync(CancellationToken.None);
-            Assert.Equal(1, failures);
-            Assert.Equal(before, state.GetProviderRangeCount("Cloudflare"));
-            Assert.NotNull(Rule(state, "173.245.48.9"));
-            Assert.Equal(MessageType.Error, _logs.Get().Single().messageType);
         }
 
         [Fact]
@@ -113,26 +29,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             IpAllowlistState state = Cloudflare();
             using (CancellationTokenSource cts = new CancellationTokenSource())
             {
-                cts.Cancel();
+                await cts.CancelAsync();
                 FakeFetcher fetcher = new FakeFetcher { Throw = new OperationCanceledException(cts.Token) };
                 await Assert.ThrowsAsync<OperationCanceledException>(() => new IpAllowlistRefresher(state, fetcher).RefreshAllAsync(cts.Token));
             }
             Assert.Empty(_logs.Get());
-        }
-
-        [Fact]
-        public async Task TrustedProxyProvider_IsRefreshedToo()
-        {
-            IpAllowlistOptions options = new IpAllowlistOptions { Enabled = true };
-            options.Allowlist.Add("203.0.113.0/24");
-            options.ClientIp.TrustedProxyProviders.Add("Cloudflare");
-            IpAllowlistState state = new IpAllowlistState(options);
-            Assert.Contains("Cloudflare", state.ProviderNames);
-            Assert.True(state.TrustedProxies.Contains(IPAddress.Parse("173.245.48.9")));
-            int failures = await new IpAllowlistRefresher(state, GoodCloudflare("198.18.0.0/15", "2001:db8::/32")).RefreshAllAsync(CancellationToken.None);
-            Assert.Equal(0, failures);
-            Assert.True(state.TrustedProxies.Contains(IPAddress.Parse("198.18.1.1")));
-            Assert.False(state.TrustedProxies.Contains(IPAddress.Parse("173.245.48.9")));
         }
 
         [Fact]
@@ -157,20 +58,39 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Same(ClientIpResolver.CloudflareEdge, state.CloudflareEdge);
         }
 
-        [Fact]
-        public void ReplaceProvider_RejectsEmptyListAndInactiveProvider()
+        public void Dispose()
+        {
+        }
+
+        [Theory]
+        [InlineData("", "")]
+        [InlineData("not a cidr", "2001:db8::/32")]
+        [InlineData("198.18.0.0/15", "")]
+        [InlineData("198.18.0.0/15\n999.1.1.1/8", "2001:db8::/32")]
+        public async Task MalformedOrEmptyDownload_KeepsLastGoodList(string v4, string v6)
         {
             IpAllowlistState state = Cloudflare();
-            Assert.Throws<ArgumentException>(() => state.ReplaceProvider("Cloudflare", IpNetworkList.Empty));
-            Assert.Throws<ArgumentException>(() => state.ReplaceProvider("Fastly", IpNetworkList.Parse(new string[] { "10.0.0.0/8" })));
+            int before = state.GetProviderRangeCount("Cloudflare");
+            int failures = await new IpAllowlistRefresher(state, GoodCloudflare(v4, v6)).RefreshAllAsync(CancellationToken.None);
+            Assert.Equal(1, failures);
+            Assert.Equal(before, state.GetProviderRangeCount("Cloudflare"));
+            Assert.NotNull(Rule(state, "173.245.48.9"));
+            Assert.Equal(MessageType.Error, _logs.Get().Single().messageType);
         }
 
         [Fact]
-        public void Parser_ReadsFastlyJson()
+        public async Task NetworkFailure_LogsErrorKeepsLastGoodListAndStaysClosed()
         {
-            string json = "{\"addresses\":[\"23.235.32.0/20\"],\"ipv6_addresses\":[\"2a04:4e40::/32\"]}";
-            List<string> cidrs = IpProviderListParser.Parse(IpProviderFormat.FastlyJson, new string[] { json });
-            Assert.Equal(new string[] { "23.235.32.0/20", "2a04:4e40::/32" }, cidrs);
+            IpAllowlistState state = Cloudflare();
+            FakeFetcher fetcher = new FakeFetcher { Throw = new TestHttpRequestException() };
+            int failures = await new IpAllowlistRefresher(state, fetcher).RefreshAllAsync(CancellationToken.None);
+            Assert.Equal(1, failures);
+            Assert.NotNull(Rule(state, "173.245.48.9"));
+            Assert.Null(Rule(state, "198.51.100.1"));
+            LogMessage log = _logs.Get().Single();
+            Assert.Equal(MessageType.Error, log.messageType);
+            Assert.Contains("Cloudflare", log.Message);
+            Assert.Contains("TestHttpRequestException", log.ExceptionType + log.Message);
         }
 
         [Fact]
@@ -180,6 +100,14 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
                 + "\"ipv6_prefixes\":[{\"ipv6_prefix\":\"2600:9000::/28\",\"service\":\"CLOUDFRONT\"}]}";
             List<string> cidrs = IpProviderListParser.Parse(IpProviderFormat.AwsCloudFrontJson, new string[] { json });
             Assert.Equal(new string[] { "13.32.0.0/15", "2600:9000::/28" }, cidrs);
+        }
+
+        [Fact]
+        public void Parser_ReadsFastlyJson()
+        {
+            string json = "{\"addresses\":[\"23.235.32.0/20\"],\"ipv6_addresses\":[\"2a04:4e40::/32\"]}";
+            List<string> cidrs = IpProviderListParser.Parse(IpProviderFormat.FastlyJson, new string[] { json });
+            Assert.Equal(new string[] { "23.235.32.0/20", "2a04:4e40::/32" }, cidrs);
         }
 
         [Fact]
@@ -218,9 +146,81 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.NotNull(Rule(state, "198.18.1.1"));
         }
 
-        private sealed class HttpRequestExceptionForTest : Exception
+        [Fact]
+        public void ReplaceProvider_RejectsEmptyListAndInactiveProvider()
         {
-            public HttpRequestExceptionForTest() : base("boom")
+            IpAllowlistState state = Cloudflare();
+            Assert.Throws<ArgumentException>(() => state.ReplaceProvider("Cloudflare", IpNetworkList.Empty));
+            Assert.Throws<ArgumentException>(() => state.ReplaceProvider("Fastly", IpNetworkList.Parse(new string[] { "10.0.0.0/8" })));
+        }
+
+        [Fact]
+        public async Task Success_ReplacesShippedListWithPublishedOne()
+        {
+            IpAllowlistState state = Cloudflare();
+            FakeFetcher fetcher = GoodCloudflare("198.18.0.0/15\n", "2001:db8::/32");
+            int failures = await new IpAllowlistRefresher(state, fetcher).RefreshAllAsync(CancellationToken.None);
+            Assert.Equal(0, failures);
+            Assert.NotNull(Rule(state, "198.18.1.1"));
+            Assert.Null(Rule(state, "173.245.48.9"));
+            Assert.Empty(_logs.Get());
+        }
+
+        [Fact]
+        public async Task TrustedProxyProvider_IsRefreshedToo()
+        {
+            IpAllowlistOptions options = new IpAllowlistOptions { Enabled = true };
+            options.Allowlist.Add("203.0.113.0/24");
+            options.ClientIp.TrustedProxyProviders.Add("Cloudflare");
+            IpAllowlistState state = new IpAllowlistState(options);
+            Assert.Contains("Cloudflare", state.GetProviderNames());
+            Assert.True(state.TrustedProxies.Contains(IPAddress.Parse("173.245.48.9")));
+            int failures = await new IpAllowlistRefresher(state, GoodCloudflare("198.18.0.0/15", "2001:db8::/32")).RefreshAllAsync(CancellationToken.None);
+            Assert.Equal(0, failures);
+            Assert.True(state.TrustedProxies.Contains(IPAddress.Parse("198.18.1.1")));
+            Assert.False(state.TrustedProxies.Contains(IPAddress.Parse("173.245.48.9")));
+        }
+
+        private static IpAllowlistState Cloudflare()
+        {
+            IpAllowlistOptions options = new IpAllowlistOptions { Enabled = true };
+            options.Providers.Add("Cloudflare");
+            return new IpAllowlistState(options);
+        }
+
+        private static FakeFetcher GoodCloudflare(string v4, string v6)
+        {
+            FakeFetcher fetcher = new FakeFetcher();
+            fetcher.Bodies["https://www.cloudflare.com/ips-v4"] = v4;
+            fetcher.Bodies["https://www.cloudflare.com/ips-v6"] = v6;
+            return fetcher;
+        }
+
+        private static string? Rule(IpAllowlistState state, string address)
+        {
+            return state.FindAllowingRule(IPAddress.Parse(address), IPAddress.Parse(address));
+        }
+
+        private sealed class FakeFetcher : IProviderRangeFetcher
+        {
+            public int Calls;
+            public Dictionary<string, string> Bodies = new Dictionary<string, string>();
+            public Exception? Throw;
+
+            public Task<string> FetchAsync(string url, CancellationToken cancellationToken)
+            {
+                Calls++;
+                if (Throw != null)
+                {
+                    throw Throw;
+                }
+                return Task.FromResult(Bodies[url]);
+            }
+        }
+
+        public sealed class TestHttpRequestException : Exception
+        {
+            public TestHttpRequestException() : base("boom")
             {
             }
         }

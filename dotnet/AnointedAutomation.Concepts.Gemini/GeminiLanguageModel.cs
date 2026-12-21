@@ -8,7 +8,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Reasoning.Language;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Google.GenAI;
 using Google.GenAI.Types;
 
@@ -30,12 +30,12 @@ namespace AnointedAutomation.Concepts.Gemini
             + "the JSON schema in the user's message, answering every field in this single reply. No prose, no code fences.";
 
         private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
+        private readonly int maxAttempts;
+        private readonly int maxTokens;
+        private readonly int retryBaseDelayMilliseconds;
 
         private readonly Client client;
         private readonly string model;
-        private readonly int maxTokens;
-        private readonly int maxAttempts;
-        private readonly int retryBaseDelayMilliseconds;
         private readonly string replySchema;
         private readonly ConcurrentDictionary<string, string> schemas =
             new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
@@ -107,80 +107,21 @@ namespace AnointedAutomation.Concepts.Gemini
             // A caller's cancellation is shutdown, not a failure: honor it before the SDK can start a call.
             ct.ThrowIfCancellationRequested();
 
-            for (int attempt = 1; ; attempt++)
+            int attempt = 0;
+            while (true)
             {
+                attempt++;
                 RetryAfterSlot retryAfter = new RetryAfterSlot();
                 RetryAfterRecorder.Current.Value = retryAfter;
-                try
+                string? reply = await TryComplete(prompt, schemaText, attempt, retryAfter, ct).ConfigureAwait(false);
+                if (reply != null)
                 {
-                    // A JsonNode can have only one parent, so the schema is parsed into a fresh node for every call.
-                    GenerateContentConfig config = new GenerateContentConfig
-                    {
-                        SystemInstruction = new Content { Parts = new List<Part> { new Part { Text = SystemInstruction } } },
-                        MaxOutputTokens = maxTokens,
-                        ResponseMimeType = "application/json",
-                        ResponseJsonSchema = JsonNode.Parse(schemaText),
-                    };
-                    GenerateContentResponse response = await client.Models.GenerateContentAsync(model, prompt, config, ct).ConfigureAwait(false);
-                    return ReadText(response);
-                }
-                catch (ClientError ex) when (ex.StatusCode == 401 || ex.StatusCode == 403)
-                {
-                    throw AuthFailure(ex, ex.StatusCode);
-                }
-                catch (ClientError ex) when (ex.StatusCode == 429)
-                {
-                    await Backoff(ex, "429 rate limit", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (ClientError ex) when (ex.StatusCode == 408)
-                {
-                    await Backoff(ex, "408 request timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (ServerError ex)
-                {
-                    await Backoff(ex, "5xx server error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (ApiException ex)
-                {
-                    LogMessage.Error($"Gemini request to model {model} failed with a non-retryable error (HTTP {ex.StatusCode}, status {ex.Status}) on attempt {attempt}.", ex);
-                    throw;
-                }
-                catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
-                {
-                    await Backoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (TimeoutException ex)
-                {
-                    await Backoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (HttpRequestException ex)
-                {
-                    await Backoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    return reply;
                 }
             }
         }
 
-        private string ReadText(GenerateContentResponse response)
-        {
-            string? text = response.Text;
-            if (string.IsNullOrEmpty(text))
-            {
-                LogMessage.Warning($"Gemini model {model} returned no text; the parser will reject the reply.");
-                return string.Empty;
-            }
-
-            return text;
-        }
-
-        private GeminiConfigurationException AuthFailure(Exception ex, int status)
-        {
-            GeminiConfigurationException failed = new GeminiConfigurationException(
-                "The Gemini API rejected the configured API key or its permissions (HTTP " + status + ") for model " + model + ".", ex);
-            LogMessage.Critical($"Gemini rejected the configured credentials with HTTP {status} for model {model}; fix the ApiKey setting.", failed);
-            return failed;
-        }
-
-        private async Task Backoff(Exception ex, string kind, int attempt, TimeSpan? retryAfter, CancellationToken ct)
+        private async Task LogAndBackoff(Exception ex, string kind, int attempt, TimeSpan? retryAfter, CancellationToken ct)
         {
             // A caller's cancellation is shutdown, not a failure: rethrow it quietly instead of retrying.
             ct.ThrowIfCancellationRequested();
@@ -198,6 +139,78 @@ namespace AnointedAutomation.Concepts.Gemini
             TimeSpan delay = TimeSpan.FromMilliseconds(milliseconds);
             LogMessage.Warning($"Gemini transient failure ({kind}) on attempt {attempt} of {maxAttempts} for model {model}; retrying in {(long)milliseconds} ms.", ex);
             await Task.Delay(delay, ct).ConfigureAwait(false);
+        }
+
+        private GeminiConfigurationException LogAuthFailure(Exception ex, int status)
+        {
+            GeminiConfigurationException failed = new GeminiConfigurationException(
+                "The Gemini API rejected the configured API key or its permissions (HTTP " + status + ") for model " + model + ".", ex);
+            LogMessage.Critical($"Gemini rejected the configured credentials with HTTP {status} for model {model}; fix the ApiKey setting.", failed);
+            return failed;
+        }
+
+        private string ReadText(GenerateContentResponse response)
+        {
+            string? text = response.Text;
+            if (string.IsNullOrEmpty(text))
+            {
+                LogMessage.Warning($"Gemini model {model} returned no text; the parser will reject the reply.");
+                return string.Empty;
+            }
+
+            return text;
+        }
+
+        private async Task<string?> TryComplete(string prompt, string schemaText, int attempt, RetryAfterSlot retryAfter, CancellationToken ct)
+        {
+            try
+            {
+                // A JsonNode can have only one parent, so the schema is parsed into a fresh node for every call.
+                GenerateContentConfig config = new GenerateContentConfig
+                {
+                    SystemInstruction = new Content { Parts = new List<Part> { new Part { Text = SystemInstruction } } },
+                    MaxOutputTokens = maxTokens,
+                    ResponseMimeType = "application/json",
+                    ResponseJsonSchema = JsonNode.Parse(schemaText),
+                };
+                GenerateContentResponse response = await client.Models.GenerateContentAsync(model, prompt, config, ct).ConfigureAwait(false);
+                return ReadText(response);
+            }
+            catch (ClientError ex) when (ex.StatusCode == 401 || ex.StatusCode == 403)
+            {
+                throw LogAuthFailure(ex, ex.StatusCode);
+            }
+            catch (ClientError ex) when (ex.StatusCode == 429)
+            {
+                await LogAndBackoff(ex, "429 rate limit", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (ClientError ex) when (ex.StatusCode == 408)
+            {
+                await LogAndBackoff(ex, "408 request timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (ServerError ex)
+            {
+                await LogAndBackoff(ex, "5xx server error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (ApiException ex)
+            {
+                LogMessage.Error($"Gemini request to model {model} failed with a non-retryable error (HTTP {ex.StatusCode}, status {ex.Status}) on attempt {attempt}.", ex);
+                throw;
+            }
+            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+            {
+                await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (TimeoutException ex)
+            {
+                await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex)
+            {
+                await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+
+            return null;
         }
     }
 }

@@ -41,11 +41,13 @@ namespace AnointedAutomation.Search.Query
             Fields = fields;
         }
 
-        /// <summary>How this clause takes part in matching.</summary>
-        public Occur Occur { get; }
-
         /// <summary>Text fields to search; null searches every text field.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<string>? Fields { get; }
+
+        /// <summary>How this clause takes part in matching.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public Occur Occur { get; }
     }
 
     /// <summary>Every analyzed word of <see cref="Text"/> must match (a BooleanQuery of MUST TermQuery).</summary>
@@ -97,10 +99,12 @@ namespace AnointedAutomation.Search.Query
             Slop = slop;
         }
 
-        /// <summary>The phrase text to match.</summary>
-        public string Text { get; }
         /// <summary>How many positions the phrase terms may be apart.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
         public int Slop { get; }
+        /// <summary>The phrase text to match.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+        public string Text { get; }
     }
 
     /// <summary>Terms within <see cref="MaxEdits"/> of <see cref="Term"/> (Levenshtein automaton).</summary>
@@ -136,13 +140,17 @@ namespace AnointedAutomation.Search.Query
             PrefixLength = prefixLength;
         }
 
-        /// <summary>The term to match approximately.</summary>
-        public string Term { get; }
         /// <summary>The largest edit distance a match may have.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
         public int MaxEdits { get; }
-        /// <summary>Whether swapping two adjacent characters counts as one edit.</summary>
-        public bool Transpositions { get; }
         /// <summary>How many leading characters must match exactly.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
         public int PrefixLength { get; }
+        /// <summary>The term to match approximately.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+        public string Term { get; }
+        /// <summary>Whether swapping two adjacent characters counts as one edit.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+        public bool Transpositions { get; }
     }
 }

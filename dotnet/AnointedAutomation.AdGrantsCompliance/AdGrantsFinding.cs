@@ -93,28 +93,36 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.Subject = string.IsNullOrWhiteSpace(subject) ? null : subject;
         }
 
+        /// <summary>How well the policy page confirms the rule.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public FindingConfidence confidence { get; }
+
+        /// <summary>Plain-language explanation and fix.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string Message { get; }
+
         /// <summary>Stable kebab-case rule id, for example <c>account-ctr</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string RuleId { get; }
 
         /// <summary>How much the finding matters.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public AdGrantSeverity severity { get; }
 
-        /// <summary>Plain-language explanation and fix.</summary>
-        public string Message { get; }
-
         /// <summary>The policy page the rule cites, with the date that page was checked.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public PolicySource Source { get; }
 
-        /// <summary>How well the policy page confirms the rule.</summary>
-        public FindingConfidence confidence { get; }
-
-        /// <summary>The campaign, ad group, keyword or month the finding concerns, or null when it concerns the account.</summary>
-        public string? Subject { get; }
-
         /// <summary>The policy page URL, repeated here so a result carries its own citation.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public string SourceUrl { get { return this.Source.Url; } }
 
+        /// <summary>The campaign, ad group, keyword or month the finding concerns, or null when it concerns the account.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public string? Subject { get; }
+
         /// <summary>The date the policy page was checked, repeated here so a result carries its own citation.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public DateOnly verifiedOn { get { return this.Source.verifiedOn; } }
 
         /// <summary>Renders the finding as <c>[Severity] ruleId: message (subject)</c>.</summary>

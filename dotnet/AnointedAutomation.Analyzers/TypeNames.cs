@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System.Linq;
 using Microsoft.CodeAnalysis;
 
 namespace AnointedAutomation.Analyzers
@@ -19,21 +20,6 @@ namespace AnointedAutomation.Analyzers
         /// </summary>
         internal static readonly SymbolDisplayFormat Format = SymbolDisplayFormat.MinimallyQualifiedFormat
             .AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
-
-        /// <summary>
-        /// Renders a type for a message. A type that could not be resolved is shown as <c>var</c>.
-        /// </summary>
-        /// <param name="type">The type to render, or null.</param>
-        /// <returns>The display string, or <c>var</c> when there is no type.</returns>
-        internal static string Display(ITypeSymbol? type)
-        {
-            if (type == null)
-            {
-                return "var";
-            }
-
-            return type.ToDisplayString(Format);
-        }
 
         /// <summary>
         /// Decides whether a type can be written in source. An anonymous type, a type that contains one, an error
@@ -56,6 +42,21 @@ namespace AnointedAutomation.Analyzers
             return !ContainsAnonymousType(type);
         }
 
+        /// <summary>
+        /// Renders a type for a message. A type that could not be resolved is shown as <c>var</c>.
+        /// </summary>
+        /// <param name="type">The type to render, or null.</param>
+        /// <returns>The display string, or <c>var</c> when there is no type.</returns>
+        internal static string Display(ITypeSymbol? type)
+        {
+            if (type == null)
+            {
+                return "var";
+            }
+
+            return type.ToDisplayString(Format);
+        }
+
         private static bool ContainsAnonymousType(ITypeSymbol type)
         {
             switch (type)
@@ -65,44 +66,27 @@ namespace AnointedAutomation.Analyzers
                 case IPointerTypeSymbol pointer:
                     return ContainsAnonymousType(pointer.PointedAtType);
                 case ITypeParameterSymbol parameter:
-                    foreach (ITypeSymbol constraint in parameter.ConstraintTypes)
-                    {
-                        if (ContainsAnonymousType(constraint))
-                        {
-                            return true;
-                        }
-                    }
-
-                    return false;
+                    return parameter.ConstraintTypes.Any(ContainsAnonymousType);
                 case INamedTypeSymbol named:
-                    if (named.IsAnonymousType)
-                    {
-                        return true;
-                    }
-
-                    if (named.IsTupleType)
-                    {
-                        foreach (IFieldSymbol element in named.TupleElements)
-                        {
-                            if (ContainsAnonymousType(element.Type))
-                            {
-                                return true;
-                            }
-                        }
-                    }
-
-                    foreach (ITypeSymbol argument in named.TypeArguments)
-                    {
-                        if (ContainsAnonymousType(argument))
-                        {
-                            return true;
-                        }
-                    }
-
-                    return false;
+                    return ContainsAnonymousTypeInNamedType(named);
                 default:
                     return false;
             }
+        }
+
+        private static bool ContainsAnonymousTypeInNamedType(INamedTypeSymbol named)
+        {
+            if (named.IsAnonymousType)
+            {
+                return true;
+            }
+
+            if (named.TypeArguments.Any(ContainsAnonymousType))
+            {
+                return true;
+            }
+
+            return named.IsTupleType && named.TupleElements.Any(element => ContainsAnonymousType(element.Type));
         }
     }
 }

@@ -2,10 +2,11 @@
 
 // Edited by Takeria Thompson
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 
-namespace AnointedAutomation.Optimization.Logging
+namespace AnointedAutomation.Logging
 {
     /// <summary>
     /// Test helper that records every <see cref="LogMessage"/> created in the current async flow while it is open.
@@ -22,25 +23,14 @@ namespace AnointedAutomation.Optimization.Logging
     public sealed class LogStoreCapture : IDisposable
     {
         private static readonly AsyncLocal<LogStoreCapture?> Current = new AsyncLocal<LogStoreCapture?>();
+        private readonly List<LogMessage> _entries = new List<LogMessage>();
 
         private readonly LogStoreCapture? _parent;
-        private readonly List<LogMessage> _entries = new List<LogMessage>();
         private volatile bool _disposed;
 
         private LogStoreCapture(LogStoreCapture? parent)
         {
             _parent = parent;
-        }
-
-        /// <summary>
-        /// Starts recording for the current async flow.
-        /// </summary>
-        /// <returns>The capture; dispose it to stop recording.</returns>
-        public static LogStoreCapture Start()
-        {
-            LogStoreCapture capture = new LogStoreCapture(Current.Value);
-            Current.Value = capture;
-            return capture;
         }
 
         /// <summary>
@@ -54,6 +44,34 @@ namespace AnointedAutomation.Optimization.Logging
                 {
                     return _entries.ToArray();
                 }
+            }
+        }
+
+        /// <summary>
+        /// Whether a message of <paramref name="messageType"/> containing <paramref name="fragment"/> (ordinal) was recorded.
+        /// </summary>
+        /// <param name="messageType">The level.</param>
+        /// <param name="fragment">Text the message must contain.</param>
+        /// <returns>True when one was recorded.</returns>
+        public bool Contains(MessageType messageType, string fragment)
+        {
+            if (fragment == null)
+            {
+                throw new ArgumentNullException(nameof(fragment));
+            }
+            return OfLevel(messageType).Any(log =>
+                log.Message != null && log.Message.IndexOf(fragment, StringComparison.Ordinal) >= 0);
+        }
+
+        /// <summary>
+        /// Stops recording and restores the enclosing capture of this flow.
+        /// </summary>
+        public void Dispose()
+        {
+            _disposed = true;
+            if (ReferenceEquals(Current.Value, this))
+            {
+                Current.Value = _parent;
             }
         }
 
@@ -76,37 +94,14 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Whether a message of <paramref name="messageType"/> containing <paramref name="fragment"/> (ordinal) was recorded.
+        /// Starts recording for the current async flow.
         /// </summary>
-        /// <param name="messageType">The level.</param>
-        /// <param name="fragment">Text the message must contain.</param>
-        /// <returns>True when one was recorded.</returns>
-        public bool Contains(MessageType messageType, string fragment)
+        /// <returns>The capture; dispose it to stop recording.</returns>
+        public static LogStoreCapture Start()
         {
-            if (fragment == null)
-            {
-                throw new ArgumentNullException(nameof(fragment));
-            }
-            foreach (LogMessage log in OfLevel(messageType))
-            {
-                if (log.Message != null && log.Message.IndexOf(fragment, StringComparison.Ordinal) >= 0)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// Stops recording and restores the enclosing capture of this flow.
-        /// </summary>
-        public void Dispose()
-        {
-            _disposed = true;
-            if (ReferenceEquals(Current.Value, this))
-            {
-                Current.Value = _parent;
-            }
+            LogStoreCapture capture = new LogStoreCapture(Current.Value);
+            Current.Value = capture;
+            return capture;
         }
 
         /// <summary>

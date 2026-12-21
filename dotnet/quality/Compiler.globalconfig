@@ -1,0 +1,16 @@
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+is_global = true
+global_level = 150
+dotnet_diagnostic.CA1502.severity = warning
+dotnet_diagnostic.S3776.severity = warning
+dotnet_diagnostic.S107.severity = none
+dotnet_diagnostic.S108.severity = warning
+dotnet_diagnostic.S4144.severity = warning
+dotnet_diagnostic.CA2016.severity = warning
+dotnet_diagnostic.CA2200.severity = warning
+dotnet_diagnostic.CA1031.severity = warning
+dotnet_diagnostic.CA1506.severity = warning
+dotnet_diagnostic.CA1822.severity = warning
+dotnet_diagnostic.IDE0051.severity = warning
+dotnet_diagnostic.S125.severity = warning
+dotnet_diagnostic.S1192.severity = warning

@@ -17,28 +17,25 @@ namespace AnointedAutomation.Cryptography.Tests
         private static readonly string VectorsRoot = System.IO.Path.Combine(AppContext.BaseDirectory, "Vectors");
 
         /// <summary>
-        /// Proves that every committed vector file is listed in the manifest, either as covered or as pending, so a
-        /// file that arrives without a test cannot sit in the corpus unnoticed.
+        /// Proves that no vector file is claimed by both lists, so covered and pending stay a partition of the corpus.
         /// </summary>
         [Fact]
-        public void VectorManifest_EveryVectorFileIsListed_ExactlyOnceInCoveredOrPending()
+        public void VectorManifest_CoveredAndPending_ShareNoName()
         {
             // Arrange
-            List<string> files = EnumerateVectorFiles();
-            List<string> unlisted = new List<string>();
+            List<string> shared = new List<string>();
 
             // Act
-            foreach (string file in files)
+            foreach (string relative in VectorManifest.Covered.Keys)
             {
-                if (VectorManifest.Covered.ContainsKey(file) == false && VectorManifest.Pending.Contains(file) == false)
+                if (VectorManifest.Pending.Contains(relative))
                 {
-                    unlisted.Add(file);
+                    shared.Add(relative);
                 }
             }
 
             // Assert
-            Assert.True(files.Count > 0, "No vector files were found under " + VectorsRoot + ".");
-            Assert.True(unlisted.Count == 0, "Vector files with no entry in VectorManifest.Covered or VectorManifest.Pending: " + string.Join(", ", unlisted));
+            Assert.True(shared.Count == 0, "Vector files listed as both covered and pending: " + string.Join(", ", shared));
         }
 
         /// <summary>
@@ -55,7 +52,7 @@ namespace AnointedAutomation.Cryptography.Tests
             foreach (KeyValuePair<string, string> entry in VectorManifest.Covered)
             {
                 Type? type = Type.GetType(entry.Value);
-                if (type == null || type.IsClass == false || type.Assembly != typeof(VectorCoverageTests).Assembly)
+                if (type == null || !type.IsClass || type.Assembly != typeof(VectorCoverageTests).Assembly)
                 {
                     unresolved.Add(entry.Key + " -> " + entry.Value);
                 }
@@ -81,7 +78,7 @@ namespace AnointedAutomation.Cryptography.Tests
             // Act
             foreach (string relative in listed)
             {
-                if (File.Exists(Resolve(relative)) == false)
+                if (!File.Exists(Resolve(relative)))
                 {
                     missing.Add(relative);
                 }
@@ -92,31 +89,34 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Proves that no vector file is claimed by both lists, so covered and pending stay a partition of the corpus.
+        /// Proves that every committed vector file is listed in the manifest, either as covered or as pending, so a
+        /// file that arrives without a test cannot sit in the corpus unnoticed.
         /// </summary>
         [Fact]
-        public void VectorManifest_CoveredAndPending_ShareNoName()
+        public void VectorManifest_EveryVectorFileIsListed_ExactlyOnceInCoveredOrPending()
         {
             // Arrange
-            List<string> shared = new List<string>();
+            List<string> files = EnumerateVectorFiles();
+            List<string> unlisted = new List<string>();
 
             // Act
-            foreach (string relative in VectorManifest.Covered.Keys)
+            foreach (string file in files)
             {
-                if (VectorManifest.Pending.Contains(relative))
+                if (!VectorManifest.Covered.ContainsKey(file) && !VectorManifest.Pending.Contains(file))
                 {
-                    shared.Add(relative);
+                    unlisted.Add(file);
                 }
             }
 
             // Assert
-            Assert.True(shared.Count == 0, "Vector files listed as both covered and pending: " + string.Join(", ", shared));
+            Assert.True(files.Count > 0, "No vector files were found under " + VectorsRoot + ".");
+            Assert.True(unlisted.Count == 0, "Vector files with no entry in VectorManifest.Covered or VectorManifest.Pending: " + string.Join(", ", unlisted));
         }
 
         private static List<string> EnumerateVectorFiles()
         {
             List<string> files = new List<string>();
-            if (Directory.Exists(VectorsRoot) == false)
+            if (!Directory.Exists(VectorsRoot))
             {
                 return files;
             }

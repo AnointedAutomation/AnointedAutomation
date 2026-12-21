@@ -10,7 +10,7 @@ namespace AnointedAutomation.Concepts
     /// and fails otherwise. This is where situational logic enters the tree, by reading the
     /// <see cref="Circumstance"/>s that hold.
     /// </summary>
-    public class Condition : BehaviorNode
+    public class Condition : IBehaviorNode
     {
         private readonly System.Func<Situation, bool> predicate;
 
@@ -27,36 +27,6 @@ namespace AnointedAutomation.Concepts
             }
 
             this.predicate = predicate;
-        }
-
-        /// <summary>
-        /// Creates a condition that holds when a given circumstance holds in the situation.
-        /// </summary>
-        /// <param name="circumstance">The circumstance to test for.</param>
-        /// <returns>A <see cref="Condition"/> over that circumstance.</returns>
-        public static Condition For(Circumstance circumstance)
-        {
-            if (circumstance == null)
-            {
-                throw new System.ArgumentNullException(nameof(circumstance));
-            }
-
-            return new Condition(situation => situation.Has(circumstance));
-        }
-
-        /// <summary>
-        /// Succeeds when the predicate holds for the situation; fails otherwise.
-        /// </summary>
-        /// <param name="situation">The situation to test.</param>
-        /// <returns>A successful (no deed) or failed result.</returns>
-        public override BehaviorResult Tick(Situation situation)
-        {
-            if (predicate(situation))
-            {
-                return BehaviorResult.Succeed(null);
-            }
-
-            return BehaviorResult.Fail();
         }
 
         /// <summary>
@@ -86,6 +56,46 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
+        /// Creates a condition that holds when a given circumstance holds in the situation.
+        /// </summary>
+        /// <param name="circumstance">The circumstance to test for.</param>
+        /// <returns>A <see cref="Condition"/> over that circumstance.</returns>
+        public static Condition For(Circumstance circumstance)
+        {
+            if (circumstance == null)
+            {
+                throw new System.ArgumentNullException(nameof(circumstance));
+            }
+
+            return new Condition(situation => situation.Has(circumstance));
+        }
+
+        /// <summary>
+        /// Negates this condition (logical NOT) — the result holds exactly when this condition does
+        /// not (for example, "NOT an enemy").
+        /// </summary>
+        /// <returns>A new <see cref="Condition"/> that holds when this one does not.</returns>
+        public Condition Not()
+        {
+            return new Condition(situation => !predicate(situation));
+        }
+
+        /// <summary>
+        /// Negates the given condition (logical NOT).
+        /// </summary>
+        /// <param name="condition">The condition to negate.</param>
+        /// <returns>A new <see cref="Condition"/> that holds when the given condition does not.</returns>
+        public static Condition Not(Condition condition)
+        {
+            if (condition == null)
+            {
+                throw new System.ArgumentNullException(nameof(condition));
+            }
+
+            return condition.Not();
+        }
+
+        /// <summary>
         /// Combines this condition with another using logical OR — the result holds when either holds
         /// (for example, "hungry OR thirsty").
         /// </summary>
@@ -112,28 +122,18 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Negates this condition (logical NOT) — the result holds exactly when this condition does
-        /// not (for example, "NOT an enemy").
+        /// Succeeds when the predicate holds for the situation; fails otherwise.
         /// </summary>
-        /// <returns>A new <see cref="Condition"/> that holds when this one does not.</returns>
-        public Condition Not()
+        /// <param name="situation">The situation to test.</param>
+        /// <returns>A successful (no deed) or failed result.</returns>
+        public BehaviorResult Tick(Situation situation)
         {
-            return new Condition(situation => !predicate(situation));
-        }
-
-        /// <summary>
-        /// Negates the given condition (logical NOT).
-        /// </summary>
-        /// <param name="condition">The condition to negate.</param>
-        /// <returns>A new <see cref="Condition"/> that holds when the given condition does not.</returns>
-        public static Condition Not(Condition condition)
-        {
-            if (condition == null)
+            if (predicate(situation))
             {
-                throw new System.ArgumentNullException(nameof(condition));
+                return BehaviorResult.Succeed(null);
             }
 
-            return condition.Not();
+            return BehaviorResult.Fail();
         }
     }
 }

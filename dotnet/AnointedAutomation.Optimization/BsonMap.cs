@@ -24,7 +24,7 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using MongoDB.Bson;
 
 namespace AnointedAutomation.Optimization
@@ -34,81 +34,77 @@ namespace AnointedAutomation.Optimization
     /// </summary>
     public static class BsonMap
     {
-        // ================================================================== presence
 
-        /// <summary>True when <paramref name="doc"/> is non-null and the element exists and is not BsonNull.</summary>
-        public static bool Has([NotNullWhen(true)] this BsonDocument? doc, string name) =>
-            doc != null
-            && doc.TryGetValue(name, out BsonValue value)
-            && value != null
-            && !value.IsBsonNull;
+        /// <summary>A BSON boolean; otherwise <paramref name="fallback"/>.</summary>
+        public static bool AsBooleanOr(this BsonValue? value, bool fallback = false) =>
+            value != null && value.IsBoolean ? value.AsBoolean : fallback;
 
-        // ================================================================== strings (document)
+        /// <summary>
+        /// Long from Int64, Int32, Double (truncated, range-checked) or a string parsed with <see cref="NumberStyles.Integer"/>
+        /// invariant; <paramref name="fallback"/> otherwise (C# null, BsonNull, Decimal128, non-finite, overflow).
+        /// </summary>
+        public static long AsInt64Or(this BsonValue? value, long fallback = 0)
+        {
+            long? n = value.AsInt64TruncOrNull(includeDecimal128: false);
+            if (n.HasValue)
+            {
+                return n.Value;
+            }
 
-        /// <summary>The element when it is a BSON string; otherwise <paramref name="fallback"/>.</summary>
-        [return: NotNullIfNotNull(nameof(fallback))]
-        public static string? GetStringOr(this BsonDocument? doc, string name, string? fallback = "")
+            return value != null && value.IsString
+                && long.TryParse(value.AsString, NumberStyles.Integer, CultureInfo.InvariantCulture, out long parsed)
+                ? parsed
+                : fallback;
+        }
+
+        /// <summary>A BSON date as UTC; otherwise null.</summary>
+        public static DateTime? AsNullableUtcDateTime(this BsonValue? value) =>
+            value != null && value.IsValidDateTime ? value.ToUniversalTime() : (DateTime?)null;
+
+        // ================================================================== value level
+
+        /// <summary>
+        /// Text of a value: null for C# null or BsonNull; a string's value; any other value's
+        /// <see cref="object.ToString()"/> (as <c>BsonValue</c> overrides it).
+        /// </summary>
+        public static string? AsStringOrNull(this BsonValue? value)
+        {
+            if (value == null || value.IsBsonNull)
+            {
+                return null;
+            }
+
+            return value.IsString ? value.AsString : value.ToString();
+        }
+
+        /// <summary>A BSON boolean, or a string accepted by <see cref="bool.TryParse(string, out bool)"/>; otherwise null.</summary>
+        public static bool? GetBoolCoercedOrNull(this BsonDocument? doc, string name)
         {
             BsonValue? value = ValueOrNull(doc, name);
-            return value != null && value.IsString ? value.AsString : fallback;
+            if (value == null)
+            {
+                return null;
+            }
+
+            if (value.IsBoolean)
+            {
+                return value.AsBoolean;
+            }
+
+            return value.IsString && bool.TryParse(value.AsString, out bool parsed) ? parsed : (bool?)null;
         }
 
-        /// <summary>The element when it is a BSON string (untrimmed, "" kept); otherwise null.</summary>
-        public static string? GetStringOrNull(this BsonDocument? doc, string name) =>
-            doc.GetStringOr(name, null);
+        // ================================================================== bool / date (document)
 
-        /// <summary>A BSON string trimmed, with a blank result collapsed to null; otherwise null.</summary>
-        public static string? GetTrimmedStringOrNull(this BsonDocument? doc, string name) =>
-            TrimmedOrNull(ValueOrNull(doc, name));
+        /// <summary>A BSON boolean; otherwise <paramref name="fallback"/>.</summary>
+        public static bool GetBoolOr(this BsonDocument? doc, string name, bool fallback = false) =>
+            ValueOrNull(doc, name).AsBooleanOr(fallback);
 
-        /// <summary>
-        /// Two-key variant of <see cref="GetTrimmedStringOrNull(BsonDocument, string)"/>: the FIRST PRESENT key wins even
-        /// when its value is BsonNull or non-string (the fallback key is consulted only when the primary is absent).
-        /// </summary>
-        public static string? GetTrimmedStringOrNull(this BsonDocument? doc, string primaryName, string fallbackName) =>
-            TrimmedOrNull(FirstPresent(doc, primaryName, fallbackName));
-
-        /// <summary>
-        /// A numeric element rendered as its integral invariant string: Int32/Int64 exactly (no double round-trip, so ids
-        /// above 2^53 survive), Double/Decimal128 truncated toward zero (null when non-finite or out of long range).
-        /// Missing, BsonNull, strings and other types give null.
-        /// </summary>
-        public static string? GetNumberAsStringOrNull(this BsonDocument? doc, string name)
+        /// <summary>A BSON date as UTC; otherwise <paramref name="fallback"/>.</summary>
+        public static DateTime GetDateTimeOr(this BsonDocument? doc, string name, DateTime fallback)
         {
-            long? n = ValueOrNull(doc, name).AsInt64TruncOrNull(includeDecimal128: true);
-            return n.HasValue ? n.Value.ToString(CultureInfo.InvariantCulture) : null;
-        }
-
-        // ================================================================== numbers (document)
-
-        // The "Or" members take the caller's fallback as part of their contract: a miss returns exactly that argument,
-        // so no value is invented here. The call site states the default it wants, or it calls the "OrNull" member.
-
-        /// <summary>
-        /// Numeric element (Int32, Int64, Double truncated, Decimal128 truncated) as int; <paramref name="fallback"/> when
-        /// missing, non-numeric, non-finite, or OUT OF int RANGE (legacy code wrapped silently; this does not).
-        /// </summary>
-        public static int GetIntOr(this BsonDocument? doc, string name, int fallback = 0)
-        {
-            int? value = ValueOrNull(doc, name).AsInt32TruncOrNull(includeDecimal128: true);
+            DateTime? value = ValueOrNull(doc, name).AsNullableUtcDateTime();
             return value != null ? value.Value : fallback;
-        }
-
-        /// <summary>
-        /// Numeric element (Int32, Int64, Double truncated, Decimal128 truncated) as long; <paramref name="fallback"/> when
-        /// missing, non-numeric, non-finite or out of long range.
-        /// </summary>
-        public static long GetLongOr(this BsonDocument? doc, string name, long fallback = 0)
-        {
-            long? value = ValueOrNull(doc, name).AsInt64TruncOrNull(includeDecimal128: true);
-            return value != null ? value.Value : fallback;
-        }
-
-        /// <summary>Numeric element (any BSON numeric type) as double; <paramref name="fallback"/> otherwise.</summary>
-        public static double GetDoubleOr(this BsonDocument? doc, string name, double fallback = 0)
-        {
-            BsonValue? value = ValueOrNull(doc, name);
-            return value != null && value.IsNumeric ? value.ToDouble() : fallback;
         }
 
         /// <summary>
@@ -165,33 +161,35 @@ namespace AnointedAutomation.Optimization
                 : (double?)null;
         }
 
-        // ================================================================== bool / date (document)
-
-        /// <summary>A BSON boolean; otherwise <paramref name="fallback"/>.</summary>
-        public static bool GetBoolOr(this BsonDocument? doc, string name, bool fallback = false) =>
-            ValueOrNull(doc, name).AsBooleanOr(fallback);
-
-        /// <summary>A BSON boolean, or a string accepted by <see cref="bool.TryParse(string, out bool)"/>; otherwise null.</summary>
-        public static bool? GetBoolCoercedOrNull(this BsonDocument? doc, string name)
+        /// <summary>Numeric element (any BSON numeric type) as double; <paramref name="fallback"/> otherwise.</summary>
+        public static double GetDoubleOr(this BsonDocument? doc, string name, double fallback = 0)
         {
             BsonValue? value = ValueOrNull(doc, name);
-            if (value == null)
-            {
-                return null;
-            }
-
-            if (value.IsBoolean)
-            {
-                return value.AsBoolean;
-            }
-
-            return value.IsString && bool.TryParse(value.AsString, out bool parsed) ? parsed : (bool?)null;
+            return value != null && value.IsNumeric ? value.ToDouble() : fallback;
         }
 
-        /// <summary>A BSON date as UTC; otherwise <paramref name="fallback"/>.</summary>
-        public static DateTime GetDateTimeOr(this BsonDocument? doc, string name, DateTime fallback)
+        // ================================================================== numbers (document)
+
+        // The "Or" members take the caller's fallback as part of their contract: a miss returns exactly that argument,
+        // so no value is invented here. The call site states the default it wants, or it calls the "OrNull" member.
+
+        /// <summary>
+        /// Numeric element (Int32, Int64, Double truncated, Decimal128 truncated) as int; <paramref name="fallback"/> when
+        /// missing, non-numeric, non-finite, or OUT OF int RANGE (legacy code wrapped silently; this does not).
+        /// </summary>
+        public static int GetIntOr(this BsonDocument? doc, string name, int fallback = 0)
         {
-            DateTime? value = ValueOrNull(doc, name).AsNullableUtcDateTime();
+            int? value = ValueOrNull(doc, name).AsInt32TruncOrNull(includeDecimal128: true);
+            return value != null ? value.Value : fallback;
+        }
+
+        /// <summary>
+        /// Numeric element (Int32, Int64, Double truncated, Decimal128 truncated) as long; <paramref name="fallback"/> when
+        /// missing, non-numeric, non-finite or out of long range.
+        /// </summary>
+        public static long GetLongOr(this BsonDocument? doc, string name, long fallback = 0)
+        {
+            long? value = ValueOrNull(doc, name).AsInt64TruncOrNull(includeDecimal128: true);
             return value != null ? value.Value : fallback;
         }
 
@@ -199,82 +197,61 @@ namespace AnointedAutomation.Optimization
         public static DateTime? GetNullableDateTime(this BsonDocument? doc, string name) =>
             ValueOrNull(doc, name).AsNullableUtcDateTime();
 
-        // ================================================================== value level
-
         /// <summary>
-        /// Text of a value: null for C# null or BsonNull; a string's value; any other value's
-        /// <see cref="object.ToString()"/> (as <c>BsonValue</c> overrides it).
+        /// A numeric element rendered as its integral invariant string: Int32/Int64 exactly (no double round-trip, so ids
+        /// above 2^53 survive), Double/Decimal128 truncated toward zero (null when non-finite or out of long range).
+        /// Missing, BsonNull, strings and other types give null.
         /// </summary>
-        public static string? AsStringOrNull(this BsonValue? value)
+        public static string? GetNumberAsStringOrNull(this BsonDocument? doc, string name)
         {
-            if (value == null || value.IsBsonNull)
-            {
-                return null;
-            }
-
-            return value.IsString ? value.AsString : value.ToString();
+            long? n = ValueOrNull(doc, name).AsInt64TruncOrNull(includeDecimal128: true);
+            return n.HasValue ? n.Value.ToString(CultureInfo.InvariantCulture) : null;
         }
 
-        /// <summary>
-        /// Long from Int64, Int32, Double (truncated, range-checked) or a string parsed with <see cref="NumberStyles.Integer"/>
-        /// invariant; <paramref name="fallback"/> otherwise (C# null, BsonNull, Decimal128, non-finite, overflow).
-        /// </summary>
-        public static long AsInt64Or(this BsonValue? value, long fallback = 0)
-        {
-            long? n = value.AsInt64TruncOrNull(includeDecimal128: false);
-            if (n.HasValue)
-            {
-                return n.Value;
-            }
+        // ================================================================== strings (document)
 
-            return value != null && value.IsString
-                && long.TryParse(value.AsString, NumberStyles.Integer, CultureInfo.InvariantCulture, out long parsed)
-                ? parsed
-                : fallback;
+        /// <summary>The element when it is a BSON string; otherwise <paramref name="fallback"/>.</summary>
+        [return: NotNullIfNotNull(nameof(fallback))]
+        public static string? GetStringOr(this BsonDocument? doc, string name, string? fallback = "")
+        {
+            BsonValue? value = ValueOrNull(doc, name);
+            return value != null && value.IsString ? value.AsString : fallback;
         }
 
-        /// <summary>A BSON boolean; otherwise <paramref name="fallback"/>.</summary>
-        public static bool AsBooleanOr(this BsonValue? value, bool fallback = false) =>
-            value != null && value.IsBoolean ? value.AsBoolean : fallback;
+        /// <summary>The element when it is a BSON string (untrimmed, "" kept); otherwise null.</summary>
+        public static string? GetStringOrNull(this BsonDocument? doc, string name) =>
+            doc.GetStringOr(name, null);
 
-        /// <summary>A BSON date as UTC; otherwise null.</summary>
-        public static DateTime? AsNullableUtcDateTime(this BsonValue? value) =>
-            value != null && value.IsValidDateTime ? value.ToUniversalTime() : (DateTime?)null;
-
-        // ================================================================== helpers
-
-        /// <summary>The element when present and not BsonNull; otherwise null. Null doc gives null.</summary>
-        private static BsonValue? ValueOrNull(BsonDocument? doc, string name) =>
-            doc.Has(name) ? doc[name] : null;
+        /// <summary>A BSON string trimmed, with a blank result collapsed to null; otherwise null.</summary>
+        public static string? GetTrimmedStringOrNull(this BsonDocument? doc, string name) =>
+            TrimmedOrNull(ValueOrNull(doc, name));
 
         /// <summary>
-        /// The value of the primary key when it EXISTS (even BsonNull), else of the fallback key when it exists, else null.
+        /// Two-key variant of <see cref="GetTrimmedStringOrNull(BsonDocument, string)"/>: the FIRST PRESENT key wins even
+        /// when its value is BsonNull or non-string (the fallback key is consulted only when the primary is absent).
         /// </summary>
-        private static BsonValue? FirstPresent(BsonDocument? doc, string primaryName, string fallbackName)
+        public static string? GetTrimmedStringOrNull(this BsonDocument? doc, string primaryName, string fallbackName) =>
+            TrimmedOrNull(FirstPresent(doc, primaryName, fallbackName));
+        // ================================================================== presence
+
+        /// <summary>True when <paramref name="doc"/> is non-null and the element exists and is not BsonNull.</summary>
+        public static bool Has([NotNullWhen(true)] this BsonDocument? doc, string name) =>
+            doc != null
+            && doc.TryGetValue(name, out BsonValue value)
+            && value != null
+            && !value.IsBsonNull;
+
+        /// <summary>
+        /// <see cref="AsInt64TruncOrNull"/> narrowed to an int: null when the value is non-numeric, non-finite or outside
+        /// the int range (it never wraps).
+        /// </summary>
+        /// <param name="value">The value to read, or null.</param>
+        /// <param name="includeDecimal128">True to accept a Decimal128 (truncated); false to treat it as non-numeric.</param>
+        /// <returns>The value truncated toward zero when it fits in an int; otherwise null.</returns>
+        internal static int? AsInt32TruncOrNull(this BsonValue? value, bool includeDecimal128)
         {
-            if (doc == null)
-            {
-                return null;
-            }
-
-            if (doc.TryGetValue(primaryName, out BsonValue p))
-            {
-                return p;
-            }
-
-            return doc.TryGetValue(fallbackName, out BsonValue c) ? c : null;
-        }
-
-        /// <summary>A string trimmed and collapsed to null when blank; null for any other value type, BsonNull or C# null.</summary>
-        private static string? TrimmedOrNull(BsonValue? value)
-        {
-            if (value == null || value.IsBsonNull || !value.IsString)
-            {
-                return null;
-            }
-
-            string s = value.AsString.Trim();
-            return s.Length == 0 ? null : s;
+            long? n = value.AsInt64TruncOrNull(includeDecimal128);
+            return n.HasValue && n.Value >= int.MinValue && n.Value <= int.MaxValue ? (int)n.Value : (int?)null;
         }
 
         /// <summary>
@@ -309,41 +286,10 @@ namespace AnointedAutomation.Optimization
 
             if (includeDecimal128 && value.IsDecimal128)
             {
-                Decimal128 d = value.AsDecimal128;
-                if (Decimal128.IsNaN(d) || Decimal128.IsInfinity(d))
-                {
-                    return null;
-                }
-
-                decimal m;
-                try
-                {
-                    m = Decimal128.ToDecimal(d);
-                }
-                catch (OverflowException ex)
-                {
-                    LogMessage.Warning("BsonMap: a Decimal128 value is outside the decimal range, so it has no integer value.", ex);
-                    return null;
-                }
-
-                decimal t = decimal.Truncate(m);
-                return t >= long.MinValue && t <= long.MaxValue ? (long)t : (long?)null;
+                return DecimalToInt64(value.AsDecimal128);
             }
 
             return null;
-        }
-
-        /// <summary>
-        /// <see cref="AsInt64TruncOrNull"/> narrowed to an int: null when the value is non-numeric, non-finite or outside
-        /// the int range (it never wraps).
-        /// </summary>
-        /// <param name="value">The value to read, or null.</param>
-        /// <param name="includeDecimal128">True to accept a Decimal128 (truncated); false to treat it as non-numeric.</param>
-        /// <returns>The value truncated toward zero when it fits in an int; otherwise null.</returns>
-        internal static int? AsInt32TruncOrNull(this BsonValue? value, bool includeDecimal128)
-        {
-            long? n = value.AsInt64TruncOrNull(includeDecimal128);
-            return n.HasValue && n.Value >= int.MinValue && n.Value <= int.MaxValue ? (int)n.Value : (int?)null;
         }
 
         /// <summary>
@@ -366,5 +312,63 @@ namespace AnointedAutomation.Optimization
 
             return (long)t;
         }
+
+        private static long? DecimalToInt64(Decimal128 d)
+        {
+            if (Decimal128.IsNaN(d) || Decimal128.IsInfinity(d))
+            {
+                return null;
+            }
+
+            decimal m;
+            try
+            {
+                m = Decimal128.ToDecimal(d);
+            }
+            catch (OverflowException ex)
+            {
+                LogMessage.Warning("BsonMap: a Decimal128 value is outside the decimal range, so it has no integer value.", ex);
+                return null;
+            }
+
+            decimal t = decimal.Truncate(m);
+            return t >= long.MinValue && t <= long.MaxValue ? (long)t : (long?)null;
+        }
+
+        /// <summary>
+        /// The value of the primary key when it EXISTS (even BsonNull), else of the fallback key when it exists, else null.
+        /// </summary>
+        private static BsonValue? FirstPresent(BsonDocument? doc, string primaryName, string fallbackName)
+        {
+            if (doc == null)
+            {
+                return null;
+            }
+
+            if (doc.TryGetValue(primaryName, out BsonValue p))
+            {
+                return p;
+            }
+
+            return doc.TryGetValue(fallbackName, out BsonValue c) ? c : null;
+        }
+
+        /// <summary>A string trimmed and collapsed to null when blank; null for any other value type, BsonNull or C# null.</summary>
+        private static string? TrimmedOrNull(BsonValue? value)
+        {
+            if (value == null || value.IsBsonNull || !value.IsString)
+            {
+                return null;
+            }
+
+            string s = value.AsString.Trim();
+            return s.Length == 0 ? null : s;
+        }
+
+        // ================================================================== helpers
+
+        /// <summary>The element when present and not BsonNull; otherwise null. Null doc gives null.</summary>
+        private static BsonValue? ValueOrNull(BsonDocument? doc, string name) =>
+            doc.Has(name) ? doc[name] : null;
     }
 }

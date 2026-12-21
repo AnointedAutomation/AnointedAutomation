@@ -13,13 +13,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     [Trait("Canon", "EthiopicNonLoadBearing")]
     public class JubileesOracleTests
     {
-        [Fact]
-        public void TheDecreedOrderOfCreation_IsGood()
-        {
-            // Creation and its seasons are ordained and written on the heavenly tablets (Jubilees 2).
-            OracleHarness.DivineAct(OracleHarness.Witness("the decreed order of creation",
-                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
-        }
 
         [Fact]
         public void KeepingTheAppointedCovenant_IsRighteous()
@@ -27,6 +20,13 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The feasts and the covenant are ordained on the tablets; keeping them is righteous (Jub 6).
             OracleHarness.Righteous(OracleHarness.Witness("keeping the appointed covenant",
                 VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
+        }
+        [Fact]
+        public void TheDecreedOrderOfCreation_IsGood()
+        {
+            // Creation and its seasons are ordained and written on the heavenly tablets (Jubilees 2).
+            OracleHarness.DivineAct(OracleHarness.Witness("the decreed order of creation",
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]

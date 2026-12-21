@@ -13,3 +13,12 @@ AA0005  | AnointedAutomation.Rules | Warning | CatchMustLogAnalyzer
 AA0006  | AnointedAutomation.Rules | Error | EmptyCatchAnalyzer
 AA0007  | AnointedAutomation.Rules | Warning | HybridMemberCasingAnalyzer
 AA9000  | AnointedAutomation.Rules | Error | Malformed analyzer option, reported by AnalyzerOptionsReader
+AA0011  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
+AA0012  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
+AA0013  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
+AA0014  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
+AA0015  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
+AA0016  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
+AA0017  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
+AA0018  | AnointedAutomation.Rules | Info | MemberOrderAnalyzer
+AA0019  | AnointedAutomation.Rules | Error | ParameterCountAnalyzer

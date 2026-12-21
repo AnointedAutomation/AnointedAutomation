@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.Extensions.Hosting;
 
 namespace AnointedAutomation.APIMiddleware.Security
@@ -58,9 +58,9 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// </summary>
     public sealed class CountryDataRefresher
     {
-        private readonly CountryDataState _state;
         private readonly ICountryDataFetcher _fetcher;
         private readonly CountryBlockOptions _options;
+        private readonly CountryDataState _state;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CountryDataRefresher"/> class.
@@ -103,7 +103,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 throw;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Error(
                     "CountryBlock data refresh failed; " + (_state.HasData ? "keeping the last good data." : "no data loaded yet, unknown-country policy applies."), ex));
@@ -120,9 +120,9 @@ namespace AnointedAutomation.APIMiddleware.Security
     public sealed class CountryDataRefreshService : BackgroundService
     {
         private readonly CountryBlockOptions _options;
-        private readonly CountryDataState _state;
         private readonly CountryDataRefresher _refresher;
         private readonly ICountryLookup _registeredLookup;
+        private readonly CountryDataState _state;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CountryDataRefreshService"/> class.
@@ -150,25 +150,17 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 return;
             }
-            try
+            while (!stoppingToken.IsCancellationRequested)
             {
-                while (!stoppingToken.IsCancellationRequested)
+                try
                 {
-                    try
-                    {
-                        await _refresher.RefreshAsync(stoppingToken).ConfigureAwait(false);
-                    }
-                    catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
-                    {
-                        IPBlacklistMiddleware.AddLog(LogMessage.Error("CountryBlock refresh cycle crashed; will retry.", ex));
-                    }
-                    await Task.Delay(_state.HasData ? _options.RefreshInterval : _options.RetryInterval, stoppingToken).ConfigureAwait(false);
+                    await _refresher.RefreshAsync(stoppingToken).ConfigureAwait(false);
                 }
-            }
-            catch (OperationCanceledException)
-            {
-                // Shutdown: the one quiet case. The loop has ended, so there is nothing left to do.
-                return;
+                catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+                {
+                    IPBlacklistMiddleware.AddLog(LogMessage.Error("CountryBlock refresh cycle crashed; will retry.", ex));
+                }
+                await Task.Delay(_state.HasData ? _options.RefreshInterval : _options.RetryInterval, stoppingToken).ConfigureAwait(false);
             }
         }
     }

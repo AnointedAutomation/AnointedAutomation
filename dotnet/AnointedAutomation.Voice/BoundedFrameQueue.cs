@@ -18,11 +18,11 @@ namespace AnointedAutomation.Voice
         private readonly byte[]?[] _items;
         private readonly object _lock = new object();
         private readonly SemaphoreSlim _signal = new SemaphoreSlim(0, 1);
-        private int _head;
-        private int _count;
-        private bool _signaled;
         private bool _completed;
+        private int _count;
         private long _dropped;
+        private int _head;
+        private bool _signaled;
 
         /// <summary>Creates a queue holding at most capacity frames.</summary>
         public BoundedFrameQueue(int capacity)
@@ -56,6 +56,29 @@ namespace AnointedAutomation.Voice
         public bool IsCompleted
         {
             get { lock (_lock) { return _completed; } }
+        }
+
+        /// <summary>Stops accepting frames and wakes the consumer. Frames already queued can still be drained.</summary>
+        public void Complete()
+        {
+            bool release = false;
+            lock (_lock)
+            {
+                if (_completed)
+                {
+                    return;
+                }
+                _completed = true;
+                if (!_signaled)
+                {
+                    _signaled = true;
+                    release = true;
+                }
+            }
+            if (release)
+            {
+                _signal.Release();
+            }
         }
 
         /// <summary>
@@ -129,29 +152,6 @@ namespace AnointedAutomation.Voice
             lock (_lock)
             {
                 _signaled = false;
-            }
-        }
-
-        /// <summary>Stops accepting frames and wakes the consumer. Frames already queued can still be drained.</summary>
-        public void Complete()
-        {
-            bool release = false;
-            lock (_lock)
-            {
-                if (_completed)
-                {
-                    return;
-                }
-                _completed = true;
-                if (!_signaled)
-                {
-                    _signaled = true;
-                    release = true;
-                }
-            }
-            if (release)
-            {
-                _signal.Release();
             }
         }
     }

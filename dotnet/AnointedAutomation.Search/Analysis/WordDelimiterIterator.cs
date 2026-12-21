@@ -13,33 +13,138 @@ namespace AnointedAutomation.Search.Analysis
     /// changes, delimiter characters, English possessives).</summary>
     internal sealed class WordDelimiterIterator
     {
-        internal const int Lower = 0x01;
-        internal const int Upper = 0x02;
-        internal const int Digit = 0x04;
-        internal const int SubwordDelim = 0x08;
         internal const int Alpha = 0x03;
         internal const int AlphaNum = 0x07;
+        internal const int Digit = 0x04;
         internal const int Done = -1;
+        internal const int Lower = 0x01;
+        internal const int SubwordDelim = 0x08;
+        internal const int Upper = 0x02;
 
         private static readonly byte[] DefaultTable = BuildDefaultTable();
-
-        private char[] _text = Array.Empty<char>();
-        private int _length;
-        private int _startBounds;
-        private int _endBounds;
-        internal int Current;
-        internal int End;
-        private bool _hasFinalPossessive;
         private readonly bool _splitOnCaseChange;
         private readonly bool _splitOnNumerics;
         private readonly bool _stemEnglishPossessive;
+        internal int Current;
+        internal int End;
+        private int _endBounds;
+        private bool _hasFinalPossessive;
+        private int _length;
         private bool _skipPossessive;
+        private int _startBounds;
+
+        private char[] _text = Array.Empty<char>();
 
         internal WordDelimiterIterator(bool splitOnCaseChange, bool splitOnNumerics, bool stemEnglishPossessive)
         {
             _splitOnCaseChange = splitOnCaseChange;
             _splitOnNumerics = splitOnNumerics;
             _stemEnglishPossessive = stemEnglishPossessive;
+        }
+
+        internal static int GetType(char ch)
+        {
+            UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory(ch);
+            switch (category)
+            {
+                case UnicodeCategory.UppercaseLetter:
+                    return Upper;
+                case UnicodeCategory.LowercaseLetter:
+                    return Lower;
+                case UnicodeCategory.DecimalDigitNumber:
+                case UnicodeCategory.LetterNumber:
+                case UnicodeCategory.OtherNumber:
+                    return Digit;
+                case UnicodeCategory.Surrogate:
+                    return Alpha | Digit;
+                default:
+                    return GetLetterOrDelimiterType(category);
+            }
+        }
+
+        internal static bool IsAlpha(int type) => (type & Alpha) != 0;
+
+        internal static bool IsDigit(int type) => (type & Digit) != 0;
+
+        internal bool IsSingleWord()
+        {
+            if (_hasFinalPossessive)
+            {
+                return Current == _startBounds && End == _endBounds - 2;
+            }
+            return Current == _startBounds && End == _endBounds;
+        }
+
+        internal static bool IsSubwordDelim(int type) => (type & SubwordDelim) != 0;
+
+        internal static bool IsUpper(int type) => (type & Upper) != 0;
+
+        internal int Next()
+        {
+            Current = End;
+            if (Current == Done)
+            {
+                return Done;
+            }
+            if (_skipPossessive)
+            {
+                Current += 2;
+                _skipPossessive = false;
+            }
+            int lastType = 0;
+            while (Current < _endBounds)
+            {
+                lastType = CharType(_text[Current]);
+                if (!IsSubwordDelim(lastType))
+                {
+                    break;
+                }
+                Current++;
+            }
+            if (Current >= _endBounds)
+            {
+                return End = Done;
+            }
+            for (End = Current + 1; End < _endBounds; End++)
+            {
+                int type = CharType(_text[End]);
+                if (IsBreak(lastType, type))
+                {
+                    break;
+                }
+                lastType = type;
+            }
+            if (End < _endBounds - 1 && EndsWithPossessive(End + 2))
+            {
+                _skipPossessive = true;
+            }
+            return End;
+        }
+
+        internal void SetText(char[] text, int length)
+        {
+            _text = text;
+            _length = _endBounds = length;
+            Current = _startBounds = End = 0;
+            _skipPossessive = _hasFinalPossessive = false;
+            SetBounds();
+        }
+
+        internal int Type()
+        {
+            if (End == Done)
+            {
+                return 0;
+            }
+            int type = CharType(_text[Current]);
+            switch (type)
+            {
+                case Lower:
+                case Upper:
+                    return Alpha;
+                default:
+                    return type;
+            }
         }
 
         private static byte[] BuildDefaultTable()
@@ -70,68 +175,43 @@ namespace AnointedAutomation.Search.Analysis
             return tab;
         }
 
-        internal int Next()
+        private static int CharType(char ch)
         {
-            Current = End;
-            if (Current == Done)
+            if (ch < DefaultTable.Length)
             {
-                return Done;
+                return DefaultTable[ch];
             }
-            if (_skipPossessive)
-            {
-                Current += 2;
-                _skipPossessive = false;
-            }
-            int lastType = 0;
-            while (Current < _endBounds && IsSubwordDelim(lastType = CharType(_text[Current])))
-            {
-                Current++;
-            }
-            if (Current >= _endBounds)
-            {
-                return End = Done;
-            }
-            for (End = Current + 1; End < _endBounds; End++)
-            {
-                int type = CharType(_text[End]);
-                if (IsBreak(lastType, type))
-                {
-                    break;
-                }
-                lastType = type;
-            }
-            if (End < _endBounds - 1 && EndsWithPossessive(End + 2))
-            {
-                _skipPossessive = true;
-            }
-            return End;
+            return GetType(ch);
         }
 
-        internal int Type()
+        private bool EndsWithPossessive(int pos)
         {
-            if (End == Done)
+            return _stemEnglishPossessive
+                && pos > 2
+                && _text[pos - 2] == '\''
+                && (_text[pos - 1] == 's' || _text[pos - 1] == 'S')
+                && IsAlpha(CharType(_text[pos - 3]))
+                && (pos == _endBounds || IsSubwordDelim(CharType(_text[pos])));
+        }
+
+        private static int GetLetterOrDelimiterType(UnicodeCategory category)
+        {
+            switch (category)
             {
-                return 0;
-            }
-            int type = CharType(_text[Current]);
-            switch (type)
-            {
-                case Lower:
-                case Upper:
+                case UnicodeCategory.TitlecaseLetter:
+                case UnicodeCategory.ModifierLetter:
+                case UnicodeCategory.OtherLetter:
+                case UnicodeCategory.NonSpacingMark:
+                case UnicodeCategory.EnclosingMark:
+                case UnicodeCategory.SpacingCombiningMark:
                     return Alpha;
                 default:
-                    return type;
+                    return SubwordDelim;
             }
         }
 
-        internal void SetText(char[] text, int length)
-        {
-            _text = text;
-            _length = _endBounds = length;
-            Current = _startBounds = End = 0;
-            _skipPossessive = _hasFinalPossessive = false;
-            SetBounds();
-        }
+        private static bool IsAlphaNumericBoundary(int previous, int current) =>
+            (IsAlpha(previous) && IsDigit(current)) || (IsDigit(previous) && IsAlpha(current));
 
         private bool IsBreak(int lastType, int type)
         {
@@ -147,20 +227,11 @@ namespace AnointedAutomation.Search.Analysis
             {
                 return false;
             }
-            else if (!_splitOnNumerics && ((IsAlpha(lastType) && IsDigit(type)) || (IsDigit(lastType) && IsAlpha(type))))
+            else if (!_splitOnNumerics && IsAlphaNumericBoundary(lastType, type))
             {
                 return false;
             }
             return true;
-        }
-
-        internal bool IsSingleWord()
-        {
-            if (_hasFinalPossessive)
-            {
-                return Current == _startBounds && End == _endBounds - 2;
-            }
-            return Current == _startBounds && End == _endBounds;
         }
 
         private void SetBounds()
@@ -179,58 +250,5 @@ namespace AnointedAutomation.Search.Analysis
             }
             Current = _startBounds;
         }
-
-        private bool EndsWithPossessive(int pos)
-        {
-            return _stemEnglishPossessive
-                && pos > 2
-                && _text[pos - 2] == '\''
-                && (_text[pos - 1] == 's' || _text[pos - 1] == 'S')
-                && IsAlpha(CharType(_text[pos - 3]))
-                && (pos == _endBounds || IsSubwordDelim(CharType(_text[pos])));
-        }
-
-        private static int CharType(char ch)
-        {
-            if (ch < DefaultTable.Length)
-            {
-                return DefaultTable[ch];
-            }
-            return GetType(ch);
-        }
-
-        internal static int GetType(char ch)
-        {
-            switch (CharUnicodeInfo.GetUnicodeCategory(ch))
-            {
-                case UnicodeCategory.UppercaseLetter:
-                    return Upper;
-                case UnicodeCategory.LowercaseLetter:
-                    return Lower;
-                case UnicodeCategory.TitlecaseLetter:
-                case UnicodeCategory.ModifierLetter:
-                case UnicodeCategory.OtherLetter:
-                case UnicodeCategory.NonSpacingMark:
-                case UnicodeCategory.EnclosingMark:
-                case UnicodeCategory.SpacingCombiningMark:
-                    return Alpha;
-                case UnicodeCategory.DecimalDigitNumber:
-                case UnicodeCategory.LetterNumber:
-                case UnicodeCategory.OtherNumber:
-                    return Digit;
-                case UnicodeCategory.Surrogate:
-                    return Alpha | Digit;
-                default:
-                    return SubwordDelim;
-            }
-        }
-
-        internal static bool IsAlpha(int type) => (type & Alpha) != 0;
-
-        internal static bool IsDigit(int type) => (type & Digit) != 0;
-
-        internal static bool IsSubwordDelim(int type) => (type & SubwordDelim) != 0;
-
-        internal static bool IsUpper(int type) => (type & Upper) != 0;
     }
 }

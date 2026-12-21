@@ -16,14 +16,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 () => new AdGrantsFinding(" ", AdGrantSeverity.Error, "Message.", PolicySources.ComplianceGuide, FindingConfidence.Confirmed));
         }
 
-        /// <summary>A finding with the undetermined severity is refused, so every finding matters to the counts.</summary>
-        [Fact]
-        public void Finding_SeverityNone_Throws()
-        {
-            Assert.Throws<ArgumentException>(
-                () => new AdGrantsFinding("account-ctr", AdGrantSeverity.None, "Message.", PolicySources.ComplianceGuide, FindingConfidence.Confirmed));
-        }
-
         /// <summary>A finding carries the policy URL and the verified date on its own.</summary>
         [Fact]
         public void Finding_CarriesSourceUrlAndVerifiedDate()
@@ -41,6 +33,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Equal(FindingConfidence.Unconfirmed, finding.confidence);
         }
 
+        /// <summary>A finding with the undetermined severity is refused, so every finding matters to the counts.</summary>
+        [Fact]
+        public void Finding_SeverityNone_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => new AdGrantsFinding("account-ctr", AdGrantSeverity.None, "Message.", PolicySources.ComplianceGuide, FindingConfidence.Confirmed));
+        }
+
         /// <summary>The finding line names the severity, the rule, the message and the subject.</summary>
         [Fact]
         public void Finding_ToString_NamesSeverityRuleAndSubject()
@@ -53,6 +53,30 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 FindingConfidence.Confirmed);
 
             Assert.Equal("[Error] sitelinks: Add sitelinks.", finding.ToString());
+        }
+
+        /// <summary>A Quality Score above 10 is refused, because the export cannot report one.</summary>
+        [Fact]
+        public void Keyword_ScoreAboveTen_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new KeywordData("mentoring", 11, null, null));
+        }
+
+        /// <summary>Clicks above impressions are refused, so a CTR cannot be above 100 percent.</summary>
+        [Fact]
+        public void MonthlyPerformance_ClicksAboveImpressions_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => SampleAccount.Month((2026, 1), 10, 20, 0));
+        }
+
+        /// <summary>A month with no impressions has a CTR of zero, which the CTR rule counts as a miss.</summary>
+        [Fact]
+        public void MonthlyPerformance_NoImpressions_HasZeroCtr()
+        {
+            MonthlyPerformance month = SampleAccount.Month((2026, 1), 0, 0, 0);
+
+            Assert.True(month.ClickThroughRatePercent.HasValue);
+            Assert.Equal(0m, month.ClickThroughRatePercent.Value);
         }
 
         /// <summary>Every policy source is an https page with a verified date.</summary>
@@ -76,11 +100,37 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Contains("no-such-page", error.Message, StringComparison.Ordinal);
         }
 
-        /// <summary>A Quality Score above 10 is refused, because the export cannot report one.</summary>
+        /// <summary>A blank campaign cell makes an account level asset, not a campaign asset.</summary>
         [Fact]
-        public void Keyword_ScoreAboveTen_Throws()
+        public void SitelinkAsset_BlankCampaign_IsAccountLevel()
         {
-            Assert.Throws<ArgumentException>(() => new KeywordData("mentoring", 11));
+            SitelinkAsset asset = new SitelinkAsset("Donate", "https://example.org/donate", EntityStatus.Enabled, " ");
+
+            Assert.Null(asset.campaignName);
+        }
+
+        /// <summary>A sitelink asset without text is refused, because the uniqueness key needs it.</summary>
+        [Fact]
+        public void SitelinkAsset_BlankText_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => new SitelinkAsset(" ", "https://example.org/donate", EntityStatus.Enabled, null));
+        }
+
+        /// <summary>A sitelink asset whose final URL is not an absolute web address is refused.</summary>
+        [Fact]
+        public void SitelinkAsset_InvalidUrl_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => new SitelinkAsset("Donate", "not a web address", EntityStatus.Enabled, null));
+        }
+
+        /// <summary>A sitelink asset with an unknown status is refused, so a missing status is never guessed.</summary>
+        [Fact]
+        public void SitelinkAsset_UnknownStatus_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => new SitelinkAsset("Donate", "https://example.org/donate", EntityStatus.Unknown, null));
         }
 
         /// <summary>An account snapshot needs a campaign, so an empty export is never a silent pass.</summary>
@@ -91,25 +141,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 () => new AccountSnapshot(
                     new List<CampaignData>().AsReadOnly(),
                     new List<MonthlyPerformance>().AsReadOnly(),
-                    2,
+                    SampleAccount.TwoSitelinks(),
                     new ConversionTracking(true, ConversionCategory.Other)));
-        }
-
-        /// <summary>Clicks above impressions are refused, so a CTR cannot be above 100 percent.</summary>
-        [Fact]
-        public void MonthlyPerformance_ClicksAboveImpressions_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => SampleAccount.Month(2026, 1, 10, 20, 0));
-        }
-
-        /// <summary>A month with no impressions has a CTR of zero, which the CTR rule counts as a miss.</summary>
-        [Fact]
-        public void MonthlyPerformance_NoImpressions_HasZeroCtr()
-        {
-            MonthlyPerformance month = SampleAccount.Month(2026, 1, 0, 0, 0);
-
-            Assert.True(month.ClickThroughRatePercent.HasValue);
-            Assert.Equal(0m, month.ClickThroughRatePercent.Value);
         }
     }
 }

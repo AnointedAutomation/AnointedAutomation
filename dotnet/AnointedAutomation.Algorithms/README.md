@@ -60,6 +60,7 @@ The scalar algorithms come from the Stride game engine, in five pattern-named ar
 - Binary rounding: `next-power-of-two`, `previous-power-of-two`, `align-up`, `align-down`, `is-aligned`.
 - Angles: `degrees-to-radians` and the degree, radian, gradian and revolution conversions.
 - Color: `srgb-to-linear`, `linear-to-srgb`.
+- Hashing: `stable-bucket` puts a salt and key in the same bucket every run for percentage rollouts, A/B splits and sharding.
 
 ```csharp
 using AnointedAutomation.Algorithms.Interpolation;
@@ -106,7 +107,7 @@ Run `dotnet run calc.cs`. The first run builds; cached runs take about 0.3 s.
 
 ## API overview
 
-Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color` and `AnointedAutomation.Algorithms`.
+Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs` and `AnointedAutomation.Algorithms`.
 
 | Type | Kind | Purpose |
 |---|---|---|
@@ -119,6 +120,7 @@ Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorith
 | `BinaryMath` | static class | `NextPowerOfTwo`, `PreviousPowerOfTwo`, `AlignUp`, `AlignDown` and `IsAligned` round whole numbers to powers of two and to alignments. |
 | `AngleConversion` | static class | The eleven conversions between degrees, radians, gradians and revolutions. |
 | `SrgbColor` | static class | `SRgbToLinear(value)` and `LinearToSRgb(value)` convert one color channel between the screen and linear light. |
+| `TopologicalSort` | static class | `TryStableOrder(nodeCount, edgeFrom, edgeTo, out order, out cycle)` orders nodes with prerequisites first and returns a cycle when ordering fails. |
 | `AlgorithmCatalog` | static class | `All` lists every algorithm, and `TryFind(name, out info)` finds one by its kebab-case name. |
 | `AlgorithmInfo` | sealed class | One catalog entry: name, pattern, inputs, output, example, `Method` and `Parameters`. |
 | `AlgorithmAttribute` | attribute | Describes one public static method: name, pattern, inputs, output and example. |
@@ -151,6 +153,15 @@ Versions 1 to 10 are supported (up to 57 x 57 modules). The maximum payload, in 
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging): renders a `QrMatrix` to SVG or PNG.
 
 ## Release notes
+
+### 1.1.5: stable bucket
+
+- `AnointedAutomation.Algorithms.Hashing.StableBucket.Bucket(salt, key, buckets)` hashes the UTF-8 bytes of `salt + "\n" + key` with SHA-256, reads the first 8 bytes big-endian as a `ulong` and returns that value modulo `buckets`, so the same key always lands in the same bucket across runs and platforms.
+
+### 1.1.4: topological sort
+
+- `AnointedAutomation.Algorithms.Graphs.TopologicalSort.TryStableOrder(nodeCount, edgeFrom, edgeTo, out order, out cycle)` orders nodes with a stable Kahn sort (lowest ready index first) and returns one cycle when ordering fails. A self-loop is a cycle of one node.
+- Bad arrays throw, and the algorithm is listed in the catalog as `topological-sort`.
 
 ### 1.1.3: scalar math from Stride
 

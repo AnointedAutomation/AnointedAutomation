@@ -8,9 +8,22 @@ namespace AnointedAutomation.Concepts.Tests
 {
     public class PresenceTests
     {
-        private static Act Mercy()
+
+        [Fact]
+        public void Grounding_LifeMatchesFoundation()
         {
-            return new Act("a mercy", VirtueCatalog.Concept(VirtueId.Compassion));
+            Assert.Equal(1.0, Grounding.InGod().Life);
+            Assert.Equal(0.5, Grounding.InIdol("Baal").Life);
+            Assert.Equal(0.75, Grounding.Divided().Life);
+            Assert.Equal(0.0, Grounding.Groundless().Life);
+        }
+
+        [Fact]
+        public void Presence_EmpowermentIsBinary()
+        {
+            Assert.Equal(1.0, Presence.HolySpirit().Empowerment);
+            Assert.Equal(0.0, Presence.Absent().Empowerment);
+            Assert.Throws<System.ArgumentNullException>(() => { Presence.HolySpirit().Complete(NullArgument.Of<Resolution>()); });
         }
 
         [Fact]
@@ -24,22 +37,6 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.True(triune.Coherence > 0.0);
             Assert.Equal(plain.Coherence, triune.Coherence);
             Assert.Single(reality.Tablets.History());
-        }
-
-        [Fact]
-        public void Witness_WithoutTheSpirit_HasNoCoherence()
-        {
-            Resolution resolution = Reality.Revealed().Witness(Mercy(), Grounding.InGod(), Presence.Absent());
-
-            Assert.Equal(0.0, resolution.Coherence);
-        }
-
-        [Fact]
-        public void Witness_WithoutGround_HasNoCoherence()
-        {
-            Resolution resolution = Reality.Revealed().Witness(Mercy(), Grounding.Groundless(), Presence.HolySpirit());
-
-            Assert.Equal(0.0, resolution.Coherence);
         }
 
         [Fact]
@@ -63,6 +60,28 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
+        public void Witness_RejectsNullPresence()
+        {
+            Assert.Throws<System.ArgumentNullException>(() => { Reality.Revealed().Witness(Mercy(), Grounding.InGod(), NullArgument.Of<Presence>()); });
+        }
+
+        [Fact]
+        public void Witness_WithoutGround_HasNoCoherence()
+        {
+            Resolution resolution = Reality.Revealed().Witness(Mercy(), Grounding.Groundless(), Presence.HolySpirit());
+
+            Assert.Equal(0.0, resolution.Coherence);
+        }
+
+        [Fact]
+        public void Witness_WithoutTheSpirit_HasNoCoherence()
+        {
+            Resolution resolution = Reality.Revealed().Witness(Mercy(), Grounding.InGod(), Presence.Absent());
+
+            Assert.Equal(0.0, resolution.Coherence);
+        }
+
+        [Fact]
         public void Word_SpeaksUnderTheTriadicRule()
         {
             Word word = new Word(Reality.Revealed());
@@ -70,28 +89,9 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Equal(0.0, word.Speak(Mercy(), Grounding.InGod(), Presence.Absent()).Coherence);
             Assert.True(word.Speak(Mercy(), Grounding.InGod(), Presence.HolySpirit()).Coherence > 0.0);
         }
-
-        [Fact]
-        public void Presence_EmpowermentIsBinary()
+        private static Act Mercy()
         {
-            Assert.Equal(1.0, Presence.HolySpirit().Empowerment);
-            Assert.Equal(0.0, Presence.Absent().Empowerment);
-            Assert.Throws<System.ArgumentNullException>(() => { Presence.HolySpirit().Complete(NullArgument.Of<Resolution>()); });
-        }
-
-        [Fact]
-        public void Grounding_LifeMatchesFoundation()
-        {
-            Assert.Equal(1.0, Grounding.InGod().Life);
-            Assert.Equal(0.5, Grounding.InIdol("Baal").Life);
-            Assert.Equal(0.75, Grounding.Divided().Life);
-            Assert.Equal(0.0, Grounding.Groundless().Life);
-        }
-
-        [Fact]
-        public void Witness_RejectsNullPresence()
-        {
-            Assert.Throws<System.ArgumentNullException>(() => { Reality.Revealed().Witness(Mercy(), Grounding.InGod(), NullArgument.Of<Presence>()); });
+            return new Act("a mercy", VirtueCatalog.Concept(VirtueId.Compassion));
         }
     }
 }

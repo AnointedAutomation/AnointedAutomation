@@ -20,11 +20,11 @@ namespace AnointedAutomation.SSO.UI
         /// <summary>The local cookie scheme the session lives in. Default <c>Cookies</c>.</summary>
         public string CookieScheme { get; set; } = CookieAuthenticationDefaults.AuthenticationScheme;
 
-        /// <summary>The query (start) or form/query (sign-out) parameter carrying the return target. Default <c>returnTo</c>.</summary>
-        public string ReturnToParam { get; set; } = AnointedButtonLook.DefaultReturnToParam;
-
         /// <summary>Where to land when no safe return target was given. Must be a same-site path. Default <c>/</c>.</summary>
         public string DefaultReturnPath { get; set; } = "/";
+
+        /// <summary>The query (start) or form/query (sign-out) parameter carrying the return target. Default <c>returnTo</c>.</summary>
+        public string ReturnToParam { get; set; } = AnointedButtonLook.DefaultReturnToParam;
 
         /// <summary>
         /// Also sign out at Anointed Automation (RP-initiated logout) when the challenge scheme is OpenID Connect and the

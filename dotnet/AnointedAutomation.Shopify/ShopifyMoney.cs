@@ -18,24 +18,6 @@ namespace AnointedAutomation.Shopify
     /// <summary>Shopify MoneyBag (<c>amountSet.shopMoney</c>) extraction over System.Text.Json.</summary>
     public static class ShopifyMoney
     {
-        /// <summary>
-        /// Reads (<c>amount</c> as decimal, <c>currencyCode</c>) of <c>parent.setName.shopMoney</c>. A string amount is
-        /// parsed with <see cref="NumberStyles.Number"/> invariant; a number amount is read exactly. Returns false (amount 0,
-        /// currency null, both meaningless) when the set or shopMoney is missing or not an object, the amount is missing or
-        /// unparseable, or the currency is missing or empty. Never fabricates a value.
-        /// </summary>
-        public static bool TryRead(JsonElement parent, string setName, out decimal amount, [NotNullWhen(true)] out string? currency)
-        {
-            string? failure = TryReadCore(parent, setName, out amount, out string? read);
-            if (failure == null && read != null)
-            {
-                currency = read;
-                return true;
-            }
-
-            currency = null;
-            return false;
-        }
 
         /// <summary>
         /// Reads (<c>amount</c> as decimal, <c>currencyCode</c>) of <c>parent.setName.shopMoney</c>, like
@@ -60,6 +42,53 @@ namespace AnointedAutomation.Shopify
         }
 
         /// <summary>
+        /// <see cref="ReadAmountDoubleOrZero"/>, but when the MoneyBag amount is missing or unparseable, falls back to a
+        /// flat <c>parent.amount</c> (same lenient parse); 0 when neither parses.
+        /// </summary>
+        public static double ReadAmountDoubleOrFlatOrZero(JsonElement parent, string setName)
+        {
+            JsonElement amount = ShopMoneyElement(parent, setName).GetElementOrDefault("amount");
+            if (amount.TryGetDoubleLenient(out double d))
+            {
+                return d;
+            }
+
+            return parent.GetElementOrDefault("amount").TryGetDoubleLenient(out double flat) ? flat : 0;
+        }
+
+        /// <summary>
+        /// <c>parent.setName.shopMoney.amount</c> as a double: a JSON number, or a string parsed with
+        /// <see cref="NumberStyles.Float"/> invariant; 0 otherwise.
+        /// </summary>
+        public static double ReadAmountDoubleOrZero(JsonElement parent, string setName)
+        {
+            JsonElement amount = ShopMoneyElement(parent, setName).GetElementOrDefault("amount");
+            return amount.TryGetDoubleLenient(out double d) ? d : 0;
+        }
+
+        /// <summary><c>parent.setName.shopMoney.currencyCode</c> when it is a JSON string; otherwise null.</summary>
+        public static string? ReadCurrencyOrNull(JsonElement parent, string setName) =>
+            ShopMoneyElement(parent, setName).GetStringOrNull("currencyCode");
+        /// <summary>
+        /// Reads (<c>amount</c> as decimal, <c>currencyCode</c>) of <c>parent.setName.shopMoney</c>. A string amount is
+        /// parsed with <see cref="NumberStyles.Number"/> invariant; a number amount is read exactly. Returns false (amount 0,
+        /// currency null, both meaningless) when the set or shopMoney is missing or not an object, the amount is missing or
+        /// unparseable, or the currency is missing or empty. Never fabricates a value.
+        /// </summary>
+        public static bool TryRead(JsonElement parent, string setName, out decimal amount, [NotNullWhen(true)] out string? currency)
+        {
+            string? failure = TryReadCore(parent, setName, out amount, out string? read);
+            if (failure == null && read != null)
+            {
+                currency = read;
+                return true;
+            }
+
+            currency = null;
+            return false;
+        }
+
+        /// <summary>
         /// Reads <c>parent.setName.shopMoney.amount</c> as a decimal (JSON number, or a string parsed with
         /// <see cref="NumberStyles.Number"/> invariant). Returns false when it is missing or unparseable. Currency is not read.
         /// </summary>
@@ -68,6 +97,12 @@ namespace AnointedAutomation.Shopify
             decimal? parsed = ShopMoneyElement(parent, setName).GetDecimalCoercedOrNull("amount", NumberStyles.Number);
             amount = parsed.HasValue ? parsed.Value : 0m;
             return parsed.HasValue;
+        }
+
+        private static JsonElement ShopMoneyElement(JsonElement parent, string setName)
+        {
+            JsonElement set = parent.GetElementOrDefault(setName);
+            return set.GetElementOrDefault("shopMoney");
         }
 
         private static string? TryReadCore(JsonElement parent, string setName, out decimal amount, out string? currency)
@@ -100,41 +135,6 @@ namespace AnointedAutomation.Shopify
             amount = parsed.Value;
             currency = code;
             return null;
-        }
-
-        /// <summary>
-        /// <c>parent.setName.shopMoney.amount</c> as a double: a JSON number, or a string parsed with
-        /// <see cref="NumberStyles.Float"/> invariant; 0 otherwise.
-        /// </summary>
-        public static double ReadAmountDoubleOrZero(JsonElement parent, string setName)
-        {
-            JsonElement amount = ShopMoneyElement(parent, setName).GetElementOrDefault("amount");
-            return amount.TryGetDoubleLenient(out double d) ? d : 0;
-        }
-
-        /// <summary>
-        /// <see cref="ReadAmountDoubleOrZero"/>, but when the MoneyBag amount is missing or unparseable, falls back to a
-        /// flat <c>parent.amount</c> (same lenient parse); 0 when neither parses.
-        /// </summary>
-        public static double ReadAmountDoubleOrFlatOrZero(JsonElement parent, string setName)
-        {
-            JsonElement amount = ShopMoneyElement(parent, setName).GetElementOrDefault("amount");
-            if (amount.TryGetDoubleLenient(out double d))
-            {
-                return d;
-            }
-
-            return parent.GetElementOrDefault("amount").TryGetDoubleLenient(out double flat) ? flat : 0;
-        }
-
-        /// <summary><c>parent.setName.shopMoney.currencyCode</c> when it is a JSON string; otherwise null.</summary>
-        public static string? ReadCurrencyOrNull(JsonElement parent, string setName) =>
-            ShopMoneyElement(parent, setName).GetStringOrNull("currencyCode");
-
-        private static JsonElement ShopMoneyElement(JsonElement parent, string setName)
-        {
-            JsonElement set = parent.GetElementOrDefault(setName);
-            return set.GetElementOrDefault("shopMoney");
         }
     }
 }

@@ -9,6 +9,7 @@ using System.Net.Http;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Logging;
 using AnointedAutomation.SEO.Audit;
 
 namespace AnointedAutomation.SEO.Cli
@@ -16,35 +17,35 @@ namespace AnointedAutomation.SEO.Cli
     /// <summary>The parsed command line.</summary>
     internal sealed class SeoCliOptions
     {
-        internal string? Target { get; set; }
-
-        internal bool Json { get; set; }
-
-        internal bool Quiet { get; set; }
-
-        internal bool CheckMarkdown { get; set; } = true;
+        internal bool AllowPrivateHosts { get; set; }
 
         internal bool CheckLinks { get; set; } = true;
 
-        internal int MaxUrls { get; set; } = 50;
+        internal bool CheckMarkdown { get; set; } = true;
 
         internal int Concurrency { get; set; } = 4;
+
+        internal int? FailUnder { get; set; }
+
+        internal bool Help { get; set; }
+
+        internal bool Json { get; set; }
+
+        internal int MaxPages { get; set; } = 25;
+
+        internal int MaxUrls { get; set; } = 50;
 
         internal bool Pages { get; set; }
 
         internal List<string> PageUrls { get; } = new List<string>();
 
-        internal string? UrlFile { get; set; }
+        internal bool Quiet { get; set; }
 
-        internal int MaxPages { get; set; } = 25;
-
-        internal bool AllowPrivateHosts { get; set; }
-
-        internal int? FailUnder { get; set; }
+        internal string? Target { get; set; }
 
         internal TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
 
-        internal bool Help { get; set; }
+        internal string? UrlFile { get; set; }
 
         internal bool Version { get; set; }
     }
@@ -56,9 +57,8 @@ namespace AnointedAutomation.SEO.Cli
     /// </summary>
     internal static class SeoCli
     {
-        internal const int Passed = 0;
         internal const int Failed = 1;
-        internal const int UsageError = 2;
+        internal const int Passed = 0;
 
         internal const string Usage =
             """
@@ -99,6 +99,26 @@ namespace AnointedAutomation.SEO.Cli
               2  the arguments were invalid
 
             """;
+        internal const int UsageError = 2;
+
+        /// <summary>Parses the command line.</summary>
+        /// <param name="args">The command line, without the executable name.</param>
+        /// <returns>The parsed options. An invalid argument throws.</returns>
+        /// <exception cref="ArgumentException">An option is unknown or has no valid value, or two URLs are given.</exception>
+        internal static SeoCliOptions Parse(string[] args)
+        {
+            SeoCliOptions options = new SeoCliOptions();
+            int start = args.Length > 0 && string.Equals(args[0], "audit", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            for (int i = start; i < args.Length; i++)
+            {
+                ApplyArgument(options, args, ref i);
+            }
+            if (options.Pages && (options.PageUrls.Count > 0 || options.UrlFile != null))
+            {
+                throw new ArgumentException("--pages cannot be combined with --page-url or --url-file.");
+            }
+            return options;
+        }
 
         /// <summary>Runs the tool.</summary>
         /// <param name="args">The command line, without the executable name.</param>
@@ -119,18 +139,9 @@ namespace AnointedAutomation.SEO.Cli
             Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveHost = null,
             CancellationToken cancellationToken = default)
         {
-            if (args == null)
-            {
-                throw new ArgumentNullException(nameof(args));
-            }
-            if (output == null)
-            {
-                throw new ArgumentNullException(nameof(output));
-            }
-            if (error == null)
-            {
-                throw new ArgumentNullException(nameof(error));
-            }
+            ArgumentNullException.ThrowIfNull(args);
+            ArgumentNullException.ThrowIfNull(output);
+            ArgumentNullException.ThrowIfNull(error);
 
             SeoCliOptions options;
             try
@@ -139,27 +150,28 @@ namespace AnointedAutomation.SEO.Cli
             }
             catch (ArgumentException exception)
             {
-                error.WriteLine(exception.Message);
-                error.WriteLine();
-                error.Write(Usage);
+                LogMessage.Warning("The SEO command line was rejected.", exception);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                await error.WriteLineAsync().ConfigureAwait(false);
+                await error.WriteAsync(Usage).ConfigureAwait(false);
                 return UsageError;
             }
 
             if (options.Help)
             {
-                output.Write(Usage);
+                await output.WriteAsync(Usage).ConfigureAwait(false);
                 return Passed;
             }
             if (options.Version)
             {
-                output.WriteLine(Version());
+                await output.WriteLineAsync(Version()).ConfigureAwait(false);
                 return Passed;
             }
             if (options.Target == null)
             {
-                error.WriteLine("A directory or URL is required.");
-                error.WriteLine();
-                error.Write(Usage);
+                await error.WriteLineAsync("A directory or URL is required.").ConfigureAwait(false);
+                await error.WriteLineAsync().ConfigureAwait(false);
+                await error.WriteAsync(Usage).ConfigureAwait(false);
                 return UsageError;
             }
 
@@ -168,316 +180,97 @@ namespace AnointedAutomation.SEO.Cli
             {
                 if (pageMode)
                 {
-                    error.WriteLine("Page flags apply only to URL audits.");
+                    await error.WriteLineAsync("Page flags apply only to URL audits.").ConfigureAwait(false);
                     return UsageError;
                 }
-                try
-                {
-                    RepositoryAuditResult repository = RepositoryAudit.Check(options.Target);
-                    bool repositoryPassed = repository.Report.Passed
-                        && (options.FailUnder == null || repository.Report.Score >= options.FailUnder.Value);
-                    if (!options.Quiet)
-                    {
-                        if (options.Json)
-                        {
-                            output.WriteLine(repository.ToJson());
-                        }
-                        else
-                        {
-                            output.Write(repository.ToText());
-                        }
-                    }
-                    return repositoryPassed ? Passed : Failed;
-                }
-                catch (ArgumentException exception)
-                {
-                    error.WriteLine(exception.Message);
-                    return UsageError;
-                }
-                catch (IOException exception)
-                {
-                    error.WriteLine(exception.Message);
-                    return UsageError;
-                }
-                catch (UnauthorizedAccessException exception)
-                {
-                    error.WriteLine(exception.Message);
-                    return UsageError;
-                }
+                return await RunRepositoryAsync(options, options.Target, output, error).ConfigureAwait(false);
             }
             if (!options.Target.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                 && !options.Target.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             {
-                error.WriteLine("The directory does not exist: " + options.Target + ".");
-                error.WriteLine();
-                error.Write(Usage);
+                await error.WriteLineAsync("The directory does not exist: " + options.Target + ".").ConfigureAwait(false);
+                await error.WriteLineAsync().ConfigureAwait(false);
+                await error.WriteAsync(Usage).ConfigureAwait(false);
                 return UsageError;
             }
 
-            List<string> pageUrls = new List<string>(options.PageUrls);
-            using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            SeoAuditOptions auditOptions = new SeoAuditOptions
             {
-                timeout.CancelAfter(options.Timeout);
-                try
-                {
-                    if (options.UrlFile != null)
-                    {
-                        ReadUrlFile(options.UrlFile, pageUrls);
-                    }
-                    SeoAuditOptions auditOptions = new SeoAuditOptions
-                    {
-                        CheckMarkdown = options.CheckMarkdown,
-                        CheckLinks = options.CheckLinks,
-                        MaxUrls = options.MaxUrls,
-                        Concurrency = options.Concurrency,
-                        AllowPrivateHosts = options.AllowPrivateHosts,
-                        Handler = handler,
-                        ResolveHost = resolveHost,
-                    };
-                    if (pageMode)
-                    {
-                        PageAuditOptions pageOptions = new PageAuditOptions
-                        {
-                            Source = options.Pages ? PageSource.Sitemap : PageSource.List,
-                            Urls = options.Pages ? null : pageUrls,
-                            MaxPages = options.MaxPages,
-                            Concurrency = options.Concurrency,
-                        };
-                        SitePageAuditResult pageResult = await SeoAudit.CheckPagesAsync(
-                            options.Target, auditOptions, pageOptions, timeout.Token).ConfigureAwait(false);
+                CheckMarkdown = options.CheckMarkdown,
+                CheckLinks = options.CheckLinks,
+                MaxUrls = options.MaxUrls,
+                Concurrency = options.Concurrency,
+                AllowPrivateHosts = options.AllowPrivateHosts,
+                Handler = handler,
+                ResolveHost = resolveHost,
+            };
+            return await RunUrlAsync(options, options.Target, auditOptions, output, error, cancellationToken).ConfigureAwait(false);
+        }
 
-                        bool pagePassed = !HasErrors(pageResult)
-                            && (options.FailUnder == null
-                                || (pageResult.Score >= options.FailUnder.Value
-                                    && (pageResult.Summary.PageScoreMin == null
-                                        || pageResult.Summary.PageScoreMin.Value >= options.FailUnder.Value)));
-                        if (!options.Quiet)
-                        {
-                            if (options.Json)
-                            {
-                                output.WriteLine(pageResult.ToJson());
-                            }
-                            else
-                            {
-                                output.Write(pageResult.ToText());
-                            }
-                        }
-                        return pagePassed ? Passed : Failed;
-                    }
-
-                    SeoAuditResult result = await SeoAudit.CheckAsync(options.Target, auditOptions, timeout.Token).ConfigureAwait(false);
-
-                    bool passed = result.Report.Passed
-                        && (options.FailUnder == null || result.Report.Score >= options.FailUnder.Value);
-                    if (!options.Quiet)
-                    {
-                        if (options.Json)
-                        {
-                            output.WriteLine(result.ToJson());
-                        }
-                        else
-                        {
-                            output.Write(result.ToText());
-                        }
-                    }
-                    return passed ? Passed : Failed;
-                }
-                catch (ArgumentException exception)
-                {
-                    error.WriteLine(exception.Message);
-                    error.WriteLine();
-                    error.Write(Usage);
-                    return UsageError;
-                }
-                catch (OperationCanceledException)
-                {
-                    error.WriteLine("The audit did not finish within " + options.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds.");
-                    return Failed;
-                }
+        private static void ApplyArgument(SeoCliOptions options, string[] args, ref int i)
+        {
+            string argument = args[i];
+            switch (argument)
+            {
+                case "-h":
+                case "--help":
+                    options.Help = true;
+                    break;
+                case "--version":
+                    options.Version = true;
+                    break;
+                case "--json":
+                    options.Json = true;
+                    break;
+                case "--quiet":
+                    options.Quiet = true;
+                    break;
+                case "--no-markdown":
+                    options.CheckMarkdown = false;
+                    break;
+                case "--no-links":
+                    options.CheckLinks = false;
+                    break;
+                case "--allow-private-hosts":
+                    options.AllowPrivateHosts = true;
+                    break;
+                default:
+                    ApplyValue(options, args, ref i, argument);
+                    break;
             }
         }
 
-        /// <summary>Parses the command line.</summary>
-        /// <param name="args">The command line, without the executable name.</param>
-        /// <returns>The parsed options. An invalid argument throws.</returns>
-        /// <exception cref="ArgumentException">An option is unknown or has no valid value, or two URLs are given.</exception>
-        internal static SeoCliOptions Parse(string[] args)
+        private static void ApplyValue(SeoCliOptions options, string[] args, ref int i, string argument)
         {
-            SeoCliOptions options = new SeoCliOptions();
-            int start = args.Length > 0 && string.Equals(args[0], "audit", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-            for (int i = start; i < args.Length; i++)
+            switch (argument)
             {
-                string argument = args[i];
-                switch (argument)
-                {
-                    case "-h":
-                    case "--help":
-                        options.Help = true;
-                        break;
-                    case "--version":
-                        options.Version = true;
-                        break;
-                    case "--json":
-                        options.Json = true;
-                        break;
-                    case "--quiet":
-                        options.Quiet = true;
-                        break;
-                    case "--no-markdown":
-                        options.CheckMarkdown = false;
-                        break;
-                    case "--no-links":
-                        options.CheckLinks = false;
-                        break;
-                    case "--allow-private-hosts":
-                        options.AllowPrivateHosts = true;
-                        break;
-                    case "--fail-under":
-                        options.FailUnder = ParseScore(Next(args, ref i, argument));
-                        break;
-                    case "--timeout":
-                        options.Timeout = ParseTimeout(Next(args, ref i, argument));
-                        break;
-                    case "--max-urls":
-                        options.MaxUrls = ParseMaxUrls(Next(args, ref i, argument));
-                        break;
-                    case "--pages":
-                        options.Pages = true;
-                        break;
-                    case "--page-url":
-                        options.PageUrls.Add(ParsePageUrl(Next(args, ref i, argument)));
-                        break;
-                    case "--url-file":
-                        options.UrlFile = ParseUrlFile(Next(args, ref i, argument));
-                        break;
-                    case "--max-pages":
-                        options.MaxPages = ParseMaxPages(Next(args, ref i, argument));
-                        break;
-                    case "--concurrency":
-                        options.Concurrency = ParseConcurrency(Next(args, ref i, argument));
-                        break;
-                    default:
-                        if (argument.StartsWith("-", StringComparison.Ordinal))
-                        {
-                            throw new ArgumentException("Unknown option: " + argument + ".");
-                        }
-                        if (options.Target != null)
-                        {
-                            throw new ArgumentException("Only one directory or URL can be audited at a time.");
-                        }
-                        options.Target = argument;
-                        break;
-                }
-            }
-            if (options.Pages && (options.PageUrls.Count > 0 || options.UrlFile != null))
-            {
-                throw new ArgumentException("--pages cannot be combined with --page-url or --url-file.");
-            }
-            return options;
-        }
-
-        private static string ParsePageUrl(string value)
-        {
-            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? parsed)
-                || (!string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
-                    && !string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
-            {
-                throw new ArgumentException("--page-url needs an absolute http or https URL.");
-            }
-            return value;
-        }
-
-        private static string ParseUrlFile(string value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                throw new ArgumentException("--url-file needs a path.");
-            }
-            return value;
-        }
-
-        private static int ParseMaxPages(string value)
-        {
-            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int maxPages)
-                || maxPages < 1
-                || maxPages > 500)
-            {
-                throw new ArgumentException("--max-pages needs a whole number from 1 to 500.");
-            }
-            return maxPages;
-        }
-
-        private static string Next(string[] args, ref int index, string option)
-        {
-            if (index + 1 >= args.Length)
-            {
-                throw new ArgumentException(option + " needs a value.");
-            }
-            index++;
-            return args[index];
-        }
-
-        private static int ParseScore(string value)
-        {
-            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int score) || score < 0 || score > 100)
-            {
-                throw new ArgumentException("--fail-under needs a score from 0 to 100.");
-            }
-            return score;
-        }
-
-        private static int ParseMaxUrls(string value)
-        {
-            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int maxUrls) || maxUrls < 0)
-            {
-                throw new ArgumentException("--max-urls needs a whole number that is 0 or more.");
-            }
-            return maxUrls;
-        }
-
-        private static int ParseConcurrency(string value)
-        {
-            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int concurrency)
-                || concurrency < 1
-                || concurrency > 16)
-            {
-                throw new ArgumentException("--concurrency needs a whole number from 1 to 16.");
-            }
-            return concurrency;
-        }
-
-        private static TimeSpan ParseTimeout(string value)
-        {
-            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
-                || seconds <= 0
-                || seconds > 600)
-            {
-                throw new ArgumentException("--timeout needs a number of seconds from 0 to 600.");
-            }
-            return TimeSpan.FromSeconds(seconds);
-        }
-
-        private static void ReadUrlFile(string path, List<string> urls)
-        {
-            try
-            {
-                foreach (string line in File.ReadLines(path))
-                {
-                    string trimmed = line.Trim();
-                    if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-                    urls.Add(trimmed);
-                }
-            }
-            catch (IOException exception)
-            {
-                throw new ArgumentException("The URL file could not be read: " + exception.Message, nameof(path), exception);
-            }
-            catch (UnauthorizedAccessException exception)
-            {
-                throw new ArgumentException("The URL file could not be read: " + exception.Message, nameof(path), exception);
+                case "--fail-under":
+                    options.FailUnder = ParseScore(Next(args, ref i, argument));
+                    break;
+                case "--timeout":
+                    options.Timeout = ParseTimeout(Next(args, ref i, argument));
+                    break;
+                case "--max-urls":
+                    options.MaxUrls = ParseMaxUrls(Next(args, ref i, argument));
+                    break;
+                case "--pages":
+                    options.Pages = true;
+                    break;
+                case "--page-url":
+                    options.PageUrls.Add(ParsePageUrl(Next(args, ref i, argument)));
+                    break;
+                case "--url-file":
+                    options.UrlFile = ParseUrlFile(Next(args, ref i, argument));
+                    break;
+                case "--max-pages":
+                    options.MaxPages = ParseMaxPages(Next(args, ref i, argument));
+                    break;
+                case "--concurrency":
+                    options.Concurrency = ParseConcurrency(Next(args, ref i, argument));
+                    break;
+                default:
+                    SetTarget(options, argument);
+                    break;
             }
         }
 
@@ -502,6 +295,252 @@ namespace AnointedAutomation.SEO.Cli
                 }
             }
             return false;
+        }
+
+        private static string Next(string[] args, ref int index, string option)
+        {
+            if (index + 1 >= args.Length)
+            {
+                throw new ArgumentException(option + " needs a value.");
+            }
+            index++;
+            return args[index];
+        }
+
+        private static int ParseConcurrency(string value)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int concurrency)
+                || concurrency < 1
+                || concurrency > 16)
+            {
+                throw new ArgumentException("--concurrency needs a whole number from 1 to 16.");
+            }
+            return concurrency;
+        }
+
+        private static int ParseMaxPages(string value)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int maxPages)
+                || maxPages < 1
+                || maxPages > 500)
+            {
+                throw new ArgumentException("--max-pages needs a whole number from 1 to 500.");
+            }
+            return maxPages;
+        }
+
+        private static int ParseMaxUrls(string value)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int maxUrls) || maxUrls < 0)
+            {
+                throw new ArgumentException("--max-urls needs a whole number that is 0 or more.");
+            }
+            return maxUrls;
+        }
+
+        private static string ParsePageUrl(string value)
+        {
+            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? parsed)
+                || (!string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
+                    && !string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
+            {
+                throw new ArgumentException("--page-url needs an absolute http or https URL.");
+            }
+            return value;
+        }
+
+        private static int ParseScore(string value)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int score) || score < 0 || score > 100)
+            {
+                throw new ArgumentException("--fail-under needs a score from 0 to 100.");
+            }
+            return score;
+        }
+
+        private static TimeSpan ParseTimeout(string value)
+        {
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
+                || seconds <= 0
+                || seconds > 600)
+            {
+                throw new ArgumentException("--timeout needs a number of seconds from 0 to 600.");
+            }
+            return TimeSpan.FromSeconds(seconds);
+        }
+
+        private static string ParseUrlFile(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new ArgumentException("--url-file needs a path.");
+            }
+            return value;
+        }
+
+        private static void ReadUrlFile(string path, List<string> urls)
+        {
+            try
+            {
+                foreach (string line in File.ReadLines(path))
+                {
+                    string trimmed = line.Trim();
+                    if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                    urls.Add(trimmed);
+                }
+            }
+            catch (IOException exception)
+            {
+                LogMessage.Warning("The URL file " + path + " could not be read.", exception);
+                throw new ArgumentException("The URL file could not be read: " + exception.Message, nameof(path), exception);
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                LogMessage.Warning("The URL file " + path + " could not be read: access denied.", exception);
+                throw new ArgumentException("The URL file could not be read: " + exception.Message, nameof(path), exception);
+            }
+        }
+
+        private static async Task<int> RunPagesAsync(SeoCliOptions options, string target, SeoAuditOptions auditOptions, List<string> pageUrls, TextWriter output, CancellationToken cancellationToken)
+        {
+            PageAuditOptions pageOptions = new PageAuditOptions
+            {
+                Source = options.Pages ? PageSource.Sitemap : PageSource.List,
+                Urls = options.Pages ? null : pageUrls,
+                MaxPages = options.MaxPages,
+                Concurrency = options.Concurrency,
+            };
+            SitePageAuditResult pageResult = await SeoAudit.CheckPagesAsync(
+                target, auditOptions, pageOptions, cancellationToken).ConfigureAwait(false);
+
+            bool pagePassed = !HasErrors(pageResult)
+                && (options.FailUnder == null
+                    || (pageResult.Score >= options.FailUnder.Value
+                        && (pageResult.Summary.PageScoreMin == null
+                            || pageResult.Summary.PageScoreMin.Value >= options.FailUnder.Value)));
+            if (!options.Quiet)
+            {
+                if (options.Json)
+                {
+                    await output.WriteLineAsync(pageResult.ToJson()).ConfigureAwait(false);
+                }
+                else
+                {
+                    await output.WriteAsync(pageResult.ToText()).ConfigureAwait(false);
+                }
+            }
+            return pagePassed ? Passed : Failed;
+        }
+
+        private static async Task<int> RunRepositoryAsync(SeoCliOptions options, string target, TextWriter output, TextWriter error)
+        {
+            try
+            {
+                RepositoryAuditResult repository = RepositoryAudit.Check(target);
+                bool repositoryPassed = repository.Report.Passed
+                    && (options.FailUnder == null || repository.Report.Score >= options.FailUnder.Value);
+                if (!options.Quiet)
+                {
+                    if (options.Json)
+                    {
+                        await output.WriteLineAsync(repository.ToJson()).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await output.WriteAsync(repository.ToText()).ConfigureAwait(false);
+                    }
+                }
+                return repositoryPassed ? Passed : Failed;
+            }
+            catch (ArgumentException exception)
+            {
+                LogMessage.Warning("The repository audit arguments were rejected.", exception);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                return UsageError;
+            }
+            catch (IOException exception)
+            {
+                LogMessage.Warning("The repository audit could not read the repository.", exception);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                return UsageError;
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                LogMessage.Warning("The repository audit was denied access to the repository.", exception);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                return UsageError;
+            }
+        }
+
+        private static async Task<int> RunSiteAsync(SeoCliOptions options, string target, SeoAuditOptions auditOptions, TextWriter output, CancellationToken cancellationToken)
+        {
+            SeoAuditResult result = await SeoAudit.CheckAsync(target, auditOptions, cancellationToken).ConfigureAwait(false);
+
+            bool passed = result.Report.Passed
+                && (options.FailUnder == null || result.Report.Score >= options.FailUnder.Value);
+            if (!options.Quiet)
+            {
+                if (options.Json)
+                {
+                    await output.WriteLineAsync(result.ToJson()).ConfigureAwait(false);
+                }
+                else
+                {
+                    await output.WriteAsync(result.ToText()).ConfigureAwait(false);
+                }
+            }
+            return passed ? Passed : Failed;
+        }
+
+        private static async Task<int> RunUrlAsync(SeoCliOptions options, string target, SeoAuditOptions auditOptions, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+        {
+            List<string> pageUrls = new List<string>(options.PageUrls);
+            using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                timeout.CancelAfter(options.Timeout);
+                try
+                {
+                    if (options.UrlFile != null)
+                    {
+                        ReadUrlFile(options.UrlFile, pageUrls);
+                    }
+                    if (options.Pages || pageUrls.Count > 0 || options.UrlFile != null)
+                    {
+                        return await RunPagesAsync(options, target, auditOptions, pageUrls, output, timeout.Token).ConfigureAwait(false);
+                    }
+                    return await RunSiteAsync(options, target, auditOptions, output, timeout.Token).ConfigureAwait(false);
+                }
+                catch (ArgumentException exception)
+                {
+                    LogMessage.Warning("The site audit arguments were rejected.", exception);
+                    await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                    await error.WriteLineAsync().ConfigureAwait(false);
+                    await error.WriteAsync(Usage).ConfigureAwait(false);
+                    return UsageError;
+                }
+                catch (OperationCanceledException exception)
+                {
+                    LogMessage.Warning("The site audit did not finish within " + options.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds.", exception);
+                    await error.WriteLineAsync("The audit did not finish within " + options.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds.").ConfigureAwait(false);
+                    return Failed;
+                }
+            }
+        }
+
+        private static void SetTarget(SeoCliOptions options, string argument)
+        {
+            if (argument.StartsWith("-", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("Unknown option: " + argument + ".");
+            }
+            if (options.Target != null)
+            {
+                throw new ArgumentException("Only one directory or URL can be audited at a time.");
+            }
+            options.Target = argument;
         }
 
         private static string Version()

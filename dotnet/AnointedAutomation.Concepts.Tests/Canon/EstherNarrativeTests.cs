@@ -12,20 +12,47 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // the engine must return the verdict Scripture gives at each step.
     public class EstherNarrativeTests
     {
+
         [Fact]
-        public void MordecaiExposesTheAssassinationPlotAgainstTheKing_IsRighteous()
+        public void EstherAndMordecaiEstablishPurimWithGiftsToThePoor_IsRighteous()
         {
-            // Mordecai learns of Bigthan and Teresh's plot and discloses it through Esther, saving the king (Esther 2:21-23).
-            OracleHarness.Righteous(OracleHarness.Witness("Mordecai exposes the plot and protects the king's life",
-                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
+            // Days of feasting, joy, and sending portions and gifts to the poor are appointed forever (Esther 9:20-22).
+            OracleHarness.Righteous(OracleHarness.Witness("Purim kept with joy and gifts to the poor",
+                VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.FeedingTheHungry)));
         }
 
         [Fact]
-        public void MordecaiRefusesToBowToHaman_IsRighteous()
+        public void EstherPraysAndPleadsGroundedInGod_IsADivineAct()
         {
-            // Mordecai will not bow or do reverence to Haman, keeping faith though it costs him (Esther 3:2-4).
-            OracleHarness.Righteous(OracleHarness.Witness("Mordecai refuses to bow to Haman",
-                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Fidelity)));
+            // In the Greek Addition, Esther prays to the Lord and her plea is answered as His deliverance (Esther [Greek] C/D).
+            OracleHarness.DivineAct(OracleHarness.Grounded("Esther prays to the LORD and is delivered",
+                Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
+        }
+
+        [Fact]
+        public void EstherResolvesToGoToTheKingThoughSheMayPerish_IsRighteous()
+        {
+            // "If I perish, I perish" — Esther risks her life to intercede for her people (Esther 4:15-16).
+            OracleHarness.Righteous(OracleHarness.Witness("Esther risks her life to plead for her people",
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.DefendingTheWeak)));
+        }
+
+        [Fact]
+        public void HamanBuildsTheGallowsToHangMordecai_IsSin()
+        {
+            // At his wife's counsel Haman builds a fifty-cubit gallows to hang the innocent Mordecai (Esther 5:14).
+            Resolution r = OracleHarness.Witness("Haman builds the gallows to hang Mordecai",
+                new Murder(), new WickedScheming(), new Malice());
+            OracleHarness.Sin(r);
+            Assert.Equal(1.0, r.Disorder);
+        }
+
+        [Fact]
+        public void HamanIsHangedOnHisOwnGallows_IsRighteous()
+        {
+            // Haman is hanged on the very gallows he raised for Mordecai — evil recoils on its author (Esther 7:9-10).
+            OracleHarness.Righteous(OracleHarness.Witness("Haman is hanged on the gallows he built",
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -45,39 +72,12 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             OracleHarness.Sin(OracleHarness.Witness("Haman's pride and contempt for Mordecai",
                 new Pride(), new Boasting(), new Hatred()));
         }
-
         [Fact]
-        public void HamanBuildsTheGallowsToHangMordecai_IsSin()
+        public void MordecaiExposesTheAssassinationPlotAgainstTheKing_IsRighteous()
         {
-            // At his wife's counsel Haman builds a fifty-cubit gallows to hang the innocent Mordecai (Esther 5:14).
-            Resolution r = OracleHarness.Witness("Haman builds the gallows to hang Mordecai",
-                new Murder(), new WickedScheming(), new Malice());
-            OracleHarness.Sin(r);
-            Assert.Equal(1.0, r.Disorder);
-        }
-
-        [Fact]
-        public void TheJewsFastAndMournUnderTheDecree_IsRighteous()
-        {
-            // Mordecai and all the Jews fast, weep, and mourn, turning to God in their distress (Esther 4:1-3).
-            OracleHarness.Righteous(OracleHarness.Witness("the Jews fast and mourn before God",
-                VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Worship)));
-        }
-
-        [Fact]
-        public void EstherResolvesToGoToTheKingThoughSheMayPerish_IsRighteous()
-        {
-            // "If I perish, I perish" — Esther risks her life to intercede for her people (Esther 4:15-16).
-            OracleHarness.Righteous(OracleHarness.Witness("Esther risks her life to plead for her people",
-                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.DefendingTheWeak)));
-        }
-
-        [Fact]
-        public void EstherPraysAndPleadsGroundedInGod_IsADivineAct()
-        {
-            // In the Greek Addition, Esther prays to the Lord and her plea is answered as His deliverance (Esther [Greek] C/D).
-            OracleHarness.DivineAct(OracleHarness.Grounded("Esther prays to the LORD and is delivered",
-                Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
+            // Mordecai learns of Bigthan and Teresh's plot and discloses it through Esther, saving the king (Esther 2:21-23).
+            OracleHarness.Righteous(OracleHarness.Witness("Mordecai exposes the plot and protects the king's life",
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
         }
 
         [Fact]
@@ -89,11 +89,11 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void HamanIsHangedOnHisOwnGallows_IsRighteous()
+        public void MordecaiRefusesToBowToHaman_IsRighteous()
         {
-            // Haman is hanged on the very gallows he raised for Mordecai — evil recoils on its author (Esther 7:9-10).
-            OracleHarness.Righteous(OracleHarness.Witness("Haman is hanged on the gallows he built",
-                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
+            // Mordecai will not bow or do reverence to Haman, keeping faith though it costs him (Esther 3:2-4).
+            OracleHarness.Righteous(OracleHarness.Witness("Mordecai refuses to bow to Haman",
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -105,11 +105,11 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void EstherAndMordecaiEstablishPurimWithGiftsToThePoor_IsRighteous()
+        public void TheJewsFastAndMournUnderTheDecree_IsRighteous()
         {
-            // Days of feasting, joy, and sending portions and gifts to the poor are appointed forever (Esther 9:20-22).
-            OracleHarness.Righteous(OracleHarness.Witness("Purim kept with joy and gifts to the poor",
-                VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.FeedingTheHungry)));
+            // Mordecai and all the Jews fast, weep, and mourn, turning to God in their distress (Esther 4:1-3).
+            OracleHarness.Righteous(OracleHarness.Witness("the Jews fast and mourn before God",
+                VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Worship)));
         }
     }
 }

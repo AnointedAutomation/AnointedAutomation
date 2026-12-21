@@ -19,6 +19,34 @@ namespace AnointedAutomation.Objects
     /// <typeparam name="T">The type of data being paginated</typeparam>
     public class PaginatedResponse<T>
     {
+
+
+        /// <summary>
+        /// Creates a new paginated response
+        /// </summary>
+        public PaginatedResponse()
+        {
+            Data = new List<T>();
+        }
+
+        /// <summary>
+        /// Creates a new paginated response with data
+        /// </summary>
+        /// <param name="data">The data items for this page</param>
+        /// <param name="currentPage">The current page number</param>
+        /// <param name="pageSize">The number of items per page</param>
+        /// <param name="totalItems">The total number of items</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> is null. No empty list is substituted.</exception>
+        public PaginatedResponse(List<T> data, int currentPage, int pageSize, long totalItems)
+        {
+            ArgumentNullException.ThrowIfNull(data);
+
+            Data = data;
+            this.currentPage = currentPage;
+            this.pageSize = pageSize;
+            this.totalItems = totalItems;
+            this.totalPages = (int)Math.Ceiling(totalItems / (double)pageSize);
+        }
         /// <summary>
         /// The current page number (1-based)
         /// </summary>
@@ -53,33 +81,5 @@ namespace AnointedAutomation.Objects
         /// The total number of pages
         /// </summary>
         public int totalPages { get; set; }
-
-
-        /// <summary>
-        /// Creates a new paginated response
-        /// </summary>
-        public PaginatedResponse()
-        {
-            Data = new List<T>();
-        }
-
-        /// <summary>
-        /// Creates a new paginated response with data
-        /// </summary>
-        /// <param name="data">The data items for this page</param>
-        /// <param name="currentPage">The current page number</param>
-        /// <param name="pageSize">The number of items per page</param>
-        /// <param name="totalItems">The total number of items</param>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> is null. No empty list is substituted.</exception>
-        public PaginatedResponse(List<T> data, int currentPage, int pageSize, long totalItems)
-        {
-            ArgumentNullException.ThrowIfNull(data);
-
-            Data = data;
-            this.currentPage = currentPage;
-            this.pageSize = pageSize;
-            this.totalItems = totalItems;
-            this.totalPages = (int)Math.Ceiling(totalItems / (double)pageSize);
-        }
     }
 }

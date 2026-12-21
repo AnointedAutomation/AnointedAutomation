@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.DonationReceipts
 {
@@ -15,7 +14,6 @@ namespace AnointedAutomation.DonationReceipts
     /// </summary>
     public static class HouseholdResolver
     {
-        private static readonly Regex Whitespace = new Regex("\\s+", RegexOptions.CultureInvariant);
 
         /// <summary>
         /// Groups the donors without changing them. The result is deterministic: the same donors and options produce
@@ -28,235 +26,59 @@ namespace AnointedAutomation.DonationReceipts
         /// <exception cref="ArgumentException">An element of <paramref name="donors"/> is null, or a donor id repeats.</exception>
         public static HouseholdResult Resolve(IEnumerable<Donor> donors, HouseholdOptions options)
         {
-            if (donors == null)
-            {
-                throw new ArgumentNullException(nameof(donors));
-            }
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+            ArgumentNullException.ThrowIfNull(donors);
+            ArgumentNullException.ThrowIfNull(options);
 
-            List<Donor> ordered = new List<Donor>();
-            foreach (Donor donor in donors)
-            {
-                if (donor == null)
-                {
-                    throw new ArgumentException("A donor must not be null.", nameof(donors));
-                }
-
-                ordered.Add(donor);
-            }
-
-            ordered.Sort(CompareDonors);
-
-            int count = ordered.Count;
-            Dictionary<string, int> indexById = new Dictionary<string, int>(StringComparer.Ordinal);
-            for (int i = 0; i < count; i++)
-            {
-                if (!indexById.TryAdd(ordered[i].Id, i))
-                {
-                    throw new ArgumentException("Donor id " + ordered[i].Id + " appears more than once.");
-                }
-            }
-
-            int[] parent = new int[count];
-            for (int i = 0; i < count; i++)
-            {
-                parent[i] = i;
-            }
-
-            HouseholdJoinReason[] reasons = new HouseholdJoinReason[count];
-            List<(int Left, int Right)> blockedPairs = BuildBlockedPairs(options.DoNotMerge, indexById);
-            HashSet<(int, int)> blockedPairsReported = new HashSet<(int, int)>();
+            List<Donor> ordered = OrderDonors(donors);
+            Dictionary<string, int> indexById = IndexDonors(ordered);
             List<ReceiptFinding> findings = new List<ReceiptFinding>();
+            HouseholdGroups groups = new HouseholdGroups(ordered, BuildBlockedPairs(options.DoNotMerge, indexById), findings);
             List<EmailJoin> emailJoins = new List<EmailJoin>();
 
-            int Find(int index)
-            {
-                int root = index;
-                while (parent[root] != root)
-                {
-                    root = parent[root];
-                }
-
-                while (parent[index] != index)
-                {
-                    int next = parent[index];
-                    parent[index] = root;
-                    index = next;
-                }
-
-                return root;
-            }
-
-            bool IsBlocked(int leftRoot, int rightRoot, out (int Left, int Right) pair)
-            {
-                for (int i = 0; i < blockedPairs.Count; i++)
-                {
-                    (int left, int right) = blockedPairs[i];
-                    int leftPairRoot = Find(left);
-                    int rightPairRoot = Find(right);
-                    if (leftPairRoot == rightPairRoot)
-                    {
-                        continue;
-                    }
-                    if ((leftPairRoot == leftRoot && rightPairRoot == rightRoot)
-                        || (leftPairRoot == rightRoot && rightPairRoot == leftRoot))
-                    {
-                        pair = blockedPairs[i];
-                        return true;
-                    }
-                }
-
-                pair = (-1, -1);
-                return false;
-            }
-
-            bool Join(int first, int joining, HouseholdJoinReason reason)
-            {
-                int firstRoot = Find(first);
-                int joiningRoot = Find(joining);
-                if (firstRoot == joiningRoot)
-                {
-                    return false;
-                }
-                if (IsBlocked(firstRoot, joiningRoot, out (int Left, int Right) pair))
-                {
-                    if (blockedPairsReported.Add(pair))
-                    {
-                        findings.Add(new ReceiptFinding(
-                            "household.do-not-merge-honored",
-                            ReceiptSeverity.Info,
-                            "Donors " + ordered[pair.Left].Id + " and " + ordered[pair.Right].Id
-                                + " were kept in separate households because doNotMerge lists them.",
-                            null));
-                    }
-
-                    return false;
-                }
-
-                int root = firstRoot < joiningRoot ? firstRoot : joiningRoot;
-                int child = firstRoot < joiningRoot ? joiningRoot : firstRoot;
-                parent[child] = root;
-                if (reasons[first] == HouseholdJoinReason.None)
-                {
-                    reasons[first] = reason;
-                }
-                if (reasons[joining] == HouseholdJoinReason.None)
-                {
-                    reasons[joining] = reason;
-                }
-
-                return true;
-            }
-
-            Dictionary<string, int> firstByHouseholdId = new Dictionary<string, int>(StringComparer.Ordinal);
-            for (int i = 0; i < count; i++)
-            {
-                string? householdId = ordered[i].HouseholdId;
-                if (string.IsNullOrWhiteSpace(householdId))
-                {
-                    continue;
-                }
-
-                int first;
-                if (!firstByHouseholdId.TryGetValue(householdId, out first))
-                {
-                    firstByHouseholdId.Add(householdId, i);
-                    continue;
-                }
-
-                Join(first, i, HouseholdJoinReason.HouseholdId);
-            }
-
+            JoinByHouseholdId(ordered, groups);
             if (options.MergeBySharedEmail)
             {
-                Dictionary<string, int> firstByEmail = new Dictionary<string, int>(StringComparer.Ordinal);
-                for (int i = 0; i < count; i++)
-                {
-                    IReadOnlyList<string> emails = ordered[i].Emails;
-                    for (int e = 0; e < emails.Count; e++)
-                    {
-                        string email = NormalizeEmail(emails[e], options.StripPlusTag);
-                        if (email.Length == 0)
-                        {
-                            continue;
-                        }
-
-                        int first;
-                        if (!firstByEmail.TryGetValue(email, out first))
-                        {
-                            firstByEmail.Add(email, i);
-                            continue;
-                        }
-
-                        if (Join(first, i, HouseholdJoinReason.SharedEmail))
-                        {
-                            emailJoins.Add(new EmailJoin(first, i, email));
-                        }
-                    }
-                }
+                JoinByEmail(ordered, groups, options, emailJoins);
             }
-
             if (options.GroupByAddress)
             {
-                Dictionary<string, int> firstByAddress = new Dictionary<string, int>(StringComparer.Ordinal);
-                for (int i = 0; i < count; i++)
-                {
-                    string? address = NormalizeAddress(ordered[i].Address);
-                    if (address == null)
-                    {
-                        continue;
-                    }
-
-                    string key = address + "|" + NormalizeFamilyName(ordered[i].FamilyName);
-                    int first;
-                    if (!firstByAddress.TryGetValue(key, out first))
-                    {
-                        firstByAddress.Add(key, i);
-                        continue;
-                    }
-
-                    Join(first, i, HouseholdJoinReason.AddressAndFamilyName);
-                }
+                JoinByAddress(ordered, groups);
             }
 
+            return BuildResult(ordered, groups, emailJoins, findings);
+        }
+
+        private static List<(int Left, int Right)> BuildBlockedPairs(IReadOnlyList<(string, string)> pairs, Dictionary<string, int> indexById)
+        {
+            List<(int Left, int Right)> blocked = new List<(int Left, int Right)>();
+            for (int i = 0; i < pairs.Count; i++)
+            {
+                (string leftId, string rightId) = pairs[i];
+                int left;
+                int right;
+                if (!indexById.TryGetValue(leftId, out left) || !indexById.TryGetValue(rightId, out right))
+                {
+                    continue;
+                }
+
+                blocked.Add(left < right ? (left, right) : (right, left));
+            }
+
+            return blocked;
+        }
+
+        private static HouseholdResult BuildResult(IReadOnlyList<Donor> ordered, HouseholdGroups groups,
+            List<EmailJoin> emailJoins, List<ReceiptFinding> findings)
+        {
+            int count = ordered.Count;
             int[] finalRoot = new int[count];
             for (int i = 0; i < count; i++)
             {
-                finalRoot[i] = Find(i);
+                finalRoot[i] = groups.Find(i);
             }
 
-            Dictionary<int, string> idByRoot = new Dictionary<int, string>();
-            for (int i = 0; i < count; i++)
-            {
-                if (finalRoot[i] != i)
-                {
-                    continue;
-                }
-
-                Donor primary = ordered[i];
-                string? explicitId = primary.HouseholdId;
-                string id = string.IsNullOrWhiteSpace(explicitId) ? "hh-" + primary.Id : explicitId;
-                idByRoot.Add(i, id);
-            }
-
-            Dictionary<int, List<HouseholdMember>> membersByRoot = new Dictionary<int, List<HouseholdMember>>();
-            for (int i = 0; i < count; i++)
-            {
-                int root = finalRoot[i];
-                HouseholdJoinReason reason = root == i ? HouseholdJoinReason.Primary : reasons[i];
-                HouseholdMember member = new HouseholdMember(ordered[i], reason);
-                if (!membersByRoot.TryGetValue(root, out List<HouseholdMember>? members))
-                {
-                    members = new List<HouseholdMember>();
-                    membersByRoot.Add(root, members);
-                }
-
-                members.Add(member);
-            }
-
+            Dictionary<int, string> idByRoot = HouseholdIds(ordered, finalRoot);
+            Dictionary<int, List<HouseholdMember>> membersByRoot = Members(ordered, finalRoot, groups);
             List<Household> households = new List<Household>(idByRoot.Count);
             for (int i = 0; i < count; i++)
             {
@@ -292,11 +114,6 @@ namespace AnointedAutomation.DonationReceipts
             return string.CompareOrdinal(left.Id, right.Id);
         }
 
-        private static int CompareHouseholds(Household left, Household right)
-        {
-            return string.CompareOrdinal(left.Primary.Id, right.Primary.Id);
-        }
-
         private static int CompareFindings(ReceiptFinding left, ReceiptFinding right)
         {
             int byCode = string.CompareOrdinal(left.Code, right.Code);
@@ -316,46 +133,133 @@ namespace AnointedAutomation.DonationReceipts
             return string.CompareOrdinal(left.Message, right.Message);
         }
 
-        private static List<(int Left, int Right)> BuildBlockedPairs(IReadOnlyList<(string, string)> pairs, Dictionary<string, int> indexById)
+        private static int CompareHouseholds(Household left, Household right)
         {
-            List<(int Left, int Right)> blocked = new List<(int Left, int Right)>();
-            for (int i = 0; i < pairs.Count; i++)
+            return string.CompareOrdinal(left.Primary.Id, right.Primary.Id);
+        }
+
+        private static Dictionary<int, string> HouseholdIds(IReadOnlyList<Donor> ordered, int[] finalRoot)
+        {
+            Dictionary<int, string> idByRoot = new Dictionary<int, string>();
+            for (int i = 0; i < ordered.Count; i++)
             {
-                (string leftId, string rightId) = pairs[i];
-                int left;
-                int right;
-                if (!indexById.TryGetValue(leftId, out left) || !indexById.TryGetValue(rightId, out right))
+                if (finalRoot[i] != i)
                 {
                     continue;
                 }
 
-                blocked.Add(left < right ? (left, right) : (right, left));
+                Donor primary = ordered[i];
+                string? explicitId = primary.HouseholdId;
+                string id = string.IsNullOrWhiteSpace(explicitId) ? "hh-" + primary.Id : explicitId;
+                idByRoot.Add(i, id);
             }
-
-            return blocked;
+            return idByRoot;
         }
 
-        private static string NormalizeEmail(string email, bool stripPlusTag)
+        private static Dictionary<string, int> IndexDonors(IReadOnlyList<Donor> ordered)
         {
-            string normalized = email.Trim().ToLowerInvariant();
-            if (!stripPlusTag)
+            Dictionary<string, int> indexById = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < ordered.Count; i++)
             {
-                return normalized;
+                if (!indexById.TryAdd(ordered[i].Id, i))
+                {
+                    throw new ArgumentException("Donor id " + ordered[i].Id + " appears more than once.");
+                }
             }
+            return indexById;
+        }
 
-            int at = normalized.IndexOf('@');
-            if (at < 0)
+        private static void JoinByAddress(IReadOnlyList<Donor> ordered, HouseholdGroups groups)
+        {
+            Dictionary<string, int> firstByAddress = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < ordered.Count; i++)
             {
-                return normalized;
-            }
+                string? address = NormalizeAddress(ordered[i].Address);
+                if (address == null)
+                {
+                    continue;
+                }
 
-            int plus = normalized.IndexOf('+', 0, at);
-            if (plus < 0)
+                string key = address + "|" + NormalizeFamilyName(ordered[i].FamilyName);
+                int first;
+                if (!firstByAddress.TryGetValue(key, out first))
+                {
+                    firstByAddress.Add(key, i);
+                    continue;
+                }
+
+                groups.Join(first, i, HouseholdJoinReason.AddressAndFamilyName);
+            }
+        }
+
+        private static void JoinByEmail(IReadOnlyList<Donor> ordered, HouseholdGroups groups, HouseholdOptions options, List<EmailJoin> emailJoins)
+        {
+            Dictionary<string, int> firstByEmail = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < ordered.Count; i++)
             {
-                return normalized;
-            }
+                IReadOnlyList<string> emails = ordered[i].Emails;
+                for (int e = 0; e < emails.Count; e++)
+                {
+                    string email = NormalizeEmail(emails[e], options.StripPlusTag);
+                    if (email.Length == 0)
+                    {
+                        continue;
+                    }
 
-            return normalized.Substring(0, plus) + normalized.Substring(at);
+                    int first;
+                    if (!firstByEmail.TryGetValue(email, out first))
+                    {
+                        firstByEmail.Add(email, i);
+                        continue;
+                    }
+
+                    if (groups.Join(first, i, HouseholdJoinReason.SharedEmail))
+                    {
+                        emailJoins.Add(new EmailJoin(first, i, email));
+                    }
+                }
+            }
+        }
+
+        private static void JoinByHouseholdId(IReadOnlyList<Donor> ordered, HouseholdGroups groups)
+        {
+            Dictionary<string, int> firstByHouseholdId = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                string? householdId = ordered[i].HouseholdId;
+                if (string.IsNullOrWhiteSpace(householdId))
+                {
+                    continue;
+                }
+
+                int first;
+                if (!firstByHouseholdId.TryGetValue(householdId, out first))
+                {
+                    firstByHouseholdId.Add(householdId, i);
+                    continue;
+                }
+
+                groups.Join(first, i, HouseholdJoinReason.HouseholdId);
+            }
+        }
+
+        private static Dictionary<int, List<HouseholdMember>> Members(IReadOnlyList<Donor> ordered, int[] finalRoot, HouseholdGroups groups)
+        {
+            Dictionary<int, List<HouseholdMember>> membersByRoot = new Dictionary<int, List<HouseholdMember>>();
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                int root = finalRoot[i];
+                HouseholdJoinReason reason = root == i ? HouseholdJoinReason.Primary : groups.Reasons[i];
+                HouseholdMember member = new HouseholdMember(ordered[i], reason);
+                if (!membersByRoot.TryGetValue(root, out List<HouseholdMember>? members))
+                {
+                    members = new List<HouseholdMember>();
+                    membersByRoot.Add(root, members);
+                }
+
+                members.Add(member);
+            }
+            return membersByRoot;
         }
 
         private static string? NormalizeAddress(PostalAddress address)
@@ -382,12 +286,52 @@ namespace AnointedAutomation.DonationReceipts
                 return string.Empty;
             }
 
-            return Whitespace.Replace(value.Trim(), " ").ToUpperInvariant();
+            return string.Join(" ", value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+        }
+
+        private static string NormalizeEmail(string email, bool stripPlusTag)
+        {
+            string normalized = email.Trim().ToLowerInvariant();
+            if (!stripPlusTag)
+            {
+                return normalized;
+            }
+
+            int at = normalized.IndexOf('@');
+            if (at < 0)
+            {
+                return normalized;
+            }
+
+            int plus = normalized.IndexOf('+', 0, at);
+            if (plus < 0)
+            {
+                return normalized;
+            }
+
+            return normalized.Substring(0, plus) + normalized.Substring(at);
         }
 
         private static string NormalizeFamilyName(string familyName)
         {
             return familyName.Trim().ToUpperInvariant();
+        }
+
+        private static List<Donor> OrderDonors(IEnumerable<Donor> donors)
+        {
+            List<Donor> ordered = new List<Donor>();
+            foreach (Donor donor in donors)
+            {
+                if (donor == null)
+                {
+                    throw new ArgumentException("A donor must not be null.", nameof(donors));
+                }
+
+                ordered.Add(donor);
+            }
+
+            ordered.Sort(CompareDonors);
+            return ordered;
         }
 
         private readonly struct EmailJoin
@@ -399,11 +343,113 @@ namespace AnointedAutomation.DonationReceipts
                 Email = email;
             }
 
+            internal string Email { get; }
+
             internal int First { get; }
 
-            internal int Joining { get; }
+            internal int Joining { get; }        }
 
-            internal string Email { get; }
+        private sealed class HouseholdGroups
+        {
+            private readonly List<(int Left, int Right)> _blockedPairs;
+            private readonly HashSet<(int, int)> _blockedPairsReported = new HashSet<(int, int)>();
+            private readonly List<ReceiptFinding> _findings;
+            private readonly IReadOnlyList<Donor> _ordered;
+            private readonly int[] _parent;
+
+            internal HouseholdGroups(IReadOnlyList<Donor> ordered, List<(int Left, int Right)> blockedPairs, List<ReceiptFinding> findings)
+            {
+                _ordered = ordered;
+                _blockedPairs = blockedPairs;
+                _findings = findings;
+                _parent = new int[ordered.Count];
+                Reasons = new HouseholdJoinReason[ordered.Count];
+                for (int i = 0; i < ordered.Count; i++)
+                {
+                    _parent[i] = i;
+                }
+            }
+
+            internal HouseholdJoinReason[] Reasons { get; }
+
+            internal int Find(int index)
+            {
+                int root = index;
+                while (_parent[root] != root)
+                {
+                    root = _parent[root];
+                }
+
+                while (_parent[index] != index)
+                {
+                    int next = _parent[index];
+                    _parent[index] = root;
+                    index = next;
+                }
+
+                return root;
+            }
+
+            internal bool Join(int first, int joining, HouseholdJoinReason reason)
+            {
+                int firstRoot = Find(first);
+                int joiningRoot = Find(joining);
+                if (firstRoot == joiningRoot)
+                {
+                    return false;
+                }
+                if (IsBlocked(firstRoot, joiningRoot, out (int Left, int Right) pair))
+                {
+                    if (_blockedPairsReported.Add(pair))
+                    {
+                        _findings.Add(new ReceiptFinding(
+                            "household.do-not-merge-honored",
+                            ReceiptSeverity.Info,
+                            "Donors " + _ordered[pair.Left].Id + " and " + _ordered[pair.Right].Id
+                                + " were kept in separate households because doNotMerge lists them.",
+                            null));
+                    }
+
+                    return false;
+                }
+
+                int root = firstRoot < joiningRoot ? firstRoot : joiningRoot;
+                int child = firstRoot < joiningRoot ? joiningRoot : firstRoot;
+                _parent[child] = root;
+                if (Reasons[first] == HouseholdJoinReason.None)
+                {
+                    Reasons[first] = reason;
+                }
+                if (Reasons[joining] == HouseholdJoinReason.None)
+                {
+                    Reasons[joining] = reason;
+                }
+
+                return true;
+            }
+
+            private bool IsBlocked(int leftRoot, int rightRoot, out (int Left, int Right) pair)
+            {
+                for (int i = 0; i < _blockedPairs.Count; i++)
+                {
+                    (int left, int right) = _blockedPairs[i];
+                    int leftPairRoot = Find(left);
+                    int rightPairRoot = Find(right);
+                    if (leftPairRoot == rightPairRoot)
+                    {
+                        continue;
+                    }
+                    if ((leftPairRoot == leftRoot && rightPairRoot == rightRoot)
+                        || (leftPairRoot == rightRoot && rightPairRoot == leftRoot))
+                    {
+                        pair = _blockedPairs[i];
+                        return true;
+                    }
+                }
+
+                pair = (-1, -1);
+                return false;
+            }
         }
     }
 }

@@ -59,15 +59,15 @@ namespace AnointedAutomation.SEO.JsonLd
             return report;
         }
 
-        /// <summary>Writes the node's members, without <c>@context</c> and <c>@type</c>.</summary>
-        /// <param name="properties">The JSON object to fill.</param>
-        protected abstract void WriteProperties(JsonObject properties);
-
         /// <summary>Adds the type's findings to a report.</summary>
         /// <param name="report">The report to fill.</param>
         protected virtual void ValidateCore(SeoReport report)
         {
         }
+
+        /// <summary>Writes the node's members, without <c>@context</c> and <c>@type</c>.</summary>
+        /// <param name="properties">The JSON object to fill.</param>
+        protected abstract void WriteProperties(JsonObject properties);
 
         /// <summary>Writes this node as a nested member of another node: <c>@type</c> plus its properties.</summary>
         /// <param name="target">The JSON object to fill.</param>
@@ -81,24 +81,6 @@ namespace AnointedAutomation.SEO.JsonLd
     /// <summary>Shared checks used by the builders; not part of the public API.</summary>
     internal static class JsonLdRules
     {
-        internal static bool IsAbsoluteHttpUrl(string? value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return false;
-            }
-            return Uri.TryCreate(value, UriKind.Absolute, out Uri? parsed)
-                && (string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
-        }
-
-        internal static void CheckUrl(SeoReport report, string code, string? value, string property, SeoSeverity severity)
-        {
-            if (string.IsNullOrWhiteSpace(value) || IsAbsoluteHttpUrl(value))
-            {
-                return;
-            }
-            report.Add(new SeoFinding(code, severity, property + " should be an absolute http(s) URL.", value));
-        }
 
         internal static void CheckImageList(SeoReport report, string code, IReadOnlyList<string>? values, string property)
         {
@@ -110,6 +92,36 @@ namespace AnointedAutomation.SEO.JsonLd
             {
                 CheckUrl(report, code, values[i], property + "[" + i + "]", SeoSeverity.Warning);
             }
+        }
+
+        internal static void CheckIsoDate(SeoReport report, string code, DateTimeOffset? value, string property)
+        {
+            if (value == null)
+            {
+                return;
+            }
+            if (value.Value.Year < 1900 || value.Value.Year > 2200)
+            {
+                report.Add(new SeoFinding(code, SeoSeverity.Warning, property + " is outside the plausible range (1900-2200).", property));
+            }
+        }
+
+        internal static void CheckUrl(SeoReport report, string code, string? value, string property, SeoSeverity severity)
+        {
+            if (string.IsNullOrWhiteSpace(value) || IsAbsoluteHttpUrl(value))
+            {
+                return;
+            }
+            report.Add(new SeoFinding(code, severity, property + " should be an absolute http(s) URL.", value));
+        }
+        internal static bool IsAbsoluteHttpUrl(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return false;
+            }
+            return Uri.TryCreate(value, UriKind.Absolute, out Uri? parsed)
+                && (string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
 
         internal static void Put(JsonObject target, string name, string? value)
@@ -132,18 +144,6 @@ namespace AnointedAutomation.SEO.JsonLd
                 array.Add(values[i]);
             }
             target[name] = array;
-        }
-
-        internal static void CheckIsoDate(SeoReport report, string code, DateTimeOffset? value, string property)
-        {
-            if (value == null)
-            {
-                return;
-            }
-            if (value.Value.Year < 1900 || value.Value.Year > 2200)
-            {
-                report.Add(new SeoFinding(code, SeoSeverity.Warning, property + " is outside the plausible range (1900-2200).", property));
-            }
         }
     }
 }

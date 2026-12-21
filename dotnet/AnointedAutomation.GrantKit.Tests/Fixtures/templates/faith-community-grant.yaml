@@ -1,0 +1,96 @@
+# An invented funder form, not a real one. It uses only the documented YAML subset.
+schemaVersion: 1
+id: faith-community-grant
+name: Example Faith Community grant
+sections:
+  - id: applicant
+    title: Applicant
+    fields:
+      - id: congregation-name
+        label: Congregation name
+        type: text
+        source: organization.name
+        required: true
+      - id: city
+        label: City
+        type: text
+        source: organization.city
+        required: true
+      - id: founded
+        label: Year founded
+        type: number
+        source: profile.year_founded
+        required: true
+      - id: people-served
+        label: People served
+        type: number
+        source: programs[*].participants
+        transform: sum
+        required: true
+      - id: program-count
+        label: Programs
+        type: number
+        source: programs
+        transform: count
+        required: true
+      - id: total-budget
+        label: Total program budget
+        type: number
+        source: programs[*].budget
+        transform: sum
+        required: true
+      - id: youth-budget
+        label: Youth program budget
+        type: number
+        source: programs[name=Youth].budget
+        transform: currency:USD
+        required: true
+      - id: senior-share
+        label: Senior share of participants (percent)
+        type: number
+        source: programs[name=Seniors].participants
+        transform: percent:programs[*].participants
+        required: true
+  - id: story
+    title: Story
+    fields:
+      - id: mission
+        label: Mission
+        type: text
+        bankTag: mission
+        required: true
+        limit:
+          max: 120
+          unit: words
+      - id: need
+        label: Need
+        type: text
+        bankTag: need
+        required: true
+        limit:
+          max: 200
+          unit: words
+      - id: outcomes
+        label: Outcomes
+        type: text
+        bankTag: outcomes
+        required: true
+        limit:
+          max: 100
+          unit: words
+      - id: sustainability
+        label: Sustainability
+        type: text
+        bankTag: sustainability
+        required: true
+        limit:
+          max: 120
+          unit: words
+      - id: board
+        label: Board
+        type: text
+        bankTag: board
+        required: true
+        limit:
+          max: 80
+          unit: words

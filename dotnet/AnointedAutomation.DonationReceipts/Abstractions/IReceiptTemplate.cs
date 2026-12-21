@@ -13,9 +13,19 @@ namespace AnointedAutomation.DonationReceipts.Abstractions
         /// <returns>The HTML document body.</returns>
         string RenderHtml(Receipt receipt);
 
+        /// <summary>Renders one year-end statement as HTML.</summary>
+        /// <param name="statement">The statement to render.</param>
+        /// <returns>The HTML document, ending with a line feed.</returns>
+        string RenderHtml(YearEndStatement statement);
+
         /// <summary>Renders the acknowledgment as plain text, for the email body.</summary>
         /// <param name="receipt">The acknowledgment to render.</param>
         /// <returns>The plain text acknowledgment.</returns>
         string RenderText(Receipt receipt);
+
+        /// <summary>Renders one year-end statement as plain text, for the email body.</summary>
+        /// <param name="statement">The statement to render.</param>
+        /// <returns>The plain text statement.</returns>
+        string RenderText(YearEndStatement statement);
     }
 }

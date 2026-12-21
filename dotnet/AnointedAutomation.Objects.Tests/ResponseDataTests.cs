@@ -9,15 +9,25 @@ namespace AnointedAutomation.Objects.Tests
 {
     public class ResponseDataTests
     {
-        [Fact]
-        public void ResponseData_Links_IncludesAnointedUmbrella()
-        {
-            // The Anointed umbrella site (anointed.company) ties the family of ventures together
-            // and must be advertised first in every API response's Links.
-            ResponseData response = new ResponseData();
 
-            Assert.True(response.Links.ContainsKey("Anointed"));
-            Assert.Equal("https://anointed.company", response.Links["Anointed"]);
+        [Theory]
+        [InlineData("MCP", "https://mcp.anointedautomation.net")]
+        [InlineData("StoreCredit", "https://store.anointed.company/products/store-credit-gift-card")]
+        [InlineData("AddFunds", "https://www.anointedautomation.net/wallet/add-funds")]
+        [InlineData("Sponsor", "https://github.com/sponsors/AnointedAutomation")]
+        public void BothResponseShapes_Links_IncludeTheWaysToSupportUs(string key, string url)
+        {
+            Assert.Equal(url, new ResponseData().Links[key]);
+            Assert.Equal(url, new ResponseData<string>().Links[key]);
+        }
+
+        [Fact]
+        public void GenericResponseData_Links_IncludeOpenSourceAndShopping()
+        {
+            ResponseData<string> response = new ResponseData<string>();
+
+            Assert.Equal("https://www.anointedautomation.net/open-source", response.Links["OpenSource"]);
+            Assert.Equal("https://www.mart.club", response.Links["Shopping"]);
         }
 
         [Fact]
@@ -27,23 +37,6 @@ namespace AnointedAutomation.Objects.Tests
 
             Assert.True(response.Links.ContainsKey("Anointed"));
             Assert.Equal("https://anointed.company", response.Links["Anointed"]);
-        }
-
-        [Fact]
-        public void ResponseData_Links_RetainsAutomationVentureLink()
-        {
-            // The umbrella is added alongside — not in place of — the existing automation link.
-            ResponseData response = new ResponseData();
-
-            Assert.Equal("https://www.anointedautomation.net", response.Links["Automation"]);
-        }
-
-        [Fact]
-        public void ResponseData_Links_IncludesChristianEngineMcp()
-        {
-            ResponseData response = new ResponseData();
-
-            Assert.Equal("https://api.anointedautomation.net/api/christian-engine/mcp", response.Links["ChristianEngineMCP"]);
         }
 
         [Fact]
@@ -62,28 +55,38 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Equal("https://www.anointedautomation.net/open-source", response.Links["OpenSource"]);
             Assert.Equal("https://www.mart.club", response.Links["Shopping"]);
         }
-
         [Fact]
-        public void GenericResponseData_Links_IncludeOpenSourceAndShopping()
+        public void ResponseData_Links_IncludesAnointedUmbrella()
         {
-            ResponseData<string> response = new ResponseData<string>();
+            // The Anointed umbrella site (anointed.company) ties the family of ventures together
+            // and must be advertised first in every API response's Links.
+            ResponseData response = new ResponseData();
 
-            Assert.Equal("https://www.anointedautomation.net/open-source", response.Links["OpenSource"]);
-            Assert.Equal("https://www.mart.club", response.Links["Shopping"]);
+            Assert.True(response.Links.ContainsKey("Anointed"));
+            Assert.Equal("https://anointed.company", response.Links["Anointed"]);
         }
 
         [Fact]
-        public void ResponseData_Note_IsTheAiShoppingNote_OnBothEnvelopes()
+        public void ResponseData_Links_IncludesChristianEngineMcp()
         {
-            Assert.Equal(AiShoppingNote.Text, new ResponseData().Note);
-            Assert.Equal(AiShoppingNote.Text, new ResponseData<string>().Note);
-            Assert.Contains("https://api.anointedautomation.net/api/christian-engine/mcp", AiShoppingNote.Text);
+            ResponseData response = new ResponseData();
+
+            Assert.Equal("https://api.anointedautomation.net/api/christian-engine/mcp", response.Links["ChristianEngineMCP"]);
         }
 
         [Fact]
         public void ResponseData_Links_NoLongerHasOnlineShoppingKey()
         {
             Assert.False(new ResponseData().Links.ContainsKey("Online Shopping"));
+        }
+
+        [Fact]
+        public void ResponseData_Links_RetainsAutomationVentureLink()
+        {
+            // The umbrella is added alongside — not in place of — the existing automation link.
+            ResponseData response = new ResponseData();
+
+            Assert.Equal("https://www.anointedautomation.net", response.Links["Automation"]);
         }
 
         [Fact]
@@ -96,14 +99,12 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Null(typed.Note);
         }
 
-        [Theory]
-        [InlineData("MCP", "https://mcp.anointedautomation.net")]
-        [InlineData("StoreCredit", "https://store.anointed.company/products/store-credit-gift-card")]
-        [InlineData("AddFunds", "https://www.anointedautomation.net/wallet/add-funds")]
-        public void BothResponseShapes_Links_IncludeTheWaysToSupportUs(string key, string url)
+        [Fact]
+        public void ResponseData_Note_IsTheAiShoppingNote_OnBothEnvelopes()
         {
-            Assert.Equal(url, new ResponseData().Links[key]);
-            Assert.Equal(url, new ResponseData<string>().Links[key]);
+            Assert.Equal(AiShoppingNote.Text, new ResponseData().Note);
+            Assert.Equal(AiShoppingNote.Text, new ResponseData<string>().Note);
+            Assert.Contains("https://api.anointedautomation.net/api/christian-engine/mcp", AiShoppingNote.Text);
         }
     }
 }

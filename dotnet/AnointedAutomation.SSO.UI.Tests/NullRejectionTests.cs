@@ -24,31 +24,39 @@ namespace AnointedAutomation.SSO.UI.Tests
     /// </summary>
     public class NullRejectionTests
     {
-        private sealed class NoTokenAntiforgery : IAntiforgery
+
+        [Fact]
+        public async Task ProviderEndSession_WithoutConfigurationOrManager_FailsClearly()
         {
-            public AntiforgeryTokenSet GetAndStoreTokens(HttpContext httpContext)
-            {
-                return new AntiforgeryTokenSet(null, "cookie", "__RequestVerificationToken", "RequestVerificationToken");
-            }
+            ServiceCollection collection = new ServiceCollection();
+            collection.AddLogging();
+            collection.AddAuthentication().AddOpenIdConnect(AnointedAutomationDefaults.AuthenticationScheme, o => { });
+            collection.AddSingleton<IOptionsMonitor<OpenIdConnectOptions>>(new FixedOptionsMonitor(new OpenIdConnectOptions()));
+            ServiceProvider services = collection.BuildServiceProvider();
+            DefaultHttpContext http = new DefaultHttpContext { RequestServices = services };
+            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => AnointedAuthEndpoints.ProviderEndSessionAvailableAsync(http, new AnointedAuthEndpointOptions()));
+            Assert.Contains("ConfigurationManager", ex.Message, StringComparison.Ordinal);
+        }
 
-            public AntiforgeryTokenSet GetTokens(HttpContext httpContext)
+        [Fact]
+        public void SignOutTagHelper_WithoutAnAntiforgeryRequestToken_FailsClearly()
+        {
+            ServiceProvider services = new ServiceCollection().AddSingleton<IAntiforgery>(new NoTokenAntiforgery()).BuildServiceProvider();
+            AnointedSignOutTagHelper helper = new AnointedSignOutTagHelper
             {
-                return GetAndStoreTokens(httpContext);
-            }
+                Action = "/so",
+                ViewContext = new ViewContext { HttpContext = new DefaultHttpContext { RequestServices = services } },
+            };
+            TagHelperOutput output = new TagHelperOutput("anointed-sign-out", new TagHelperAttributeList(), (useCachedResult, encoder) => Task.FromResult<TagHelperContent>(new DefaultTagHelperContent()));
+            TagHelperContext context = new TagHelperContext(new TagHelperAttributeList(), new Dictionary<object, object>(), Guid.NewGuid().ToString("N"));
+            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => helper.Process(context, output));
+            Assert.Contains("request token", ex.Message, StringComparison.Ordinal);
+        }
 
-            public Task<bool> IsRequestValidAsync(HttpContext httpContext)
-            {
-                return Task.FromResult(false);
-            }
-
-            public Task ValidateRequestAsync(HttpContext httpContext)
-            {
-                return Task.CompletedTask;
-            }
-
-            public void SetCookieTokenAndHeader(HttpContext httpContext)
-            {
-            }
+        [Fact]
+        public void UserInfo_FromPrincipal_RejectsANullPrincipal()
+        {
+            Assert.Throws<ArgumentNullException>(() => AnointedUserInfo.FromPrincipal(NullArgument.Of<ClaimsPrincipal>()));
         }
 
         private sealed class FixedOptionsMonitor : IOptionsMonitor<OpenIdConnectOptions>
@@ -75,39 +83,31 @@ namespace AnointedAutomation.SSO.UI.Tests
                 return null;
             }
         }
-
-        [Fact]
-        public void SignOutTagHelper_WithoutAnAntiforgeryRequestToken_FailsClearly()
+        private sealed class NoTokenAntiforgery : IAntiforgery
         {
-            ServiceProvider services = new ServiceCollection().AddSingleton<IAntiforgery>(new NoTokenAntiforgery()).BuildServiceProvider();
-            AnointedSignOutTagHelper helper = new AnointedSignOutTagHelper
+            public AntiforgeryTokenSet GetAndStoreTokens(HttpContext httpContext)
             {
-                Action = "/so",
-                ViewContext = new ViewContext { HttpContext = new DefaultHttpContext { RequestServices = services } },
-            };
-            TagHelperOutput output = new TagHelperOutput("anointed-sign-out", new TagHelperAttributeList(), (useCachedResult, encoder) => Task.FromResult<TagHelperContent>(new DefaultTagHelperContent()));
-            TagHelperContext context = new TagHelperContext(new TagHelperAttributeList(), new Dictionary<object, object>(), Guid.NewGuid().ToString("N"));
-            InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => helper.Process(context, output));
-            Assert.Contains("request token", ex.Message, StringComparison.Ordinal);
-        }
+                return new AntiforgeryTokenSet(null, "cookie", "__RequestVerificationToken", "RequestVerificationToken");
+            }
 
-        [Fact]
-        public async Task ProviderEndSession_WithoutConfigurationOrManager_FailsClearly()
-        {
-            ServiceCollection collection = new ServiceCollection();
-            collection.AddLogging();
-            collection.AddAuthentication().AddOpenIdConnect(AnointedAutomationDefaults.AuthenticationScheme, o => { });
-            collection.AddSingleton<IOptionsMonitor<OpenIdConnectOptions>>(new FixedOptionsMonitor(new OpenIdConnectOptions()));
-            ServiceProvider services = collection.BuildServiceProvider();
-            DefaultHttpContext http = new DefaultHttpContext { RequestServices = services };
-            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => AnointedAuthEndpoints.ProviderEndSessionAvailableAsync(http, new AnointedAuthEndpointOptions()));
-            Assert.Contains("ConfigurationManager", ex.Message, StringComparison.Ordinal);
-        }
+            public AntiforgeryTokenSet GetTokens(HttpContext httpContext)
+            {
+                return GetAndStoreTokens(httpContext);
+            }
 
-        [Fact]
-        public void UserInfo_FromPrincipal_RejectsANullPrincipal()
-        {
-            Assert.Throws<ArgumentNullException>(() => AnointedUserInfo.FromPrincipal(NullArgument.Of<ClaimsPrincipal>()));
+            public Task<bool> IsRequestValidAsync(HttpContext httpContext)
+            {
+                return Task.FromResult(false);
+            }
+
+            public void SetCookieTokenAndHeader(HttpContext httpContext)
+            {
+            }
+
+            public Task ValidateRequestAsync(HttpContext httpContext)
+            {
+                return Task.CompletedTask;
+            }
         }
     }
 }

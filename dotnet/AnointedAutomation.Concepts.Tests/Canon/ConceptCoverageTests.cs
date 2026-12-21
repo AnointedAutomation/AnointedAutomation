@@ -18,29 +18,16 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     /// </summary>
     public class ConceptCoverageTests
     {
-        private static IEnumerable<MoralConcept> AllConcepts()
-        {
-            Type baseType = typeof(MoralConcept);
-            List<MoralConcept> concepts = baseType.Assembly.GetTypes()
-                .Where(t => !t.IsAbstract && baseType.IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) != null)
-                .Select(t => ConceptInstances.Create<MoralConcept>(t))
-                .ToList();
-            concepts.AddRange(VirtueCatalog.All
-                .Where(entry => entry.Id != VirtueId.Love)
-                .Select(entry => (MoralConcept)VirtueCatalog.Concept(entry.Id)));
-            return concepts;
-        }
-
-        private static DivineAttribute[] Facets()
-        {
-            return new DivineAttribute[] { new LoveFacet(), new Justice(), new Mercy(), new Faithfulness() };
-        }
 
         [Fact]
-        public void TheEngineHasASubstantialBodyOfConcepts()
+        public void EveryConcept_BearsOnGodsCharacter()
         {
-            // Sanity floor: the canon census + per-book agents produced a large vocabulary.
-            Assert.True(AllConcepts().Count() >= 100, "Expected at least 100 moral concepts.");
+            DivineAttribute[] facets = Facets();
+            foreach (MoralConcept concept in AllConcepts())
+            {
+                bool wired = facets.Any(f => concept.Upholds(f) || concept.Violates(f));
+                Assert.True(wired, concept.GetType().Name + " touches no facet of God's character.");
+            }
         }
 
         [Fact]
@@ -56,13 +43,24 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void EveryConcept_BearsOnGodsCharacter()
+        public void EveryConcept_ResolvesToTheRightSideOfTheVerdict()
         {
-            DivineAttribute[] facets = Facets();
+            // The deepest check: run each concept through the engine alone and confirm a virtue/mystery
+            // never disorders reality, and a sin always does.
             foreach (MoralConcept concept in AllConcepts())
             {
-                bool wired = facets.Any(f => concept.Upholds(f) || concept.Violates(f));
-                Assert.True(wired, concept.GetType().Name + " touches no facet of God's character.");
+                Resolution r = Reality.Revealed().Witness(new Act(concept.Name, concept));
+
+                if (concept.Gravity == Gravity.None)
+                {
+                    Assert.Equal(0.0, r.Disorder);
+                    Assert.True(r.Coherence >= 0.5, concept.GetType().Name + " is a virtue but reads incoherent.");
+                }
+                else
+                {
+                    Assert.True(r.Disorder > 0.0, concept.GetType().Name + " is a sin but disorders nothing.");
+                    Assert.True(r.Coherence < 0.5, concept.GetType().Name + " is a sin but reads coherent.");
+                }
             }
         }
 
@@ -90,25 +88,27 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void EveryConcept_ResolvesToTheRightSideOfTheVerdict()
+        public void TheEngineHasASubstantialBodyOfConcepts()
         {
-            // The deepest check: run each concept through the engine alone and confirm a virtue/mystery
-            // never disorders reality, and a sin always does.
-            foreach (MoralConcept concept in AllConcepts())
-            {
-                Resolution r = Reality.Revealed().Witness(new Act(concept.Name, concept));
+            // Sanity floor: the canon census + per-book agents produced a large vocabulary.
+            Assert.True(AllConcepts().Count() >= 100, "Expected at least 100 moral concepts.");
+        }
+        private static IEnumerable<MoralConcept> AllConcepts()
+        {
+            Type baseType = typeof(MoralConcept);
+            List<MoralConcept> concepts = baseType.Assembly.GetTypes()
+                .Where(t => !t.IsAbstract && baseType.IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) != null)
+                .Select(t => ConceptInstances.Create<MoralConcept>(t))
+                .ToList();
+            concepts.AddRange(VirtueCatalog.All
+                .Where(entry => entry.Id != VirtueId.Love)
+                .Select(entry => (MoralConcept)VirtueCatalog.Concept(entry.Id)));
+            return concepts;
+        }
 
-                if (concept.Gravity == Gravity.None)
-                {
-                    Assert.Equal(0.0, r.Disorder);
-                    Assert.True(r.Coherence >= 0.5, concept.GetType().Name + " is a virtue but reads incoherent.");
-                }
-                else
-                {
-                    Assert.True(r.Disorder > 0.0, concept.GetType().Name + " is a sin but disorders nothing.");
-                    Assert.True(r.Coherence < 0.5, concept.GetType().Name + " is a sin but reads coherent.");
-                }
-            }
+        private static DivineAttribute[] Facets()
+        {
+            return new DivineAttribute[] { new LoveFacet(), new Justice(), new Mercy(), new Faithfulness() };
         }
     }
 }

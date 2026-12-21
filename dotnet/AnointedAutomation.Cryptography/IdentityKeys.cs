@@ -4,7 +4,9 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Security.Cryptography;
+using System.Buffers;
 using System.Text;
+using System.Text.Unicode;
 
 namespace AnointedAutomation.Cryptography
 {
@@ -14,8 +16,8 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     public sealed class IdentityKeys : IDisposable
     {
-        private readonly byte[] seed;
         private readonly byte[] publicKey;
+        private readonly byte[] seed;
         private bool disposed;
 
         private IdentityKeys(byte[] seed, byte[] publicKey)
@@ -36,14 +38,17 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
-        /// Creates an identity from a fresh random seed.
+        /// Zeroes the seed. The public key stays readable.
         /// </summary>
-        /// <returns>The new identity.</returns>
-        public static IdentityKeys Generate()
+        public void Dispose()
         {
-            byte[] seed = GC.AllocateUninitializedArray<byte>(Ed25519.SeedLength, pinned: true);
-            RandomNumberGenerator.Fill(seed);
-            return FromSeed(seed);
+            if (disposed)
+            {
+                return;
+            }
+
+            CryptographicOperations.ZeroMemory(seed);
+            disposed = true;
         }
 
         /// <summary>
@@ -67,6 +72,17 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
+        /// Creates an identity from a fresh random seed.
+        /// </summary>
+        /// <returns>The new identity.</returns>
+        public static IdentityKeys Generate()
+        {
+            byte[] seed = GC.AllocateUninitializedArray<byte>(Ed25519.SeedLength, pinned: true);
+            RandomNumberGenerator.Fill(seed);
+            return FromSeed(seed);
+        }
+
+        /// <summary>
         /// Signs a message with this identity.
         /// </summary>
         /// <param name="message">The message to sign.</param>
@@ -77,20 +93,6 @@ namespace AnointedAutomation.Cryptography
         {
             ThrowIfDisposed();
             Ed25519.Sign(seed, message, signature);
-        }
-
-        /// <summary>
-        /// Zeroes the seed. The public key stays readable.
-        /// </summary>
-        public void Dispose()
-        {
-            if (disposed)
-            {
-                return;
-            }
-
-            CryptographicOperations.ZeroMemory(seed);
-            disposed = true;
         }
 
         private void ThrowIfDisposed()
@@ -161,6 +163,7 @@ namespace AnointedAutomation.Cryptography
             byte[] privateKey = GC.AllocateUninitializedArray<byte>(X25519.KeyLength, pinned: true);
             byte[] publicKey = new byte[X25519.KeyLength];
             byte[] signature = new byte[Ed25519.SignatureLength];
+            bool created = false;
             try
             {
                 RandomNumberGenerator.Fill(privateKey);
@@ -168,13 +171,31 @@ namespace AnointedAutomation.Cryptography
                 Span<byte> message = stackalloc byte[SignedPrekeyMessage.Length];
                 BuildSignedPrekeyMessage(id, publicKey, message);
                 identity.Sign(message, signature);
-                return new SignedPrekey(id, privateKey, publicKey, signature);
+                SignedPrekey prekey = new SignedPrekey(id, privateKey, publicKey, signature);
+                created = true;
+                return prekey;
             }
-            catch
+            finally
             {
-                CryptographicOperations.ZeroMemory(privateKey);
-                throw;
+                if (!created)
+                {
+                    CryptographicOperations.ZeroMemory(privateKey);
+                }
             }
+        }
+
+        /// <summary>
+        /// Zeroes the private key.
+        /// </summary>
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            CryptographicOperations.ZeroMemory(privateKey);
+            disposed = true;
         }
 
         /// <summary>
@@ -191,20 +212,6 @@ namespace AnointedAutomation.Cryptography
             message[label.Length] = 0;
             BinaryPrimitives.WriteUInt32BigEndian(message.Slice(label.Length + 1), id);
             prekeyPublicKey.CopyTo(message.Slice(label.Length + 5));
-        }
-
-        /// <summary>
-        /// Zeroes the private key.
-        /// </summary>
-        public void Dispose()
-        {
-            if (disposed)
-            {
-                return;
-            }
-
-            CryptographicOperations.ZeroMemory(privateKey);
-            disposed = true;
         }
     }
 
@@ -265,16 +272,21 @@ namespace AnointedAutomation.Cryptography
         {
             byte[] privateKey = GC.AllocateUninitializedArray<byte>(X25519.KeyLength, pinned: true);
             byte[] publicKey = new byte[X25519.KeyLength];
+            bool created = false;
             try
             {
                 RandomNumberGenerator.Fill(privateKey);
                 X25519.PublicKeyFromPrivate(privateKey, publicKey);
-                return new OneTimePrekey(id, privateKey, publicKey);
+                OneTimePrekey prekey = new OneTimePrekey(id, privateKey, publicKey);
+                created = true;
+                return prekey;
             }
-            catch
+            finally
             {
-                CryptographicOperations.ZeroMemory(privateKey);
-                throw;
+                if (!created)
+                {
+                    CryptographicOperations.ZeroMemory(privateKey);
+                }
             }
         }
 
@@ -342,32 +354,38 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// Gets the 32 byte Ed25519 identity public key.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public ReadOnlyMemory<byte> IdentityPublicKey { get; }
+
+        /// <summary>
+        /// Gets the published one-time prekeys.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public IReadOnlyList<OneTimePrekeyPublic> OneTimePrekeys { get; }
 
         /// <summary>
         /// Gets the registration identifier of the device.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public uint RegistrationId { get; }
 
         /// <summary>
         /// Gets the identifier of the signed prekey.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public uint SignedPrekeyId { get; }
 
         /// <summary>
         /// Gets the 32 byte X25519 signed prekey public key.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public ReadOnlyMemory<byte> SignedPrekeyPublic { get; }
 
         /// <summary>
         /// Gets the 64 byte identity signature over the signed prekey.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public ReadOnlyMemory<byte> SignedPrekeySignature { get; }
-
-        /// <summary>
-        /// Gets the published one-time prekeys.
-        /// </summary>
-        public IReadOnlyList<OneTimePrekeyPublic> OneTimePrekeys { get; }
     }
 
     /// <summary>
@@ -380,12 +398,12 @@ namespace AnointedAutomation.Cryptography
         /// </summary>
         public const int DefaultOneTimePrekeyCount = 100;
 
+        private const int MaximumOneTimePrekeyCount = 4096;
+
         /// <summary>
         /// The number of seconds on either side of now that a device registration proof is accepted.
         /// </summary>
         public const int RegisterProofWindowSeconds = 300;
-
-        private const int MaximumOneTimePrekeyCount = 4096;
 
         /// <summary>
         /// Generates a signed prekey and the requested one-time prekeys, and returns their public halves as a bundle.
@@ -450,8 +468,6 @@ namespace AnointedAutomation.Cryptography
     {
         internal const int MaximumDeviceIdLength = 128;
 
-        private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
-
         internal static bool IsValidDeviceId(string deviceId)
         {
             if (deviceId == null || deviceId.Length < 1 || deviceId.Length > MaximumDeviceIdLength)
@@ -470,10 +486,32 @@ namespace AnointedAutomation.Cryptography
             return true;
         }
 
+        internal static bool TryEncode(string value, int minimumLength, int maximumLength, Span<byte> destination, out int written)
+        {
+            written = 0;
+            if (value == null)
+            {
+                return minimumLength == 0;
+            }
+
+            // Strict conversion without exceptions: unpaired surrogates report InvalidData, and a value longer than the
+            // allowed length reports DestinationTooSmall, so a rejected value never reaches a catch.
+            int capacity = Math.Min(maximumLength, destination.Length);
+            OperationStatus status = Utf8.FromUtf16(value, destination.Slice(0, capacity), out _, out int bytesWritten, replaceInvalidSequences: false, isFinalBlock: true);
+            if (status != OperationStatus.Done || bytesWritten < minimumLength)
+            {
+                destination.Slice(0, bytesWritten).Clear();
+                return false;
+            }
+
+            written = bytesWritten;
+            return true;
+        }
+
         internal static bool TryEncodeDeviceId(string deviceId, Span<byte> destination, out int written)
         {
             written = 0;
-            if (IsValidDeviceId(deviceId) == false || deviceId.Length > destination.Length)
+            if (!IsValidDeviceId(deviceId) || deviceId.Length > destination.Length)
             {
                 return false;
             }
@@ -485,41 +523,6 @@ namespace AnointedAutomation.Cryptography
 
             written = deviceId.Length;
             return true;
-        }
-
-        internal static bool TryEncode(string value, int minimumLength, int maximumLength, Span<byte> destination, out int written)
-        {
-            written = 0;
-            if (value == null)
-            {
-                return minimumLength == 0;
-            }
-
-            int byteCount;
-            try
-            {
-                byteCount = StrictUtf8.GetByteCount(value);
-            }
-            catch (ArgumentException)
-            {
-                return false;
-            }
-
-            if (byteCount < minimumLength || byteCount > maximumLength || byteCount > destination.Length)
-            {
-                return false;
-            }
-
-            try
-            {
-                written = StrictUtf8.GetBytes(value, destination);
-            }
-            catch (ArgumentException)
-            {
-                return false;
-            }
-
-            return written == byteCount;
         }
     }
 }

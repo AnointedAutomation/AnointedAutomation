@@ -11,6 +11,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     // Jeremiah narrative oracle: the engine must return the verdict Scripture gives at each step.
     public class JeremiahNarrativeTests
     {
+
+        [Fact]
+        public void EbedMelechRescuesJeremiahFromTheCistern_IsRighteous()
+        {
+            // Ebed-melech the Cushite pleads for Jeremiah and lifts him from the cistern with rags and ropes (Jeremiah 38:7-13).
+            OracleHarness.Righteous(OracleHarness.Witness("Ebed-melech mercifully rescues Jeremiah from the cistern",
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Kindness)));
+        }
         [Fact]
         public void GodCallsAndConsecratesJeremiahBeforeBirth_IsADivineAct()
         {
@@ -20,45 +28,11 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void JudahForsakesGodForBrokenCisterns_IsSin()
-        {
-            // My people have forsaken Me, the fountain of living waters, for broken cisterns that hold no water (Jeremiah 2:13).
-            OracleHarness.Sin(OracleHarness.Witness("Judah forsakes the LORD for worthless idols",
-                new Idolatry(), new CovenantBreaking()));
-        }
-
-        [Fact]
         public void GodPleadsWithBackslidingIsraelToReturn_IsADivineAct()
         {
             // Return, faithless Israel, declares the LORD; I will not look on you in anger, for I am merciful (Jeremiah 3:12-14).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD pleads with faithless Israel to return and be forgiven",
                 VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
-        }
-
-        [Fact]
-        public void JudahsLeadersOppressTheFatherlessAndNeedy_IsSin()
-        {
-            // Among My people are wicked men; they grow rich and do not defend the orphan's cause or the rights of the needy (Jeremiah 5:26-28).
-            OracleHarness.Sin(OracleHarness.Witness("the wealthy of Judah oppress the fatherless and the needy",
-                new Oppression(), new Greed(), new WithholdingWhatIsDue()));
-        }
-
-        [Fact]
-        public void JerusalemBurnsTheirSonsToBaalInTheValley_IsSin()
-        {
-            // They built the high places of Baal to burn their sons in the fire, which I never commanded (Jeremiah 7:31; 19:5).
-            Resolution r = OracleHarness.Grounded("Judah sacrifices its children to Baal in the Valley of Hinnom",
-                Grounding.InIdol("Baal"), new ChildSacrifice(), new Idolatry(), new Bloodshed());
-            OracleHarness.Sin(r);
-            Assert.Equal(1.0, r.Disorder);
-        }
-
-        [Fact]
-        public void TheProphetsAndPriestsHealTheWoundDeceitfully_IsSin()
-        {
-            // From prophet to priest everyone deals falsely, crying Peace, peace, when there is no peace (Jeremiah 6:13-14; 8:10-11).
-            OracleHarness.Sin(OracleHarness.Witness("priests and prophets deal falsely and cry peace where there is none",
-                new Deceit(), new Greed(), new FalseWitness()));
         }
 
         [Fact]
@@ -78,11 +52,45 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
+        public void JeremiahBuysTheFieldAtAnathothInHope_IsRighteous()
+        {
+            // While the city is besieged, Jeremiah buys the field at Anathoth as a sign that houses and fields shall again be bought (Jeremiah 32:6-15).
+            OracleHarness.Righteous(OracleHarness.Witness("Jeremiah redeems the field at Anathoth as a sign of restoration",
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
+        }
+
+        [Fact]
         public void JeremiahFaithfullyPreachesDespitePersecution_IsRighteous()
         {
             // Though beaten, put in stocks, and threatened with death, Jeremiah keeps speaking the LORD's word (Jeremiah 20:1-9; 26:12-15).
             OracleHarness.Righteous(OracleHarness.Witness("Jeremiah keeps proclaiming the LORD's word under persecution",
                 VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Fidelity)));
+        }
+
+        [Fact]
+        public void JerusalemBurnsTheirSonsToBaalInTheValley_IsSin()
+        {
+            // They built the high places of Baal to burn their sons in the fire, which I never commanded (Jeremiah 7:31; 19:5).
+            Resolution r = OracleHarness.Grounded("Judah sacrifices its children to Baal in the Valley of Hinnom",
+                Grounding.InIdol("Baal"), new ChildSacrifice(), new Idolatry(), new Bloodshed());
+            OracleHarness.Sin(r);
+            Assert.Equal(1.0, r.Disorder);
+        }
+
+        [Fact]
+        public void JudahForsakesGodForBrokenCisterns_IsSin()
+        {
+            // My people have forsaken Me, the fountain of living waters, for broken cisterns that hold no water (Jeremiah 2:13).
+            OracleHarness.Sin(OracleHarness.Witness("Judah forsakes the LORD for worthless idols",
+                new Idolatry(), new CovenantBreaking()));
+        }
+
+        [Fact]
+        public void JudahsLeadersOppressTheFatherlessAndNeedy_IsSin()
+        {
+            // Among My people are wicked men; they grow rich and do not defend the orphan's cause or the rights of the needy (Jeremiah 5:26-28).
+            OracleHarness.Sin(OracleHarness.Witness("the wealthy of Judah oppress the fatherless and the needy",
+                new Oppression(), new Greed(), new WithholdingWhatIsDue()));
         }
 
         [Fact]
@@ -94,14 +102,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void JeremiahBuysTheFieldAtAnathothInHope_IsRighteous()
-        {
-            // While the city is besieged, Jeremiah buys the field at Anathoth as a sign that houses and fields shall again be bought (Jeremiah 32:6-15).
-            OracleHarness.Righteous(OracleHarness.Witness("Jeremiah redeems the field at Anathoth as a sign of restoration",
-                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
-        }
-
-        [Fact]
         public void OfficialsCastJeremiahIntoTheMiryCistern_IsSin()
         {
             // The officials, hating his words, lower Jeremiah into a cistern of mud to die of hunger (Jeremiah 38:4-6).
@@ -110,11 +110,11 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void EbedMelechRescuesJeremiahFromTheCistern_IsRighteous()
+        public void TheProphetsAndPriestsHealTheWoundDeceitfully_IsSin()
         {
-            // Ebed-melech the Cushite pleads for Jeremiah and lifts him from the cistern with rags and ropes (Jeremiah 38:7-13).
-            OracleHarness.Righteous(OracleHarness.Witness("Ebed-melech mercifully rescues Jeremiah from the cistern",
-                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Kindness)));
+            // From prophet to priest everyone deals falsely, crying Peace, peace, when there is no peace (Jeremiah 6:13-14; 8:10-11).
+            OracleHarness.Sin(OracleHarness.Witness("priests and prophets deal falsely and cry peace where there is none",
+                new Deceit(), new Greed(), new FalseWitness()));
         }
     }
 }

@@ -94,50 +94,17 @@ jobs:
           # Lowercase file names of the packages selected for publishing; the push step pushes nothing else.
           : > "$RUNNER_TEMP/selected-nupkgs.txt"
 
-          # Define packages to check
-          declare -A PACKAGES=(
-            ["AnointedAutomation.Algorithms/AnointedAutomation.Algorithms.csproj"]="anointedautomation.algorithms"
-            ["AnointedAutomation.Algorithms.Cli/AnointedAutomation.Algorithms.Cli.csproj"]="anointedautomation.algorithms.cli"
-            ["AnointedAutomation.Search/AnointedAutomation.Search.csproj"]="anointedautomation.search"
-            ["AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"]="anointedautomation.seo"
-            ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="anointedautomation.seo.aspnetcore"
-            ["AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"]="anointedautomation.seo.cli"
-            ["AnointedAutomation.GrantKit/AnointedAutomation.GrantKit.csproj"]="anointedautomation.grantkit"
-            ["AnointedAutomation.AdGrantsCompliance/AnointedAutomation.AdGrantsCompliance.csproj"]="anointedautomation.adgrantscompliance"
-            ["AnointedAutomation.AdGrantsCompliance.Cli/AnointedAutomation.AdGrantsCompliance.Cli.csproj"]="anointedautomation.adgrantscompliance.cli"
-            ["AnointedAutomation.A11yAudit/AnointedAutomation.A11yAudit.csproj"]="anointedautomation.a11yaudit"
-            ["AnointedAutomation.A11yAudit.Cli/AnointedAutomation.A11yAudit.Cli.csproj"]="anointedautomation.a11yaudit.cli"
-            ["AnointedAutomation.DonationReceipts/AnointedAutomation.DonationReceipts.csproj"]="anointedautomation.donationreceipts"
-            ["AnointedAutomation.Deliverability/AnointedAutomation.Deliverability.csproj"]="anointedautomation.deliverability"
-            ["AnointedAutomation.Deliverability.Cli/AnointedAutomation.Deliverability.Cli.csproj"]="anointedautomation.deliverability.cli"
-            ["AnointedAutomation.Imaging/AnointedAutomation.Imaging.csproj"]="anointedautomation.imaging"
-            ["AnointedAutomation.Enums/AnointedAutomation.Enums.csproj"]="anointedautomation.enums"
-            ["AnointedAutomation.Logging/AnointedAutomation.Logging.csproj"]="anointedautomation.logging"
-            ["AnointedAutomation.Memory/AnointedAutomation.Memory.csproj"]="anointedautomation.memory"
-            ["AnointedAutomation.Compliance/AnointedAutomation.Compliance.csproj"]="anointedautomation.compliance"
-            ["AnointedAutomation.Voice/AnointedAutomation.Voice.csproj"]="anointedautomation.voice"
-            ["AnointedAutomation.APIMiddlewares/AnointedAutomation.APIMiddlewares.csproj"]="anointedautomation.apimiddlewares"
-            ["AnointedAutomation.Repository.Mongo/AnointedAutomation.Repository.Mongo.csproj"]="anointedautomation.repository.mongo"
-            ["AnointedAutomation.Repository.MySql/AnointedAutomation.Repository.MySql.csproj"]="anointedautomation.repository.mysql"
-            ["AnointedAutomation.Objects/AnointedAutomation.Objects.csproj"]="anointedautomation.objects"
-            ["AnointedAutomation.Objects.API/AnointedAutomation.Objects.API.csproj"]="anointedautomation.objects.api"
-            ["AnointedAutomation.Concepts/AnointedAutomation.Concepts.csproj"]="anointedautomation.concepts"
-            ["AnointedAutomation.AiUseGuard/AnointedAutomation.AiUseGuard.csproj"]="anointedautomation.aiuseguard"
-            ["AnointedAutomation.Concepts.Anthropic/AnointedAutomation.Concepts.Anthropic.csproj"]="anointedautomation.concepts.anthropic"
-            ["AnointedAutomation.Concepts.Gemini/AnointedAutomation.Concepts.Gemini.csproj"]="anointedautomation.concepts.gemini"
-            ["AnointedAutomation.Concepts.OpenAI/AnointedAutomation.Concepts.OpenAI.csproj"]="anointedautomation.concepts.openai"
-            ["AnointedAutomation.Mathematics/AnointedAutomation.Mathematics.csproj"]="anointedautomation.mathematics"
-            ["AnointedAutomation.Optimization/AnointedAutomation.Optimization.csproj"]="anointedautomation.optimization"
-            ["AnointedAutomation.Shopify/AnointedAutomation.Shopify.csproj"]="anointedautomation.shopify"
-            ["AnointedAutomation.Serialization/AnointedAutomation.Serialization.csproj"]="anointedautomation.serialization"
-            ["AnointedAutomation.SSO/AnointedAutomation.SSO.csproj"]="anointedautomation.sso"
-            ["AnointedAutomation.SSO.Owin/AnointedAutomation.SSO.Owin.csproj"]="anointedautomation.sso.owin"
-            ["AnointedAutomation.SSO.UI/AnointedAutomation.SSO.UI.csproj"]="anointedautomation.sso.ui"
-            ["AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj"]="anointedautomation.analyzers"
-            ["templates/AnointedAutomation.Templates/AnointedAutomation.Templates.csproj"]="anointedautomation.templates"
-          )
+          # Every packable csproj under dotnet/, dependencies first (.github/scripts/dotnet-packages.sh); never list packages here.
+          PACKAGE_LIST="$(../.github/scripts/dotnet-packages.sh)"
+          if [ -z "$PACKAGE_LIST" ]; then echo "::error::dotnet-packages.sh listed no packages"; exit 1; fi
+          PACKAGE_ORDER=()
+          declare -A PACKAGES=()
+          while IFS=$'\t' read -r PROJECT_PATH PACKAGE_ID; do
+            PACKAGE_ORDER+=("$PROJECT_PATH")
+            PACKAGES["$PROJECT_PATH"]=$(printf '%s' "$PACKAGE_ID" | tr '[:upper:]' '[:lower:]')
+          done <<< "$PACKAGE_LIST"
 
-          for PROJECT_PATH in "${!PACKAGES[@]}"; do
+          for PROJECT_PATH in "${PACKAGE_ORDER[@]}"; do
             PACKAGE_NAME="${PACKAGES[$PROJECT_PATH]}"
             
             # Extract version from project file
@@ -195,7 +162,7 @@ jobs:
           # logs, SSO before SSO.UI before Templates), then the rest.
           shopt -s nocaseglob
           ORDERED=""
-          for pattern in "AnointedAutomation.Logging.[0-9]*.nupkg" "AnointedAutomation.Memory.[0-9]*.nupkg" "AnointedAutomation.Voice.[0-9]*.nupkg" "AnointedAutomation.Serialization.[0-9]*.nupkg" "AnointedAutomation.Optimization.[0-9]*.nupkg" "AnointedAutomation.Shopify.[0-9]*.nupkg" "AnointedAutomation.Objects.[0-9]*.nupkg" "AnointedAutomation.Repository.Mongo.[0-9]*.nupkg" "AnointedAutomation.Objects.API.[0-9]*.nupkg" "AnointedAutomation.Compliance.[0-9]*.nupkg" "AnointedAutomation.SSO.[0-9]*.nupkg" "AnointedAutomation.SSO.UI.[0-9]*.nupkg" "AnointedAutomation.Templates.[0-9]*.nupkg" "AnointedAutomation.SEO.[0-9]*.nupkg" "AnointedAutomation.SEO.AspNetCore.[0-9]*.nupkg" "AnointedAutomation.SEO.Cli.[0-9]*.nupkg" "AnointedAutomation.GrantKit.[0-9]*.nupkg" "AnointedAutomation.AdGrantsCompliance.[0-9]*.nupkg" "AnointedAutomation.AdGrantsCompliance.Cli.[0-9]*.nupkg" "AnointedAutomation.A11yAudit.[0-9]*.nupkg" "AnointedAutomation.A11yAudit.Cli.[0-9]*.nupkg" "AnointedAutomation.DonationReceipts.[0-9]*.nupkg" "AnointedAutomation.Deliverability.[0-9]*.nupkg" "AnointedAutomation.Deliverability.Cli.[0-9]*.nupkg" "AnointedAutomation.AiUseGuard.[0-9]*.nupkg"; do
+          for pattern in "AnointedAutomation.Logging.[0-9]*.nupkg" "AnointedAutomation.Voice.[0-9]*.nupkg" "AnointedAutomation.Serialization.[0-9]*.nupkg" "AnointedAutomation.Optimization.[0-9]*.nupkg" "AnointedAutomation.Shopify.[0-9]*.nupkg" "AnointedAutomation.Objects.[0-9]*.nupkg" "AnointedAutomation.Repository.Mongo.[0-9]*.nupkg" "AnointedAutomation.Objects.API.[0-9]*.nupkg" "AnointedAutomation.Compliance.[0-9]*.nupkg" "AnointedAutomation.SSO.[0-9]*.nupkg" "AnointedAutomation.SSO.UI.[0-9]*.nupkg" "AnointedAutomation.Templates.[0-9]*.nupkg" "AnointedAutomation.SEO.[0-9]*.nupkg" "AnointedAutomation.SEO.AspNetCore.[0-9]*.nupkg" "AnointedAutomation.SEO.Cli.[0-9]*.nupkg" "AnointedAutomation.GrantKit.[0-9]*.nupkg" "AnointedAutomation.AdGrantsCompliance.[0-9]*.nupkg" "AnointedAutomation.AdGrantsCompliance.Cli.[0-9]*.nupkg" "AnointedAutomation.A11yAudit.[0-9]*.nupkg" "AnointedAutomation.A11yAudit.Cli.[0-9]*.nupkg" "AnointedAutomation.DonationReceipts.[0-9]*.nupkg" "AnointedAutomation.Deliverability.[0-9]*.nupkg" "AnointedAutomation.Deliverability.Cli.[0-9]*.nupkg" "AnointedAutomation.AiUseGuard.[0-9]*.nupkg"; do
             for package in ./nupkgs/$pattern; do
               if [ -f "$package" ]; then ORDERED="$ORDERED $package"; fi
             done

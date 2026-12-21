@@ -13,38 +13,26 @@ namespace AnointedAutomation.Compliance.Tests
     /// </summary>
     public class SharedEvidenceCollectorTests
     {
-        /// <summary>
-        /// A credential-shaped literal fails, while the same name read from the environment passes. This proves the
-        /// check reads the value's shape, not the word "password".
-        /// </summary>
-        [Fact]
-        public void CredentialCollector_RejectsLiteralAndAcceptsEnvironmentReference()
-        {
-            using TempRoot literal = new TempRoot();
-            literal.Write("src/Settings.cs.txt", "public class Settings { private string password = \"hunter2-real-secret\"; }\n");
-
-            using TempRoot reference = new TempRoot();
-            reference.Write("src/Settings.cs.txt", "public class Settings { private string password = Environment.GetEnvironmentVariable(\"DB_PASSWORD\"); }\n");
-
-            Assert.Equal(ControlStatus.Fail, Collect(new SharedCredentialCollector(Scan(literal), TestDefinition())));
-            Assert.Equal(ControlStatus.Pass, Collect(new SharedCredentialCollector(Scan(reference), TestDefinition())));
-        }
 
         /// <summary>
-        /// A plaintext service endpoint fails and an HTTPS endpoint passes. This proves the TLS check reacts to the
-        /// scheme of a real call rather than to the letters "http".
+        /// An endpoint with no authorization fails, the same endpoint with an authorization attribute passes, and a
+        /// checkout with no endpoint is not applicable. This proves the access check needs both sides of the pair.
         /// </summary>
         [Fact]
-        public void TransitCollector_RejectsPlaintextAndAcceptsHttps()
+        public void AccessControlCollector_RequiresAnEndpointAndAnAuthorization()
         {
-            using TempRoot plaintext = new TempRoot();
-            plaintext.Write("src/Client.cs.txt", "public class Client { public string Get() { return new HttpClient().GetStringAsync(\"http://records.partner-service.io/v1\"); } }\n");
+            using TempRoot unguarded = new TempRoot();
+            unguarded.Write("src/Api.cs.txt", "public class Api { [HttpGet(\"/records\")] public string Get() { return \"\"; } }\n");
 
-            using TempRoot secure = new TempRoot();
-            secure.Write("src/Client.cs.txt", "public class Client { public string Get() { return new HttpClient().GetStringAsync(\"https://records.partner-service.io/v1\"); } }\n");
+            using TempRoot guarded = new TempRoot();
+            guarded.Write("src/Api.cs.txt", "public class Api { [Authorize] [HttpGet(\"/records\")] public string Get() { return \"\"; } }\n");
 
-            Assert.Equal(ControlStatus.Fail, Collect(new SharedEncryptionInTransitCollector(Scan(plaintext), TestDefinition())));
-            Assert.Equal(ControlStatus.Pass, Collect(new SharedEncryptionInTransitCollector(Scan(secure), TestDefinition())));
+            using TempRoot none = new TempRoot();
+            none.Write("src/Worker.cs.txt", "public class Worker { public void Run() { } }\n");
+
+            Assert.Equal(ControlStatus.Fail, Collect(new SharedAccessControlCollector(Scan(unguarded), TestDefinition())));
+            Assert.Equal(ControlStatus.Pass, Collect(new SharedAccessControlCollector(Scan(guarded), TestDefinition())));
+            Assert.Equal(ControlStatus.NotApplicable, Collect(new SharedAccessControlCollector(Scan(none), TestDefinition())));
         }
 
         /// <summary>
@@ -69,27 +57,6 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// An endpoint with no authorization fails, the same endpoint with an authorization attribute passes, and a
-        /// checkout with no endpoint is not applicable. This proves the access check needs both sides of the pair.
-        /// </summary>
-        [Fact]
-        public void AccessControlCollector_RequiresAnEndpointAndAnAuthorization()
-        {
-            using TempRoot unguarded = new TempRoot();
-            unguarded.Write("src/Api.cs.txt", "public class Api { [HttpGet(\"/records\")] public string Get() { return \"\"; } }\n");
-
-            using TempRoot guarded = new TempRoot();
-            guarded.Write("src/Api.cs.txt", "public class Api { [Authorize] [HttpGet(\"/records\")] public string Get() { return \"\"; } }\n");
-
-            using TempRoot none = new TempRoot();
-            none.Write("src/Worker.cs.txt", "public class Worker { public void Run() { } }\n");
-
-            Assert.Equal(ControlStatus.Fail, Collect(new SharedAccessControlCollector(Scan(unguarded), TestDefinition())));
-            Assert.Equal(ControlStatus.Pass, Collect(new SharedAccessControlCollector(Scan(guarded), TestDefinition())));
-            Assert.Equal(ControlStatus.NotApplicable, Collect(new SharedAccessControlCollector(Scan(none), TestDefinition())));
-        }
-
-        /// <summary>
         /// A file that only mentions audit has no trail, while a file that writes an audit event passes. This proves
         /// the check needs a write, not just the word.
         /// </summary>
@@ -107,23 +74,6 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// Retention deletion without a schedule is Partial, and the same deletion inside a background service passes.
-        /// This proves an unscheduled cleanup is reported as a gap rather than as a working retention job.
-        /// </summary>
-        [Fact]
-        public void RetentionCollector_ReportsPartialWithoutSchedule()
-        {
-            using TempRoot unscheduled = new TempRoot();
-            unscheduled.Write("src/Cleanup.cs.txt", "public class Cleanup { public void DeleteExpired() { } } // retention\n");
-
-            using TempRoot scheduled = new TempRoot();
-            scheduled.Write("src/Cleanup.cs.txt", "public class Cleanup : BackgroundService { // retention\n public void DeleteExpired() { } }\n");
-
-            Assert.Equal(ControlStatus.Partial, Collect(new SharedRetentionDeletionCollector(Scan(unscheduled), TestDefinition())));
-            Assert.Equal(ControlStatus.Pass, Collect(new SharedRetentionDeletionCollector(Scan(scheduled), TestDefinition())));
-        }
-
-        /// <summary>
         /// With no backup mechanism in the checkout the backup control asks a person for the policy and the restore
         /// test, never a pass. This proves a managed backup outside the repository is not assumed.
         /// </summary>
@@ -137,76 +87,6 @@ namespace AnointedAutomation.Compliance.Tests
 
             Assert.Equal(ControlStatus.NeedsHumanEvidence, result.status);
             Assert.NotEmpty(result.HumanEvidenceChecklist);
-            Assert.Empty(result.Findings);
-        }
-
-        /// <summary>
-        /// Personal data with no inventory fails, a complete inventory passes, and a checkout with neither is not
-        /// applicable. This proves the inventory check links the fields in code to the declared records.
-        /// </summary>
-        [Fact]
-        public void DataInventoryCollector_LinksCodeToInventory()
-        {
-            using TempRoot missing = new TempRoot();
-            missing.Write("src/Patient.cs.txt", "public class Patient { public string Email { get; set; } }\n");
-
-            using TempRoot complete = new TempRoot();
-            complete.Write("src/Patient.cs.txt", "public class Patient { public string Email { get; set; } }\n");
-            complete.Write("data-inventory.yaml", "personalData:\n  - field: patient.email\n    purpose: sign-in\n    retention: 12 months\n");
-
-            using TempRoot none = new TempRoot();
-            none.Write("src/Worker.cs.txt", "public class Worker { public void Run() { } }\n");
-
-            Assert.Equal(ControlStatus.Fail, Collect(new SharedDataInventoryCollector(Scan(missing), TestDefinition())));
-            Assert.Equal(ControlStatus.Pass, Collect(new SharedDataInventoryCollector(Scan(complete), TestDefinition())));
-            Assert.Equal(ControlStatus.NotApplicable, Collect(new SharedDataInventoryCollector(Scan(none), TestDefinition())));
-        }
-
-        /// <summary>
-        /// The local advisory data flags an old package, a fixed package with a configured scanner passes, and a
-        /// checkout with no manifest is not applicable. This proves the check reads manifests and data, never a network
-        /// service.
-        /// </summary>
-        [Fact]
-        public void DependencyCollector_UsesLocalAdvisories()
-        {
-            using TempRoot vulnerable = new TempRoot();
-            vulnerable.Write("package.json", "{\n  \"dependencies\": {\n    \"lodash\": \"4.17.20\"\n  }\n}\n");
-
-            using TempRoot fixedVersion = new TempRoot();
-            fixedVersion.Write("package.json", "{\n  \"dependencies\": {\n    \"lodash\": \"4.17.21\"\n  }\n}\n");
-            fixedVersion.Write(".github/dependabot.yml", "version: 2\n");
-
-            using TempRoot none = new TempRoot();
-            none.Write("src/Worker.cs.txt", "public class Worker { public void Run() { } }\n");
-
-            ControlResult flagged = CollectResult(new SharedDependencyVulnerabilityCollector(Scan(vulnerable), TestDefinition()));
-            Assert.Equal(ControlStatus.Fail, flagged.status);
-            Assert.Contains(flagged.Findings, finding => finding.Message.Contains("lodash", StringComparison.Ordinal));
-            Assert.Equal(ControlStatus.Pass, Collect(new SharedDependencyVulnerabilityCollector(Scan(fixedVersion), TestDefinition())));
-            Assert.Equal(ControlStatus.NotApplicable, Collect(new SharedDependencyVulnerabilityCollector(Scan(none), TestDefinition())));
-        }
-
-        /// <summary>
-        /// The generic human evidence collector always reports NeedsHumanEvidence with the checklist it was given, even
-        /// when a supporting file is found. This proves a found document is not turned into a pass.
-        /// </summary>
-        [Fact]
-        public void HumanEvidenceCollector_AlwaysNeedsAHuman()
-        {
-            using TempRoot root = new TempRoot();
-            root.Write("docs/incident-response.md", "The incident response plan is reviewed yearly.\n");
-
-            FrameworkControlDefinition definition = TestDefinition();
-            definition.NeedsHumanEvidence = true;
-            ControlResult result = CollectResult(new HumanEvidenceCollector(
-                Scan(root),
-                definition,
-                new[] { "incident response" },
-                new[] { "Attach the current plan." }));
-
-            Assert.Equal(ControlStatus.NeedsHumanEvidence, result.status);
-            Assert.Single(result.HumanEvidenceChecklist);
             Assert.Empty(result.Findings);
         }
 
@@ -229,6 +109,45 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal(ControlStatus.Fail, result.status);
             Assert.Single(result.Findings);
             Assert.DoesNotContain("hunter2", result.Findings[0].Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The same credential-shaped literal sits in a test project's own file and in product source. Only the product
+        /// one is reported. This proves the credential check skips a test harness by path, so a consumer repository no
+        /// longer fails a SOC 2 or ISO/IEC 27001 control on its fixtures, while a real literal still fails.
+        /// </summary>
+        [Fact]
+        public void CredentialCollector_IgnoresLiteralInTestsProject()
+        {
+            const string Literal = "public class Fixture { private string password = \"hunter2-real-secret\"; }\n";
+
+            using TempRoot tests = new TempRoot();
+            tests.Write("AnointedAutomation.API.Tests/Fixtures/SettingsFixture.cs", Literal);
+
+            using TempRoot product = new TempRoot();
+            product.Write("src/Settings.cs", Literal);
+
+            Assert.Equal(ControlStatus.Pass, Collect(new SharedCredentialCollector(Scan(tests), TestDefinition())));
+
+            ControlResult result = CollectResult(new SharedCredentialCollector(Scan(product), TestDefinition()));
+            Assert.Equal(ControlStatus.Fail, result.status);
+            Assert.Equal("src/Settings.cs", Assert.Single(result.Findings).FilePath);
+        }
+        /// <summary>
+        /// A credential-shaped literal fails, while the same name read from the environment passes. This proves the
+        /// check reads the value's shape, not the word "password".
+        /// </summary>
+        [Fact]
+        public void CredentialCollector_RejectsLiteralAndAcceptsEnvironmentReference()
+        {
+            using TempRoot literal = new TempRoot();
+            literal.Write("src/Settings.cs.txt", "public class Settings { private string password = \"hunter2-real-secret\"; }\n");
+
+            using TempRoot reference = new TempRoot();
+            reference.Write("src/Settings.cs.txt", "public class Settings { private string password = Environment.GetEnvironmentVariable(\"DB_PASSWORD\"); }\n");
+
+            Assert.Equal(ControlStatus.Fail, Collect(new SharedCredentialCollector(Scan(literal), TestDefinition())));
+            Assert.Equal(ControlStatus.Pass, Collect(new SharedCredentialCollector(Scan(reference), TestDefinition())));
         }
 
         /// <summary>
@@ -269,26 +188,67 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// The same credential-shaped literal sits in a test project's own file and in product source. Only the product
-        /// one is reported. This proves the credential check skips a test harness by path, so a consumer repository no
-        /// longer fails a SOC 2 or ISO/IEC 27001 control on its fixtures, while a real literal still fails.
+        /// Personal data with no inventory fails, a complete inventory passes, and a checkout with neither is not
+        /// applicable. This proves the inventory check links the fields in code to the declared records.
         /// </summary>
         [Fact]
-        public void CredentialCollector_IgnoresLiteralInTestsProject()
+        public void DataInventoryCollector_LinksCodeToInventory()
         {
-            const string Literal = "public class Fixture { private string password = \"hunter2-real-secret\"; }\n";
+            using TempRoot missing = new TempRoot();
+            missing.Write("src/Patient.cs.txt", "public class Patient { public string Email { get; set; } }\n");
 
-            using TempRoot tests = new TempRoot();
-            tests.Write("AnointedAutomation.API.Tests/Fixtures/SettingsFixture.cs", Literal);
+            using TempRoot complete = new TempRoot();
+            complete.Write("src/Patient.cs.txt", "public class Patient { public string Email { get; set; } }\n");
+            complete.Write("data-inventory.yaml", "personalData:\n  - field: patient.email\n    purpose: sign-in\n    retention: 12 months\n");
 
-            using TempRoot product = new TempRoot();
-            product.Write("src/Settings.cs", Literal);
+            using TempRoot none = new TempRoot();
+            none.Write("src/Worker.cs.txt", "public class Worker { public void Run() { } }\n");
 
-            Assert.Equal(ControlStatus.Pass, Collect(new SharedCredentialCollector(Scan(tests), TestDefinition())));
+            Assert.Equal(ControlStatus.Fail, Collect(new SharedDataInventoryCollector(Scan(missing), TestDefinition())));
+            Assert.Equal(ControlStatus.Pass, Collect(new SharedDataInventoryCollector(Scan(complete), TestDefinition())));
+            Assert.Equal(ControlStatus.NotApplicable, Collect(new SharedDataInventoryCollector(Scan(none), TestDefinition())));
+        }
 
-            ControlResult result = CollectResult(new SharedCredentialCollector(Scan(product), TestDefinition()));
-            Assert.Equal(ControlStatus.Fail, result.status);
-            Assert.Equal("src/Settings.cs", Assert.Single(result.Findings).FilePath);
+        /// <summary>
+        /// The only file that mentions personal data is a test project's own file, so the inventory check does not apply.
+        /// This proves a test fixture no longer claims that the product handles data it never touches.
+        /// </summary>
+        [Fact]
+        public void DataInventoryCollector_NotApplicable_WhenOnlyTestsMentionData()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("AnointedAutomation.API.Tests/PatientTests.cs", "public class PatientTests { public string Email { get; set; } }\n");
+            root.Write("src/Worker.cs", "public class Worker { public void Run() { } }\n");
+
+            ControlResult result = CollectResult(new SharedDataInventoryCollector(Scan(root), TestDefinition()));
+
+            Assert.Equal(ControlStatus.NotApplicable, result.status);
+            Assert.Empty(result.Findings);
+        }
+
+        /// <summary>
+        /// The local advisory data flags an old package, a fixed package with a configured scanner passes, and a
+        /// checkout with no manifest is not applicable. This proves the check reads manifests and data, never a network
+        /// service.
+        /// </summary>
+        [Fact]
+        public void DependencyCollector_UsesLocalAdvisories()
+        {
+            using TempRoot vulnerable = new TempRoot();
+            vulnerable.Write("package.json", "{\n  \"dependencies\": {\n    \"lodash\": \"4.17.20\"\n  }\n}\n");
+
+            using TempRoot fixedVersion = new TempRoot();
+            fixedVersion.Write("package.json", "{\n  \"dependencies\": {\n    \"lodash\": \"4.17.21\"\n  }\n}\n");
+            fixedVersion.Write(".github/dependabot.yml", "version: 2\n");
+
+            using TempRoot none = new TempRoot();
+            none.Write("src/Worker.cs.txt", "public class Worker { public void Run() { } }\n");
+
+            ControlResult flagged = CollectResult(new SharedDependencyVulnerabilityCollector(Scan(vulnerable), TestDefinition()));
+            Assert.Equal(ControlStatus.Fail, flagged.status);
+            Assert.Contains(flagged.Findings, finding => finding.Message.Contains("lodash", StringComparison.Ordinal));
+            Assert.Equal(ControlStatus.Pass, Collect(new SharedDependencyVulnerabilityCollector(Scan(fixedVersion), TestDefinition())));
+            Assert.Equal(ControlStatus.NotApplicable, Collect(new SharedDependencyVulnerabilityCollector(Scan(none), TestDefinition())));
         }
 
         /// <summary>
@@ -315,20 +275,100 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// The only file that mentions personal data is a test project's own file, so the inventory check does not apply.
-        /// This proves a test fixture no longer claims that the product handles data it never touches.
+        /// Product source makes a network call and only a test project's file mentions HTTPS, so the transit check
+        /// fails on the product call. This proves TLS evidence is read from product source only: a stub's scheme in a
+        /// fixture cannot pass a product endpoint that shows no TLS use of its own.
         /// </summary>
         [Fact]
-        public void DataInventoryCollector_NotApplicable_WhenOnlyTestsMentionData()
+        public void EncryptionInTransitCollector_IgnoresTlsEvidenceInTestsProject()
         {
             using TempRoot root = new TempRoot();
-            root.Write("AnointedAutomation.API.Tests/PatientTests.cs", "public class PatientTests { public string Email { get; set; } }\n");
-            root.Write("src/Worker.cs", "public class Worker { public void Run() { } }\n");
+            root.Write("src/Client.cs", "public class Client { private HttpClient client; }\n");
+            root.Write("AnointedAutomation.API.Tests/Stub.cs", "public class Stub { public string Url = \"https://records.partner-service.io/v1\"; }\n");
 
-            ControlResult result = CollectResult(new SharedDataInventoryCollector(Scan(root), TestDefinition()));
+            ControlResult result = CollectResult(new SharedEncryptionInTransitCollector(Scan(root), TestDefinition()));
 
-            Assert.Equal(ControlStatus.NotApplicable, result.status);
+            Assert.Equal(ControlStatus.Fail, result.status);
+            Assert.Equal("src/Client.cs", Assert.Single(result.Findings).FilePath);
+        }
+
+        /// <summary>
+        /// The generic human evidence collector always reports NeedsHumanEvidence with the checklist it was given, even
+        /// when a supporting file is found. This proves a found document is not turned into a pass.
+        /// </summary>
+        [Fact]
+        public void HumanEvidenceCollector_AlwaysNeedsAHuman()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("docs/incident-response.md", "The incident response plan is reviewed yearly.\n");
+
+            FrameworkControlDefinition definition = TestDefinition();
+            definition.NeedsHumanEvidence = true;
+            ControlResult result = CollectResult(new HumanEvidenceCollector(
+                Scan(root),
+                definition,
+                new[] { "incident response" },
+                new[] { "Attach the current plan." }));
+
+            Assert.Equal(ControlStatus.NeedsHumanEvidence, result.status);
+            Assert.Single(result.HumanEvidenceChecklist);
             Assert.Empty(result.Findings);
+        }
+
+        /// <summary>
+        /// Auditing this repository, the checkout that holds the compliance tool itself, produces no finding whose file
+        /// is one of the tool's own sources, its command-line front end or its tests and fixtures. This is the
+        /// regression test for the code-scanning alerts that the tool raised against its own detector pattern strings
+        /// and fixtures; it runs every framework auditor, so all four prove the exclusion.
+        /// </summary>
+        [Fact]
+        public void RepositoryAudit_ReportsNoFindingInTheComplianceToolItself()
+        {
+            string? root = FindRepositoryRoot();
+            Assert.False(string.IsNullOrEmpty(root), "The repository root could not be found above " + AppContext.BaseDirectory + ".");
+
+            CollectorContext context = new CollectorContext(root);
+            List<ComplianceRun> runs = new List<ComplianceRun>
+            {
+                Soc2Auditor.Audit(context, "1.0.0"),
+                Iso27001Auditor.Audit(context, "1.0.0"),
+                HipaaAuditor.Audit(context, "1.0.0"),
+                GdprAuditor.Audit(context, "1.0.0")
+            };
+
+            List<string> ownFindings = new List<string>();
+            foreach (ComplianceRun run in runs)
+            {
+                foreach (ControlResult control in run.Controls)
+                {
+                    foreach (Finding finding in control.Findings)
+                    {
+                        if (IsComplianceToolPath(finding.FilePath))
+                        {
+                            ownFindings.Add(control.ControlId + " at " + finding.FilePath + ":" + finding.line);
+                        }
+                    }
+                }
+            }
+
+            Assert.Empty(ownFindings);
+        }
+
+        /// <summary>
+        /// Retention deletion without a schedule is Partial, and the same deletion inside a background service passes.
+        /// This proves an unscheduled cleanup is reported as a gap rather than as a working retention job.
+        /// </summary>
+        [Fact]
+        public void RetentionCollector_ReportsPartialWithoutSchedule()
+        {
+            using TempRoot unscheduled = new TempRoot();
+            unscheduled.Write("src/Cleanup.cs.txt", "public class Cleanup { public void DeleteExpired() { } } // retention\n");
+
+            using TempRoot scheduled = new TempRoot();
+            scheduled.Write("src/Cleanup.cs.txt", "public class Cleanup : BackgroundService { // retention\n public void DeleteExpired() { } }\n");
+
+            Assert.Equal(ControlStatus.Partial, Collect(new SharedRetentionDeletionCollector(Scan(unscheduled), TestDefinition())));
+            Assert.Equal(ControlStatus.Pass, Collect(new SharedRetentionDeletionCollector(Scan(scheduled), TestDefinition())));
         }
 
         /// <summary>
@@ -412,43 +452,55 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Single(scan.Files);
         }
 
+        /// <summary>Scheme checks are not endpoints. Actual HTTP targets must still fail, even on the same line.</summary>
+        [Theory]
+        [InlineData("url.StartsWith(\"http://\", StringComparison.Ordinal)", ControlStatus.Pass)]
+        [InlineData("agent.startsWith('http://')", ControlStatus.Pass)]
+        [InlineData("agent.startsWith('http://') && send('http://records.partner-service.io')", ControlStatus.Fail)]
+        [InlineData("send('http://' + host)", ControlStatus.Fail)]
+        [InlineData("url.StartsWith(\"http://records.partner-service.io\")", ControlStatus.Fail)]
+        public void TransitCollector_DistinguishesSchemeChecksFromEndpoints(string source, ControlStatus expected)
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("src/Client.cs", "fetch(\"https://records.partner-service.io\");\n" + source);
+            Assert.Equal(expected, Collect(new SharedEncryptionInTransitCollector(Scan(root), TestDefinition())));
+        }
+
         /// <summary>
-        /// Auditing this repository, the checkout that holds the compliance tool itself, produces no finding whose file
-        /// is one of the tool's own sources, its command-line front end or its tests and fixtures. This is the
-        /// regression test for the code-scanning alerts that the tool raised against its own detector pattern strings
-        /// and fixtures; it runs every framework auditor, so all four prove the exclusion.
+        /// A plaintext service endpoint fails and an HTTPS endpoint passes. This proves the TLS check reacts to the
+        /// scheme of a real call rather than to the letters "http".
         /// </summary>
         [Fact]
-        public void RepositoryAudit_ReportsNoFindingInTheComplianceToolItself()
+        public void TransitCollector_RejectsPlaintextAndAcceptsHttps()
         {
-            string? root = FindRepositoryRoot();
-            Assert.False(string.IsNullOrEmpty(root), "The repository root could not be found above " + AppContext.BaseDirectory + ".");
+            using TempRoot plaintext = new TempRoot();
+            plaintext.Write("src/Client.cs.txt", "public class Client { public string Get() { return new HttpClient().GetStringAsync(\"http://records.partner-service.io/v1\"); } }\n");
 
-            CollectorContext context = new CollectorContext(root!);
-            List<ComplianceRun> runs = new List<ComplianceRun>
-            {
-                Soc2Auditor.Audit(context, "1.0.0"),
-                Iso27001Auditor.Audit(context, "1.0.0"),
-                HipaaAuditor.Audit(context, "1.0.0"),
-                GdprAuditor.Audit(context, "1.0.0")
-            };
+            using TempRoot secure = new TempRoot();
+            secure.Write("src/Client.cs.txt", "public class Client { public string Get() { return new HttpClient().GetStringAsync(\"https://records.partner-service.io/v1\"); } }\n");
 
-            List<string> ownFindings = new List<string>();
-            foreach (ComplianceRun run in runs)
-            {
-                foreach (ControlResult control in run.Controls)
-                {
-                    foreach (Finding finding in control.Findings)
-                    {
-                        if (IsComplianceToolPath(finding.FilePath))
-                        {
-                            ownFindings.Add(control.ControlId + " at " + finding.FilePath + ":" + finding.line);
-                        }
-                    }
-                }
-            }
+            Assert.Equal(ControlStatus.Fail, Collect(new SharedEncryptionInTransitCollector(Scan(plaintext), TestDefinition())));
+            Assert.Equal(ControlStatus.Pass, Collect(new SharedEncryptionInTransitCollector(Scan(secure), TestDefinition())));
+        }
 
-            Assert.Empty(ownFindings);
+        /// <summary>
+        /// Runs a collector over its scan and returns the status.
+        /// </summary>
+        /// <param name="collector">The collector.</param>
+        /// <returns>The status.</returns>
+        private static ControlStatus Collect(IComplianceCollector collector)
+        {
+            return CollectResult(collector).status;
+        }
+
+        /// <summary>
+        /// Runs a collector over its scan and returns the result.
+        /// </summary>
+        /// <param name="collector">The collector.</param>
+        /// <returns>The result.</returns>
+        private static ControlResult CollectResult(IComplianceCollector collector)
+        {
+            return collector.Collect(new CollectorContext(Path.GetTempPath()));
         }
 
         /// <summary>
@@ -504,26 +556,6 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// Runs a collector over its scan and returns the status.
-        /// </summary>
-        /// <param name="collector">The collector.</param>
-        /// <returns>The status.</returns>
-        private static ControlStatus Collect(IComplianceCollector collector)
-        {
-            return CollectResult(collector).status;
-        }
-
-        /// <summary>
-        /// Runs a collector over its scan and returns the result.
-        /// </summary>
-        /// <param name="collector">The collector.</param>
-        /// <returns>The result.</returns>
-        private static ControlResult CollectResult(IComplianceCollector collector)
-        {
-            return collector.Collect(new CollectorContext(Path.GetTempPath()));
-        }
-
-        /// <summary>
         /// A definition a shared collector can stamp on its result.
         /// </summary>
         /// <returns>The definition.</returns>
@@ -558,6 +590,17 @@ namespace AnointedAutomation.Compliance.Tests
             public string Path { get; }
 
             /// <summary>
+            /// Removes the root.
+            /// </summary>
+            public void Dispose()
+            {
+                if (Directory.Exists(Path))
+                {
+                    Directory.Delete(Path, true);
+                }
+            }
+
+            /// <summary>
             /// Writes a file under the root, creating its directory.
             /// </summary>
             /// <param name="relativePath">The file path relative to the root.</param>
@@ -568,17 +611,6 @@ namespace AnointedAutomation.Compliance.Tests
                 string directory = Assert.IsType<string>(System.IO.Path.GetDirectoryName(path));
                 Directory.CreateDirectory(directory);
                 File.WriteAllText(path, text);
-            }
-
-            /// <summary>
-            /// Removes the root.
-            /// </summary>
-            public void Dispose()
-            {
-                if (Directory.Exists(Path))
-                {
-                    Directory.Delete(Path, true);
-                }
             }
         }
     }

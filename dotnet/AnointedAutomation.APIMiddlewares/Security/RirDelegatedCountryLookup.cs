@@ -19,12 +19,12 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// </summary>
     public sealed class RirDelegatedCountryLookup : ICountryLookup
     {
-        private readonly uint[] _v4Start;
-        private readonly uint[] _v4End;
         private readonly ushort[] _v4Country;
-        private readonly UInt128[] _v6Start;
-        private readonly UInt128[] _v6End;
+        private readonly uint[] _v4End;
+        private readonly uint[] _v4Start;
         private readonly ushort[] _v6Country;
+        private readonly UInt128[] _v6End;
+        private readonly UInt128[] _v6Start;
 
         private RirDelegatedCountryLookup(List<V4> v4, List<V6> v6)
         {
@@ -76,36 +76,6 @@ namespace AnointedAutomation.APIMiddleware.Security
         }
 
         /// <summary>
-        /// Accumulates delegated stats files (each parsed once) and builds the lookup.
-        /// </summary>
-        public sealed class Builder
-        {
-            private readonly List<V4> _v4 = new List<V4>();
-            private readonly List<V6> _v6 = new List<V6>();
-
-            /// <summary>
-            /// Parses one file.
-            /// </summary>
-            /// <param name="statsText">One delegated stats file.</param>
-            /// <returns>The number of allocated or assigned ranges it contributed (0 means it is not a usable stats file).</returns>
-            public int Add(string statsText)
-            {
-                int before = _v4.Count + _v6.Count;
-                ParseInto(statsText, _v4, _v6);
-                return _v4.Count + _v6.Count - before;
-            }
-
-            /// <summary>
-            /// Builds the lookup from everything added so far.
-            /// </summary>
-            /// <returns>The lookup.</returns>
-            public RirDelegatedCountryLookup Build()
-            {
-                return new RirDelegatedCountryLookup(_v4, _v6);
-            }
-        }
-
-        /// <summary>
         /// Builds a lookup from delegated stats files.
         /// </summary>
         /// <param name="statsTexts">The file contents (one per registry).</param>
@@ -153,6 +123,53 @@ namespace AnointedAutomation.APIMiddleware.Security
             return null;
         }
 
+        private static void AddIpv4(string[] f, ushort code, List<V4> v4)
+        {
+            IPAddress? start;
+            uint count;
+            if (IPAddress.TryParse(f[3], out start) && start.AddressFamily == AddressFamily.InterNetwork
+                && uint.TryParse(f[4], NumberStyles.None, CultureInfo.InvariantCulture, out count) && count > 0)
+            {
+                byte[] b = start.GetAddressBytes();
+                uint first = ((uint)b[0] << 24) | ((uint)b[1] << 16) | ((uint)b[2] << 8) | b[3];
+                ulong last = (ulong)first + count - 1;
+                if (last <= uint.MaxValue)
+                {
+                    v4.Add(new V4 { Start = first, End = (uint)last, Country = code });
+                }
+            }
+        }
+
+        private static void AddIpv6(string[] f, ushort code, List<V6> v6)
+        {
+            IPAddress? start;
+            int prefix;
+            if (IPAddress.TryParse(f[3], out start) && start.AddressFamily == AddressFamily.InterNetworkV6
+                && int.TryParse(f[4], NumberStyles.None, CultureInfo.InvariantCulture, out prefix) && prefix >= 0 && prefix <= 128)
+            {
+                UInt128 first = ToUInt128(start.GetAddressBytes());
+                UInt128 size = prefix == 0 ? UInt128.MaxValue : (UInt128.One << (128 - prefix)) - 1;
+                v6.Add(new V6 { Start = first, End = first + size, Country = code });
+            }
+        }
+
+        private static string Decode(ushort country)
+        {
+            return new string(new char[] { (char)(country >> 8), (char)(country & 0xFF) });
+        }
+
+        private static bool IsLetter(char c)
+        {
+            return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        }
+
+        private static bool IsUsable(string country, string status)
+        {
+            bool usable = string.Equals(status, "allocated", StringComparison.Ordinal) || string.Equals(status, "assigned", StringComparison.Ordinal);
+            return usable && country.Length == 2 && IsLetter(country[0]) && IsLetter(country[1])
+                && !country.Equals("ZZ", StringComparison.OrdinalIgnoreCase);
+        }
+
         private static int LastAtOrBefore<T>(T[] starts, T value) where T : IComparable<T>
         {
             int low = 0;
@@ -174,21 +191,6 @@ namespace AnointedAutomation.APIMiddleware.Security
             return found;
         }
 
-        private static string Decode(ushort country)
-        {
-            return new string(new char[] { (char)(country >> 8), (char)(country & 0xFF) });
-        }
-
-        private static UInt128 ToUInt128(byte[] bytes)
-        {
-            UInt128 value = UInt128.Zero;
-            for (int i = 0; i < bytes.Length; i++)
-            {
-                value = (value << 8) | bytes[i];
-            }
-            return value;
-        }
-
         private static void ParseInto(string text, List<V4> v4, List<V6> v6)
         {
             using (StringReader reader = new StringReader(text))
@@ -208,61 +210,75 @@ namespace AnointedAutomation.APIMiddleware.Security
                     string country = f[1];
                     string type = f[2];
                     string status = f[6];
-                    bool usable = string.Equals(status, "allocated", StringComparison.Ordinal) || string.Equals(status, "assigned", StringComparison.Ordinal);
-                    if (!usable || country.Length != 2 || !IsLetter(country[0]) || !IsLetter(country[1]) || country.Equals("ZZ", StringComparison.OrdinalIgnoreCase))
+                    if (!IsUsable(country, status))
                     {
                         continue;
                     }
                     ushort code = (ushort)((char.ToUpperInvariant(country[0]) << 8) | char.ToUpperInvariant(country[1]));
                     if (string.Equals(type, "ipv4", StringComparison.Ordinal))
                     {
-                        IPAddress? start;
-                        uint count;
-                        if (IPAddress.TryParse(f[3], out start) && start.AddressFamily == AddressFamily.InterNetwork
-                            && uint.TryParse(f[4], NumberStyles.None, CultureInfo.InvariantCulture, out count) && count > 0)
-                        {
-                            byte[] b = start.GetAddressBytes();
-                            uint first = ((uint)b[0] << 24) | ((uint)b[1] << 16) | ((uint)b[2] << 8) | b[3];
-                            ulong last = (ulong)first + count - 1;
-                            if (last <= uint.MaxValue)
-                            {
-                                v4.Add(new V4 { Start = first, End = (uint)last, Country = code });
-                            }
-                        }
+                        AddIpv4(f, code, v4);
                     }
                     else if (string.Equals(type, "ipv6", StringComparison.Ordinal))
                     {
-                        IPAddress? start;
-                        int prefix;
-                        if (IPAddress.TryParse(f[3], out start) && start.AddressFamily == AddressFamily.InterNetworkV6
-                            && int.TryParse(f[4], NumberStyles.None, CultureInfo.InvariantCulture, out prefix) && prefix >= 0 && prefix <= 128)
-                        {
-                            UInt128 first = ToUInt128(start.GetAddressBytes());
-                            UInt128 size = prefix == 0 ? UInt128.MaxValue : (UInt128.One << (128 - prefix)) - 1;
-                            v6.Add(new V6 { Start = first, End = first + size, Country = code });
-                        }
+                        AddIpv6(f, code, v6);
                     }
                 }
             }
         }
 
-        private static bool IsLetter(char c)
+        private static UInt128 ToUInt128(byte[] bytes)
         {
-            return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+            UInt128 value = UInt128.Zero;
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                value = (value << 8) | bytes[i];
+            }
+            return value;
+        }
+
+        /// <summary>
+        /// Accumulates delegated stats files (each parsed once) and builds the lookup.
+        /// </summary>
+        public sealed class Builder
+        {
+            private readonly List<V4> _v4 = new List<V4>();
+            private readonly List<V6> _v6 = new List<V6>();
+
+            /// <summary>
+            /// Parses one file.
+            /// </summary>
+            /// <param name="statsText">One delegated stats file.</param>
+            /// <returns>The number of allocated or assigned ranges it contributed (0 means it is not a usable stats file).</returns>
+            public int Add(string statsText)
+            {
+                int before = _v4.Count + _v6.Count;
+                ParseInto(statsText, _v4, _v6);
+                return _v4.Count + _v6.Count - before;
+            }
+
+            /// <summary>
+            /// Builds the lookup from everything added so far.
+            /// </summary>
+            /// <returns>The lookup.</returns>
+            public RirDelegatedCountryLookup Build()
+            {
+                return new RirDelegatedCountryLookup(_v4, _v6);
+            }
         }
 
         private struct V4
         {
-            public uint Start;
-            public uint End;
             public ushort Country;
+            public uint End;
+            public uint Start;
         }
 
         private struct V6
         {
-            public UInt128 Start;
-            public UInt128 End;
             public ushort Country;
+            public UInt128 End;
+            public UInt128 Start;
         }
     }
 }

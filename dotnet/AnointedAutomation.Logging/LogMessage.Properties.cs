@@ -9,32 +9,20 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 
-namespace AnointedAutomation.Optimization.Logging
+namespace AnointedAutomation.Logging
 {
     /// <summary>
     /// Structured properties, scopes and categories for <see cref="LogMessage"/>.
     /// </summary>
     public partial class LogMessage
     {
-        private static readonly AsyncLocal<ScopeFrame?> CurrentScope = new AsyncLocal<ScopeFrame?>();
-
         /// <summary>
-        /// Opens a property scope for the current async flow: every message created inside it (including in awaited
-        /// calls and tasks started inside it) carries these properties. Dispose it to close the scope; nest freely.
-        /// <code>using IDisposable scope = LogMessage.Scope(("orderId", orderId), ("store", storeSlug));</code>
+        /// The structured property key that <see cref="OperationScope"/> sets. Sinks such as <see cref="ApiLogShipper"/>
+        /// send its value as the operation of each message created inside the scope.
         /// </summary>
-        /// <param name="properties">Key/value pairs; a null or empty key is ignored.</param>
-        /// <returns>The scope; dispose it to restore the enclosing one.</returns>
-        public static IDisposable Scope(params (string Key, object? Value)[] properties)
-        {
-            if (properties == null)
-            {
-                throw new ArgumentNullException(nameof(properties));
-            }
-            ScopeFrame frame = new ScopeFrame(CurrentScope.Value, (ValueTuple<string, object?>[])properties.Clone());
-            CurrentScope.Value = frame;
-            return frame;
-        }
+        public const string OperationPropertyKey = "operation";
+
+        private static readonly AsyncLocal<ScopeFrame?> CurrentScope = new AsyncLocal<ScopeFrame?>();
 
         /// <summary>
         /// Returns a logger whose messages carry <c>typeof(T).FullName</c> as their <see cref="Category"/> instead of
@@ -68,11 +56,80 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
+        /// Opens an operation scope for the current async flow: every message created inside it carries the structured
+        /// property <see cref="OperationPropertyKey"/> with this name (an inner operation scope wins). Use it for the
+        /// unit of work a message belongs to, such as a job, a task run or a request.
+        /// <code>using IDisposable operation = LogMessage.OperationScope("nightly-sync");</code>
+        /// </summary>
+        /// <param name="operation">The operation name; must not be null or empty.</param>
+        /// <returns>The scope; dispose it to restore the enclosing one.</returns>
+        public static IDisposable OperationScope(string operation)
+        {
+            if (string.IsNullOrEmpty(operation))
+            {
+                throw new ArgumentException("An operation name must not be null or empty.", nameof(operation));
+            }
+            return Scope((OperationPropertyKey, operation));
+        }
+
+        /// <summary>
+        /// Opens a property scope for the current async flow: every message created inside it (including in awaited
+        /// calls and tasks started inside it) carries these properties. Dispose it to close the scope; nest freely.
+        /// <code>using IDisposable scope = LogMessage.Scope(("orderId", orderId), ("store", storeSlug));</code>
+        /// </summary>
+        /// <param name="properties">Key/value pairs; a null or empty key is ignored.</param>
+        /// <returns>The scope; dispose it to restore the enclosing one.</returns>
+        public static IDisposable Scope(params (string Key, object? Value)[] properties)
+        {
+            if (properties == null)
+            {
+                throw new ArgumentNullException(nameof(properties));
+            }
+            ScopeFrame frame = new ScopeFrame(CurrentScope.Value, (ValueTuple<string, object?>[])properties.Clone());
+            CurrentScope.Value = frame;
+            return frame;
+        }
+
+        /// <summary>
+        /// Merges the active scopes (outermost first) and the call-site properties (last, so they win) into
+        /// <see cref="StructuredProperties"/> and <see cref="Properties"/>. Leaves both null when there are none.
+        /// </summary>
+        internal static void ApplyProperties(LogMessage log, (string Key, object? Value)[]? callProperties)
+        {
+            ScopeFrame? scope = CurrentScope.Value;
+            bool hasCall = callProperties != null && callProperties.Length > 0;
+            if (scope == null && !hasCall)
+            {
+                return;
+            }
+            Stack<ScopeFrame> frames = new Stack<ScopeFrame>();
+            for (ScopeFrame? frame = scope; frame != null; frame = frame.Parent)
+            {
+                frames.Push(frame);
+            }
+            Dictionary<string, object?> merged = new Dictionary<string, object?>(StringComparer.Ordinal);
+            foreach (ScopeFrame frame in frames)
+            {
+                Add(merged, frame.Properties);
+            }
+            if (callProperties != null)
+            {
+                Add(merged, callProperties);
+            }
+            if (merged.Count == 0)
+            {
+                return;
+            }
+            log.StructuredProperties = merged;
+            log.Properties = ToJson(merged);
+        }
+
+        /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
-        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
+        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, (string Member, string File, int Line) caller)
         {
-            return new LogMessage(0, messageType, message, exception, category, callProperties, callerMemberName, callerFilePath, callerLineNumber);
+            return new LogMessage(0, messageType, message, exception, category, callProperties, caller.Member, caller.File, caller.Line);
         }
 
         /// <summary>
@@ -117,47 +174,22 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Merges the active scopes (outermost first) and the call-site properties (last, so they win) into
-        /// <see cref="StructuredProperties"/> and <see cref="Properties"/>. Leaves both null when there are none.
+        /// Invariant text of a property value. Its ToString is caller code: if it throws, the failure is
+        /// logged at Warning with the full exception and the value's type name is used, so logging never throws. Returns null when the value's ToString returns null.
         /// </summary>
-        internal static void ApplyProperties(LogMessage log, (string Key, object? Value)[]? callProperties)
+        internal static string? SafeText(object value)
         {
-            ScopeFrame? scope = CurrentScope.Value;
-            bool hasCall = callProperties != null && callProperties.Length > 0;
-            if (scope == null && !hasCall)
+            try
             {
-                return;
+                return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
             }
-            Stack<ScopeFrame> frames = new Stack<ScopeFrame>();
-            for (ScopeFrame? frame = scope; frame != null; frame = frame.Parent)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
-                frames.Push(frame);
-            }
-            Dictionary<string, object?> merged = new Dictionary<string, object?>(StringComparer.Ordinal);
-            foreach (ScopeFrame frame in frames)
-            {
-                Add(merged, frame.Properties);
-            }
-            if (callProperties != null)
-            {
-                Add(merged, callProperties);
-            }
-            if (merged.Count == 0)
-            {
-                return;
-            }
-            log.StructuredProperties = merged;
-            log.Properties = ToJson(merged);
-        }
-
-        private static void Add(Dictionary<string, object?> merged, (string Key, object? Value)[] items)
-        {
-            foreach ((string key, object? value) in items)
-            {
-                if (!string.IsNullOrEmpty(key))
-                {
-                    merged[key] = value;
-                }
+                string? typeName = value.GetType().FullName;
+                // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while
+                // another pipeline failure is being logged, so it cannot recurse without end.
+                LoggingFaults.LogFailure($"ToString of a {typeName} log property threw; the type name was logged instead", ex);
+                return "<" + typeName + " ToString threw " + ex.GetType().Name + ">";
             }
         }
 
@@ -184,6 +216,63 @@ namespace AnointedAutomation.Optimization.Logging
             }
         }
 
+        private static void Add(Dictionary<string, object?> merged, (string Key, object? Value)[] items)
+        {
+            foreach ((string key, object? value) in items)
+            {
+                if (!string.IsNullOrEmpty(key))
+                {
+                    merged[key] = value;
+                }
+            }
+        }
+
+        private static bool TryWriteInteger(Utf8JsonWriter writer, object value)
+        {
+            switch (value)
+            {
+                case int number:
+                    writer.WriteNumberValue(number);
+                    return true;
+                case long number:
+                    writer.WriteNumberValue(number);
+                    return true;
+                case short number:
+                    writer.WriteNumberValue(number);
+                    return true;
+                case byte number:
+                    writer.WriteNumberValue(number);
+                    return true;
+                case uint number:
+                    writer.WriteNumberValue(number);
+                    return true;
+                case ulong number:
+                    writer.WriteNumberValue(number);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static void WriteFractionalOrText(Utf8JsonWriter writer, object value)
+        {
+            switch (value)
+            {
+                case decimal number:
+                    writer.WriteNumberValue(number);
+                    break;
+                case double number when !double.IsNaN(number) && !double.IsInfinity(number):
+                    writer.WriteNumberValue(number);
+                    break;
+                case float number when !float.IsNaN(number) && !float.IsInfinity(number):
+                    writer.WriteNumberValue(number);
+                    break;
+                default:
+                    writer.WriteStringValue(SafeText(value));
+                    break;
+            }
+        }
+
         private static void WriteValue(Utf8JsonWriter writer, object? value)
         {
             switch (value)
@@ -200,33 +289,6 @@ namespace AnointedAutomation.Optimization.Logging
                 case Enum enumValue:
                     writer.WriteStringValue(enumValue.ToString());
                     break;
-                case int number:
-                    writer.WriteNumberValue(number);
-                    break;
-                case long number:
-                    writer.WriteNumberValue(number);
-                    break;
-                case short number:
-                    writer.WriteNumberValue(number);
-                    break;
-                case byte number:
-                    writer.WriteNumberValue(number);
-                    break;
-                case uint number:
-                    writer.WriteNumberValue(number);
-                    break;
-                case ulong number:
-                    writer.WriteNumberValue(number);
-                    break;
-                case decimal number:
-                    writer.WriteNumberValue(number);
-                    break;
-                case double number when !double.IsNaN(number) && !double.IsInfinity(number):
-                    writer.WriteNumberValue(number);
-                    break;
-                case float number when !float.IsNaN(number) && !float.IsInfinity(number):
-                    writer.WriteNumberValue(number);
-                    break;
                 case DateTime date:
                     writer.WriteStringValue(date.ToString("O", CultureInfo.InvariantCulture));
                     break;
@@ -234,28 +296,11 @@ namespace AnointedAutomation.Optimization.Logging
                     writer.WriteStringValue(date.ToString("O", CultureInfo.InvariantCulture));
                     break;
                 default:
-                    writer.WriteStringValue(SafeText(value));
+                    if (!TryWriteInteger(writer, value))
+                    {
+                        WriteFractionalOrText(writer, value);
+                    }
                     break;
-            }
-        }
-
-        /// <summary>
-        /// Invariant text of a property value. Its ToString is caller code: if it throws, the failure is written to
-        /// <see cref="Console.Error"/> with the full exception and the value's type name is used, so logging never throws. Returns null when the value's ToString returns null.
-        /// </summary>
-        internal static string? SafeText(object value)
-        {
-            try
-            {
-                return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
-            }
-            catch (Exception ex)
-            {
-                string? typeName = value.GetType().FullName;
-                // Last-resort console write, kept on purpose: this runs while a LogMessage is being built, so logging the
-                // failure through LogMessage would build another message and could recurse without end.
-                Console.Error.WriteLine($"[AnointedAutomation.Logging] ToString of a {typeName} log property threw; the type name was logged instead: {ex}");
-                return "<" + typeName + " ToString threw " + ex.GetType().Name + ">";
             }
         }
 

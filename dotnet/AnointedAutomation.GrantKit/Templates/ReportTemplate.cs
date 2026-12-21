@@ -23,15 +23,7 @@ namespace AnointedAutomation.GrantKit.Templates
         /// <exception cref="ArgumentException">An id, name, version, section or field rule is broken.</exception>
         public ReportTemplate(string Id, string Name, int schemaVersion, IReadOnlyList<TemplateSection> Sections)
         {
-            if (Id == null)
-            {
-                throw new ArgumentNullException(nameof(Id));
-            }
-            if (!IdRules.IsValid(Id))
-            {
-                throw new ArgumentException(
-                    "Template id '" + Id + "' must match " + IdRules.DisplayPattern + ".");
-            }
+            IdRules.Require(Id, "Template", nameof(Id));
             if (string.IsNullOrWhiteSpace(Name))
             {
                 throw new ArgumentException("A report template needs a name.", nameof(Name));
@@ -123,20 +115,6 @@ namespace AnointedAutomation.GrantKit.Templates
             }
         }
 
-        private static void WriteSection(Utf8JsonWriter writer, TemplateSection section)
-        {
-            writer.WriteStartObject();
-            writer.WriteString("id", section.Id);
-            writer.WriteString("title", section.Title);
-            writer.WriteStartArray("fields");
-            for (int i = 0; i < section.Fields.Count; i++)
-            {
-                WriteField(writer, section.Fields[i]);
-            }
-            writer.WriteEndArray();
-            writer.WriteEndObject();
-        }
-
         private static void WriteField(Utf8JsonWriter writer, TemplateField field)
         {
             writer.WriteStartObject();
@@ -179,6 +157,20 @@ namespace AnointedAutomation.GrantKit.Templates
                 writer.WriteString("unit", EnumName.Of(field.Limit.unit));
                 writer.WriteEndObject();
             }
+            writer.WriteEndObject();
+        }
+
+        private static void WriteSection(Utf8JsonWriter writer, TemplateSection section)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("id", section.Id);
+            writer.WriteString("title", section.Title);
+            writer.WriteStartArray("fields");
+            for (int i = 0; i < section.Fields.Count; i++)
+            {
+                WriteField(writer, section.Fields[i]);
+            }
+            writer.WriteEndArray();
             writer.WriteEndObject();
         }
     }

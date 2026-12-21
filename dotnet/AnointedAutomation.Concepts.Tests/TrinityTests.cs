@@ -8,30 +8,17 @@ namespace AnointedAutomation.Concepts.Tests
 {
     public class TrinityTests
     {
-        [Fact]
-        public void Trinity_HasThreeDistinctPersons_NotModalism()
-        {
-            Trinity trinity = Trinity.Revealed();
 
-            Assert.Equal(3, trinity.Persons.Count);
-            Assert.True(trinity.ArePersonsDistinct());
-            Assert.False(trinity.Father.IsSamePersonAs(trinity.Son));
-            Assert.False(trinity.Son.IsSamePersonAs(trinity.HolySpirit));
-            Assert.False(trinity.Father.IsSamePersonAs(trinity.HolySpirit));
-            Assert.NotSame(trinity.Father, trinity.Son);
-            Assert.True(trinity.Father.IsSamePersonAs(trinity.Father));
+        [Fact]
+        public void Constructor_RejectsNullReality()
+        {
+            Assert.Throws<System.ArgumentNullException>(() => { new Trinity(NullArgument.Of<Reality>()); });
         }
 
         [Fact]
-        public void Trinity_HasOneEssence_NotTritheism()
+        public void DivinePersonKind_ZeroIsUnknown()
         {
-            Trinity trinity = Trinity.Revealed();
-
-            Assert.True(trinity.IsOneEssence());
-            Assert.Same(trinity.Essence, trinity.Father.Essence);
-            Assert.Same(trinity.Essence, trinity.Son.Essence);
-            Assert.Same(trinity.Essence, trinity.HolySpirit.Essence);
-            Assert.Same(trinity.Reality.Character, trinity.Essence);
+            Assert.Equal(DivinePersonKind.Unknown, default(DivinePersonKind));
         }
 
         [Fact]
@@ -44,6 +31,15 @@ namespace AnointedAutomation.Concepts.Tests
                 Assert.Same(trinity.Essence.Facets, person.Attributes);
                 Assert.Equal(4, person.Attributes.Count);
             }
+        }
+
+        [Fact]
+        public void PersonOf_Unknown_Throws()
+        {
+            Trinity trinity = Trinity.Revealed();
+
+            Assert.Throws<System.ArgumentException>(() => trinity.PersonOf(DivinePersonKind.Unknown));
+            Assert.Throws<System.ArgumentException>(() => trinity.WorkThrough(DivinePersonKind.Unknown, new Act("x", VirtueCatalog.Concept(VirtueId.Kindness))));
         }
 
         [Fact]
@@ -70,6 +66,31 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
+        public void Trinity_HasOneEssence_NotTritheism()
+        {
+            Trinity trinity = Trinity.Revealed();
+
+            Assert.True(trinity.IsOneEssence());
+            Assert.Same(trinity.Essence, trinity.Father.Essence);
+            Assert.Same(trinity.Essence, trinity.Son.Essence);
+            Assert.Same(trinity.Essence, trinity.HolySpirit.Essence);
+            Assert.Same(trinity.Reality.Character, trinity.Essence);
+        }
+        [Fact]
+        public void Trinity_HasThreeDistinctPersons_NotModalism()
+        {
+            Trinity trinity = Trinity.Revealed();
+
+            Assert.Equal(3, trinity.Persons.Count);
+            Assert.True(trinity.ArePersonsDistinct());
+            Assert.False(trinity.Father.IsSamePersonAs(trinity.Son));
+            Assert.False(trinity.Son.IsSamePersonAs(trinity.HolySpirit));
+            Assert.False(trinity.Father.IsSamePersonAs(trinity.HolySpirit));
+            Assert.NotSame(trinity.Father, trinity.Son);
+            Assert.True(trinity.Father.IsSamePersonAs(trinity.Father));
+        }
+
+        [Fact]
         public void WorksAdExtra_AreUndivided()
         {
             Trinity trinity = Trinity.Revealed();
@@ -83,27 +104,6 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Equal(son.Coherence, spirit.Coherence);
             Assert.Equal(father.Disorder, spirit.Disorder);
             Assert.Equal(3, trinity.Reality.Tablets.History().Count);
-        }
-
-        [Fact]
-        public void PersonOf_Unknown_Throws()
-        {
-            Trinity trinity = Trinity.Revealed();
-
-            Assert.Throws<System.ArgumentException>(() => trinity.PersonOf(DivinePersonKind.Unknown));
-            Assert.Throws<System.ArgumentException>(() => trinity.WorkThrough(DivinePersonKind.Unknown, new Act("x", VirtueCatalog.Concept(VirtueId.Kindness))));
-        }
-
-        [Fact]
-        public void DivinePersonKind_ZeroIsUnknown()
-        {
-            Assert.Equal(DivinePersonKind.Unknown, default(DivinePersonKind));
-        }
-
-        [Fact]
-        public void Constructor_RejectsNullReality()
-        {
-            Assert.Throws<System.ArgumentNullException>(() => { new Trinity(NullArgument.Of<Reality>()); });
         }
     }
 }

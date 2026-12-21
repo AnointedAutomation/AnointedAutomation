@@ -6,9 +6,9 @@ Open source cryptography building blocks for .NET: X25519 and Ed25519, PBKDF2 an
 
 ## Status
 
-- Not published to NuGet yet. The project sets `IsPackable=false` and its version is `0.1.0`.
+- Not published to NuGet yet. The project sets `IsPackable=false` and its version is `1.0.0`.
 - Target framework: `net10.0`
-- Dependencies: none outside the base class library.
+- Dependencies: AnointedAutomation.Logging, and nothing else outside the base class library. A value that does not authenticate or a container that cannot be opened is logged at Warning with the exception and no key, nonce or plaintext; it is the same one fact the caller already learns from the `false` or error result.
 - The security review is open: [AnointedAutomation#743](https://github.com/AnointedAutomation/AnointedAutomation/issues/743).
 
 ## Installation
@@ -70,7 +70,7 @@ Console.WriteLine(authenticated);
 | `DeviceLink` | Links a second device from an existing one through a short lived request and a six digit approval code that both devices show. |
 | `DeviceProof` | Signs and verifies the proof a device presents when it registers, accepted inside a five minute window. |
 | `Ed25519` | Ed25519 public keys from a seed, signatures, and strict verification. |
-| `FrankedContent` | The output of `MessageFranking.Create`: the content the sender encrypts and the commitment the sender sends to the relay. |
+| `FrankedContent` | The output of `MessageFranking.Seal`: the content the sender encrypts and the commitment the sender sends to the relay. |
 | `Hkdf` | HKDF with HMAC-SHA-256 from RFC 5869. |
 | `IdentityKeys` | The long-term Ed25519 identity of a device: a 32 byte seed and its public key. |
 | `SignedPrekey` | A signed X25519 prekey: its id, public key, the identity signature and the private key. |
@@ -88,6 +88,7 @@ Console.WriteLine(authenticated);
 | `EncryptedEnvelope` | The result of encrypting for a set of devices: the envelope bytes and the devices that were wrapped or skipped. |
 | `DecryptedEnvelope` | The result of decrypting an envelope: the authenticated sender and the content. |
 | `MessageEnvelope` | Encrypts one message for a set of recipient devices and decrypts it as one of them. |
+| `FrankingMetadata` | Sender and relay receive time for report verification. |
 | `MessageFranking` | The franking pieces a relay uses without ever seeing a message, and the report that reveals the key. |
 | `Pbkdf2` | PBKDF2 from RFC 8018 with HMAC-SHA-256 and HMAC-SHA-512. |
 | `ReplayLedger` | Remembers the channel messages already accepted, so the same ciphertext cannot be opened twice. |
@@ -96,6 +97,19 @@ Console.WriteLine(authenticated);
 | `X25519` | X25519 key pairs, a public key from a private key, and the shared secret. |
 
 The tests in `dotnet/AnointedAutomation.Cryptography.Tests` also use a few internal helpers, such as `SecretBuffer` and the `SecretDependentAttribute` marker. Those are not part of the public surface.
+
+## Opt-in key retention
+
+Start one `ring.RunCleanupAsync(TimeSpan.FromHours(1), stoppingToken)` task per
+long-lived ring and keep its task handle. The first check runs after one interval.
+Each tick applies the same UTC policy as manual pruning. It removes keys older
+than 30 days or outside the newest 20 epochs, always keeping the latest epoch.
+Ensure older messages no longer need those keys before enabling cleanup.
+
+Cancel and await the task during shutdown, handling expected cancellation.
+Disposing the ring alone stops the loop on the next tick. Cleanup affects only
+the in-memory ring. Hosts must separately replace persisted copies and enforce
+backup retention. No timer starts automatically.
 
 ## Security notes
 
@@ -110,6 +124,21 @@ Only what the code and the tests show:
 ## Security review
 
 The review is tracked in [AnointedAutomation#743](https://github.com/AnointedAutomation/AnointedAutomation/issues/743). Do not treat this package as reviewed until that issue closes.
+
+## Report verification migration
+
+Pass the stored sender and timestamp together. The message identifier remains a separate span.
+The commitment, stamp and wire format are unchanged.
+
+```csharp
+FrankingMetadata metadata = new FrankingMetadata
+{
+    SenderUserId = senderUserId,
+    SenderDeviceId = senderDeviceId,
+    ServerTimeMs = serverTimeMs
+};
+bool valid = MessageFranking.VerifyReport(serverKey, commitment, stamp, metadata, messageId, frankingKey, message);
+```
 
 ## License
 

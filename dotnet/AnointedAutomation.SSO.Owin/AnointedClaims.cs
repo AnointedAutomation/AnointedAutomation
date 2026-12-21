@@ -13,32 +13,48 @@ namespace AnointedAutomation.SSO.Owin
     /// </summary>
     public static class AnointedClaims
     {
-        /// <summary>Stable Anointed Automation user id.</summary>
-        public const string Subject = "sub";
-
-        /// <summary>The grant id; back-channel Logout Tokens carry the same value.</summary>
-        public const string SessionId = "sid";
-
         /// <summary>The verified email (needs the email scope).</summary>
         public const string Email = "email";
 
         /// <summary>Whether the email is verified (always true when email is present).</summary>
         public const string EmailVerified = "email_verified";
 
-        /// <summary>Display name (needs the profile scope).</summary>
-        public const string Name = "name";
-
-        /// <summary>The user's unique handle (needs the profile scope).</summary>
-        public const string PreferredUsername = "preferred_username";
+        /// <summary>Family name (needs the profile scope).</summary>
+        public const string FamilyName = "family_name";
 
         /// <summary>Given name (needs the profile scope).</summary>
         public const string GivenName = "given_name";
 
-        /// <summary>Family name (needs the profile scope).</summary>
-        public const string FamilyName = "family_name";
+        /// <summary>Display name (needs the profile scope).</summary>
+        public const string Name = "name";
 
         /// <summary>Avatar URL (needs the profile scope).</summary>
         public const string Picture = "picture";
+
+        /// <summary>The user's unique handle (needs the profile scope).</summary>
+        public const string PreferredUsername = "preferred_username";
+
+        /// <summary>The grant id; back-channel Logout Tokens carry the same value.</summary>
+        public const string SessionId = "sid";
+
+        /// <summary>Stable Anointed Automation user id.</summary>
+        public const string Subject = "sub";
+
+        /// <summary>The verified email, or null when the email scope was not requested or no email was sent.</summary>
+        /// <param name="principal">The signed-in principal.</param>
+        /// <returns>The <c>email</c> claim value or null.</returns>
+        public static string? GetAnointedEmail(this ClaimsPrincipal principal)
+        {
+            return FindValue(principal, Email);
+        }
+
+        /// <summary>The <c>sid</c> (grant id), or null when the principal has none.</summary>
+        /// <param name="principal">The signed-in principal.</param>
+        /// <returns>The <c>sid</c> claim value or null.</returns>
+        public static string? GetAnointedSessionId(this ClaimsPrincipal principal)
+        {
+            return FindValue(principal, SessionId);
+        }
 
         /// <summary>
         /// The Anointed Automation user id (<c>sub</c>). Throws when the principal has none, because a user
@@ -54,22 +70,6 @@ namespace AnointedAutomation.SSO.Owin
                 throw new InvalidOperationException("The principal carries no sub claim; it did not come from Sign in with Anointed Automation.");
             }
             return sub;
-        }
-
-        /// <summary>The <c>sid</c> (grant id), or null when the principal has none.</summary>
-        /// <param name="principal">The signed-in principal.</param>
-        /// <returns>The <c>sid</c> claim value or null.</returns>
-        public static string? GetAnointedSessionId(this ClaimsPrincipal principal)
-        {
-            return FindValue(principal, SessionId);
-        }
-
-        /// <summary>The verified email, or null when the email scope was not requested or no email was sent.</summary>
-        /// <param name="principal">The signed-in principal.</param>
-        /// <returns>The <c>email</c> claim value or null.</returns>
-        public static string? GetAnointedEmail(this ClaimsPrincipal principal)
-        {
-            return FindValue(principal, Email);
         }
 
         /// <summary>Whether the principal's <c>email_verified</c> claim is the boolean true.</summary>

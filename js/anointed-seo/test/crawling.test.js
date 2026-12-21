@@ -2,6 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { resetLogger, setLogger } from "../src/log.js";
 import {
   HARD_PAGE_CEILING,
   createGuardedFetcher,
@@ -36,6 +37,28 @@ function fakeFetch(routes) {
   };
   return { fetchImpl, requests };
 }
+
+/** Proves a failed fetch writes one warning that names the URL and carries the thrown error. */
+test("GetAsync_FetchFailure_WritesOneWarningNamingTheUrl", async () => {
+  const lines = [];
+  setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
+  try {
+    const failure = new Error("socket hang up");
+    const fetcher = buildFetcher(async () => {
+      throw failure;
+    });
+
+    const answer = await fetcher.get("https://example.com/page");
+
+    assert.match(answer.error, /socket hang up/);
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0].level, "warning");
+    assert.match(lines[0].message, /https:\/\/example\.com\/page/);
+    assert.equal(lines[0].cause, failure);
+  } finally {
+    resetLogger();
+  }
+});
 
 /** Proves a loopback target is refused before any request is made, so the guard costs no traffic. */
 test("GetAsync_LoopbackTarget_BlockedWithZeroRequests", async () => {

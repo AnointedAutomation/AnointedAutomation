@@ -15,6 +15,19 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
         /// <summary>The first creation date for which the policy requires conversion tracking.</summary>
         internal static readonly DateOnly TrackingRequiredFrom = new DateOnly(2018, 1, 1);
 
+        /// <summary>True when the creation date is known and is before the policy date.</summary>
+        /// <param name="accountCreated">The creation date, or null when it is unknown.</param>
+        /// <returns>True when the strict rule does not apply.</returns>
+        internal static bool IsOlderThanRequired(DateOnly? accountCreated)
+        {
+            if (!accountCreated.HasValue)
+            {
+                return false;
+            }
+
+            return accountCreated.Value < TrackingRequiredFrom;
+        }
+
         /// <summary>Lowers an error to a warning for an account created before the policy date.</summary>
         /// <param name="severity">The severity the rule would use for an account the policy covers.</param>
         /// <param name="accountCreated">The creation date, or null when it is unknown.</param>
@@ -45,19 +58,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             }
 
             return " (required for this account only if it uses conversion-based Smart Bidding)";
-        }
-
-        /// <summary>True when the creation date is known and is before the policy date.</summary>
-        /// <param name="accountCreated">The creation date, or null when it is unknown.</param>
-        /// <returns>True when the strict rule does not apply.</returns>
-        internal static bool IsOlderThanRequired(DateOnly? accountCreated)
-        {
-            if (!accountCreated.HasValue)
-            {
-                return false;
-            }
-
-            return accountCreated.Value < TrackingRequiredFrom;
         }
     }
 }

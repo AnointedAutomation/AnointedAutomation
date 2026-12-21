@@ -29,6 +29,25 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
+        /// Proves that a key of the wrong length is rejected by sealing and makes opening return false.
+        /// </summary>
+        [Fact]
+        public void SealAndOpen_WrongKeyLength_ThrowsOrReturnsFalse()
+        {
+            // Arrange
+            byte[] shortKey = new byte[31];
+            byte[] blob = BlobCrypto.Seal(TestVectors.FromHex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"), new byte[1], ReadOnlySpan<byte>.Empty);
+
+            // Act
+            Action seal = () => BlobCrypto.Seal(shortKey, new byte[1], ReadOnlySpan<byte>.Empty);
+            bool opened = BlobCrypto.TryOpen(shortKey, blob, ReadOnlySpan<byte>.Empty, out _);
+
+            // Assert
+            Assert.Throws<ArgumentException>(seal);
+            Assert.False(opened);
+        }
+
+        /// <summary>
         /// Proves that a sealed blob is nonce, ciphertext and tag, and that it opens to the original plaintext with the
         /// same associated data.
         /// </summary>
@@ -48,6 +67,29 @@ namespace AnointedAutomation.Cryptography.Tests
             Assert.Equal(plaintext.Length + 28, sealedBlob.Length);
             Assert.True(opened);
             Assert.Equal(plaintext, actual);
+        }
+
+        /// <summary>
+        /// Proves the committed blob vector in <c>Own/blob.json</c> byte for byte.
+        /// </summary>
+        [Fact]
+        public void SealWithNonce_OwnBlobVector_MatchesExpectedBytes()
+        {
+            // Arrange
+            OwnVectors.WriteAll();
+            using System.Text.Json.JsonDocument document = TestVectors.Load("Own", "blob.json");
+            System.Text.Json.JsonElement root = document.RootElement;
+            byte[] key = TestVectors.FromHex(root.GetProperty("key").GetString()!);
+            byte[] plaintext = TestVectors.FromHex(root.GetProperty("plaintext").GetString()!);
+            byte[] aad = TestVectors.FromHex(root.GetProperty("aad").GetString()!);
+            byte[] nonce = TestVectors.FromHex(root.GetProperty("nonce").GetString()!);
+            byte[] expected = TestVectors.FromHex(root.GetProperty("sealed").GetString()!);
+
+            // Act
+            byte[] actual = BlobCrypto.SealWithNonce(key, nonce, plaintext, aad);
+
+            // Assert
+            Assert.Equal(expected, actual);
         }
 
         /// <summary>
@@ -82,48 +124,6 @@ namespace AnointedAutomation.Cryptography.Tests
             Assert.False(wrongAad);
             Assert.False(truncated);
             Assert.False(shortBlob);
-        }
-
-        /// <summary>
-        /// Proves that a key of the wrong length is rejected by sealing and makes opening return false.
-        /// </summary>
-        [Fact]
-        public void SealAndOpen_WrongKeyLength_ThrowsOrReturnsFalse()
-        {
-            // Arrange
-            byte[] shortKey = new byte[31];
-            byte[] blob = BlobCrypto.Seal(TestVectors.FromHex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"), new byte[1], ReadOnlySpan<byte>.Empty);
-
-            // Act
-            Action seal = () => BlobCrypto.Seal(shortKey, new byte[1], ReadOnlySpan<byte>.Empty);
-            bool opened = BlobCrypto.TryOpen(shortKey, blob, ReadOnlySpan<byte>.Empty, out _);
-
-            // Assert
-            Assert.Throws<ArgumentException>(seal);
-            Assert.False(opened);
-        }
-
-        /// <summary>
-        /// Proves the committed blob vector in <c>Own/blob.json</c> byte for byte.
-        /// </summary>
-        [Fact]
-        public void SealWithNonce_OwnBlobVector_MatchesExpectedBytes()
-        {
-            // Arrange
-            OwnVectors.WriteAll();
-            using System.Text.Json.JsonDocument document = TestVectors.Load("Own", "blob.json");
-            System.Text.Json.JsonElement root = document.RootElement;
-            byte[] key = TestVectors.FromHex(root.GetProperty("key").GetString()!);
-            byte[] plaintext = TestVectors.FromHex(root.GetProperty("plaintext").GetString()!);
-            byte[] aad = TestVectors.FromHex(root.GetProperty("aad").GetString()!);
-            byte[] nonce = TestVectors.FromHex(root.GetProperty("nonce").GetString()!);
-            byte[] expected = TestVectors.FromHex(root.GetProperty("sealed").GetString()!);
-
-            // Act
-            byte[] actual = BlobCrypto.SealWithNonce(key, nonce, plaintext, aad);
-
-            // Assert
-            Assert.Equal(expected, actual);
         }
     }
 }

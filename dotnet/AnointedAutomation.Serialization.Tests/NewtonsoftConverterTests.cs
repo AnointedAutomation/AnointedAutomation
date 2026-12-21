@@ -24,11 +24,13 @@ namespace AnointedAutomation.Serialization.Tests
 
     public class EnumHolder
     {
-        [JsonConverter(typeof(TolerantEnumConverter))]
-        public Status Plain { get; set; }
-
+        [JsonProperty(Order = 1)]
         [JsonConverter(typeof(TolerantEnumConverter))]
         public Status? Maybe { get; set; }
+
+        [JsonProperty(Order = 0)]
+        [JsonConverter(typeof(TolerantEnumConverter))]
+        public Status Plain { get; set; }
     }
 
     public class BoolHolder
@@ -45,21 +47,34 @@ namespace AnointedAutomation.Serialization.Tests
 
     public class ErrorHolder
     {
+        [JsonProperty(Order = 0)]
         [JsonConverter(typeof(NullOnErrorConverter))]
         public DateTimeOffset? At { get; set; }
 
-        [JsonConverter(typeof(NullOnErrorConverter))]
-        public DateTime? When { get; set; }
-
+        [JsonProperty(Order = 2)]
         [JsonConverter(typeof(NullOnErrorConverter))]
         public int? Number { get; set; }
 
+        [JsonProperty(Order = 3)]
         [JsonConverter(typeof(NullOnErrorConverter))]
         public string? Text { get; set; }
+
+        [JsonProperty(Order = 1)]
+        [JsonConverter(typeof(NullOnErrorConverter))]
+        public DateTime? When { get; set; }
     }
 
     public class NewtonsoftConverterTests
     {
+
+        [Fact]
+        public void DateFormat_WritesFormat()
+        {
+            Assert.Equal("{\"Expires\":\"2026-02-03\"}", JsonConvert.SerializeObject(new DateHolder { Expires = new DateTime(2026, 2, 3, 4, 5, 6, DateTimeKind.Unspecified) }));
+            DateHolder? read = JsonConvert.DeserializeObject<DateHolder>("{\"Expires\":\"2026-02-03\"}");
+            Assert.NotNull(read);
+            Assert.Equal(new DateTime(2026, 2, 3, 0, 0, 0, DateTimeKind.Unspecified), read.Expires);
+        }
         [Theory]
         [InlineData("\"in-progress\"", Status.InProgress, Status.InProgress)]
         [InlineData("\"done/ok\"", Status.Done, Status.Done)]
@@ -103,6 +118,54 @@ namespace AnointedAutomation.Serialization.Tests
             Assert.False(new TolerantEnumConverter().CanConvert(typeof(int)));
         }
 
+        [Fact]
+        public void NullOnError_LogsEachDroppedValueWithItsPath_ButNotShopifyZeroDates()
+        {
+            System.Collections.Generic.List<AnointedAutomation.Logging.LogMessage> seen = new System.Collections.Generic.List<AnointedAutomation.Logging.LogMessage>();
+            AnointedAutomation.Logging.LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.Message != null && e.Log.Message.StartsWith("NullOnErrorConverter:", StringComparison.Ordinal))
+                {
+                    lock (seen)
+                    {
+                        seen.Add(e.Log);
+                    }
+                }
+            };
+            AnointedAutomation.Logging.LogMessage.LogAdded += handler;
+            try
+            {
+                JsonConvert.DeserializeObject<ErrorHolder>("{\"At\":\"0000-12-31T18:09:24-05:50\",\"Number\":\"xyz-dropped\",\"Text\":\"ok\"}");
+
+                AnointedAutomation.Logging.LogMessage only = Assert.Single(seen, l => l.Message != null && l.Message.Contains("'Number'", StringComparison.Ordinal));
+                Assert.Equal(AnointedAutomation.Logging.MessageType.Warning, only.messageType);
+                Assert.Contains("Int32 at path 'Number'", only.Message);
+                Assert.DoesNotContain(seen, l => l.Message != null && l.Message.Contains("'At'", StringComparison.Ordinal));
+            }
+            finally
+            {
+                AnointedAutomation.Logging.LogMessage.LogAdded -= handler;
+            }
+        }
+
+        [Fact]
+        public void NullOnError_SwallowsBadValues_AndInvalidShopifyDates()
+        {
+            ErrorHolder? h = JsonConvert.DeserializeObject<ErrorHolder>(
+                "{\"At\":\"0000-12-31T18:09:24-05:50\",\"When\":\"0000-01-01T00:00:00Z\",\"Number\":\"abc\",\"Text\":\"ok\"}");
+            Assert.NotNull(h);
+            Assert.Null(h.At);
+            Assert.Null(h.When);
+            Assert.Null(h.Number);
+            Assert.Equal("ok", h.Text);
+
+            ErrorHolder? good = JsonConvert.DeserializeObject<ErrorHolder>("{\"At\":\"2026-01-01T00:00:00+00:00\",\"Number\":4}");
+            Assert.NotNull(good);
+            Assert.Equal(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), good.At);
+            Assert.Equal(4, good.Number);
+            Assert.False(new NullOnErrorConverter().CanWrite);
+        }
+
         [Theory]
         [InlineData("true", true)]
         [InlineData("false", false)]
@@ -124,63 +187,6 @@ namespace AnointedAutomation.Serialization.Tests
             Assert.Throws<JsonSerializationException>(() => JsonConvert.DeserializeObject<BoolHolder>("{\"Flag\":1}"));
             Assert.Equal("{\"Flag\":true}", JsonConvert.SerializeObject(new BoolHolder { Flag = true }));
             Assert.Equal("{\"Flag\":null}", JsonConvert.SerializeObject(new BoolHolder()));
-        }
-
-        [Fact]
-        public void DateFormat_WritesFormat()
-        {
-            Assert.Equal("{\"Expires\":\"2026-02-03\"}", JsonConvert.SerializeObject(new DateHolder { Expires = new DateTime(2026, 2, 3, 4, 5, 6) }));
-            DateHolder? read = JsonConvert.DeserializeObject<DateHolder>("{\"Expires\":\"2026-02-03\"}");
-            Assert.NotNull(read);
-            Assert.Equal(new DateTime(2026, 2, 3), read.Expires);
-        }
-
-        [Fact]
-        public void NullOnError_SwallowsBadValues_AndInvalidShopifyDates()
-        {
-            ErrorHolder? h = JsonConvert.DeserializeObject<ErrorHolder>(
-                "{\"At\":\"0000-12-31T18:09:24-05:50\",\"When\":\"0000-01-01T00:00:00Z\",\"Number\":\"abc\",\"Text\":\"ok\"}");
-            Assert.NotNull(h);
-            Assert.Null(h.At);
-            Assert.Null(h.When);
-            Assert.Null(h.Number);
-            Assert.Equal("ok", h.Text);
-
-            ErrorHolder? good = JsonConvert.DeserializeObject<ErrorHolder>("{\"At\":\"2026-01-01T00:00:00+00:00\",\"Number\":4}");
-            Assert.NotNull(good);
-            Assert.Equal(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), good.At);
-            Assert.Equal(4, good.Number);
-            Assert.False(new NullOnErrorConverter().CanWrite);
-        }
-
-        [Fact]
-        public void NullOnError_LogsEachDroppedValueWithItsPath_ButNotShopifyZeroDates()
-        {
-            System.Collections.Generic.List<AnointedAutomation.Optimization.Logging.LogMessage> seen = new System.Collections.Generic.List<AnointedAutomation.Optimization.Logging.LogMessage>();
-            AnointedAutomation.Optimization.Logging.LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (e.Log.Message != null && e.Log.Message.StartsWith("NullOnErrorConverter:", StringComparison.Ordinal))
-                {
-                    lock (seen)
-                    {
-                        seen.Add(e.Log);
-                    }
-                }
-            };
-            AnointedAutomation.Optimization.Logging.LogMessage.LogAdded += handler;
-            try
-            {
-                JsonConvert.DeserializeObject<ErrorHolder>("{\"At\":\"0000-12-31T18:09:24-05:50\",\"Number\":\"xyz-dropped\",\"Text\":\"ok\"}");
-
-                AnointedAutomation.Optimization.Logging.LogMessage only = Assert.Single(seen, l => l.Message != null && l.Message.Contains("'Number'", StringComparison.Ordinal));
-                Assert.Equal(AnointedAutomation.Optimization.Logging.MessageType.Warning, only.messageType);
-                Assert.Contains("Int32 at path 'Number'", only.Message);
-                Assert.DoesNotContain(seen, l => l.Message != null && l.Message.Contains("'At'", StringComparison.Ordinal));
-            }
-            finally
-            {
-                AnointedAutomation.Optimization.Logging.LogMessage.LogAdded -= handler;
-            }
         }
     }
 }

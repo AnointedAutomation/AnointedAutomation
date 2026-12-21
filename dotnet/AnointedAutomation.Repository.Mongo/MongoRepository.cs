@@ -42,14 +42,64 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
+        /// Gets the name of the collection this repository manages.
+        /// </summary>
+        protected string CollectionName { get; }
+
+        /// <summary>
         /// Gets the Mongo helper this repository delegates to.
         /// </summary>
         protected IMongoHelper Mongo { get; }
 
         /// <summary>
-        /// Gets the name of the collection this repository manages.
+        /// Counts documents matching the predicate WITHOUT loading them.
         /// </summary>
-        protected string CollectionName { get; }
+        /// <param name="filter">The match predicate.</param>
+        /// <returns>The number of matching documents.</returns>
+        public Task<long> CountAsync(Expression<Func<TDoc, bool>> filter)
+        {
+            return Mongo.CountAsync(CollectionName, filter);
+        }
+
+        /// <summary>
+        /// Creates a new document in the collection.
+        /// </summary>
+        /// <param name="document">The document to create.</param>
+        /// <returns>A task representing the asynchronous operation.</returns>
+        public virtual Task CreateAsync(TDoc document)
+        {
+            return Mongo.CreateDocumentAsync(CollectionName, document);
+        }
+
+        /// <summary>
+        /// Deletes the document whose <c>_id</c> equals <paramref name="id"/> (ObjectId- or string-key safe).
+        /// </summary>
+        /// <param name="id">The document's <c>_id</c> value.</param>
+        /// <returns>The result of the delete operation.</returns>
+        public Task<DeleteResult> DeleteByIdAsync(string id)
+        {
+            return Mongo.DeleteByIdAsync<TDoc>(CollectionName, id);
+        }
+
+        /// <summary>
+        /// Deletes EVERY document matching the predicate.
+        /// </summary>
+        /// <param name="filter">The match predicate.</param>
+        /// <returns>The result of the delete operation.</returns>
+        public Task<DeleteResult> DeleteManyAsync(Expression<Func<TDoc, bool>> filter)
+        {
+            return Mongo.DeleteManyAsync(CollectionName, Builders<TDoc>.Filter.Where(filter));
+        }
+
+        /// <summary>
+        /// Returns true if at least one document matches the predicate (stops at the first match).
+        /// </summary>
+        /// <param name="filter">The match predicate.</param>
+        /// <returns>True if any document matches; otherwise false.</returns>
+        public Task<bool> ExistsAsync(Expression<Func<TDoc, bool>> filter)
+        {
+            return Mongo.ExistsAsync(CollectionName, filter);
+        }
 
         /// <summary>
         /// Gets a single document by its <c>_id</c> (ObjectId- or string-key safe).
@@ -62,16 +112,6 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
-        /// Gets the first document matching the predicate, or null if none matches.
-        /// </summary>
-        /// <param name="filter">The match predicate.</param>
-        /// <returns>The first matching document, or null.</returns>
-        public Task<TDoc?> GetSingleAsync(Expression<Func<TDoc, bool>> filter)
-        {
-            return Mongo.GetSingleAsync(CollectionName, filter);
-        }
-
-        /// <summary>
         /// Gets documents matching the predicate.
         /// </summary>
         /// <param name="filter">The match predicate.</param>
@@ -79,20 +119,6 @@ namespace AnointedAutomation.Repository.Mongo
         public Task<List<TDoc>> GetFilteredAsync(Expression<Func<TDoc, bool>> filter)
         {
             return Mongo.GetFilteredDocumentsAsync(CollectionName, filter);
-        }
-
-        /// <summary>
-        /// OBSOLETE: loads EVERY document of the collection into application RAM at once, which breaks the
-        /// "no RAM-resident data" rule. Kept only so existing callers compile; nothing in this repository calls it.
-        /// Use <see cref="GetPagedAsync"/>, <see cref="IMongoHelper.GetDocumentIdsPageAsync"/>, or
-        /// <see cref="IMongoHelper.GetFilteredDocumentsAsync{T}(string, FilterDefinition{T}, SortDefinition{T}, int)"/>
-        /// with a filter and a limit instead.
-        /// </summary>
-        /// <returns>A list of all documents in the collection.</returns>
-        [Obsolete(MongoObsoleteMessages.WholeCollectionRead)]
-        public Task<List<TDoc>> GetAllAsync()
-        {
-            return Mongo.GetAllDocumentsAsync<TDoc>(CollectionName);
         }
 
         /// <summary>
@@ -109,44 +135,13 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
-        /// Counts documents matching the predicate WITHOUT loading them.
+        /// Gets the first document matching the predicate, or null if none matches.
         /// </summary>
         /// <param name="filter">The match predicate.</param>
-        /// <returns>The number of matching documents.</returns>
-        public Task<long> CountAsync(Expression<Func<TDoc, bool>> filter)
+        /// <returns>The first matching document, or null.</returns>
+        public Task<TDoc?> GetSingleAsync(Expression<Func<TDoc, bool>> filter)
         {
-            return Mongo.CountAsync(CollectionName, filter);
-        }
-
-        /// <summary>
-        /// Returns true if at least one document matches the predicate (stops at the first match).
-        /// </summary>
-        /// <param name="filter">The match predicate.</param>
-        /// <returns>True if any document matches; otherwise false.</returns>
-        public Task<bool> ExistsAsync(Expression<Func<TDoc, bool>> filter)
-        {
-            return Mongo.ExistsAsync(CollectionName, filter);
-        }
-
-        /// <summary>
-        /// Creates a new document in the collection.
-        /// </summary>
-        /// <param name="document">The document to create.</param>
-        /// <returns>A task representing the asynchronous operation.</returns>
-        public virtual Task CreateAsync(TDoc document)
-        {
-            return Mongo.CreateDocumentAsync(CollectionName, document);
-        }
-
-        /// <summary>
-        /// Updates the single document matching the predicate, inserting it if none exists (upsert).
-        /// </summary>
-        /// <param name="filter">The match predicate.</param>
-        /// <param name="update">The update definition (applied on both update and insert).</param>
-        /// <returns>The result of the upsert operation.</returns>
-        public virtual Task<UpdateResult> UpsertAsync(Expression<Func<TDoc, bool>> filter, UpdateDefinition<TDoc> update)
-        {
-            return Mongo.UpsertAsync(CollectionName, Builders<TDoc>.Filter.Where(filter), update);
+            return Mongo.GetSingleAsync(CollectionName, filter);
         }
 
         /// <summary>
@@ -172,23 +167,14 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
-        /// Deletes the document whose <c>_id</c> equals <paramref name="id"/> (ObjectId- or string-key safe).
-        /// </summary>
-        /// <param name="id">The document's <c>_id</c> value.</param>
-        /// <returns>The result of the delete operation.</returns>
-        public Task<DeleteResult> DeleteByIdAsync(string id)
-        {
-            return Mongo.DeleteByIdAsync<TDoc>(CollectionName, id);
-        }
-
-        /// <summary>
-        /// Deletes EVERY document matching the predicate.
+        /// Updates the single document matching the predicate, inserting it if none exists (upsert).
         /// </summary>
         /// <param name="filter">The match predicate.</param>
-        /// <returns>The result of the delete operation.</returns>
-        public Task<DeleteResult> DeleteManyAsync(Expression<Func<TDoc, bool>> filter)
+        /// <param name="update">The update definition (applied on both update and insert).</param>
+        /// <returns>The result of the upsert operation.</returns>
+        public virtual Task<UpdateResult> UpsertAsync(Expression<Func<TDoc, bool>> filter, UpdateDefinition<TDoc> update)
         {
-            return Mongo.DeleteManyAsync(CollectionName, Builders<TDoc>.Filter.Where(filter));
+            return Mongo.UpsertAsync(CollectionName, Builders<TDoc>.Filter.Where(filter), update);
         }
     }
 }

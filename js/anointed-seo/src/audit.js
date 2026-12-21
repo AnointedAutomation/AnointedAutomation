@@ -10,6 +10,7 @@ import {
   isHtmlResponse,
 } from "./agent-files.js";
 import { SeoSeverity, SeoFinding, SeoReport } from "./severity.js";
+import { isAbsoluteHttpUrl } from "./url.js";
 import { checkMeta, checkMetaPages, checkXRibots } from "./meta.js";
 import { checkLinkIntegrity, collectPageUrls } from "./link-integrity.js";
 import { createGuardedFetch, resolveWithDns, DEFAULT_USER_AGENT } from "./host-guard.js";
@@ -95,15 +96,6 @@ export class SeoAuditResult {
       null,
       2,
     );
-  }
-}
-
-function isAbsoluteHttpUrl(value) {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
   }
 }
 

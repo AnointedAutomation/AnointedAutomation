@@ -10,6 +10,23 @@ namespace AnointedAutomation.Cryptography.Tests
     /// </summary>
     public class HkdfTests
     {
+
+        /// <summary>
+        /// Proves that an output longer than 255 hash lengths is rejected instead of wrapping the counter.
+        /// </summary>
+        [Fact]
+        public void DeriveSha256_OutputTooLong_ThrowsArgumentException()
+        {
+            // Arrange
+            byte[] ikm = new byte[16];
+            byte[] output = new byte[(255 * 32) + 1];
+
+            // Act
+            Action derive = () => Hkdf.DeriveSha256(ikm, ReadOnlySpan<byte>.Empty, ReadOnlySpan<byte>.Empty, output);
+
+            // Assert
+            Assert.Throws<ArgumentException>(derive);
+        }
         /// <summary>
         /// Proves RFC 5869 appendix A.1, which uses a non-empty salt and info.
         /// </summary>
@@ -66,23 +83,6 @@ namespace AnointedAutomation.Cryptography.Tests
 
             // Assert
             Assert.Equal(expected, actual);
-        }
-
-        /// <summary>
-        /// Proves that an output longer than 255 hash lengths is rejected instead of wrapping the counter.
-        /// </summary>
-        [Fact]
-        public void DeriveSha256_OutputTooLong_ThrowsArgumentException()
-        {
-            // Arrange
-            byte[] ikm = new byte[16];
-            byte[] output = new byte[(255 * 32) + 1];
-
-            // Act
-            Action derive = () => Hkdf.DeriveSha256(ikm, ReadOnlySpan<byte>.Empty, ReadOnlySpan<byte>.Empty, output);
-
-            // Assert
-            Assert.Throws<ArgumentException>(derive);
         }
     }
 }

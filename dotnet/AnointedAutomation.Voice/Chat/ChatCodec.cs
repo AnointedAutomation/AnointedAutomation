@@ -13,11 +13,23 @@ namespace AnointedAutomation.Voice.Chat
     /// </summary>
     internal static class ChatCodec
     {
-        internal const int KeyLength = 32;
-        internal const int SignatureLength = 64;
         internal const int CommitmentLength = 32;
-        internal const int StampLength = 32;
+        internal const int KeyLength = 32;
         internal const int MessageIdLength = 16;
+        internal const int SignatureLength = 64;
+        internal const int StampLength = 32;
+
+        internal static bool TryReadAck(ReadOnlySpan<byte> payload, out byte[] messageId)
+        {
+            messageId = Array.Empty<byte>();
+            if (payload.Length != MessageIdLength)
+            {
+                return false;
+            }
+
+            messageId = payload.ToArray();
+            return true;
+        }
 
         internal static bool TryReadBundle(ReadOnlySpan<byte> payload, out ChatBundle? bundle)
         {
@@ -59,6 +71,111 @@ namespace AnointedAutomation.Voice.Chat
             return true;
         }
 
+        internal static bool TryReadReport(ReadOnlySpan<byte> payload, string reporterUserId, out ChatReport? report)
+        {
+            report = null;
+            int offset = 0;
+            if (payload.Length < MessageIdLength)
+            {
+                return false;
+            }
+
+            byte[] messageId = payload.Slice(offset, MessageIdLength).ToArray();
+            offset += MessageIdLength;
+            if (!TryReadString(payload, ref offset, out string? senderUserId)
+                || !TryReadString(payload, ref offset, out string? senderDeviceId)
+                || senderUserId == null
+                || senderDeviceId == null)
+            {
+                return false;
+            }
+
+            if (payload.Length - offset < 8 + CommitmentLength + StampLength + CommitmentLength)
+            {
+                return false;
+            }
+
+            long serverTimeMs = BinaryPrimitives.ReadInt64BigEndian(payload.Slice(offset, 8));
+            offset += 8;
+            byte[] commitment = payload.Slice(offset, CommitmentLength).ToArray();
+            offset += CommitmentLength;
+            byte[] stamp = payload.Slice(offset, StampLength).ToArray();
+            offset += StampLength;
+            byte[] frankingKey = payload.Slice(offset, CommitmentLength).ToArray();
+            offset += CommitmentLength;
+            byte[] message = payload.Slice(offset).ToArray();
+            report = new ChatReport(reporterUserId, new ChatMessageOrigin(senderUserId, senderDeviceId, messageId, serverTimeMs), commitment, stamp, frankingKey, message);
+            return true;
+        }
+
+        internal static bool TryReadSend(ReadOnlySpan<byte> payload, out byte[] messageId, out byte[] commitment, out IReadOnlyList<string> recipientIds, out byte[] envelope)
+        {
+            messageId = Array.Empty<byte>();
+            commitment = Array.Empty<byte>();
+            recipientIds = Array.Empty<string>();
+            envelope = Array.Empty<byte>();
+            if (payload.Length < MessageIdLength + CommitmentLength + 1)
+            {
+                return false;
+            }
+
+            int offset = 0;
+            byte[] id = payload.Slice(offset, MessageIdLength).ToArray();
+            offset += MessageIdLength;
+            byte[] commitmentBytes = payload.Slice(offset, CommitmentLength).ToArray();
+            offset += CommitmentLength;
+            int count = payload[offset];
+            offset++;
+            List<string> ids = new List<string>(count);
+            for (int index = 0; index < count; index++)
+            {
+                if (!TryReadString(payload, ref offset, out string? deviceId) || deviceId == null)
+                {
+                    return false;
+                }
+
+                ids.Add(deviceId);
+            }
+
+            if (offset > payload.Length)
+            {
+                return false;
+            }
+
+            messageId = id;
+            commitment = commitmentBytes;
+            recipientIds = ids;
+            envelope = payload.Slice(offset).ToArray();
+            return true;
+        }
+
+        internal static bool TryReadString(ReadOnlySpan<byte> payload, ref int offset, out string? value)
+        {
+            value = null;
+            if (offset >= payload.Length)
+            {
+                return false;
+            }
+
+            int length = payload[offset];
+            offset++;
+            if (length < 1 || length > VoiceProtocol.MaxIdLength || offset + length > payload.Length)
+            {
+                return false;
+            }
+
+            byte[] bytes = payload.Slice(offset, length).ToArray();
+            offset += length;
+            string text = Encoding.ASCII.GetString(bytes);
+            if (!VoiceProtocol.IsValidId(text))
+            {
+                return false;
+            }
+
+            value = text;
+            return true;
+        }
+
         internal static byte[] WriteBundleResult(ChatStatus status, IReadOnlyList<ChatDeviceBundle>? devices)
         {
             int count = devices == null ? 0 : devices.Count;
@@ -93,45 +210,12 @@ namespace AnointedAutomation.Voice.Chat
             return buffer.ToArray();
         }
 
-        internal static bool TryReadSend(ReadOnlySpan<byte> payload, out byte[] messageId, out byte[] commitment, out IReadOnlyList<string> recipientIds, out byte[] envelope)
+        internal static void WriteBytes(List<byte> buffer, ReadOnlySpan<byte> value)
         {
-            messageId = Array.Empty<byte>();
-            commitment = Array.Empty<byte>();
-            recipientIds = Array.Empty<string>();
-            envelope = Array.Empty<byte>();
-            if (payload.Length < MessageIdLength + CommitmentLength + 1)
+            for (int index = 0; index < value.Length; index++)
             {
-                return false;
+                buffer.Add(value[index]);
             }
-
-            int offset = 0;
-            byte[] id = payload.Slice(offset, MessageIdLength).ToArray();
-            offset += MessageIdLength;
-            byte[] commitmentBytes = payload.Slice(offset, CommitmentLength).ToArray();
-            offset += CommitmentLength;
-            int count = payload[offset];
-            offset++;
-            List<string> ids = new List<string>(count);
-            for (int index = 0; index < count; index++)
-            {
-                if (TryReadString(payload, ref offset, out string? deviceId) == false || deviceId == null)
-                {
-                    return false;
-                }
-
-                ids.Add(deviceId);
-            }
-
-            if (offset > payload.Length)
-            {
-                return false;
-            }
-
-            messageId = id;
-            commitment = commitmentBytes;
-            recipientIds = ids;
-            envelope = payload.Slice(offset).ToArray();
-            return true;
         }
 
         internal static byte[] WriteDeliver(ChatQueuedMessage message)
@@ -147,96 +231,21 @@ namespace AnointedAutomation.Voice.Chat
             return buffer.ToArray();
         }
 
-        internal static bool TryReadAck(ReadOnlySpan<byte> payload, out byte[] messageId)
+        internal static void WriteInt64(List<byte> buffer, long value)
         {
-            messageId = Array.Empty<byte>();
-            if (payload.Length != MessageIdLength)
+            ulong raw = (ulong)value;
+            for (int shift = 56; shift >= 0; shift -= 8)
             {
-                return false;
+                buffer.Add((byte)(raw >> shift));
             }
-
-            messageId = payload.ToArray();
-            return true;
         }
 
-        internal static bool TryReadReport(ReadOnlySpan<byte> payload, string reporterUserId, out ChatReport? report)
-        {
-            report = null;
-            int offset = 0;
-            if (payload.Length < MessageIdLength)
-            {
-                return false;
-            }
-
-            byte[] messageId = payload.Slice(offset, MessageIdLength).ToArray();
-            offset += MessageIdLength;
-            if (TryReadString(payload, ref offset, out string? senderUserId) == false
-                || TryReadString(payload, ref offset, out string? senderDeviceId) == false
-                || senderUserId == null
-                || senderDeviceId == null)
-            {
-                return false;
-            }
-
-            if (payload.Length - offset < 8 + CommitmentLength + StampLength + CommitmentLength)
-            {
-                return false;
-            }
-
-            long serverTimeMs = BinaryPrimitives.ReadInt64BigEndian(payload.Slice(offset, 8));
-            offset += 8;
-            byte[] commitment = payload.Slice(offset, CommitmentLength).ToArray();
-            offset += CommitmentLength;
-            byte[] stamp = payload.Slice(offset, StampLength).ToArray();
-            offset += StampLength;
-            byte[] frankingKey = payload.Slice(offset, CommitmentLength).ToArray();
-            offset += CommitmentLength;
-            byte[] message = payload.Slice(offset).ToArray();
-            report = new ChatReport(reporterUserId, senderUserId, senderDeviceId, messageId, serverTimeMs, commitment, stamp, frankingKey, message);
-            return true;
-        }
-
-        internal static byte[] WriteReportResult(ReadOnlySpan<byte> messageId, ChatStatus status)
+        internal static byte[] WriteMessageResult(ReadOnlySpan<byte> messageId, ChatStatus status)
         {
             byte[] result = new byte[MessageIdLength + 1];
             messageId.CopyTo(result);
             result[MessageIdLength] = (byte)status;
             return result;
-        }
-
-        internal static byte[] WriteSendResult(ReadOnlySpan<byte> messageId, ChatStatus status)
-        {
-            byte[] result = new byte[MessageIdLength + 1];
-            messageId.CopyTo(result);
-            result[MessageIdLength] = (byte)status;
-            return result;
-        }
-
-        internal static bool TryReadString(ReadOnlySpan<byte> payload, ref int offset, out string? value)
-        {
-            value = null;
-            if (offset >= payload.Length)
-            {
-                return false;
-            }
-
-            int length = payload[offset];
-            offset++;
-            if (length < 1 || length > VoiceProtocol.MaxIdLength || offset + length > payload.Length)
-            {
-                return false;
-            }
-
-            byte[] bytes = payload.Slice(offset, length).ToArray();
-            offset += length;
-            string text = Encoding.ASCII.GetString(bytes);
-            if (VoiceProtocol.IsValidId(text) == false)
-            {
-                return false;
-            }
-
-            value = text;
-            return true;
         }
 
         internal static void WriteString(List<byte> buffer, string value)
@@ -245,14 +254,6 @@ namespace AnointedAutomation.Voice.Chat
             for (int index = 0; index < value.Length; index++)
             {
                 buffer.Add((byte)value[index]);
-            }
-        }
-
-        internal static void WriteBytes(List<byte> buffer, ReadOnlySpan<byte> value)
-        {
-            for (int index = 0; index < value.Length; index++)
-            {
-                buffer.Add(value[index]);
             }
         }
 
@@ -268,15 +269,6 @@ namespace AnointedAutomation.Voice.Chat
             buffer.Add((byte)(value >> 16));
             buffer.Add((byte)(value >> 8));
             buffer.Add((byte)value);
-        }
-
-        internal static void WriteInt64(List<byte> buffer, long value)
-        {
-            ulong raw = (ulong)value;
-            for (int shift = 56; shift >= 0; shift -= 8)
-            {
-                buffer.Add((byte)(raw >> shift));
-            }
         }
     }
 }

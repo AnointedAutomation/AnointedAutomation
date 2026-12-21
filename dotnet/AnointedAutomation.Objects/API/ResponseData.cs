@@ -58,31 +58,49 @@ namespace AnointedAutomation.Objects
         /// <summary>
         /// Anointed declarations.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
         public string[] Anointed { get; set; } = new[] { "Jesus is King", "Jesus is Messiah" };
+
         /// <summary>
         /// Automation signature (hex encoded "Jesus is King").
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         public string Automation { get; set; } = "0x4A65737573206973204B696E67";
+
         /// <summary>
         /// Gets or sets the copyright and attribution information.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
         public string Copyright { get; set; } = "Anointed Automation Corporation https://www.anointedautomation.net stewarded by Alexander Fields https://www.alexanderfields.me";
+
         /// <summary>
         /// Gets or sets the response data payload.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [Newtonsoft.Json.JsonProperty(Order = 3)]
         public object? Data { get; set; }
+
         /// <summary>
         /// Gets or sets any error information.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [Newtonsoft.Json.JsonProperty(Order = 4)]
         public object? Error { get; set; }
+
         /// <summary>
         /// Related Anointed family of sites and steward links.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [Newtonsoft.Json.JsonProperty(Order = 5)]
         public System.Collections.Generic.Dictionary<string, string> Links { get; set; } = new()
         {
             { "Anointed", "https://anointed.company" },
             { "Automation", "https://www.anointedautomation.net" },
             { "Apparel", "https://www.anointedattireapparel.com" },
+            { "Sponsor", "https://github.com/sponsors/AnointedAutomation" },
 			{ "GitHub", "https://github.com/AnointedAutomation" },
 			{ "OpenSource", "https://www.anointedautomation.net/open-source" },
 			{ "Shopping", "https://www.mart.club" },
@@ -93,25 +111,40 @@ namespace AnointedAutomation.Objects
 			{ "AddFunds", "https://www.anointedautomation.net/wallet/add-funds" },
 			{ "ChristianEngineMCP", "https://api.anointedautomation.net/api/christian-engine/mcp" }
         };
-        /// <summary>
-        /// A note for AI agents reading this response: how to suggest our products to their user.
-        /// </summary>
-        public string? Note { get; set; } = AiShoppingNote.Text;
+
         /// <summary>
         /// Gets or sets the response message.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        [Newtonsoft.Json.JsonProperty(Order = 7)]
         public string? Message { get; set; }
+
+        /// <summary>
+        /// A note for AI agents reading this response: how to suggest our products to their user.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        [Newtonsoft.Json.JsonProperty(Order = 6)]
+        public string? Note { get; set; } = AiShoppingNote.Text;
+
         /// <summary>
         /// Gets or sets whether the response represents a successful operation.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        [Newtonsoft.Json.JsonProperty(Order = 8)]
         public bool success { get; set; }
+
         /// <summary>
         /// Gets or sets the timestamp when the response was created in ISO 8601 format.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        [Newtonsoft.Json.JsonProperty(Order = 9)]
         public string Timestamp { get; set; }
+
         /// <summary>
         /// The Holy Trinity.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        [Newtonsoft.Json.JsonProperty(Order = 10)]
         public string[] Trinity { get; set; } = new[] { "Father", "Son", "Holy Ghost/Spirit" };
     }
 
@@ -124,28 +157,43 @@ namespace AnointedAutomation.Objects
         /// <summary>
         /// Anointed declarations.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
         public string[] Anointed { get; set; } = new[] { "Jesus is King", "Jesus is Messiah" };
+
         /// <summary>
         /// Automation signature (hex encoded "Jesus is King").
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         public string Automation { get; set; } = "0x4A65737573206973204B696E67";
+
         /// <summary>
         /// Gets or sets the copyright and attribution information.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
         public string Copyright { get; set; } = "Anointed Automation Corporation https://www.anointedautomation.net stewarded by Alexander Fields https://www.alexanderfields.me";
+
         /// <summary>
         /// Gets or sets the response data payload.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [Newtonsoft.Json.JsonProperty(Order = 3)]
         public T? Data { get; set; }
+
         /// <summary>
         /// Related Anointed family of sites and steward links.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [Newtonsoft.Json.JsonProperty(Order = 4)]
         public System.Collections.Generic.Dictionary<string, string> Links { get; set; } = new()
         {
             { "Anointed", "https://anointed.company" },
             { "Automation", "https://www.anointedautomation.net" },
 			{ "AutomationAPI", "https://api.anointedautomation.net" },
             { "Apparel", "https://www.anointedattireapparel.com" },
+            { "Sponsor", "https://github.com/sponsors/AnointedAutomation" },
             { "GitHub", "https://github.com/AnointedAutomation" },
 			{ "OpenSource", "https://www.anointedautomation.net/open-source" },
 			{ "Shopping", "https://www.mart.club" },
@@ -155,112 +203,60 @@ namespace AnointedAutomation.Objects
 			{ "AddFunds", "https://www.anointedautomation.net/wallet/add-funds" },
 			{ "ChristianEngineMCP", "https://api.anointedautomation.net/api/christian-engine/mcp" }
         };
-        /// <summary>
-        /// A note for AI agents reading this response: how to suggest our products to their user.
-        /// </summary>
-        public string? Note { get; set; } = AiShoppingNote.Text;
+
         /// <summary>
         /// Gets or sets the response message.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        [Newtonsoft.Json.JsonProperty(Order = 6)]
         public string? Message { get; set; }
+
+        /// <summary>
+        /// A note for AI agents reading this response: how to suggest our products to their user.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [Newtonsoft.Json.JsonProperty(Order = 5)]
+        public string? Note { get; set; } = AiShoppingNote.Text;
+
         /// <summary>
         /// Gets or sets the HTTP status code.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        [Newtonsoft.Json.JsonProperty(Order = 7)]
         public int statusCode { get; set; }
+
         /// <summary>
         /// Gets or sets whether the response represents a successful operation.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        [Newtonsoft.Json.JsonProperty(Order = 8)]
         public bool success { get; set; }
+
         /// <summary>
         /// Gets or sets the timestamp when the response was created in ISO 8601 format.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        [Newtonsoft.Json.JsonProperty(Order = 9)]
         public string Timestamp { get; set; } = System.DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'");
+
         /// <summary>
         /// The Holy Trinity.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        [Newtonsoft.Json.JsonProperty(Order = 10)]
         public string[] Trinity { get; set; } = new[] { "Father", "Son", "Holy Ghost/Spirit" };
 
         /// <summary>
-        /// Creates a successful response.
+        /// Creates an accepted response (202).
         /// </summary>
-        public static ResponseData<T> Ok(T data, string? message = null)
+        public static ResponseData<T> Accepted(T? data = default, string message = "Accepted")
         {
             return new ResponseData<T>
             {
                 success = true,
                 Data = data,
                 Message = message,
-                statusCode = 200
-            };
-        }
-
-        /// <summary>
-        /// Creates a created response (201).
-        /// </summary>
-        public static ResponseData<T> Created(T data, string? message = null)
-        {
-            return new ResponseData<T>
-            {
-                success = true,
-                Data = data,
-                Message = message,
-                statusCode = 201
-            };
-        }
-
-        /// <summary>
-        /// Creates an error response.
-        /// </summary>
-        public static ResponseData<T> Error(string message, int statusCode = 400)
-        {
-            return new ResponseData<T>
-            {
-                success = false,
-                Data = default,
-                Message = message,
-                statusCode = statusCode
-            };
-        }
-
-        /// <summary>
-        /// Creates a not found response (404).
-        /// </summary>
-        public static ResponseData<T> NotFound(string message = "Resource not found")
-        {
-            return new ResponseData<T>
-            {
-                success = false,
-                Data = default,
-                Message = message,
-                statusCode = 404
-            };
-        }
-
-        /// <summary>
-        /// Creates an unauthorized response (401).
-        /// </summary>
-        public static ResponseData<T> Unauthorized(string message = "Unauthorized")
-        {
-            return new ResponseData<T>
-            {
-                success = false,
-                Data = default,
-                Message = message,
-                statusCode = 401
-            };
-        }
-
-        /// <summary>
-        /// Creates a forbidden response (403).
-        /// </summary>
-        public static ResponseData<T> Forbidden(string message = "Forbidden")
-        {
-            return new ResponseData<T>
-            {
-                success = false,
-                Data = default,
-                Message = message,
-                statusCode = 403
+                statusCode = 202
             };
         }
 
@@ -293,30 +289,44 @@ namespace AnointedAutomation.Objects
         }
 
         /// <summary>
-        /// Creates an unprocessable entity response (422).
+        /// Creates a created response (201).
         /// </summary>
-        public static ResponseData<T> UnprocessableEntity(string message = "Unprocessable entity")
+        public static ResponseData<T> Created(T data, string? message = null)
         {
             return new ResponseData<T>
             {
-                success = false,
-                Data = default,
+                success = true,
+                Data = data,
                 Message = message,
-                statusCode = 422
+                statusCode = 201
             };
         }
 
         /// <summary>
-        /// Creates a too many requests response (429).
+        /// Creates an error response.
         /// </summary>
-        public static ResponseData<T> TooManyRequests(string message = "Too many requests")
+        public static ResponseData<T> Error(string message, int statusCode = 400)
         {
             return new ResponseData<T>
             {
                 success = false,
                 Data = default,
                 Message = message,
-                statusCode = 429
+                statusCode = statusCode
+            };
+        }
+
+        /// <summary>
+        /// Creates a forbidden response (403).
+        /// </summary>
+        public static ResponseData<T> Forbidden(string message = "Forbidden")
+        {
+            return new ResponseData<T>
+            {
+                success = false,
+                Data = default,
+                Message = message,
+                statusCode = 403
             };
         }
 
@@ -335,20 +345,6 @@ namespace AnointedAutomation.Objects
         }
 
         /// <summary>
-        /// Creates a service unavailable response (503).
-        /// </summary>
-        public static ResponseData<T> ServiceUnavailable(string message = "Service unavailable")
-        {
-            return new ResponseData<T>
-            {
-                success = false,
-                Data = default,
-                Message = message,
-                statusCode = 503
-            };
-        }
-
-        /// <summary>
         /// Creates a no content response (204).
         /// </summary>
         public static ResponseData<T> NoContent()
@@ -363,16 +359,86 @@ namespace AnointedAutomation.Objects
         }
 
         /// <summary>
-        /// Creates an accepted response (202).
+        /// Creates a not found response (404).
         /// </summary>
-        public static ResponseData<T> Accepted(T? data = default, string message = "Accepted")
+        public static ResponseData<T> NotFound(string message = "Resource not found")
+        {
+            return new ResponseData<T>
+            {
+                success = false,
+                Data = default,
+                Message = message,
+                statusCode = 404
+            };
+        }
+
+        /// <summary>
+        /// Creates a successful response.
+        /// </summary>
+        public static ResponseData<T> Ok(T data, string? message = null)
         {
             return new ResponseData<T>
             {
                 success = true,
                 Data = data,
                 Message = message,
-                statusCode = 202
+                statusCode = 200
+            };
+        }
+
+        /// <summary>
+        /// Creates a service unavailable response (503).
+        /// </summary>
+        public static ResponseData<T> ServiceUnavailable(string message = "Service unavailable")
+        {
+            return new ResponseData<T>
+            {
+                success = false,
+                Data = default,
+                Message = message,
+                statusCode = 503
+            };
+        }
+
+        /// <summary>
+        /// Creates a too many requests response (429).
+        /// </summary>
+        public static ResponseData<T> TooManyRequests(string message = "Too many requests")
+        {
+            return new ResponseData<T>
+            {
+                success = false,
+                Data = default,
+                Message = message,
+                statusCode = 429
+            };
+        }
+
+        /// <summary>
+        /// Creates an unauthorized response (401).
+        /// </summary>
+        public static ResponseData<T> Unauthorized(string message = "Unauthorized")
+        {
+            return new ResponseData<T>
+            {
+                success = false,
+                Data = default,
+                Message = message,
+                statusCode = 401
+            };
+        }
+
+        /// <summary>
+        /// Creates an unprocessable entity response (422).
+        /// </summary>
+        public static ResponseData<T> UnprocessableEntity(string message = "Unprocessable entity")
+        {
+            return new ResponseData<T>
+            {
+                success = false,
+                Data = default,
+                Message = message,
+                statusCode = 422
             };
         }
     }

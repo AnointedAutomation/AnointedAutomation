@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using AnointedAutomation.AdGrantsCompliance;
@@ -16,51 +17,20 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
     /// </summary>
     public class CoverageMatrixTests
     {
-        /// <summary>The first matrix column: the rule id.</summary>
-        private const int RuleColumn = 0;
+
+        /// <summary>The finding confidence column.</summary>
+        private const int ConfidenceColumn = 3;
 
         /// <summary>The first test column: the pass test.</summary>
         private const int FirstTestColumn = 4;
+        /// <summary>The first matrix column: the rule id.</summary>
+        private const int RuleColumn = 0;
 
-        /// <summary>
-        /// Proves that the matrix lists every built-in rule id exactly once and no id the linter does not run, so a new
-        /// rule cannot ship without its row and a removed rule cannot leave a stale one.
-        /// </summary>
-        [Fact]
-        public void EveryRuleIdListedOnce()
-        {
-            IReadOnlyList<AdGrantsRule> rules = Rules();
-            List<string[]> rows = Rows();
+        /// <summary>The policy source URL column.</summary>
+        private const int SourceColumn = 1;
 
-            for (int i = 0; i < rules.Count; i++)
-            {
-                string id = rules[i].Id;
-                int count = 0;
-                for (int j = 0; j < rows.Count; j++)
-                {
-                    if (string.Equals(rows[j][RuleColumn], id, StringComparison.Ordinal))
-                    {
-                        count++;
-                    }
-                }
-
-                Assert.Equal(1, count);
-            }
-
-            for (int j = 0; j < rows.Count; j++)
-            {
-                bool known = false;
-                for (int i = 0; i < rules.Count; i++)
-                {
-                    if (string.Equals(rows[j][RuleColumn], rules[i].Id, StringComparison.Ordinal))
-                    {
-                        known = true;
-                    }
-                }
-
-                Assert.True(known, "The coverage matrix names the rule '" + rows[j][RuleColumn] + "', which no rule has.");
-            }
-        }
+        /// <summary>The date the policy source was verified.</summary>
+        private const int VerifiedColumn = 2;
 
         /// <summary>
         /// Proves that every test method the matrix names exists in this assembly and that every fixture it names in
@@ -106,17 +76,135 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             }
         }
 
-        /// <summary>Builds the linter the matrix describes.</summary>
-        /// <returns>The rules, in run order.</returns>
-        private static IReadOnlyList<AdGrantsRule> Rules()
+        /// <summary>
+        /// Proves that the matrix lists every built-in rule id exactly once and no id the linter does not run, so a new
+        /// rule cannot ship without its row and a removed rule cannot leave a stale one.
+        /// </summary>
+        [Fact]
+        public void EveryRuleIdListedOnce()
         {
-            ComplianceOptions options = new ComplianceOptions
-            {
-                accountCreated = new DateOnly(2020, 1, 1),
-                clock = new FixedClock(2026, 12, 10),
-            };
+            IReadOnlyList<AdGrantsRule> rules = Rules();
+            List<string[]> rows = Rows();
 
-            return new ComplianceLinter(options).Rules;
+            for (int i = 0; i < rules.Count; i++)
+            {
+                string id = rules[i].Id;
+                int count = 0;
+                for (int j = 0; j < rows.Count; j++)
+                {
+                    if (string.Equals(rows[j][RuleColumn], id, StringComparison.Ordinal))
+                    {
+                        count++;
+                    }
+                }
+
+                Assert.Equal(1, count);
+            }
+
+            for (int j = 0; j < rows.Count; j++)
+            {
+                bool known = false;
+                for (int i = 0; i < rules.Count; i++)
+                {
+                    if (string.Equals(rows[j][RuleColumn], rules[i].Id, StringComparison.Ordinal))
+                    {
+                        known = true;
+                    }
+                }
+
+                Assert.True(known, "The coverage matrix names the rule '" + rows[j][RuleColumn] + "', which no rule has.");
+            }
+        }
+
+        /// <summary>
+        /// Proves that each matrix row's policy source URL, verified date and confidence are the values the rule itself
+        /// carries, so the table cannot drift from the registry that produces findings. Every finding cites the source
+        /// and date shown here, so a stale or copied row would tell a reader the wrong page or day.
+        /// </summary>
+        [Fact]
+        public void EveryRuleSourceAndConfidenceMatchRegistry()
+        {
+            IReadOnlyList<AdGrantsRule> rules = Rules();
+            List<string[]> rows = Rows();
+
+            for (int i = 0; i < rules.Count; i++)
+            {
+                AdGrantsRule rule = rules[i];
+                int found = -1;
+                for (int j = 0; j < rows.Count; j++)
+                {
+                    if (string.Equals(rows[j][RuleColumn], rule.Id, StringComparison.Ordinal))
+                    {
+                        found = j;
+                        break;
+                    }
+                }
+
+                Assert.True(found >= 0, "The coverage matrix has no row for the rule '" + rule.Id + "'.");
+
+                string[] row = rows[found];
+                Assert.True(
+                    row.Length > ConfidenceColumn,
+                    "The coverage row for '" + rule.Id + "' is too short: " + row.Length + ".");
+                Assert.Equal(rule.Source.Url, row[SourceColumn]);
+                Assert.Equal(
+                    rule.Source.verifiedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    row[VerifiedColumn]);
+                Assert.Equal(rule.confidence.ToString(), row[ConfidenceColumn]);
+            }
+        }
+
+        /// <summary>Splits one markdown table row into its cells.</summary>
+        /// <param name="line">The row.</param>
+        /// <returns>The trimmed cell text, with the surrounding code ticks removed.</returns>
+        private static string[] Cells(string line)
+        {
+            string[] parts = line.Split('|');
+            List<string> cells = new List<string>();
+            for (int i = 1; i < parts.Length - 1; i++)
+            {
+                string cell = parts[i].Trim().Trim('`').Trim();
+                cells.Add(cell);
+            }
+
+            return cells.ToArray();
+        }
+
+        /// <summary>The folder of one fixture account in the test output.</summary>
+        /// <param name="scenario">The fixture folder name.</param>
+        /// <returns>The absolute path.</returns>
+        private static string FixtureFolder(string scenario)
+        {
+            return Path.Combine(AppContext.BaseDirectory, "Fixtures", "Accounts", scenario);
+        }
+
+        /// <summary>
+        /// Collects the string values of every [InlineData] of every test method, so a fixture the matrix names must be
+        /// one the named test really runs.
+        /// </summary>
+        /// <returns>The values by method name.</returns>
+        private static Dictionary<string, HashSet<string>> InlineDataScenarios()
+        {
+            Dictionary<string, HashSet<string>> scenarios = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            Type[] types = typeof(CoverageMatrixTests).Assembly.GetTypes();
+            for (int i = 0; i < types.Length; i++)
+            {
+                MethodInfo[] methods = types[i].GetMethods(
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static
+                    | BindingFlags.DeclaredOnly);
+                for (int j = 0; j < methods.Length; j++)
+                {
+                    object[] attributes = methods[j].GetCustomAttributes(typeof(InlineDataAttribute), false);
+                    if (attributes.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    scenarios[methods[j].Name] = ScenarioValues(methods[j], attributes);
+                }
+            }
+
+            return scenarios;
         }
 
         /// <summary>Reads the matrix rows of the README.</summary>
@@ -156,20 +244,39 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             return rows;
         }
 
-        /// <summary>Splits one markdown table row into its cells.</summary>
-        /// <param name="line">The row.</param>
-        /// <returns>The trimmed cell text, with the surrounding code ticks removed.</returns>
-        private static string[] Cells(string line)
+        /// <summary>Builds the linter the matrix describes.</summary>
+        /// <returns>The rules, in run order.</returns>
+        private static IReadOnlyList<AdGrantsRule> Rules()
         {
-            string[] parts = line.Split('|');
-            List<string> cells = new List<string>();
-            for (int i = 1; i < parts.Length - 1; i++)
+            ComplianceOptions options = new ComplianceOptions
             {
-                string cell = parts[i].Trim().Trim('`').Trim();
-                cells.Add(cell);
+                accountCreated = new DateOnly(2020, 1, 1),
+                clock = new FixedClock(2026, 12, 10),
+            };
+
+            return new ComplianceLinter(options).Rules;
+        }
+
+        private static HashSet<string> ScenarioValues(MethodInfo method, object[] attributes)
+        {
+            HashSet<string> values = new HashSet<string>(StringComparer.Ordinal);
+            for (int k = 0; k < attributes.Length; k++)
+            {
+                InlineDataAttribute inline = (InlineDataAttribute)attributes[k];
+                foreach (object[] row in inline.GetData(method))
+                {
+                    for (int m = 0; m < row.Length; m++)
+                    {
+                        string? text = row[m] as string;
+                        if (text != null)
+                        {
+                            values.Add(text);
+                        }
+                    }
+                }
             }
 
-            return cells.ToArray();
+            return values;
         }
 
         /// <summary>Reads a test cell into the method name and the fixture folder it names in parentheses, if any.</summary>
@@ -210,60 +317,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             }
 
             return names;
-        }
-
-        /// <summary>
-        /// Collects the string values of every [InlineData] of every test method, so a fixture the matrix names must be
-        /// one the named test really runs.
-        /// </summary>
-        /// <returns>The values by method name.</returns>
-        private static Dictionary<string, HashSet<string>> InlineDataScenarios()
-        {
-            Dictionary<string, HashSet<string>> scenarios = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-            Type[] types = typeof(CoverageMatrixTests).Assembly.GetTypes();
-            for (int i = 0; i < types.Length; i++)
-            {
-                MethodInfo[] methods = types[i].GetMethods(
-                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static
-                    | BindingFlags.DeclaredOnly);
-                for (int j = 0; j < methods.Length; j++)
-                {
-                    object[] attributes = methods[j].GetCustomAttributes(typeof(InlineDataAttribute), false);
-                    if (attributes.Length == 0)
-                    {
-                        continue;
-                    }
-
-                    HashSet<string> values = new HashSet<string>(StringComparer.Ordinal);
-                    for (int k = 0; k < attributes.Length; k++)
-                    {
-                        InlineDataAttribute inline = (InlineDataAttribute)attributes[k];
-                        foreach (object[] row in inline.GetData(methods[j]))
-                        {
-                            for (int m = 0; m < row.Length; m++)
-                            {
-                                string? text = row[m] as string;
-                                if (text != null)
-                                {
-                                    values.Add(text);
-                                }
-                            }
-                        }
-                    }
-
-                    scenarios[methods[j].Name] = values;
-                }
-            }
-
-            return scenarios;
-        }
-
-        /// <summary>The folder of one fixture account in the test output.</summary>
-        /// <param name="scenario">The fixture folder name.</param>
-        /// <returns>The absolute path.</returns>
-        private static string FixtureFolder(string scenario)
-        {
-            return Path.Combine(AppContext.BaseDirectory, "Fixtures", "Accounts", scenario);
         }
     }
 }

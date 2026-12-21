@@ -11,14 +11,14 @@ namespace AnointedAutomation.APIMiddlewares.Tests
     {
         private DateTimeOffset _now = new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);
 
-        public override DateTimeOffset GetUtcNow()
-        {
-            return _now;
-        }
-
         public void Advance(TimeSpan by)
         {
             _now = _now + by;
+        }
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            return _now;
         }
     }
 

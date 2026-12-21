@@ -13,6 +13,26 @@ namespace AnointedAutomation.Compliance.Tests
     /// </summary>
     public class AppStoreDocumentationTests
     {
+
+        /// <summary>
+        /// The YAML declares both store profiles, their project signals and the store-console items, so an agent reading
+        /// only the skill knows which files select a profile and what a person still has to do.
+        /// </summary>
+        [Fact]
+        public void ControlsYaml_DeclaresBothProfilesAndConsoleOnlyItems()
+        {
+            string text = File.ReadAllText(Path.Combine(SkillDirectory(), "controls.yaml"));
+
+            Assert.Contains("profiles:", text);
+            Assert.Contains("store: Apple App Store", text);
+            Assert.Contains("store: Google Play", text);
+            Assert.Contains("project-signal: An Info.plist", text);
+            Assert.Contains("project-signal: An AndroidManifest.xml", text);
+            Assert.Contains("Age rating", text);
+            Assert.Contains("Content rating questionnaire", text);
+            Assert.Contains("console-only: true", text);
+            Assert.Contains("readiness check, not a certification", text);
+        }
         /// <summary>
         /// Every control in the code catalog has exactly one matching entry in <c>controls.yaml</c> with the same id,
         /// profile and title. The skill, the YAML and the auditor are three copies of one contract, so drift would make
@@ -37,23 +57,33 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// The YAML declares both store profiles, their project signals and the store-console items, so an agent reading
-        /// only the skill knows which files select a profile and what a person still has to do.
+        /// The fixture roots the skill tells a fresh chat to audit really exist, so the fresh-chat test cannot rot into
+        /// pointing at a deleted directory.
         /// </summary>
         [Fact]
-        public void ControlsYaml_DeclaresBothProfilesAndConsoleOnlyItems()
+        public void FreshChatTestFixturesExist()
         {
-            string text = File.ReadAllText(Path.Combine(SkillDirectory(), "controls.yaml"));
+            string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures", "appstore");
 
-            Assert.Contains("profiles:", text);
-            Assert.Contains("store: Apple App Store", text);
-            Assert.Contains("store: Google Play", text);
-            Assert.Contains("project-signal: An Info.plist", text);
-            Assert.Contains("project-signal: An AndroidManifest.xml", text);
-            Assert.Contains("Age rating", text);
-            Assert.Contains("Content rating questionnaire", text);
-            Assert.Contains("console-only: true", text);
-            Assert.Contains("readiness check, not a certification", text);
+            Assert.True(Directory.Exists(Path.Combine(fixtures, "apple-gaps")));
+            Assert.True(Directory.Exists(Path.Combine(fixtures, "apple-clean")));
+            Assert.True(Directory.Exists(Path.Combine(fixtures, "android-gaps")));
+            Assert.True(Directory.Exists(Path.Combine(fixtures, "android-clean")));
+        }
+
+        /// <summary>
+        /// The skill carries YAML front matter with a name and a description, which is what a skill loader needs to find
+        /// it. A file without front matter loads as an anonymous document and cannot be selected by name.
+        /// </summary>
+        [Fact]
+        public void SkillHasFrontMatter()
+        {
+            string[] lines = File.ReadAllLines(Path.Combine(SkillDirectory(), "SKILL.md"));
+
+            Assert.True(lines.Length > 3);
+            Assert.Equal("---", lines[0]);
+            Assert.Contains("name: app-store-compliance", lines);
+            Assert.Contains(lines, line => line.StartsWith("description: ", StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -79,45 +109,6 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Contains("readiness check, not an approval", text, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("apple-gaps", text);
             Assert.Contains("apple-clean", text);
-        }
-
-        /// <summary>
-        /// The skill carries YAML front matter with a name and a description, which is what a skill loader needs to find
-        /// it. A file without front matter loads as an anonymous document and cannot be selected by name.
-        /// </summary>
-        [Fact]
-        public void SkillHasFrontMatter()
-        {
-            string[] lines = File.ReadAllLines(Path.Combine(SkillDirectory(), "SKILL.md"));
-
-            Assert.True(lines.Length > 3);
-            Assert.Equal("---", lines[0]);
-            Assert.Contains("name: app-store-compliance", lines);
-            Assert.Contains(lines, line => line.StartsWith("description: ", StringComparison.Ordinal));
-        }
-
-        /// <summary>
-        /// The fixture roots the skill tells a fresh chat to audit really exist, so the fresh-chat test cannot rot into
-        /// pointing at a deleted directory.
-        /// </summary>
-        [Fact]
-        public void FreshChatTestFixturesExist()
-        {
-            string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures", "appstore");
-
-            Assert.True(Directory.Exists(Path.Combine(fixtures, "apple-gaps")));
-            Assert.True(Directory.Exists(Path.Combine(fixtures, "apple-clean")));
-            Assert.True(Directory.Exists(Path.Combine(fixtures, "android-gaps")));
-            Assert.True(Directory.Exists(Path.Combine(fixtures, "android-clean")));
-        }
-
-        /// <summary>
-        /// The path of the copied skill directory.
-        /// </summary>
-        /// <returns>The skill directory under the test output.</returns>
-        private static string SkillDirectory()
-        {
-            return Path.Combine(AppContext.BaseDirectory, "skills", "compliance", "app-stores");
         }
 
         /// <summary>
@@ -167,6 +158,15 @@ namespace AnointedAutomation.Compliance.Tests
             }
 
             return controls;
+        }
+
+        /// <summary>
+        /// The path of the copied skill directory.
+        /// </summary>
+        /// <returns>The skill directory under the test output.</returns>
+        private static string SkillDirectory()
+        {
+            return Path.Combine(AppContext.BaseDirectory, "skills", "compliance", "app-stores");
         }
 
         /// <summary>

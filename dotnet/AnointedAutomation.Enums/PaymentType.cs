@@ -9,7 +9,7 @@ namespace AnointedAutomation.Enums
     /// <summary>
     /// Defines the supported payment methods.
     /// </summary>
-    public enum PaymentType : int
+    public enum PaymentType
     {
         /// <summary>
         /// No payment type specified.

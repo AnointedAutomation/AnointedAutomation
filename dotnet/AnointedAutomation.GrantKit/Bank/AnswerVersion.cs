@@ -46,20 +46,20 @@ namespace AnointedAutomation.GrantKit.Bank
             wordCount = WordCounter.Count(Text, WordCounting.Whitespace);
         }
 
-        /// <summary>The version number, 1 or more.</summary>
-        public int version { get; }
-
-        /// <summary>The answer text.</summary>
-        public string Text { get; }
-
         /// <summary>Who wrote this version.</summary>
         public string AuthorLabel { get; }
 
         /// <summary>When the version was written, in UTC.</summary>
         public DateTimeOffset createdAt { get; }
 
+        /// <summary>The answer text.</summary>
+        public string Text { get; }
+
         /// <summary>What this version was used for, when known.</summary>
         public string? UsedForNote { get; }
+
+        /// <summary>The version number, 1 or more.</summary>
+        public int version { get; }
 
         /// <summary>The whitespace word count of <see cref="Text"/>.</summary>
         public int wordCount { get; }

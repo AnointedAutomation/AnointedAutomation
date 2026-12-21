@@ -16,13 +16,6 @@ namespace AnointedAutomation.Deliverability.Dns
     /// </summary>
     internal interface IDnsTransport
     {
-        /// <summary>Sends the query over UDP and waits at most <paramref name="timeout"/>.</summary>
-        /// <param name="server">The server to ask, on port 53.</param>
-        /// <param name="query">The query bytes.</param>
-        /// <param name="timeout">How long to wait for an answer.</param>
-        /// <param name="ct">Cancels the wait.</param>
-        /// <returns>The response bytes, or null when no answer arrived in time.</returns>
-        Task<byte[]?> SendUdpAsync(IPAddress server, byte[] query, TimeSpan timeout, CancellationToken ct);
 
         /// <summary>Sends the query over TCP and waits at most <paramref name="timeout"/>.</summary>
         /// <param name="server">The server to ask, on port 53.</param>
@@ -31,6 +24,13 @@ namespace AnointedAutomation.Deliverability.Dns
         /// <param name="ct">Cancels the wait.</param>
         /// <returns>The response bytes, or null when no answer arrived in time.</returns>
         Task<byte[]?> SendTcpAsync(IPAddress server, byte[] query, TimeSpan timeout, CancellationToken ct);
+        /// <summary>Sends the query over UDP and waits at most <paramref name="timeout"/>.</summary>
+        /// <param name="server">The server to ask, on port 53.</param>
+        /// <param name="query">The query bytes.</param>
+        /// <param name="timeout">How long to wait for an answer.</param>
+        /// <param name="ct">Cancels the wait.</param>
+        /// <returns>The response bytes, or null when no answer arrived in time.</returns>
+        Task<byte[]?> SendUdpAsync(IPAddress server, byte[] query, TimeSpan timeout, CancellationToken ct);
     }
 
     /// <summary>
@@ -40,30 +40,7 @@ namespace AnointedAutomation.Deliverability.Dns
     internal sealed class DnsSystemTransport : IDnsTransport
     {
         private const int DnsPort = 53;
-        private const int MaxUdpResponseSize = 4096;
         private const int MaxTcpResponseSize = 65535;
-
-        /// <summary>Sends the query over UDP.</summary>
-        /// <param name="server">The server to ask.</param>
-        /// <param name="query">The query bytes.</param>
-        /// <param name="timeout">How long to wait for an answer.</param>
-        /// <param name="ct">Cancels the wait.</param>
-        /// <returns>The response bytes, or null when no answer arrived in time.</returns>
-        public async Task<byte[]?> SendUdpAsync(IPAddress server, byte[] query, TimeSpan timeout, CancellationToken ct)
-        {
-            using (UdpClient client = new UdpClient(server.AddressFamily))
-            {
-                await client.SendAsync(query, query.Length, new IPEndPoint(server, DnsPort)).ConfigureAwait(false);
-                Task<UdpReceiveResult> receive = client.ReceiveAsync();
-                Task finished = await Task.WhenAny(receive, Task.Delay(timeout, ct)).ConfigureAwait(false);
-                if (finished != receive)
-                {
-                    return null;
-                }
-
-                return receive.Result.Buffer;
-            }
-        }
 
         /// <summary>Sends the query over TCP with its two byte length prefix.</summary>
         /// <param name="server">The server to ask.</param>
@@ -105,6 +82,30 @@ namespace AnointedAutomation.Deliverability.Dns
 
                     return await ReadExactlyAsync(stream, length, timeout, ct).ConfigureAwait(false);
                 }
+            }
+        }
+
+        /// <summary>Sends the query over UDP.</summary>
+        /// <param name="server">The server to ask.</param>
+        /// <param name="query">The query bytes.</param>
+        /// <param name="timeout">How long to wait for an answer.</param>
+        /// <param name="ct">Cancels the wait.</param>
+        /// <returns>The response bytes, or null when no answer arrived in time.</returns>
+        public async Task<byte[]?> SendUdpAsync(IPAddress server, byte[] query, TimeSpan timeout, CancellationToken ct)
+        {
+            using (UdpClient client = new UdpClient(server.AddressFamily))
+            {
+                await client.SendAsync(query, query.Length, new IPEndPoint(server, DnsPort)).ConfigureAwait(false);
+                // Cancellation wins through the delay and returns null. Cancelling the receive
+                // as well could instead surface a cancelled task when both complete together.
+                Task<UdpReceiveResult> receive = client.ReceiveAsync(CancellationToken.None).AsTask();
+                Task finished = await Task.WhenAny(receive, Task.Delay(timeout, ct)).ConfigureAwait(false);
+                if (finished != receive)
+                {
+                    return null;
+                }
+
+                return receive.Result.Buffer;
             }
         }
 
@@ -150,10 +151,10 @@ namespace AnointedAutomation.Deliverability.Dns
             Error = error;
         }
 
-        /// <summary>The response bytes, or null when no answer arrived in time or the call failed.</summary>
-        internal byte[]? Response { get; }
-
         /// <summary>The socket or stream failure, or null when the call returned.</summary>
         internal Exception? Error { get; }
+
+        /// <summary>The response bytes, or null when no answer arrived in time or the call failed.</summary>
+        internal byte[]? Response { get; }
     }
 }

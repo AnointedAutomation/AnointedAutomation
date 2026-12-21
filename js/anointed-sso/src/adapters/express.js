@@ -30,7 +30,7 @@ function appendSetCookie(res, value) {
  */
 function requestQuery(req) {
   const path = typeof req.originalUrl === "string" ? req.originalUrl : req.url;
-  return new URL(String(path), "http://request.invalid").searchParams;
+  return new URL(String(path), "https://request.invalid").searchParams;
 }
 
 /**
@@ -105,7 +105,7 @@ export function createExpressHandlers(client, options = {}) {
    * @param {any} res
    * @returns {Promise<void>}
    */
-  async function fail(step, err, req, res) {
+  async function logAndFail(step, err, req, res) {
     logger(levelOf(err), `anointed-sso ${step} failed`, describeError(err));
     if (options.onError === undefined) {
       sendStatus(res, defaultFailureStatus(err), "Sign in with Anointed Automation failed. Please try again.");
@@ -128,7 +128,7 @@ export function createExpressHandlers(client, options = {}) {
       res.setHeader("location", auth.url);
       sendStatus(res, 302);
     } catch (err) {
-      await fail("start", err, req, res);
+      await logAndFail("start", err, req, res);
     }
   }
 
@@ -146,7 +146,7 @@ export function createExpressHandlers(client, options = {}) {
       const result = await client.handleCallback({ query: requestQuery(req), cookieValue, request: req });
       await options.onSignedIn(result, req, res);
     } catch (err) {
-      await fail("callback", err, req, res);
+      await logAndFail("callback", err, req, res);
     }
   }
 
@@ -161,7 +161,8 @@ export function createExpressHandlers(client, options = {}) {
     let logoutToken;
     try {
       logoutToken = await readLogoutToken(req);
-    } catch {
+    } catch (err) {
+      logger("warn", "anointed-sso back-channel logout body unreadable", { ...describeError(err), answered: 400 });
       sendStatus(res, 400);
       return;
     }

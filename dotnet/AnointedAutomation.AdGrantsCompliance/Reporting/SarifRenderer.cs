@@ -16,14 +16,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Reporting
     /// </summary>
     public static class SarifRenderer
     {
-        /// <summary>The schema every SARIF 2.1.0 log names.</summary>
-        private const string SchemaUrl = "https://json.schemastore.org/sarif-2.1.0.json";
 
         /// <summary>The tool name the log reports.</summary>
         private const string DriverName = "adgrants-lint";
 
         /// <summary>The information address the log reports.</summary>
-        private const string InformationUri = "https://github.com/AnointedAutomation/AnointedAutomation";
+        private static readonly string InformationUri = new UriBuilder(Uri.UriSchemeHttps, "github.com", -1, "AnointedAutomation/AnointedAutomation").Uri.AbsoluteUri;
+        /// <summary>The schema every SARIF 2.1.0 log names.</summary>
+        private static readonly string SchemaUrl = new UriBuilder(Uri.UriSchemeHttps, "json.schemastore.org", -1, "sarif-2.1.0.json").Uri.AbsoluteUri;
 
         /// <summary>Renders the report as a SARIF 2.1.0 log.</summary>
         /// <param name="report">The report. Not null.</param>
@@ -88,6 +88,57 @@ namespace AnointedAutomation.AdGrantsCompliance.Reporting
             }
         }
 
+        /// <summary>Names the kind of entity a rule reports on, for the logical location of the result.</summary>
+        /// <param name="ruleId">The rule id.</param>
+        /// <returns>campaign, adGroup, keyword, month or account.</returns>
+        private static string Kind(string ruleId)
+        {
+            if (string.Equals(ruleId, "ctr.monthly-below-5", StringComparison.Ordinal)
+                || string.Equals(ruleId, "ctr.two-consecutive-months", StringComparison.Ordinal)
+                || string.Equals(ruleId, "conversion.zero-month", StringComparison.Ordinal))
+            {
+                return "month";
+            }
+            if (string.Equals(ruleId, "quality-score", StringComparison.Ordinal)
+                || string.Equals(ruleId, "single-word-keyword", StringComparison.Ordinal))
+            {
+                return "keyword";
+            }
+            if (string.Equals(ruleId, "geo-targeting", StringComparison.Ordinal)
+                || string.Equals(ruleId, "structure.ad-groups-per-campaign", StringComparison.Ordinal))
+            {
+                return "campaign";
+            }
+            if (string.Equals(ruleId, "structure.ads-per-ad-group", StringComparison.Ordinal))
+            {
+                return "adGroup";
+            }
+
+            return "account";
+        }
+
+        /// <summary>Maps a severity to the SARIF level.</summary>
+        /// <param name="severity">The severity.</param>
+        /// <returns>error, warning or note.</returns>
+        /// <exception cref="ArgumentException">The severity is not one a finding can carry.</exception>
+        private static string Level(AdGrantSeverity severity)
+        {
+            if (severity == AdGrantSeverity.Error)
+            {
+                return "error";
+            }
+            if (severity == AdGrantSeverity.Warning)
+            {
+                return "warning";
+            }
+            if (severity == AdGrantSeverity.Info)
+            {
+                return "note";
+            }
+
+            throw new ArgumentException("A finding has a severity a SARIF log can name.", nameof(severity));
+        }
+
         /// <summary>Writes one finding as a SARIF result.</summary>
         /// <param name="writer">The log being written.</param>
         /// <param name="finding">The finding.</param>
@@ -120,56 +171,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Reporting
             writer.WriteEndObject();
             writer.WriteEndArray();
             writer.WriteEndObject();
-        }
-
-        /// <summary>Maps a severity to the SARIF level.</summary>
-        /// <param name="severity">The severity.</param>
-        /// <returns>error, warning or note.</returns>
-        /// <exception cref="ArgumentException">The severity is not one a finding can carry.</exception>
-        private static string Level(AdGrantSeverity severity)
-        {
-            if (severity == AdGrantSeverity.Error)
-            {
-                return "error";
-            }
-            if (severity == AdGrantSeverity.Warning)
-            {
-                return "warning";
-            }
-            if (severity == AdGrantSeverity.Info)
-            {
-                return "note";
-            }
-
-            throw new ArgumentException("A finding has a severity a SARIF log can name.", nameof(severity));
-        }
-
-        /// <summary>Names the kind of entity a rule reports on, for the logical location of the result.</summary>
-        /// <param name="ruleId">The rule id.</param>
-        /// <returns>campaign, adGroup, keyword, month or account.</returns>
-        private static string Kind(string ruleId)
-        {
-            if (string.Equals(ruleId, "account-ctr", StringComparison.Ordinal)
-                || string.Equals(ruleId, "conversion.zero-month", StringComparison.Ordinal))
-            {
-                return "month";
-            }
-            if (string.Equals(ruleId, "quality-score", StringComparison.Ordinal)
-                || string.Equals(ruleId, "single-word-keyword", StringComparison.Ordinal))
-            {
-                return "keyword";
-            }
-            if (string.Equals(ruleId, "geo-targeting", StringComparison.Ordinal)
-                || string.Equals(ruleId, "structure.ad-groups-per-campaign", StringComparison.Ordinal))
-            {
-                return "campaign";
-            }
-            if (string.Equals(ruleId, "structure.ads-per-ad-group", StringComparison.Ordinal))
-            {
-                return "adGroup";
-            }
-
-            return "account";
         }
     }
 }

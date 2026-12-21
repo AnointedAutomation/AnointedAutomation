@@ -5,6 +5,7 @@
 // credentials in the URL, no protocol-relative "//host", no javascript:/data: or any other scheme.
 
 import { AnointedSsoError } from "./errors.js";
+import { logError, logWarning } from "./log.js";
 
 const MAX_RETURN_TO_LENGTH = 2048;
 const UNSAFE_CHARS = /[\u0000- \u007f\\]/;
@@ -50,8 +51,9 @@ function compileOrigin(entry) {
   let url;
   try {
     url = new URL(parseable);
-  } catch {
-    throw new AnointedSsoError("config", `allowedReturnOrigins entry ${entry} is not a URL origin`);
+  } catch (err) {
+    logError("returnTo.compileOrigin", `allowedReturnOrigins entry ${entry} is not a URL origin, so the configuration is rejected.`, err);
+    throw new AnointedSsoError("config", `allowedReturnOrigins entry ${entry} is not a URL origin`, { cause: err });
   }
   if (url.username !== "" || url.password !== "" || url.pathname !== "/" || url.search !== "" || url.hash !== "") {
     throw new AnointedSsoError("config", `allowedReturnOrigins entry ${entry} must be a bare origin`);
@@ -107,7 +109,8 @@ export function createReturnToValidator(options = {}) {
     let url;
     try {
       url = new URL(value);
-    } catch {
+    } catch (err) {
+      logWarning("returnTo.validateReturnTo", "A return target did not parse as a URL, so it is refused.", err);
       return null;
     }
     if (url.username !== "" || url.password !== "") return null;

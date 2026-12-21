@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -21,24 +22,26 @@ namespace AnointedAutomation.Deliverability.Readiness
     /// </summary>
     public sealed class ReadinessScorer
     {
-        private const string ResourceName = "AnointedAutomation.Deliverability.requirements.json";
-        private const string Gmail = "gmail";
-        private const string Yahoo = "yahoo";
-        private const string SpfCheck = "spf-valid";
         private const string DkimCheck = "dkim-valid";
         private const string DmarcCheck = "dmarc-published";
-        private const string UnsubscribeCheck = "unsubscribe-one-click";
-        private const string PtrCheck = "ptr-forward-confirmed";
-        private const string SpamRateCheck = "spam-rate-below-0.30";
-        private const string TlsCheck = "tls";
-        private const string MessageFormatCheck = "rfc5322-format";
+        private const int Ed25519KeyBits = 256;
 
         private const string FailedCode = "readiness.requirement-failed";
-        private const string NotAssessedCode = "readiness.not-assessed";
+        private const string Gmail = "gmail";
         private const int HardFailureScoreCap = 69;
-        private const decimal SpamRateThreshold = 0.30m;
+        private const string MessageFormatCheck = "rfc5322-format";
         private const int MinimumRsaKeyBits = 1024;
-        private const int Ed25519KeyBits = 256;
+        private const string NotAssessedCode = "readiness.not-assessed";
+        private const string PtrCheck = "ptr-forward-confirmed";
+        private const string RequirementRowPrefix = "Requirement row ";
+
+        private const string ResourceName = "AnointedAutomation.Deliverability.requirements.json";
+        private const string SpamRateCheck = "spam-rate-below-0.30";
+        private const decimal SpamRateThreshold = 0.30m;
+        private const string SpfCheck = "spf-valid";
+        private const string TlsCheck = "tls";
+        private const string UnsubscribeCheck = "unsubscribe-one-click";
+        private const string Yahoo = "yahoo";
 
         private static readonly string[] KnownChecks = new string[]
         {
@@ -69,24 +72,6 @@ namespace AnointedAutomation.Deliverability.Readiness
         private ReadinessScorer(IReadOnlyList<RequirementRow> rows)
         {
             _rows = rows;
-        }
-
-        /// <summary>Loads the requirement table embedded in this package.</summary>
-        /// <returns>The scorer.</returns>
-        /// <exception cref="InvalidOperationException">The embedded table is missing or invalid.</exception>
-        public static ReadinessScorer LoadDefault()
-        {
-            Assembly assembly = typeof(ReadinessScorer).Assembly;
-            Stream? stream = assembly.GetManifestResourceStream(ResourceName);
-            if (stream == null)
-            {
-                throw new InvalidOperationException("The embedded requirement table " + ResourceName + " is missing.");
-            }
-
-            using (stream)
-            {
-                return Load(stream);
-            }
         }
 
         /// <summary>Loads an alternative requirement table, so a weight can change without a code change.</summary>
@@ -127,6 +112,24 @@ namespace AnointedAutomation.Deliverability.Readiness
             return new ReadinessScorer(rows);
         }
 
+        /// <summary>Loads the requirement table embedded in this package.</summary>
+        /// <returns>The scorer.</returns>
+        /// <exception cref="InvalidOperationException">The embedded table is missing or invalid.</exception>
+        public static ReadinessScorer LoadDefault()
+        {
+            Assembly assembly = typeof(ReadinessScorer).Assembly;
+            Stream? stream = assembly.GetManifestResourceStream(ResourceName);
+            if (stream == null)
+            {
+                throw new InvalidOperationException("The embedded requirement table " + ResourceName + " is missing.");
+            }
+
+            using (stream)
+            {
+                return Load(stream);
+            }
+        }
+
         /// <summary>Scores both providers for one sender profile.</summary>
         /// <param name="input">The check results.</param>
         /// <param name="profile">The sending volume, the message kind and the optional spam rate.</param>
@@ -150,93 +153,56 @@ namespace AnointedAutomation.Deliverability.Readiness
             return new ReadinessReport(providers, findings.Findings);
         }
 
-        /// <summary>Scores one provider from its rows, in table order.</summary>
-        /// <param name="provider">The provider.</param>
-        /// <param name="input">The check results.</param>
-        /// <param name="profile">The sender profile.</param>
-        /// <param name="findings">The report that collects findings.</param>
-        /// <returns>The provider result.</returns>
-        private ProviderReadiness ScoreProvider(
-            string provider,
-            ReadinessInput input,
-            SenderProfile profile,
-            DeliverabilityReport findings)
+        private static void AddFinding(RequirementRow row, RequirementStatus status, string provider, DeliverabilityReport findings)
         {
-            List<RequirementResult> results = new List<RequirementResult>();
-            List<string> failed = new List<string>();
-            List<string> notAssessed = new List<string>();
-            decimal passedWeight = 0m;
-            decimal failedWeight = 0m;
-            bool hardFailed = false;
-            bool hardNotAssessed = false;
-
-            for (int i = 0; i < _rows.Count; i++)
+            if (status == RequirementStatus.Failed && row.Hard)
             {
-                RequirementRow row = _rows[i];
+                string reason = row.BulkOnly
+                    ? " and it is a hard requirement for bulk senders."
+                    : " and it is a hard requirement.";
+                findings.Add(new DeliverabilityFinding(
+                    FailedCode,
+                    DeliverabilitySeverity.Error,
+                    "The " + Label(provider) + " requirement " + row.Id + " is not met" + reason,
+                    provider + ":" + row.Id,
+                    row.Source));
+            }
+            if (status == RequirementStatus.NotAssessed)
+            {
+                findings.Add(new DeliverabilityFinding(
+                    NotAssessedCode,
+                    DeliverabilitySeverity.Info,
+                    "The " + Label(provider) + " requirement " + row.Id + " was not assessed, so it is not counted as a pass.",
+                    provider + ":" + row.Id,
+                    row.Source));
+            }
+        }
+
+        /// <summary>Checks that a provider has at least one row, so neither provider is silently missing.</summary>
+        /// <param name="rows">The parsed rows.</param>
+        /// <param name="provider">The provider that must appear.</param>
+        /// <exception cref="InvalidDataException">The provider has no row, or an id repeats within one provider.</exception>
+        private static void EnsureProviderRow(IReadOnlyList<RequirementRow> rows, string provider)
+        {
+            List<string> ids = new List<string>();
+            for (int i = 0; i < rows.Count; i++)
+            {
+                RequirementRow row = rows[i];
                 if (!string.Equals(row.Provider, provider, StringComparison.Ordinal))
                 {
                     continue;
                 }
-
-                RequirementStatus status = Evaluate(row, input, profile);
-                results.Add(new RequirementResult(row.Id, status, row.Hard, row.Weight));
-
-                if (status == RequirementStatus.Passed)
+                if (ids.Contains(row.Id))
                 {
-                    passedWeight += row.Weight;
+                    throw new InvalidDataException("The requirement table repeats the id " + row.Id + " for " + provider + ".");
                 }
-                else if (status == RequirementStatus.Failed)
-                {
-                    failedWeight += row.Weight;
-                    failed.Add(row.Id);
-                }
-                else if (status == RequirementStatus.NotAssessed)
-                {
-                    notAssessed.Add(row.Id);
-                }
-
-                if (status == RequirementStatus.Failed && row.Hard)
-                {
-                    hardFailed = true;
-                    string reason = row.BulkOnly
-                        ? " and it is a hard requirement for bulk senders."
-                        : " and it is a hard requirement.";
-                    findings.Add(new DeliverabilityFinding(
-                        FailedCode,
-                        DeliverabilitySeverity.Error,
-                        "The " + Label(provider) + " requirement " + row.Id + " is not met" + reason,
-                        provider + ":" + row.Id,
-                        row.Source));
-                }
-                if (status == RequirementStatus.NotAssessed)
-                {
-                    if (row.Hard)
-                    {
-                        hardNotAssessed = true;
-                    }
-                    findings.Add(new DeliverabilityFinding(
-                        NotAssessedCode,
-                        DeliverabilitySeverity.Info,
-                        "The " + Label(provider) + " requirement " + row.Id + " was not assessed, so it is not counted as a pass.",
-                        provider + ":" + row.Id,
-                        row.Source));
-                }
+                ids.Add(row.Id);
             }
 
-            int? score = null;
-            decimal denominator = passedWeight + failedWeight;
-            if (denominator > 0m)
+            if (ids.Count == 0)
             {
-                int rounded = (int)decimal.Round(100m * passedWeight / denominator, 0, MidpointRounding.AwayFromZero);
-                if (hardFailed && rounded > HardFailureScoreCap)
-                {
-                    rounded = HardFailureScoreCap;
-                }
-                score = rounded;
+                throw new InvalidDataException("The requirement table has no row for " + provider + ".");
             }
-
-            bool ready = !hardFailed && !hardNotAssessed;
-            return new ProviderReadiness(provider, ready, score, results, failed, notAssessed);
         }
 
         /// <summary>Applies the row to the profile and the check results.</summary>
@@ -255,6 +221,11 @@ namespace AnointedAutomation.Deliverability.Readiness
                 return RequirementStatus.NotApplicable;
             }
 
+            return EvaluateCheck(row, input, profile);
+        }
+
+        private static RequirementStatus EvaluateCheck(RequirementRow row, ReadinessInput input, SenderProfile profile)
+        {
             if (string.Equals(row.Check, SpfCheck, StringComparison.Ordinal))
             {
                 return HasError(input.Spf.Findings) ? RequirementStatus.Failed : RequirementStatus.Passed;
@@ -302,18 +273,6 @@ namespace AnointedAutomation.Deliverability.Readiness
             return publishes ? RequirementStatus.Passed : RequirementStatus.Failed;
         }
 
-        /// <summary>Decides the one-click unsubscribe requirement, which is unknown when the header was not checked.</summary>
-        /// <param name="unsubscribe">The unsubscribe result, or null.</param>
-        /// <returns>How the requirement came out.</returns>
-        private static RequirementStatus EvaluateUnsubscribe(UnsubscribeResult? unsubscribe)
-        {
-            if (unsubscribe == null)
-            {
-                return RequirementStatus.NotAssessed;
-            }
-            return unsubscribe.OneClickReady ? RequirementStatus.Passed : RequirementStatus.Failed;
-        }
-
         /// <summary>Decides the forward-confirmed reverse DNS requirement, which is unknown without addresses.</summary>
         /// <param name="ptr">The reverse DNS result, or null.</param>
         /// <returns>How the requirement came out.</returns>
@@ -336,6 +295,33 @@ namespace AnointedAutomation.Deliverability.Readiness
                 return RequirementStatus.NotAssessed;
             }
             return spamRatePercent.Value < SpamRateThreshold ? RequirementStatus.Passed : RequirementStatus.Failed;
+        }
+
+        /// <summary>Decides the one-click unsubscribe requirement, which is unknown when the header was not checked.</summary>
+        /// <param name="unsubscribe">The unsubscribe result, or null.</param>
+        /// <returns>How the requirement came out.</returns>
+        private static RequirementStatus EvaluateUnsubscribe(UnsubscribeResult? unsubscribe)
+        {
+            if (unsubscribe == null)
+            {
+                return RequirementStatus.NotAssessed;
+            }
+            return unsubscribe.OneClickReady ? RequirementStatus.Passed : RequirementStatus.Failed;
+        }
+
+        /// <summary>Checks whether a finding list carries an error.</summary>
+        /// <param name="findings">The findings.</param>
+        /// <returns>True when one finding is an error.</returns>
+        private static bool HasError(IReadOnlyList<DeliverabilityFinding> findings)
+        {
+            for (int i = 0; i < findings.Count; i++)
+            {
+                if (findings[i].Severity == DeliverabilitySeverity.Error)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>Checks whether any selector has a key receivers would use.</summary>
@@ -366,14 +352,28 @@ namespace AnointedAutomation.Deliverability.Readiness
             return false;
         }
 
-        /// <summary>Checks whether a finding list carries an error.</summary>
-        /// <param name="findings">The findings.</param>
-        /// <returns>True when one finding is an error.</returns>
-        private static bool HasError(IReadOnlyList<DeliverabilityFinding> findings)
+        private static string IndexText(int index)
         {
-            for (int i = 0; i < findings.Count; i++)
+            return index.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static bool IsKnownCheck(string check)
+        {
+            for (int i = 0; i < KnownChecks.Length; i++)
             {
-                if (findings[i].Severity == DeliverabilitySeverity.Error)
+                if (string.Equals(KnownChecks[i], check, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsKnownField(string name)
+        {
+            for (int i = 0; i < KnownFields.Length; i++)
+            {
+                if (string.Equals(KnownFields[i], name, StringComparison.Ordinal))
                 {
                     return true;
                 }
@@ -402,28 +402,27 @@ namespace AnointedAutomation.Deliverability.Readiness
         {
             if (element.ValueKind != JsonValueKind.Object)
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " is not a JSON object.");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " is not a JSON object.");
             }
 
-            foreach (JsonProperty property in element.EnumerateObject())
+            string? unknown = element.EnumerateObject().Select(property => property.Name)
+                .FirstOrDefault(name => !IsKnownField(name));
+            if (unknown != null)
             {
-                if (!IsKnownField(property.Name))
-                {
-                    throw new InvalidDataException("Requirement row " + IndexText(index) + " has the unknown field " + property.Name + ".");
-                }
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " has the unknown field " + unknown + ".");
             }
 
             string id = RequiredString(element, "id", index);
             string provider = RequiredString(element, "provider", index);
             if (!string.Equals(provider, Gmail, StringComparison.Ordinal) && !string.Equals(provider, Yahoo, StringComparison.Ordinal))
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " names the unknown provider " + provider + ".");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " names the unknown provider " + provider + ".");
             }
 
             string check = RequiredString(element, "check", index);
             if (!IsKnownCheck(check))
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " names the unknown check " + check + ".");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " names the unknown check " + check + ".");
             }
 
             bool hard = RequiredBoolean(element, "hard", index);
@@ -432,74 +431,7 @@ namespace AnointedAutomation.Deliverability.Readiness
             int weight = RequiredWeight(element, index);
             string source = RequiredString(element, "source", index);
 
-            return new RequirementRow(id, provider, check, hard, bulkOnly, marketingOnly, weight, source);
-        }
-
-        /// <summary>Checks that a provider has at least one row, so neither provider is silently missing.</summary>
-        /// <param name="rows">The parsed rows.</param>
-        /// <param name="provider">The provider that must appear.</param>
-        /// <exception cref="InvalidDataException">The provider has no row, or an id repeats within one provider.</exception>
-        private static void EnsureProviderRow(IReadOnlyList<RequirementRow> rows, string provider)
-        {
-            List<string> ids = new List<string>();
-            for (int i = 0; i < rows.Count; i++)
-            {
-                RequirementRow row = rows[i];
-                if (!string.Equals(row.Provider, provider, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-                if (ids.Contains(row.Id))
-                {
-                    throw new InvalidDataException("The requirement table repeats the id " + row.Id + " for " + provider + ".");
-                }
-                ids.Add(row.Id);
-            }
-
-            if (ids.Count == 0)
-            {
-                throw new InvalidDataException("The requirement table has no row for " + provider + ".");
-            }
-        }
-
-        private static bool IsKnownField(string name)
-        {
-            for (int i = 0; i < KnownFields.Length; i++)
-            {
-                if (string.Equals(KnownFields[i], name, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private static bool IsKnownCheck(string check)
-        {
-            for (int i = 0; i < KnownChecks.Length; i++)
-            {
-                if (string.Equals(KnownChecks[i], check, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private static string RequiredString(JsonElement element, string name, int index)
-        {
-            JsonElement value;
-            if (!element.TryGetProperty(name, out value) || value.ValueKind != JsonValueKind.String)
-            {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " needs a string " + name + ".");
-            }
-
-            string? text = value.GetString();
-            if (text == null || string.IsNullOrWhiteSpace(text))
-            {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " has a blank " + name + ".");
-            }
-            return text;
+            return new RequirementRow(id, provider, check, hard, (bulkOnly, marketingOnly), weight, source);
         }
 
         private static bool RequiredBoolean(JsonElement element, string name, int index)
@@ -507,7 +439,7 @@ namespace AnointedAutomation.Deliverability.Readiness
             JsonElement value;
             if (!element.TryGetProperty(name, out value))
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " needs " + name + ".");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " needs " + name + ".");
             }
             if (value.ValueKind == JsonValueKind.True)
             {
@@ -517,7 +449,23 @@ namespace AnointedAutomation.Deliverability.Readiness
             {
                 return false;
             }
-            throw new InvalidDataException("Requirement row " + IndexText(index) + " needs a boolean " + name + ".");
+            throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " needs a boolean " + name + ".");
+        }
+
+        private static string RequiredString(JsonElement element, string name, int index)
+        {
+            JsonElement value;
+            if (!element.TryGetProperty(name, out value) || value.ValueKind != JsonValueKind.String)
+            {
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " needs a string " + name + ".");
+            }
+
+            string? text = value.GetString();
+            if (text == null || string.IsNullOrWhiteSpace(text))
+            {
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " has a blank " + name + ".");
+            }
+            return text;
         }
 
         private static int RequiredWeight(JsonElement element, int index)
@@ -526,18 +474,85 @@ namespace AnointedAutomation.Deliverability.Readiness
             int weight;
             if (!element.TryGetProperty("weight", out value) || !value.TryGetInt32(out weight))
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " needs an integer weight.");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " needs an integer weight.");
             }
             if (weight < 0 || weight > 100)
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " has a weight outside 0 to 100.");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " has a weight outside 0 to 100.");
             }
             return weight;
         }
 
-        private static string IndexText(int index)
+        private static int? Score(decimal passedWeight, decimal failedWeight, bool hardFailed)
         {
-            return index.ToString(CultureInfo.InvariantCulture);
+            int? score = null;
+            decimal denominator = passedWeight + failedWeight;
+            if (denominator > 0m)
+            {
+                int rounded = (int)decimal.Round(100m * passedWeight / denominator, 0, MidpointRounding.AwayFromZero);
+                if (hardFailed && rounded > HardFailureScoreCap)
+                {
+                    rounded = HardFailureScoreCap;
+                }
+                score = rounded;
+            }
+            return score;
+        }
+
+        /// <summary>Scores one provider from its rows, in table order.</summary>
+        /// <param name="provider">The provider.</param>
+        /// <param name="input">The check results.</param>
+        /// <param name="profile">The sender profile.</param>
+        /// <param name="findings">The report that collects findings.</param>
+        /// <returns>The provider result.</returns>
+        private ProviderReadiness ScoreProvider(
+            string provider,
+            ReadinessInput input,
+            SenderProfile profile,
+            DeliverabilityReport findings)
+        {
+            List<RequirementResult> results = new List<RequirementResult>();
+            List<string> failed = new List<string>();
+            List<string> notAssessed = new List<string>();
+            decimal passedWeight = 0m;
+            decimal failedWeight = 0m;
+            bool hardFailed = false;
+            bool hardNotAssessed = false;
+
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                RequirementRow row = _rows[i];
+                if (!string.Equals(row.Provider, provider, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                RequirementStatus status = Evaluate(row, input, profile);
+                results.Add(new RequirementResult(row.Id, status, row.Hard, row.Weight));
+
+                if (status == RequirementStatus.Passed)
+                {
+                    passedWeight += row.Weight;
+                }
+                else if (status == RequirementStatus.Failed)
+                {
+                    failedWeight += row.Weight;
+                    failed.Add(row.Id);
+                }
+                else if (status == RequirementStatus.NotAssessed)
+                {
+                    notAssessed.Add(row.Id);
+                }
+
+                hardFailed |= row.Hard && status == RequirementStatus.Failed;
+                hardNotAssessed |= row.Hard && status == RequirementStatus.NotAssessed;
+                AddFinding(row, status, provider, findings);
+            }
+
+            int? score = Score(passedWeight, failedWeight, hardFailed);
+
+            bool ready = !hardFailed && !hardNotAssessed;
+            return new ProviderReadiness(provider, ready, score, results, failed, notAssessed);
         }
 
         /// <summary>One row of the requirements table: a requirement, the check that decides it and its weight.</summary>
@@ -548,8 +563,7 @@ namespace AnointedAutomation.Deliverability.Readiness
                 string provider,
                 string check,
                 bool hard,
-                bool bulkOnly,
-                bool marketingOnly,
+                (bool BulkOnly, bool MarketingOnly) applicability,
                 int weight,
                 string source)
             {
@@ -557,27 +571,27 @@ namespace AnointedAutomation.Deliverability.Readiness
                 Provider = provider;
                 Check = check;
                 Hard = hard;
-                BulkOnly = bulkOnly;
-                MarketingOnly = marketingOnly;
+                BulkOnly = applicability.BulkOnly;
+                MarketingOnly = applicability.MarketingOnly;
                 Weight = weight;
                 Source = source;
             }
 
-            internal string Id { get; }
-
-            internal string Provider { get; }
+            internal bool BulkOnly { get; }
 
             internal string Check { get; }
 
             internal bool Hard { get; }
 
-            internal bool BulkOnly { get; }
+            internal string Id { get; }
 
             internal bool MarketingOnly { get; }
 
-            internal int Weight { get; }
+            internal string Provider { get; }
 
             internal string Source { get; }
+
+            internal int Weight { get; }
         }
     }
 }

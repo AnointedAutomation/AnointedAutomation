@@ -8,7 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using AnointedAutomation.APIMiddleware.Security;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.AspNetCore.Http;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense
@@ -35,23 +35,29 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <summary>The configuration section name.</summary>
         public const string SectionName = "FormBotGuard";
 
+        /// <summary>Gets or sets how the client IP is found behind proxies (used for log lines).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public ClientIpOptions ClientIp { get; set; } = new ClientIpOptions();
+
         /// <summary>Gets or sets whether the guard checks anything. Off by default.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public bool Enabled { get; set; }
 
         /// <summary>Gets or sets the name of the hidden field humans never fill (hide it with CSS, not type=hidden, which some bots skip).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string HoneypotFieldName { get; set; } = "website";
 
         /// <summary>Gets or sets the least seconds between rendering and submitting the form; 0 turns the timing check off.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int MinSubmitSeconds { get; set; }
 
-        /// <summary>Gets or sets how long a timing token stays valid.</summary>
-        public TimeSpan TokenMaxAge { get; set; } = TimeSpan.FromHours(2);
-
         /// <summary>Gets or sets the secret used to sign timing tokens. Required when the timing check is on. Read it from your secret store, never commit it.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string? SigningKey { get; set; }
 
-        /// <summary>Gets or sets how the client IP is found behind proxies (used for log lines).</summary>
-        public ClientIpOptions ClientIp { get; set; } = new ClientIpOptions();
+        /// <summary>Gets or sets how long a timing token stays valid.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public TimeSpan TokenMaxAge { get; set; } = TimeSpan.FromHours(2);
 
         /// <summary>
         /// Throws when the options cannot work.
@@ -90,9 +96,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     /// </summary>
     public sealed class FormBotGuard
     {
+        private readonly Func<DateTimeOffset> _clock;
         private readonly FormBotGuardOptions _options;
         private readonly IpNetworkList _trustedProxies;
-        private readonly Func<DateTimeOffset> _clock;
 
         /// <summary>Initializes a guard that uses the system clock.</summary>
         /// <param name="options">The options (validated here).</param>
@@ -117,16 +123,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         public string HoneypotFieldName
         {
             get { return _options.HoneypotFieldName; }
-        }
-
-        /// <summary>
-        /// Creates the signed token to embed in the form when it is rendered.
-        /// </summary>
-        /// <returns>The token.</returns>
-        public string CreateTimingToken()
-        {
-            string issued = _clock().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
-            return issued + "." + Sign(issued);
         }
 
         /// <summary>
@@ -171,21 +167,21 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return FormBotCheckResult.Ok;
         }
 
-        private bool TryReadToken(string? token, out long issuedAt)
+        /// <summary>
+        /// Creates the signed token to embed in the form when it is rendered.
+        /// </summary>
+        /// <returns>The token.</returns>
+        public string CreateTimingToken()
         {
-            issuedAt = 0;
-            if (string.IsNullOrEmpty(token))
-            {
-                return false;
-            }
-            int dot = token.IndexOf('.');
-            if (dot <= 0 || !long.TryParse(token.Substring(0, dot), NumberStyles.None, CultureInfo.InvariantCulture, out issuedAt))
-            {
-                return false;
-            }
-            byte[] expected = Encoding.ASCII.GetBytes(Sign(token.Substring(0, dot)));
-            byte[] presented = Encoding.ASCII.GetBytes(token.Substring(dot + 1));
-            return CryptographicOperations.FixedTimeEquals(expected, presented);
+            string issued = _clock().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+            return issued + "." + Sign(issued);
+        }
+
+        private void Log(HttpContext context, string rule)
+        {
+            IPAddress? client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, ClientIpResolver.CloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
+            IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                "FormBotGuard flagged " + (client == null ? "(no client address)" : client.ToString()) + " " + ApiUtility.DescribeRequest(context) + ": " + rule + "."));
         }
 
         private string Sign(string payload)
@@ -201,11 +197,21 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             }
         }
 
-        private void Log(HttpContext context, string rule)
+        private bool TryReadToken(string? token, out long issuedAt)
         {
-            IPAddress? client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, ClientIpResolver.CloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
-            IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                "FormBotGuard flagged " + (client == null ? "(no client address)" : client.ToString()) + " " + APIUtility.DescribeRequest(context) + ": " + rule + "."));
+            issuedAt = 0;
+            if (string.IsNullOrEmpty(token))
+            {
+                return false;
+            }
+            int dot = token.IndexOf('.');
+            if (dot <= 0 || !long.TryParse(token.Substring(0, dot), NumberStyles.None, CultureInfo.InvariantCulture, out issuedAt))
+            {
+                return false;
+            }
+            byte[] expected = Encoding.ASCII.GetBytes(Sign(token.Substring(0, dot)));
+            byte[] presented = Encoding.ASCII.GetBytes(token.Substring(dot + 1));
+            return CryptographicOperations.FixedTimeEquals(expected, presented);
         }
     }
 }

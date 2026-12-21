@@ -31,81 +31,20 @@ namespace AnointedAutomation.Repository.Mongo
             CollectionName = collectionName;
         }
 
-        /// <summary>The helper every call goes through.</summary>
-        protected IMongoHelper Mongo { get; }
+        /// <summary>The attempt counter field.</summary>
+        protected abstract Expression<Func<TJob, int>> AttemptsField { get; }
 
         /// <summary>The collection holding the jobs.</summary>
         protected string CollectionName { get; }
 
-        /// <summary>The status field.</summary>
-        protected abstract Expression<Func<TJob, TStatus>> StatusField { get; }
-
         /// <summary>The lease expiry field; null or in the past means the lease is free.</summary>
         protected abstract Expression<Func<TJob, DateTime?>> LeaseField { get; }
 
-        /// <summary>The attempt counter field.</summary>
-        protected abstract Expression<Func<TJob, int>> AttemptsField { get; }
+        /// <summary>The helper every call goes through.</summary>
+        protected IMongoHelper Mongo { get; }
 
-        /// <summary>A filter matching a lease that is unset or expired at <paramref name="now"/>.</summary>
-        /// <param name="now">The reference time.</param>
-        /// <returns>The filter.</returns>
-        protected FilterDefinition<TJob> LeaseLapsed(DateTime now)
-        {
-            FilterDefinitionBuilder<TJob> f = Builders<TJob>.Filter;
-            return f.Or(f.Lt(LeaseField, (DateTime?)now), f.Eq(LeaseField, (DateTime?)null));
-        }
-
-        /// <summary>A filter matching a queued job, or a running one whose lease lapsed.</summary>
-        /// <param name="queued">The queued status.</param>
-        /// <param name="running">The running status.</param>
-        /// <param name="now">The reference time.</param>
-        /// <returns>The filter.</returns>
-        protected FilterDefinition<TJob> QueuedOrLeaseExpired(TStatus queued, TStatus running, DateTime now)
-        {
-            FilterDefinitionBuilder<TJob> f = Builders<TJob>.Filter;
-            return f.Or(
-                f.Eq(StatusField, queued),
-                f.And(f.Eq(StatusField, running), LeaseLapsed(now)));
-        }
-
-        /// <summary>The update stamping the running status and the lease expiry.</summary>
-        /// <param name="running">The running status.</param>
-        /// <param name="leaseUntil">When the lease expires.</param>
-        /// <returns>The update.</returns>
-        protected UpdateDefinition<TJob> Lease(TStatus running, DateTime leaseUntil)
-        {
-            return Builders<TJob>.Update.Set(StatusField, running).Set(LeaseField, (DateTime?)leaseUntil);
-        }
-
-        /// <summary>The update adding one attempt.</summary>
-        /// <returns>The update.</returns>
-        protected UpdateDefinition<TJob> IncAttempt()
-        {
-            return Builders<TJob>.Update.Inc(AttemptsField, 1);
-        }
-
-        /// <summary>The update clearing the lease, for a job that finished.</summary>
-        /// <returns>The update.</returns>
-        protected UpdateDefinition<TJob> ClearLease()
-        {
-            return Builders<TJob>.Update.Unset(new ExpressionFieldDefinition<TJob>(LeaseField));
-        }
-
-        /// <summary>Atomically claims the first job matching <paramref name="claimable"/> in <paramref name="order"/>.</summary>
-        /// <param name="claimable">What may be claimed.</param>
-        /// <param name="claim">The update applied to the claimed job (see <see cref="Lease"/>).</param>
-        /// <param name="order">Which job goes first.</param>
-        /// <param name="cancellationToken">Cancels the call.</param>
-        /// <returns>The job after the claim, or null when none was claimable.</returns>
-        protected async Task<TJob?> ClaimOneAsync(FilterDefinition<TJob> claimable, UpdateDefinition<TJob> claim, SortDefinition<TJob> order, CancellationToken cancellationToken)
-        {
-            FindOneAndUpdateOptions<TJob, TJob> options = new FindOneAndUpdateOptions<TJob, TJob>
-            {
-                Sort = order,
-                ReturnDocument = ReturnDocument.After
-            };
-            return await Mongo.FindOneAndUpdateAsync(CollectionName, claimable, claim, options, cancellationToken).ConfigureAwait(false);
-        }
+        /// <summary>The status field.</summary>
+        protected abstract Expression<Func<TJob, TStatus>> StatusField { get; }
 
         /// <summary>Claims up to <paramref name="max"/> jobs, one atomic claim each.</summary>
         /// <param name="max">The most jobs to claim.</param>
@@ -127,6 +66,67 @@ namespace AnointedAutomation.Repository.Mongo
                 claimed.Add(job);
             }
             return claimed;
+        }
+
+        /// <summary>Atomically claims the first job matching <paramref name="claimable"/> in <paramref name="order"/>.</summary>
+        /// <param name="claimable">What may be claimed.</param>
+        /// <param name="claim">The update applied to the claimed job (see <see cref="Lease"/>).</param>
+        /// <param name="order">Which job goes first.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The job after the claim, or null when none was claimable.</returns>
+        protected async Task<TJob?> ClaimOneAsync(FilterDefinition<TJob> claimable, UpdateDefinition<TJob> claim, SortDefinition<TJob> order, CancellationToken cancellationToken)
+        {
+            FindOneAndUpdateOptions<TJob, TJob> options = new FindOneAndUpdateOptions<TJob, TJob>
+            {
+                Sort = order,
+                ReturnDocument = ReturnDocument.After
+            };
+            return await Mongo.FindOneAndUpdateAsync(CollectionName, claimable, claim, options, cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <summary>The update clearing the lease, for a job that finished.</summary>
+        /// <returns>The update.</returns>
+        protected UpdateDefinition<TJob> ClearLease()
+        {
+            return Builders<TJob>.Update.Unset(new ExpressionFieldDefinition<TJob>(LeaseField));
+        }
+
+        /// <summary>The update adding one attempt.</summary>
+        /// <returns>The update.</returns>
+        protected UpdateDefinition<TJob> IncAttempt()
+        {
+            return Builders<TJob>.Update.Inc(AttemptsField, 1);
+        }
+
+        /// <summary>The update stamping the running status and the lease expiry.</summary>
+        /// <param name="running">The running status.</param>
+        /// <param name="leaseUntil">When the lease expires.</param>
+        /// <returns>The update.</returns>
+        protected UpdateDefinition<TJob> Lease(TStatus running, DateTime leaseUntil)
+        {
+            return Builders<TJob>.Update.Set(StatusField, running).Set(LeaseField, (DateTime?)leaseUntil);
+        }
+
+        /// <summary>A filter matching a lease that is unset or expired at <paramref name="now"/>.</summary>
+        /// <param name="now">The reference time.</param>
+        /// <returns>The filter.</returns>
+        protected FilterDefinition<TJob> LeaseLapsed(DateTime now)
+        {
+            FilterDefinitionBuilder<TJob> f = Builders<TJob>.Filter;
+            return f.Or(f.Lt(LeaseField, (DateTime?)now), f.Eq(LeaseField, (DateTime?)null));
+        }
+
+        /// <summary>A filter matching a queued job, or a running one whose lease lapsed.</summary>
+        /// <param name="queued">The queued status.</param>
+        /// <param name="running">The running status.</param>
+        /// <param name="now">The reference time.</param>
+        /// <returns>The filter.</returns>
+        protected FilterDefinition<TJob> QueuedOrLeaseExpired(TStatus queued, TStatus running, DateTime now)
+        {
+            FilterDefinitionBuilder<TJob> f = Builders<TJob>.Filter;
+            return f.Or(
+                f.Eq(StatusField, queued),
+                f.And(f.Eq(StatusField, running), LeaseLapsed(now)));
         }
 
         /// <summary>Puts in-flight jobs whose lease lapsed back to <paramref name="backTo"/> and clears their lease.</summary>

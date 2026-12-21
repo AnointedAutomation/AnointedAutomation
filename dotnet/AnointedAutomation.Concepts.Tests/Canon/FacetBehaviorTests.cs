@@ -18,18 +18,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     /// </summary>
     public class FacetBehaviorTests
     {
-        [Fact]
-        public void EveryVirtueOrMystery_DrivesSomeFacetFullyHigh()
-        {
-            foreach (MoralConcept concept in Concepts().Where(c => c.Gravity == Gravity.None))
-            {
-                IReadOnlyDictionary<string, double> readings =
-                    Reality.Revealed().Witness(new Act(concept.Name, concept)).Readings;
-
-                Assert.True(readings.Values.Any(v => v == 1.0),
-                    concept.GetType().Name + " drives no facet fully high; it bears on God's character weakly.");
-            }
-        }
 
         [Fact]
         public void EverySin_DrivesSomeFacetFullyLow()
@@ -41,6 +29,18 @@ namespace AnointedAutomation.Concepts.Tests.Canon
 
                 Assert.True(readings.Values.Any(v => v == 0.0),
                     concept.GetType().Name + " drives no facet fully low; its offence does not register cleanly.");
+            }
+        }
+        [Fact]
+        public void EveryVirtueOrMystery_DrivesSomeFacetFullyHigh()
+        {
+            foreach (MoralConcept concept in Concepts().Where(c => c.Gravity == Gravity.None))
+            {
+                IReadOnlyDictionary<string, double> readings =
+                    Reality.Revealed().Witness(new Act(concept.Name, concept)).Readings;
+
+                Assert.True(readings.Values.Contains(1.0),
+                    concept.GetType().Name + " drives no facet fully high; it bears on God's character weakly.");
             }
         }
 

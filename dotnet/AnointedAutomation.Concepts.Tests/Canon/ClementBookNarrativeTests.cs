@@ -16,16 +16,6 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     [Trait("Canon", "EthiopicNonLoadBearing")]
     public class ClementBookNarrativeTests
     {
-        [Fact]
-        public void GodCreatesTheHeavensAndTheEarthInOrder_IsADivineAct()
-        {
-            // The book opens by retelling how God in His wisdom established the heavens, the earth,
-            // and every ordered creature (Qalementos, Book 1, the creation account).
-            // God's ordering of reality is the very pattern of coherence.
-            OracleHarness.DivineAct(OracleHarness.Grounded("God creates the heavens and the earth and orders all things",
-                Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
-        }
 
         [Fact]
         public void ChristEntrustsTheSecretTeachingToPeterForClement_IsADivineAct()
@@ -39,24 +29,63 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
+        public void GodAppointsThePriestlyLineToGuardWorshipAndTruth_IsADivineAct()
+        {
+            // The book traces how God sets apart the priestly order to guard true worship and to teach
+            // His commandments to the people (Qalementos, the priesthood material drawn into the Sinodos).
+            // God establishing right worship and ordered teaching is a divine act.
+            OracleHarness.DivineAct(OracleHarness.Grounded("God appoints the priestly line to guard worship and teach His commandments",
+                Grounding.InGod(),
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Righteousness)));
+        }
+        [Fact]
+        public void GodCreatesTheHeavensAndTheEarthInOrder_IsADivineAct()
+        {
+            // The book opens by retelling how God in His wisdom established the heavens, the earth,
+            // and every ordered creature (Qalementos, Book 1, the creation account).
+            // God's ordering of reality is the very pattern of coherence.
+            OracleHarness.DivineAct(OracleHarness.Grounded("God creates the heavens and the earth and orders all things",
+                Grounding.InGod(),
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
+        }
+
+        [Fact]
+        public void GodPreservesNoahThroughTheFloodAndRenewsTheCovenant_IsADivineAct()
+        {
+            // God shuts Noah in the ark, delivers him and his house through the waters, and afterward
+            // renews His covenant with the earth (Qalementos, the flood and the covenant of Noah).
+            // Deliverance and a kept promise are a divine act.
+            OracleHarness.DivineAct(OracleHarness.Grounded("God delivers Noah through the flood and renews His covenant",
+                Grounding.InGod(),
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Compassion)));
+        }
+
+        [Fact]
+        public void NoahWalksWithGodAndIsFoundRighteous_IsRighteous()
+        {
+            // Amid the corruption, Noah alone is found upright and obedient, walking with God
+            // (Qalementos, the Noah narrative). A righteous remnant clinging to obedience and trust.
+            OracleHarness.Righteous(OracleHarness.Witness("Noah walks with God and is found righteous in his generation",
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Purity)));
+        }
+
+        [Fact]
+        public void PeterExhortsTheChurchToRepentanceAndHolyLiving_IsRighteous()
+        {
+            // The teaching turns to exhortation: Peter calls the faithful to repent, keep purity, and
+            // endure in obedience until the Lord's appearing (Qalementos, the closing exhortation).
+            // A pastoral summons to repentance, purity, and steadfastness.
+            OracleHarness.Righteous(OracleHarness.Witness("Peter exhorts the church to repentance, purity, and patient endurance",
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
+        }
+
+        [Fact]
         public void PeterFaithfullyHandsTheTeachingToClement_IsRighteous()
         {
             // Peter, obedient to the charge, writes and delivers the teaching to Clement
             // (Qalementos, Book 1). A faithful steward passing on the deposit of truth.
             OracleHarness.Righteous(OracleHarness.Witness("Peter faithfully writes and delivers the Lord's teaching to Clement",
                 VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
-        }
-
-        [Fact]
-        public void TheWatchersDescendAndDefileTheDaughtersOfMen_IsSin()
-        {
-            // Retelling the fall of the watchers: the sons of heaven abandon their station, descend,
-            // and defile the daughters of men, teaching forbidden arts (Qalementos, the antediluvian
-            // history echoing 1 Enoch). Rebellion, immorality, defilement, and sorcery together.
-            Resolution r = OracleHarness.Witness("the watchers abandon heaven and defile the daughters of men, teaching forbidden arts",
-                new Rebellion(), new SexualImmorality(), new Defilement(), new Sorcery(), new Disobedience());
-            OracleHarness.Sin(r);
-            Assert.Equal(1.0, r.Disorder);
         }
 
         [Fact]
@@ -72,34 +101,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void NoahWalksWithGodAndIsFoundRighteous_IsRighteous()
+        public void TheLordPromisesToJudgeTheWickedAndRewardTheRighteous_IsADivineAct()
         {
-            // Amid the corruption, Noah alone is found upright and obedient, walking with God
-            // (Qalementos, the Noah narrative). A righteous remnant clinging to obedience and trust.
-            OracleHarness.Righteous(OracleHarness.Witness("Noah walks with God and is found righteous in his generation",
-                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Purity)));
-        }
-
-        [Fact]
-        public void GodPreservesNoahThroughTheFloodAndRenewsTheCovenant_IsADivineAct()
-        {
-            // God shuts Noah in the ark, delivers him and his house through the waters, and afterward
-            // renews His covenant with the earth (Qalementos, the flood and the covenant of Noah).
-            // Deliverance and a kept promise are a divine act.
-            OracleHarness.DivineAct(OracleHarness.Grounded("God delivers Noah through the flood and renews His covenant",
+            // The book closes with apocalyptic promise: the Lord will come to render just recompense,
+            // delivering the righteous and judging the wicked (Qalementos, the eschatological warning).
+            // Just judgment and the deliverance of His own is a divine act.
+            OracleHarness.DivineAct(OracleHarness.Grounded("the Lord promises just judgment of the wicked and deliverance of the righteous",
                 Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Compassion)));
-        }
-
-        [Fact]
-        public void GodAppointsThePriestlyLineToGuardWorshipAndTruth_IsADivineAct()
-        {
-            // The book traces how God sets apart the priestly order to guard true worship and to teach
-            // His commandments to the people (Qalementos, the priesthood material drawn into the Sinodos).
-            // God establishing right worship and ordered teaching is a divine act.
-            OracleHarness.DivineAct(OracleHarness.Grounded("God appoints the priestly line to guard worship and teach His commandments",
-                Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Righteousness)));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -114,24 +123,15 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         }
 
         [Fact]
-        public void PeterExhortsTheChurchToRepentanceAndHolyLiving_IsRighteous()
+        public void TheWatchersDescendAndDefileTheDaughtersOfMen_IsSin()
         {
-            // The teaching turns to exhortation: Peter calls the faithful to repent, keep purity, and
-            // endure in obedience until the Lord's appearing (Qalementos, the closing exhortation).
-            // A pastoral summons to repentance, purity, and steadfastness.
-            OracleHarness.Righteous(OracleHarness.Witness("Peter exhorts the church to repentance, purity, and patient endurance",
-                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
-        }
-
-        [Fact]
-        public void TheLordPromisesToJudgeTheWickedAndRewardTheRighteous_IsADivineAct()
-        {
-            // The book closes with apocalyptic promise: the Lord will come to render just recompense,
-            // delivering the righteous and judging the wicked (Qalementos, the eschatological warning).
-            // Just judgment and the deliverance of His own is a divine act.
-            OracleHarness.DivineAct(OracleHarness.Grounded("the Lord promises just judgment of the wicked and deliverance of the righteous",
-                Grounding.InGod(),
-                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity)));
+            // Retelling the fall of the watchers: the sons of heaven abandon their station, descend,
+            // and defile the daughters of men, teaching forbidden arts (Qalementos, the antediluvian
+            // history echoing 1 Enoch). Rebellion, immorality, defilement, and sorcery together.
+            Resolution r = OracleHarness.Witness("the watchers abandon heaven and defile the daughters of men, teaching forbidden arts",
+                new Rebellion(), new SexualImmorality(), new Defilement(), new Sorcery(), new Disobedience());
+            OracleHarness.Sin(r);
+            Assert.Equal(1.0, r.Disorder);
         }
     }
 }

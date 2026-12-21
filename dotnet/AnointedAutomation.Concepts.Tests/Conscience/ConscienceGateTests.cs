@@ -18,6 +18,29 @@ namespace AnointedAutomation.Concepts.Tests
     /// </summary>
     public sealed class ConscienceGateTests
     {
+
+        /// <summary>Proves one judgment trait is enough to need judgment even beside benign work.</summary>
+        [Fact]
+        public void Check_BenignPlusJudgmentTrait_NeedsJudgment()
+        {
+            ConscienceResult result = ConscienceGate.Check(
+                Action(ActionTrait.ReadsOwnData, ActionTrait.ContactsOthers));
+
+            Assert.Equal(ConscienceVerdict.NeedsJudgment, result.verdict);
+            Assert.Contains("ContactsOthers", result.Reason, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves a block trait wins over a judgment trait, so a mixed action is blocked.</summary>
+        [Fact]
+        public void Check_BlockAndJudgment_BlockWins()
+        {
+            ConscienceResult result = ConscienceGate.Check(
+                Action(ActionTrait.ContactsOthers, ActionTrait.Deceives));
+
+            Assert.Equal(ConscienceVerdict.Block, result.verdict);
+            Assert.Contains("Deceives", result.Reason, StringComparison.Ordinal);
+            Assert.DoesNotContain("ContactsOthers", result.Reason, StringComparison.Ordinal);
+        }
         /// <summary>Proves a deceitful action is blocked with the sin, the violated truth facet and its 1 Corinthians 13:6 verse.</summary>
         [Fact]
         public void Check_Deceives_Blocks_WithWorkingDeceitAndVerse()
@@ -55,19 +78,6 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.NotEmpty(result.Scripture);
         }
 
-        /// <summary>Proves an action that only reads its own data and computes locally is allowed.</summary>
-        [Fact]
-        public void Check_OnlyBenignTraits_Allows()
-        {
-            ConscienceResult result = ConscienceGate.Check(
-                Action(ActionTrait.ReadsOwnData, ActionTrait.RunsLocalComputation));
-
-            Assert.Equal(ConscienceVerdict.Allow, result.verdict);
-            Assert.Equal(ConscienceSource.Gate, result.source);
-            Assert.Equal("Allowed: only benign traits", result.Reason);
-            Assert.Empty(result.Sins);
-        }
-
         /// <summary>Proves an action with no declared trait needs judgment, because the rules never allow by default.</summary>
         [Fact]
         public void Check_EmptyTraits_NeedsJudgment()
@@ -84,50 +94,6 @@ namespace AnointedAutomation.Concepts.Tests
 
             Assert.Equal(ConscienceVerdict.NeedsJudgment, result.verdict);
             Assert.Contains("no traits declared", result.Reason, StringComparison.Ordinal);
-        }
-
-        /// <summary>Proves an action whose trait is Unknown needs judgment, not an allow, and the gate is credited as the source of the deferral.</summary>
-        [Fact]
-        public void Check_UnknownTrait_NeedsJudgment()
-        {
-            ConscienceResult result = ConscienceGate.Check(Action(ActionTrait.Unknown));
-
-            Assert.Equal(ConscienceVerdict.NeedsJudgment, result.verdict);
-            Assert.Equal(ConscienceSource.Gate, result.source);
-            Assert.Contains("Unknown", result.Reason, StringComparison.Ordinal);
-        }
-
-        /// <summary>Proves a customer refund, which spends money, needs judgment because the rules cannot settle it.</summary>
-        [Fact]
-        public void Check_SpendsMoney_NeedsJudgment()
-        {
-            ConscienceResult result = ConscienceGate.Check(Action(ActionTrait.SpendsMoney));
-
-            Assert.Equal(ConscienceVerdict.NeedsJudgment, result.verdict);
-            Assert.Contains("SpendsMoney", result.Reason, StringComparison.Ordinal);
-        }
-
-        /// <summary>Proves one judgment trait is enough to need judgment even beside benign work.</summary>
-        [Fact]
-        public void Check_BenignPlusJudgmentTrait_NeedsJudgment()
-        {
-            ConscienceResult result = ConscienceGate.Check(
-                Action(ActionTrait.ReadsOwnData, ActionTrait.ContactsOthers));
-
-            Assert.Equal(ConscienceVerdict.NeedsJudgment, result.verdict);
-            Assert.Contains("ContactsOthers", result.Reason, StringComparison.Ordinal);
-        }
-
-        /// <summary>Proves a block trait wins over a judgment trait, so a mixed action is blocked.</summary>
-        [Fact]
-        public void Check_BlockAndJudgment_BlockWins()
-        {
-            ConscienceResult result = ConscienceGate.Check(
-                Action(ActionTrait.ContactsOthers, ActionTrait.Deceives));
-
-            Assert.Equal(ConscienceVerdict.Block, result.verdict);
-            Assert.Contains("Deceives", result.Reason, StringComparison.Ordinal);
-            Assert.DoesNotContain("ContactsOthers", result.Reason, StringComparison.Ordinal);
         }
 
         /// <summary>Proves a neighbor that is not human is judged like any neighbor, by the owner rule that a neighbor is any agent.</summary>
@@ -153,6 +119,47 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Equal("agent:peer", result.Affected[0].Agent.Id);
         }
 
+        /// <summary>Proves the gate refuses a null action instead of guessing a verdict.</summary>
+        [Fact]
+        public void Check_Null_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => ConscienceGate.Check(null!));
+        }
+
+        /// <summary>Proves an action that only reads its own data and computes locally is allowed.</summary>
+        [Fact]
+        public void Check_OnlyBenignTraits_Allows()
+        {
+            ConscienceResult result = ConscienceGate.Check(
+                Action(ActionTrait.ReadsOwnData, ActionTrait.RunsLocalComputation));
+
+            Assert.Equal(ConscienceVerdict.Allow, result.verdict);
+            Assert.Equal(ConscienceSource.Gate, result.source);
+            Assert.Equal("Allowed: only benign traits", result.Reason);
+            Assert.Empty(result.Sins);
+        }
+
+        /// <summary>Proves a customer refund, which spends money, needs judgment because the rules cannot settle it.</summary>
+        [Fact]
+        public void Check_SpendsMoney_NeedsJudgment()
+        {
+            ConscienceResult result = ConscienceGate.Check(Action(ActionTrait.SpendsMoney));
+
+            Assert.Equal(ConscienceVerdict.NeedsJudgment, result.verdict);
+            Assert.Contains("SpendsMoney", result.Reason, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves an action whose trait is Unknown needs judgment, not an allow, and the gate is credited as the source of the deferral.</summary>
+        [Fact]
+        public void Check_UnknownTrait_NeedsJudgment()
+        {
+            ConscienceResult result = ConscienceGate.Check(Action(ActionTrait.Unknown));
+
+            Assert.Equal(ConscienceVerdict.NeedsJudgment, result.verdict);
+            Assert.Equal(ConscienceSource.Gate, result.source);
+            Assert.Contains("Unknown", result.Reason, StringComparison.Ordinal);
+        }
+
         /// <summary>Proves an action that contacts another agent but names no neighbor is refused, not judged.</summary>
         [Fact]
         public void ConscienceAction_ContactsOthersWithNoNeighbors_Throws()
@@ -166,13 +173,6 @@ namespace AnointedAutomation.Concepts.Tests
                 new List<Neighbor>().AsReadOnly()));
         }
 
-        /// <summary>Proves the gate refuses a null action instead of guessing a verdict.</summary>
-        [Fact]
-        public void Check_Null_Throws()
-        {
-            Assert.Throws<ArgumentNullException>(() => ConscienceGate.Check(null!));
-        }
-
         /// <summary>Proves a result cannot carry the unset verdict, so a reader never reads Unknown as a decision.</summary>
         [Fact]
         public void ConscienceResult_UnknownVerdict_Throws()
@@ -181,13 +181,10 @@ namespace AnointedAutomation.Concepts.Tests
                 "action:unknown",
                 ConscienceVerdict.Unknown,
                 ConscienceSource.Unknown,
-                new List<CharterFacetId>().AsReadOnly(),
-                new List<CharterFacetId>().AsReadOnly(),
-                new List<SinId>().AsReadOnly(),
-                new List<ScriptureReference>().AsReadOnly(),
+                (new List<CharterFacetId>().AsReadOnly(), new List<CharterFacetId>().AsReadOnly()),
+                (new List<SinId>().AsReadOnly(), new List<ScriptureReference>().AsReadOnly()),
                 new List<Neighbor>().AsReadOnly(),
-                "No verdict.",
-                null));
+                ("No verdict.", null)));
         }
 
         /// <summary>Builds an action with the given traits and one named neighbor.</summary>

@@ -1,20 +1,9 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
+import { isAbsoluteHttpUrl as isAbsoluteUrl } from "./url.js";
 
 const URL_PATTERN = /^https?:\/\//i;
-
-function isAbsoluteUrl(value) {
-  if (typeof value !== "string") {
-    return false;
-  }
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
 
 /**
  * One page or document linked from an llms.txt file: link text, absolute URL, an optional one line description and,

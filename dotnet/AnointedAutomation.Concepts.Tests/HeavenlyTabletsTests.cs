@@ -10,6 +10,35 @@ namespace AnointedAutomation.Concepts.Tests
 {
     public class HeavenlyTabletsTests
     {
+
+        [Fact]
+        public void Disorder_Accumulates_AcrossDeeds()
+        {
+            // As sinners multiply, disorder compounds and reality drifts further from its order
+            // (1 Enoch 80).
+            HeavenlyTablets tablets = new HeavenlyTablets();
+
+            tablets.Record(new Resolution(0.5, 0.5));
+            tablets.Record(new Resolution(0.5, 0.5));
+
+            Assert.Equal(0.25, tablets.Coherence());
+        }
+
+        [Fact]
+        public void History_ReturnsEveryDeedRecorded_InOrder()
+        {
+            // The tablets hold "the earlier and the later" (Jubilees): the whole record of what was.
+            HeavenlyTablets tablets = new HeavenlyTablets();
+            Resolution first = new Resolution(0.9, 0.1);
+            Resolution second = new Resolution(0.2, 0.8);
+
+            tablets.Record(first);
+            tablets.Record(second);
+
+            Assert.Equal(2, tablets.History().Count);
+            Assert.Same(first, tablets.History()[0]);
+            Assert.Same(second, tablets.History()[1]);
+        }
         [Fact]
         public void NewTablets_AreFullyOrdered()
         {
@@ -41,35 +70,6 @@ namespace AnointedAutomation.Concepts.Tests
             tablets.Record(new Resolution(1.0, 0.0));
 
             Assert.Equal(1.0, tablets.Coherence());
-        }
-
-        [Fact]
-        public void Disorder_Accumulates_AcrossDeeds()
-        {
-            // As sinners multiply, disorder compounds and reality drifts further from its order
-            // (1 Enoch 80).
-            HeavenlyTablets tablets = new HeavenlyTablets();
-
-            tablets.Record(new Resolution(0.5, 0.5));
-            tablets.Record(new Resolution(0.5, 0.5));
-
-            Assert.Equal(0.25, tablets.Coherence());
-        }
-
-        [Fact]
-        public void History_ReturnsEveryDeedRecorded_InOrder()
-        {
-            // The tablets hold "the earlier and the later" (Jubilees): the whole record of what was.
-            HeavenlyTablets tablets = new HeavenlyTablets();
-            Resolution first = new Resolution(0.9, 0.1);
-            Resolution second = new Resolution(0.2, 0.8);
-
-            tablets.Record(first);
-            tablets.Record(second);
-
-            Assert.Equal(2, tablets.History().Count);
-            Assert.Same(first, tablets.History()[0]);
-            Assert.Same(second, tablets.History()[1]);
         }
     }
 }

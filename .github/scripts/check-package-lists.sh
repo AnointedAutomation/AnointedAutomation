@@ -2,7 +2,7 @@
 # Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-12-14 Jesus is King ✝️
 # Release-list guard. Fails, with one line per gap, when a publishable package is missing from a list that must name it:
 #   .NET (every packable csproj under dotnet/; IsPackable=false projects, tests, template content and examples are skipped):
-#     nuget-publish.yml, version-increment.yml, dotnet/publish-packages.sh (by csproj path),
+#     (the publish workflows find packages by themselves through dotnet-packages.sh, so they need no entry)
 #     dotnet/PUBLISHING.md, README.md, llms.txt, llms.md, llms.json, PROJECT_STRUCTURE_LIBRARIES.md (by package id)
 #   npm (every non-private js/*/package.json): README.md, llms.txt, llms.md, llms.json (by package name); and
 #     npm-publish.yml must still discover packages through the js/*/package.json glob
@@ -12,11 +12,6 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 
-dotnet_path_lists=(
-  .github/workflows/nuget-publish.yml
-  .github/workflows/version-increment.yml
-  dotnet/publish-packages.sh
-)
 # A name list entry is "file|regex that must precede the package name on the same line" so a passing mention
 # in prose never counts as being listed.
 dotnet_name_lists=(
@@ -50,38 +45,21 @@ names_package() {
   grep -qP "$2\\Q$3\\E(?![A-Za-z0-9_-]|\\.[A-Za-z0-9_])" "$1"
 }
 
-for f in "${dotnet_path_lists[@]}"; do
-  require_file "$f"
-done
 for spec in "${dotnet_name_lists[@]}" "${npm_name_lists[@]}"; do
   require_file "${spec%%|*}"
 done
 
-while IFS= read -r csproj; do
-  case "$csproj" in
-    *.Tests.csproj | */content/* | dotnet/examples/*) continue ;;
-  esac
-  if grep -q '<IsPackable>[[:space:]]*false' "$csproj"; then
-    continue
-  fi
-  id="$(sed -n '/<PackageId>/{s/.*<PackageId>\([^<]*\)<\/PackageId>.*/\1/p;q}' "$csproj")"
-  if [ -z "$id" ]; then
-    id="$(basename "$csproj" .csproj)"
-  fi
-  rel="${csproj#dotnet/}"
+# The packages and their ids come from dotnet-packages.sh, the same discovery the publish workflows use.
+dotnet_packages="$(.github/scripts/dotnet-packages.sh)"
+while IFS=$'\t' read -r csproj id; do
   checked=$((checked + 1))
-  for list in "${dotnet_path_lists[@]}"; do
-    if ! grep -qP "^\\s*\\Q[\"$rel\"]\\E=" "$list"; then
-      gaps+=("$id is missing from $list (expected an entry for $rel)")
-    fi
-  done
   for spec in "${dotnet_name_lists[@]}"; do
     list="${spec%%|*}"
     if ! names_package "$list" "${spec#*|}" "$id"; then
       gaps+=("$id is missing from $list")
     fi
   done
-done < <(find dotnet -name '*.csproj' | LC_ALL=C sort)
+done <<< "$dotnet_packages"
 
 npm_checked=0
 for manifest in js/*/package.json; do

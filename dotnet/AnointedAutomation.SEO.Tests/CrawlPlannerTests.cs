@@ -9,6 +9,19 @@ namespace AnointedAutomation.SEO.Tests
 {
     public class CrawlPlannerTests
     {
+
+        /// <summary>Proves a repeated URL is planned once, at its first position.</summary>
+        [Fact]
+        public void Plan_Duplicates_RemovedKeepingFirst()
+        {
+            CrawlPlan plan = CrawlPlanner.Plan(
+                "https://example.com/",
+                new[] { "https://example.com/one", "https://example.com/two", "https://example.com/one" },
+                25);
+
+            Assert.Equal(new[] { "https://example.com/one", "https://example.com/two" }, plan.Urls);
+            Assert.Equal(0, plan.skippedByCap);
+        }
         /// <summary>Proves a URL on another origin is kept out of the plan and reported instead.</summary>
         [Fact]
         public void Plan_ForeignHosts_Excluded()
@@ -23,17 +36,12 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal(0, plan.skippedByCap);
         }
 
-        /// <summary>Proves a repeated URL is planned once, at its first position.</summary>
+        /// <summary>Proves a page cap above the hard ceiling is refused instead of being clamped.</summary>
         [Fact]
-        public void Plan_Duplicates_RemovedKeepingFirst()
+        public void Plan_MaxPages501_Throws()
         {
-            CrawlPlan plan = CrawlPlanner.Plan(
-                "https://example.com/",
-                new[] { "https://example.com/one", "https://example.com/two", "https://example.com/one" },
-                25);
-
-            Assert.Equal(new[] { "https://example.com/one", "https://example.com/two" }, plan.Urls);
-            Assert.Equal(0, plan.skippedByCap);
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => CrawlPlanner.Plan("https://example.com/", new[] { "https://example.com/one" }, 501));
         }
 
         /// <summary>Proves the page cap keeps the first URLs in order and counts the rest as skipped.</summary>
@@ -52,14 +60,6 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal("https://example.com/page0", plan.Urls[0]);
             Assert.Equal("https://example.com/page24", plan.Urls[24]);
             Assert.Equal(35, plan.skippedByCap);
-        }
-
-        /// <summary>Proves a page cap above the hard ceiling is refused instead of being clamped.</summary>
-        [Fact]
-        public void Plan_MaxPages501_Throws()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(
-                () => CrawlPlanner.Plan("https://example.com/", new[] { "https://example.com/one" }, 501));
         }
     }
 }
