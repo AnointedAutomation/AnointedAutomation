@@ -154,13 +154,18 @@ namespace AnointedAutomation.Optimization.Logging
         /// Invariant text of a property value. Its ToString is caller code: if it throws, the failure is
         /// logged at Warning with the full exception and the value's type name is used, so logging never throws. Returns null when the value's ToString returns null.
         /// </summary>
+        private static void LogWarning(string message, Exception exception)
+        {
+            LoggingFaults.LogFailure(message, exception);
+        }
+
         internal static string? SafeText(object value)
         {
             try
             {
                 return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
             }
-            catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException) && ex.GetType() != typeof(StackOverflowException))
+            catch (Exception ex)
             {
                 string? typeName = value.GetType().FullName;
                 LogMessage.Warning($"ToString of a {typeName} log property threw; the type name was logged instead", ex);
