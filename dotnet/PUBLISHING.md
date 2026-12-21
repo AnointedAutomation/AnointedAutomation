@@ -5,6 +5,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Algorithms](https://www.nuget.org/packages/AnointedAutomation.Algorithms/)
 - [AnointedAutomation.Algorithms.Cli](https://www.nuget.org/packages/AnointedAutomation.Algorithms.Cli/) (`anointed-algo` dotnet tool; publish after Algorithms)
 - [AnointedAutomation.Analyzers](https://www.nuget.org/packages/AnointedAutomation.Analyzers/) (Roslyn analyzers; a development dependency that ships in `analyzers/dotnet/cs`, so it has no `lib/` folder and no dependencies)
+- [AnointedAutomation.Analyzers.Cli](https://www.nuget.org/packages/AnointedAutomation.Analyzers.Cli/) (`anointed-analyze` dotnet tool, publish after Analyzers; runs the AA rules over any solution locally with JSON, SARIF and a baseline)
 - [AnointedAutomation.SEO](https://www.nuget.org/packages/AnointedAutomation.SEO/)
 - [AnointedAutomation.SEO.AspNetCore](https://www.nuget.org/packages/AnointedAutomation.SEO.AspNetCore/) (ASP.NET Core middleware; publish after SEO)
 - [AnointedAutomation.SEO.Cli](https://www.nuget.org/packages/AnointedAutomation.SEO.Cli/) (`anointed-seo` dotnet tool; publish after SEO)
@@ -72,7 +73,7 @@ published from it.
    version on NuGet.org. Unchanged packages are skipped.
 
 Publish order: Serialization, Optimization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates, SEO,
-SEO.AspNetCore, SEO.Cli, GrantKit, GraphTheory, AdGrantsCompliance, AdGrantsCompliance.Cli, A11yAudit, A11yAudit.Cli, Deliverability, Deliverability.Cli, AiUseGuard, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
+SEO.AspNetCore, SEO.Cli, GrantKit, GraphTheory, AdGrantsCompliance, AdGrantsCompliance.Cli, A11yAudit, A11yAudit.Cli, Deliverability, Deliverability.Cli, AiUseGuard, Analyzers, Analyzers.Cli, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
 `templates/AnointedAutomation.Templates/content/*/*.csproj`; our own packages are never pinned, and the
 version-increment workflow does not touch those references.
 
