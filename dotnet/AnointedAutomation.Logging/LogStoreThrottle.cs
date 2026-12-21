@@ -199,9 +199,8 @@ namespace AnointedAutomation.Optimization.Logging
         private static LogStoreThrottleSummary Summarize(State state, DateTime now)
         {
             StringBuilder text = new StringBuilder();
-            text.Append(string.Format(CultureInfo.InvariantCulture,
-                "[{0} similar {1} entr(ies) suppressed by the log throttle between {2:u} and {3:u}] ",
-                state.Suppressed, state.Level, state.WindowStart, now));
+            text.Append(FormattableString.Invariant(
+                $"[{state.Suppressed} similar {state.Level} entr(ies) suppressed by the log throttle between {state.WindowStart:u} and {now:u}] "));
             text.Append(state.Category).Append(": '").Append(Clip(state.Template, 300)).Append('\'');
             if (state.Samples.Count > 0)
             {
@@ -220,7 +219,31 @@ namespace AnointedAutomation.Optimization.Logging
                 List<string> finished = new List<string>();
                 foreach (KeyValuePair<string, State> pair in _states)
                 {
-                    SummarizeOne(pair.Key, pair.Value, now, force, retireAll, finished);
+                    State state = pair.Value;
+                    lock (state)
+                    {
+                        if (state.Retired)
+                        {
+                            continue;
+                        }
+                        bool windowOver = now - state.WindowStart >= _window;
+                        if (!windowOver && !force)
+                        {
+                            continue;
+                        }
+                        if (state.Suppressed > 0)
+                        {
+                            _ready.Enqueue(Summarize(state, now));
+                        }
+                        state.Suppressed = 0;
+                        state.Samples.Clear();
+                        if (windowOver || retireAll)
+                        {
+                            // Every pending count of this key was just summarized, so dropping it loses nothing.
+                            state.Retired = true;
+                            finished.Add(pair.Key);
+                        }
+                    }
                 }
                 foreach (string key in finished)
                 {
@@ -230,34 +253,6 @@ namespace AnointedAutomation.Optimization.Logging
                         // ICollection.Remove(pair) removes only when the value is still this instance, atomically (TryRemove(pair) is .NET 5+ only).
                         ((ICollection<KeyValuePair<string, State>>)_states).Remove(new KeyValuePair<string, State>(key, current));
                     }
-                }
-            }
-        }
-
-        private void SummarizeOne(string key, State state, DateTime now, bool force, bool retireAll, List<string> finished)
-        {
-            lock (state)
-            {
-                if (state.Retired)
-                {
-                    return;
-                }
-                bool windowOver = now - state.WindowStart >= _window;
-                if (!windowOver && !force)
-                {
-                    return;
-                }
-                if (state.Suppressed > 0)
-                {
-                    _ready.Enqueue(Summarize(state, now));
-                }
-                state.Suppressed = 0;
-                state.Samples.Clear();
-                if (windowOver || retireAll)
-                {
-                    // Every pending count of this key was just summarized, so dropping it loses nothing.
-                    state.Retired = true;
-                    finished.Add(key);
                 }
             }
         }
