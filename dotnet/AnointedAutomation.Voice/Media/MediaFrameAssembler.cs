@@ -3,6 +3,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -100,72 +101,16 @@ namespace AnointedAutomation.Voice.Media
                     return false;
                 }
 
-                List<PartialFrame>? pending;
-                if (!_pending.TryGetValue(pendingKey, out pending))
-                {
-                    pending = new List<PartialFrame>();
-                    _pending[pendingKey] = pending;
-                }
-
-                PartialFrame? partial = null;
-                for (int i = 0; i < pending.Count; i++)
-                {
-                    if (pending[i].FrameId == frameNumber)
-                    {
-                        partial = pending[i];
-                        break;
-                    }
-                }
-
-                if (partial == null)
-                {
-                    while (pending.Count >= MaxIncompleteFrames)
-                    {
-                        pending[0].Clear();
-                        pending.RemoveAt(0);
-                    }
-
-                    partial = new PartialFrame(frameNumber, flags, fragmentCount);
-                    pending.Add(partial);
-                }
-                else if (partial.Count != fragmentCount)
-                {
-                    // A frame has one fragment count: a later fragment that disagrees is malformed and must be rejected
-                    // before it indexes the fragment slots the first fragment sized.
-                    CryptographicOperations.ZeroMemory(plain);
-                    return false;
-                }
-
-                if (partial.Fragments[fragmentIndex] != null)
-                {
-                    CryptographicOperations.ZeroMemory(plain);
-                    return false;
-                }
-
-                partial.Fragments[fragmentIndex] = plain;
-                partial.Received++;
-                partial.TotalLength += plainLength;
-                if (partial.Received < partial.Count)
+                PartialFrame partial = GetFrameLocked(pendingKey, frameNumber, flags, fragmentCount, out List<PartialFrame> pending);
+                if (!AddFragment(partial, fragmentCount, fragmentIndex, plain, plainLength))
                 {
                     return false;
                 }
 
-                byte[] assembled = new byte[partial.TotalLength];
-                int offset = 0;
-                for (int i = 0; i < partial.Count; i++)
+                byte[]? assembled = AssembleLocked(partial, pending, pendingKey, frameNumber);
+                if (assembled == null)
                 {
-                    byte[]? part = partial.Fragments[i];
-                    if (part == null)
-                    {
-                        partial.Clear();
-                        pending.Remove(partial);
-                        DropEarlierLocked(pendingKey, frameNumber);
-                        CryptographicOperations.ZeroMemory(assembled);
-                        return false;
-                    }
-
-                    Buffer.BlockCopy(part, 0, assembled, offset, part.Length);
-                    offset += part.Length;
+                    return false;
                 }
 
                 byte flagsOfFrame = partial.Flags;
@@ -197,11 +142,11 @@ namespace AnointedAutomation.Voice.Media
                 }
 
                 _disposed = true;
-                foreach (KeyValuePair<string, List<PartialFrame>> pair in _pending)
+                foreach (List<PartialFrame> frames in _pending.Values)
                 {
-                    for (int i = 0; i < pair.Value.Count; i++)
+                    for (int i = 0; i < frames.Count; i++)
                     {
-                        pair.Value[i].Clear();
+                        frames[i].Clear();
                     }
                 }
 
@@ -214,6 +159,50 @@ namespace AnointedAutomation.Voice.Media
                 _ciphers.Clear();
                 CryptographicOperations.ZeroMemory(_channelKey);
             }
+        }
+
+        private static bool AddFragment(PartialFrame partial, ushort fragmentCount, ushort fragmentIndex, byte[] plain, int plainLength)
+        {
+            if (partial.Count != fragmentCount)
+            {
+                // A frame has one fragment count: a later fragment that disagrees is malformed and must be rejected
+                // before it indexes the fragment slots the first fragment sized.
+                CryptographicOperations.ZeroMemory(plain);
+                return false;
+            }
+
+            if (partial.Fragments[fragmentIndex] != null)
+            {
+                CryptographicOperations.ZeroMemory(plain);
+                return false;
+            }
+
+            partial.Fragments[fragmentIndex] = plain;
+            partial.Received++;
+            partial.TotalLength += plainLength;
+            return partial.Received >= partial.Count;
+        }
+
+        private byte[]? AssembleLocked(PartialFrame partial, List<PartialFrame> pending, string pendingKey, uint frameNumber)
+        {
+            byte[] assembled = new byte[partial.TotalLength];
+            int offset = 0;
+            for (int i = 0; i < partial.Count; i++)
+            {
+                byte[]? part = partial.Fragments[i];
+                if (part == null)
+                {
+                    partial.Clear();
+                    pending.Remove(partial);
+                    DropEarlierLocked(pendingKey, frameNumber);
+                    CryptographicOperations.ZeroMemory(assembled);
+                    return null;
+                }
+
+                Buffer.BlockCopy(part, 0, assembled, offset, part.Length);
+                offset += part.Length;
+            }
+            return assembled;
         }
 
         private MediaCipher CipherForLocked(string senderId, uint streamId)
@@ -257,14 +246,7 @@ namespace AnointedAutomation.Voice.Media
         private void DropSenderLocked(string senderId)
         {
             string prefix = senderId + "\0";
-            List<string> keys = new List<string>();
-            foreach (string key in _pending.Keys)
-            {
-                if (key.StartsWith(prefix, StringComparison.Ordinal))
-                {
-                    keys.Add(key);
-                }
-            }
+            List<string> keys = _pending.Keys.Where(key => key.StartsWith(prefix, StringComparison.Ordinal)).ToList();
 
             for (int i = 0; i < keys.Count; i++)
             {
@@ -276,6 +258,40 @@ namespace AnointedAutomation.Voice.Media
 
                 _pending.Remove(keys[i]);
             }
+        }
+
+        private PartialFrame GetFrameLocked(string pendingKey, uint frameNumber, byte flags, ushort fragmentCount, out List<PartialFrame> pending)
+        {
+            List<PartialFrame>? frames;
+            if (!_pending.TryGetValue(pendingKey, out frames))
+            {
+                frames = new List<PartialFrame>();
+                _pending[pendingKey] = frames;
+            }
+
+            pending = frames;
+            PartialFrame? partial = null;
+            for (int i = 0; i < pending.Count; i++)
+            {
+                if (pending[i].FrameId == frameNumber)
+                {
+                    partial = pending[i];
+                    break;
+                }
+            }
+
+            if (partial == null)
+            {
+                while (pending.Count >= MaxIncompleteFrames)
+                {
+                    pending[0].Clear();
+                    pending.RemoveAt(0);
+                }
+
+                partial = new PartialFrame(frameNumber, flags, fragmentCount);
+                pending.Add(partial);
+            }
+            return partial;
         }
 
         private static string PendingKey(string senderId, byte track)

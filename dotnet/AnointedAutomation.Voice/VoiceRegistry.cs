@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Voice
@@ -238,16 +239,16 @@ namespace AnointedAutomation.Voice
             int dropped = 0;
             long now = _clock();
             long hostStateCutoff = now - EmptyRoomMaxAgeSeconds;
-            foreach (KeyValuePair<string, VoiceRoom> pair in _rooms)
+            foreach (VoiceRoom room in _rooms.Select(pair => pair.Value))
             {
-                IVoiceConnection? connection = pair.Value.Revoke(userId, now);
+                IVoiceConnection? connection = room.Revoke(userId, now);
                 if (connection != null)
                 {
                     _metrics.PlayerLeft();
                     connection.Close(VoiceCloseReason.Invalidated);
                     dropped++;
                 }
-                EvictIfEmpty(pair.Value, hostStateCutoff);
+                EvictIfEmpty(room, hostStateCutoff);
             }
             long cutoff = nowUnixSeconds - VoiceTokenFormat.MaxLifetimeSeconds - VoiceTokenFormat.ClockSkewSeconds;
             foreach (KeyValuePair<string, long> pair in _invalidatedAt)
@@ -292,15 +293,7 @@ namespace AnointedAutomation.Voice
         public int SweepEmptyRooms()
         {
             long cutoff = HostStateCutoff();
-            int evicted = 0;
-            foreach (KeyValuePair<string, VoiceRoom> pair in _rooms)
-            {
-                if (EvictIfEmpty(pair.Value, cutoff))
-                {
-                    evicted++;
-                }
-            }
-            return evicted;
+            return _rooms.Count(pair => EvictIfEmpty(pair.Value, cutoff));
         }
 
         private VoiceControlStatus ApplyToRoom(VoiceControlCommand command)

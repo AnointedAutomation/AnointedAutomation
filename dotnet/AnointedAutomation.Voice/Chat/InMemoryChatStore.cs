@@ -154,16 +154,8 @@ namespace AnointedAutomation.Voice.Chat
             ct.ThrowIfCancellationRequested();
             lock (_reportGate)
             {
-                foreach (ChatReport report in _reports.Values)
-                {
-                    if (string.Equals(report.Id, reportId, StringComparison.Ordinal))
-                    {
-                        return Task.FromResult<ChatReport?>(report);
-                    }
-                }
+                return Task.FromResult(FindReportLocked(reportId));
             }
-
-            return Task.FromResult<ChatReport?>(null);
         }
 
         /// <inheritdoc/>
@@ -286,13 +278,11 @@ namespace AnointedAutomation.Voice.Chat
 
             lock (_reportGate)
             {
-                foreach (ChatReport report in _reports.Values)
+                ChatReport? report = FindReportLocked(reportId);
+                if (report != null)
                 {
-                    if (string.Equals(report.Id, reportId, StringComparison.Ordinal))
-                    {
-                        report.State = newState;
-                        return Task.FromResult(true);
-                    }
+                    report.State = newState;
+                    return Task.FromResult(true);
                 }
             }
 
@@ -328,6 +318,11 @@ namespace AnointedAutomation.Voice.Chat
             {
                 queue.Messages.RemoveAt(0);
             }
+        }
+
+        private ChatReport? FindReportLocked(string reportId)
+        {
+            return _reports.Values.FirstOrDefault(report => string.Equals(report.Id, reportId, StringComparison.Ordinal));
         }
 
         private sealed class DeviceQueue
