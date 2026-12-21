@@ -168,6 +168,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 await _bans.BanAsync(ip, record.Reason, record.Category, record.Path, record.UserAgent, _options.HoneypotPaths.Permanent ? TimeSpan.MaxValue : _options.HoneypotPaths.BanDuration, CancellationToken.None);
                 return true;
             }
+            // OutOfMemoryException and StackOverflowException are fatal: never swallow them, let them propagate.
             catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException) && ex.GetType() != typeof(StackOverflowException))
             {
                 return HandleBanWriteFailure(ip, record, ex);
@@ -343,6 +344,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 throw;
             }
+            // OutOfMemoryException and StackOverflowException are fatal: never swallow them, let them propagate.
             catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException) && ex.GetType() != typeof(StackOverflowException))
             {
                 return HandleBanReadFailure(context, ip, ex);
