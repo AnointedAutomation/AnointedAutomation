@@ -150,7 +150,7 @@ namespace AnointedAutomation.Firecrawl.Tests
             {
                 warning = null;
                 FirecrawlException error = await Assert.ThrowsAsync<FirecrawlException>(() => client.GetCreditUsageAsync());
-                Assert.Equal(secret, error.InnerException?.Message);
+                Assert.Equal(secret, Assert.IsType<HttpRequestException>(error.InnerException).Message);
                 Assert.NotNull(warning);
                 Assert.Equal(MessageType.Warning, warning.messageType);
                 Assert.Contains(FirecrawlClient.CreditUsageEndpoint, warning.Message);
