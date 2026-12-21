@@ -163,7 +163,8 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 handler(log, new LogMessageEventArgs(log));
             }
-            catch (Exception ex)
+            // OutOfMemoryException and StackOverflowException are fatal: never swallow them, let them propagate.
+            catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException) && ex.GetType() != typeof(StackOverflowException))
             {
                 // Logged through LoggingFaults: it writes a Warning with the full exception, and falls back to the console
                 // only for a failure that happens while another one is being logged, so it cannot recurse without end.
