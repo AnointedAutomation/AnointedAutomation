@@ -3,6 +3,8 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -13,6 +15,12 @@ namespace AnointedAutomation.DataMapper
     /// </summary>
     public static class RecordMapper
     {
+        private const string ButFound = "' but found ";
+        private const string ExpectedObjectAt = "Expected object at '";
+        private const string MissingCode = "missing";
+        private const string RequiredField = "Required field '";
+        private const string ShapeMismatchCode = "shape-mismatch";
+
         /// <summary>
         /// Maps a single source JSON object to a target JSON object using the given data map.
         /// </summary>
@@ -77,6 +85,25 @@ namespace AnointedAutomation.DataMapper
             return results.ToImmutableArray();
         }
 
+        private static void AddGroupError(List<MappingCursor> cursors, int? rowIndex, string code, string message, List<MapError> errors)
+        {
+            foreach (DataMap.ParsedMapping mapping in cursors.Select(cursor => cursor.Mapping))
+            {
+                errors.Add(new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, code, message));
+            }
+        }
+
+        private static void AddMissingRequiredErrors(List<MappingCursor> cursors, int? rowIndex, int? elementIndex, List<MapError> errors)
+        {
+            foreach (DataMap.ParsedMapping mapping in cursors.Select(cursor => cursor.Mapping))
+            {
+                if (mapping.IsRequired)
+                {
+                    errors.Add(MissingRequiredError(rowIndex, mapping, elementIndex));
+                }
+            }
+        }
+
         private static string AppendElementIndex(string message, int? elementIndex)
         {
             if (elementIndex == null)
@@ -86,23 +113,62 @@ namespace AnointedAutomation.DataMapper
             return message + " At array index " + elementIndex.Value + ".";
         }
 
+        private static List<MappingCursor> BuildChildCursors(List<MappingCursor> cursors)
+        {
+            List<MappingCursor> childCursors = new List<MappingCursor>();
+
+            foreach (MappingCursor cursor in cursors)
+            {
+                int sourceArrayIndex = FindArraySegmentIndex(cursor.Mapping.SourceSegments, cursor.SourceIndex);
+                int targetArrayIndex = FindArraySegmentIndex(cursor.Mapping.TargetSegments, cursor.TargetIndex);
+                childCursors.Add(new MappingCursor(cursor.Mapping, sourceArrayIndex + 1, targetArrayIndex + 1));
+            }
+
+            return childCursors;
+        }
+
+        private static JsonObject? BuildDefaultElement(List<MappingCursor> cursors, int? rowIndex, int? elementIndex, List<MapError> errors)
+        {
+            int errorsBefore = errors.Count;
+            JsonObject defaultElement = new JsonObject();
+
+            foreach (MappingCursor cursor in cursors)
+            {
+                DataMap.ParsedMapping mapping = cursor.Mapping;
+                if (mapping.DefaultValue != null)
+                {
+                    int targetArrayIndex = FindArraySegmentIndex(mapping.TargetSegments, cursor.TargetIndex);
+                    DataMap.PathSegments remainingTarget = Slice(mapping.TargetSegments, targetArrayIndex + 1);
+                    SetValueAtPath(defaultElement, remainingTarget, mapping.DefaultValue.DeepClone(), mapping, rowIndex, elementIndex, errors);
+                }
+                else if (mapping.IsRequired)
+                {
+                    errors.Add(MissingRequiredError(rowIndex, mapping, elementIndex));
+                }
+            }
+
+            return errors.Count > errorsBefore ? null : defaultElement;
+        }
+
         private static string BuildPrefixKey(DataMap.PathSegments segments, int startIndex, int count)
         {
-            string key = "";
+            StringBuilder key = new StringBuilder();
+
             for (int i = 0; i < count; i++)
             {
                 DataMap.PathSegment segment = segments.Segments[startIndex + i];
                 if (i > 0)
                 {
-                    key += ".";
+                    key.Append('.');
                 }
-                key += segment.Name;
+                key.Append(segment.Name);
                 if (segment.IsArray)
                 {
-                    key += "[]";
+                    key.Append("[]");
                 }
             }
-            return key;
+
+            return key.ToString();
         }
 
         private static string DescribeKind(JsonNode? node)
@@ -114,7 +180,7 @@ namespace AnointedAutomation.DataMapper
             return node.GetValueKind().ToString();
         }
 
-        private static JsonObject? EnsureTargetParent(JsonObject root, DataMap.ParsedMapping mapping, DataMap.PathSegments segments, int startIndex, int segmentCount, int? rowIndex, int? elementIndex, List<MapError> errors)
+        private static JsonObject? EnsureTargetParent(JsonObject root, DataMap.ParsedMapping mapping, DataMap.PathSegments segments, int startIndex, int segmentCount, MapPosition position, List<MapError> errors)
         {
             JsonObject current = root;
 
@@ -124,7 +190,7 @@ namespace AnointedAutomation.DataMapper
 
                 if (segment.IsArray)
                 {
-                    errors.Add(new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, "shape-mismatch", AppendElementIndex("Cannot navigate into array segment '" + segment.Name + "[]' before another array segment.", elementIndex)));
+                    errors.Add(new MapError(position.RowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, ShapeMismatchCode, AppendElementIndex("Cannot navigate into array segment '" + segment.Name + "[]' before another array segment.", position.ElementIndex)));
                     return null;
                 }
 
@@ -141,7 +207,7 @@ namespace AnointedAutomation.DataMapper
                 }
                 else
                 {
-                    errors.Add(new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, "shape-mismatch", AppendElementIndex("Expected object at '" + segment.Name + "' but found " + DescribeKind(nextNode) + ".", elementIndex)));
+                    errors.Add(new MapError(position.RowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, ShapeMismatchCode, AppendElementIndex(ExpectedObjectAt + segment.Name + ButFound + DescribeKind(nextNode) + ".", position.ElementIndex)));
                     return null;
                 }
             }
@@ -172,17 +238,17 @@ namespace AnointedAutomation.DataMapper
                 DataMap.PathSegment segment = segments.Segments[i];
                 if (segment.IsArray)
                 {
-                    return PathLookup.Error("shape-mismatch", "Unexpected array segment '" + segment.Name + "[]' before '" + arraySegment.Name + "[]'.");
+                    return PathLookup.Error(ShapeMismatchCode, "Unexpected array segment '" + segment.Name + "[]' before '" + arraySegment.Name + "[]'.");
                 }
 
                 if (current == null)
                 {
-                    return PathLookup.Error("shape-mismatch", "Expected object at '" + segment.Name + "' but found null.");
+                    return PathLookup.Error(ShapeMismatchCode, ExpectedObjectAt + segment.Name + "' but found null.");
                 }
 
                 if (current is not JsonObject currentObject)
                 {
-                    return PathLookup.Error("shape-mismatch", "Expected object at '" + segment.Name + "' but found " + DescribeKind(current) + ".");
+                    return PathLookup.Error(ShapeMismatchCode, ExpectedObjectAt + segment.Name + ButFound + DescribeKind(current) + ".");
                 }
 
                 JsonNode? next;
@@ -196,12 +262,12 @@ namespace AnointedAutomation.DataMapper
 
             if (current == null)
             {
-                return PathLookup.Error("shape-mismatch", "Expected object at '" + arraySegment.Name + "' but found null.");
+                return PathLookup.Error(ShapeMismatchCode, ExpectedObjectAt + arraySegment.Name + "' but found null.");
             }
 
             if (current is not JsonObject parent)
             {
-                return PathLookup.Error("shape-mismatch", "Expected object at '" + arraySegment.Name + "' but found " + DescribeKind(current) + ".");
+                return PathLookup.Error(ShapeMismatchCode, ExpectedObjectAt + arraySegment.Name + ButFound + DescribeKind(current) + ".");
             }
 
             JsonNode? arrayNode;
@@ -215,7 +281,7 @@ namespace AnointedAutomation.DataMapper
                 return PathLookup.FoundValue(array);
             }
 
-            return PathLookup.Error("shape-mismatch", "Expected array at '" + arraySegment.Name + "[]' but found " + DescribeKind(arrayNode) + ".");
+            return PathLookup.Error(ShapeMismatchCode, "Expected array at '" + arraySegment.Name + "[]' but found " + DescribeKind(arrayNode) + ".");
         }
 
         private static PathLookup LookupScalar(JsonObject root, DataMap.PathSegments segments)
@@ -227,17 +293,17 @@ namespace AnointedAutomation.DataMapper
                 DataMap.PathSegment segment = segments.Segments[i];
                 if (segment.IsArray)
                 {
-                    return PathLookup.Error("shape-mismatch", "Unexpected array segment '" + segment.Name + "[]' in scalar path '" + segments.OriginalPath + "'.");
+                    return PathLookup.Error(ShapeMismatchCode, "Unexpected array segment '" + segment.Name + "[]' in scalar path '" + segments.OriginalPath + "'.");
                 }
 
                 if (current == null)
                 {
-                    return PathLookup.Error("shape-mismatch", "Expected object at '" + segment.Name + "' but found null.");
+                    return PathLookup.Error(ShapeMismatchCode, ExpectedObjectAt + segment.Name + "' but found null.");
                 }
 
                 if (current is not JsonObject currentObject)
                 {
-                    return PathLookup.Error("shape-mismatch", "Expected object at '" + segment.Name + "' but found " + DescribeKind(current) + ".");
+                    return PathLookup.Error(ShapeMismatchCode, ExpectedObjectAt + segment.Name + ButFound + DescribeKind(current) + ".");
                 }
 
                 JsonNode? next;
@@ -254,24 +320,11 @@ namespace AnointedAutomation.DataMapper
 
         private static void MapAbsentCollection(JsonObject target, List<MappingCursor> cursors, int? rowIndex, int? elementIndex, List<MapError> errors)
         {
-            bool hasDefault = false;
-            foreach (MappingCursor cursor in cursors)
-            {
-                if (cursor.Mapping.DefaultValue != null)
-                {
-                    hasDefault = true;
-                }
-            }
+            bool hasDefault = cursors.Any(cursor => cursor.Mapping.DefaultValue != null);
 
             if (!hasDefault)
             {
-                foreach (MappingCursor cursor in cursors)
-                {
-                    if (cursor.Mapping.IsRequired)
-                    {
-                        errors.Add(new MapError(rowIndex, cursor.Mapping.SourceSegments.OriginalPath, cursor.Mapping.TargetSegments.OriginalPath, "missing", AppendElementIndex("Required field '" + cursor.Mapping.SourceSegments.OriginalPath + "' is absent.", elementIndex)));
-                    }
-                }
+                AddMissingRequiredErrors(cursors, rowIndex, elementIndex, errors);
                 return;
             }
 
@@ -280,29 +333,13 @@ namespace AnointedAutomation.DataMapper
             int targetPrefixLength = firstTargetArrayIndex - first.TargetIndex + 1;
             DataMap.PathSegment targetArraySegment = first.Mapping.TargetSegments.Segments[firstTargetArrayIndex];
 
-            int errorsBefore = errors.Count;
-            JsonObject defaultElement = new JsonObject();
-            foreach (MappingCursor cursor in cursors)
-            {
-                DataMap.ParsedMapping mapping = cursor.Mapping;
-                if (mapping.DefaultValue != null)
-                {
-                    int targetArrayIndex = FindArraySegmentIndex(mapping.TargetSegments, cursor.TargetIndex);
-                    DataMap.PathSegments remainingTarget = Slice(mapping.TargetSegments, targetArrayIndex + 1);
-                    SetValueAtPath(defaultElement, remainingTarget, mapping.DefaultValue.DeepClone(), mapping, rowIndex, elementIndex, errors);
-                }
-                else if (mapping.IsRequired)
-                {
-                    errors.Add(new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, "missing", AppendElementIndex("Required field '" + mapping.SourceSegments.OriginalPath + "' is absent.", elementIndex)));
-                }
-            }
-
-            if (errors.Count > errorsBefore)
+            JsonObject? defaultElement = BuildDefaultElement(cursors, rowIndex, elementIndex, errors);
+            if (defaultElement == null)
             {
                 return;
             }
 
-            JsonObject? targetParent = EnsureTargetParent(target, first.Mapping, first.Mapping.TargetSegments, first.TargetIndex, targetPrefixLength - 1, rowIndex, elementIndex, errors);
+            JsonObject? targetParent = EnsureTargetParent(target, first.Mapping, first.Mapping.TargetSegments, first.TargetIndex, targetPrefixLength - 1, new MapPosition(rowIndex, elementIndex), errors);
             if (targetParent == null)
             {
                 return;
@@ -324,6 +361,35 @@ namespace AnointedAutomation.DataMapper
             MapContext(source, target, cursors, rowIndex, null, errors);
         }
 
+        private static JsonArray MapCollectionElements(JsonArray sourceArray, DataMap.PathSegment sourceArraySegment, List<MappingCursor> cursors, int? rowIndex, int? elementIndex, List<MapError> errors)
+        {
+            JsonArray targetArray = new JsonArray();
+
+            for (int sourceElementIndex = 0; sourceElementIndex < sourceArray.Count; sourceElementIndex++)
+            {
+                JsonNode? elementNode = sourceArray[sourceElementIndex];
+                if (elementNode is not JsonObject sourceElement)
+                {
+                    string message = AppendElementIndex("Expected object in array '" + sourceArraySegment.Name + "[]' at index " + sourceElementIndex + ButFound + DescribeKind(elementNode) + ".", elementIndex);
+                    AddGroupError(cursors, rowIndex, ShapeMismatchCode, message, errors);
+                    continue;
+                }
+
+                JsonObject targetElement = new JsonObject();
+                int errorsBefore = errors.Count;
+                List<MappingCursor> childCursors = BuildChildCursors(cursors);
+
+                MapContext(sourceElement, targetElement, childCursors, rowIndex, sourceElementIndex, errors);
+
+                if (errors.Count == errorsBefore)
+                {
+                    targetArray.Add(targetElement);
+                }
+            }
+
+            return targetArray;
+        }
+
         private static void MapCollectionGroup(JsonObject source, JsonObject target, List<MappingCursor> cursors, int? rowIndex, int? elementIndex, List<MapError> errors)
         {
             MappingCursor first = cursors[0];
@@ -335,10 +401,7 @@ namespace AnointedAutomation.DataMapper
             PathLookup arrayLookup = LookupArray(source, first.Mapping.SourceSegments, first.SourceIndex, sourcePrefixLength);
             if (arrayLookup.ErrorCode.Length > 0)
             {
-                foreach (MappingCursor cursor in cursors)
-                {
-                    errors.Add(new MapError(rowIndex, cursor.Mapping.SourceSegments.OriginalPath, cursor.Mapping.TargetSegments.OriginalPath, arrayLookup.ErrorCode, AppendElementIndex(arrayLookup.ErrorMessage, elementIndex)));
-                }
+                AddGroupError(cursors, rowIndex, arrayLookup.ErrorCode, AppendElementIndex(arrayLookup.ErrorMessage, elementIndex), errors);
                 return;
             }
 
@@ -348,60 +411,22 @@ namespace AnointedAutomation.DataMapper
                 return;
             }
 
-            JsonNode? arrayNode = arrayLookup.Value;
-            if (arrayNode == null || arrayNode is not JsonArray sourceArray)
+            if (arrayLookup.Value is not JsonArray sourceArray)
             {
-                foreach (MappingCursor cursor in cursors)
-                {
-                    errors.Add(new MapError(rowIndex, cursor.Mapping.SourceSegments.OriginalPath, cursor.Mapping.TargetSegments.OriginalPath, "shape-mismatch", AppendElementIndex("Expected array but found " + DescribeKind(arrayNode) + ".", elementIndex)));
-                }
+                AddGroupError(cursors, rowIndex, ShapeMismatchCode, AppendElementIndex("Expected array but found " + DescribeKind(arrayLookup.Value) + ".", elementIndex), errors);
                 return;
             }
 
             DataMap.PathSegment sourceArraySegment = first.Mapping.SourceSegments.Segments[firstSourceArrayIndex];
             DataMap.PathSegment targetArraySegment = first.Mapping.TargetSegments.Segments[firstTargetArrayIndex];
 
-            JsonObject? targetParent = EnsureTargetParent(target, first.Mapping, first.Mapping.TargetSegments, first.TargetIndex, targetPrefixLength - 1, rowIndex, elementIndex, errors);
+            JsonObject? targetParent = EnsureTargetParent(target, first.Mapping, first.Mapping.TargetSegments, first.TargetIndex, targetPrefixLength - 1, new MapPosition(rowIndex, elementIndex), errors);
             if (targetParent == null)
             {
                 return;
             }
 
-            JsonArray targetArray = new JsonArray();
-
-            for (int sourceElementIndex = 0; sourceElementIndex < sourceArray.Count; sourceElementIndex++)
-            {
-                JsonNode? elementNode = sourceArray[sourceElementIndex];
-                if (elementNode is not JsonObject sourceElement)
-                {
-                    string message = AppendElementIndex("Expected object in array '" + sourceArraySegment.Name + "[]' at index " + sourceElementIndex + " but found " + DescribeKind(elementNode) + ".", elementIndex);
-                    foreach (MappingCursor cursor in cursors)
-                    {
-                        errors.Add(new MapError(rowIndex, cursor.Mapping.SourceSegments.OriginalPath, cursor.Mapping.TargetSegments.OriginalPath, "shape-mismatch", message));
-                    }
-                    continue;
-                }
-
-                JsonObject targetElement = new JsonObject();
-                int errorsBefore = errors.Count;
-                List<MappingCursor> childCursors = new List<MappingCursor>();
-
-                foreach (MappingCursor cursor in cursors)
-                {
-                    int sourceArrayIndex = FindArraySegmentIndex(cursor.Mapping.SourceSegments, cursor.SourceIndex);
-                    int targetArrayIndex = FindArraySegmentIndex(cursor.Mapping.TargetSegments, cursor.TargetIndex);
-                    childCursors.Add(new MappingCursor(cursor.Mapping, sourceArrayIndex + 1, targetArrayIndex + 1));
-                }
-
-                MapContext(sourceElement, targetElement, childCursors, rowIndex, sourceElementIndex, errors);
-
-                if (errors.Count == errorsBefore)
-                {
-                    targetArray.Add(targetElement);
-                }
-            }
-
-            targetParent[targetArraySegment.Name] = targetArray;
+            targetParent[targetArraySegment.Name] = MapCollectionElements(sourceArray, sourceArraySegment, cursors, rowIndex, elementIndex, errors);
         }
 
         private static void MapContext(JsonObject source, JsonObject target, List<MappingCursor> cursors, int? rowIndex, int? elementIndex, List<MapError> errors)
@@ -461,7 +486,7 @@ namespace AnointedAutomation.DataMapper
                 }
                 else if (mapping.IsRequired)
                 {
-                    errors.Add(new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, "missing", AppendElementIndex("Required field '" + mapping.SourceSegments.OriginalPath + "' is absent.", elementIndex)));
+                    errors.Add(MissingRequiredError(rowIndex, mapping, elementIndex));
                 }
                 return;
             }
@@ -471,7 +496,7 @@ namespace AnointedAutomation.DataMapper
             {
                 if (mapping.IsRequired)
                 {
-                    errors.Add(new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, "null-required", AppendElementIndex("Required field '" + mapping.SourceSegments.OriginalPath + "' is null.", elementIndex)));
+                    errors.Add(new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, "null-required", AppendElementIndex(RequiredField + mapping.SourceSegments.OriginalPath + "' is null.", elementIndex)));
                     return;
                 }
 
@@ -504,6 +529,11 @@ namespace AnointedAutomation.DataMapper
             SetValueAtPath(target, targetSegments, clonedValue, mapping, rowIndex, elementIndex, errors);
         }
 
+        private static MapError MissingRequiredError(int? rowIndex, DataMap.ParsedMapping mapping, int? elementIndex)
+        {
+            return new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, MissingCode, AppendElementIndex(RequiredField + mapping.SourceSegments.OriginalPath + "' is absent.", elementIndex));
+        }
+
         private static void SetValueAtPath(JsonObject root, DataMap.PathSegments segments, JsonNode? value, DataMap.ParsedMapping mapping, int? rowIndex, int? elementIndex, List<MapError> errors)
         {
             if (segments.Segments.Length == 0)
@@ -519,7 +549,7 @@ namespace AnointedAutomation.DataMapper
 
                 if (segment.IsArray)
                 {
-                    errors.Add(new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, "shape-mismatch", AppendElementIndex("Cannot navigate into array segment '" + segment.Name + "[]' at position " + i + " when more segments follow.", elementIndex)));
+                    errors.Add(new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, ShapeMismatchCode, AppendElementIndex("Cannot navigate into array segment '" + segment.Name + "[]' at position " + i + " when more segments follow.", elementIndex)));
                     return;
                 }
 
@@ -536,7 +566,7 @@ namespace AnointedAutomation.DataMapper
                 }
                 else
                 {
-                    errors.Add(new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, "shape-mismatch", AppendElementIndex("Expected object at '" + segment.Name + "' but found " + DescribeKind(nextNode) + ".", elementIndex)));
+                    errors.Add(new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, ShapeMismatchCode, AppendElementIndex(ExpectedObjectAt + segment.Name + ButFound + DescribeKind(nextNode) + ".", elementIndex)));
                     return;
                 }
             }
@@ -544,7 +574,7 @@ namespace AnointedAutomation.DataMapper
             DataMap.PathSegment lastSegment = segments.Segments[segments.Segments.Length - 1];
             if (lastSegment.IsArray)
             {
-                errors.Add(new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, "shape-mismatch", AppendElementIndex("Expected scalar target segment at '" + lastSegment.Name + "' but found an array segment.", elementIndex)));
+                errors.Add(new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, ShapeMismatchCode, AppendElementIndex("Expected scalar target segment at '" + lastSegment.Name + "' but found an array segment.", elementIndex)));
                 return;
             }
 
@@ -571,9 +601,9 @@ namespace AnointedAutomation.DataMapper
 
         private readonly struct MappingCursor
         {
-            public readonly DataMap.ParsedMapping Mapping;
             public readonly int SourceIndex;
             public readonly int TargetIndex;
+            public readonly DataMap.ParsedMapping Mapping;
 
             public MappingCursor(DataMap.ParsedMapping mapping, int sourceIndex, int targetIndex)
             {
@@ -583,12 +613,24 @@ namespace AnointedAutomation.DataMapper
             }
         }
 
+        private readonly struct MapPosition
+        {
+            public readonly int? ElementIndex;
+            public readonly int? RowIndex;
+
+            public MapPosition(int? rowIndex, int? elementIndex)
+            {
+                RowIndex = rowIndex;
+                ElementIndex = elementIndex;
+            }
+        }
+
         private readonly struct PathLookup
         {
             public readonly bool Found;
-            public readonly JsonNode? Value;
             public readonly string ErrorCode;
             public readonly string ErrorMessage;
+            public readonly JsonNode? Value;
 
             private PathLookup(bool found, JsonNode? value, string errorCode, string errorMessage)
             {
@@ -603,14 +645,14 @@ namespace AnointedAutomation.DataMapper
                 return new PathLookup(false, null, "", "");
             }
 
-            public static PathLookup FoundValue(JsonNode? value)
-            {
-                return new PathLookup(true, value, "", "");
-            }
-
             public static PathLookup Error(string code, string message)
             {
                 return new PathLookup(false, null, code, message);
+            }
+
+            public static PathLookup FoundValue(JsonNode? value)
+            {
+                return new PathLookup(true, value, "", "");
             }
         }
     }
