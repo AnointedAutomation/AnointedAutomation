@@ -20,22 +20,7 @@ namespace AnointedAutomation.GrantKit.Profile
     public sealed class OrgProfile
     {
         /// <summary>Creates a profile.</summary>
-        /// <param name="Ein">The employer identification number as written, or null.</param>
-        /// <param name="OrganizationName">The organization name, or null.</param>
-        /// <param name="AddressLine1">The first address line, or null.</param>
-        /// <param name="City">The city, or null.</param>
-        /// <param name="State">The state, or null.</param>
-        /// <param name="Zip">The postal code, or null.</param>
-        /// <param name="WebsiteUrl">The web address, or null.</param>
-        /// <param name="yearFounded">The year the organization was founded, or null.</param>
-        /// <param name="Mission">The mission statement, or null.</param>
-        /// <param name="NteeCode">The National Taxonomy of Exempt Entities code, or null.</param>
-        /// <param name="SubsectionCode">The tax subsection code, or null.</param>
-        /// <param name="Programs">The programs, in file order. Not null.</param>
-        /// <param name="totalRevenue">The total revenue, or null when unknown.</param>
-        /// <param name="expensesTotal">The total expenses, or null when unknown.</param>
-        /// <param name="BoardChairName">The board chair, or null.</param>
-        /// <param name="BoardOfDirectors">The board members, in file order. Not null.</param>
+        /// <param name="fields">The parsed organization fields.</param>
         /// <param name="Extra">The top-level keys the kit does not know, as one object. Not null.</param>
         /// <param name="Sensitive">The demographic keys, as one object. Not null.</param>
         /// <param name="MappingRoot">The one object a <c>profile.</c> template path resolves against. Not null.</param>
@@ -43,35 +28,13 @@ namespace AnointedAutomation.GrantKit.Profile
         /// <exception cref="ArgumentNullException">A dependency is null.</exception>
         /// <exception cref="ArgumentException">A JSON element is not an object.</exception>
         internal OrgProfile(
-            string? Ein,
-            string? OrganizationName,
-            string? AddressLine1,
-            string? City,
-            string? State,
-            string? Zip,
-            string? WebsiteUrl,
-            int? yearFounded,
-            string? Mission,
-            string? NteeCode,
-            string? SubsectionCode,
-            IReadOnlyList<OrgProgram> Programs,
-            decimal? totalRevenue,
-            decimal? expensesTotal,
-            string? BoardChairName,
-            IReadOnlyList<string> BoardOfDirectors,
+            OrgProfileJson.Fields fields,
             JsonElement Extra,
             JsonElement Sensitive,
             JsonElement MappingRoot,
             IReadOnlyList<MappingFinding> LoadFindings)
         {
-            if (Programs == null)
-            {
-                throw new ArgumentNullException(nameof(Programs));
-            }
-            if (BoardOfDirectors == null)
-            {
-                throw new ArgumentNullException(nameof(BoardOfDirectors));
-            }
+            ArgumentNullException.ThrowIfNull(fields);
             if (LoadFindings == null)
             {
                 throw new ArgumentNullException(nameof(LoadFindings));
@@ -80,17 +43,8 @@ namespace AnointedAutomation.GrantKit.Profile
             RequireObject(Sensitive, nameof(Sensitive));
             RequireObject(MappingRoot, nameof(MappingRoot));
 
-            List<OrgProgram> programs = new List<OrgProgram>(Programs.Count);
-            for (int i = 0; i < Programs.Count; i++)
-            {
-                programs.Add(Programs[i]);
-            }
-
-            List<string> board = new List<string>(BoardOfDirectors.Count);
-            for (int i = 0; i < BoardOfDirectors.Count; i++)
-            {
-                board.Add(BoardOfDirectors[i]);
-            }
+            List<OrgProgram> programs = new List<OrgProgram>(fields.Programs);
+            List<string> board = new List<string>(fields.BoardOfDirectors);
 
             List<MappingFinding> findings = new List<MappingFinding>(LoadFindings.Count);
             for (int i = 0; i < LoadFindings.Count; i++)
@@ -98,21 +52,21 @@ namespace AnointedAutomation.GrantKit.Profile
                 findings.Add(LoadFindings[i]);
             }
 
-            this.Ein = Ein;
-            this.OrganizationName = OrganizationName;
-            this.AddressLine1 = AddressLine1;
-            this.City = City;
-            this.State = State;
-            this.Zip = Zip;
-            this.WebsiteUrl = WebsiteUrl;
-            this.yearFounded = yearFounded;
-            this.Mission = Mission;
-            this.NteeCode = NteeCode;
-            this.SubsectionCode = SubsectionCode;
+            this.Ein = fields.Ein;
+            this.OrganizationName = fields.OrganizationName;
+            this.AddressLine1 = fields.AddressLine1;
+            this.City = fields.City;
+            this.State = fields.State;
+            this.Zip = fields.Zip;
+            this.WebsiteUrl = fields.WebsiteUrl;
+            this.yearFounded = fields.yearFounded;
+            this.Mission = fields.Mission;
+            this.NteeCode = fields.NteeCode;
+            this.SubsectionCode = fields.SubsectionCode;
             this.Programs = programs.AsReadOnly();
-            this.totalRevenue = totalRevenue;
-            this.expensesTotal = expensesTotal;
-            this.BoardChairName = BoardChairName;
+            this.totalRevenue = fields.totalRevenue;
+            this.expensesTotal = fields.expensesTotal;
+            this.BoardChairName = fields.BoardChairName;
             this.BoardOfDirectors = board.AsReadOnly();
             this.Extra = Extra;
             this.Sensitive = Sensitive;

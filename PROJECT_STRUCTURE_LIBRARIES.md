@@ -227,7 +227,7 @@ The AnointedAutomation solution contains 11 core libraries targeting .NET 8.0/ne
 
 **Public API Surface:**
 - Base classes: `MongoDocument`, `CreatedMongoDocument`, `TimestampedMongoDocument`, `HistoriedMongoDocument`
-- CRUD operations: `CreateDocumentAsync<T>()`, `GetAllDocumentsAsync<T>()`, `UpdateDocumentAsync<T>()`, `DeleteDocumentAsync<T>()`
+- CRUD operations: `CreateDocumentAsync<T>()`, `GetPagedAsync<T>()`, `UpdateDocumentAsync<T>()`, `DeleteDocumentAsync<T>()`
 - Connection management: `CreateMongoDbInstance()`, `TestConnection()`
 - Utility methods: `ConnectionStringBuilder()`, `GetIdFromObj<T>()`
 - Event system: `LogAdded`, `LogCleared` events
@@ -520,6 +520,7 @@ All billing models include complete XML documentation
 - `SystemTextJson/`: JsonCasingConvention, UtcDateTimeJsonConverter (moved from Objects.API), JsonPresets (read-only option sets), AnointedJson.ConfigureApi.
 - `Newtonsoft/`: TolerantEnumConverter, StringOrBoolConverter, DateFormatConverter, NullOnErrorConverter.
 - `Json/`: JsonElementExtensions (lenient never-throwing readers), ResponseJson.
+- `Wire/` (2.1.0): WireBoundary (Inbound, Outbound, Deserialize, Serialize, OptionsFor), WireKeyMapper, WireProfile, WireStamp, WireResult, WireStyle, WireValueKind, WireKeyException. A lossless vendor key mapper.
 - Consumers: Shopify, Objects, Objects.API, Repository.Mongo. Repository.Mongo 1.3.0 adds namespace `AnointedAutomation.Repository.Mongo.Bson` (BsonValueExtensions, HybridCasing, BsonToleranceRegistrar, LenientStringSerializer); Repository.Mongo 5.3.0 moves the 18 shared accessors out of `BsonValueExtensions` into `Optimization.BsonMap` and keeps only Mongo-specific readers; Shopify adds ShopifyGid and ShopifyMoney.
 
 ### 13. AnointedAutomation.SSO.UI v1.0.0 (`dotnet/AnointedAutomation.SSO.UI/`)
@@ -710,7 +711,7 @@ Prompt-side PII and sensitive-content redaction for .NET, plus a Markdown organi
 - Tests: `AnointedAutomation.AiUseGuard.Tests`.
 - README.md: usage and reference.
 
-### 27. AnointedAutomation.Algorithms v1.1.5 (`dotnet/AnointedAutomation.Algorithms/`)
+### 27. AnointedAutomation.Algorithms v1.1.6 (`dotnet/AnointedAutomation.Algorithms/`)
 Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction, circle arithmetic for anything that wraps around, and scalar math ported from the Stride game engine (lerp, smooth step, clamp, snap, power of two, alignment, angle units, sRGB). Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.
 
 - Tests: `AnointedAutomation.Algorithms.Tests`.
@@ -827,21 +828,28 @@ Recurrence schedule calculations for .NET with no dependencies: daily, weekly an
 - Tests: `AnointedAutomation.Scheduling.Tests`.
 - README.md: usage and reference.
 
-### 46. AnointedAutomation.Pipelines v1.0.0 (`dotnet/AnointedAutomation.Pipelines/`)
+### 46. AnointedAutomation.Matching v1.0.0 (`dotnet/AnointedAutomation.Matching/`)
+Rune-aware normalized edit-distance similarity, a weighted multi-field scorer that explains each field's contribution, and a threshold ranker that orders ties by id and flags ambiguous candidates without merging anything. Pure, in-memory, no dependencies.
+
+- Key types: `StringSimilarity`, `MatchField`, `FieldContribution`, `MatchCandidate`, `MatchResult`, `MatchScorer`
+- Tests: `AnointedAutomation.Matching.Tests`.
+- README.md: usage and reference.
+
+### 47. AnointedAutomation.Pipelines v1.0.0 (`dotnet/AnointedAutomation.Pipelines/`)
 Compose ordered processing stages with cancellation: typed sync and async stages, per-run context and one result (succeeded, stopped, failed, canceled) naming the responsible stage.
 
 - Key types: `Pipeline`, `PipelineBuilder<TIn, TCurrent>`, `Pipeline<TIn, TOut>`, `StageResult<T>`, `StageContext`, `PipelineResult<TOut>`, `PipelineOutcome`
 - Tests: `AnointedAutomation.Pipelines.Tests`.
 - README.md: usage and reference.
 
-### 47. AnointedAutomation.Notifications v1.0.0 (`dotnet/AnointedAutomation.Notifications/`)
+### 48. AnointedAutomation.Notifications v1.0.0 (`dotnet/AnointedAutomation.Notifications/`)
 Channel-independent notification messages, validation findings, per-channel formatting with caller-supplied formatters, and deterministic delivery-channel resolution from recipient preferences, exclusions and an ordered fallback list.
 
 - Key types: `NotificationMessage`, `NotificationValidator`, `NotificationFinding`, `INotificationFormatter`, `PlaceholderFormatter`, `FormatResult`, `RecipientPreferences`, `RouteResolver`, `RouteResolution`, `RouteOutcome`
 - Tests: `AnointedAutomation.Notifications.Tests`.
 - README.md: usage and reference.
 
-### 48. AnointedAutomation.Workflows v1.0.0 (`dotnet/AnointedAutomation.Workflows/`)
+### 49. AnointedAutomation.Workflows v1.0.0 (`dotnet/AnointedAutomation.Workflows/`)
 
 **Purpose & Functionality:**
 - Offline immutable dependency graph of workflow steps that reports ready, running, succeeded, failed and blocked steps one event at a time; the library never runs a step.
@@ -861,20 +869,26 @@ Channel-independent notification messages, validation findings, per-channel form
 **Tests:** `AnointedAutomation.Workflows.Tests` (xunit): dependency order, validation, transitions, blocking and README example.
 **README:** Usage and reference.
 
-### 49. AnointedAutomation.Units v1.0.0 (`dotnet/AnointedAutomation.Units/`)
+### 50. AnointedAutomation.Units v1.0.0 (`dotnet/AnointedAutomation.Units/`)
 Typed quantities with explicit units for length, mass, duration and temperature with no dependencies: conversion between compatible units, dimension checks on addition and conversion, absolute temperature versus temperature difference, and derived dimensions through multiplication and division.
 
 - Key types: `Dimension`, `Unit`, `Units`, `Quantity`, `TemperatureKind`
 - Tests: `AnointedAutomation.Units.Tests`.
+
+### 51. AnointedAutomation.Webhooks v1.0.0 (`dotnet/AnointedAutomation.Webhooks/`)
+Provider-independent webhook delivery decisions with no I/O: envelope validation with your payload validator on the original bytes, new/duplicate/expired classification against your receipt state, and bounded retry or give-up decisions. The package holds no state and reads no clock; the caller owns the wiring, the storage and the deduplication, and must atomically claim (source, delivery id) before processing an accepted delivery.
+
+- Key types: `WebhookDelivery`, `IPayloadValidator`, `WebhookIntake`, `IntakeResult`, `IntakeOutcome`, `ReceiptState`, `DuplicateClassifier`, `DeliveryFreshness`, `RetryPolicy`, `RetryPlanner`, `RetryDecision`, `RetryAction`, `FailureKind`
+- Tests: `AnointedAutomation.Webhooks.Tests`.
 - README.md: usage and reference.
 
-### 50. AnointedAutomation.Firecrawl v1.0.0 (`dotnet/AnointedAutomation.Firecrawl/`)
+### 52. AnointedAutomation.Firecrawl v1.0.0 (`dotnet/AnointedAutomation.Firecrawl/`)
 Typed Firecrawl v2 client for deterministic product extraction and team credit usage with no dependencies: strict response validation, per-request timeout, failure classification with Retry-After reporting and no automatic retries.
 
 - Key types: `FirecrawlClient`, `FirecrawlProductResult`, `FirecrawlVariant`, `FirecrawlPrice`, `FirecrawlSale`, `FirecrawlAvailability`, `FirecrawlCreditUsage`, `FirecrawlException`, `FirecrawlFailure`
 - Tests: `AnointedAutomation.Firecrawl.Tests` (xunit).
 
-### 51. AnointedAutomation.RulesEngine v1.0.0 (`dotnet/AnointedAutomation.RulesEngine/`)
+### 53. AnointedAutomation.RulesEngine v1.0.0 (`dotnet/AnointedAutomation.RulesEngine/`)
 Evaluate typed rule expressions against a supplied fact set with three-valued logic and no dependencies.
 
 - Key types: `FactSet`, `RuleExpression`, `Comparison`, `ComparisonOperator`, `AllOf`, `AnyOf`, `Not`, `NullCheck`, `Rule`, `RuleEvaluator`, `RuleResult`, `RuleDecision`, `RuleProblem`
@@ -882,10 +896,17 @@ Evaluate typed rule expressions against a supplied fact set with three-valued lo
 
 - README.md: usage and reference.
 
-### 52. AnointedAutomation.Reporting v1.0.0 (`dotnet/AnointedAutomation.Reporting/`)
+### 54. AnointedAutomation.Reporting v1.0.0 (`dotnet/AnointedAutomation.Reporting/`)
 Pure, in-memory tabular reporting: group records by caller keys, compute count, sum, min, max and average in decimal, keep the requested column order, format cells with an explicit culture, and write RFC 4180 CSV to a caller TextWriter.
 
 - Tests: `AnointedAutomation.Reporting.Tests`.
+- README.md: usage and reference.
+
+### 55. AnointedAutomation.Forms v1.0.0 (`dotnet/AnointedAutomation.Forms/`)
+Pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code.
+
+- Key types: `FormSchema`, `FormField`, `FormValidator`, `FormValidationResult`, `FieldError`, `FormErrorCodes`, `FieldKind`, `FormSchemaException`
+- Tests: `AnointedAutomation.Forms.Tests`.
 - README.md: usage and reference.
 
 ## JavaScript Packages (`js/`)

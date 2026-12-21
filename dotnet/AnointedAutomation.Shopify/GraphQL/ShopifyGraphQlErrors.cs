@@ -8,6 +8,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -16,33 +17,17 @@ namespace AnointedAutomation.Shopify.GraphQL
     /// <summary>Error readers over a parsed GraphQL root.</summary>
     public static class ShopifyGraphQlErrors
     {
-        /// <summary>The error code Shopify returns for the query-cost throttle.</summary>
-        public const string ThrottledCode = "THROTTLED";
-
         /// <summary>Longest description returned.</summary>
         public const int MaxLength = 300;
 
-        private static readonly Regex NamedOperation = new Regex(
-            @"\b(?:query|mutation)\s+([A-Za-z_][A-Za-z0-9_]*)", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        /// <summary>The error code Shopify returns for the query-cost throttle.</summary>
+        public const string ThrottledCode = "THROTTLED";
 
         private static readonly Regex FirstField = new Regex(
             @"\{\s*([A-Za-z_][A-Za-z0-9_]*)", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
-        /// <summary>The operation name of a document ("query OrdersPage" = OrdersPage), else its first field.</summary>
-        public static string OperationName(string? query)
-        {
-            if (string.IsNullOrWhiteSpace(query))
-            {
-                return "(empty query)";
-            }
-            Match named = NamedOperation.Match(query);
-            if (named.Success)
-            {
-                return named.Groups[1].Value;
-            }
-            Match field = FirstField.Match(query);
-            return field.Success ? field.Groups[1].Value : "(unnamed)";
-        }
+        private static readonly Regex NamedOperation = new Regex(
+            @"\b(?:query|mutation)\s+([A-Za-z_][A-Za-z0-9_]*)", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         /// <summary>The top-level errors as "CODE: message; ..." (capped), or null when there are none.</summary>
         public static string? Describe(JsonElement root)
@@ -60,19 +45,24 @@ namespace AnointedAutomation.Shopify.GraphQL
             {
                 return null;
             }
-            List<string> parts = new List<string>();
-            foreach (JsonElement e in errors.EnumerateArray())
+            return DescribeArray(errors);
+        }
+
+        /// <summary>Why the mutation did not run, or null when it ran: top-level errors first, then the first userError,
+        /// then a missing data.&lt;field&gt; payload.</summary>
+        public static string? FirstMutationError(JsonElement root, string mutationField)
+        {
+            string? top = Describe(root);
+            if (top != null)
             {
-                if (e.ValueKind != JsonValueKind.Object)
-                {
-                    continue;
-                }
-                string? raw = e.TryGetProperty("message", out JsonElement m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
-                string message = string.IsNullOrEmpty(raw) ? "error" : raw;
-                string? code = ErrorCode(e);
-                parts.Add(string.IsNullOrEmpty(code) ? message : code + ": " + message);
+                return top;
             }
-            return Cap(parts.Count == 0 ? "errors" : string.Join("; ", parts));
+            IReadOnlyList<string> userErrors = ReadUserErrors(root, mutationField);
+            if (userErrors.Count > 0)
+            {
+                return Cap(string.Join(", ", userErrors));
+            }
+            return TryGetPayload(root, mutationField, out _) ? null : "no " + mutationField + " result returned";
         }
 
         /// <summary>True when a top-level errors[] entry has extensions.code equal to <paramref name="code"/>.</summary>
@@ -83,18 +73,27 @@ namespace AnointedAutomation.Shopify.GraphQL
             {
                 return false;
             }
-            foreach (JsonElement e in errors.EnumerateArray())
-            {
-                if (string.Equals(ErrorCode(e), code, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-            return false;
+            return errors.EnumerateArray().Any(e => string.Equals(ErrorCode(e), code, StringComparison.Ordinal));
         }
 
         /// <summary>True when the answer is a THROTTLED error.</summary>
         public static bool IsThrottled(JsonElement root) => HasErrorCode(root, ThrottledCode);
+
+        /// <summary>The operation name of a document ("query OrdersPage" = OrdersPage), else its first field.</summary>
+        public static string OperationName(string? query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                return "(empty query)";
+            }
+            Match named = NamedOperation.CheckedMatch(query);
+            if (named.Success)
+            {
+                return named.Groups[1].Value;
+            }
+            Match field = FirstField.CheckedMatch(query);
+            return field.Success ? field.Groups[1].Value : "(unnamed)";
+        }
 
         /// <summary>data.&lt;field&gt;.userErrors[].message, in order (entries without a string message skipped).
         /// Empty when the chain is missing.</summary>
@@ -135,21 +134,23 @@ namespace AnointedAutomation.Shopify.GraphQL
                 && data.TryGetProperty(mutationField, out payload) && payload.ValueKind == JsonValueKind.Object;
         }
 
-        /// <summary>Why the mutation did not run, or null when it ran: top-level errors first, then the first userError,
-        /// then a missing data.&lt;field&gt; payload.</summary>
-        public static string? FirstMutationError(JsonElement root, string mutationField)
+        internal static string Cap(string text) => text.Length <= MaxLength ? text : text.Substring(0, MaxLength);
+
+        private static string DescribeArray(JsonElement errors)
         {
-            string? top = Describe(root);
-            if (top != null)
+            List<string> parts = new List<string>();
+            foreach (JsonElement e in errors.EnumerateArray())
             {
-                return top;
+                if (e.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+                string? raw = e.TryGetProperty("message", out JsonElement m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
+                string message = string.IsNullOrEmpty(raw) ? "error" : raw;
+                string? code = ErrorCode(e);
+                parts.Add(string.IsNullOrEmpty(code) ? message : code + ": " + message);
             }
-            IReadOnlyList<string> userErrors = ReadUserErrors(root, mutationField);
-            if (userErrors.Count > 0)
-            {
-                return Cap(string.Join(", ", userErrors));
-            }
-            return TryGetPayload(root, mutationField, out _) ? null : "no " + mutationField + " result returned";
+            return Cap(parts.Count == 0 ? "errors" : string.Join("; ", parts));
         }
 
         private static string? ErrorCode(JsonElement e) =>
@@ -158,7 +159,5 @@ namespace AnointedAutomation.Shopify.GraphQL
             && ext.TryGetProperty("code", out JsonElement c) && c.ValueKind == JsonValueKind.String
                 ? c.GetString()
                 : null;
-
-        internal static string Cap(string text) => text.Length <= MaxLength ? text : text.Substring(0, MaxLength);
     }
 }

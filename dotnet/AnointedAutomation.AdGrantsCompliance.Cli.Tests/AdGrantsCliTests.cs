@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.AdGrantsCompliance.Cli.Tests

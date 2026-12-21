@@ -12,7 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware.Security;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 
@@ -88,7 +88,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             List<string> neverBan = new List<string>(ClientIpResolver.NonPublicRanges);
             if (_options.HoneypotPaths.NeverBanCdnEdges)
             {
-                foreach (string provider in IpProviderPresets.Names)
+                foreach (string provider in IpProviderPresets.GetNames())
                 {
                     neverBan.AddRange(IpProviderPresets.GetShippedRanges(provider));
                 }
@@ -157,7 +157,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         {
             // A non-public address is never a real visitor, and the unknown-address placeholder is not an address to ban.
             IPAddress? parsed;
-            if (string.Equals(ip, APIUtility.UnknownClientIp, StringComparison.Ordinal)
+            if (string.Equals(ip, ApiUtility.UnknownClientIp, StringComparison.Ordinal)
                 || (IPAddress.TryParse(ip, out parsed) && ClientIpResolver.IsNonPublic(parsed)))
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense: refused to ban non-public or unknown address " + ip + " for " + record.Reason));
@@ -178,7 +178,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         {
             context.Response.StatusCode = status;
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                "BotDefense blocked " + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context) + ": " + rule + "."));
+                "BotDefense blocked " + (ip == null ? "(no client address)" : ip) + " " + ApiUtility.DescribeRequest(context) + ": " + rule + "."));
         }
 
         private bool BlockBadUserAgent(HttpContext context, string? ip, string userAgent)
@@ -273,7 +273,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         private bool HandleBanReadFailure(HttpContext context, string ip, Exception ex)
         {
             IPBlacklistMiddleware.AddLog(LogMessage.Error(
-                "BotDefense ban store read failed for " + ip + " " + APIUtility.DescribeRequest(context) + "; "
+                "BotDefense ban store read failed for " + ip + " " + ApiUtility.DescribeRequest(context) + "; "
                 + (_options.BlockWhenBanStoreFails ? "blocking (BlockWhenBanStoreFails)." : "letting the request through (BlockWhenBanStoreFails is off)."), ex));
             if (_options.BlockWhenBanStoreFails)
             {
@@ -298,7 +298,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 context.Response.StatusCode = StatusCodes.Status404NotFound;
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning(
                     "BotDefense: trusted caller " + trustedCaller + " from " + (ip == null ? "(no client address)" : ip) + " hit a honeypot path "
-                    + APIUtility.DescribeRequest(context) + "; answered 404, IP NOT banned."));
+                    + ApiUtility.DescribeRequest(context) + "; answered 404, IP NOT banned."));
                 return true;
             }
             if (client != null && _neverBan.Contains(client))
@@ -355,7 +355,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             if (trustedCaller != null)
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                    "BotDefense: ban on " + ip + " (" + ban.Reason + ") NOT enforced for trusted caller " + trustedCaller + " " + APIUtility.DescribeRequest(context) + "."));
+                    "BotDefense: ban on " + ip + " (" + ban.Reason + ") NOT enforced for trusted caller " + trustedCaller + " " + ApiUtility.DescribeRequest(context) + "."));
                 return false;
             }
             if (ban.Category == BanCategory.SecretsHoneypot && _options.HoneypotPaths.ZipBombOneIn > 0
@@ -443,7 +443,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             context.Response.ContentLength = bomb.Length;
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
                 "BotDefense: Secrets-honeypot-banned IP returned (path " + context.Request.Path.Value + "), served zip bomb (" + bomb.Length + " bytes, expands to "
-                + _options.HoneypotPaths.ZipBombExpandedBytes + ") to " + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context)));
+                + _options.HoneypotPaths.ZipBombExpandedBytes + ") to " + (ip == null ? "(no client address)" : ip) + " " + ApiUtility.DescribeRequest(context)));
             await context.Response.Body.WriteAsync(bomb, 0, bomb.Length, context.RequestAborted);
         }
 

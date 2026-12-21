@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -29,15 +30,7 @@ namespace AnointedAutomation.Compliance
         public static bool IsInventoryFile(string path)
         {
             string name = Path.GetFileName(path);
-            foreach (string candidate in InventoryFileNames)
-            {
-                if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return InventoryFileNames.Any(candidate => string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
@@ -55,41 +48,46 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                PersonalDataEntry? current = null;
-                string[] lines = file.Text.Split('\n');
-                for (int i = 0; i < lines.Length; i++)
+                AddEntries(file, entries);
+            }
+
+            return entries;
+        }
+
+        private static void AddEntries(ScannedFile file, List<PersonalDataEntry> entries)
+        {
+            PersonalDataEntry? current = null;
+            string[] lines = file.Text.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string trimmed = lines[i].Trim();
+                if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal))
                 {
-                    string trimmed = lines[i].Trim();
-                    if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
+                    continue;
+                }
 
-                    string item = trimmed;
-                    if (trimmed.StartsWith("- ", StringComparison.Ordinal))
-                    {
-                        if (current != null)
-                        {
-                            entries.Add(current);
-                        }
-
-                        current = new PersonalDataEntry { FilePath = file.Path, line = i + 1 };
-                        item = trimmed.Substring(2).Trim();
-                    }
-
+                string item = trimmed;
+                if (trimmed.StartsWith("- ", StringComparison.Ordinal))
+                {
                     if (current != null)
                     {
-                        ApplyField(current, item);
+                        entries.Add(current);
                     }
+
+                    current = new PersonalDataEntry { FilePath = file.Path, line = i + 1 };
+                    item = trimmed.Substring(2).Trim();
                 }
 
                 if (current != null)
                 {
-                    entries.Add(current);
+                    ApplyField(current, item);
                 }
             }
 
-            return entries;
+            if (current != null)
+            {
+                entries.Add(current);
+            }
         }
 
         /// <summary>

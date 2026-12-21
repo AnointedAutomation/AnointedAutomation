@@ -11,10 +11,14 @@ namespace AnointedAutomation.Objects.Twitch
     /// </summary>
     public class TwitchLogin
     {
-        /// <summary>The token owner's entry of the Get Users response.</summary>
-        public TwitchUser? User { get; set; }
-
         /// <summary>The verified id_token (or userinfo) claims.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         public TwitchIdTokenClaims? IdToken { get; set; }
+
+        /// <summary>The token owner's entry of the Get Users response.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
+        public TwitchUser? User { get; set; }
     }
 }

@@ -7,7 +7,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using AnointedAutomation.Shopify.GraphQL;
 using Xunit;
 
@@ -137,7 +137,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             dynamic? nullArg = null;
             await Assert.ThrowsAsync<ArgumentNullException>(() => h.Client().SendFinalAsync(nullArg, CancellationToken.None));
             using CancellationTokenSource cts = new CancellationTokenSource();
-            cts.Cancel();
+            await cts.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.Client().SendFinalAsync(Query(), cts.Token));
         }
 

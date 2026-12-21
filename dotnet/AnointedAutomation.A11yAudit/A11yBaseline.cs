@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.A11yAudit
 {
@@ -186,7 +186,7 @@ namespace AnointedAutomation.A11yAudit
                 throw new ArgumentException("A baseline finding needs a " + name + ".");
             }
 
-            return text!;
+            return text;
         }
     }
 }

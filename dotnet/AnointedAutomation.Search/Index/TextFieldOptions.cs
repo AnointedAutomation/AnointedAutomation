@@ -28,7 +28,9 @@ namespace AnointedAutomation.Search.Index
         [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public required bool Positions { get; init; }
 
-        internal void Validate(string field)
+        internal void Validate(string field) => ValidateScoring(field, Boost, K1, B);
+
+        private static void ValidateScoring(string field, decimal Boost, decimal K1, decimal B)
         {
             if (Boost <= 0m)
             {

@@ -34,18 +34,10 @@ namespace AnointedAutomation.Optimization
 
             const string romanChars = "IVXLCDM";
 
-            IEnumerable<string> words = Regex.Split(input.ToUpperInvariant(), @"[^A-Z]+")
+            IEnumerable<string> words = RegexExecution.Run(() => Regex.Split(input.ToUpperInvariant(), @"[^A-Z]+", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2)))
                 .Where(w => !string.IsNullOrEmpty(w));
 
-            foreach (string word in words)
-            {
-                if (word.All(c => romanChars.Contains(c)) && RomanToInteger(word) > 0)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return words.Any(word => word.All(c => romanChars.Contains(c)) && RomanToInteger(word) > 0);
         }
 
         /// <summary>Converts an integer to a Roman numeral string, supporting large numbers via overlines.</summary>

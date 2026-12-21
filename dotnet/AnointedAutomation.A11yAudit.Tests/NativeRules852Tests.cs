@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 using AnointedAutomation.A11yAudit;
 using AnointedAutomation.A11yAudit.Html;
 using AnointedAutomation.A11yAudit.Rules;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.A11yAudit.Tests

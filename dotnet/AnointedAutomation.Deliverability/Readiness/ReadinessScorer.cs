@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -32,6 +33,8 @@ namespace AnointedAutomation.Deliverability.Readiness
         private const int MinimumRsaKeyBits = 1024;
         private const string NotAssessedCode = "readiness.not-assessed";
         private const string PtrCheck = "ptr-forward-confirmed";
+        private const string RequirementRowPrefix = "Requirement row ";
+
         private const string ResourceName = "AnointedAutomation.Deliverability.requirements.json";
         private const string SpamRateCheck = "spam-rate-below-0.30";
         private const decimal SpamRateThreshold = 0.30m;
@@ -150,6 +153,31 @@ namespace AnointedAutomation.Deliverability.Readiness
             return new ReadinessReport(providers, findings.Findings);
         }
 
+        private static void AddFinding(RequirementRow row, RequirementStatus status, string provider, DeliverabilityReport findings)
+        {
+            if (status == RequirementStatus.Failed && row.Hard)
+            {
+                string reason = row.BulkOnly
+                    ? " and it is a hard requirement for bulk senders."
+                    : " and it is a hard requirement.";
+                findings.Add(new DeliverabilityFinding(
+                    FailedCode,
+                    DeliverabilitySeverity.Error,
+                    "The " + Label(provider) + " requirement " + row.Id + " is not met" + reason,
+                    provider + ":" + row.Id,
+                    row.Source));
+            }
+            if (status == RequirementStatus.NotAssessed)
+            {
+                findings.Add(new DeliverabilityFinding(
+                    NotAssessedCode,
+                    DeliverabilitySeverity.Info,
+                    "The " + Label(provider) + " requirement " + row.Id + " was not assessed, so it is not counted as a pass.",
+                    provider + ":" + row.Id,
+                    row.Source));
+            }
+        }
+
         /// <summary>Checks that a provider has at least one row, so neither provider is silently missing.</summary>
         /// <param name="rows">The parsed rows.</param>
         /// <param name="provider">The provider that must appear.</param>
@@ -193,6 +221,11 @@ namespace AnointedAutomation.Deliverability.Readiness
                 return RequirementStatus.NotApplicable;
             }
 
+            return EvaluateCheck(row, input, profile);
+        }
+
+        private static RequirementStatus EvaluateCheck(RequirementRow row, ReadinessInput input, SenderProfile profile)
+        {
             if (string.Equals(row.Check, SpfCheck, StringComparison.Ordinal))
             {
                 return HasError(input.Spf.Findings) ? RequirementStatus.Failed : RequirementStatus.Passed;
@@ -369,28 +402,27 @@ namespace AnointedAutomation.Deliverability.Readiness
         {
             if (element.ValueKind != JsonValueKind.Object)
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " is not a JSON object.");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " is not a JSON object.");
             }
 
-            foreach (JsonProperty property in element.EnumerateObject())
+            string? unknown = element.EnumerateObject().Select(property => property.Name)
+                .FirstOrDefault(name => !IsKnownField(name));
+            if (unknown != null)
             {
-                if (!IsKnownField(property.Name))
-                {
-                    throw new InvalidDataException("Requirement row " + IndexText(index) + " has the unknown field " + property.Name + ".");
-                }
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " has the unknown field " + unknown + ".");
             }
 
             string id = RequiredString(element, "id", index);
             string provider = RequiredString(element, "provider", index);
             if (!string.Equals(provider, Gmail, StringComparison.Ordinal) && !string.Equals(provider, Yahoo, StringComparison.Ordinal))
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " names the unknown provider " + provider + ".");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " names the unknown provider " + provider + ".");
             }
 
             string check = RequiredString(element, "check", index);
             if (!IsKnownCheck(check))
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " names the unknown check " + check + ".");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " names the unknown check " + check + ".");
             }
 
             bool hard = RequiredBoolean(element, "hard", index);
@@ -399,7 +431,7 @@ namespace AnointedAutomation.Deliverability.Readiness
             int weight = RequiredWeight(element, index);
             string source = RequiredString(element, "source", index);
 
-            return new RequirementRow(id, provider, check, hard, bulkOnly, marketingOnly, weight, source);
+            return new RequirementRow(id, provider, check, hard, (bulkOnly, marketingOnly), weight, source);
         }
 
         private static bool RequiredBoolean(JsonElement element, string name, int index)
@@ -407,7 +439,7 @@ namespace AnointedAutomation.Deliverability.Readiness
             JsonElement value;
             if (!element.TryGetProperty(name, out value))
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " needs " + name + ".");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " needs " + name + ".");
             }
             if (value.ValueKind == JsonValueKind.True)
             {
@@ -417,7 +449,7 @@ namespace AnointedAutomation.Deliverability.Readiness
             {
                 return false;
             }
-            throw new InvalidDataException("Requirement row " + IndexText(index) + " needs a boolean " + name + ".");
+            throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " needs a boolean " + name + ".");
         }
 
         private static string RequiredString(JsonElement element, string name, int index)
@@ -425,13 +457,13 @@ namespace AnointedAutomation.Deliverability.Readiness
             JsonElement value;
             if (!element.TryGetProperty(name, out value) || value.ValueKind != JsonValueKind.String)
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " needs a string " + name + ".");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " needs a string " + name + ".");
             }
 
             string? text = value.GetString();
             if (text == null || string.IsNullOrWhiteSpace(text))
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " has a blank " + name + ".");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " has a blank " + name + ".");
             }
             return text;
         }
@@ -442,13 +474,29 @@ namespace AnointedAutomation.Deliverability.Readiness
             int weight;
             if (!element.TryGetProperty("weight", out value) || !value.TryGetInt32(out weight))
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " needs an integer weight.");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " needs an integer weight.");
             }
             if (weight < 0 || weight > 100)
             {
-                throw new InvalidDataException("Requirement row " + IndexText(index) + " has a weight outside 0 to 100.");
+                throw new InvalidDataException(RequirementRowPrefix + IndexText(index) + " has a weight outside 0 to 100.");
             }
             return weight;
+        }
+
+        private static int? Score(decimal passedWeight, decimal failedWeight, bool hardFailed)
+        {
+            int? score = null;
+            decimal denominator = passedWeight + failedWeight;
+            if (denominator > 0m)
+            {
+                int rounded = (int)decimal.Round(100m * passedWeight / denominator, 0, MidpointRounding.AwayFromZero);
+                if (hardFailed && rounded > HardFailureScoreCap)
+                {
+                    rounded = HardFailureScoreCap;
+                }
+                score = rounded;
+            }
+            return score;
         }
 
         /// <summary>Scores one provider from its rows, in table order.</summary>
@@ -496,45 +544,12 @@ namespace AnointedAutomation.Deliverability.Readiness
                     notAssessed.Add(row.Id);
                 }
 
-                if (status == RequirementStatus.Failed && row.Hard)
-                {
-                    hardFailed = true;
-                    string reason = row.BulkOnly
-                        ? " and it is a hard requirement for bulk senders."
-                        : " and it is a hard requirement.";
-                    findings.Add(new DeliverabilityFinding(
-                        FailedCode,
-                        DeliverabilitySeverity.Error,
-                        "The " + Label(provider) + " requirement " + row.Id + " is not met" + reason,
-                        provider + ":" + row.Id,
-                        row.Source));
-                }
-                if (status == RequirementStatus.NotAssessed)
-                {
-                    if (row.Hard)
-                    {
-                        hardNotAssessed = true;
-                    }
-                    findings.Add(new DeliverabilityFinding(
-                        NotAssessedCode,
-                        DeliverabilitySeverity.Info,
-                        "The " + Label(provider) + " requirement " + row.Id + " was not assessed, so it is not counted as a pass.",
-                        provider + ":" + row.Id,
-                        row.Source));
-                }
+                hardFailed |= row.Hard && status == RequirementStatus.Failed;
+                hardNotAssessed |= row.Hard && status == RequirementStatus.NotAssessed;
+                AddFinding(row, status, provider, findings);
             }
 
-            int? score = null;
-            decimal denominator = passedWeight + failedWeight;
-            if (denominator > 0m)
-            {
-                int rounded = (int)decimal.Round(100m * passedWeight / denominator, 0, MidpointRounding.AwayFromZero);
-                if (hardFailed && rounded > HardFailureScoreCap)
-                {
-                    rounded = HardFailureScoreCap;
-                }
-                score = rounded;
-            }
+            int? score = Score(passedWeight, failedWeight, hardFailed);
 
             bool ready = !hardFailed && !hardNotAssessed;
             return new ProviderReadiness(provider, ready, score, results, failed, notAssessed);
@@ -548,8 +563,7 @@ namespace AnointedAutomation.Deliverability.Readiness
                 string provider,
                 string check,
                 bool hard,
-                bool bulkOnly,
-                bool marketingOnly,
+                (bool BulkOnly, bool MarketingOnly) applicability,
                 int weight,
                 string source)
             {
@@ -557,8 +571,8 @@ namespace AnointedAutomation.Deliverability.Readiness
                 Provider = provider;
                 Check = check;
                 Hard = hard;
-                BulkOnly = bulkOnly;
-                MarketingOnly = marketingOnly;
+                BulkOnly = applicability.BulkOnly;
+                MarketingOnly = applicability.MarketingOnly;
                 Weight = weight;
                 Source = source;
             }

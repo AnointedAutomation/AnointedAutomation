@@ -19,28 +19,34 @@ namespace AnointedAutomation.Objects.GitHub
     public class GitHubTokenResponse
     {
         /// <summary>The user access token (never stored).</summary>
-        [JsonProperty("access_token")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("access_token", Order = 0)]
         public string? AccessToken { get; set; }
 
-        /// <summary>The comma-separated scopes GitHub granted.</summary>
-        [JsonProperty("scope")]
-        public string? Scope { get; set; }
-
-        /// <summary>The token type, <c>bearer</c>.</summary>
-        [JsonProperty("token_type")]
-        public string? TokenType { get; set; }
-
         /// <summary>Error code on a refused exchange (e.g. <c>bad_verification_code</c>).</summary>
-        [JsonProperty("error")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [JsonProperty("error", Order = 3)]
         public string? Error { get; set; }
 
         /// <summary>Human-readable error text on a refused exchange.</summary>
-        [JsonProperty("error_description")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [JsonProperty("error_description", Order = 4)]
         public string? ErrorDescription { get; set; }
 
         /// <summary>Link to GitHub's page for the error (documented on
         /// https://docs.github.com/en/apps/oauth-apps/maintaining-oauth-apps/troubleshooting-oauth-app-access-token-request-errors).</summary>
-        [JsonProperty("error_uri")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [JsonProperty("error_uri", Order = 5)]
         public string? ErrorUri { get; set; }
+
+        /// <summary>The comma-separated scopes GitHub granted.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonProperty("scope", Order = 1)]
+        public string? Scope { get; set; }
+
+        /// <summary>The token type, <c>bearer</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("token_type", Order = 2)]
+        public string? TokenType { get; set; }
     }
 }

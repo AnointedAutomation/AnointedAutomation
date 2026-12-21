@@ -92,10 +92,7 @@ namespace AnointedAutomation.SEO.Markdown
 
         /// <summary>Vary header value; content negotiated on Accept, so it is always the header name.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public string Vary
-        {
-            get { return "Accept"; }
-        }
+        public string Vary { get; } = "Accept";
     }
 
     /// <summary>
@@ -133,54 +130,8 @@ namespace AnointedAutomation.SEO.Markdown
                 {
                     continue;
                 }
-                string media;
-                double quality = 1;
-                int semicolon = range.IndexOf(';');
-                if (semicolon < 0)
-                {
-                    media = range;
-                }
-                else
-                {
-                    media = range.Substring(0, semicolon);
-                    string[] parameters = range.Substring(semicolon + 1).Split(';');
-                    for (int p = 0; p < parameters.Length; p++)
-                    {
-                        string parameter = parameters[p].Trim();
-                        if (parameter.StartsWith("q=", StringComparison.OrdinalIgnoreCase)
-                            && double.TryParse(parameter.Substring(2), NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
-                        {
-                            quality = parsed;
-                        }
-                    }
-                }
-
-                media = media.Trim().ToLowerInvariant();
-                if (string.Equals(media, "text/markdown", StringComparison.Ordinal) || string.Equals(media, "text/x-markdown", StringComparison.Ordinal))
-                {
-                    if (quality > markdown)
-                    {
-                        markdown = quality;
-                    }
-                }
-                else if (string.Equals(media, "text/html", StringComparison.Ordinal))
-                {
-                    if (quality > html)
-                    {
-                        html = quality;
-                    }
-                }
-                else if (string.Equals(media, "text/*", StringComparison.Ordinal) || string.Equals(media, "*/*", StringComparison.Ordinal))
-                {
-                    if (quality > markdown)
-                    {
-                        markdown = quality;
-                    }
-                    if (quality > html)
-                    {
-                        html = quality;
-                    }
-                }
+                (string media, double quality) = ParseRange(range);
+                CompareRange(media, quality, ref markdown, ref html);
             }
 
             return markdown > 0 && markdown > html;
@@ -192,10 +143,7 @@ namespace AnointedAutomation.SEO.Markdown
         /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
         public static MarkdownResponse Handle(MarkdownRequest request)
         {
-            if (request == null)
-            {
-                throw new ArgumentNullException(nameof(request));
-            }
+            ArgumentNullException.ThrowIfNull(request);
 
             if (!string.Equals(request.Method, "GET", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(request.Method, "HEAD", StringComparison.OrdinalIgnoreCase))
@@ -254,6 +202,52 @@ namespace AnointedAutomation.SEO.Markdown
                 value = "/" + value;
             }
             return value;
+        }
+
+        private static void CompareRange(string media, double quality, ref double markdown, ref double html)
+        {
+            bool wildcard = string.Equals(media, "text/*", StringComparison.Ordinal)
+                || string.Equals(media, "*/*", StringComparison.Ordinal);
+            if (quality > markdown && (wildcard || IsMarkdown(media)))
+            {
+                markdown = quality;
+            }
+            if (quality > html && (wildcard || string.Equals(media, "text/html", StringComparison.Ordinal)))
+            {
+                html = quality;
+            }
+        }
+
+        private static bool IsMarkdown(string media)
+        {
+            return string.Equals(media, "text/markdown", StringComparison.Ordinal)
+                || string.Equals(media, "text/x-markdown", StringComparison.Ordinal);
+        }
+
+        private static (string Media, double Quality) ParseRange(string range)
+        {
+            string media;
+            double quality = 1;
+            int semicolon = range.IndexOf(';');
+            if (semicolon < 0)
+            {
+                media = range;
+            }
+            else
+            {
+                media = range.Substring(0, semicolon);
+                string[] parameters = range.Substring(semicolon + 1).Split(';');
+                for (int p = 0; p < parameters.Length; p++)
+                {
+                    string parameter = parameters[p].Trim();
+                    if (parameter.StartsWith("q=", StringComparison.OrdinalIgnoreCase)
+                        && double.TryParse(parameter.Substring(2), NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
+                    {
+                        quality = parsed;
+                    }
+                }
+            }
+            return (media.Trim().ToLowerInvariant(), quality);
         }
     }
 }

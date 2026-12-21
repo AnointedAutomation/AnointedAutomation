@@ -70,6 +70,8 @@ dotnet_diagnostic.AA0007.severity = none
 # an open did not authenticate, with no key, nonce or plaintext), so a catch there that only returns a constant is
 # compliant.
 aa0005.stderr_assemblies = *.Cli, AnointedAutomation.Logging
+# Shipper faults use standard error to avoid feeding its own queue.
+aa0005.logger_methods = AnointedAutomation.Logging.LogMessage.Warning,AnointedAutomation.Logging.LogMessage.Error,AnointedAutomation.Logging.LogMessage.Critical,AnointedAutomation.Logging.ApiLogShipper.LogFault,Microsoft.Extensions.Logging.LoggerExtensions.LogWarning,Microsoft.Extensions.Logging.LoggerExtensions.LogError,Microsoft.Extensions.Logging.LoggerExtensions.LogCritical,Microsoft.Extensions.Logging.ILogger.Log
 aa0005.no_oracle_namespaces = AnointedAutomation.Cryptography
 
 # File header standard (owner directive 2026-09-30). Every source file starts with this line.

@@ -285,22 +285,7 @@ namespace AnointedAutomation.SEO.Sitemaps
                 SitemapUrl url = _urls[i];
                 string page = url.Loc;
 
-                if (!IsHttpUrl(url.Loc))
-                {
-                    report.Add(new SeoFinding("sitemap.url.not_absolute", SeoSeverity.Error, "A loc must be an absolute http or https URL.", page));
-                }
-                if (!seen.Add(url.Loc))
-                {
-                    report.Add(new SeoFinding("sitemap.url.duplicate", SeoSeverity.Warning, "The same loc is listed more than once.", page));
-                }
-                if (url.priority.HasValue && (url.priority.Value < 0.0 || url.priority.Value > 1.0))
-                {
-                    report.Add(new SeoFinding("sitemap.priority.range", SeoSeverity.Error, "Priority must be between 0.0 and 1.0.", page));
-                }
-                if (url.lastModified.HasValue && url.lastModified.Value.Year < 1900)
-                {
-                    report.Add(new SeoFinding("sitemap.lastmod.invalid", SeoSeverity.Error, "lastmod must be a real date.", page));
-                }
+                ValidateLocation(url, seen, report);
 
                 if (url.News != null)
                 {
@@ -311,52 +296,12 @@ namespace AnointedAutomation.SEO.Sitemaps
                     }
                 }
 
-                for (int imageIndex = 0; imageIndex < url.Images.Count; imageIndex++)
-                {
-                    SitemapImage image = url.Images[imageIndex];
-                    if (!IsHttpUrl(image.Loc))
-                    {
-                        report.Add(new SeoFinding("sitemap.image.not_absolute", SeoSeverity.Error, "An image loc must be an absolute http or https URL.", page));
-                    }
-                    if (!string.IsNullOrWhiteSpace(image.License) && !IsHttpUrl(image.License))
-                    {
-                        report.Add(new SeoFinding("sitemap.image.license", SeoSeverity.Warning, "An image license should be an absolute URL.", page));
-                    }
-                }
-
+                ValidateImages(url, report);
                 for (int videoIndex = 0; videoIndex < url.Videos.Count; videoIndex++)
                 {
-                    SitemapVideo video = url.Videos[videoIndex];
-                    if (!IsHttpUrl(video.ThumbnailLoc))
-                    {
-                        report.Add(new SeoFinding("sitemap.video.thumbnail", SeoSeverity.Error, "A video thumbnail must be an absolute http or https URL.", page));
-                    }
-                    if (video.durationSeconds.HasValue && (video.durationSeconds.Value < 1 || video.durationSeconds.Value > 28800))
-                    {
-                        report.Add(new SeoFinding("sitemap.video.duration", SeoSeverity.Error, "Video duration must be between 1 and 28800 seconds.", page));
-                    }
-                    if (string.IsNullOrWhiteSpace(video.ContentLoc) && string.IsNullOrWhiteSpace(video.PlayerLoc))
-                    {
-                        report.Add(new SeoFinding("sitemap.video.source", SeoSeverity.Error, "A video needs a content loc or a player loc.", page));
-                    }
-                    else if (!string.IsNullOrWhiteSpace(video.ContentLoc) && !IsHttpUrl(video.ContentLoc))
-                    {
-                        report.Add(new SeoFinding("sitemap.video.content", SeoSeverity.Error, "A video content loc must be an absolute URL.", page));
-                    }
-                    else if (!string.IsNullOrWhiteSpace(video.PlayerLoc) && !IsHttpUrl(video.PlayerLoc))
-                    {
-                        report.Add(new SeoFinding("sitemap.video.player", SeoSeverity.Error, "A video player loc must be an absolute URL.", page));
-                    }
+                    ValidateVideo(url.Videos[videoIndex], page, report);
                 }
-
-                for (int alternateIndex = 0; alternateIndex < url.Alternates.Count; alternateIndex++)
-                {
-                    SitemapAlternate alternate = url.Alternates[alternateIndex];
-                    if (!IsHttpUrl(alternate.Href))
-                    {
-                        report.Add(new SeoFinding("sitemap.alternate.not_absolute", SeoSeverity.Error, "An alternate href must be an absolute http or https URL.", page));
-                    }
-                }
+                ValidateAlternates(url, report);
             }
 
             if (newsCount > NewsMaxUrls)
@@ -482,6 +427,86 @@ namespace AnointedAutomation.SEO.Sitemaps
 
             builder.Append("  </url>\n");
             return builder.ToString();
+        }
+
+        private static void ValidateAlternates(SitemapUrl url, SeoReport report)
+        {
+            string page = url.Loc;
+            for (int alternateIndex = 0; alternateIndex < url.Alternates.Count; alternateIndex++)
+            {
+                SitemapAlternate alternate = url.Alternates[alternateIndex];
+                if (!IsHttpUrl(alternate.Href))
+                {
+                    report.Add(new SeoFinding("sitemap.alternate.not_absolute", SeoSeverity.Error, "An alternate href must be an absolute http or https URL.", page));
+                }
+            }
+        }
+
+        private static void ValidateImages(SitemapUrl url, SeoReport report)
+        {
+            string page = url.Loc;
+            for (int imageIndex = 0; imageIndex < url.Images.Count; imageIndex++)
+            {
+                SitemapImage image = url.Images[imageIndex];
+                if (!IsHttpUrl(image.Loc))
+                {
+                    report.Add(new SeoFinding("sitemap.image.not_absolute", SeoSeverity.Error, "An image loc must be an absolute http or https URL.", page));
+                }
+                if (!string.IsNullOrWhiteSpace(image.License) && !IsHttpUrl(image.License))
+                {
+                    report.Add(new SeoFinding("sitemap.image.license", SeoSeverity.Warning, "An image license should be an absolute URL.", page));
+                }
+            }
+        }
+
+        private static void ValidateLocation(SitemapUrl url, HashSet<string> seen, SeoReport report)
+        {
+            string page = url.Loc;
+            if (!IsHttpUrl(url.Loc))
+            {
+                report.Add(new SeoFinding("sitemap.url.not_absolute", SeoSeverity.Error, "A loc must be an absolute http or https URL.", page));
+            }
+            if (!seen.Add(url.Loc))
+            {
+                report.Add(new SeoFinding("sitemap.url.duplicate", SeoSeverity.Warning, "The same loc is listed more than once.", page));
+            }
+            if (url.priority.HasValue && (url.priority.Value < 0.0 || url.priority.Value > 1.0))
+            {
+                report.Add(new SeoFinding("sitemap.priority.range", SeoSeverity.Error, "Priority must be between 0.0 and 1.0.", page));
+            }
+            if (url.lastModified.HasValue && url.lastModified.Value.Year < 1900)
+            {
+                report.Add(new SeoFinding("sitemap.lastmod.invalid", SeoSeverity.Error, "lastmod must be a real date.", page));
+            }
+        }
+
+        private static void ValidateVideo(SitemapVideo video, string page, SeoReport report)
+        {
+            if (!IsHttpUrl(video.ThumbnailLoc))
+            {
+                report.Add(new SeoFinding("sitemap.video.thumbnail", SeoSeverity.Error, "A video thumbnail must be an absolute http or https URL.", page));
+            }
+            if (video.durationSeconds.HasValue && (video.durationSeconds.Value < 1 || video.durationSeconds.Value > 28800))
+            {
+                report.Add(new SeoFinding("sitemap.video.duration", SeoSeverity.Error, "Video duration must be between 1 and 28800 seconds.", page));
+            }
+            ValidateVideoSource(video, page, report);
+        }
+
+        private static void ValidateVideoSource(SitemapVideo video, string page, SeoReport report)
+        {
+            if (string.IsNullOrWhiteSpace(video.ContentLoc) && string.IsNullOrWhiteSpace(video.PlayerLoc))
+            {
+                report.Add(new SeoFinding("sitemap.video.source", SeoSeverity.Error, "A video needs a content loc or a player loc.", page));
+            }
+            else if (!string.IsNullOrWhiteSpace(video.ContentLoc) && !IsHttpUrl(video.ContentLoc))
+            {
+                report.Add(new SeoFinding("sitemap.video.content", SeoSeverity.Error, "A video content loc must be an absolute URL.", page));
+            }
+            else if (!string.IsNullOrWhiteSpace(video.PlayerLoc) && !IsHttpUrl(video.PlayerLoc))
+            {
+                report.Add(new SeoFinding("sitemap.video.player", SeoSeverity.Error, "A video player loc must be an absolute URL.", page));
+            }
         }
     }
 

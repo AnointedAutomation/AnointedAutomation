@@ -66,12 +66,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
     public class EnsureIndexTests : IClassFixture<MongoServerFixture>
     {
-        private readonly MongoServerFixture _fixture;
         private readonly IMongoHelper _helper;
 
         public EnsureIndexTests(MongoServerFixture fixture)
         {
-            _fixture = fixture;
             _helper = fixture.Helper;
         }
 

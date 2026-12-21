@@ -15,6 +15,14 @@ namespace AnointedAutomation.A11yAudit
         /// <summary>The longest snippet kept, in characters, after escaping.</summary>
         public const int MaxSnippetLength = 200;
 
+        /// <summary>Creates a finding with a source location and no surrounding text.</summary>
+        public A11yFinding(string ruleId, (A11yStatus Status, A11yImpact Impact, A11ySource Source) classification,
+            string pageUrl, string path, string snippet, string message, (int Line, int Column) location)
+            : this(ruleId, classification.Status, classification.Impact, pageUrl, path, snippet, message,
+                location.Line, location.Column, classification.Source)
+        {
+        }
+
         /// <summary>Creates a finding.</summary>
         /// <param name="ruleId">Stable kebab-case rule id, for example <c>img-alt</c>. Not null or blank.</param>
         /// <param name="status">The outcome. <see cref="A11yStatus.None"/> is rejected.</param>
@@ -42,6 +50,7 @@ namespace AnointedAutomation.A11yAudit
         /// <exception cref="ArgumentException">
         /// A string is null or blank, the status, impact or source is None, or the line or column is below 1.
         /// </exception>
+        [System.Text.Json.Serialization.JsonConstructor]
         public A11yFinding(
             string ruleId,
             A11yStatus status,
@@ -84,24 +93,9 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A finding needs a message.", nameof(message));
             }
-            if (line < 1)
-            {
-                throw new ArgumentException("A finding line is 1-based.", nameof(line));
-            }
-            if (column < 1)
-            {
-                throw new ArgumentException("A finding column is 1-based.", nameof(column));
-            }
-            if (source == A11ySource.None)
-            {
-                throw new ArgumentException("A finding needs a source.", nameof(source));
-            }
+            ValidateLocation(line, column, source);
 
-            string escaped = WebUtility.HtmlEncode(snippet);
-            if (escaped.Length > MaxSnippetLength)
-            {
-                escaped = escaped.Substring(0, MaxSnippetLength);
-            }
+            string escaped = EscapeSnippet(snippet);
 
             RuleId = ruleId;
             this.status = status;
@@ -170,6 +164,32 @@ namespace AnointedAutomation.A11yAudit
         public override string ToString()
         {
             return "[" + impact + "] " + RuleId + ": " + Message + " (" + Path + ")";
+        }
+
+        private static string EscapeSnippet(string snippet)
+        {
+            string escaped = WebUtility.HtmlEncode(snippet);
+            if (escaped.Length > MaxSnippetLength)
+            {
+                escaped = escaped.Substring(0, MaxSnippetLength);
+            }
+            return escaped;
+        }
+
+        private static void ValidateLocation(int line, int column, A11ySource source)
+        {
+            if (line < 1)
+            {
+                throw new ArgumentException("A finding line is 1-based.", nameof(line));
+            }
+            if (column < 1)
+            {
+                throw new ArgumentException("A finding column is 1-based.", nameof(column));
+            }
+            if (source == A11ySource.None)
+            {
+                throw new ArgumentException("A finding needs a source.", nameof(source));
+            }
         }
     }
 }

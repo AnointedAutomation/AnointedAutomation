@@ -69,7 +69,7 @@ namespace AnointedAutomation.Cryptography.Tests
                 if (error == null)
                 {
                     Assert.NotNull(result);
-                    Assert.Equal(content, result!.Content);
+                    Assert.Equal(content, result.Content);
                     decrypted++;
                 }
                 else

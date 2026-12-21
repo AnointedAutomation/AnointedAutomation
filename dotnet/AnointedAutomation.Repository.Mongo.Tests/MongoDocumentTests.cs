@@ -11,28 +11,38 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     /// </summary>
     public class MongoDocumentTests
     {
-        /// <summary>
-        /// Concrete implementation of MongoDocument for testing.
-        /// </summary>
-        private class TestMongoDocument : MongoDocument
+        [Fact]
+        public void Hierarchy_EachLevelExtendsThePreviousOne()
         {
-            public string? Name { get; set; }
+            Assert.IsAssignableFrom<MongoDocument>(new TestCreatedDocument());
+            Assert.IsAssignableFrom<CreatedMongoDocument>(new TestTimestampedDocument());
+            Assert.IsAssignableFrom<TimestampedMongoDocument>(new TestHistoriedDocument());
         }
 
-        private class TestCreatedDocument : CreatedMongoDocument
+        [Fact]
+        public void HistoriedDocument_UpdateHistory_StartsEmptyNotNull()
         {
+            TestHistoriedDocument doc = new TestHistoriedDocument();
+
+            Assert.NotNull(doc.UpdateHistory);
+            Assert.Empty(doc.UpdateHistory);
         }
 
-        private class TestTimestampedDocument : TimestampedMongoDocument
+        [Fact]
+        public void MongoDocument_AdditionalProperties_Work()
         {
-            public string? Description { get; set; }
+            // Arrange
+            TestMongoDocument doc = new TestMongoDocument();
+
+            // Act
+            doc.Id = "test-id";
+            doc.Name = "Test Name";
+
+            // Assert
+            Assert.Equal("test-id", doc.Id);
+            Assert.Equal("Test Name", doc.Name);
         }
 
-        private class TestHistoriedDocument : HistoriedMongoDocument
-        {
-        }
-
-        #region MongoDocument Tests
 
         [Fact]
         public void MongoDocument_EmptyId_IsLeftOutOfTheBsonDocument()
@@ -42,26 +52,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             MongoDB.Bson.BsonDocument bson = MongoDB.Bson.BsonExtensionMethods.ToBsonDocument(doc);
 
             Assert.False(bson.Contains("_id"));
-        }
-
-        [Fact]
-        public void MongoDocument_SetId_IsWrittenAsObjectId()
-        {
-            TestMongoDocument doc = new TestMongoDocument { Id = "507f1f77bcf86cd799439011" };
-
-            MongoDB.Bson.BsonDocument bson = MongoDB.Bson.BsonExtensionMethods.ToBsonDocument(doc);
-
-            Assert.Equal(MongoDB.Bson.BsonType.ObjectId, bson["_id"].BsonType);
-        }
-
-        [Fact]
-        public void MongoDocument_Id_DefaultsToEmptyString()
-        {
-            // Arrange & Act
-            TestMongoDocument doc = new TestMongoDocument();
-
-            // Assert
-            Assert.Equal(string.Empty, doc.Id);
         }
 
         [Fact]
@@ -92,39 +82,23 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public void MongoDocument_AdditionalProperties_Work()
+        public void MongoDocument_Id_DefaultsToEmptyString()
         {
-            // Arrange
+            // Arrange & Act
             TestMongoDocument doc = new TestMongoDocument();
 
-            // Act
-            doc.Id = "test-id";
-            doc.Name = "Test Name";
-
             // Assert
-            Assert.Equal("test-id", doc.Id);
-            Assert.Equal("Test Name", doc.Name);
-        }
-
-        #endregion
-
-        #region Timestamp hierarchy Tests
-
-        [Fact]
-        public void Hierarchy_EachLevelExtendsThePreviousOne()
-        {
-            Assert.IsAssignableFrom<MongoDocument>(new TestCreatedDocument());
-            Assert.IsAssignableFrom<CreatedMongoDocument>(new TestTimestampedDocument());
-            Assert.IsAssignableFrom<TimestampedMongoDocument>(new TestHistoriedDocument());
+            Assert.Equal(string.Empty, doc.Id);
         }
 
         [Fact]
-        public void TimestampedDocument_Timestamps_DefaultToDefaultDateTime()
+        public void MongoDocument_SetId_IsWrittenAsObjectId()
         {
-            TestTimestampedDocument doc = new TestTimestampedDocument();
+            TestMongoDocument doc = new TestMongoDocument { Id = "507f1f77bcf86cd799439011" };
 
-            Assert.Equal(default(DateTime), doc.CreatedAt);
-            Assert.Equal(default(DateTime), doc.UpdatedAt);
+            MongoDB.Bson.BsonDocument bson = MongoDB.Bson.BsonExtensionMethods.ToBsonDocument(doc);
+
+            Assert.Equal(MongoDB.Bson.BsonType.ObjectId, bson["_id"].BsonType);
         }
 
         [Fact]
@@ -146,12 +120,12 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public void HistoriedDocument_UpdateHistory_StartsEmptyNotNull()
+        public void TimestampedDocument_Timestamps_DefaultToDefaultDateTime()
         {
-            TestHistoriedDocument doc = new TestHistoriedDocument();
+            TestTimestampedDocument doc = new TestTimestampedDocument();
 
-            Assert.NotNull(doc.UpdateHistory);
-            Assert.Empty(doc.UpdateHistory);
+            Assert.Equal(default(DateTime), doc.CreatedAt);
+            Assert.Equal(default(DateTime), doc.UpdatedAt);
         }
 
         [Fact]
@@ -164,6 +138,25 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Empty(stamp.Fields);
         }
 
-        #endregion
+        private class TestCreatedDocument : CreatedMongoDocument
+        {
+        }
+
+        private class TestHistoriedDocument : HistoriedMongoDocument
+        {
+        }
+
+        /// <summary>
+        /// Concrete implementation of MongoDocument for testing.
+        /// </summary>
+        private class TestMongoDocument : MongoDocument
+        {
+            public string? Name { get; set; }
+        }
+
+        private class TestTimestampedDocument : TimestampedMongoDocument
+        {
+            public string? Description { get; set; }
+        }
     }
 }

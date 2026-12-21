@@ -94,6 +94,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Assert
             Assert.Null(exception);
+            Assert.NotNull(BsonClassMap.LookupClassMap(typeof(TestDerivedUser)).GetMemberMap(nameof(TestDerivedUser.TestProperty)));
         }
 
         [Fact]
@@ -124,6 +125,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Assert
             Assert.True(BsonClassMap.IsClassMapRegistered(typeof(AnotherDerivedUser)));
+            Assert.NotNull(BsonClassMap.LookupClassMap(typeof(AnotherDerivedUser)).GetMemberMap(nameof(AnotherDerivedUser.AnotherProperty)));
         }
 
         /// <summary>

@@ -15,7 +15,7 @@ using System.Net;
 namespace AnointedAutomation.APIMiddlewares.Tests
 {
     [Collection("Sequential")]
-    public class InvalidEndpointTrackerMiddlewareTests : IDisposable
+    public sealed class InvalidEndpointTrackerMiddlewareTests : IDisposable
     {
         public InvalidEndpointTrackerMiddlewareTests()
         {
@@ -290,7 +290,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             await middleware.InvokeAsync(context);
 
             // Assert - No logs should be added for 500 errors
-            System.Collections.Generic.IList<AnointedAutomation.Optimization.Logging.LogMessage> logs = IPBlacklistMiddleware.GetLogs();
+            System.Collections.Generic.IList<AnointedAutomation.Logging.LogMessage> logs = IPBlacklistMiddleware.GetLogs();
             Assert.Empty(logs);
         }
 
@@ -699,7 +699,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             }
 
             // Assert - Should have logged attempts
-            System.Collections.Generic.IList<AnointedAutomation.Optimization.Logging.LogMessage> logs = IPBlacklistMiddleware.GetLogs();
+            System.Collections.Generic.IList<AnointedAutomation.Logging.LogMessage> logs = IPBlacklistMiddleware.GetLogs();
             Assert.True(logs.Count >= 5, "Should have at least 5 log entries for failed attempts");
         }
 
@@ -774,7 +774,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             await middleware.InvokeAsync(context);
 
             // Assert - No logs should be added for a valid 200 response
-            System.Collections.Generic.IList<AnointedAutomation.Optimization.Logging.LogMessage> logs = IPBlacklistMiddleware.GetLogs();
+            System.Collections.Generic.IList<AnointedAutomation.Logging.LogMessage> logs = IPBlacklistMiddleware.GetLogs();
             Assert.Empty(logs);
         }
 

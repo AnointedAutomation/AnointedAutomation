@@ -12,10 +12,10 @@ namespace AnointedAutomation.Concepts.Conscience
     /// </summary>
     public interface IAgent
     {
-        /// <summary>The stable identity of the agent, for example <c>agent:reviewer-bot</c>.</summary>
-        string Id { get; }
 
         /// <summary>What the agent is, in plain words, for example <c>another AI agent</c>.</summary>
         string Description { get; }
+        /// <summary>The stable identity of the agent, for example <c>agent:reviewer-bot</c>.</summary>
+        string Id { get; }
     }
 }

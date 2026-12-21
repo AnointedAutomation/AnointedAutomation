@@ -11,6 +11,15 @@ namespace AnointedAutomation.SEO.Audit
     /// </summary>
     public sealed class PageAuditSummary
     {
+        /// <summary>Creates a summary with page, finding and score totals grouped by measure.</summary>
+        public PageAuditSummary((int Audited, int SkippedByCap, int Failed) pages,
+            (int Errors, int Warnings, int Info) findings, IReadOnlyList<PageFindingCount> topFindingCodes,
+            IReadOnlyList<PageScore> worstPages, (double? Average, int? Minimum) scores, IReadOnlyList<SeoFinding> crossPageFindings)
+            : this(pages.Audited, pages.SkippedByCap, pages.Failed, findings.Errors, findings.Warnings, findings.Info,
+                topFindingCodes, worstPages, scores.Average, scores.Minimum, crossPageFindings)
+        {
+        }
+
         /// <summary>Creates a summary.</summary>
         /// <param name="pagesAudited">How many pages were audited.</param>
         /// <param name="pagesSkippedByCap">How many page URLs the page cap left out.</param>
@@ -26,6 +35,7 @@ namespace AnointedAutomation.SEO.Audit
         /// <exception cref="ArgumentNullException">
         /// <paramref name="topFindingCodes"/>, <paramref name="worstPages"/> or <paramref name="crossPageFindings"/> is null.
         /// </exception>
+        [System.Text.Json.Serialization.JsonConstructor]
         public PageAuditSummary(
             int pagesAudited,
             int pagesSkippedByCap,

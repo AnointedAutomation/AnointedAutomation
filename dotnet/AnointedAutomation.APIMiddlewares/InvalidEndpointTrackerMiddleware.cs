@@ -5,7 +5,7 @@
 using AnointedAutomation.APIMiddleware.BotDefense;
 using AnointedAutomation.APIMiddleware.Objects;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Concurrent;
@@ -78,7 +78,7 @@ namespace AnointedAutomation.APIMiddleware
         {
             SweepIfDue();
 
-            string clientIP = APIUtility.GetClientPublicIPAddress(context);
+            string clientIP = ApiUtility.GetClientPublicIPAddress(context);
             string requestedPath = context.Request.Path;
 
             string? trustedCaller = null;
@@ -237,7 +237,7 @@ namespace AnointedAutomation.APIMiddleware
         private static void LogBanNotEnforced(string clientIP, string trustedCaller, HttpContext context)
         {
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                "InvalidEndpointTracker: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + APIUtility.DescribeRequest(context) + "."));
+                "InvalidEndpointTracker: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + ApiUtility.DescribeRequest(context) + "."));
         }
 
         private TimeSpan OffenseMemory()

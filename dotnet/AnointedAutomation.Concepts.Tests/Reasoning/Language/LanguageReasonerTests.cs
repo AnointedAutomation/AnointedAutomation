@@ -9,7 +9,7 @@ using AnointedAutomation.Concepts.Epistemics;
 using AnointedAutomation.Concepts.Reasoning;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using AnointedAutomation.Concepts.Tests.Reasoning.Canon;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
@@ -54,7 +54,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
             var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-bad-truth.json"));
             var logger = LogStoreCapture.Start();
 
-            await Assert.ThrowsAsync<InterpretationRejected>(() => Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None));
+            await Assert.ThrowsAsync<InterpretationRejectedException>(() => Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None));
 
             Assert.Contains(PromptComposer.Compose(LanguageKit.AbortionViolatesLove()).Id, Assert.Single(logger.Entries).Message);
         }
@@ -84,13 +84,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [Fact]
         public void Constructor_RequiresEveryDependency()
         {
-            var parser = LanguageKit.Parser();
             var model = new LanguageKit.FakeLanguageModel("{}");
             var clock = new CanonKit.FixedClock(CanonKit.Now);
 
-            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(NullArgument.Of<ILanguageModel>(), parser, clock); });
-            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(model, NullArgument.Of<InterpretationParser>(), clock); });
-            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(model, parser, NullArgument.Of<TimeProvider>()); });
+            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(NullArgument.Of<ILanguageModel>(), clock); });
+            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(model, NullArgument.Of<TimeProvider>()); });
         }
 
         [Fact]
@@ -144,7 +142,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         }
         private static LanguageReasoner Reasoner(ILanguageModel model)
         {
-            return new LanguageReasoner(model, LanguageKit.Parser(), new CanonKit.FixedClock(CanonKit.Now));
+            return new LanguageReasoner(model, new CanonKit.FixedClock(CanonKit.Now));
         }
     }
 }

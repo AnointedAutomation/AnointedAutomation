@@ -11,7 +11,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.SEO.Crawling
 {
@@ -140,17 +140,7 @@ namespace AnointedAutomation.SEO.Crawling
                     current = answer.Location;
                     continue;
                 }
-                return FetchAnswer.Followed(
-                    answer.statusCode.Value,
-                    answer.Body,
-                    answer.ContentType,
-                    answer.Vary,
-                    answer.XRobotsTag,
-                    answer.truncated,
-                    answer.bytesRead,
-                    url,
-                    current,
-                    hop);
+                return FetchAnswer.Followed(answer, url, current, hop);
             }
             return FetchAnswer.Failed(url, "The request was redirected more than " + options.maxRedirects + " times.");
         }
@@ -283,6 +273,34 @@ namespace AnointedAutomation.SEO.Crawling
             return "an unparseable URL";
         }
 
+        private static async Task<FetchAnswer> ReadAnswerAsync(HttpResponseMessage response, string url, int maxBytes, CancellationToken cancellationToken)
+        {
+            int statusCode = (int)response.StatusCode;
+            string? location = null;
+            if (IsRedirect(statusCode) && response.Headers.Location != null)
+            {
+                Uri next = response.Headers.Location.IsAbsoluteUri
+                    ? response.Headers.Location
+                    : new Uri(new Uri(url), response.Headers.Location);
+                location = next.ToString();
+            }
+            string? body = null;
+            long bytesRead = 0;
+            bool truncated = false;
+            if (statusCode == 200)
+            {
+                CappedBody capped = await ReadCappedAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
+                body = capped.Text;
+                bytesRead = capped.bytesRead;
+                truncated = capped.truncated;
+            }
+            MediaTypeHeaderValue? mediaType = response.Content.Headers.ContentType;
+            string? contentType = mediaType == null ? null : mediaType.ToString();
+            string? vary = response.Headers.TryGetValues("Vary", out IEnumerable<string>? varyValues) ? string.Join(", ", varyValues) : null;
+            string? xRobotsTag = response.Headers.TryGetValues("X-Robots-Tag", out IEnumerable<string>? robotValues) ? string.Join(", ", robotValues) : null;
+            return FetchAnswer.Once(statusCode, location, (body, truncated, bytesRead), (contentType, vary, xRobotsTag), url);
+        }
+
         /// <summary>
         /// Reads a body only up to the byte limit, so an oversized answer is never buffered whole. One more byte is
         /// probed at the limit, so a body cut there is flagged as truncated instead of passing as complete.
@@ -302,7 +320,7 @@ namespace AnointedAutomation.SEO.Crawling
                         {
                             break;
                         }
-                        buffer.Write(chunk, 0, read);
+                        await buffer.WriteAsync(chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     }
                     bool truncated = false;
                     if (buffer.Length >= maxBytes)
@@ -361,30 +379,7 @@ namespace AnointedAutomation.SEO.Crawling
                                 return FetchAnswer.Blocked(followed, followedReason);
                             }
                         }
-                        int statusCode = (int)response.StatusCode;
-                        string? location = null;
-                        if (IsRedirect(statusCode) && response.Headers.Location != null)
-                        {
-                            Uri next = response.Headers.Location.IsAbsoluteUri
-                                ? response.Headers.Location
-                                : new Uri(new Uri(url), response.Headers.Location);
-                            location = next.ToString();
-                        }
-                        string? body = null;
-                        long bytesRead = 0;
-                        bool truncated = false;
-                        if (statusCode == 200)
-                        {
-                            CappedBody capped = await ReadCappedAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
-                            body = capped.Text;
-                            bytesRead = capped.bytesRead;
-                            truncated = capped.truncated;
-                        }
-                        MediaTypeHeaderValue? mediaType = response.Content.Headers.ContentType;
-                        string? contentType = mediaType == null ? null : mediaType.ToString();
-                        string? vary = response.Headers.TryGetValues("Vary", out IEnumerable<string>? varyValues) ? string.Join(", ", varyValues) : null;
-                        string? xRobotsTag = response.Headers.TryGetValues("X-Robots-Tag", out IEnumerable<string>? robotValues) ? string.Join(", ", robotValues) : null;
-                        return FetchAnswer.Once(statusCode, location, body, contentType, vary, xRobotsTag, truncated, bytesRead, url, url);
+                        return await ReadAnswerAsync(response, url, maxBytes, cancellationToken).ConfigureAwait(false);
                     }
                 }
             }
@@ -483,11 +478,11 @@ namespace AnointedAutomation.SEO.Crawling
                 this.bytesRead = bytesRead;
             }
 
+            internal long bytesRead { get; }
+
             internal string Text { get; }
 
             internal bool truncated { get; }
-
-            internal long bytesRead { get; }
         }
     }
 }

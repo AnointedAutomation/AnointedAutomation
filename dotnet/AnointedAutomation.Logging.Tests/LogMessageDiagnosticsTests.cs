@@ -2,7 +2,8 @@
 
 // Edited by Takeria Thompson
 using System;
-using AnointedAutomation.Optimization.Logging;
+using System.Threading.Tasks;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Logging.Tests
@@ -137,6 +138,72 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal(id, log.id);
         }
 
+        /// <summary>
+        /// Proves a structured-property factory called from an async method records the source method, not MoveNext.
+        /// </summary>
+        [Fact]
+        public async Task PropertyFactory_InAsyncMethod_RecordsSourceCaller()
+        {
+            await Task.Yield();
+
+            LogMessage log = LogMessage.Warning("async properties", ("orderId", 8));
+
+            Assert.Equal(nameof(PropertyFactory_InAsyncMethod_RecordsSourceCaller), log.CallerMemberName);
+            Assert.EndsWith("LogMessageDiagnosticsTests.cs", log.CallerFilePath);
+            Assert.True(log.callerLineNumber > 0);
+            Assert.DoesNotContain("MoveNext", log.LocalOperationName);
+            Assert.StartsWith($"LogMessageDiagnosticsTests.{nameof(PropertyFactory_InAsyncMethod_RecordsSourceCaller)}:", log.LocalOperationName);
+        }
+
+        /// <summary>
+        /// Proves the params property packer keeps every supplied property in order and skips an empty key.
+        /// </summary>
+        [Fact]
+        public void PropertyFactory_PacksAllPropertiesAndSkipsEmptyKeys()
+        {
+            LogMessage log = LogMessage.Warning("many properties", ("a", 1), ("", 2), ("b", 3), ("c", 4));
+
+            Assert.NotNull(log.StructuredProperties);
+            Assert.Equal(3, log.StructuredProperties.Count);
+            Assert.Equal(1, log.StructuredProperties["a"]);
+            Assert.Equal(3, log.StructuredProperties["b"]);
+            Assert.Equal(4, log.StructuredProperties["c"]);
+        }
+
+        /// <summary>
+        /// Proves a structured-property factory captures the same caller file, member and line as the plain overload.
+        /// </summary>
+        [Fact]
+        public void PropertyFactory_RecordsCallerFileMemberAndLine()
+        {
+            LogMessage log = LogMessage.Warning("caller properties", ("orderId", 7));
+
+            Assert.Equal(nameof(PropertyFactory_RecordsCallerFileMemberAndLine), log.CallerMemberName);
+            Assert.EndsWith("LogMessageDiagnosticsTests.cs", log.CallerFilePath);
+            Assert.True(log.callerLineNumber > 0);
+            Assert.Equal($"LogMessageDiagnosticsTests.{nameof(PropertyFactory_RecordsCallerFileMemberAndLine)}:{log.callerLineNumber}", log.LocalOperationName);
+        }
+
+        /// <summary>
+        /// Proves SafeText still catches recoverable formatting failures without throwing.
+        /// </summary>
+        [Fact]
+        public void SafeText_FormattingFailure_ReturnsFallbackText()
+        {
+            string? text = LogMessage.SafeText(new ThrowingFormatToString());
+
+            Assert.Equal("<AnointedAutomation.Logging.Tests.LogMessageDiagnosticsTests+ThrowingFormatToString ToString threw InvalidOperationException>", text);
+        }
+
+        /// <summary>
+        /// Proves SafeText lets an OutOfMemoryException propagate instead of hiding it as property text.
+        /// </summary>
+        [Fact]
+        public void SafeText_OutOfMemoryException_Propagates()
+        {
+            Assert.Throws<OutOfMemoryException>(() => LogMessage.SafeText(new OutOfMemoryToString()));
+        }
+
         [Fact]
         public void ThrowingSubscriber_DoesNotReachCallerOrOtherSubscribers()
         {
@@ -169,6 +236,26 @@ namespace AnointedAutomation.Logging.Tests
             {
                 LogMessage.LogAdded -= throwing;
                 LogMessage.LogAdded -= second;
+            }
+        }
+
+        private sealed class OutOfMemoryToString
+        {
+            public override string ToString() => Fail();
+
+            private static string Fail()
+            {
+                throw new OutOfMemoryException("simulated out of memory");
+            }
+        }
+
+        private sealed class ThrowingFormatToString
+        {
+            public override string ToString() => Fail();
+
+            private static string Fail()
+            {
+                throw new InvalidOperationException("format failed");
             }
         }
     }

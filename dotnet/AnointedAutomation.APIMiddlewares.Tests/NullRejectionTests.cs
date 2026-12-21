@@ -101,7 +101,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         [Fact]
         public void IPBlacklistMiddleware_AddLog_RejectsANullMessage()
         {
-            Assert.Throws<ArgumentNullException>(() => IPBlacklistMiddleware.AddLog(NullArgument.Of<AnointedAutomation.Optimization.Logging.LogMessage>()));
+            Assert.Throws<ArgumentNullException>(() => IPBlacklistMiddleware.AddLog(NullArgument.Of<AnointedAutomation.Logging.LogMessage>()));
         }
 
         [Fact]
@@ -114,7 +114,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         [Fact]
         public void Middlewares_RejectANullNextDelegate()
         {
-            Assert.Throws<ArgumentNullException>(() => new EndpointAccessMiddleware(NullArgument.Of<RequestDelegate>(), null));
+            Assert.Throws<ArgumentNullException>(() => new EndpointAccessMiddleware(NullArgument.Of<RequestDelegate>()));
             Assert.Throws<ArgumentNullException>(() => new IPBlacklistMiddleware(NullArgument.Of<RequestDelegate>()));
             Assert.Throws<ArgumentNullException>(() => new InvalidEndpointTrackerMiddleware(NullArgument.Of<RequestDelegate>(), TrackerTestOptions.Create()));
         }

@@ -55,14 +55,10 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         /// <summary>
-        /// Gets or sets the unique identifier for the billing record (user ID).
-        /// </summary>
-        [DataMember]
-        public string? _id { get; set; }
-
-        /// <summary>
         /// Keep a billign address on file
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         [DataMember]
         public Address? AdressBilling
         {
@@ -72,6 +68,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the list of order IDs associated with this billing record.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
         [DataMember]
         public List<string>? Orders
         {
@@ -81,6 +79,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Credit cards, billing, etc
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [Newtonsoft.Json.JsonProperty(Order = 3)]
         [DataMember]
         public PaymentCredentials? PaymentTypesOnFile
         {
@@ -90,6 +90,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// All purchases made
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [Newtonsoft.Json.JsonProperty(Order = 4)]
         [DataMember]
         public List<Purchase>? Purchases
         {
@@ -99,6 +101,8 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Purchases that have been refunded
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [Newtonsoft.Json.JsonProperty(Order = 5)]
         [DataMember]
         public List<Purchase>? Refunds
         {
@@ -108,11 +112,21 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Subscriptions
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        [Newtonsoft.Json.JsonProperty(Order = 6)]
         [DataMember]
         public List<Subscription>? Subscriptions
         {
             get; set;
         }
+
+        /// <summary>
+        /// Gets or sets the unique identifier for the billing record (user ID).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
+        [DataMember]
+        public string? _id { get; set; }
 
         /// <summary>
         /// Gets the primary payment method on file (credit card or payee info).

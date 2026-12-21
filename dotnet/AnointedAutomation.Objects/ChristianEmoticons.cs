@@ -8,8 +8,35 @@ namespace AnointedAutomation.Objects
     /// </summary>
     public static class ChristianEmoticons
     {
+        /// <summary>Angel</summary>
+        public const string Angel = "👼";
+
+        /// <summary>Bible/Book</summary>
+        public const string Bible = "📖";
+
+        /// <summary>Candle</summary>
+        public const string Candle = "🕯️";
+
+        /// <summary>Church</summary>
+        public const string Church = "⛪";
+
+        /// <summary>Dagger (text symbol often used as cross)</summary>
+        public const string Dagger = "†";
+
+        /// <summary>Dove (Holy Spirit)</summary>
+        public const string Dove = "🕊️";
+
+        /// <summary>Fish (Ichthys)</summary>
+        public const string Fish = "🐟";
+
+        /// <summary>Heart (Love/Charity)</summary>
+        public const string Heart = "❤️";
+
         /// <summary>Latin Cross</summary>
         public const string LatinCross = "✝️";
+
+        /// <summary>Maltese Cross</summary>
+        public const string MalteseCross = "✠";
 
         /// <summary>Orthodox Cross</summary>
         public const string OrthodoxCross = "☦️";
@@ -17,37 +44,10 @@ namespace AnointedAutomation.Objects
         /// <summary>Outlined Latin Cross</summary>
         public const string OutlinedCross = "✟";
 
-        /// <summary>Maltese Cross</summary>
-        public const string MalteseCross = "✠";
-
-        /// <summary>Dagger (text symbol often used as cross)</summary>
-        public const string Dagger = "†";
-
         /// <summary>Praying Hands</summary>
         public const string PrayingHands = "🙏";
 
-        /// <summary>Church</summary>
-        public const string Church = "⛪";
-
-        /// <summary>Bible/Book</summary>
-        public const string Bible = "📖";
-
-        /// <summary>Dove (Holy Spirit)</summary>
-        public const string Dove = "🕊️";
-
-        /// <summary>Angel</summary>
-        public const string Angel = "👼";
-
         /// <summary>Star (of Bethlehem)</summary>
         public const string Star = "⭐";
-
-        /// <summary>Fish (Ichthys)</summary>
-        public const string Fish = "🐟";
-
-        /// <summary>Candle</summary>
-        public const string Candle = "🕯️";
-
-        /// <summary>Heart (Love/Charity)</summary>
-        public const string Heart = "❤️";
     }
 }

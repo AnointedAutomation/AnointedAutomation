@@ -13,7 +13,7 @@ using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
 using AnointedAutomation.Concepts.Reasoning.Language;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Concepts.Anthropic
 {
@@ -113,59 +113,16 @@ namespace AnointedAutomation.Concepts.Anthropic
                 OutputConfig = new OutputConfig { Format = new JsonOutputFormat { Schema = replySchema } },
             };
 
-            for (int attempt = 1; ; attempt++)
+            int attempt = 0;
+            while (true)
             {
+                attempt++;
                 RetryAfterSlot retryAfter = new RetryAfterSlot();
                 RetryAfterRecorder.Current.Value = retryAfter;
-                try
+                string? reply = await TryComplete(request, attempt, retryAfter, ct).ConfigureAwait(false);
+                if (reply != null)
                 {
-                    Message message = await client.Messages.Create(request, ct).ConfigureAwait(false);
-                    return ReadText(message);
-                }
-                catch (AnthropicUnauthorizedException ex)
-                {
-                    throw LogAuthFailure(ex, 401);
-                }
-                catch (AnthropicForbiddenException ex)
-                {
-                    throw LogAuthFailure(ex, 403);
-                }
-                catch (AnthropicRateLimitException ex)
-                {
-                    await LogAndBackoff(ex, "429 rate limit", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (AnthropicRequestTimeoutException ex)
-                {
-                    await LogAndBackoff(ex, "408 request timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (AnthropicOverloadedException ex)
-                {
-                    await LogAndBackoff(ex, "overloaded", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (Anthropic5xxException ex)
-                {
-                    await LogAndBackoff(ex, "5xx server error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (AnthropicIOException ex)
-                {
-                    await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
-                {
-                    await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (TimeoutException ex)
-                {
-                    await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (HttpRequestException ex)
-                {
-                    await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
-                }
-                catch (AnthropicApiException ex)
-                {
-                    LogMessage.Error($"Anthropic request to model {model} failed with a non-retryable error on attempt {attempt}; request id {ex.RequestID}.", ex);
-                    throw;
+                    return reply;
                 }
             }
         }
@@ -215,6 +172,62 @@ namespace AnointedAutomation.Concepts.Anthropic
             }
 
             return text.ToString();
+        }
+
+        private async Task<string?> TryComplete(MessageCreateParams request, int attempt, RetryAfterSlot retryAfter, CancellationToken ct)
+        {
+            try
+            {
+                Message message = await client.Messages.Create(request, ct).ConfigureAwait(false);
+                return ReadText(message);
+            }
+            catch (AnthropicUnauthorizedException ex)
+            {
+                throw LogAuthFailure(ex, 401);
+            }
+            catch (AnthropicForbiddenException ex)
+            {
+                throw LogAuthFailure(ex, 403);
+            }
+            catch (AnthropicRateLimitException ex)
+            {
+                await LogAndBackoff(ex, "429 rate limit", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (AnthropicRequestTimeoutException ex)
+            {
+                await LogAndBackoff(ex, "408 request timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (AnthropicOverloadedException ex)
+            {
+                await LogAndBackoff(ex, "overloaded", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (Anthropic5xxException ex)
+            {
+                await LogAndBackoff(ex, "5xx server error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (AnthropicIOException ex)
+            {
+                await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+            {
+                await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (TimeoutException ex)
+            {
+                await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex)
+            {
+                await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+            }
+            catch (AnthropicApiException ex)
+            {
+                LogMessage.Error($"Anthropic request to model {model} failed with a non-retryable error on attempt {attempt}; request id {ex.RequestID}.", ex);
+                throw;
+            }
+
+            return null;
         }
     }
 }

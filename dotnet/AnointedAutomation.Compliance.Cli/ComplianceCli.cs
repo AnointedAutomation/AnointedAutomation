@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using AnointedAutomation.Compliance;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Compliance.Cli
 {
@@ -38,20 +38,9 @@ namespace AnointedAutomation.Compliance.Cli
         /// <returns>The process exit code: 0 when the failure rule is met, 1 when it is not, 2 on a usage error.</returns>
         public static int Run(string[] args, TextWriter output, TextWriter error)
         {
-            if (args == null)
-            {
-                throw new ArgumentNullException(nameof(args));
-            }
-
-            if (output == null)
-            {
-                throw new ArgumentNullException(nameof(output));
-            }
-
-            if (error == null)
-            {
-                throw new ArgumentNullException(nameof(error));
-            }
+            ArgumentNullException.ThrowIfNull(args);
+            ArgumentNullException.ThrowIfNull(output);
+            ArgumentNullException.ThrowIfNull(error);
 
             if (args.Length == 1 && (string.Equals(args[0], "--help", StringComparison.Ordinal) || string.Equals(args[0], "-h", StringComparison.Ordinal) || string.Equals(args[0], "help", StringComparison.Ordinal)))
             {
@@ -72,107 +61,7 @@ namespace AnointedAutomation.Compliance.Cli
                 return UsageExitCode;
             }
 
-            // The baseline is read only when it decides the exit code. A named file that is missing is a usage error, never an
-            // empty backlog, so a typo in the path cannot make every failing control look new or old.
-            ComplianceBaseline baseline = new ComplianceBaseline { FailingControls = new List<string>() };
-            if (command.BaselinePath != null && !command.UpdateBaseline)
-            {
-                if (!File.Exists(command.BaselinePath))
-                {
-                    LogMessage.Warning("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' does not exist.");
-                    error.WriteLine("The baseline file does not exist: " + command.BaselinePath + ". Check the --baseline path, or create it with --update-baseline.");
-                    return UsageExitCode;
-                }
-
-                try
-                {
-                    baseline = ComplianceBaseline.Load(command.BaselinePath);
-                }
-                catch (IOException ex)
-                {
-                    return BaselineUnreadable(command, error, ex);
-                }
-                catch (UnauthorizedAccessException ex)
-                {
-                    return BaselineUnreadable(command, error, ex);
-                }
-                catch (System.Text.Json.JsonException ex)
-                {
-                    return BaselineUnreadable(command, error, ex);
-                }
-                catch (InvalidOperationException ex)
-                {
-                    return BaselineUnreadable(command, error, ex);
-                }
-            }
-
-            ComplianceRun run;
-            try
-            {
-                run = Audit(command);
-            }
-            catch (IOException ex)
-            {
-                return AuditFailed(command, error, ex);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                return AuditFailed(command, error, ex);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return AuditFailed(command, error, ex);
-            }
-            catch (ArgumentException ex)
-            {
-                return AuditFailed(command, error, ex);
-            }
-
-            try
-            {
-                if (command.JsonPath != null)
-                {
-                    WriteReport(command.JsonPath, ComplianceJson.Serialize(run));
-                }
-
-                if (command.SarifPath != null)
-                {
-                    WriteReport(command.SarifPath, SarifExport.ToSarif(run));
-                }
-
-                if (command.SoaPath != null)
-                {
-                    WriteReport(command.SoaPath, StatementOfApplicabilityDraft.FromRun(run).ToMarkdown());
-                }
-
-                if (command.UpdateBaseline && command.BaselinePath != null)
-                {
-                    baseline = ComplianceBaseline.Write(command.BaselinePath, run);
-                }
-            }
-            catch (IOException ex)
-            {
-                return WriteFailed(command, error, ex);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                return WriteFailed(command, error, ex);
-            }
-            catch (ArgumentException ex)
-            {
-                return WriteFailed(command, error, ex);
-            }
-            catch (NotSupportedException ex)
-            {
-                return WriteFailed(command, error, ex);
-            }
-
-            List<ControlResult> failures = command.FailOn == FailOn.New
-                ? baseline.NewFailures(run)
-                : new List<ControlResult>(run.Controls.FindAll(control => control.status == ControlStatus.Fail));
-
-            WriteSummary(output, run, failures, command.FailOn);
-            return command.FailOn == FailOn.None || failures.Count == 0 ? 0 : FindingsExitCode;
+            return Execute(command, output, error);
         }
 
         /// <summary>
@@ -222,6 +111,116 @@ namespace AnointedAutomation.Compliance.Cli
             return UsageExitCode;
         }
 
+        private static int Execute(ComplianceCommand command, TextWriter output, TextWriter error)
+        {
+            int readStatus = ReadBaseline(command, error, out ComplianceBaseline baseline);
+            if (readStatus != 0)
+            {
+                return readStatus;
+            }
+            ComplianceRun run;
+            try
+            {
+                run = Audit(command);
+            }
+            catch (IOException ex)
+            {
+                return AuditFailed(command, error, ex);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return AuditFailed(command, error, ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return AuditFailed(command, error, ex);
+            }
+            catch (ArgumentException ex)
+            {
+                return AuditFailed(command, error, ex);
+            }
+
+            return Report(command, run, baseline, output, error);
+        }
+
+        private static string Location(Finding? first)
+        {
+            if (first == null)
+            {
+                return string.Empty;
+            }
+            return " [" + (first.FilePath.Length == 0 ? "repository" : first.FilePath + ":" + first.line) + "]";
+        }
+
+        private static int ReadBaseline(ComplianceCommand command, TextWriter error, out ComplianceBaseline baseline)
+        {
+            // The baseline is read only when it decides the exit code. A named file that is missing is a usage error, never an
+            // empty backlog, so a typo in the path cannot make every failing control look new or old.
+            baseline = new ComplianceBaseline { FailingControls = new List<string>() };
+            if (command.BaselinePath != null && !command.UpdateBaseline)
+            {
+                if (!File.Exists(command.BaselinePath))
+                {
+                    LogMessage.Warning("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' does not exist.");
+                    error.WriteLine("The baseline file does not exist: " + command.BaselinePath + ". Check the --baseline path, or create it with --update-baseline.");
+                    return UsageExitCode;
+                }
+
+                try
+                {
+                    baseline = ComplianceBaseline.Load(command.BaselinePath);
+                }
+                catch (IOException ex)
+                {
+                    return BaselineUnreadable(command, error, ex);
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    return BaselineUnreadable(command, error, ex);
+                }
+                catch (System.Text.Json.JsonException ex)
+                {
+                    return BaselineUnreadable(command, error, ex);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return BaselineUnreadable(command, error, ex);
+                }
+            }
+            return 0;
+        }
+
+        private static int Report(ComplianceCommand command, ComplianceRun run, ComplianceBaseline baseline, TextWriter output, TextWriter error)
+        {
+            try
+            {
+                baseline = WriteOutputs(command, run, baseline);
+            }
+            catch (IOException ex)
+            {
+                return WriteFailed(command, error, ex);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return WriteFailed(command, error, ex);
+            }
+            catch (ArgumentException ex)
+            {
+                return WriteFailed(command, error, ex);
+            }
+            catch (NotSupportedException ex)
+            {
+                return WriteFailed(command, error, ex);
+            }
+
+            List<ControlResult> failures = command.FailOn == FailOn.New
+                ? baseline.NewFailures(run)
+                : new List<ControlResult>(run.Controls.FindAll(control => control.status == ControlStatus.Fail));
+
+            WriteSummary(output, run, failures, command.FailOn);
+            return command.FailOn == FailOn.None || failures.Count == 0 ? 0 : FindingsExitCode;
+        }
+
         /// <summary>
         /// The usage text.
         /// </summary>
@@ -252,6 +251,30 @@ namespace AnointedAutomation.Compliance.Cli
                 ex);
             error.WriteLine("A report or baseline file could not be written: " + ex.Message);
             return UsageExitCode;
+        }
+
+        private static ComplianceBaseline WriteOutputs(ComplianceCommand command, ComplianceRun run, ComplianceBaseline baseline)
+        {
+            if (command.JsonPath != null)
+            {
+                WriteReport(command.JsonPath, ComplianceJson.Serialize(run));
+            }
+
+            if (command.SarifPath != null)
+            {
+                WriteReport(command.SarifPath, SarifExport.ToSarif(run));
+            }
+
+            if (command.SoaPath != null)
+            {
+                WriteReport(command.SoaPath, StatementOfApplicabilityDraft.FromRun(run).ToMarkdown());
+            }
+
+            if (command.UpdateBaseline && command.BaselinePath != null)
+            {
+                baseline = ComplianceBaseline.Write(command.BaselinePath, run);
+            }
+            return baseline;
         }
 
         /// <summary>
@@ -302,9 +325,7 @@ namespace AnointedAutomation.Compliance.Cli
             foreach (ControlResult failure in failures)
             {
                 Finding? first = failure.Findings.Count > 0 ? failure.Findings[0] : null;
-                string location = first == null
-                    ? string.Empty
-                    : " [" + (first.FilePath.Length == 0 ? "repository" : first.FilePath + ":" + first.line) + "]";
+                string location = Location(first);
                 output.WriteLine("- " + failure.ControlId + ": " + failure.Title + location);
                 if (first != null)
                 {

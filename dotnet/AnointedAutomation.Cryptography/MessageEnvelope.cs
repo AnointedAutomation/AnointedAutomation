@@ -75,19 +75,22 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
+        /// Gets the sender's device identifier, or null.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string? DeviceId { get; }
+
+        /// <summary>
         /// Gets the sender's identity keys.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IdentityKeys Identity { get; }
 
         /// <summary>
         /// Gets the sender's user identifier.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string UserId { get; }
-
-        /// <summary>
-        /// Gets the sender's device identifier, or null.
-        /// </summary>
-        public string? DeviceId { get; }
     }
 
     /// <summary>
@@ -119,37 +122,44 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// Gets the device identifier.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string DeviceId { get; }
 
         /// <summary>
         /// Gets the 32 byte identity public key.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public byte[] IdentityPublicKey { get; }
-
-        /// <summary>
-        /// Gets the signed prekey identifier.
-        /// </summary>
-        public uint SignedPrekeyId { get; }
-
-        /// <summary>
-        /// Gets the 32 byte signed prekey public key.
-        /// </summary>
-        public byte[] SignedPrekeyPublic { get; }
-
-        /// <summary>
-        /// Gets the 64 byte identity signature over the signed prekey.
-        /// </summary>
-        public byte[] SignedPrekeySignature { get; }
 
         /// <summary>
         /// Gets the one-time prekey identifier, or null.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public uint? OneTimePrekeyId { get; }
 
         /// <summary>
         /// Gets the 32 byte one-time prekey public key, or null.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public byte[]? OneTimePrekeyPublic { get; }
+
+        /// <summary>
+        /// Gets the signed prekey identifier.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public uint SignedPrekeyId { get; }
+
+        /// <summary>
+        /// Gets the 32 byte signed prekey public key.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public byte[] SignedPrekeyPublic { get; }
+
+        /// <summary>
+        /// Gets the 64 byte identity signature over the signed prekey.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public byte[] SignedPrekeySignature { get; }
     }
 
     /// <summary>
@@ -167,17 +177,20 @@ namespace AnointedAutomation.Cryptography
         /// <summary>
         /// Gets the envelope bytes.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public byte[] Bytes { get; }
-
-        /// <summary>
-        /// Gets the identifiers of the devices whose key was wrapped.
-        /// </summary>
-        public IReadOnlyList<string> WrappedDeviceIds { get; }
 
         /// <summary>
         /// Gets the identifiers of the devices that were skipped.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReadOnlyList<string> SkippedDeviceIds { get; }
+
+        /// <summary>
+        /// Gets the identifiers of the devices whose key was wrapped.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public IReadOnlyList<string> WrappedDeviceIds { get; }
     }
 
     /// <summary>
@@ -195,29 +208,34 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>
+        /// Gets the message content.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public byte[] Content { get; }
+
+        /// <summary>
+        /// Gets the conversation identifier, or null.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string? ConversationId { get; }
+
+        /// <summary>
+        /// Gets the sender's device identifier, or null.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string? SenderDeviceId { get; }
+
+        /// <summary>
         /// Gets the 32 byte Ed25519 identity public key of the sender.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public byte[] SenderIdentityKey { get; }
 
         /// <summary>
         /// Gets the sender's user identifier.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string SenderUserId { get; }
-
-        /// <summary>
-        /// Gets the sender's device identifier, or null.
-        /// </summary>
-        public string? SenderDeviceId { get; }
-
-        /// <summary>
-        /// Gets the conversation identifier, or null.
-        /// </summary>
-        public string? ConversationId { get; }
-
-        /// <summary>
-        /// Gets the message content.
-        /// </summary>
-        public byte[] Content { get; }
     }
 
     /// <summary>
@@ -232,6 +250,12 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     public static class MessageEnvelope
     {
+        private const int ContentKeyLength = AesGcm256.KeyLength;
+        private const int EphemeralKeyLength = X25519.KeyLength;
+        private const byte Format = 0x01;
+        private const int IdentityKeyLength = Ed25519.PublicKeyLength;
+        private const int MaxCiphertextLength = MaxWrapperBytes + TagLength;
+
         /// <summary>
         /// The largest message content, in bytes.
         /// </summary>
@@ -242,19 +266,101 @@ namespace AnointedAutomation.Cryptography
         /// </summary>
         public const int MaxRecipients = 64;
 
-        private const byte Format = 0x01;
-        private const byte OneTimePrekeyFlag = 0x01;
-        private const int IdentityKeyLength = Ed25519.PublicKeyLength;
-        private const int EphemeralKeyLength = X25519.KeyLength;
-        private const int ContentKeyLength = AesGcm256.KeyLength;
+        private const int MaxWrapperBytes = IdentityKeyLength + 1 + 255 + 1 + IdentityText.MaximumDeviceIdLength + 1 + 255 + 4 + MaxContentBytes;
         private const int NonceLength = AesGcm256.NonceLength;
+        private const byte OneTimePrekeyFlag = 0x01;
+        private const int SignatureLength = Ed25519.SignatureLength;
         private const int TagLength = AesGcm256.TagLength;
         private const int WrappedKeyLength = ContentKeyLength + TagLength;
-        private const int SignatureLength = Ed25519.SignatureLength;
-        private const int MaxWrapperBytes = IdentityKeyLength + 1 + 255 + 1 + IdentityText.MaximumDeviceIdLength + 1 + 255 + 4 + MaxContentBytes;
-        private const int MaxCiphertextLength = MaxWrapperBytes + TagLength;
-        private static readonly byte[] WrapKeyLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.Envelope.WrapKey");
+
         private static readonly byte[] SignatureLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.Envelope.Signature");
+        private static readonly byte[] WrapKeyLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.Envelope.WrapKey");
+
+        /// <summary>
+        /// Decrypts an envelope as one device and authenticates the sender.
+        /// </summary>
+        /// <param name="envelope">The envelope bytes.</param>
+        /// <param name="myDeviceId">The identifier of the decrypting device.</param>
+        /// <param name="signedPrekeyPrivate">The 32 byte private key of the device's signed prekey.</param>
+        /// <param name="oneTimePrekeyLookup">Returns the private key for a one-time prekey identifier, or null.</param>
+        /// <returns>The sender and the content.</returns>
+        /// <exception cref="ArgumentNullException">The lookup is null.</exception>
+        /// <exception cref="EnvelopeException">The envelope is malformed, meant for another device, or fails authentication.</exception>
+        public static DecryptedEnvelope Decrypt(ReadOnlySpan<byte> envelope, string myDeviceId, ReadOnlySpan<byte> signedPrekeyPrivate, Func<uint, byte[]?> oneTimePrekeyLookup)
+        {
+            ArgumentNullException.ThrowIfNull(oneTimePrekeyLookup);
+            if (signedPrekeyPrivate.Length != EphemeralKeyLength)
+            {
+                throw new EnvelopeException(EnvelopeError.Malformed);
+            }
+
+            if (envelope.Length < 1 + EphemeralKeyLength + NonceLength + 2 + 1 + 1 + 1 + NonceLength + WrappedKeyLength + 4 + TagLength + SignatureLength)
+            {
+                throw new EnvelopeException(EnvelopeError.Malformed);
+            }
+
+            int offset = 0;
+            (byte[] ephemeralPublic, byte[] contentNonce, int recipientCount) = ReadHeader(envelope, ref offset);
+
+            (bool hasOneTime, uint oneTimeId, byte[] wrapNonce, byte[] wrappedKey, string? deviceId) = ReadRecipient(envelope, ref offset, recipientCount, myDeviceId);
+
+            int ciphertextLength = ReadCiphertextLength(envelope, ref offset);
+
+            ReadOnlySpan<byte> header = envelope.Slice(0, offset - 4);
+            ReadOnlySpan<byte> ciphertext = envelope.Slice(offset, ciphertextLength);
+            ReadOnlySpan<byte> signature = envelope.Slice(offset + ciphertextLength, SignatureLength);
+            byte[] ikm = SecretBuffer.Allocate(hasOneTime ? 64 : 32);
+            byte[] wrapKey = SecretBuffer.Allocate(ContentKeyLength);
+            byte[] contentKey = SecretBuffer.Allocate(ContentKeyLength);
+            byte[] wrapper = SecretBuffer.Allocate(ciphertextLength - TagLength);
+            try
+            {
+                AgreeKeys(signedPrekeyPrivate, ephemeralPublic, ikm, oneTimeId, hasOneTime, oneTimePrekeyLookup);
+
+                Span<byte> info = stackalloc byte[WrapKeyLabel.Length + 1 + EphemeralKeyLength + 1 + IdentityText.MaximumDeviceIdLength + 1 + 4];
+                WrapKeyLabel.CopyTo(info);
+                int infoOffset = WrapKeyLabel.Length;
+                info[infoOffset] = 0;
+                infoOffset++;
+                ephemeralPublic.CopyTo(info.Slice(infoOffset));
+                infoOffset += EphemeralKeyLength;
+                ReadOnlySpan<byte> deviceBytes = Encoding.ASCII.GetBytes(deviceId!);
+                info[infoOffset] = (byte)deviceBytes.Length;
+                infoOffset++;
+                deviceBytes.CopyTo(info.Slice(infoOffset));
+                infoOffset += deviceBytes.Length;
+                info[infoOffset] = hasOneTime ? OneTimePrekeyFlag : (byte)0;
+                infoOffset++;
+                if (hasOneTime)
+                {
+                    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(info.Slice(infoOffset), oneTimeId);
+                    infoOffset += 4;
+                }
+
+                Hkdf.DeriveSha256(ikm, ReadOnlySpan<byte>.Empty, info.Slice(0, infoOffset), wrapKey);
+                byte[] wrapAad = new byte[EphemeralKeyLength + deviceBytes.Length];
+                ephemeralPublic.CopyTo(wrapAad, 0);
+                deviceBytes.CopyTo(wrapAad.AsSpan(EphemeralKeyLength));
+                if (!AesGcm256.TryOpen(wrapKey, wrapNonce, wrappedKey, wrapAad, contentKey))
+                {
+                    throw new EnvelopeException(EnvelopeError.WrapAuthFailed);
+                }
+
+                if (!AesGcm256.TryOpen(contentKey, contentNonce, ciphertext, header, wrapper))
+                {
+                    throw new EnvelopeException(EnvelopeError.ContentAuthFailed);
+                }
+
+                return ReadWrapper(wrapper, envelope, offset, ciphertextLength, header, ciphertext, signature);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(ikm);
+                CryptographicOperations.ZeroMemory(wrapKey);
+                CryptographicOperations.ZeroMemory(contentKey);
+                CryptographicOperations.ZeroMemory(wrapper);
+            }
+        }
 
         /// <summary>
         /// Encrypts content for a set of recipient devices with fresh randomness.
@@ -316,113 +422,22 @@ namespace AnointedAutomation.Cryptography
         /// <returns>The envelope and the wrapped and skipped device identifiers.</returns>
         internal static EncryptedEnvelope EncryptForDevices(ReadOnlySpan<byte> content, SenderIdentity sender, IReadOnlyList<RecipientDevice> devices, string? conversationId, EncryptRandomness randomness)
         {
-            ArgumentNullException.ThrowIfNull(sender);
-            ArgumentNullException.ThrowIfNull(devices);
-            ArgumentNullException.ThrowIfNull(randomness);
-            if (content.Length > MaxContentBytes)
-            {
-                throw new ArgumentOutOfRangeException(nameof(content), "A message can hold at most " + MaxContentBytes.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes.");
-            }
-
-            if (randomness.EphemeralPrivateKey.Length != EphemeralKeyLength || randomness.ContentKey.Length != ContentKeyLength || randomness.ContentNonce.Length != NonceLength)
-            {
-                throw new ArgumentException("The randomness has the wrong lengths.", nameof(randomness));
-            }
-
-            if (devices.Count > MaxRecipients)
-            {
-                throw new ArgumentException("A message can hold at most " + MaxRecipients.ToString(System.Globalization.CultureInfo.InvariantCulture) + " recipients.", nameof(devices));
-            }
+            ValidateInputs(content, sender, devices, randomness);
 
             byte[] ephemeralPublic = new byte[EphemeralKeyLength];
             X25519.PublicKeyFromPrivate(randomness.EphemeralPrivateKey, ephemeralPublic);
             Span<byte> userBytes = stackalloc byte[256];
-            if (IdentityText.TryEncode(sender.UserId, 1, 255, userBytes, out int userLength) == false)
-            {
-                throw new ArgumentException("A sender user identifier must be 1 to 255 UTF-8 bytes.", nameof(sender));
-            }
+            int userLength = EncodeUser(sender, userBytes);
 
             Span<byte> senderDeviceBytes = stackalloc byte[IdentityText.MaximumDeviceIdLength];
-            int senderDeviceLength = 0;
-            if (sender.DeviceId != null)
-            {
-                if (IdentityText.TryEncodeDeviceId(sender.DeviceId, senderDeviceBytes, out senderDeviceLength) == false)
-                {
-                    throw new ArgumentException("A sender device identifier must be 1 to 128 printable ASCII bytes.", nameof(sender));
-                }
-            }
+            int senderDeviceLength = EncodeDevice(sender, senderDeviceBytes);
 
             Span<byte> conversationBytes = stackalloc byte[256];
-            int conversationLength = 0;
-            if (conversationId != null && IdentityText.TryEncode(conversationId, 0, 255, conversationBytes, out conversationLength) == false)
-            {
-                throw new ArgumentException("A conversation identifier must be at most 255 UTF-8 bytes.", nameof(conversationId));
-            }
+            int conversationLength = EncodeConversation(conversationId, conversationBytes);
 
             List<PreparedRecipient> prepared = new List<PreparedRecipient>(devices.Count);
             List<string> skipped = new List<string>();
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            for (int index = 0; index < devices.Count; index++)
-            {
-                RecipientDevice device = devices[index];
-                if (device == null || IdentityText.IsValidDeviceId(device.DeviceId) == false)
-                {
-                    if (device != null)
-                    {
-                        skipped.Add(device.DeviceId);
-                    }
-
-                    continue;
-                }
-
-                if (seen.Add(device.DeviceId) == false)
-                {
-                    throw new ArgumentException("Every recipient device identifier must be unique.", nameof(devices));
-                }
-
-                if (device.IdentityPublicKey.Length != IdentityKeyLength || device.SignedPrekeyPublic.Length != EphemeralKeyLength || device.SignedPrekeySignature.Length != SignatureLength)
-                {
-                    skipped.Add(device.DeviceId);
-                    continue;
-                }
-
-                if (KeyBundles.VerifySignedPrekey(device.IdentityPublicKey, device.SignedPrekeyId, device.SignedPrekeyPublic, device.SignedPrekeySignature) == false)
-                {
-                    skipped.Add(device.DeviceId);
-                    continue;
-                }
-
-                bool useOneTime = device.OneTimePrekeyId.HasValue && device.OneTimePrekeyPublic != null;
-                if (device.OneTimePrekeyId.HasValue != (device.OneTimePrekeyPublic != null) || (device.OneTimePrekeyPublic != null && device.OneTimePrekeyPublic.Length != EphemeralKeyLength))
-                {
-                    skipped.Add(device.DeviceId);
-                    continue;
-                }
-
-                byte[] ikm = SecretBuffer.Allocate(useOneTime ? 64 : 32);
-                bool agreed;
-                try
-                {
-                    agreed = X25519.TryAgree(randomness.EphemeralPrivateKey, device.SignedPrekeyPublic, ikm.AsSpan(0, 32));
-                    if (agreed && useOneTime)
-                    {
-                        agreed = X25519.TryAgree(randomness.EphemeralPrivateKey, device.OneTimePrekeyPublic!, ikm.AsSpan(32, 32));
-                    }
-
-                    if (agreed == false)
-                    {
-                        skipped.Add(device.DeviceId);
-                        continue;
-                    }
-
-                    prepared.Add(new PreparedRecipient(device, useOneTime, ikm, ephemeralPublic));
-                    ikm = Array.Empty<byte>();
-                }
-                finally
-                {
-                    CryptographicOperations.ZeroMemory(ikm);
-                }
-            }
+            PrepareRecipients(devices, randomness, ephemeralPublic, skipped, prepared);
 
             if (prepared.Count == 0)
             {
@@ -437,63 +452,12 @@ namespace AnointedAutomation.Cryptography
 
             List<string> wrapped = new List<string>(prepared.Count);
             List<byte[]> wrappedKeys = new List<byte[]>(prepared.Count);
-            Span<byte> info = stackalloc byte[WrapKeyLabel.Length + 1 + EphemeralKeyLength + 1 + IdentityText.MaximumDeviceIdLength + 1 + 4];
+
             try
             {
-                for (int index = 0; index < prepared.Count; index++)
-                {
-                    PreparedRecipient recipient = prepared[index];
-                    byte[] deviceIdBytes = recipient.DeviceIdBytes;
-                    WrapKeyLabel.CopyTo(info);
-                    int offset = WrapKeyLabel.Length;
-                    info[offset] = 0;
-                    offset++;
-                    ephemeralPublic.CopyTo(info.Slice(offset));
-                    offset += EphemeralKeyLength;
-                    info[offset] = (byte)deviceIdBytes.Length;
-                    offset++;
-                    deviceIdBytes.CopyTo(info.Slice(offset));
-                    offset += deviceIdBytes.Length;
-                    byte flags = recipient.UseOneTime ? OneTimePrekeyFlag : (byte)0;
-                    info[offset] = flags;
-                    offset++;
-                    if (recipient.UseOneTime)
-                    {
-                        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(info.Slice(offset), recipient.Device.OneTimePrekeyId!.Value);
-                        offset += 4;
-                    }
+                WrapKeys(prepared, ephemeralPublic, randomness, wrapped, wrappedKeys);
 
-                    byte[] wrapKey = SecretBuffer.Allocate(ContentKeyLength);
-                    byte[] wrappedKey = new byte[WrappedKeyLength];
-                    try
-                    {
-                        Hkdf.DeriveSha256(recipient.Ikm, ReadOnlySpan<byte>.Empty, info.Slice(0, offset), wrapKey);
-                        byte[] aad = new byte[EphemeralKeyLength + deviceIdBytes.Length];
-                        ephemeralPublic.CopyTo(aad, 0);
-                        deviceIdBytes.CopyTo(aad, EphemeralKeyLength);
-                        byte[] wrapNonce = randomness.WrapNonces[index];
-                        AesGcm256.Seal(wrapKey, wrapNonce, randomness.ContentKey, aad, wrappedKey);
-                        wrapped.Add(recipient.Device.DeviceId);
-                        wrappedKeys.Add(wrappedKey);
-                        recipient.WrapNonce = wrapNonce;
-                        wrappedKey = Array.Empty<byte>();
-                    }
-                    finally
-                    {
-                        CryptographicOperations.ZeroMemory(wrapKey);
-                        if (wrappedKey.Length > 0)
-                        {
-                            CryptographicOperations.ZeroMemory(wrappedKey);
-                        }
-                    }
-                }
-
-                int headerLength = 1 + EphemeralKeyLength + NonceLength + 2;
-                for (int index = 0; index < prepared.Count; index++)
-                {
-                    PreparedRecipient recipient = prepared[index];
-                    headerLength += 1 + recipient.DeviceIdBytes.Length + 1 + (recipient.UseOneTime ? 4 : 0) + NonceLength + WrappedKeyLength;
-                }
+                int headerLength = GetHeaderLength(prepared);
 
                 int wrapperLength = IdentityKeyLength + 1 + userLength + 1 + senderDeviceLength + 1 + conversationLength + 4 + content.Length;
                 byte[] wrapper = SecretBuffer.Allocate(wrapperLength);
@@ -526,35 +490,7 @@ namespace AnointedAutomation.Cryptography
                     bool built = false;
                     try
                     {
-                        int offset = 0;
-                        envelope[offset] = Format;
-                        offset++;
-                        ephemeralPublic.CopyTo(envelope, offset);
-                        offset += EphemeralKeyLength;
-                        randomness.ContentNonce.CopyTo(envelope, offset);
-                        offset += NonceLength;
-                        System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(envelope.AsSpan(offset), (ushort)prepared.Count);
-                        offset += 2;
-                        for (int index = 0; index < prepared.Count; index++)
-                        {
-                            PreparedRecipient recipient = prepared[index];
-                            envelope[offset] = (byte)recipient.DeviceIdBytes.Length;
-                            offset++;
-                            recipient.DeviceIdBytes.CopyTo(envelope, offset);
-                            offset += recipient.DeviceIdBytes.Length;
-                            envelope[offset] = recipient.UseOneTime ? OneTimePrekeyFlag : (byte)0;
-                            offset++;
-                            if (recipient.UseOneTime)
-                            {
-                                System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(envelope.AsSpan(offset), recipient.Device.OneTimePrekeyId!.Value);
-                                offset += 4;
-                            }
-
-                            recipient.WrapNonce!.CopyTo(envelope, offset);
-                            offset += NonceLength;
-                            wrappedKeys[index].CopyTo(envelope, offset);
-                            offset += WrappedKeyLength;
-                        }
+                        int offset = WriteHeader(envelope, ephemeralPublic, randomness, prepared, wrappedKeys);
 
                         ReadOnlySpan<byte> header = envelope.AsSpan(0, headerLength);
                         AesGcm256.Seal(randomness.ContentKey, randomness.ContentNonce, wrapperSpan, header, contentCiphertext);
@@ -572,7 +508,6 @@ namespace AnointedAutomation.Cryptography
                             envelope.AsSpan(0, offset).CopyTo(signatureMessageSpan.Slice(SignatureLabel.Length + 1));
                             sender.Identity.Sign(signatureMessageSpan, signature);
                             signature.CopyTo(envelope, offset);
-                            offset += SignatureLength;
                             EncryptedEnvelope result = new EncryptedEnvelope(envelope, wrapped, skipped);
                             built = true;
                             return result;
@@ -584,7 +519,7 @@ namespace AnointedAutomation.Cryptography
                     }
                     finally
                     {
-                        if (built == false)
+                        if (!built)
                         {
                             CryptographicOperations.ZeroMemory(envelope);
                         }
@@ -606,30 +541,168 @@ namespace AnointedAutomation.Cryptography
             }
         }
 
-        /// <summary>
-        /// Decrypts an envelope as one device and authenticates the sender.
-        /// </summary>
-        /// <param name="envelope">The envelope bytes.</param>
-        /// <param name="myDeviceId">The identifier of the decrypting device.</param>
-        /// <param name="signedPrekeyPrivate">The 32 byte private key of the device's signed prekey.</param>
-        /// <param name="oneTimePrekeyLookup">Returns the private key for a one-time prekey identifier, or null.</param>
-        /// <returns>The sender and the content.</returns>
-        /// <exception cref="ArgumentNullException">The lookup is null.</exception>
-        /// <exception cref="EnvelopeException">The envelope is malformed, meant for another device, or fails authentication.</exception>
-        public static DecryptedEnvelope Decrypt(ReadOnlySpan<byte> envelope, string myDeviceId, ReadOnlySpan<byte> signedPrekeyPrivate, Func<uint, byte[]?> oneTimePrekeyLookup)
+        private static void AgreeKeys(ReadOnlySpan<byte> signedPrekeyPrivate, byte[] ephemeralPublic, byte[] ikm, uint oneTimeId, bool hasOneTime, Func<uint, byte[]?> oneTimePrekeyLookup)
         {
-            ArgumentNullException.ThrowIfNull(oneTimePrekeyLookup);
-            if (signedPrekeyPrivate.Length != EphemeralKeyLength)
+            if (!X25519.TryAgree(signedPrekeyPrivate, ephemeralPublic, ikm.AsSpan(0, 32)))
+            {
+                throw new EnvelopeException(EnvelopeError.LowOrderPoint);
+            }
+
+            uint entryOneTimeId = oneTimeId;
+            if (hasOneTime)
+            {
+                byte[]? oneTimePrivate = oneTimePrekeyLookup(entryOneTimeId);
+                if (oneTimePrivate == null)
+                {
+                    throw new EnvelopeException(EnvelopeError.UnknownOneTimePrekey);
+                }
+
+                bool agreed = oneTimePrivate.Length == EphemeralKeyLength && X25519.TryAgree(oneTimePrivate, ephemeralPublic, ikm.AsSpan(32, 32));
+                if (!agreed)
+                {
+                    throw new EnvelopeException(EnvelopeError.LowOrderPoint);
+                }
+            }
+        }
+
+        private static int EncodeConversation(string? conversationId, Span<byte> conversationBytes)
+        {
+            int conversationLength = 0;
+            if (conversationId != null && !IdentityText.TryEncode(conversationId, 0, 255, conversationBytes, out conversationLength))
+            {
+                throw new ArgumentException("A conversation identifier must be at most 255 UTF-8 bytes.", nameof(conversationId));
+            }
+            return conversationLength;
+        }
+
+        private static int EncodeDevice(SenderIdentity sender, Span<byte> senderDeviceBytes)
+        {
+            int senderDeviceLength = 0;
+            if (sender.DeviceId != null && !IdentityText.TryEncodeDeviceId(sender.DeviceId, senderDeviceBytes, out senderDeviceLength))
+            {
+                throw new ArgumentException("A sender device identifier must be 1 to 128 printable ASCII bytes.", nameof(sender));
+            }
+            return senderDeviceLength;
+        }
+
+        private static int EncodeUser(SenderIdentity sender, Span<byte> userBytes)
+        {
+            if (!IdentityText.TryEncode(sender.UserId, 1, 255, userBytes, out int userLength))
+            {
+                throw new ArgumentException("A sender user identifier must be 1 to 255 UTF-8 bytes.", nameof(sender));
+            }
+            return userLength;
+        }
+
+        private static int GetHeaderLength(List<PreparedRecipient> prepared)
+        {
+            int headerLength = 1 + EphemeralKeyLength + NonceLength + 2;
+            for (int index = 0; index < prepared.Count; index++)
+            {
+                PreparedRecipient recipient = prepared[index];
+                headerLength += 1 + recipient.DeviceIdBytes.Length + 1 + (recipient.UseOneTime ? 4 : 0) + NonceLength + WrappedKeyLength;
+            }
+            return headerLength;
+        }
+
+        private static bool MatchesDeviceId(ReadOnlySpan<byte> idBytes, string deviceId)
+        {
+            if (deviceId == null || deviceId.Length != idBytes.Length)
+            {
+                return false;
+            }
+
+            for (int index = 0; index < idBytes.Length; index++)
+            {
+                if (deviceId[index] != idBytes[index])
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static void PrepareDevice(RecipientDevice device, bool useOneTime, EncryptRandomness randomness, byte[] ephemeralPublic, List<string> skipped, List<PreparedRecipient> prepared)
+        {
+            byte[] ikm = SecretBuffer.Allocate(useOneTime ? 64 : 32);
+            bool agreed;
+            try
+            {
+                agreed = X25519.TryAgree(randomness.EphemeralPrivateKey, device.SignedPrekeyPublic, ikm.AsSpan(0, 32));
+                if (agreed && useOneTime)
+                {
+                    agreed = X25519.TryAgree(randomness.EphemeralPrivateKey, device.OneTimePrekeyPublic!, ikm.AsSpan(32, 32));
+                }
+
+                if (!agreed)
+                {
+                    skipped.Add(device.DeviceId);
+                    return;
+                }
+
+                prepared.Add(new PreparedRecipient(device, useOneTime, ikm, ephemeralPublic));
+                ikm = Array.Empty<byte>();
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(ikm);
+            }
+        }
+
+        private static void PrepareRecipients(IReadOnlyList<RecipientDevice> devices, EncryptRandomness randomness, byte[] ephemeralPublic, List<string> skipped, List<PreparedRecipient> prepared)
+        {
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int index = 0; index < devices.Count; index++)
+            {
+                RecipientDevice device = devices[index];
+                if (device == null || !IdentityText.IsValidDeviceId(device.DeviceId))
+                {
+                    if (device != null)
+                    {
+                        skipped.Add(device.DeviceId);
+                    }
+
+                    continue;
+                }
+
+                if (!seen.Add(device.DeviceId))
+                {
+                    throw new ArgumentException("Every recipient device identifier must be unique.", nameof(devices));
+                }
+
+                if (!ValidateDevice(device, skipped, out bool useOneTime))
+                {
+                    continue;
+                }
+
+                PrepareDevice(device, useOneTime, randomness, ephemeralPublic, skipped, prepared);
+            }
+        }
+
+        private static int ReadCiphertextLength(ReadOnlySpan<byte> envelope, scoped ref int offset)
+        {
+            if (offset + 4 > envelope.Length)
             {
                 throw new EnvelopeException(EnvelopeError.Malformed);
             }
 
-            if (envelope.Length < 1 + EphemeralKeyLength + NonceLength + 2 + 1 + 1 + 1 + NonceLength + WrappedKeyLength + 4 + TagLength + SignatureLength)
+            int ciphertextLength = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(envelope.Slice(offset, 4));
+            offset += 4;
+            if (ciphertextLength < TagLength || ciphertextLength > MaxCiphertextLength || ciphertextLength > envelope.Length - offset - SignatureLength)
             {
                 throw new EnvelopeException(EnvelopeError.Malformed);
             }
 
-            int offset = 0;
+            if (envelope.Length != offset + ciphertextLength + SignatureLength)
+            {
+                throw new EnvelopeException(EnvelopeError.Malformed);
+            }
+            return ciphertextLength;
+        }
+
+        private static (byte[] PublicKey, byte[] Nonce, int Count) ReadHeader(ReadOnlySpan<byte> envelope, scoped ref int offset)
+        {
             byte format = envelope[offset];
             offset++;
             if (format != Format)
@@ -652,7 +725,35 @@ namespace AnointedAutomation.Cryptography
             {
                 throw new EnvelopeException(EnvelopeError.NoRecipientEntry);
             }
+            return (ephemeralPublic, contentNonce, recipientCount);
+        }
 
+        private static (bool Present, uint Id) ReadPrekeyFlag(ReadOnlySpan<byte> envelope, scoped ref int offset)
+        {
+            byte flags = envelope[offset];
+            offset++;
+            if ((flags & ~OneTimePrekeyFlag) != 0)
+            {
+                throw new EnvelopeException(EnvelopeError.Malformed);
+            }
+
+            bool entryOneTime = (flags & OneTimePrekeyFlag) != 0;
+            uint entryOneTimeId = 0;
+            if (entryOneTime)
+            {
+                if (offset + 4 > envelope.Length)
+                {
+                    throw new EnvelopeException(EnvelopeError.Malformed);
+                }
+
+                entryOneTimeId = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(envelope.Slice(offset, 4));
+                offset += 4;
+            }
+            return (entryOneTime, entryOneTimeId);
+        }
+
+        private static (bool HasOneTime, uint OneTimeId, byte[] Nonce, byte[] WrappedKey, string? DeviceId) ReadRecipient(ReadOnlySpan<byte> envelope, scoped ref int offset, int recipientCount, string myDeviceId)
+        {
             bool found = false;
             bool hasOneTime = false;
             uint oneTimeId = 0;
@@ -661,46 +762,15 @@ namespace AnointedAutomation.Cryptography
             string? deviceId = null;
             for (int index = 0; index < recipientCount; index++)
             {
-                if (offset + 1 > envelope.Length)
-                {
-                    throw new EnvelopeException(EnvelopeError.Malformed);
-                }
-
-                int idLength = envelope[offset];
-                offset++;
-                if (idLength < 1 || idLength > IdentityText.MaximumDeviceIdLength || offset + idLength + 1 + NonceLength + WrappedKeyLength > envelope.Length)
-                {
-                    throw new EnvelopeException(EnvelopeError.Malformed);
-                }
-
-                ReadOnlySpan<byte> idBytes = envelope.Slice(offset, idLength);
-                offset += idLength;
-                byte flags = envelope[offset];
-                offset++;
-                if ((flags & ~OneTimePrekeyFlag) != 0)
-                {
-                    throw new EnvelopeException(EnvelopeError.Malformed);
-                }
-
-                bool entryOneTime = (flags & OneTimePrekeyFlag) != 0;
-                uint entryOneTimeId = 0;
-                if (entryOneTime)
-                {
-                    if (offset + 4 > envelope.Length)
-                    {
-                        throw new EnvelopeException(EnvelopeError.Malformed);
-                    }
-
-                    entryOneTimeId = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(envelope.Slice(offset, 4));
-                    offset += 4;
-                }
+                ReadOnlySpan<byte> idBytes = ReadRecipientId(envelope, ref offset);
+                (bool entryOneTime, uint entryOneTimeId) = ReadPrekeyFlag(envelope, ref offset);
 
                 if (offset + NonceLength + WrappedKeyLength > envelope.Length)
                 {
                     throw new EnvelopeException(EnvelopeError.Malformed);
                 }
 
-                if (found == false && MatchesDeviceId(idBytes, myDeviceId))
+                if (!found && MatchesDeviceId(idBytes, myDeviceId))
                 {
                     found = true;
                     hasOneTime = entryOneTime;
@@ -713,203 +783,256 @@ namespace AnointedAutomation.Cryptography
                 offset += NonceLength + WrappedKeyLength;
             }
 
-            if (found == false)
+            if (!found)
             {
                 throw new EnvelopeException(EnvelopeError.NoRecipientEntry);
             }
+            return (hasOneTime, oneTimeId, wrapNonce, wrappedKey, deviceId);
+        }
 
-            if (offset + 4 > envelope.Length)
+        private static ReadOnlySpan<byte> ReadRecipientId(ReadOnlySpan<byte> envelope, scoped ref int offset)
+        {
+            if (offset + 1 > envelope.Length)
             {
                 throw new EnvelopeException(EnvelopeError.Malformed);
             }
 
-            int ciphertextLength = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(envelope.Slice(offset, 4));
-            offset += 4;
-            if (ciphertextLength < TagLength || ciphertextLength > MaxCiphertextLength || ciphertextLength > envelope.Length - offset - SignatureLength)
+            int idLength = envelope[offset];
+            offset++;
+            if (idLength < 1 || idLength > IdentityText.MaximumDeviceIdLength || offset + idLength + 1 + NonceLength + WrappedKeyLength > envelope.Length)
             {
                 throw new EnvelopeException(EnvelopeError.Malformed);
             }
 
-            if (envelope.Length != offset + ciphertextLength + SignatureLength)
+            ReadOnlySpan<byte> idBytes = envelope.Slice(offset, idLength);
+            offset += idLength;
+            return idBytes;
+        }
+
+        private static (byte[] Key, string UserId, string? DeviceId) ReadSender(byte[] wrapper, ref int wrapperOffset)
+        {
+            if (wrapper.Length < IdentityKeyLength + 1)
             {
                 throw new EnvelopeException(EnvelopeError.Malformed);
             }
 
-            ReadOnlySpan<byte> header = envelope.Slice(0, offset - 4);
-            ReadOnlySpan<byte> ciphertext = envelope.Slice(offset, ciphertextLength);
-            ReadOnlySpan<byte> signature = envelope.Slice(offset + ciphertextLength, SignatureLength);
-            byte[] ikm = SecretBuffer.Allocate(hasOneTime ? 64 : 32);
-            byte[] wrapKey = SecretBuffer.Allocate(ContentKeyLength);
-            byte[] contentKey = SecretBuffer.Allocate(ContentKeyLength);
-            byte[] wrapper = SecretBuffer.Allocate(ciphertextLength - TagLength);
+            byte[] senderIdentityKey = wrapper.AsSpan(0, IdentityKeyLength).ToArray();
+            wrapperOffset += IdentityKeyLength;
+            int userLength = wrapper[wrapperOffset];
+            wrapperOffset++;
+            if (userLength < 1 || wrapperOffset + userLength + 1 > wrapper.Length)
+            {
+                throw new EnvelopeException(EnvelopeError.Malformed);
+            }
+
+            string senderUserId = Encoding.UTF8.GetString(wrapper, wrapperOffset, userLength);
+            wrapperOffset += userLength;
+            int senderDeviceLength = wrapper[wrapperOffset];
+            wrapperOffset++;
+            if (wrapperOffset + senderDeviceLength + 1 > wrapper.Length)
+            {
+                throw new EnvelopeException(EnvelopeError.Malformed);
+            }
+
+            string? senderDeviceId = null;
+            if (senderDeviceLength > 0)
+            {
+                senderDeviceId = Encoding.ASCII.GetString(wrapper, wrapperOffset, senderDeviceLength);
+            }
+
+            wrapperOffset += senderDeviceLength;
+            return (senderIdentityKey, senderUserId, senderDeviceId);
+        }
+
+        private static DecryptedEnvelope ReadWrapper(byte[] wrapper, ReadOnlySpan<byte> envelope, int offset, int ciphertextLength, ReadOnlySpan<byte> header, ReadOnlySpan<byte> ciphertext, ReadOnlySpan<byte> signature)
+        {
+            int wrapperOffset = 0;
+            (byte[] senderIdentityKey, string senderUserId, string? senderDeviceId) = ReadSender(wrapper, ref wrapperOffset);
+            int conversationLength = wrapper[wrapperOffset];
+            wrapperOffset++;
+            if (wrapperOffset + conversationLength + 4 > wrapper.Length)
+            {
+                throw new EnvelopeException(EnvelopeError.Malformed);
+            }
+
+            string? conversationId = null;
+            if (conversationLength > 0)
+            {
+                conversationId = Encoding.UTF8.GetString(wrapper, wrapperOffset, conversationLength);
+            }
+
+            wrapperOffset += conversationLength;
+            int contentLength = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(wrapper.AsSpan(wrapperOffset, 4));
+            wrapperOffset += 4;
+            if (contentLength < 0 || contentLength > MaxContentBytes || wrapperOffset + contentLength != wrapper.Length)
+            {
+                throw new EnvelopeException(EnvelopeError.Malformed);
+            }
+
+            byte[] content = SecretBuffer.Allocate(contentLength);
+            bool handedOff = false;
             try
             {
-                if (X25519.TryAgree(signedPrekeyPrivate, ephemeralPublic, ikm.AsSpan(0, 32)) == false)
-                {
-                    throw new EnvelopeException(EnvelopeError.LowOrderPoint);
-                }
-
-                uint entryOneTimeId = oneTimeId;
-                if (hasOneTime)
-                {
-                    byte[]? oneTimePrivate = oneTimePrekeyLookup(entryOneTimeId);
-                    if (oneTimePrivate == null)
-                    {
-                        throw new EnvelopeException(EnvelopeError.UnknownOneTimePrekey);
-                    }
-
-                    bool agreed = oneTimePrivate.Length == EphemeralKeyLength && X25519.TryAgree(oneTimePrivate, ephemeralPublic, ikm.AsSpan(32, 32));
-                    if (agreed == false)
-                    {
-                        throw new EnvelopeException(EnvelopeError.LowOrderPoint);
-                    }
-                }
-
-                Span<byte> info = stackalloc byte[WrapKeyLabel.Length + 1 + EphemeralKeyLength + 1 + IdentityText.MaximumDeviceIdLength + 1 + 4];
-                WrapKeyLabel.CopyTo(info);
-                int infoOffset = WrapKeyLabel.Length;
-                info[infoOffset] = 0;
-                infoOffset++;
-                ephemeralPublic.CopyTo(info.Slice(infoOffset));
-                infoOffset += EphemeralKeyLength;
-                ReadOnlySpan<byte> deviceBytes = Encoding.ASCII.GetBytes(deviceId!);
-                info[infoOffset] = (byte)deviceBytes.Length;
-                infoOffset++;
-                deviceBytes.CopyTo(info.Slice(infoOffset));
-                infoOffset += deviceBytes.Length;
-                info[infoOffset] = hasOneTime ? OneTimePrekeyFlag : (byte)0;
-                infoOffset++;
-                if (hasOneTime)
-                {
-                    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(info.Slice(infoOffset), oneTimeId);
-                    infoOffset += 4;
-                }
-
-                Hkdf.DeriveSha256(ikm, ReadOnlySpan<byte>.Empty, info.Slice(0, infoOffset), wrapKey);
-                byte[] wrapAad = new byte[EphemeralKeyLength + deviceBytes.Length];
-                ephemeralPublic.CopyTo(wrapAad, 0);
-                deviceBytes.CopyTo(wrapAad.AsSpan(EphemeralKeyLength));
-                if (AesGcm256.TryOpen(wrapKey, wrapNonce, wrappedKey, wrapAad, contentKey) == false)
-                {
-                    throw new EnvelopeException(EnvelopeError.WrapAuthFailed);
-                }
-
-                if (AesGcm256.TryOpen(contentKey, contentNonce, ciphertext, header, wrapper) == false)
-                {
-                    throw new EnvelopeException(EnvelopeError.ContentAuthFailed);
-                }
-
-                int wrapperOffset = 0;
-                if (wrapper.Length < IdentityKeyLength + 1)
-                {
-                    throw new EnvelopeException(EnvelopeError.Malformed);
-                }
-
-                byte[] senderIdentityKey = wrapper.AsSpan(0, IdentityKeyLength).ToArray();
-                wrapperOffset += IdentityKeyLength;
-                int userLength = wrapper[wrapperOffset];
-                wrapperOffset++;
-                if (userLength < 1 || wrapperOffset + userLength + 1 > wrapper.Length)
-                {
-                    throw new EnvelopeException(EnvelopeError.Malformed);
-                }
-
-                string senderUserId = Encoding.UTF8.GetString(wrapper, wrapperOffset, userLength);
-                wrapperOffset += userLength;
-                int senderDeviceLength = wrapper[wrapperOffset];
-                wrapperOffset++;
-                if (wrapperOffset + senderDeviceLength + 1 > wrapper.Length)
-                {
-                    throw new EnvelopeException(EnvelopeError.Malformed);
-                }
-
-                string? senderDeviceId = null;
-                if (senderDeviceLength > 0)
-                {
-                    senderDeviceId = Encoding.ASCII.GetString(wrapper, wrapperOffset, senderDeviceLength);
-                }
-
-                wrapperOffset += senderDeviceLength;
-                int conversationLength = wrapper[wrapperOffset];
-                wrapperOffset++;
-                if (wrapperOffset + conversationLength + 4 > wrapper.Length)
-                {
-                    throw new EnvelopeException(EnvelopeError.Malformed);
-                }
-
-                string? conversationId = null;
-                if (conversationLength > 0)
-                {
-                    conversationId = Encoding.UTF8.GetString(wrapper, wrapperOffset, conversationLength);
-                }
-
-                wrapperOffset += conversationLength;
-                int contentLength = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(wrapper.AsSpan(wrapperOffset, 4));
-                wrapperOffset += 4;
-                if (contentLength < 0 || contentLength > MaxContentBytes || wrapperOffset + contentLength != wrapper.Length)
-                {
-                    throw new EnvelopeException(EnvelopeError.Malformed);
-                }
-
-                byte[] content = SecretBuffer.Allocate(contentLength);
-                bool handedOff = false;
+                wrapper.AsSpan(wrapperOffset, contentLength).CopyTo(content);
+                int signatureMessageLength = SignatureLabel.Length + 1 + header.Length + 4 + ciphertext.Length;
+                byte[] signatureMessage = SecretBuffer.Allocate(signatureMessageLength);
                 try
                 {
-                    wrapper.AsSpan(wrapperOffset, contentLength).CopyTo(content);
-                    int signatureMessageLength = SignatureLabel.Length + 1 + header.Length + 4 + ciphertext.Length;
-                    byte[] signatureMessage = SecretBuffer.Allocate(signatureMessageLength);
-                    try
+                    Span<byte> signatureMessageSpan = signatureMessage.AsSpan(0, signatureMessageLength);
+                    SignatureLabel.CopyTo(signatureMessageSpan);
+                    signatureMessageSpan[SignatureLabel.Length] = 0;
+                    envelope.Slice(0, offset + ciphertextLength).CopyTo(signatureMessageSpan.Slice(SignatureLabel.Length + 1));
+                    if (!Ed25519.VerifyStrict(senderIdentityKey, signatureMessageSpan, signature))
                     {
-                        Span<byte> signatureMessageSpan = signatureMessage.AsSpan(0, signatureMessageLength);
-                        SignatureLabel.CopyTo(signatureMessageSpan);
-                        signatureMessageSpan[SignatureLabel.Length] = 0;
-                        envelope.Slice(0, offset + ciphertextLength).CopyTo(signatureMessageSpan.Slice(SignatureLabel.Length + 1));
-                        if (Ed25519.VerifyStrict(senderIdentityKey, signatureMessageSpan, signature) == false)
-                        {
-                            throw new EnvelopeException(EnvelopeError.SignatureInvalid);
-                        }
+                        throw new EnvelopeException(EnvelopeError.SignatureInvalid);
                     }
-                    finally
-                    {
-                        CryptographicOperations.ZeroMemory(signatureMessage);
-                    }
-
-                    handedOff = true;
-                    return new DecryptedEnvelope(senderIdentityKey, senderUserId, senderDeviceId, conversationId, content);
                 }
                 finally
                 {
-                    if (handedOff == false)
-                    {
-                        CryptographicOperations.ZeroMemory(content);
-                    }
+                    CryptographicOperations.ZeroMemory(signatureMessage);
                 }
+
+                handedOff = true;
+                return new DecryptedEnvelope(senderIdentityKey, senderUserId, senderDeviceId, conversationId, content);
             }
             finally
             {
-                CryptographicOperations.ZeroMemory(ikm);
-                CryptographicOperations.ZeroMemory(wrapKey);
-                CryptographicOperations.ZeroMemory(contentKey);
-                CryptographicOperations.ZeroMemory(wrapper);
+                if (!handedOff)
+                {
+                    CryptographicOperations.ZeroMemory(content);
+                }
             }
         }
 
-        private static bool MatchesDeviceId(ReadOnlySpan<byte> idBytes, string deviceId)
+        private static bool ValidateDevice(RecipientDevice device, List<string> skipped, out bool useOneTime)
         {
-            if (deviceId == null || deviceId.Length != idBytes.Length)
+            useOneTime = false;
+            if (device.IdentityPublicKey.Length != IdentityKeyLength || device.SignedPrekeyPublic.Length != EphemeralKeyLength || device.SignedPrekeySignature.Length != SignatureLength)
             {
+                skipped.Add(device.DeviceId);
                 return false;
             }
 
-            for (int index = 0; index < idBytes.Length; index++)
+            if (!KeyBundles.VerifySignedPrekey(device.IdentityPublicKey, device.SignedPrekeyId, device.SignedPrekeyPublic, device.SignedPrekeySignature))
             {
-                if (deviceId[index] != idBytes[index])
-                {
-                    return false;
-                }
+                skipped.Add(device.DeviceId);
+                return false;
             }
 
+            useOneTime = device.OneTimePrekeyId.HasValue && device.OneTimePrekeyPublic != null;
+            if (device.OneTimePrekeyId.HasValue != (device.OneTimePrekeyPublic != null) || (device.OneTimePrekeyPublic != null && device.OneTimePrekeyPublic.Length != EphemeralKeyLength))
+            {
+                skipped.Add(device.DeviceId);
+                return false;
+            }
             return true;
+        }
+
+        private static void ValidateInputs(ReadOnlySpan<byte> content, SenderIdentity sender, IReadOnlyList<RecipientDevice> devices, EncryptRandomness randomness)
+        {
+            ArgumentNullException.ThrowIfNull(sender);
+            ArgumentNullException.ThrowIfNull(devices);
+            ArgumentNullException.ThrowIfNull(randomness);
+            if (content.Length > MaxContentBytes)
+            {
+                throw new ArgumentOutOfRangeException(nameof(content), "A message can hold at most " + MaxContentBytes.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes.");
+            }
+
+            if (randomness.EphemeralPrivateKey.Length != EphemeralKeyLength || randomness.ContentKey.Length != ContentKeyLength || randomness.ContentNonce.Length != NonceLength)
+            {
+                throw new ArgumentException("The randomness has the wrong lengths.", nameof(randomness));
+            }
+
+            if (devices.Count > MaxRecipients)
+            {
+                throw new ArgumentException("A message can hold at most " + MaxRecipients.ToString(System.Globalization.CultureInfo.InvariantCulture) + " recipients.", nameof(devices));
+            }
+        }
+
+        private static void WrapKeys(List<PreparedRecipient> prepared, byte[] ephemeralPublic, EncryptRandomness randomness, List<string> wrapped, List<byte[]> wrappedKeys)
+        {
+            Span<byte> info = stackalloc byte[WrapKeyLabel.Length + 1 + EphemeralKeyLength + 1 + IdentityText.MaximumDeviceIdLength + 1 + 4];
+            for (int index = 0; index < prepared.Count; index++)
+            {
+                PreparedRecipient recipient = prepared[index];
+                byte[] deviceIdBytes = recipient.DeviceIdBytes;
+                WrapKeyLabel.CopyTo(info);
+                int offset = WrapKeyLabel.Length;
+                info[offset] = 0;
+                offset++;
+                ephemeralPublic.CopyTo(info.Slice(offset));
+                offset += EphemeralKeyLength;
+                info[offset] = (byte)deviceIdBytes.Length;
+                offset++;
+                deviceIdBytes.CopyTo(info.Slice(offset));
+                offset += deviceIdBytes.Length;
+                byte flags = recipient.UseOneTime ? OneTimePrekeyFlag : (byte)0;
+                info[offset] = flags;
+                offset++;
+                if (recipient.UseOneTime)
+                {
+                    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(info.Slice(offset), recipient.Device.OneTimePrekeyId!.Value);
+                    offset += 4;
+                }
+
+                byte[] wrapKey = SecretBuffer.Allocate(ContentKeyLength);
+                byte[] wrappedKey = new byte[WrappedKeyLength];
+                try
+                {
+                    Hkdf.DeriveSha256(recipient.Ikm, ReadOnlySpan<byte>.Empty, info.Slice(0, offset), wrapKey);
+                    byte[] aad = new byte[EphemeralKeyLength + deviceIdBytes.Length];
+                    ephemeralPublic.CopyTo(aad, 0);
+                    deviceIdBytes.CopyTo(aad, EphemeralKeyLength);
+                    byte[] wrapNonce = randomness.WrapNonces[index];
+                    AesGcm256.Seal(wrapKey, wrapNonce, randomness.ContentKey, aad, wrappedKey);
+                    wrapped.Add(recipient.Device.DeviceId);
+                    wrappedKeys.Add(wrappedKey);
+                    recipient.WrapNonce = wrapNonce;
+                    wrappedKey = Array.Empty<byte>();
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(wrapKey);
+                    if (wrappedKey.Length > 0)
+                    {
+                        CryptographicOperations.ZeroMemory(wrappedKey);
+                    }
+                }
+            }
+        }
+
+        private static int WriteHeader(byte[] envelope, byte[] ephemeralPublic, EncryptRandomness randomness, List<PreparedRecipient> prepared, List<byte[]> wrappedKeys)
+        {
+            int offset = 0;
+            envelope[offset] = Format;
+            offset++;
+            ephemeralPublic.CopyTo(envelope, offset);
+            offset += EphemeralKeyLength;
+            randomness.ContentNonce.CopyTo(envelope, offset);
+            offset += NonceLength;
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(envelope.AsSpan(offset), (ushort)prepared.Count);
+            offset += 2;
+            for (int index = 0; index < prepared.Count; index++)
+            {
+                PreparedRecipient recipient = prepared[index];
+                envelope[offset] = (byte)recipient.DeviceIdBytes.Length;
+                offset++;
+                recipient.DeviceIdBytes.CopyTo(envelope, offset);
+                offset += recipient.DeviceIdBytes.Length;
+                envelope[offset] = recipient.UseOneTime ? OneTimePrekeyFlag : (byte)0;
+                offset++;
+                if (recipient.UseOneTime)
+                {
+                    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(envelope.AsSpan(offset), recipient.Device.OneTimePrekeyId!.Value);
+                    offset += 4;
+                }
+
+                recipient.WrapNonce!.CopyTo(envelope, offset);
+                offset += NonceLength;
+                wrappedKeys[index].CopyTo(envelope, offset);
+                offset += WrappedKeyLength;
+            }
+            return offset;
         }
 
         private sealed class PreparedRecipient

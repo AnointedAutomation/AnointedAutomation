@@ -139,7 +139,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         /// <param name="reason">Why the control does not apply.</param>
         /// <returns>The same result.</returns>
-        protected ControlResult NotApplicable(ControlResult result, string reason)
+        protected static ControlResult NotApplicable(ControlResult result, string reason)
         {
             result.status = ControlStatus.NotApplicable;
             result.Evidence.Add(new EvidenceItem

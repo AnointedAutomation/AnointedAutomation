@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Compliance.Tests
@@ -11,7 +11,7 @@ namespace AnointedAutomation.Compliance.Tests
     /// <summary>
     /// Tests for <see cref="CollectorContext"/>: file lookup, path containment, path normalisation and bad input.
     /// </summary>
-    public class CollectorContextTests : IDisposable
+    public sealed class CollectorContextTests : IDisposable
     {
         /// <summary>
         /// The warning the shared lookup logs when a directory that exists cannot be read.

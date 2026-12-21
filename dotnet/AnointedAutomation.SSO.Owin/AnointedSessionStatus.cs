@@ -23,19 +23,23 @@ namespace AnointedAutomation.SSO.Owin
     /// <summary>The result of a session status check.</summary>
     public class AnointedSessionCheck
     {
+        /// <summary>Why the outcome is Unknown (for your logs); null otherwise.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string? Error { get; private set; }
+
         /// <summary>The outcome.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public AnointedSessionOutcome Outcome { get; private set; }
 
         /// <summary>
         /// The provider's reason when it answered: <c>active</c>, <c>account_gone</c>, <c>account_banned</c>,
         /// <c>signin_off</c> or <c>app_disconnected</c>. Null when the outcome is Unknown or no reason was sent.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Reason { get; private set; }
 
-        /// <summary>Why the outcome is Unknown (for your logs); null otherwise.</summary>
-        public string? Error { get; private set; }
-
         /// <summary>True only when Anointed Automation answered that the session has ended.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public bool ShouldEndSession
         {
             get { return Outcome == AnointedSessionOutcome.Ended; }
@@ -87,22 +91,28 @@ namespace AnointedAutomation.SSO.Owin
     /// <summary>Settings for <see cref="IAnointedSessionStatus"/>. <see cref="ApiKey"/> and <see cref="AppName"/> are required.</summary>
     public class AnointedSessionStatusOptions
     {
+        /// <summary>How long an Active or Ended answer is reused per (userId, grant). Default 5 minutes.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public TimeSpan AnswerCacheDuration { get; set; } = TimeSpan.FromMinutes(5);
+
         /// <summary>Your partner API key (it needs the <c>sessions:status</c> scope). Required. Server only.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string? ApiKey { get; set; }
 
         /// <summary>Your app's name, sent with the machine token exchange. Required.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? AppName { get; set; }
 
         /// <summary>The API base address. Leave it unless told otherwise. Must be https and end with a slash.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public Uri BaseAddress { get; set; } = new Uri(AnointedAutomationDefaults.Issuer);
 
         /// <summary>Timeout per HTTP request. Default 3 seconds.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(3);
 
-        /// <summary>How long an Active or Ended answer is reused per (userId, grant). Default 5 minutes.</summary>
-        public TimeSpan AnswerCacheDuration { get; set; } = TimeSpan.FromMinutes(5);
-
         /// <summary>How long before its expiry the machine token is re-exchanged. Default 60 seconds.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public TimeSpan TokenRefreshMargin { get; set; } = TimeSpan.FromSeconds(60);
 
         /// <summary>Throws <see cref="InvalidOperationException"/> naming the first missing or invalid setting.</summary>
@@ -116,14 +126,7 @@ namespace AnointedAutomation.SSO.Owin
             {
                 throw new InvalidOperationException("AnointedSessionStatusOptions.AppName is required.");
             }
-            if (BaseAddress == null || !BaseAddress.IsAbsoluteUri || !string.Equals(BaseAddress.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException("AnointedSessionStatusOptions.BaseAddress must be an absolute https URL.");
-            }
-            if (!BaseAddress.AbsolutePath.EndsWith("/", StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException("AnointedSessionStatusOptions.BaseAddress must end with a slash.");
-            }
+            ValidateBaseAddress();
             if (Timeout <= TimeSpan.Zero)
             {
                 throw new InvalidOperationException("AnointedSessionStatusOptions.Timeout must be positive.");
@@ -135,6 +138,18 @@ namespace AnointedAutomation.SSO.Owin
             if (TokenRefreshMargin < TimeSpan.Zero)
             {
                 throw new InvalidOperationException("AnointedSessionStatusOptions.TokenRefreshMargin must not be negative.");
+            }
+        }
+
+        private void ValidateBaseAddress()
+        {
+            if (BaseAddress == null || !BaseAddress.IsAbsoluteUri || !string.Equals(BaseAddress.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("AnointedSessionStatusOptions.BaseAddress must be an absolute https URL.");
+            }
+            if (!BaseAddress.AbsolutePath.EndsWith("/", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("AnointedSessionStatusOptions.BaseAddress must end with a slash.");
             }
         }
     }
