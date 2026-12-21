@@ -51,11 +51,13 @@ namespace AnointedAutomation.A11yAudit.Cli
         /// <summary>The largest fail-under value a call may pass.</summary>
         internal const int MaxFailUnder = 100000;
 
-        /// <summary>The start of every message that names an option.</summary>
-        private const string OptionPrefix = "The option ";
+        /// <summary>The prefix of every option error message.</summary>
+        private const string OptionLabel = "The option ";
 
         private readonly List<string> _axePaths = new List<string>();
+
         private readonly List<ReportFormat> _formats = new List<ReportFormat> { ReportFormat.Text };
+
         private readonly List<string> _pageUrls = new List<string>();
 
         /// <summary>The axe-core results files to import, in the order given.</summary>
@@ -127,162 +129,142 @@ namespace AnointedAutomation.A11yAudit.Cli
             CliOptions options = new CliOptions();
             for (int i = 0; i < args.Length; i++)
             {
-                options.Apply(args, ref i);
+                string argument = args[i];
+                if (ApplyOption(options, args, ref i, argument))
+                {
+                    continue;
+                }
+                if (argument.StartsWith("-", StringComparison.Ordinal))
+                {
+                    throw new CliArgumentException("Unknown option '" + argument + "'.");
+                }
+                if (options.siteUrl != null)
+                {
+                    throw new CliArgumentException(
+                        "The call names two sites ('" + options.siteUrl + "' and '" + argument + "'). Name one, and put extra pages after --url.");
+                }
+                options.siteUrl = argument;
             }
 
-            options.Validate();
+            ValidateOptions(options);
             return options;
         }
 
-        /// <summary>Reads one argument and moves the index over its value, if it takes one.</summary>
-        /// <param name="args">The arguments.</param>
-        /// <param name="index">The index of the argument; it moves to the value.</param>
-        private void Apply(string[] args, ref int index)
-        {
-            string argument = args[index];
-            if (ApplyInfoOption(argument))
-            {
-                return;
-            }
-            if (ApplyReportOption(args, ref index, argument))
-            {
-                return;
-            }
-            if (ApplyCrawlOption(args, ref index, argument))
-            {
-                return;
-            }
-            if (ApplyInputOption(args, ref index, argument))
-            {
-                return;
-            }
-
-            ApplyPositional(argument);
-        }
-
-        /// <summary>Reads an option that sets how the crawl reads the site.</summary>
-        /// <param name="args">The arguments.</param>
-        /// <param name="index">The index of the option; it moves to the value.</param>
-        /// <param name="argument">The option name.</param>
-        /// <returns>True when the argument is one of those options.</returns>
-        private bool ApplyCrawlOption(string[] args, ref int index, string argument)
-        {
-            switch (argument)
-            {
-                case "--pages":
-                    useSitemap = true;
-                    return true;
-                case "--no-pages":
-                    useSitemap = false;
-                    return true;
-                case "--respect-robots":
-                    respectRobots = true;
-                    return true;
-                case "--no-respect-robots":
-                    respectRobots = false;
-                    return true;
-                case "--delay-ms":
-                    delayMs = ParseNumber(Next(args, ref index, argument), argument, 0, CrawlOptions.MaxDelayMs);
-                    return true;
-                case "--user-agent":
-                    userAgent = ParseUserAgent(Next(args, ref index, argument));
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
-        /// <summary>Reads a flag that asks for help, the version or the rule list.</summary>
-        /// <param name="argument">The argument.</param>
-        /// <returns>True when the argument is one of those flags.</returns>
-        private bool ApplyInfoOption(string argument)
+        /// <summary>Applies a flag option, or returns false when the argument is not one.</summary>
+        /// <param name="options">The options to update.</param>
+        /// <param name="argument">The argument to read.</param>
+        /// <returns>True when the argument was a flag option.</returns>
+        private static bool ApplyFlagOption(CliOptions options, string argument)
         {
             switch (argument)
             {
                 case "--help":
                 case "-h":
-                    help = true;
+                    options.help = true;
                     return true;
                 case "--version":
-                    version = true;
+                    options.version = true;
                     return true;
                 case "--list-rules":
-                    listRules = true;
+                    options.listRules = true;
+                    return true;
+                case "--pages":
+                    options.useSitemap = true;
+                    return true;
+                case "--no-pages":
+                    options.useSitemap = false;
+                    return true;
+                case "--respect-robots":
+                    options.respectRobots = true;
+                    return true;
+                case "--no-respect-robots":
+                    options.respectRobots = false;
                     return true;
                 default:
                     return false;
             }
         }
 
-        /// <summary>Reads an option that adds a page, an axe file, a baseline or a site URL.</summary>
+        /// <summary>Applies any option, or returns false when the argument is positional.</summary>
+        /// <param name="options">The options to update.</param>
         /// <param name="args">The arguments.</param>
         /// <param name="index">The index of the option; it moves to the value.</param>
-        /// <param name="argument">The option name.</param>
-        /// <returns>True when the argument is one of those options.</returns>
-        private bool ApplyInputOption(string[] args, ref int index, string argument)
+        /// <param name="argument">The argument to read.</param>
+        /// <returns>True when the argument was an option.</returns>
+        private static bool ApplyOption(CliOptions options, string[] args, ref int index, string argument)
+        {
+            if (ApplyFlagOption(options, argument))
+            {
+                return true;
+            }
+            if (ApplyPathOption(options, args, ref index, argument))
+            {
+                return true;
+            }
+
+            return ApplyValueOption(options, args, ref index, argument);
+        }
+
+        /// <summary>Applies a path option, or returns false when the argument is not one.</summary>
+        /// <param name="options">The options to update.</param>
+        /// <param name="args">The arguments.</param>
+        /// <param name="index">The index of the option; it moves to the value.</param>
+        /// <param name="argument">The argument to read.</param>
+        /// <returns>True when the argument was a path option.</returns>
+        private static bool ApplyPathOption(CliOptions options, string[] args, ref int index, string argument)
         {
             switch (argument)
             {
+                case "--output":
+                    options.outputPath = Next(args, ref index, argument);
+                    return true;
+                case "--out-dir":
+                    options.outDirPath = Next(args, ref index, argument);
+                    return true;
                 case "--axe-results":
-                    _axePaths.Add(Next(args, ref index, argument));
+                    options._axePaths.Add(Next(args, ref index, argument));
                     return true;
                 case "--baseline":
-                    baselinePath = Next(args, ref index, argument);
+                    options.baselinePath = Next(args, ref index, argument);
                     return true;
                 case "--write-baseline":
-                    writeBaselinePath = Next(args, ref index, argument);
+                    options.writeBaselinePath = Next(args, ref index, argument);
                     return true;
                 case "--url":
-                    _pageUrls.Add(Next(args, ref index, argument));
+                    options._pageUrls.Add(Next(args, ref index, argument));
                     return true;
                 default:
                     return false;
             }
         }
 
-        /// <summary>Reads a site URL or refuses an unknown option or a second site.</summary>
-        /// <param name="argument">The argument.</param>
-        private void ApplyPositional(string argument)
-        {
-            if (argument.StartsWith("-", StringComparison.Ordinal))
-            {
-                throw new CliArgumentException("Unknown option '" + argument + "'.");
-            }
-            if (siteUrl != null)
-            {
-                throw new CliArgumentException(
-                    "The call names two sites ('" + siteUrl + "' and '" + argument + "'). Name one, and put extra pages after --url.");
-            }
-
-            siteUrl = argument;
-        }
-
-        /// <summary>Reads an option that sets the report, the gate or the page count.</summary>
+        /// <summary>Applies a value option, or returns false when the argument is not one.</summary>
+        /// <param name="options">The options to update.</param>
         /// <param name="args">The arguments.</param>
         /// <param name="index">The index of the option; it moves to the value.</param>
-        /// <param name="argument">The option name.</param>
-        /// <returns>True when the argument is one of those options.</returns>
-        private bool ApplyReportOption(string[] args, ref int index, string argument)
+        /// <param name="argument">The argument to read.</param>
+        /// <returns>True when the argument was a value option.</returns>
+        private static bool ApplyValueOption(CliOptions options, string[] args, ref int index, string argument)
         {
             switch (argument)
             {
                 case "--format":
-                    SetFormats(Next(args, ref index, argument));
-                    return true;
-                case "--output":
-                    outputPath = Next(args, ref index, argument);
-                    return true;
-                case "--out-dir":
-                    outDirPath = Next(args, ref index, argument);
+                    options.SetFormats(Next(args, ref index, argument));
                     return true;
                 case "--fail-on":
-                    failOn = ParseFailOn(Next(args, ref index, argument));
+                    options.failOn = ParseFailOn(Next(args, ref index, argument));
                     return true;
                 case "--fail-under":
-                    failUnder = ParseNumber(Next(args, ref index, argument), argument, 0, MaxFailUnder);
+                    options.failUnder = ParseNumber(Next(args, ref index, argument), argument, 0, MaxFailUnder);
                     return true;
                 case "--max-pages":
-                    maxPages = ParseNumber(Next(args, ref index, argument), argument, 1, CrawlOptions.MaxPageCeiling);
+                    options.maxPages = ParseNumber(Next(args, ref index, argument), argument, 1, CrawlOptions.MaxPageCeiling);
+                    return true;
+                case "--delay-ms":
+                    options.delayMs = ParseNumber(Next(args, ref index, argument), argument, 0, CrawlOptions.MaxDelayMs);
+                    return true;
+                case "--user-agent":
+                    options.userAgent = ParseUserAgent(Next(args, ref index, argument));
                     return true;
                 default:
                     return false;
@@ -299,14 +281,14 @@ namespace AnointedAutomation.A11yAudit.Cli
         {
             if (index + 1 >= args.Length)
             {
-                throw new CliArgumentException(OptionPrefix + option + " needs a value.");
+                throw new CliArgumentException(OptionLabel + option + " needs a value.");
             }
 
             index++;
             string value = args[index];
             if (value.Length == 0)
             {
-                throw new CliArgumentException(OptionPrefix + option + " needs a value that is not empty.");
+                throw new CliArgumentException(OptionLabel + option + " needs a value that is not empty.");
             }
 
             return value;
@@ -369,12 +351,12 @@ namespace AnointedAutomation.A11yAudit.Cli
             int number;
             if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out number))
             {
-                throw new CliArgumentException(OptionPrefix + option + " needs a whole number, not '" + value + "'.");
+                throw new CliArgumentException(OptionLabel + option + " needs a whole number, not '" + value + "'.");
             }
             if (number < min || number > max)
             {
                 throw new CliArgumentException(
-                    OptionPrefix + option + " takes " + min.ToString(CultureInfo.InvariantCulture) + " to "
+                    OptionLabel + option + " takes " + min.ToString(CultureInfo.InvariantCulture) + " to "
                     + max.ToString(CultureInfo.InvariantCulture) + ", not " + value + ".");
             }
 
@@ -420,19 +402,20 @@ namespace AnointedAutomation.A11yAudit.Cli
             _formats.AddRange(parsed);
         }
 
-        /// <summary>Refuses combinations of options that cannot work together.</summary>
-        private void Validate()
+        /// <summary>Checks the option combinations that need more than one argument.</summary>
+        /// <param name="options">The parsed options.</param>
+        private static void ValidateOptions(CliOptions options)
         {
-            if (outputPath != null && outDirPath != null)
+            if (options.outputPath != null && options.outDirPath != null)
             {
                 throw new CliArgumentException("The call names two places for the report; give --output or --out-dir, not both.");
             }
-            if (_formats.Count > 1 && outDirPath == null)
+            if (options._formats.Count > 1 && options.outDirPath == null)
             {
                 throw new CliArgumentException(
                     "The option --format with a comma list needs --out-dir, so each report has its own file.");
             }
-            if (!help && !version && !listRules && siteUrl == null)
+            if (!options.help && !options.version && !options.listRules && options.siteUrl == null)
             {
                 throw new CliArgumentException("Name the site to audit, or ask for --help.");
             }
