@@ -381,18 +381,45 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return false;
             }
-            bool https = string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);
-            bool http = string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal);
-            if (!https && (!http || _options.RequireHttps))
+            if (!HasValidScheme(parsed))
             {
                 return false;
             }
-            if (parsed.UserInfo.Length != 0 || parsed.Query.Length != 0 || parsed.Fragment.Length != 0 || !string.Equals(parsed.AbsolutePath, "/", StringComparison.Ordinal))
+            if (!HasCleanPathAndQuery(parsed))
             {
                 return false;
             }
             string host = parsed.DnsSafeHost.Trim('[', ']');
-            if (host.Length == 0 || (!_options.AllowPrivateHosts && HostGuard.IsBlockedHostName(host)))
+            if (!HasValidHost(host))
+            {
+                return false;
+            }
+            origin = parsed;
+            return true;
+        }
+
+        private bool HasValidScheme(Uri parsed)
+        {
+            bool https = string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);
+            bool http = string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal);
+            return https || (http && !_options.RequireHttps);
+        }
+
+        private static bool HasCleanPathAndQuery(Uri parsed)
+        {
+            return parsed.UserInfo.Length == 0
+                && parsed.Query.Length == 0
+                && parsed.Fragment.Length == 0
+                && string.Equals(parsed.AbsolutePath, "/", StringComparison.Ordinal);
+        }
+
+        private bool HasValidHost(string host)
+        {
+            if (host.Length == 0)
+            {
+                return false;
+            }
+            if (!_options.AllowPrivateHosts && HostGuard.IsBlockedHostName(host))
             {
                 return false;
             }
@@ -401,7 +428,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return false;
             }
-            origin = parsed;
             return true;
         }
 

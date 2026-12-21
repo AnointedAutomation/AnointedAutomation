@@ -90,6 +90,26 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 throw new ArgumentNullException(nameof(signature));
             }
             string normalized = Normalize(algorithm);
+            WebBotAuthSignatureCheck? ecdsa = TryVerifyEcdsa(normalized, key, signatureBase, signature);
+            if (ecdsa.HasValue)
+            {
+                return ecdsa.Value;
+            }
+            WebBotAuthSignatureCheck? pkcs1 = TryVerifyRsaPkcs1(normalized, key, signatureBase, signature);
+            if (pkcs1.HasValue)
+            {
+                return pkcs1.Value;
+            }
+            WebBotAuthSignatureCheck? pss = TryVerifyRsaPss(normalized, key, signatureBase, signature);
+            if (pss.HasValue)
+            {
+                return pss.Value;
+            }
+            return WebBotAuthSignatureCheck.Unsupported;
+        }
+
+        private static WebBotAuthSignatureCheck? TryVerifyEcdsa(string normalized, WebBotAuthKey key, byte[] signatureBase, byte[] signature)
+        {
             switch (normalized)
             {
                 case "es256":
@@ -98,20 +118,38 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     return VerifyEcdsa(key, "P-384", HashAlgorithmName.SHA384, signatureBase, signature);
                 case "es512":
                     return VerifyEcdsa(key, "P-521", HashAlgorithmName.SHA512, signatureBase, signature);
+                default:
+                    return null;
+            }
+        }
+
+        private static WebBotAuthSignatureCheck? TryVerifyRsaPkcs1(string normalized, WebBotAuthKey key, byte[] signatureBase, byte[] signature)
+        {
+            switch (normalized)
+            {
                 case "rs256":
                 case "rs384":
                 case "rs512":
                     return VerifyRsa(key, HashFor(normalized), RSASignaturePadding.Pkcs1, signatureBase, signature);
-                case "ps256":
-                case "ps384":
-                case "ps512":
-                    return VerifyRsa(key, HashFor(normalized), RSASignaturePadding.Pss, signatureBase, signature);
                 case "rsa-v1_5-sha256":
                     return VerifyRsa(key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1, signatureBase, signature);
                 case "rsa-v1_5-sha384":
                     return VerifyRsa(key, HashAlgorithmName.SHA384, RSASignaturePadding.Pkcs1, signatureBase, signature);
                 case "rsa-v1_5-sha512":
                     return VerifyRsa(key, HashAlgorithmName.SHA512, RSASignaturePadding.Pkcs1, signatureBase, signature);
+                default:
+                    return null;
+            }
+        }
+
+        private static WebBotAuthSignatureCheck? TryVerifyRsaPss(string normalized, WebBotAuthKey key, byte[] signatureBase, byte[] signature)
+        {
+            switch (normalized)
+            {
+                case "ps256":
+                case "ps384":
+                case "ps512":
+                    return VerifyRsa(key, HashFor(normalized), RSASignaturePadding.Pss, signatureBase, signature);
                 case "rsa-pss-sha256":
                     return VerifyRsa(key, HashAlgorithmName.SHA256, RSASignaturePadding.Pss, signatureBase, signature);
                 case "rsa-pss-sha384":
@@ -119,7 +157,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 case "rsa-pss-sha512":
                     return VerifyRsa(key, HashAlgorithmName.SHA512, RSASignaturePadding.Pss, signatureBase, signature);
                 default:
-                    return WebBotAuthSignatureCheck.Unsupported;
+                    return null;
             }
         }
 

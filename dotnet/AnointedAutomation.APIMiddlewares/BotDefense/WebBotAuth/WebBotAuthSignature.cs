@@ -175,52 +175,63 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             List<WebBotAuthSignatureInput> inputs = new List<WebBotAuthSignatureInput>();
             foreach (string item in SplitTopLevel(header))
             {
-                int equals = item.IndexOf('=');
-                if (equals <= 0)
-                {
-                    throw new FormatException("Signature-Input item has no label.");
-                }
-                string label = item.Substring(0, equals).Trim();
-                string value = item.Substring(equals + 1).Trim();
-                if (label.Length == 0 || value.Length == 0 || value[0] != '(')
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' has no inner list.");
-                }
-                int close = FindClosingParenthesis(value);
-                if (close < 0)
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' has an unterminated inner list.");
-                }
-                string inner = value.Substring(1, close - 1);
-                string parameters = value.Substring(close + 1);
-                List<string> components = new List<string>();
-                foreach (string component in SplitInnerList(inner))
-                {
-                    string trimmed = component.Trim();
-                    if (trimmed.Length == 0)
-                    {
-                        continue;
-                    }
-                    int closeQuote = trimmed[0] == '"' ? FindClosingQuote(trimmed) : -1;
-                    if (closeQuote < 1 || (closeQuote + 1 < trimmed.Length && trimmed[closeQuote + 1] != ';'))
-                    {
-                        throw new FormatException("Signature-Input component '" + trimmed + "' is not a quoted string.");
-                    }
-                    // The identifier is kept exactly as written (quotes and parameters included), because the
-                    // signature base must reproduce it byte for byte.
-                    components.Add(trimmed);
-                }
-                if (components.Count == 0)
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' covers no components.");
-                }
-                inputs.Add(new WebBotAuthSignatureInput(label, components, ParseParameters(parameters), value));
+                inputs.Add(ParseSignatureInputItem(item));
             }
             if (inputs.Count == 0)
             {
                 throw new FormatException("Signature-Input names no signature.");
             }
             return inputs;
+        }
+
+        private static List<string> ParseComponents(string inner, string label)
+        {
+            List<string> components = new List<string>();
+            foreach (string component in SplitInnerList(inner))
+            {
+                string trimmed = component.Trim();
+                if (trimmed.Length == 0)
+                {
+                    continue;
+                }
+                int closeQuote = trimmed[0] == '"' ? FindClosingQuote(trimmed) : -1;
+                if (closeQuote < 1 || (closeQuote + 1 < trimmed.Length && trimmed[closeQuote + 1] != ';'))
+                {
+                    throw new FormatException("Signature-Input component '" + trimmed + "' is not a quoted string.");
+                }
+                // The identifier is kept exactly as written (quotes and parameters included), because the
+                // signature base must reproduce it byte for byte.
+                components.Add(trimmed);
+            }
+            return components;
+        }
+
+        private static WebBotAuthSignatureInput ParseSignatureInputItem(string item)
+        {
+            int equals = item.IndexOf('=');
+            if (equals <= 0)
+            {
+                throw new FormatException("Signature-Input item has no label.");
+            }
+            string label = item.Substring(0, equals).Trim();
+            string value = item.Substring(equals + 1).Trim();
+            if (label.Length == 0 || value.Length == 0 || value[0] != '(')
+            {
+                throw new FormatException("Signature-Input item '" + label + "' has no inner list.");
+            }
+            int close = FindClosingParenthesis(value);
+            if (close < 0)
+            {
+                throw new FormatException("Signature-Input item '" + label + "' has an unterminated inner list.");
+            }
+            string inner = value.Substring(1, close - 1);
+            string parameters = value.Substring(close + 1);
+            List<string> components = ParseComponents(inner, label);
+            if (components.Count == 0)
+            {
+                throw new FormatException("Signature-Input item '" + label + "' covers no components.");
+            }
+            return new WebBotAuthSignatureInput(label, components, ParseParameters(parameters), value);
         }
 
         /// <summary>Parses a Signature header into a label to signature-bytes map.</summary>
@@ -296,7 +307,27 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 
         private static string Derived(WebBotAuthRequest request, Uri target, string name)
         {
-            switch (name.ToLowerInvariant())
+            string lower = name.ToLowerInvariant();
+            if (lower == "@signature-agent")
+            {
+                string? agent = request.Header("Signature-Agent");
+                if (agent == null)
+                {
+                    throw new FormatException("@signature-agent is covered but Signature-Agent is absent.");
+                }
+                return agent.Trim();
+            }
+            string? simple = DerivedSimple(lower, request, target);
+            if (simple != null)
+            {
+                return simple;
+            }
+            throw new FormatException("Unsupported derived component " + name + ".");
+        }
+
+        private static string? DerivedSimple(string lower, WebBotAuthRequest request, Uri target)
+        {
+            switch (lower)
             {
                 case "@authority":
                     return Authority(target);
@@ -310,15 +341,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     return string.IsNullOrEmpty(target.Query) ? "?" : target.Query;
                 case "@scheme":
                     return target.Scheme;
-                case "@signature-agent":
-                    string? agent = request.Header("Signature-Agent");
-                    if (agent == null)
-                    {
-                        throw new FormatException("@signature-agent is covered but Signature-Agent is absent.");
-                    }
-                    return agent.Trim();
                 default:
-                    throw new FormatException("Unsupported derived component " + name + ".");
+                    return null;
             }
         }
 
