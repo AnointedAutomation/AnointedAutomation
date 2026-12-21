@@ -414,7 +414,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
             }
 
             normalized = UrlGuard.Normalize(target.AbsoluteUri);
-            return CreateResult(normalized, answer);
+            return answer == null ? Failed(normalized, "The redirect target returned no answer.") : CreateResult(normalized, answer);
         }
 
         /// <summary>Tells whether a status is a redirect the crawler may follow once.</summary>
