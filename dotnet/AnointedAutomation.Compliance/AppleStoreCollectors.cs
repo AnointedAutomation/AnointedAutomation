@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -227,15 +228,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the category is used.</returns>
         private static bool Used(List<KeyValuePair<string, string>> used, string category)
         {
-            foreach (KeyValuePair<string, string> entry in used)
-            {
-                if (string.Equals(entry.Key, category, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return used.Any(entry => string.Equals(entry.Key, category, StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -245,15 +238,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when a serious finding is present.</returns>
         private static bool HasSeriousFinding(ControlResult result)
         {
-            foreach (Finding finding in result.Findings)
-            {
-                if (finding.severity == FindingSeverity.High || finding.severity == FindingSeverity.Critical)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return result.Findings.Select(finding => finding.severity).Any(severity => severity == FindingSeverity.High || severity == FindingSeverity.Critical);
         }
     }
 
@@ -723,14 +708,7 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                bool hasKey = false;
-                foreach (string key in rule.Keys)
-                {
-                    if (Scan.HasPlistString(key))
-                    {
-                        hasKey = true;
-                    }
-                }
+                bool hasKey = rule.Keys.Any(key => Scan.HasPlistString(key));
 
                 if (!hasKey)
                 {
@@ -910,32 +888,9 @@ namespace AnointedAutomation.Compliance
             List<string> domains = new List<string>();
             foreach (PlistDocument plist in Scan.InfoPlists)
             {
-                PlistDocument? ats = plist.GetDictionary("NSAppTransportSecurity");
-                if (ats == null)
+                if (ProcessAts(plist, domains, result))
                 {
-                    continue;
-                }
-
-                if (ats.GetBoolean("NSAllowsArbitraryLoads") == true)
-                {
-                    result.status = ControlStatus.Fail;
-                    result.Findings.Add(InFile(
-                        plist.Path,
-                        FindingSeverity.High,
-                        "Info.plist allows arbitrary insecure HTTP loads through NSAllowsArbitraryLoads."));
                     return;
-                }
-
-                PlistDocument? exceptions = ats.GetDictionary("NSExceptionDomains");
-                if (exceptions != null)
-                {
-                    foreach (string domain in exceptions.Keys)
-                    {
-                        if (!domains.Contains(domain))
-                        {
-                            domains.Add(domain);
-                        }
-                    }
                 }
             }
 
@@ -965,6 +920,33 @@ namespace AnointedAutomation.Compliance
                 FilePath = Scan.InfoPlists[0].Path,
                 line = 0
             });
+        }
+
+        private bool ProcessAts(PlistDocument plist, List<string> domains, ControlResult result)
+        {
+            PlistDocument? ats = plist.GetDictionary("NSAppTransportSecurity");
+            if (ats == null)
+            {
+                return false;
+            }
+
+            if (ats.GetBoolean("NSAllowsArbitraryLoads") == true)
+            {
+                result.status = ControlStatus.Fail;
+                result.Findings.Add(InFile(
+                    plist.Path,
+                    FindingSeverity.High,
+                    "Info.plist allows arbitrary insecure HTTP loads through NSAllowsArbitraryLoads."));
+                return true;
+            }
+
+            PlistDocument? exceptions = ats.GetDictionary("NSExceptionDomains");
+            if (exceptions != null)
+            {
+                domains.AddRange(exceptions.Keys.Where(domain => !domains.Contains(domain)));
+            }
+
+            return false;
         }
     }
 
