@@ -56,10 +56,7 @@ namespace AnointedAutomation.A11yAudit
             string? elementText = null,
             string? headingText = null)
         {
-            if (string.IsNullOrWhiteSpace(ruleId))
-            {
-                throw new ArgumentException("A finding needs a rule id.", nameof(ruleId));
-            }
+            RequireText(ruleId, "A finding needs a rule id.", nameof(ruleId));
             if (status == A11yStatus.None)
             {
                 throw new ArgumentException("A finding needs a status of Failed or NeedsReview.", nameof(status));
@@ -68,22 +65,10 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A finding needs an impact.", nameof(impact));
             }
-            if (string.IsNullOrWhiteSpace(pageUrl))
-            {
-                throw new ArgumentException("A finding needs a page URL.", nameof(pageUrl));
-            }
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                throw new ArgumentException("A finding needs the selector path of the element.", nameof(path));
-            }
-            if (string.IsNullOrWhiteSpace(snippet))
-            {
-                throw new ArgumentException("A finding needs an HTML snippet.", nameof(snippet));
-            }
-            if (string.IsNullOrWhiteSpace(message))
-            {
-                throw new ArgumentException("A finding needs a message.", nameof(message));
-            }
+            RequireText(pageUrl, "A finding needs a page URL.", nameof(pageUrl));
+            RequireText(path, "A finding needs the selector path of the element.", nameof(path));
+            RequireText(snippet, "A finding needs an HTML snippet.", nameof(snippet));
+            RequireText(message, "A finding needs a message.", nameof(message));
             if (line < 1)
             {
                 throw new ArgumentException("A finding line is 1-based.", nameof(line));
@@ -170,6 +155,19 @@ namespace AnointedAutomation.A11yAudit
         public override string ToString()
         {
             return "[" + impact + "] " + RuleId + ": " + Message + " (" + Path + ")";
+        }
+
+        /// <summary>Requires non-blank text.</summary>
+        /// <param name="value">The text to check.</param>
+        /// <param name="message">The exception message.</param>
+        /// <param name="parameterName">The parameter name in the exception.</param>
+        /// <exception cref="ArgumentException"><paramref name="value"/> is null or blank.</exception>
+        private static void RequireText(string value, string message, string parameterName)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new ArgumentException(message, parameterName);
+            }
         }
     }
 }

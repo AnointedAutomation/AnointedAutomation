@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Collections.Generic;
+using System.Linq;
 using AnointedAutomation.A11yAudit.Rules;
 
 namespace AnointedAutomation.A11yAudit
@@ -12,8 +13,8 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     internal static class NativeRules
     {
-        /// <summary>The page rules, sorted by id.</summary>
-        internal static readonly IReadOnlyList<IA11yRule> PageRuleList = new IA11yRule[]
+        /// <summary>The first group of page rules, sorted by id.</summary>
+        private static readonly IA11yRule[] FirstPageRules =
         {
             new AccessibleAuthenticationRule(),
             new AreaAltRule(),
@@ -30,7 +31,30 @@ namespace AnointedAutomation.A11yAudit
             new DuplicateIdRule(),
             new EmptyHeadingRule(),
             new EmptyLinkRule(),
-            new FocusNotObscuredRule(),
+            new FocusNotObscuredRule()
+        };
+
+        /// <summary>The last group of page rules, sorted by id.</summary>
+        private static readonly IA11yRule[] LastPageRules =
+        {
+            new ObjectAltRule(),
+            new PageHasHeadingOneRule(),
+            new PageTitleRule(),
+            new RegionRule(),
+            new RedundantEntryRule(),
+            new ScopeAttrValidRule(),
+            new SkipLinkTargetRule(),
+            new SvgNameRule(),
+            new TableCaptionRule(),
+            new TabindexRule(),
+            new TargetSizeRule(),
+            new TdHeadersAttrRule(),
+            new ThHasDataCellsRule()
+        };
+
+        /// <summary>The middle group of page rules, sorted by id.</summary>
+        private static readonly IA11yRule[] MiddlePageRules =
+        {
             new FormControlLabelRule(),
             new FrameTitleRule(),
             new HeadingOrderRule(),
@@ -47,21 +71,14 @@ namespace AnointedAutomation.A11yAudit
             new ListItemRule(),
             new MarqueeRule(),
             new MetaRefreshRule(),
-            new MetaViewportRule(),
-            new ObjectAltRule(),
-            new PageHasHeadingOneRule(),
-            new PageTitleRule(),
-            new RegionRule(),
-            new RedundantEntryRule(),
-            new ScopeAttrValidRule(),
-            new SkipLinkTargetRule(),
-            new SvgNameRule(),
-            new TableCaptionRule(),
-            new TabindexRule(),
-            new TargetSizeRule(),
-            new TdHeadersAttrRule(),
-            new ThHasDataCellsRule()
+            new MetaViewportRule()
         };
+
+        /// <summary>The page rules, sorted by id.</summary>
+        internal static readonly IReadOnlyList<IA11yRule> PageRuleList = FirstPageRules
+            .Concat(MiddlePageRules)
+            .Concat(LastPageRules)
+            .ToArray();
 
         /// <summary>The site rules, sorted by id.</summary>
         internal static readonly IReadOnlyList<ISiteRule> SiteRuleList = new ISiteRule[]

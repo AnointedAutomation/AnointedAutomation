@@ -18,6 +18,18 @@ namespace AnointedAutomation.A11yAudit.Report
         /// <summary>How many rule groups "what to fix first" lists.</summary>
         private const int TopRuleCount = 5;
 
+        /// <summary>The https scheme, without its authority delimiter.</summary>
+        private const string UrlScheme = "https";
+
+        /// <summary>The delimiter between a URL scheme and its authority.</summary>
+        private const string UrlSeparator = "://";
+
+        /// <summary>The W3C host that serves the Understanding and quickref pages.</summary>
+        private const string W3CHost = "www.w3.org";
+
+        /// <summary>The W3C quickref path, including its leading separator.</summary>
+        private const string W3CQuickRef = "/WAI/WCAG22/quickref/";
+
         /// <summary>Writes the report as one HTML page, with no script and no external file.</summary>
         /// <param name="site">The run to report. Not null.</param>
         /// <returns>The page.</returns>
@@ -68,32 +80,7 @@ namespace AnointedAutomation.A11yAudit.Report
 
             for (int i = 0; i < site.Pages.Count; i++)
             {
-                A11yPageResult page = site.Pages[i];
-                html.Append("<h2>").Append(Encode(page.Url)).Append("</h2>\n");
-                if (page.Failure != null)
-                {
-                    html.Append("<p>Could not be read: ").Append(Encode(page.Failure)).Append("</p>\n");
-                    continue;
-                }
-
-                if (page.Findings.Count == 0)
-                {
-                    html.Append("<p>No problem found by the checks that can run without a browser.</p>\n");
-                    continue;
-                }
-
-                html.Append("<ul>\n");
-                for (int f = 0; f < page.Findings.Count; f++)
-                {
-                    A11yFinding finding = page.Findings[f];
-                    html.Append("<li><span class=\"impact-").Append(finding.impact.ToString().ToLowerInvariant()).Append("\">")
-                        .Append(finding.impact.ToString()).Append("</span> <code>").Append(Encode(finding.RuleId))
-                        .Append("</code> line ").Append(finding.line.ToString(CultureInfo.InvariantCulture))
-                        .Append(": ").Append(Encode(finding.Message)).Append(" <code>")
-                        .Append(Encode(finding.Path)).Append("</code> <code>")
-                        .Append(finding.Snippet).Append("</code></li>\n");
-                }
-                html.Append("</ul>\n");
+                AppendPageHtml(html, site.Pages[i]);
             }
 
             if (site.SiteFindings.Count > 0)
@@ -155,25 +142,7 @@ namespace AnointedAutomation.A11yAudit.Report
 
             for (int i = 0; i < site.Pages.Count; i++)
             {
-                A11yPageResult page = site.Pages[i];
-                text.Append("## ").Append(page.Url).Append("\n\n");
-                if (page.Failure != null)
-                {
-                    text.Append("Could not be read: ").Append(EscapeMarkdown(page.Failure)).Append("\n\n");
-                    continue;
-                }
-
-                if (page.Findings.Count == 0)
-                {
-                    text.Append("No problem found by the checks that can run without a browser.\n\n");
-                    continue;
-                }
-
-                for (int f = 0; f < page.Findings.Count; f++)
-                {
-                    text.Append("- ").Append(Describe(page.Findings[f])).Append('\n');
-                }
-                text.Append('\n');
+                AppendPageMarkdown(text, site.Pages[i]);
             }
 
             if (site.SiteFindings.Count > 0)
@@ -268,6 +237,63 @@ namespace AnointedAutomation.A11yAudit.Report
                 .Append(Count(site, impact).ToString(CultureInfo.InvariantCulture)).Append("</td></tr>\n");
         }
 
+        /// <summary>Writes one page of the HTML report.</summary>
+        /// <param name="html">The page so far.</param>
+        /// <param name="page">The page to write.</param>
+        private static void AppendPageHtml(StringBuilder html, A11yPageResult page)
+        {
+            html.Append("<h2>").Append(Encode(page.Url)).Append("</h2>\n");
+            if (page.Failure != null)
+            {
+                html.Append("<p>Could not be read: ").Append(Encode(page.Failure)).Append("</p>\n");
+                return;
+            }
+
+            if (page.Findings.Count == 0)
+            {
+                html.Append("<p>No problem found by the checks that can run without a browser.</p>\n");
+                return;
+            }
+
+            html.Append("<ul>\n");
+            for (int f = 0; f < page.Findings.Count; f++)
+            {
+                A11yFinding finding = page.Findings[f];
+                html.Append("<li><span class=\"impact-").Append(finding.impact.ToString().ToLowerInvariant()).Append("\">")
+                    .Append(finding.impact.ToString()).Append("</span> <code>").Append(Encode(finding.RuleId))
+                    .Append("</code> line ").Append(finding.line.ToString(CultureInfo.InvariantCulture))
+                    .Append(": ").Append(Encode(finding.Message)).Append(" <code>")
+                    .Append(Encode(finding.Path)).Append("</code> <code>")
+                    .Append(finding.Snippet).Append("</code></li>\n");
+            }
+            html.Append("</ul>\n");
+        }
+
+        /// <summary>Writes one page of the Markdown report.</summary>
+        /// <param name="text">The report so far.</param>
+        /// <param name="page">The page to write.</param>
+        private static void AppendPageMarkdown(StringBuilder text, A11yPageResult page)
+        {
+            text.Append("## ").Append(page.Url).Append("\n\n");
+            if (page.Failure != null)
+            {
+                text.Append("Could not be read: ").Append(EscapeMarkdown(page.Failure)).Append("\n\n");
+                return;
+            }
+
+            if (page.Findings.Count == 0)
+            {
+                text.Append("No problem found by the checks that can run without a browser.\n\n");
+                return;
+            }
+
+            for (int f = 0; f < page.Findings.Count; f++)
+            {
+                text.Append("- ").Append(Describe(page.Findings[f])).Append('\n');
+            }
+            text.Append('\n');
+        }
+
         /// <summary>Orders rule groups by count, most first, then by id, so the report is stable.</summary>
         /// <param name="left">The first group.</param>
         /// <param name="right">The second group.</param>
@@ -342,7 +368,7 @@ namespace AnointedAutomation.A11yAudit.Report
                     entry.Key,
                     entry.Value,
                     rule == null ? "See the help page for this rule." : rule.Help,
-                    rule == null ? "https://www.w3.org/WAI/WCAG22/quickref/" : rule.HelpUrl));
+                    rule == null ? UrlScheme + UrlSeparator + W3CHost + W3CQuickRef : rule.HelpUrl));
             }
 
             groups.Sort(CompareGroups);
