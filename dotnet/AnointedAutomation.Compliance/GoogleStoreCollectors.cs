@@ -709,7 +709,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file holding the URL, or null.</returns>
         private ScannedFile? FindDeletionUrl()
         {
-            Regex url = new Regex(@"https?://[^\s""'<>)\(\]]+", RegexOptions.IgnoreCase);
+            Regex url = new Regex(@"https?://[^\s""'<>)\(\]]+", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
             foreach (ScannedFile file in Scan.Files)
             {
                 foreach (Match match in url.Matches(file.Text))

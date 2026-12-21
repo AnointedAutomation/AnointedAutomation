@@ -15,7 +15,7 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// Matches a web address.
         /// </summary>
-        private static readonly Regex UrlPattern = new Regex(@"https?://[^\s""'<>)\(\]]+", RegexOptions.IgnoreCase);
+        private static readonly Regex UrlPattern = new Regex(@"https?://[^\s""'<>)\(\]]+", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Creates the collector.
@@ -115,11 +115,11 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly SecretPattern[] Patterns =
         {
-            new SecretPattern("a Google API key", new Regex(@"AIza[0-9A-Za-z_\-]{35}")),
-            new SecretPattern("an AWS access key", new Regex(@"AKIA[0-9A-Z]{16}")),
-            new SecretPattern("a Stripe live secret key", new Regex(@"sk_live_[0-9A-Za-z]{16,}")),
-            new SecretPattern("a private key", new Regex(@"-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----")),
-            new SecretPattern("a client secret", new Regex(@"client_secret\s*[=:]\s*[""'][^""']{8,}[""']", RegexOptions.IgnoreCase))
+            new SecretPattern("a Google API key", new Regex(@"AIza[0-9A-Za-z_\-]{35}", RegexOptions.None, TimeSpan.FromSeconds(1))),
+            new SecretPattern("an AWS access key", new Regex(@"AKIA[0-9A-Z]{16}", RegexOptions.None, TimeSpan.FromSeconds(1))),
+            new SecretPattern("a Stripe live secret key", new Regex(@"sk_live_[0-9A-Za-z]{16,}", RegexOptions.None, TimeSpan.FromSeconds(1))),
+            new SecretPattern("a private key", new Regex(@"-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----", RegexOptions.None, TimeSpan.FromSeconds(1))),
+            new SecretPattern("a client secret", new Regex(@"client_secret\s*[=:]\s*[""'][^""']{8,}[""']", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
         };
 
         /// <summary>

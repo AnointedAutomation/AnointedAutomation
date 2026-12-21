@@ -69,7 +69,7 @@ namespace AnointedAutomation.Compliance
         /// The readiness disclaimer. Always <see cref="DisclaimerText"/>: there is no setter, so JSON cannot blank it.
         /// </summary>
         [JsonProperty("disclaimer")]
-        public string Disclaimer
+        public static string Disclaimer
         {
             get { return DisclaimerText; }
         }

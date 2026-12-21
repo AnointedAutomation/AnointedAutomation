@@ -130,7 +130,7 @@ namespace AnointedAutomation.Compliance
         /// The statement every draft carries, so a reader never mistakes it for an approved statement.
         /// </summary>
         [JsonProperty("disclaimer")]
-        public string Disclaimer
+        public static string Disclaimer
         {
             get { return ComplianceRun.DisclaimerText; }
         }

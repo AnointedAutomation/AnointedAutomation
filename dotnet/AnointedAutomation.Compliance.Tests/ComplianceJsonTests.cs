@@ -75,7 +75,7 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal(original.finishedAt.Offset, copy.finishedAt.Offset);
             Assert.Equal(original.RootPath, copy.RootPath);
             Assert.Equal(original.ToolVersion, copy.ToolVersion);
-            Assert.Equal(original.Disclaimer, copy.Disclaimer);
+            Assert.Equal(ComplianceRun.Disclaimer, copy.Disclaimer);
             Assert.Equal(original.Controls.Count, copy.Controls.Count);
 
             for (int i = 0; i < original.Controls.Count; i++)

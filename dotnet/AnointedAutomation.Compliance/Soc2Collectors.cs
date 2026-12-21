@@ -215,14 +215,14 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex TypedCatchClausePattern = new Regex(
             @"^\s*(?:[A-Za-z_][\w.]*(?:<[^<>]*>)?(?:\s+[A-Za-z_]\w*)?|[A-Za-z_]\w*\s*:\s*[A-Za-z_][\w.]*\??)\s*$",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Matches the start of a member access that is not <c>ToString()</c>: <c>.Message</c>, <c>?.StackTrace</c>.
         /// </summary>
         private static readonly Regex OtherMemberAccessPattern = new Regex(
             @"^\s*\??\.(?!\s*ToString\s*\(\s*\))",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Creates the collector.
@@ -533,7 +533,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (string type in QuietCatchTypes)
             {
-                if (Regex.IsMatch(clause, "\\b" + type + "\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                if (Regex.IsMatch(clause, "\\b" + type + "\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)))
                 {
                     return true;
                 }

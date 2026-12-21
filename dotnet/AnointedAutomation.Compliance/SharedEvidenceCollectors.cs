@@ -102,7 +102,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="finding">The finding that explains the failure.</param>
-        protected void Fail(ControlResult result, Finding finding)
+        protected static void Fail(ControlResult result, Finding finding)
         {
             result.status = ControlStatus.Fail;
             result.Findings.Add(finding);
@@ -249,7 +249,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         /// <param name="reason">What the checkout did or did not show.</param>
         /// <param name="checklist">What a person must supply.</param>
-        protected void NeedsHuman(ControlResult result, string reason, params string[] checklist)
+        protected static void NeedsHuman(ControlResult result, string reason, params string[] checklist)
         {
             result.status = ControlStatus.NeedsHumanEvidence;
             result.Evidence.Add(new EvidenceItem
@@ -271,7 +271,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="reason">Why the control does not apply.</param>
-        protected void NotApplicable(ControlResult result, string reason)
+        protected static void NotApplicable(ControlResult result, string reason)
         {
             result.status = ControlStatus.NotApplicable;
             result.Evidence.Add(new EvidenceItem
@@ -288,7 +288,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="finding">The finding that explains the gap.</param>
-        protected void Partial(ControlResult result, Finding finding)
+        protected static void Partial(ControlResult result, Finding finding)
         {
             result.status = ControlStatus.Partial;
             result.Findings.Add(finding);
@@ -299,7 +299,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="result">The result to fill.</param>
         /// <param name="description">What the evidence shows.</param>
-        protected void Pass(ControlResult result, string description)
+        protected static void Pass(ControlResult result, string description)
         {
             result.status = ControlStatus.Pass;
             result.Evidence.Add(new EvidenceItem
@@ -318,7 +318,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="description">What the evidence shows.</param>
         /// <param name="filePath">The repository relative path of the file.</param>
         /// <param name="line">The one based line, or 0 for the whole file.</param>
-        protected void Pass(ControlResult result, string description, string filePath, int line)
+        protected static void Pass(ControlResult result, string description, string filePath, int line)
         {
             result.status = ControlStatus.Pass;
             result.Evidence.Add(new EvidenceItem
@@ -347,7 +347,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex CredentialPattern = new Regex(
             @"(password|passwd|pwd|secret|api[_-]?key|apikey|access[_-]?token|auth[_-]?token|client[_-]?secret|private[_-]?key)[""']?\s*[:=]\s*[""'](?<value>[^""'\r\n]{8,})[""']",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// The patterns a whole value must match to be a placeholder or a reference, not a secret. Each is anchored, so a
@@ -355,16 +355,16 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex[] SafeValuePatterns =
         {
-            new Regex(@"^\$\{?[A-Za-z_][\w.:-]*\}?$", RegexOptions.CultureInvariant),
-            new Regex(@"^\$\([^)]*\)$", RegexOptions.CultureInvariant),
-            new Regex(@"^\{\{[^{}]*\}\}$", RegexOptions.CultureInvariant),
-            new Regex(@"^\{[^{}]*\}$", RegexOptions.CultureInvariant),
-            new Regex(@"^<[^<>]*>$", RegexOptions.CultureInvariant),
-            new Regex(@"^%[^%]+%$", RegexOptions.CultureInvariant),
-            new Regex(@"^(process\.env|os\.environ|System\.Environment|Environment\.GetEnvironmentVariable|getenv|env)\b", RegexOptions.CultureInvariant),
-            new Regex(@"^[x*]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
-            new Regex(@"^(changeme|change[-_ ]me|example|placeholder|todo|redacted|none|null|dummy|sample|test-only)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
-            new Regex(@"^(your|replace|example|sample|dummy|placeholder|test-only)[-_ ][A-Za-z0-9_ -]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            new Regex(@"^\$\{?[A-Za-z_][\w.:-]*\}?$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)),
+            new Regex(@"^\$\([^)]*\)$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)),
+            new Regex(@"^\{\{[^{}]*\}\}$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)),
+            new Regex(@"^\{[^{}]*\}$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)),
+            new Regex(@"^<[^<>]*>$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)),
+            new Regex(@"^%[^%]+%$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)),
+            new Regex(@"^(process\.env|os\.environ|System\.Environment|Environment\.GetEnvironmentVariable|getenv|env)\b", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)),
+            new Regex(@"^[x*]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)),
+            new Regex(@"^(changeme|change[-_ ]me|example|placeholder|todo|redacted|none|null|dummy|sample|test-only)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)),
+            new Regex(@"^(your|replace|example|sample|dummy|placeholder|test-only)[-_ ][A-Za-z0-9_ -]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1))
         };
 
         /// <summary>
@@ -976,22 +976,22 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly Regex JsonDependency = new Regex(
             @"""(?<name>[A-Za-z0-9_.@/\-]+)""\s*:\s*""(?<version>[\^~>=< ]*[0-9][^""]*)""",
-            RegexOptions.CultureInvariant);
+            RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Matches an Include attribute in a package file.
         /// </summary>
-        private static readonly Regex IncludeAttribute = new Regex(@"Include=""(?<value>[^""]+)""", RegexOptions.CultureInvariant);
+        private static readonly Regex IncludeAttribute = new Regex(@"Include=""(?<value>[^""]+)""", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Matches a Version attribute in a package file.
         /// </summary>
-        private static readonly Regex VersionAttribute = new Regex(@"Version=""(?<value>[^""]+)""", RegexOptions.CultureInvariant);
+        private static readonly Regex VersionAttribute = new Regex(@"Version=""(?<value>[^""]+)""", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// Matches the first numeric version in a range expression.
         /// </summary>
-        private static readonly Regex VersionNumber = new Regex(@"(?<value>\d+(\.\d+){0,3})", RegexOptions.CultureInvariant);
+        private static readonly Regex VersionNumber = new Regex(@"(?<value>\d+(\.\d+){0,3})", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         /// <summary>
         /// The markers that show a dependency scanner is configured.
@@ -1428,7 +1428,7 @@ namespace AnointedAutomation.Compliance
             {
                 // Match on word boundaries: the abbreviations SoA, NDA and BAA are short enough that a plain substring
                 // search would point a reviewer at a file that only contains "reasonable", "standard" or "bandwidth".
-                Regex pattern = new Regex("(?<!\\w)" + Regex.Escape(token) + "(?!\\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                Regex pattern = new Regex("(?<!\\w)" + Regex.Escape(token) + "(?!\\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
                 ScannedFile? file = null;
                 int line = 0;
                 foreach (ScannedFile candidate in Scan.Files)
