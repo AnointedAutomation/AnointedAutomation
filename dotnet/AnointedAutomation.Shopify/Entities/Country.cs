@@ -12,33 +12,38 @@ namespace AnointedAutomation.Shopify;
 public class Country : ShopifyObject
 {
     /// <summary>
+    /// The ISO 3166-1 alpha-2 two-letter country code for the country. The code for a given country will be the same as the code for the same country in another shop.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
+    [JsonProperty("code", Order = -998)]
+    public string? Code { get; set; }
+
+    /// <summary>
     /// The full name of the country, in English.
     /// </summary>
-    [JsonProperty("name")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
+    [JsonProperty("name", Order = -1000)]
     public string? Name { get; set; }
+
+    /// <summary>
+    /// The sub-regions of a country. The term provinces also encompasses states.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
+    [JsonProperty("provinces", Order = -996)]
+    public IEnumerable<Province>? Provinces { get; set; }
 
     /// <summary>
     /// The tax value in decimal format.
     /// </summary>
     /// <returns></returns>
-    [JsonProperty("tax")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
+    [JsonProperty("tax", Order = -999)]
     public decimal? Tax { get; set; }
-
-    /// <summary>
-    /// The ISO 3166-1 alpha-2 two-letter country code for the country. The code for a given country will be the same as the code for the same country in another shop.
-    /// </summary>
-    [JsonProperty("code")]
-    public string? Code { get; set; }
 
     /// <summary>
     /// The name of the tax as it is referred to in the applicable province/state. For example, in Ontario, Canada the tax is referred to as HST.
     /// </summary>
-    [JsonProperty("tax_name")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
+    [JsonProperty("tax_name", Order = -997)]
     public string? TaxName { get; set; }
-
-    /// <summary>
-    /// The sub-regions of a country. The term provinces also encompasses states.
-    /// </summary>
-    [JsonProperty("provinces")]
-    public IEnumerable<Province>? Provinces { get; set; }
 }

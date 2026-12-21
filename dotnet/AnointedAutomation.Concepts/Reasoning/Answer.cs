@@ -47,33 +47,53 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
+        /// The concepts the situation was classified under.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public IReadOnlyList<ConceptRef> Classification { get; }
+
+        /// <summary>
+        /// Confidence, 0.0 to 1.0.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public double Confidence { get; }
+
+        /// <summary>
+        /// Where the answer came from.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public Provenance Provenance { get; }
+
+        /// <summary>
         /// The query answered.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public Query Query { get; }
 
         /// <summary>
         /// The three-valued result.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public TruthValue Truth { get; }
-
-        /// <summary>
-        /// Confidence, 0.0 to 1.0.
-        /// </summary>
-        public double Confidence { get; }
-
-        /// <summary>
-        /// The concepts the situation was classified under.
-        /// </summary>
-        public IReadOnlyList<ConceptRef> Classification { get; }
 
         /// <summary>
         /// The justification.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public Justification Why { get; }
 
-        /// <summary>
-        /// Where the answer came from.
-        /// </summary>
-        public Provenance Provenance { get; }
+        /// <inheritdoc/>
+        public override string ToString()
+        {
+            System.Text.StringBuilder builder = new System.Text.StringBuilder(nameof(Answer));
+            builder.Append(" { ");
+            builder.Append("Query = ").Append(Query);
+            builder.Append(", Truth = ").Append(Truth);
+            builder.Append(", Confidence = ").Append(Confidence);
+            builder.Append(", Classification = ").Append(Classification);
+            builder.Append(", Why = ").Append(Why);
+            builder.Append(", Provenance = ").Append(Provenance);
+            return builder.Append(" }").ToString();
+        }
     }
 }

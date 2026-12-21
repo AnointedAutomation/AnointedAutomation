@@ -43,22 +43,12 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
             if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
             {
-                byte[] bytes = address.GetAddressBytes();
-                return bytes[0] == 0
-                    || bytes[0] == 10
-                    || bytes[0] == 127
-                    || (bytes[0] == 169 && bytes[1] == 254)
-                    || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
-                    || (bytes[0] == 192 && bytes[1] == 168)
-                    || (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127);
+                return IsBlockedIpv4(address.GetAddressBytes());
             }
 
             if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
             {
-                return address.IsIPv6LinkLocal
-                    || address.IsIPv6SiteLocal
-                    || address.IsIPv6UniqueLocal
-                    || address.Equals(IPAddress.IPv6Any);
+                return IsBlockedIpv6(address);
             }
 
             return false;
@@ -153,6 +143,30 @@ namespace AnointedAutomation.A11yAudit.Crawl
             }
 
             return text.ToString();
+        }
+
+        private static bool InRange(byte[] bytes, int first, int minSecond, int maxSecond)
+        {
+            return bytes[0] == first && bytes[1] >= minSecond && bytes[1] <= maxSecond;
+        }
+
+        private static bool IsBlockedIpv4(byte[] bytes)
+        {
+            return bytes[0] == 0
+                || bytes[0] == 10
+                || bytes[0] == 127
+                || (bytes[0] == 169 && bytes[1] == 254)
+                || InRange(bytes, 172, 16, 31)
+                || (bytes[0] == 192 && bytes[1] == 168)
+                || InRange(bytes, 100, 64, 127);
+        }
+
+        private static bool IsBlockedIpv6(IPAddress address)
+        {
+            return address.IsIPv6LinkLocal
+                || address.IsIPv6SiteLocal
+                || address.IsIPv6UniqueLocal
+                || address.Equals(IPAddress.IPv6Any);
         }
 
         /// <summary>Tells whether a URL looks like an HTML page rather than a file the audit cannot read.</summary>

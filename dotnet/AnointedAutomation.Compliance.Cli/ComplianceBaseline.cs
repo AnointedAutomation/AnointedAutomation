@@ -16,29 +16,33 @@ namespace AnointedAutomation.Compliance.Cli
     internal sealed class ComplianceBaseline
     {
         /// <summary>
+        /// The ids of the controls that were failing when the baseline was taken, or null when the file does not list
+        /// them. A baseline with no list is refused rather than read as an empty backlog.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [JsonPropertyName("failingControls")]
+        public List<string>? FailingControls { get; set; }
+
+        /// <summary>
         /// The framework the baseline was taken for.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         [JsonPropertyName("framework")]
         public string Framework { get; set; } = string.Empty;
 
         /// <summary>
-        /// The tool version that produced the baseline.
-        /// </summary>
-        [JsonPropertyName("toolVersion")]
-        public string ToolVersion { get; set; } = string.Empty;
-
-        /// <summary>
         /// When the baseline was taken.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         [JsonPropertyName("generatedAt")]
         public DateTimeOffset GeneratedAt { get; set; }
 
         /// <summary>
-        /// The ids of the controls that were failing when the baseline was taken, or null when the file does not list
-        /// them. A baseline with no list is refused rather than read as an empty backlog.
+        /// The tool version that produced the baseline.
         /// </summary>
-        [JsonPropertyName("failingControls")]
-        public List<string>? FailingControls { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonPropertyName("toolVersion")]
+        public string ToolVersion { get; set; } = string.Empty;
 
         /// <summary>
         /// Loads a baseline from a file.
@@ -68,6 +72,38 @@ namespace AnointedAutomation.Compliance.Cli
             }
 
             return baseline;
+        }
+
+        /// <summary>
+        /// Lists the controls that fail now and did not fail in the baseline.
+        /// </summary>
+        /// <param name="run">The current run.</param>
+        /// <returns>The new failing controls, in run order.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="run"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">The baseline lists no controls.</exception>
+        public List<ControlResult> NewFailures(ComplianceRun run)
+        {
+            if (run == null)
+            {
+                throw new ArgumentNullException(nameof(run));
+            }
+
+            if (FailingControls == null)
+            {
+                throw new InvalidOperationException("Baseline has no FailingControls.");
+            }
+
+            HashSet<string> known = new HashSet<string>(FailingControls, StringComparer.Ordinal);
+            List<ControlResult> failures = new List<ControlResult>();
+            foreach (ControlResult control in run.Controls)
+            {
+                if (control.status == ControlStatus.Fail && !known.Contains(control.ControlId))
+                {
+                    failures.Add(control);
+                }
+            }
+
+            return failures;
         }
 
         /// <summary>
@@ -113,38 +149,6 @@ namespace AnointedAutomation.Compliance.Cli
 
             File.WriteAllText(path, JsonSerializer.Serialize(baseline, new JsonSerializerOptions { WriteIndented = true }));
             return baseline;
-        }
-
-        /// <summary>
-        /// Lists the controls that fail now and did not fail in the baseline.
-        /// </summary>
-        /// <param name="run">The current run.</param>
-        /// <returns>The new failing controls, in run order.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="run"/> is null.</exception>
-        /// <exception cref="InvalidOperationException">The baseline lists no controls.</exception>
-        public List<ControlResult> NewFailures(ComplianceRun run)
-        {
-            if (run == null)
-            {
-                throw new ArgumentNullException(nameof(run));
-            }
-
-            if (FailingControls == null)
-            {
-                throw new InvalidOperationException("Baseline has no FailingControls.");
-            }
-
-            HashSet<string> known = new HashSet<string>(FailingControls, StringComparer.Ordinal);
-            List<ControlResult> failures = new List<ControlResult>();
-            foreach (ControlResult control in run.Controls)
-            {
-                if (control.status == ControlStatus.Fail && !known.Contains(control.ControlId))
-                {
-                    failures.Add(control);
-                }
-            }
-
-            return failures;
         }
     }
 }

@@ -28,49 +28,42 @@ namespace AnointedAutomation.DonationReceipts.Receipts
         /// </exception>
         public static Receipt Build(Organization organization, Donor donor, Gift gift, ReceiptOptions options)
         {
-            ValidateArguments(organization, donor, gift, options);
+            ArgumentNullException.ThrowIfNull(organization);
+            ArgumentNullException.ThrowIfNull(donor);
+            ArgumentNullException.ThrowIfNull(gift);
+            ArgumentNullException.ThrowIfNull(options);
+            if (!string.Equals(gift.DonorId, donor.Id, StringComparison.Ordinal))
+            {
+                throw new ArgumentException("Gift " + gift.Id + " belongs to donor " + gift.DonorId + ", not " + donor.Id + ".");
+            }
+
+            // IRS Publication 1771, "Written acknowledgment": the thresholds are US dollar amounts, so a gift in any
+            // other currency has no receipt rule this library can apply. Fail fast rather than convert.
+            if (!string.Equals(gift.Currency, "USD", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("Gift " + gift.Id + " currency " + gift.Currency + " is not USD; IRS receipt rules apply to USD only.");
+            }
 
             ReceiptRuleResult rules = ReceiptRules.Evaluate(organization, gift, options.Texts);
+            ReceiptPath path = rules.Path;
             string statement = rules.Statement;
+
             List<ReceiptFinding> findings = new List<ReceiptFinding>();
             QuidProQuoResult? quidProQuoResult = null;
-            if (rules.Path == ReceiptPath.QuidProQuo)
+            if (path == ReceiptPath.QuidProQuo)
             {
                 // IRS Publication 1771, "Quid pro quo contributions": a receipt for a payment over 75.00 that came
                 // with goods or services states the deductible split right after the goods-or-services sentence, so the
                 // donor reads one statement and not two.
                 quidProQuoResult = QuidProQuo.Evaluate(gift, options.Texts, organization.IsReligiousOrg);
                 findings.AddRange(quidProQuoResult.Findings);
-                statement = AppendDisclosure(statement, quidProQuoResult);
+                string? disclosure = quidProQuoResult.Statement;
+                if (quidProQuoResult.DisclosureRequired && disclosure != null)
+                {
+                    statement = statement + " " + disclosure;
+                }
             }
 
-            DateOnly issuedOn = options.Clock.Today();
-            AddFindings(gift, issuedOn, options, statement, findings);
-            findings.Sort(CompareFindings);
-
-            // The EIN is validated by the Organization constructor, so an invalid EIN is an argument error before this
-            // method runs and receipt.org-ein-invalid is never reported. A single gift has one amount, so there is
-            // nothing for receipt.amount-mismatch to compare: neither code is emitted, and neither is dead weight here.
-
-            string receiptNumber = options.Numbering.Next();
-            return new Receipt(
-                receiptNumber,
-                issuedOn,
-                organization,
-                donor,
-                gift,
-                rules,
-                new Receipt.Details
-                {
-                    Findings = findings,
-                    QuidProQuoResult = quidProQuoResult,
-                    Statement = statement
-                });
-        }
-
-        /// <summary>Adds the missing-statement and late-receipt findings in the order the rules define.</summary>
-        private static void AddFindings(Gift gift, DateOnly issuedOn, ReceiptOptions options, string statement, List<ReceiptFinding> findings)
-        {
             if (string.IsNullOrWhiteSpace(statement))
             {
                 // IRS Publication 1771, "Written acknowledgment": an acknowledgment with no goods-or-services
@@ -82,6 +75,7 @@ namespace AnointedAutomation.DonationReceipts.Receipts
                     gift.Id));
             }
 
+            DateOnly issuedOn = options.Clock.Today();
             DateOnly? donorFilingDeadline = options.DonorFilingDeadline;
             if (donorFilingDeadline.HasValue && issuedOn > donorFilingDeadline.Value)
             {
@@ -94,18 +88,23 @@ namespace AnointedAutomation.DonationReceipts.Receipts
                     "Receipt for gift " + gift.Id + " was issued on " + DateText(issuedOn) + ", after the donor's likely filing deadline of " + DateText(donorFilingDeadline.Value) + ".",
                     gift.Id));
             }
-        }
 
-        /// <summary>Appends the disclosure to the goods-or-services statement when the split must be shown.</summary>
-        private static string AppendDisclosure(string statement, QuidProQuoResult result)
-        {
-            string? disclosure = result.Statement;
-            if (result.DisclosureRequired && disclosure != null)
-            {
-                return statement + " " + disclosure;
-            }
+            findings.Sort(CompareFindings);
 
-            return statement;
+            // The EIN is validated by the Organization constructor, so an invalid EIN is an argument error before this
+            // method runs and receipt.org-ein-invalid is never reported. A single gift has one amount, so there is
+            // nothing for receipt.amount-mismatch to compare: neither code is emitted, and neither is dead weight here.
+
+            string receiptNumber = options.Numbering.Next();
+
+            return new Receipt(
+                receiptNumber,
+                issuedOn,
+                organization,
+                donor,
+                gift,
+                (rules, path, statement, quidProQuoResult),
+                findings);
         }
 
         /// <summary>Orders findings by code, so the same inputs always produce the same list.</summary>
@@ -118,38 +117,6 @@ namespace AnointedAutomation.DonationReceipts.Receipts
         private static string DateText(DateOnly date)
         {
             return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        }
-
-        /// <summary>Rejects arguments that cannot make a receipt before any numbering or clock is used.</summary>
-        private static void ValidateArguments(Organization organization, Donor donor, Gift gift, ReceiptOptions options)
-        {
-            if (organization == null)
-            {
-                throw new ArgumentNullException(nameof(organization));
-            }
-            if (donor == null)
-            {
-                throw new ArgumentNullException(nameof(donor));
-            }
-            if (gift == null)
-            {
-                throw new ArgumentNullException(nameof(gift));
-            }
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
-            if (!string.Equals(gift.DonorId, donor.Id, StringComparison.Ordinal))
-            {
-                throw new ArgumentException("Gift " + gift.Id + " belongs to donor " + gift.DonorId + ", not " + donor.Id + ".");
-            }
-
-            // IRS Publication 1771, "Written acknowledgment": the thresholds are US dollar amounts, so a gift in any
-            // other currency has no receipt rule this library can apply. Fail fast rather than convert.
-            if (!string.Equals(gift.Currency, "USD", StringComparison.Ordinal))
-            {
-                throw new ArgumentException("Gift " + gift.Id + " currency " + gift.Currency + " is not USD; IRS receipt rules apply to USD only.");
-            }
         }
     }
 }

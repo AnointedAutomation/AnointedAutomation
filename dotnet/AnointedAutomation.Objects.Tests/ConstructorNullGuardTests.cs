@@ -127,7 +127,7 @@ namespace AnointedAutomation.Objects.Tests
         public void Contact_EmptyFirstName_ThrowsArgument()
         {
             ArgumentException ex = Assert.Throws<ArgumentException>(() =>
-                new Contact(new DateTime(1990, 1, 1), "", "Doe", "Q", 0));
+                new Contact(new DateTime(1990, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), "", "Doe", "Q", 0));
 
             Assert.Equal("firstName", ex.ParamName);
         }
@@ -140,7 +140,7 @@ namespace AnointedAutomation.Objects.Tests
         public void Contact_EmptyLastName_ThrowsArgument()
         {
             ArgumentException ex = Assert.Throws<ArgumentException>(() =>
-                new Contact(new DateTime(1990, 1, 1), "Jane", "", "Q", 0));
+                new Contact(new DateTime(1990, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), "Jane", "", "Q", 0));
 
             Assert.Equal("lastName", ex.ParamName);
         }
@@ -153,7 +153,7 @@ namespace AnointedAutomation.Objects.Tests
         public void Contact_NullFirstName_ThrowsArgumentNull()
         {
             ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() =>
-                new Contact(new DateTime(1990, 1, 1), null!, "Doe", "Q", 0));
+                new Contact(new DateTime(1990, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), null!, "Doe", "Q", 0));
 
             Assert.Equal("firstName", ex.ParamName);
         }
@@ -246,12 +246,6 @@ namespace AnointedAutomation.Objects.Tests
         {
             return new User(default, default, "a@x.com", false, ipAddresses, default, null, profile, "user",
                 TimeSpan.Zero, "u1", "name", null, default);
-        }
-
-        private static Bill ValidBill()
-        {
-            return FullBill(new Address(), new List<string>(), new PaymentCredentials(), new List<Purchase>(),
-                new List<Purchase>(), new List<Subscription>());
         }
     }
 }

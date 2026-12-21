@@ -15,6 +15,7 @@ dotnet add package AnointedAutomation.Objects
 - Target framework: `net10.0`
 - Dependencies:
   - [AnointedAutomation.Enums](https://www.nuget.org/packages/AnointedAutomation.Enums) (payment and card enums such as `PaymentProvider`, `TransactionStatus`, `CardType`)
+  - [MongoDB.Bson](https://www.nuget.org/packages/MongoDB.Bson) 3.14.1 for explicit User element order
   - [Newtonsoft.Json](https://www.nuget.org/packages/Newtonsoft.Json) 13.0.4
 
 ## Quick start

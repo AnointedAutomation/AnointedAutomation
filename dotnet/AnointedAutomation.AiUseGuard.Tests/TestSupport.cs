@@ -41,13 +41,13 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
         public string Name { get; }
 
-        internal string Reply { get; set; } = "raw reply";
+        internal int CallCount { get; private set; }
 
         internal string LastPrompt { get; private set; } = string.Empty;
 
         internal CancellationToken LastToken { get; private set; }
 
-        internal int CallCount { get; private set; }
+        internal string Reply { get; set; } = "raw reply";
 
         public Task<string> Complete(string prompt, CancellationToken ct)
         {
@@ -62,11 +62,11 @@ namespace AnointedAutomation.AiUseGuard.Tests
     /// <summary>A detector that reports a span outside any short prompt, to prove the guard rejects a broken detector.</summary>
     internal sealed class BrokenDetector : IDetector
     {
-        public string Id { get { return "broken"; } }
-
-        public RedactionCategory category { get { return RedactionCategory.Custom; } }
 
         public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
+
+        public RedactionCategory category { get { return RedactionCategory.Custom; } }
+        public string Id { get { return "broken"; } }
 
         public IReadOnlyList<Detection> Detect(string text)
         {
@@ -84,11 +84,11 @@ namespace AnointedAutomation.AiUseGuard.Tests
             _phrase = phrase;
         }
 
-        public string Id { get { return "phrase"; } }
+        public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
 
         public RedactionCategory category { get { return RedactionCategory.Custom; } }
 
-        public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
+        public string Id { get { return "phrase"; } }
 
         public IReadOnlyList<Detection> Detect(string text)
         {
@@ -107,7 +107,6 @@ namespace AnointedAutomation.AiUseGuard.Tests
     /// <summary>The shared values and option builders of the tests.</summary>
     internal static class TestGuards
     {
-        internal static readonly DateTimeOffset Now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
         internal static readonly byte[] AuditKey = new byte[]
         {
@@ -116,15 +115,16 @@ namespace AnointedAutomation.AiUseGuard.Tests
             0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
             0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10
         };
-
-        internal static RedactionOptions Options(IReadOnlyList<IDetector> detectors, MaskingKind style)
-        {
-            return new RedactionOptions(detectors, style);
-        }
+        internal static readonly DateTimeOffset Now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
         internal static RedactionOptions Default()
         {
             return Options(BuiltInDetectors.All(), MaskingKind.Label);
+        }
+
+        internal static RedactionOptions Options(IReadOnlyList<IDetector> detectors, MaskingKind style)
+        {
+            return new RedactionOptions(detectors, style);
         }
 
         /// <summary>

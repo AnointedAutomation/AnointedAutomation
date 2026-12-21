@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-ASP.NET Core middleware and filters for protecting small APIs: API key authentication, an in memory IP blacklist, automatic banning of clients that probe for endpoints that do not exist, and optional garbage collection when the API has been idle.
+ASP.NET Core middleware and filters for protecting small APIs: API key authentication, an in memory IP blacklist, automatic banning of clients that probe for endpoints that do not exist, and recent request tracking.
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.APIMiddlewares.svg)](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.APIMiddlewares.svg)](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares)
 
@@ -16,7 +16,6 @@ dotnet add package AnointedAutomation.APIMiddlewares
 - Framework reference: `Microsoft.AspNetCore.App` (ASP.NET Core shared framework)
 - Dependencies:
   - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging)
-  - [AnointedAutomation.Memory](https://www.nuget.org/packages/AnointedAutomation.Memory)
 
 ## Quick start
 
@@ -50,8 +49,8 @@ app.UseMiddleware<ApiKeyAuthMiddleware>(
     Environment.GetEnvironmentVariable("MY_API_KEY"),     // expected key
     "/api");                                              // protected path prefix
 
-// Track endpoint hits; run a GC when every endpoint has been idle for 10 minutes.
-app.UseMiddleware<EndpointAccessMiddleware>((TimeSpan?)TimeSpan.FromMinutes(10), true);
+// Track endpoint hits for five minutes.
+app.UseMiddleware<EndpointAccessMiddleware>();
 
 app.MapControllers();
 app.Run();
@@ -69,7 +68,7 @@ Note the namespace: the code lives in `AnointedAutomation.APIMiddleware` (singul
 | `IPBlacklistMiddleware` | Returns `403` for any client IP in `IPBlacklist`. Also owns the shared middleware log buffer: `static AddLog(LogMessage)`, `static GetLogs()`, `static ClearLogs()`, and the static events `LogAdded` and `LogCleared`. |
 | `InvalidEndpointTrackerMiddleware` | Returns `403` for blacklisted IPs. After the rest of the pipeline runs, records a failed attempt for a `404` with an empty body (except `/`), a `401` or a `403`. A `401` or `403` for a request that carried an `Authorization` header or the `AuthCookieName` cookie is not counted, and neither is a `403` this library produced itself. Failures are counted per IP in a sliding window; `MaxAttemptsPerWindow` inside `AttemptWindow` bans the IP for `BanDuration`, multiplied by `RepeatBanMultiplier` for each repeat ban up to `MaxBanDuration`. Idle IPs are evicted. A path ending in `.env` is the one permanent ban. Constructor: `(RequestDelegate next, InvalidEndpointTrackerOptions options)`. `static ClearFailedAttempts()` resets counts and offense history. |
 | `InvalidEndpointTrackerOptions` | `AttemptWindow`, `MaxAttemptsPerWindow`, `AuthCookieName`, `BanDuration`, `RepeatBanMultiplier`, `MaxBanDuration`. No defaults; `Validate()` throws `InvalidOperationException` for a missing or unusable value. Section name `InvalidEndpointTracker`. |
-| `EndpointAccessMiddleware` | Constructor `(RequestDelegate next, TimeSpan? timeout, bool cleanMem = false)`. Records the last access time per path. When `cleanMem` is true, a one minute timer runs `AnointedAutomation.Optimization.Memory.GarbageCollection.PerformGarbageCollection` once every endpoint has been idle longer than `timeout`. `static bool HasBeenHitRecently(string path)` reports whether a path was hit in the last 5 minutes. |
+| `EndpointAccessMiddleware` | Pass only the next delegate to EndpointAccessMiddleware. Remove timeout, cleanMem and disposal calls. Request tracking still uses a five-minute window. |
 
 ### Filters (`AnointedAutomation.APIMiddleware.Filters`)
 
@@ -474,7 +473,6 @@ Compiled with nullable reference types enabled (nullable was disabled before). C
 ## Related packages
 
 - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging): the `LogMessage` type used for the middleware log buffer.
-- [AnointedAutomation.Memory](https://www.nuget.org/packages/AnointedAutomation.Memory): the garbage collection helper used by `EndpointAccessMiddleware`.
 - [AnointedAutomation.Objects.API](https://www.nuget.org/packages/AnointedAutomation.Objects.API): ASP.NET Core helpers such as the shared JSON casing convention.
 
 ## License

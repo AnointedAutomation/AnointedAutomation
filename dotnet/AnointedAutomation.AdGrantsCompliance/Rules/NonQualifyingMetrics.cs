@@ -12,9 +12,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
     /// </summary>
     public static class NonQualifyingMetrics
     {
-        private static readonly IReadOnlyList<string> ReadOnlyTerms;
-
-        private static readonly string[] Terms =
+        private static readonly string[] Keywords =
         {
             "page view",
             "pageview",
@@ -25,10 +23,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             "scroll",
         };
 
-        static NonQualifyingMetrics()
-        {
-            ReadOnlyTerms = Array.AsReadOnly(Terms);
-        }
+        private static readonly IReadOnlyList<string> ReadOnlyTerms = Array.AsReadOnly(Keywords);
 
         /// <summary>The policy page the terms come from.</summary>
         public static PolicySource Source { get { return PolicySources.AccountManagement; } }

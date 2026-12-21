@@ -16,23 +16,28 @@ namespace AnointedAutomation.Objects.Discord
     public class DiscordTokenResponse
     {
         /// <summary>The user access token (used once, for the guild join; never stored).</summary>
-        [JsonProperty("access_token")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("access_token", Order = 0)]
         public string? AccessToken { get; set; }
 
-        /// <summary>The token type, <c>Bearer</c>.</summary>
-        [JsonProperty("token_type")]
-        public string? TokenType { get; set; }
-
         /// <summary>Lifetime of the access token in seconds.</summary>
-        [JsonProperty("expires_in")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("expires_in", Order = 2)]
         public long ExpiresIn { get; set; }
 
         /// <summary>The refresh token (never stored).</summary>
-        [JsonProperty("refresh_token")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [JsonProperty("refresh_token", Order = 3)]
         public string? RefreshToken { get; set; }
 
         /// <summary>The space-separated scopes Discord granted.</summary>
-        [JsonProperty("scope")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [JsonProperty("scope", Order = 4)]
         public string? Scope { get; set; }
+
+        /// <summary>The token type, <c>Bearer</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonProperty("token_type", Order = 1)]
+        public string? TokenType { get; set; }
     }
 }

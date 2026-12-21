@@ -176,7 +176,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
             Assert.False(markdown.EndsWith("\n\n", StringComparison.Ordinal));
         }
 
-        /// <summary>Proves the output holds no token and no TODO, so a reader never sees a value the generator left out.</summary>
+        /// <summary>Proves the output contains no unresolved template markers, so a reader never sees a value the generator left out.</summary>
         [Fact]
         public void Generate_Output_HasNoUnresolvedPlaceholder()
         {

@@ -144,12 +144,13 @@ namespace AnointedAutomation.Search.Tests
         }
 
         private static string[] Titles(SearchResult<Book> r) => r.Hits.Select(h => h.Document.Title).ToArray();
+
         public sealed class Book
         {
-            public required string Title { get; init; }
             public required string Body { get; init; }
             public decimal? Price { get; init; }
             public string? Shelf { get; init; }
+            public required string Title { get; init; }
         }
     }
 }

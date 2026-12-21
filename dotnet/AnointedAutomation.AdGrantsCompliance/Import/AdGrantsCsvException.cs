@@ -40,12 +40,15 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
         }
 
         /// <summary>The canonical column name, or empty when the error is not about one column.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2999)]
         public string Column { get; }
 
         /// <summary>The report the error is in, or <see cref="ReportType.None"/> when no report is known yet.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-3000)]
         public ReportType Report { get; }
 
         /// <summary>The 1-based file line the error is on.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(-2998)]
         public int Row { get; }
 
         /// <summary>Builds the message.</summary>

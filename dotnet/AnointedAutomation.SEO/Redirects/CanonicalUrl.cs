@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AnointedAutomation.SEO.Redirects
 {
@@ -27,29 +28,36 @@ namespace AnointedAutomation.SEO.Redirects
     /// </summary>
     public sealed class CanonicalOptions
     {
-        /// <summary>What to do with a trailing slash. Default <see cref="TrailingSlashMode.Remove"/>.</summary>
-        public TrailingSlashMode trailingSlash { get; set; } = TrailingSlashMode.Remove;
-
-        /// <summary>Lowercase the host. Default true; hosts are case-insensitive.</summary>
-        public bool lowercaseHost { get; set; } = true;
-
-        /// <summary>Lowercase the path. Default false; paths can be case-sensitive on the server.</summary>
-        public bool lowercasePath { get; set; }
-
-        /// <summary>Remove tracking parameters (see <see cref="CanonicalUrl.IsTrackingParameter"/>). Default true.</summary>
-        public bool removeTrackingParameters { get; set; } = true;
-
-        /// <summary>Sort the remaining query parameters by name, then value. Default true.</summary>
-        public bool sortQueryParameters { get; set; } = true;
-
-        /// <summary>Remove the fragment. Default true; fragments are never sent to the server.</summary>
-        public bool stripFragment { get; set; } = true;
-
         /// <summary>
         /// Parameters to keep even when <see cref="removeTrackingParameters"/> is true, for example <c>utm_source</c>
         /// when it is meaningful on a landing page.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public ISet<string>? keepQueryParameters { get; set; }
+
+        /// <summary>Lowercase the host. Default true; hosts are case-insensitive.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public bool lowercaseHost { get; set; } = true;
+
+        /// <summary>Lowercase the path. Default false; paths can be case-sensitive on the server.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public bool lowercasePath { get; set; }
+
+        /// <summary>Remove tracking parameters (see <see cref="CanonicalUrl.IsTrackingParameter"/>). Default true.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public bool removeTrackingParameters { get; set; } = true;
+
+        /// <summary>Sort the remaining query parameters by name, then value. Default true.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public bool sortQueryParameters { get; set; } = true;
+
+        /// <summary>Remove the fragment. Default true; fragments are never sent to the server.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        public bool stripFragment { get; set; } = true;
+
+        /// <summary>What to do with a trailing slash. Default <see cref="TrailingSlashMode.Remove"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public TrailingSlashMode trailingSlash { get; set; } = TrailingSlashMode.Remove;
     }
 
     /// <summary>
@@ -111,15 +119,7 @@ namespace AnointedAutomation.SEO.Redirects
             }
             CanonicalOptions rules = options == null ? new CanonicalOptions() : options;
 
-            string working = url.Trim();
-            if (rules.stripFragment)
-            {
-                int hash = working.IndexOf('#');
-                if (hash >= 0)
-                {
-                    working = working.Substring(0, hash);
-                }
-            }
+            string working = PrepareInput(url, rules);
 
             if (!Uri.TryCreate(working, UriKind.Absolute, out Uri? uri)
                 || (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
@@ -154,15 +154,7 @@ namespace AnointedAutomation.SEO.Redirects
             }
             CanonicalOptions rules = options == null ? new CanonicalOptions() : options;
 
-            string working = path.Trim();
-            if (rules.stripFragment)
-            {
-                int hash = working.IndexOf('#');
-                if (hash >= 0)
-                {
-                    working = working.Substring(0, hash);
-                }
-            }
+            string working = PrepareInput(path, rules);
 
             string? query = null;
             int question = working.IndexOf('?');
@@ -172,12 +164,57 @@ namespace AnointedAutomation.SEO.Redirects
                 working = working.Substring(0, question);
             }
 
-            int firstPathCharacter = 0;
-            while (firstPathCharacter < working.Length && (working[firstPathCharacter] == '/' || working[firstPathCharacter] == '\\'))
+            working = NormalizeSlashes(working, rules);
+            string? normalizedQuery = NormalizeQuery(query, rules);
+            return normalizedQuery == null ? working : working + "?" + normalizedQuery;
+        }
+
+        private static bool IsKept(string name, CanonicalOptions rules)
+        {
+            if (rules.keepQueryParameters == null)
             {
-                firstPathCharacter++;
+                return false;
             }
-            working = "/" + working.Substring(firstPathCharacter);
+            return rules.keepQueryParameters.Any(kept => string.Equals(kept, name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static string? NormalizeQuery(string? query, CanonicalOptions rules)
+        {
+            if (string.IsNullOrEmpty(query))
+            {
+                return null;
+            }
+            string trimmed = query[0] == '?' ? query.Substring(1) : query;
+            if (trimmed.Length == 0)
+            {
+                return null;
+            }
+
+            List<string> kept = new List<string>();
+            string[] pairs = trimmed.Split('&');
+            for (int i = 0; i < pairs.Length; i++)
+            {
+                string pair = pairs[i];
+                if (ShouldKeepPair(pair, rules))
+                {
+                    kept.Add(pair);
+                }
+            }
+
+            if (kept.Count == 0)
+            {
+                return null;
+            }
+            if (rules.sortQueryParameters)
+            {
+                kept.Sort(StringComparer.Ordinal);
+            }
+            return string.Join("&", kept);
+        }
+
+        private static string NormalizeSlashes(string working, CanonicalOptions rules)
+        {
+            working = "/" + working.TrimStart('/', '\\');
             if (rules.lowercasePath)
             {
                 working = working.ToLowerInvariant();
@@ -202,66 +239,32 @@ namespace AnointedAutomation.SEO.Redirects
                     }
                     break;
             }
-
-            string? normalizedQuery = NormalizeQuery(query, rules);
-            return normalizedQuery == null ? working : working + "?" + normalizedQuery;
+            return working;
         }
 
-        private static bool IsKept(string name, CanonicalOptions rules)
+        private static string PrepareInput(string url, CanonicalOptions rules)
         {
-            if (rules.keepQueryParameters == null)
+            string working = url.Trim();
+            if (rules.stripFragment)
+            {
+                int hash = working.IndexOf('#');
+                if (hash >= 0)
+                {
+                    working = working.Substring(0, hash);
+                }
+            }
+            return working;
+        }
+
+        private static bool ShouldKeepPair(string pair, CanonicalOptions rules)
+        {
+            if (pair.Length == 0)
             {
                 return false;
             }
-            foreach (string kept in rules.keepQueryParameters)
-            {
-                if (string.Equals(kept, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private static string? NormalizeQuery(string? query, CanonicalOptions rules)
-        {
-            if (string.IsNullOrEmpty(query))
-            {
-                return null;
-            }
-            string trimmed = query[0] == '?' ? query.Substring(1) : query;
-            if (trimmed.Length == 0)
-            {
-                return null;
-            }
-
-            List<string> kept = new List<string>();
-            string[] pairs = trimmed.Split('&');
-            for (int i = 0; i < pairs.Length; i++)
-            {
-                string pair = pairs[i];
-                if (pair.Length == 0)
-                {
-                    continue;
-                }
-                int equals = pair.IndexOf('=');
-                string name = equals < 0 ? pair : pair.Substring(0, equals);
-                if (rules.removeTrackingParameters && IsTrackingParameter(name) && !IsKept(name, rules))
-                {
-                    continue;
-                }
-                kept.Add(pair);
-            }
-
-            if (kept.Count == 0)
-            {
-                return null;
-            }
-            if (rules.sortQueryParameters)
-            {
-                kept.Sort(StringComparer.Ordinal);
-            }
-            return string.Join("&", kept);
+            int equals = pair.IndexOf('=');
+            string name = equals < 0 ? pair : pair.Substring(0, equals);
+            return !rules.removeTrackingParameters || !IsTrackingParameter(name) || IsKept(name, rules);
         }
     }
 }

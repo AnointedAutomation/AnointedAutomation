@@ -566,7 +566,7 @@ namespace AnointedAutomation.Voice.Chat
                 return;
             }
 
-            bool verified = MessageFranking.VerifyReport(_options.FrankingServerKey, report.Commitment.Span, report.Stamp.Span, report.SenderUserId, report.SenderDeviceId, report.MessageId.Span, report.ServerTimeMs, report.FrankingKey.Span, report.Message.Span);
+            bool verified = MessageFranking.VerifyReport(_options.FrankingServerKey, report.Commitment.Span, report.Stamp.Span, new FrankingMetadata { SenderUserId = report.SenderUserId, SenderDeviceId = report.SenderDeviceId, ServerTimeMs = report.ServerTimeMs }, report.MessageId.Span, report.FrankingKey.Span, report.Message.Span);
             if (verified == false)
             {
                 connection.Enqueue(BuildFrame(ChatFrameType.ReportResult, ChatCodec.WriteReportResult(report.MessageId.Span, ChatStatus.InvalidReport)));

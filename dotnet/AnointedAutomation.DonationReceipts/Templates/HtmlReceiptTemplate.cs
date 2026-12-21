@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
 using System.Text;
-using System.Text.RegularExpressions;
 using AnointedAutomation.DonationReceipts.Abstractions;
 using AnointedAutomation.DonationReceipts.Formatting;
 using AnointedAutomation.DonationReceipts.Statements;
@@ -20,13 +19,9 @@ namespace AnointedAutomation.DonationReceipts.Templates
     /// </summary>
     public sealed class HtmlReceiptTemplate : IReceiptTemplate
     {
-        private const string CloseCell = "</td>";
-
-        private const string CloseDescription = "</dd>\n";
-
-        private const string CloseSection = "</section>\n";
-
-        private const string OpenSection = "<section>\n";
+        private const string DefinitionEnd = "</dd>\n";
+        private const string SectionEnd = "</section>\n";
+        private const string SectionStart = "<section>\n";
 
         private const string Style = "<style>\n"
             + "body { font-family: Georgia, serif; margin: 2rem; }\n"
@@ -38,8 +33,7 @@ namespace AnointedAutomation.DonationReceipts.Templates
             + "footer { border-top: 1px solid black; margin-top: 1rem; padding-top: 0.5rem; }\n"
             + "@media print { body { margin: 0; } header, footer { border: 0; } }\n"
             + "</style>\n";
-
-        private static readonly Regex LanguagePattern = new Regex("^[a-z]{2}(-[A-Z]{2})?$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        private const string TableCellEnd = "</td>";
 
         private readonly TemplateSections _sections;
 
@@ -58,7 +52,7 @@ namespace AnointedAutomation.DonationReceipts.Templates
             {
                 throw new ArgumentNullException(nameof(language));
             }
-            if (!LanguagePattern.IsMatch(language))
+            if (!ReceiptFormat.IsLanguage(language))
             {
                 throw new ArgumentException("A language must be two lower-case letters, optionally followed by a hyphen and two upper-case letters.", nameof(language));
             }
@@ -68,9 +62,11 @@ namespace AnointedAutomation.DonationReceipts.Templates
         }
 
         /// <summary>The language code printed on the document.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Language { get; }
 
         /// <summary>The header and footer around the legal body.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public TemplateSections Sections { get { return _sections; } }
 
         /// <summary>Renders one receipt as a complete HTML document.</summary>
@@ -99,36 +95,36 @@ namespace AnointedAutomation.DonationReceipts.Templates
             html.Append("<header>\n");
             html.Append(Resolve(_sections.Header, receipt.OrganizationName, receipt.OrganizationEin, receipt.SignerName, receipt.SignerTitle, issuedOn));
             html.Append("</header>\n");
-            html.Append(OpenSection);
+            html.Append(SectionStart);
             html.Append("<p>Written acknowledgment of a charitable contribution</p>\n");
             html.Append("<dl>\n");
-            html.Append("<dt>Receipt number</dt><dd>").Append(Encode(receipt.ReceiptNumber)).Append(CloseDescription);
-            html.Append("<dt>Issued on</dt><dd>").Append(Encode(issuedOn)).Append(CloseDescription);
-            html.Append("<dt>Donor</dt><dd>").Append(Encode(receipt.DonorName)).Append(CloseDescription);
-            html.Append("<dt>Gift date</dt><dd>").Append(Encode(DateText(receipt.GiftDate))).Append(CloseDescription);
-            html.Append("<dt>Gift id</dt><dd>").Append(Encode(receipt.GiftId)).Append(CloseDescription);
+            html.Append("<dt>Receipt number</dt><dd>").Append(Encode(receipt.ReceiptNumber)).Append(DefinitionEnd);
+            html.Append("<dt>Issued on</dt><dd>").Append(Encode(issuedOn)).Append(DefinitionEnd);
+            html.Append("<dt>Donor</dt><dd>").Append(Encode(receipt.DonorName)).Append(DefinitionEnd);
+            html.Append("<dt>Gift date</dt><dd>").Append(Encode(DateText(receipt.GiftDate))).Append(DefinitionEnd);
+            html.Append("<dt>Gift id</dt><dd>").Append(Encode(receipt.GiftId)).Append(DefinitionEnd);
             if (receipt.AmountMinor.HasValue)
             {
-                html.Append("<dt>Amount</dt><dd>").Append(MoneyFormat.Usd(receipt.AmountMinor.Value)).Append(CloseDescription);
+                html.Append("<dt>Amount</dt><dd>").Append(MoneyFormat.Usd(receipt.AmountMinor.Value)).Append(DefinitionEnd);
             }
             else
             {
-                html.Append("<dt>Non-cash gift</dt><dd>").Append(Encode(receipt.NonCashDescription)).Append(CloseDescription);
+                html.Append("<dt>Non-cash gift</dt><dd>").Append(Encode(receipt.NonCashDescription)).Append(DefinitionEnd);
             }
 
-            html.Append("<dt>Acknowledgment</dt><dd>").Append(Encode(receipt.Acknowledgment.ToString())).Append(CloseDescription);
+            html.Append("<dt>Acknowledgment</dt><dd>").Append(Encode(receipt.Acknowledgment.ToString())).Append(DefinitionEnd);
             html.Append("</dl>\n");
-            html.Append(CloseSection);
-            html.Append(OpenSection);
+            html.Append(SectionEnd);
+            html.Append(SectionStart);
             html.Append("<h2>Goods or services</h2>\n");
             html.Append("<p>").Append(Encode(receipt.Statement)).Append("</p>\n");
-            html.Append(CloseSection);
+            html.Append(SectionEnd);
             if (receipt.QuidProQuoResult != null)
             {
-                html.Append(OpenSection);
+                html.Append(SectionStart);
                 html.Append("<h2>Quid pro quo disclosure</h2>\n");
                 html.Append("<p>Deductible amount: ").Append(MoneyFormat.Usd(receipt.QuidProQuoResult.DeductibleMinor)).Append("</p>\n");
-                html.Append(CloseSection);
+                html.Append(SectionEnd);
             }
 
             html.Append("<footer>\n");
@@ -165,16 +161,16 @@ namespace AnointedAutomation.DonationReceipts.Templates
             html.Append("<header>\n");
             html.Append(Resolve(_sections.Header, statement.OrganizationName, statement.OrganizationEin, statement.SignerName, statement.SignerTitle, issuedOn));
             html.Append("</header>\n");
-            html.Append(OpenSection);
+            html.Append(SectionStart);
             html.Append("<p>Year-end giving statement for ").Append(Encode(YearText(statement.Year))).Append("</p>\n");
             html.Append("<dl>\n");
-            html.Append("<dt>Household</dt><dd>").Append(Encode(statement.HouseholdId)).Append(CloseDescription);
-            html.Append("<dt>Issued on</dt><dd>").Append(Encode(issuedOn)).Append(CloseDescription);
-            html.Append("<dt>Cash total</dt><dd>").Append(MoneyFormat.Usd(statement.CashTotalMinor)).Append(CloseDescription);
-            html.Append("<dt>Non-cash gifts</dt><dd>").Append(statement.NonCashCount.ToString(CultureInfo.InvariantCulture)).Append(CloseDescription);
+            html.Append("<dt>Household</dt><dd>").Append(Encode(statement.HouseholdId)).Append(DefinitionEnd);
+            html.Append("<dt>Issued on</dt><dd>").Append(Encode(issuedOn)).Append(DefinitionEnd);
+            html.Append("<dt>Cash total</dt><dd>").Append(MoneyFormat.Usd(statement.CashTotalMinor)).Append(DefinitionEnd);
+            html.Append("<dt>Non-cash gifts</dt><dd>").Append(statement.NonCashCount.ToString(CultureInfo.InvariantCulture)).Append(DefinitionEnd);
             html.Append("</dl>\n");
-            html.Append(CloseSection);
-            html.Append(OpenSection);
+            html.Append(SectionEnd);
+            html.Append(SectionStart);
             html.Append("<h2>Gifts</h2>\n");
             html.Append("<table>\n");
             html.Append("<thead>\n");
@@ -184,16 +180,16 @@ namespace AnointedAutomation.DonationReceipts.Templates
             for (int i = 0; i < statement.Lines.Count; i++)
             {
                 StatementLine line = statement.Lines[i];
-                html.Append("<tr><td>").Append(Encode(DateText(line.GiftDate))).Append(CloseCell);
-                html.Append("<td>").Append(Encode(line.GiftId)).Append(CloseCell);
-                html.Append("<td>").Append(Encode(line.DonorId)).Append(CloseCell);
+                html.Append("<tr><td>").Append(Encode(DateText(line.GiftDate))).Append(TableCellEnd);
+                html.Append("<td>").Append(Encode(line.GiftId)).Append(TableCellEnd);
+                html.Append("<td>").Append(Encode(line.DonorId)).Append(TableCellEnd);
                 if (line.AmountMinor.HasValue)
                 {
-                    html.Append("<td>").Append(MoneyFormat.Usd(line.AmountMinor.Value)).Append(CloseCell);
+                    html.Append("<td>").Append(MoneyFormat.Usd(line.AmountMinor.Value)).Append(TableCellEnd);
                 }
                 else
                 {
-                    html.Append("<td>").Append(Encode(line.NonCashDescription)).Append(" (not valued)").Append(CloseCell);
+                    html.Append("<td>").Append(Encode(line.NonCashDescription)).Append(" (not valued)</td>");
                 }
 
                 html.Append("<td>").Append(Encode(line.Statement)).Append("</td></tr>\n");
@@ -201,7 +197,7 @@ namespace AnointedAutomation.DonationReceipts.Templates
 
             html.Append("</tbody>\n");
             html.Append("</table>\n");
-            html.Append(CloseSection);
+            html.Append(SectionEnd);
             html.Append("<footer>\n");
             html.Append(Resolve(_sections.Footer, statement.OrganizationName, statement.OrganizationEin, statement.SignerName, statement.SignerTitle, issuedOn));
             html.Append("</footer>\n");
