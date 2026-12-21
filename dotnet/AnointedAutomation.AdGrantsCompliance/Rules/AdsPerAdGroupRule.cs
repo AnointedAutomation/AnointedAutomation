@@ -16,6 +16,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
     public sealed class AdsPerAdGroupRule : AdGrantsRule
     {
         private readonly bool _required;
+
         private readonly bool _treatRsaAsSatisfying;
 
         /// <summary>Creates the rule.</summary>
@@ -57,49 +58,52 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             string verifiedOn = PolicySources.VerifiedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             for (int i = 0; i < snapshot.Campaigns.Count; i++)
             {
-                CampaignData campaign = snapshot.Campaigns[i];
-                if (!campaign.isEnabled)
-                {
-                    continue;
-                }
-                if (campaign.type == CampaignType.Smart || campaign.type == CampaignType.PerformanceMax)
-                {
-                    continue;
-                }
-
-                CheckAdGroups(campaign, verifiedOn, findings);
+                AddCampaignFindings(snapshot.Campaigns[i], verifiedOn, findings);
             }
 
             return findings.AsReadOnly();
         }
 
-        private void CheckAdGroups(CampaignData campaign, string verifiedOn, List<AdGrantsFinding> findings)
+        private void AddAdGroupFindings(CampaignData campaign, AdGroupData adGroup, string verifiedOn, List<AdGrantsFinding> findings)
         {
+            if (!adGroup.isEnabled)
+            {
+                return;
+            }
+
+            int enabled = adGroup.EnabledAdCount();
+            if (enabled >= 2)
+            {
+                return;
+            }
+            if (_treatRsaAsSatisfying && adGroup.HasEnabledResponsiveSearchAd)
+            {
+                return;
+            }
+
+            string subject = campaign.Name + " / " + adGroup.Name;
+            string message = "Ad group '" + subject + "' has "
+                + enabled.ToString(CultureInfo.InvariantCulture)
+                + " enabled ad(s). Older program guidance asked for at least 2; the compliance guide text verified "
+                + verifiedOn + " does not list it, so treat this as a risk, not a confirmed violation. Add a second"
+                + " ad, or a responsive search ad.";
+            findings.Add(Finding(AdGrantSeverity.Warning, message, subject));
+        }
+
+        private void AddCampaignFindings(CampaignData campaign, string verifiedOn, List<AdGrantsFinding> findings)
+        {
+            if (!campaign.isEnabled)
+            {
+                return;
+            }
+            if (campaign.type == CampaignType.Smart || campaign.type == CampaignType.PerformanceMax)
+            {
+                return;
+            }
+
             for (int j = 0; j < campaign.AdGroups.Count; j++)
             {
-                AdGroupData adGroup = campaign.AdGroups[j];
-                if (!adGroup.isEnabled)
-                {
-                    continue;
-                }
-
-                int enabled = adGroup.EnabledAdCount();
-                if (enabled >= 2)
-                {
-                    continue;
-                }
-                if (_treatRsaAsSatisfying && adGroup.HasEnabledResponsiveSearchAd)
-                {
-                    continue;
-                }
-
-                string subject = campaign.Name + " / " + adGroup.Name;
-                string message = "Ad group '" + subject + "' has "
-                    + enabled.ToString(CultureInfo.InvariantCulture)
-                    + " enabled ad(s). Older program guidance asked for at least 2; the compliance guide text verified "
-                    + verifiedOn + " does not list it, so treat this as a risk, not a confirmed violation. Add a second"
-                    + " ad, or a responsive search ad.";
-                findings.Add(Finding(AdGrantSeverity.Warning, message, subject));
+                AddAdGroupFindings(campaign, campaign.AdGroups[j], verifiedOn, findings);
             }
         }
     }

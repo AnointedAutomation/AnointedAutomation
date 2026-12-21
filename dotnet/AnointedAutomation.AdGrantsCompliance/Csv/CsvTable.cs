@@ -56,6 +56,33 @@ namespace AnointedAutomation.AdGrantsCompliance
             return rows;
         }
 
+        /// <summary>Reads one field of a line and advances the index to its delimiter or the end.</summary>
+        /// <param name="line">The line text. Not null.</param>
+        /// <param name="export">The export name used in an error message.</param>
+        /// <param name="lineNumber">The 1-based line number used in an error message.</param>
+        /// <param name="index">The current index in the line.</param>
+        /// <returns>The field text.</returns>
+        /// <exception cref="AdGrantsFormatException">A quote is not closed, or text follows a closing quote.</exception>
+        private static string ReadField(string line, string export, int lineNumber, ref int index)
+        {
+            if (index < line.Length && line[index] == '"')
+            {
+                return ReadQuotedField(line, export, lineNumber, ref index);
+            }
+
+            int comma = line.IndexOf(',', index);
+            if (comma < 0)
+            {
+                string remaining = line.Substring(index);
+                index = line.Length;
+                return remaining;
+            }
+
+            string field = line.Substring(index, comma - index);
+            index = comma;
+            return field;
+        }
+
         /// <summary>Reads the fields of one line.</summary>
         /// <param name="line">The line text. Not null.</param>
         /// <param name="export">The export name used in an error message.</param>
@@ -68,22 +95,7 @@ namespace AnointedAutomation.AdGrantsCompliance
             int index = 0;
             while (true)
             {
-                if (index < line.Length && line[index] == '"')
-                {
-                    fields.Add(ReadQuotedField(line, export, lineNumber, ref index));
-                }
-                else
-                {
-                    int comma = line.IndexOf(',', index);
-                    if (comma < 0)
-                    {
-                        fields.Add(line.Substring(index));
-                        return fields;
-                    }
-                    fields.Add(line.Substring(index, comma - index));
-                    index = comma;
-                }
-
+                fields.Add(ReadField(line, export, lineNumber, ref index));
                 if (index >= line.Length)
                 {
                     return fields;
@@ -97,6 +109,13 @@ namespace AnointedAutomation.AdGrantsCompliance
             }
         }
 
+        /// <summary>Reads a quoted field, unescaping doubled quotes.</summary>
+        /// <param name="line">The line text. Not null.</param>
+        /// <param name="export">The export name used in an error message.</param>
+        /// <param name="lineNumber">The 1-based line number used in an error message.</param>
+        /// <param name="index">The current index at the opening quote.</param>
+        /// <returns>The field text.</returns>
+        /// <exception cref="AdGrantsFormatException">A quote is not closed, or text follows a closing quote.</exception>
         private static string ReadQuotedField(string line, string export, int lineNumber, ref int index)
         {
             index++;
@@ -126,6 +145,7 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new AdGrantsFormatException("Text follows a closing quote.", export, lineNumber);
             }
+
             return builder.ToString();
         }
     }
