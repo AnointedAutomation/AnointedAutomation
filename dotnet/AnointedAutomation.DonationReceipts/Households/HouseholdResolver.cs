@@ -399,11 +399,11 @@ namespace AnointedAutomation.DonationReceipts
                 Email = email;
             }
 
+            internal string Email { get; }
+
             internal int First { get; }
 
             internal int Joining { get; }
-
-            internal string Email { get; }
         }
     }
 }

@@ -17,42 +17,18 @@ namespace AnointedAutomation.AdGrantsCompliance
         {
         }
 
-        /// <summary>The highest Quality Score the quality score rule reports, from 1 to 10. The policy default is 2.</summary>
-        public int qualityScoreThreshold { get; set; } = 2;
-
-        /// <summary>The least number of sitelink assets, not negative. The policy value is 2.</summary>
-        public int minimumSitelinks { get; set; } = 2;
-
-        /// <summary>True to judge each enabled campaign on its own sitelink assets plus the account level ones.</summary>
-        public bool SitelinksPerCampaign { get; set; }
-
-        /// <summary>
-        /// The places the organization serves, compared without case and with the ends trimmed. Empty means no service
-        /// area is declared, so the broadness rule judges nothing and says so in one Info finding.
-        /// </summary>
-        public System.Collections.Generic.IReadOnlyList<string> ServiceAreaLocations { get; set; } = Array.Empty<string>();
-
-        /// <summary>True to report an ad group with fewer than two enabled ads.</summary>
-        public bool requireTwoAdsPerAdGroup { get; set; } = true;
-
-        /// <summary>
-        /// True to treat one enabled responsive search ad as satisfying the two ads rule. Older program guidance asked
-        /// for two ads; the compliance guide text does not list the minimum, so the rule is a warning.
-        /// </summary>
-        public bool treatRsaAsSatisfying { get; set; } = true;
-
-        /// <summary>The organization's own brand terms, allowed as single-word keywords.</summary>
-        public System.Collections.Generic.IReadOnlyList<string> BrandTerms { get; set; } = Array.Empty<string>();
-
-        /// <summary>Approved medical condition terms, allowed as single-word keywords.</summary>
-        public System.Collections.Generic.IReadOnlyList<string> ApprovedMedicalTerms { get; set; } = Array.Empty<string>();
-
         /// <summary>
         /// The date the account was created, or null when the run does not know it. An unknown date applies the
         /// strictest conversion rule, and the report says so; a date before 2018-01-01 lowers a conversion error to a
         /// warning, because the policy then requires tracking only for conversion-based Smart Bidding.
         /// </summary>
         public DateOnly? accountCreated { get; set; }
+
+        /// <summary>Approved medical condition terms, allowed as single-word keywords.</summary>
+        public System.Collections.Generic.IReadOnlyList<string> ApprovedMedicalTerms { get; set; } = Array.Empty<string>();
+
+        /// <summary>The organization's own brand terms, allowed as single-word keywords.</summary>
+        public System.Collections.Generic.IReadOnlyList<string> BrandTerms { get; set; } = Array.Empty<string>();
 
         /// <summary>
         /// The clock that names the current month, so a partial month is only a warning. It is null until the caller
@@ -66,6 +42,9 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// </summary>
         public decimal conversionClickRatioWarning { get; set; } = 0.9m;
 
+        /// <summary>The least number of sitelink assets, not negative. The policy value is 2.</summary>
+        public int minimumSitelinks { get; set; } = 2;
+
         /// <summary>
         /// The words that mark a conversion action as a non-qualifying metric, compared in lowercase against the name
         /// and type of the action. The default list names page views, visits, the time on site and scroll; replace it
@@ -73,5 +52,26 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// </summary>
         public System.Collections.Generic.IReadOnlyList<string> NonQualifyingConversionTerms { get; set; } =
             NonQualifyingMetrics.Words;
+
+        /// <summary>The highest Quality Score the quality score rule reports, from 1 to 10. The policy default is 2.</summary>
+        public int qualityScoreThreshold { get; set; } = 2;
+
+        /// <summary>True to report an ad group with fewer than two enabled ads.</summary>
+        public bool requireTwoAdsPerAdGroup { get; set; } = true;
+
+        /// <summary>
+        /// The places the organization serves, compared without case and with the ends trimmed. Empty means no service
+        /// area is declared, so the broadness rule judges nothing and says so in one Info finding.
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyList<string> ServiceAreaLocations { get; set; } = Array.Empty<string>();
+
+        /// <summary>True to judge each enabled campaign on its own sitelink assets plus the account level ones.</summary>
+        public bool SitelinksPerCampaign { get; set; }
+
+        /// <summary>
+        /// True to treat one enabled responsive search ad as satisfying the two ads rule. Older program guidance asked
+        /// for two ads; the compliance guide text does not list the minimum, so the rule is a warning.
+        /// </summary>
+        public bool treatRsaAsSatisfying { get; set; } = true;
     }
 }

@@ -11,8 +11,8 @@ namespace AnointedAutomation.DonationReceipts
     /// </summary>
     internal static class ModelValidator
     {
-        private static readonly Regex EinPattern = new Regex("^\\d{2}-\\d{7}$", RegexOptions.CultureInvariant);
         private static readonly Regex CurrencyPattern = new Regex("^[A-Z]{3}$", RegexOptions.CultureInvariant);
+        private static readonly Regex EinPattern = new Regex("^\\d{2}-\\d{7}$", RegexOptions.CultureInvariant);
 
         /// <summary>Checks an organization.</summary>
         /// <param name="organization">The organization to check.</param>
