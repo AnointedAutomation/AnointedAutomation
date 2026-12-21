@@ -266,7 +266,9 @@ namespace AnointedAutomation.Serialization.Wire
                 case JsonValueKind.False:
                     return WireValueKind.Value;
                 case JsonValueKind.String:
-                    if (DateString.IsMatch(node.GetValue<string>()))
+                    // The pattern spans yyyy-MM-dd through yyyy-MM-ddTHH:mm:ss.fffffffff+HH:mm.
+                    string text = node.GetValue<string>();
+                    if (text.Length >= 10 && text.Length <= 35 && DateString.IsMatch(text))
                     {
                         return WireValueKind.Value;
                     }
