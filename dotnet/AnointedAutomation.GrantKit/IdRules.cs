@@ -1,6 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using System.Text.RegularExpressions;
+using System;
 
 namespace AnointedAutomation.GrantKit
 {
@@ -16,17 +16,18 @@ namespace AnointedAutomation.GrantKit
         /// a <c>\z</c> shown in a message would confuse the reader.
         /// </summary>
         internal const string DisplayPattern = "^[a-z0-9][a-z0-9-]{0,63}$";
-        /// <summary>The pattern every answer, template, section and field id must match.</summary>
-        internal const string Pattern = "^[a-z0-9][a-z0-9-]{0,63}\\z";
-
-        private static readonly Regex IdPattern = new Regex(Pattern, RegexOptions.CultureInvariant, System.TimeSpan.FromSeconds(2));
 
         /// <summary>Tells whether a value is a valid id.</summary>
-        /// <param name="value">The value to test. Not null.</param>
-        /// <returns>True when the value matches <see cref="Pattern"/>.</returns>
-        internal static bool IsValid(string value)
+        /// <param name="input">The input to test. Not null.</param>
+        /// <returns>True when the input matches the complete id format.</returns>
+        internal static bool IsValid(string input)
         {
-            return IdPattern.IsMatch(value);
+            ArgumentNullException.ThrowIfNull(input);
+            if (input.Length == 0 || input.Length > 64 || input[0] == '-')
+            {
+                return false;
+            }
+            return !input.AsSpan().ContainsAnyExcept("abcdefghijklmnopqrstuvwxyz0123456789-");
         }
     }
 }
