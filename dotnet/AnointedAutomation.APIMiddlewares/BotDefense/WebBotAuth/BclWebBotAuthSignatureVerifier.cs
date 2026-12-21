@@ -90,37 +90,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 throw new ArgumentNullException(nameof(signature));
             }
             string normalized = Normalize(algorithm);
-            switch (normalized)
-            {
-                case "es256":
-                    return VerifyEcdsa(key, "P-256", HashAlgorithmName.SHA256, signatureBase, signature);
-                case "es384":
-                    return VerifyEcdsa(key, "P-384", HashAlgorithmName.SHA384, signatureBase, signature);
-                case "es512":
-                    return VerifyEcdsa(key, "P-521", HashAlgorithmName.SHA512, signatureBase, signature);
-                case "rs256":
-                case "rs384":
-                case "rs512":
-                    return VerifyRsa(key, HashFor(normalized), RSASignaturePadding.Pkcs1, signatureBase, signature);
-                case "ps256":
-                case "ps384":
-                case "ps512":
-                    return VerifyRsa(key, HashFor(normalized), RSASignaturePadding.Pss, signatureBase, signature);
-                case "rsa-v1_5-sha256":
-                    return VerifyRsa(key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1, signatureBase, signature);
-                case "rsa-v1_5-sha384":
-                    return VerifyRsa(key, HashAlgorithmName.SHA384, RSASignaturePadding.Pkcs1, signatureBase, signature);
-                case "rsa-v1_5-sha512":
-                    return VerifyRsa(key, HashAlgorithmName.SHA512, RSASignaturePadding.Pkcs1, signatureBase, signature);
-                case "rsa-pss-sha256":
-                    return VerifyRsa(key, HashAlgorithmName.SHA256, RSASignaturePadding.Pss, signatureBase, signature);
-                case "rsa-pss-sha384":
-                    return VerifyRsa(key, HashAlgorithmName.SHA384, RSASignaturePadding.Pss, signatureBase, signature);
-                case "rsa-pss-sha512":
-                    return VerifyRsa(key, HashAlgorithmName.SHA512, RSASignaturePadding.Pss, signatureBase, signature);
-                default:
-                    return WebBotAuthSignatureCheck.Unsupported;
-            }
+            return VerifyEsa(normalized, key, signatureBase, signature)
+                ?? VerifyRsaPkcs1(normalized, key, signatureBase, signature)
+                ?? VerifyRsaPss(normalized, key, signatureBase, signature)
+                ?? WebBotAuthSignatureCheck.Unsupported;
         }
 
         private static string FailureMessage(string algorithm, WebBotAuthKey key)
@@ -154,9 +127,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             try
             {
+                ECCurve ecCurve = curve switch
+                {
+                    "P-384" => ECCurve.NamedCurves.nistP384,
+                    "P-521" => ECCurve.NamedCurves.nistP521,
+                    _ => ECCurve.NamedCurves.nistP256
+                };
                 using ECDsa ecdsa = ECDsa.Create(new ECParameters
                 {
-                    Curve = string.Equals(curve, "P-384", StringComparison.Ordinal) ? ECCurve.NamedCurves.nistP384 : string.Equals(curve, "P-521", StringComparison.Ordinal) ? ECCurve.NamedCurves.nistP521 : ECCurve.NamedCurves.nistP256,
+                    Curve = ecCurve,
                     Q = new ECPoint { X = Base64Url.Decode(key.X), Y = Base64Url.Decode(key.Y) }
                 });
                 return ecdsa.VerifyData(signatureBase, signature, hash, DSASignatureFormat.IeeeP1363FixedFieldConcatenation)

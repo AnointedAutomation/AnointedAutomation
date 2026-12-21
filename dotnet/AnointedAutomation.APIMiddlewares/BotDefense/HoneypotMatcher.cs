@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AnointedAutomation.APIMiddleware.Security;
 using Microsoft.AspNetCore.Http;
 
@@ -86,14 +87,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 return HoneypotCategory.None;
             }
             string[] segments = path.Value.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            foreach (Rule rule in _rules)
-            {
-                if (rule.Matches(path, segments))
-                {
-                    return rule.Category;
-                }
-            }
-            return HoneypotCategory.None;
+            return _rules.Where(rule => rule.Matches(path, segments)).FirstOrDefault()?.Category ?? HoneypotCategory.None;
         }
 
         private sealed class Rule
@@ -136,12 +130,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                     {
                         return true;
                     }
-                    foreach (string prefix in _namePrefixes)
+                    if (_names.Contains(segment) || _namePrefixes.Any(prefix => segment.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
                     {
-                        if (segment.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                        {
-                            return true;
-                        }
+                        return true;
                     }
                 }
                 return false;
