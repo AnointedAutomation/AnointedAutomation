@@ -10,12 +10,15 @@ namespace AnointedAutomation.Concepts.Tests
 {
     public class JusticeTests
     {
-        [Fact]
-        public void Justice_IsNamed()
-        {
-            Justice justice = new Justice();
 
-            Assert.Equal("Justice", justice.Name);
+        [Fact]
+        public void IndifferentAct_ReadsNeutral_ToJustice()
+        {
+            // An act that neither renders due nor wrongs anyone sits at the neutral midpoint.
+            Justice justice = new Justice();
+            Act act = new Act("watching a sunset");
+
+            Assert.Equal(0.5, justice.Read(act));
         }
 
         [Fact]
@@ -27,6 +30,13 @@ namespace AnointedAutomation.Concepts.Tests
 
             Assert.Equal(1.0, justice.Read(act));
         }
+        [Fact]
+        public void Justice_IsNamed()
+        {
+            Justice justice = new Justice();
+
+            Assert.Equal("Justice", justice.Name);
+        }
 
         [Fact]
         public void Theft_ReadsIncoherent_ToJustice()
@@ -36,16 +46,6 @@ namespace AnointedAutomation.Concepts.Tests
             Act act = new Act("a theft", new Theft());
 
             Assert.Equal(0.0, justice.Read(act));
-        }
-
-        [Fact]
-        public void IndifferentAct_ReadsNeutral_ToJustice()
-        {
-            // An act that neither renders due nor wrongs anyone sits at the neutral midpoint.
-            Justice justice = new Justice();
-            Act act = new Act("watching a sunset");
-
-            Assert.Equal(0.5, justice.Read(act));
         }
     }
 }

@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
@@ -27,41 +28,21 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             RawValue = rawValue;
         }
 
-        /// <summary>The signature label.</summary>
-        public string Label { get; }
-
         /// <summary>The covered component identifiers as written, for example <c>@authority</c> or <c>"content-digest";sf</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<string> Components { get; }
 
+        /// <summary>The signature label.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Label { get; }
+
         /// <summary>The signature parameters (created, expires, keyid, alg, nonce and so on).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IReadOnlyDictionary<string, string> Parameters { get; }
 
         /// <summary>The serialized inner list plus parameters, used verbatim for <c>@signature-params</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string RawValue { get; }
-
-        /// <summary>Reads one parameter, or null when it is absent.</summary>
-        /// <param name="name">The parameter name (case-insensitive).</param>
-        /// <returns>The parameter value, or null. A bare parameter returns an empty string.</returns>
-        public string? Parameter(string name)
-        {
-            string? value;
-            return Parameters.TryGetValue(name, out value) ? value : null;
-        }
-
-        /// <summary>Whether the covered components include a component name, ignoring any parameters.</summary>
-        /// <param name="name">The component name, for example @authority.</param>
-        /// <returns>True when covered.</returns>
-        public bool Covers(string name)
-        {
-            foreach (string component in Components)
-            {
-                if (string.Equals(ComponentName(component), name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
 
         /// <summary>Strips quotes and parameters from a component identifier, so <c>"content-digest";sf</c> becomes <c>content-digest</c>.</summary>
         /// <param name="component">The identifier as written.</param>
@@ -80,6 +61,23 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             int semicolon = value.IndexOf(';');
             return semicolon < 0 ? value.Trim() : value.Substring(0, semicolon).Trim();
         }
+
+        /// <summary>Whether the covered components include a component name, ignoring any parameters.</summary>
+        /// <param name="name">The component name, for example @authority.</param>
+        /// <returns>True when covered.</returns>
+        public bool Covers(string name)
+        {
+            return Components.Any(component => string.Equals(ComponentName(component), name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>Reads one parameter, or null when it is absent.</summary>
+        /// <param name="name">The parameter name (case-insensitive).</param>
+        /// <returns>The parameter value, or null. A bare parameter returns an empty string.</returns>
+        public string? Parameter(string name)
+        {
+            string? value;
+            return Parameters.TryGetValue(name, out value) ? value : null;
+        }
     }
 
     /// <summary>
@@ -89,138 +87,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
     /// </summary>
     public static class WebBotAuthSignatureParser
     {
-        /// <summary>Parses a Signature-Input header into its labelled signatures.</summary>
-        /// <param name="header">The Signature-Input header value.</param>
-        /// <returns>The parsed inputs, in header order.</returns>
-        /// <exception cref="FormatException">The header is not a valid structured field of inner lists with parameters.</exception>
-        public static IReadOnlyList<WebBotAuthSignatureInput> ParseSignatureInput(string header)
-        {
-            if (string.IsNullOrWhiteSpace(header))
-            {
-                throw new FormatException("Signature-Input is empty.");
-            }
-            List<WebBotAuthSignatureInput> inputs = new List<WebBotAuthSignatureInput>();
-            foreach (string item in SplitTopLevel(header))
-            {
-                int equals = item.IndexOf('=');
-                if (equals <= 0)
-                {
-                    throw new FormatException("Signature-Input item has no label.");
-                }
-                string label = item.Substring(0, equals).Trim();
-                string value = item.Substring(equals + 1).Trim();
-                if (label.Length == 0 || value.Length == 0 || value[0] != '(')
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' has no inner list.");
-                }
-                int close = FindClosingParenthesis(value);
-                if (close < 0)
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' has an unterminated inner list.");
-                }
-                string inner = value.Substring(1, close - 1);
-                string parameters = value.Substring(close + 1);
-                List<string> components = new List<string>();
-                foreach (string component in SplitInnerList(inner))
-                {
-                    string trimmed = component.Trim();
-                    if (trimmed.Length == 0)
-                    {
-                        continue;
-                    }
-                    int closeQuote = trimmed[0] == '"' ? FindClosingQuote(trimmed) : -1;
-                    if (closeQuote < 1 || (closeQuote + 1 < trimmed.Length && trimmed[closeQuote + 1] != ';'))
-                    {
-                        throw new FormatException("Signature-Input component '" + trimmed + "' is not a quoted string.");
-                    }
-                    // The identifier is kept exactly as written (quotes and parameters included), because the
-                    // signature base must reproduce it byte for byte.
-                    components.Add(trimmed);
-                }
-                if (components.Count == 0)
-                {
-                    throw new FormatException("Signature-Input item '" + label + "' covers no components.");
-                }
-                inputs.Add(new WebBotAuthSignatureInput(label, components, ParseParameters(parameters), value));
-            }
-            if (inputs.Count == 0)
-            {
-                throw new FormatException("Signature-Input names no signature.");
-            }
-            return inputs;
-        }
-
-        /// <summary>Parses a Signature header into a label to signature-bytes map.</summary>
-        /// <param name="header">The Signature header value.</param>
-        /// <returns>The signatures by label (case-insensitive).</returns>
-        /// <exception cref="FormatException">A signature is not a valid byte sequence.</exception>
-        public static IReadOnlyDictionary<string, byte[]> ParseSignatures(string header)
-        {
-            if (string.IsNullOrWhiteSpace(header))
-            {
-                throw new FormatException("Signature is empty.");
-            }
-            Dictionary<string, byte[]> signatures = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-            foreach (string item in SplitTopLevel(header))
-            {
-                int equals = item.IndexOf('=');
-                if (equals <= 0)
-                {
-                    throw new FormatException("Signature item has no label.");
-                }
-                string label = item.Substring(0, equals).Trim();
-                string value = item.Substring(equals + 1).Trim();
-                if (value.Length < 2 || value[0] != ':' || value[value.Length - 1] != ':')
-                {
-                    throw new FormatException("Signature '" + label + "' is not a byte sequence.");
-                }
-                try
-                {
-                    signatures[label] = Convert.FromBase64String(value.Substring(1, value.Length - 2));
-                }
-                catch (FormatException ex)
-                {
-                    throw new FormatException("Signature '" + label + "' is not valid base64.", ex);
-                }
-            }
-            if (signatures.Count == 0)
-            {
-                throw new FormatException("Signature names no signature.");
-            }
-            return signatures;
-        }
-
-        /// <summary>
-        /// Reads Signature-Agent, which names the agent's key directory origin. The draft sends a structured-field
-        /// string, so quotes are stripped; a bare URL is accepted too.
-        /// </summary>
-        /// <param name="header">The Signature-Agent header value.</param>
-        /// <returns>The agent URI, or null when the header is absent or blank.</returns>
-        /// <exception cref="FormatException">The value is not an absolute http(s) URI.</exception>
-        public static string? ParseSignatureAgent(string? header)
-        {
-            if (string.IsNullOrWhiteSpace(header))
-            {
-                return null;
-            }
-            string value = header.Trim();
-            int comma = value.IndexOf(',');
-            if (comma >= 0)
-            {
-                value = value.Substring(0, comma).Trim();
-            }
-            if (value.Length >= 2 && value[0] == '"' && value[value.Length - 1] == '"')
-            {
-                value = Unquote(value);
-            }
-            Uri? uri;
-            if (!Uri.TryCreate(value, UriKind.Absolute, out uri) || !IsHttpScheme(uri))
-            {
-                throw new FormatException("Signature-Agent is not an absolute http(s) URI.");
-            }
-            return uri.GetLeftPart(UriPartial.Authority);
-        }
-
         /// <summary>
         /// Builds the RFC 9421 signature base for one signature input: one line per covered component, then the
         /// <c>@signature-params</c> line.
@@ -263,6 +129,132 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             return Encoding.UTF8.GetBytes(baseText.ToString());
         }
 
+        /// <summary>
+        /// Reads Signature-Agent, which names the agent's key directory origin. The draft sends a structured-field
+        /// string, so quotes are stripped; a bare URL is accepted too.
+        /// </summary>
+        /// <param name="header">The Signature-Agent header value.</param>
+        /// <returns>The agent URI, or null when the header is absent or blank.</returns>
+        /// <exception cref="FormatException">The value is not an absolute http(s) URI.</exception>
+        public static string? ParseSignatureAgent(string? header)
+        {
+            if (string.IsNullOrWhiteSpace(header))
+            {
+                return null;
+            }
+            string value = header.Trim();
+            int comma = value.IndexOf(',');
+            if (comma >= 0)
+            {
+                value = value.Substring(0, comma).Trim();
+            }
+            if (value.Length >= 2 && value[0] == '"' && value[value.Length - 1] == '"')
+            {
+                value = Unquote(value);
+            }
+            Uri? uri;
+            if (!Uri.TryCreate(value, UriKind.Absolute, out uri) || !IsHttpScheme(uri))
+            {
+                throw new FormatException("Signature-Agent is not an absolute http(s) URI.");
+            }
+            return uri.GetLeftPart(UriPartial.Authority);
+        }
+
+        /// <summary>Parses a Signature-Input header into its labelled signatures.</summary>
+        /// <param name="header">The Signature-Input header value.</param>
+        /// <returns>The parsed inputs, in header order.</returns>
+        /// <exception cref="FormatException">The header is not a valid structured field of inner lists with parameters.</exception>
+        public static IReadOnlyList<WebBotAuthSignatureInput> ParseSignatureInput(string header)
+        {
+            if (string.IsNullOrWhiteSpace(header))
+            {
+                throw new FormatException("Signature-Input is empty.");
+            }
+            List<WebBotAuthSignatureInput> inputs = new List<WebBotAuthSignatureInput>();
+            foreach (string item in SplitTopLevel(header))
+            {
+                inputs.Add(ParseSignatureItem(item));
+            }
+            if (inputs.Count == 0)
+            {
+                throw new FormatException("Signature-Input names no signature.");
+            }
+            return inputs;
+        }
+
+        /// <summary>Parses a Signature header into a label to signature-bytes map.</summary>
+        /// <param name="header">The Signature header value.</param>
+        /// <returns>The signatures by label (case-insensitive).</returns>
+        /// <exception cref="FormatException">A signature is not a valid byte sequence.</exception>
+        public static IReadOnlyDictionary<string, byte[]> ParseSignatures(string header)
+        {
+            if (string.IsNullOrWhiteSpace(header))
+            {
+                throw new FormatException("Signature is empty.");
+            }
+            Dictionary<string, byte[]> signatures = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            foreach (string item in SplitTopLevel(header))
+            {
+                int equals = item.IndexOf('=');
+                if (equals <= 0)
+                {
+                    throw new FormatException("Signature item has no label.");
+                }
+                string label = item.Substring(0, equals).Trim();
+                string value = item.Substring(equals + 1).Trim();
+                if (value.Length < 2 || value[0] != ':' || value[value.Length - 1] != ':')
+                {
+                    throw new FormatException("Signature '" + label + "' is not a byte sequence.");
+                }
+                string encoded = value.Substring(1, value.Length - 2);
+                byte[] buffer = new byte[encoded.Length / 4 * 3 + 3];
+                int written;
+                if (!Convert.TryFromBase64String(encoded, buffer, out written))
+                {
+                    throw new FormatException("Signature '" + label + "' is not valid base64.");
+                }
+                signatures[label] = buffer.AsSpan(0, written).ToArray();
+            }
+            if (signatures.Count == 0)
+            {
+                throw new FormatException("Signature names no signature.");
+            }
+            return signatures;
+        }
+
+        internal static int FindClosingQuote(string value)
+        {
+            int cursor = 1;
+            while (cursor < value.Length)
+            {
+                int i = cursor++;
+                if (value[i] == '\\')
+                {
+                    cursor++;
+                    continue;
+                }
+                if (value[i] == '"')
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        internal static string Unquote(string quoted)
+        {
+            string inner = quoted.Substring(1, quoted.Length - 2);
+            return inner.Replace("\\\"", "\"").Replace("\\\\", "\\");
+        }
+
+        private static string Authority(Uri target)
+        {
+            string host = target.Host.ToLowerInvariant();
+            bool defaultPort = (string.Equals(target.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && target.Port == 443)
+                || (string.Equals(target.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && target.Port == 80);
+            return defaultPort ? host : host + ":" + target.Port.ToString(CultureInfo.InvariantCulture);
+        }
+
         private static string Derived(WebBotAuthRequest request, Uri target, string name)
         {
             switch (name.ToLowerInvariant())
@@ -274,35 +266,42 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 case "@method":
                     return request.Method;
                 case "@path":
-                    return string.IsNullOrEmpty(target.AbsolutePath) ? "/" : target.AbsolutePath;
+                    return PathComponent(target);
                 case "@query":
                     return string.IsNullOrEmpty(target.Query) ? "?" : target.Query;
                 case "@scheme":
                     return target.Scheme;
                 case "@signature-agent":
-                    string? agent = request.Header("Signature-Agent");
-                    if (agent == null)
-                    {
-                        throw new FormatException("@signature-agent is covered but Signature-Agent is absent.");
-                    }
-                    return agent.Trim();
+                    return SignatureAgent(request);
                 default:
                     throw new FormatException("Unsupported derived component " + name + ".");
             }
         }
 
-        private static bool IsHttpScheme(Uri uri)
+        private static int FindClosingParenthesis(string value)
         {
-            return string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)
-                || string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal);
-        }
-
-        private static string Authority(Uri target)
-        {
-            string host = target.Host.ToLowerInvariant();
-            bool defaultPort = (string.Equals(target.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && target.Port == 443)
-                || (string.Equals(target.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && target.Port == 80);
-            return defaultPort ? host : host + ":" + target.Port.ToString(CultureInfo.InvariantCulture);
+            bool inQuote = false;
+            int cursor = 1;
+            while (cursor < value.Length)
+            {
+                int i = cursor++;
+                char current = value[i];
+                if (current == '\\' && inQuote)
+                {
+                    cursor++;
+                    continue;
+                }
+                if (current == '"')
+                {
+                    inQuote = !inQuote;
+                    continue;
+                }
+                if (!inQuote && current == ')')
+                {
+                    return i;
+                }
+            }
+            return -1;
         }
 
         private static string HeaderValue(WebBotAuthRequest request, string name)
@@ -324,6 +323,38 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 joined.Append(parts[i].Trim());
             }
             return joined.ToString();
+        }
+
+        private static bool IsHttpScheme(Uri uri)
+        {
+            return string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)
+                || string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal);
+        }
+
+        private static List<string> ParseComponents(string inner, string label)
+        {
+            List<string> components = new List<string>();
+            foreach (string component in SplitInnerList(inner))
+            {
+                string trimmed = component.Trim();
+                if (trimmed.Length == 0)
+                {
+                    continue;
+                }
+                int closeQuote = trimmed[0] == '"' ? FindClosingQuote(trimmed) : -1;
+                if (closeQuote < 1 || (closeQuote + 1 < trimmed.Length && trimmed[closeQuote + 1] != ';'))
+                {
+                    throw new FormatException("Signature-Input component '" + trimmed + "' is not a quoted string.");
+                }
+                // The identifier is kept exactly as written (quotes and parameters included), because the
+                // signature base must reproduce it byte for byte.
+                components.Add(trimmed);
+            }
+            if (components.Count == 0)
+            {
+                throw new FormatException("Signature-Input item '" + label + "' covers no components.");
+            }
+            return components;
         }
 
         private static IReadOnlyDictionary<string, string> ParseParameters(string parameters)
@@ -357,62 +388,43 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             return parsed;
         }
 
-        internal static string Unquote(string quoted)
+        private static WebBotAuthSignatureInput ParseSignatureItem(string item)
         {
-            string inner = quoted.Substring(1, quoted.Length - 2);
-            return inner.Replace("\\\"", "\"").Replace("\\\\", "\\");
+            int equals = item.IndexOf('=');
+            if (equals <= 0)
+            {
+                throw new FormatException("Signature-Input item has no label.");
+            }
+            string label = item.Substring(0, equals).Trim();
+            string value = item.Substring(equals + 1).Trim();
+            if (label.Length == 0 || value.Length == 0 || value[0] != '(')
+            {
+                throw new FormatException("Signature-Input item '" + label + "' has no inner list.");
+            }
+            int close = FindClosingParenthesis(value);
+            if (close < 0)
+            {
+                throw new FormatException("Signature-Input item '" + label + "' has an unterminated inner list.");
+            }
+            string inner = value.Substring(1, close - 1);
+            string parameters = value.Substring(close + 1);
+            List<string> components = ParseComponents(inner, label);
+            return new WebBotAuthSignatureInput(label, components, ParseParameters(parameters), value);
         }
 
-        private static int FindClosingParenthesis(string value)
+        private static string PathComponent(Uri target)
         {
-            bool inQuote = false;
-            for (int i = 1; i < value.Length; i++)
-            {
-                char current = value[i];
-                if (current == '\\' && inQuote)
-                {
-                    i++;
-                    continue;
-                }
-                if (current == '"')
-                {
-                    inQuote = !inQuote;
-                    continue;
-                }
-                if (!inQuote && current == ')')
-                {
-                    return i;
-                }
-            }
-            return -1;
+            return string.IsNullOrEmpty(target.AbsolutePath) ? "/" : target.AbsolutePath;
         }
 
-        private static IEnumerable<string> SplitParameters(string value)
+        private static string SignatureAgent(WebBotAuthRequest request)
         {
-            List<string> items = new List<string>();
-            int start = 0;
-            bool inQuote = false;
-            for (int i = 0; i < value.Length; i++)
+            string? agent = request.Header("Signature-Agent");
+            if (agent == null)
             {
-                char current = value[i];
-                if (current == '\\' && inQuote)
-                {
-                    i++;
-                    continue;
-                }
-                if (current == '"')
-                {
-                    inQuote = !inQuote;
-                    continue;
-                }
-                if (!inQuote && current == ';')
-                {
-                    items.Add(value.Substring(start, i - start));
-                    start = i + 1;
-                }
+                throw new FormatException("@signature-agent is covered but Signature-Agent is absent.");
             }
-            items.Add(value.Substring(start));
-            return items;
+            return agent.Trim();
         }
 
         private static IEnumerable<string> SplitInnerList(string inner)
@@ -420,12 +432,14 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             List<string> items = new List<string>();
             int start = 0;
             bool inQuote = false;
-            for (int i = 0; i < inner.Length; i++)
+            int cursor = 0;
+            while (cursor < inner.Length)
             {
+                int i = cursor++;
                 char current = inner[i];
                 if (current == '\\' && inQuote)
                 {
-                    i++;
+                    cursor++;
                     continue;
                 }
                 if (current == '"')
@@ -443,21 +457,34 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             return items;
         }
 
-        internal static int FindClosingQuote(string value)
+        private static IEnumerable<string> SplitParameters(string value)
         {
-            for (int i = 1; i < value.Length; i++)
+            List<string> items = new List<string>();
+            int start = 0;
+            bool inQuote = false;
+            int cursor = 0;
+            while (cursor < value.Length)
             {
-                if (value[i] == '\\')
+                int i = cursor++;
+                char current = value[i];
+                if (current == '\\' && inQuote)
                 {
-                    i++;
+                    cursor++;
                     continue;
                 }
-                if (value[i] == '"')
+                if (current == '"')
                 {
-                    return i;
+                    inQuote = !inQuote;
+                    continue;
+                }
+                if (!inQuote && current == ';')
+                {
+                    items.Add(value.Substring(start, i - start));
+                    start = i + 1;
                 }
             }
-            return -1;
+            items.Add(value.Substring(start));
+            return items;
         }
 
         private static IEnumerable<string> SplitTopLevel(string value)
@@ -466,12 +493,14 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             int start = 0;
             bool inQuote = false;
             int depth = 0;
-            for (int i = 0; i < value.Length; i++)
+            int cursor = 0;
+            while (cursor < value.Length)
             {
+                int i = cursor++;
                 char current = value[i];
                 if (current == '\\' && inQuote)
                 {
-                    i++;
+                    cursor++;
                     continue;
                 }
                 if (current == '"')

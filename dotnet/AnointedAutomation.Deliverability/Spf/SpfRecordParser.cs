@@ -34,23 +34,23 @@ namespace AnointedAutomation.Deliverability.Spf
             Raw = raw;
         }
 
-        /// <summary>The qualifier: <c>+</c>, <c>-</c>, <c>~</c> or <c>?</c>.</summary>
-        internal char Qualifier { get; }
-
-        /// <summary>The lower-case mechanism or modifier name.</summary>
-        internal string Name { get; }
+        /// <summary>The network an <c>ip4</c> or <c>ip6</c> term names, or null.</summary>
+        internal IPAddress? Address { get; }
 
         /// <summary>The domain the term names, or null when it uses the record's own domain.</summary>
         internal string? Domain { get; }
 
-        /// <summary>The network an <c>ip4</c> or <c>ip6</c> term names, or null.</summary>
-        internal IPAddress? Address { get; }
+        /// <summary>True when the term uses a macro, so it is not followed.</summary>
+        internal bool HasMacro { get; }
+
+        /// <summary>The lower-case mechanism or modifier name.</summary>
+        internal string Name { get; }
 
         /// <summary>The network prefix length for an <c>ip4</c> or <c>ip6</c> term.</summary>
         internal int PrefixLength { get; }
 
-        /// <summary>True when the term uses a macro, so it is not followed.</summary>
-        internal bool HasMacro { get; }
+        /// <summary>The qualifier: <c>+</c>, <c>-</c>, <c>~</c> or <c>?</c>.</summary>
+        internal char Qualifier { get; }
 
         /// <summary>The token exactly as the record wrote it, for evidence.</summary>
         internal string Raw { get; }
@@ -63,8 +63,8 @@ namespace AnointedAutomation.Deliverability.Spf
     /// </summary>
     internal sealed class SpfParsed
     {
-        private readonly List<SpfTerm> _terms;
         private readonly List<string> _syntaxErrors;
+        private readonly List<SpfTerm> _terms;
 
         /// <summary>Creates a parsed record.</summary>
         /// <param name="terms">The terms in record order.</param>
@@ -79,17 +79,17 @@ namespace AnointedAutomation.Deliverability.Spf
             HasMacro = hasMacro;
         }
 
-        /// <summary>The terms in record order.</summary>
-        internal IReadOnlyList<SpfTerm> Terms { get { return _terms; } }
-
-        /// <summary>The tokens that are not valid SPF, as written.</summary>
-        internal IReadOnlyList<string> SyntaxErrors { get { return _syntaxErrors; } }
+        /// <summary>True when any term or the redirect uses a macro.</summary>
+        internal bool HasMacro { get; }
 
         /// <summary>The <c>redirect</c> target, or null.</summary>
         internal string? Redirect { get; }
 
-        /// <summary>True when any term or the redirect uses a macro.</summary>
-        internal bool HasMacro { get; }
+        /// <summary>The tokens that are not valid SPF, as written.</summary>
+        internal IReadOnlyList<string> SyntaxErrors { get { return _syntaxErrors; } }
+
+        /// <summary>The terms in record order.</summary>
+        internal IReadOnlyList<SpfTerm> Terms { get { return _terms; } }
     }
 
     /// <summary>
@@ -100,6 +100,22 @@ namespace AnointedAutomation.Deliverability.Spf
     internal static class SpfRecordParser
     {
         private const string Version = "v=spf1";
+
+        /// <summary>Tells whether the text is an SPF record, by its version at the start.</summary>
+        /// <param name="record">The record text.</param>
+        /// <returns>True when the text starts with <c>v=spf1</c> and then a space or the end.</returns>
+        internal static bool IsVersion(string record)
+        {
+            if (record.Length < Version.Length)
+            {
+                return false;
+            }
+            if (!record.StartsWith(Version, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            return record.Length == Version.Length || record[Version.Length] == ' ';
+        }
 
         /// <summary>Parses one SPF record.</summary>
         /// <param name="record">The record text, starting with <c>v=spf1</c>.</param>
@@ -139,20 +155,225 @@ namespace AnointedAutomation.Deliverability.Spf
             return new SpfParsed(terms, syntaxErrors, redirect, hasMacro);
         }
 
-        /// <summary>Tells whether the text is an SPF record, by its version at the start.</summary>
-        /// <param name="record">The record text.</param>
-        /// <returns>True when the text starts with <c>v=spf1</c> and then a space or the end.</returns>
-        internal static bool IsVersion(string record)
+        /// <summary>Checks the CIDR part an <c>a</c> or <c>mx</c> mechanism may carry (RFC 7208 section 5.3).</summary>
+        /// <param name="text">The part after the first slash, for example <c>24</c>, <c>24//64</c> or <c>/64</c>.</param>
+        /// <returns>True when the text is one IPv4 length, one IPv6 length or a dual length.</returns>
+        private static bool CidrValid(string text)
         {
-            if (record.Length < Version.Length)
+            if (text.Length == 0)
             {
                 return false;
             }
-            if (!record.StartsWith(Version, StringComparison.OrdinalIgnoreCase))
+            if (text.StartsWith("/", StringComparison.Ordinal))
+            {
+                return LengthValid(text.Substring(1), 128);
+            }
+            int dual = text.IndexOf("//", StringComparison.Ordinal);
+            if (dual >= 0)
+            {
+                return LengthValid(text.Substring(0, dual), 32) && LengthValid(text.Substring(dual + 2), 128);
+            }
+            return LengthValid(text, 32);
+        }
+
+        /// <summary>Tells whether the text contains a macro.</summary>
+        /// <param name="text">The text.</param>
+        /// <returns>True when a percent sign appears.</returns>
+        private static bool ContainsMacro(string text)
+        {
+            return text.IndexOf('%') >= 0;
+        }
+
+        /// <summary>Tells whether the character is a macro letter (RFC 7208 section 7.1).</summary>
+        /// <param name="c">The character.</param>
+        /// <returns>True for s, l, o, d, i, p, v, h, c, r or t, in either case.</returns>
+        private static bool IsMacroLetter(char c)
+        {
+            return "slodipvhcrt".Contains(char.ToLowerInvariant(c));
+        }
+
+        /// <summary>Checks a decimal prefix length.</summary>
+        /// <param name="text">The text, which must be digits only.</param>
+        /// <param name="maximum">The largest accepted value.</param>
+        /// <returns>True when the text is a number from 0 to the maximum.</returns>
+        private static bool LengthValid(string text, int maximum)
+        {
+            if (text.Length == 0)
             {
                 return false;
             }
-            return record.Length == Version.Length || record[Version.Length] == ' ';
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] < '0' || text[i] > '9')
+                {
+                    return false;
+                }
+            }
+            int length;
+            if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out length))
+            {
+                return false;
+            }
+            return length >= 0 && length <= maximum;
+        }
+
+        /// <summary>Validates a macro-string against the grammar of RFC 7208 section 7.1 without expanding it.</summary>
+        /// <param name="text">The text that may contain macros.</param>
+        /// <returns>What is wrong with the syntax, or null when it is valid.</returns>
+        private static string? MacroProblem(string text)
+        {
+            int i = 0;
+            while (i < text.Length)
+            {
+                if (text[i] != '%')
+                {
+                    i++;
+                    continue;
+                }
+
+                i++;
+                if (i >= text.Length)
+                {
+                    return "a macro ends with a bare percent sign";
+                }
+
+                char next = text[i];
+                if ("%_-".Contains(next) || IsMacroLetter(next))
+                {
+                    i++;
+                    continue;
+                }
+                if (next == '{')
+                {
+                    string? problem = ParseBracedMacro(text, ref i);
+                    if (problem != null)
+                    {
+                        return problem;
+                    }
+                    continue;
+                }
+                return "a percent sign is followed by " + next;
+            }
+            return null;
+        }
+
+        private static SpfTerm? ParseAll(string token, char qualifier, string? value, string? inlineCidr)
+        {
+            return value == null && inlineCidr == null
+                ? new SpfTerm(qualifier, "all", null, null, 0, false, token)
+                : null;
+        }
+
+        private static string? ParseBracedMacro(string text, ref int i)
+        {
+            int close = text.IndexOf('}', i);
+            if (close < 0)
+            {
+                return "a macro has no closing brace";
+            }
+            string? problem = TransformerProblem(text.Substring(i + 1, close - i - 1));
+            if (problem != null)
+            {
+                return problem;
+            }
+            i = close + 1;
+            return null;
+        }
+
+        /// <summary>Parses one mechanism with its qualifier.</summary>
+        /// <param name="token">The token, as written.</param>
+        /// <param name="terms">The list a valid term is added to.</param>
+        /// <param name="syntaxErrors">The list a bad token is added to.</param>
+        /// <param name="hasMacro">Set when the mechanism uses a macro.</param>
+        private static void ParseDirective(string token, List<SpfTerm> terms, List<string> syntaxErrors, ref bool hasMacro)
+        {
+            int start = 0;
+            char qualifier = '+';
+            char first = token[0];
+            if ("+-~?".Contains(first))
+            {
+                qualifier = first;
+                start = 1;
+            }
+            if (start >= token.Length)
+            {
+                syntaxErrors.Add(token);
+                return;
+            }
+
+            string body = token.Substring(start);
+            int colon = body.IndexOf(':');
+            bool hasValue = colon >= 0;
+            string namePart = hasValue ? body.Substring(0, colon) : body;
+            string value = hasValue ? body.Substring(colon + 1) : string.Empty;
+
+            string mechanismName = namePart;
+            string? inlineCidr = null;
+            int slash = namePart.IndexOf('/');
+            if (slash >= 0)
+            {
+                mechanismName = namePart.Substring(0, slash);
+                inlineCidr = namePart.Substring(slash + 1);
+            }
+            string name = mechanismName.ToLowerInvariant();
+
+            SpfTerm? term = ParseMechanism(token, qualifier, name, hasValue ? value : null, inlineCidr);
+            if (term == null)
+            {
+                syntaxErrors.Add(token);
+                return;
+            }
+
+            terms.Add(term);
+            hasMacro |= term.HasMacro;
+        }
+
+        private static SpfTerm? ParseHostTerm(string token, char qualifier, string name, string? value, string? inlineCidr)
+        {
+            string? domain = null;
+            string? cidr = inlineCidr;
+            if (value != null)
+            {
+                if (inlineCidr != null)
+                {
+                    return null;
+                }
+                int slash = value.IndexOf('/');
+                domain = slash < 0 ? value : value.Substring(0, slash);
+                cidr = slash < 0 ? null : value.Substring(slash + 1);
+                if (domain.Length == 0 || MacroProblem(domain) != null)
+                {
+                    return null;
+                }
+            }
+            if (cidr != null && !CidrValid(cidr))
+            {
+                return null;
+            }
+            bool macro = domain != null && ContainsMacro(domain);
+            return new SpfTerm(qualifier, name, domain, null, 0, macro, token);
+        }
+
+        private static SpfTerm? ParseMechanism(string token, char qualifier, string name, string? value, string? inlineCidr)
+        {
+            switch (name)
+            {
+                case "all":
+                    return ParseAll(token, qualifier, value, inlineCidr);
+                case "ip4":
+                case "ip6":
+                    return ParseNetworkTerm(token, qualifier, name, value, inlineCidr);
+                case "include":
+                case "exists":
+                    return ParseRequiredDomain(token, qualifier, name, value, inlineCidr);
+                case "a":
+                case "mx":
+                    return ParseHostTerm(token, qualifier, name, value, inlineCidr);
+                case "ptr":
+                    return ParsePointerTerm(token, qualifier, value, inlineCidr);
+                default:
+                    return null;
+            }
         }
 
         /// <summary>Parses one <c>name=value</c> modifier.</summary>
@@ -192,166 +413,64 @@ namespace AnointedAutomation.Deliverability.Spf
                 {
                     hasMacro = true;
                 }
-                return;
             }
 
             // Every other modifier is ignored (RFC 7208 section 6).
         }
 
-        /// <summary>Parses one mechanism with its qualifier.</summary>
-        /// <param name="token">The token, as written.</param>
-        /// <param name="terms">The list a valid term is added to.</param>
-        /// <param name="syntaxErrors">The list a bad token is added to.</param>
-        /// <param name="hasMacro">Set when the mechanism uses a macro.</param>
-        private static void ParseDirective(string token, List<SpfTerm> terms, List<string> syntaxErrors, ref bool hasMacro)
+        private static SpfTerm? ParseNetworkTerm(string token, char qualifier, string name, string? value, string? inlineCidr)
         {
-            int start = 0;
-            char qualifier = '+';
-            char first = token[0];
-            if (first == '+' || first == '-' || first == '~' || first == '?')
+            bool ipv4 = string.Equals(name, "ip4", StringComparison.Ordinal);
+            if (value == null || inlineCidr != null || !TryParseNetwork(value, ipv4, out IPAddress? address, out int prefixLength))
             {
-                qualifier = first;
-                start = 1;
+                return null;
             }
-            if (start >= token.Length)
+            return new SpfTerm(qualifier, name, null, address, prefixLength, false, token);
+        }
+
+        private static SpfTerm? ParsePointerTerm(string token, char qualifier, string? value, string? inlineCidr)
+        {
+            if (inlineCidr != null || (value != null && (value.Length == 0 || value.Contains('/') || MacroProblem(value) != null)))
             {
-                syntaxErrors.Add(token);
-                return;
+                return null;
             }
+            bool macro = value != null && ContainsMacro(value);
+            return new SpfTerm(qualifier, "ptr", value, null, 0, macro, token);
+        }
 
-            string body = token.Substring(start);
-            int colon = body.IndexOf(':');
-            bool hasValue = colon >= 0;
-            string namePart = hasValue ? body.Substring(0, colon) : body;
-            string value = hasValue ? body.Substring(colon + 1) : string.Empty;
-
-            string mechanismName = namePart;
-            string? inlineCidr = null;
-            int slash = namePart.IndexOf('/');
-            if (slash >= 0)
+        private static SpfTerm? ParseRequiredDomain(string token, char qualifier, string name, string? value, string? inlineCidr)
+        {
+            if (string.IsNullOrEmpty(value) || inlineCidr != null || MacroProblem(value) != null)
             {
-                mechanismName = namePart.Substring(0, slash);
-                inlineCidr = namePart.Substring(slash + 1);
+                return null;
             }
-            string name = mechanismName.ToLowerInvariant();
+            return new SpfTerm(qualifier, name, value, null, 0, ContainsMacro(value), token);
+        }
 
-            if (string.Equals(name, "all", StringComparison.Ordinal))
+        /// <summary>Validates the body of a <c>%{...}</c> transformer.</summary>
+        /// <param name="body">The text between the braces.</param>
+        /// <returns>What is wrong with the transformer, or null when it is valid.</returns>
+        private static string? TransformerProblem(string body)
+        {
+            if (body.Length == 0)
             {
-                if (hasValue || inlineCidr != null)
-                {
-                    syntaxErrors.Add(token);
-                    return;
-                }
-                terms.Add(new SpfTerm(qualifier, name, null, null, 0, false, token));
-                return;
+                return "a macro transformer is empty";
             }
-
-            if (string.Equals(name, "ip4", StringComparison.Ordinal) || string.Equals(name, "ip6", StringComparison.Ordinal))
+            if (!IsMacroLetter(body[0]))
             {
-                bool ipv4 = string.Equals(name, "ip4", StringComparison.Ordinal);
-                IPAddress? address;
-                int prefixLength;
-                if (!hasValue || inlineCidr != null || !TryParseNetwork(value, ipv4, out address, out prefixLength))
-                {
-                    syntaxErrors.Add(token);
-                    return;
-                }
-                terms.Add(new SpfTerm(qualifier, name, null, address, prefixLength, false, token));
-                return;
+                return "a macro transformer does not start with a macro letter";
             }
-
-            if (string.Equals(name, "include", StringComparison.Ordinal) || string.Equals(name, "exists", StringComparison.Ordinal))
+            for (int i = 1; i < body.Length; i++)
             {
-                if (!hasValue || value.Length == 0 || inlineCidr != null || MacroProblem(value) != null)
+                char c = body[i];
+                bool numbered = c >= '0' && c <= '9';
+                bool delimiter = ".-+,/_=".Contains(c);
+                if (!numbered && !delimiter && !IsMacroLetter(c))
                 {
-                    syntaxErrors.Add(token);
-                    return;
+                    return "a macro transformer has the character " + c;
                 }
-                bool macro = ContainsMacro(value);
-                if (macro)
-                {
-                    hasMacro = true;
-                }
-                terms.Add(new SpfTerm(qualifier, name, value, null, 0, macro, token));
-                return;
             }
-
-            if (string.Equals(name, "a", StringComparison.Ordinal) || string.Equals(name, "mx", StringComparison.Ordinal))
-            {
-                string? domain = null;
-                string? cidr = inlineCidr;
-                if (hasValue)
-                {
-                    if (inlineCidr != null)
-                    {
-                        syntaxErrors.Add(token);
-                        return;
-                    }
-                    int valueSlash = value.IndexOf('/');
-                    if (valueSlash < 0)
-                    {
-                        domain = value;
-                        cidr = null;
-                    }
-                    else
-                    {
-                        domain = value.Substring(0, valueSlash);
-                        cidr = value.Substring(valueSlash + 1);
-                    }
-                    if (domain.Length == 0)
-                    {
-                        syntaxErrors.Add(token);
-                        return;
-                    }
-                    if (MacroProblem(domain) != null)
-                    {
-                        syntaxErrors.Add(token);
-                        return;
-                    }
-                }
-                if (cidr != null && !CidrValid(cidr))
-                {
-                    syntaxErrors.Add(token);
-                    return;
-                }
-                bool macro = false;
-                if (domain != null && ContainsMacro(domain))
-                {
-                    macro = true;
-                    hasMacro = true;
-                }
-                terms.Add(new SpfTerm(qualifier, name, domain, null, 0, macro, token));
-                return;
-            }
-
-            if (string.Equals(name, "ptr", StringComparison.Ordinal))
-            {
-                if (inlineCidr != null)
-                {
-                    syntaxErrors.Add(token);
-                    return;
-                }
-                string? domain = null;
-                bool macro = false;
-                if (hasValue)
-                {
-                    if (value.Length == 0 || value.IndexOf('/') >= 0 || MacroProblem(value) != null)
-                    {
-                        syntaxErrors.Add(token);
-                        return;
-                    }
-                    domain = value;
-                    if (ContainsMacro(value))
-                    {
-                        macro = true;
-                        hasMacro = true;
-                    }
-                }
-                terms.Add(new SpfTerm(qualifier, "ptr", domain, null, 0, macro, token));
-                return;
-            }
-
-            syntaxErrors.Add(token);
+            return null;
         }
 
         /// <summary>Parses an <c>ip4</c> or <c>ip6</c> value into an address and a prefix length.</summary>
@@ -393,148 +512,6 @@ namespace AnointedAutomation.Deliverability.Spf
 
             address = parsed;
             return true;
-        }
-
-        /// <summary>Checks the CIDR part an <c>a</c> or <c>mx</c> mechanism may carry (RFC 7208 section 5.3).</summary>
-        /// <param name="text">The part after the first slash, for example <c>24</c>, <c>24//64</c> or <c>/64</c>.</param>
-        /// <returns>True when the text is one IPv4 length, one IPv6 length or a dual length.</returns>
-        private static bool CidrValid(string text)
-        {
-            if (text.Length == 0)
-            {
-                return false;
-            }
-            if (text.StartsWith("/", StringComparison.Ordinal))
-            {
-                return LengthValid(text.Substring(1), 128);
-            }
-            int dual = text.IndexOf("//", StringComparison.Ordinal);
-            if (dual >= 0)
-            {
-                return LengthValid(text.Substring(0, dual), 32) && LengthValid(text.Substring(dual + 2), 128);
-            }
-            return LengthValid(text, 32);
-        }
-
-        /// <summary>Checks a decimal prefix length.</summary>
-        /// <param name="text">The text, which must be digits only.</param>
-        /// <param name="maximum">The largest accepted value.</param>
-        /// <returns>True when the text is a number from 0 to the maximum.</returns>
-        private static bool LengthValid(string text, int maximum)
-        {
-            if (text.Length == 0)
-            {
-                return false;
-            }
-            for (int i = 0; i < text.Length; i++)
-            {
-                if (text[i] < '0' || text[i] > '9')
-                {
-                    return false;
-                }
-            }
-            int length;
-            if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out length))
-            {
-                return false;
-            }
-            return length >= 0 && length <= maximum;
-        }
-
-        /// <summary>Tells whether the text contains a macro.</summary>
-        /// <param name="text">The text.</param>
-        /// <returns>True when a percent sign appears.</returns>
-        private static bool ContainsMacro(string text)
-        {
-            return text.IndexOf('%') >= 0;
-        }
-
-        /// <summary>Validates a macro-string against the grammar of RFC 7208 section 7.1 without expanding it.</summary>
-        /// <param name="text">The text that may contain macros.</param>
-        /// <returns>What is wrong with the syntax, or null when it is valid.</returns>
-        private static string? MacroProblem(string text)
-        {
-            int i = 0;
-            while (i < text.Length)
-            {
-                if (text[i] != '%')
-                {
-                    i++;
-                    continue;
-                }
-
-                i++;
-                if (i >= text.Length)
-                {
-                    return "a macro ends with a bare percent sign";
-                }
-
-                char next = text[i];
-                if (next == '%' || next == '_' || next == '-')
-                {
-                    i++;
-                    continue;
-                }
-                if (IsMacroLetter(next))
-                {
-                    i++;
-                    continue;
-                }
-                if (next == '{')
-                {
-                    int close = text.IndexOf('}', i);
-                    if (close < 0)
-                    {
-                        return "a macro has no closing brace";
-                    }
-                    string? problem = TransformerProblem(text.Substring(i + 1, close - i - 1));
-                    if (problem != null)
-                    {
-                        return problem;
-                    }
-                    i = close + 1;
-                    continue;
-                }
-                return "a percent sign is followed by " + next;
-            }
-            return null;
-        }
-
-        /// <summary>Validates the body of a <c>%{...}</c> transformer.</summary>
-        /// <param name="body">The text between the braces.</param>
-        /// <returns>What is wrong with the transformer, or null when it is valid.</returns>
-        private static string? TransformerProblem(string body)
-        {
-            if (body.Length == 0)
-            {
-                return "a macro transformer is empty";
-            }
-            if (!IsMacroLetter(body[0]))
-            {
-                return "a macro transformer does not start with a macro letter";
-            }
-            for (int i = 1; i < body.Length; i++)
-            {
-                char c = body[i];
-                bool numbered = c >= '0' && c <= '9';
-                bool delimiter = c == '.' || c == '-' || c == '+' || c == ',' || c == '/' || c == '_' || c == '=';
-                bool reversed = c == 'r' || c == 'R';
-                if (!numbered && !delimiter && !reversed && !IsMacroLetter(c))
-                {
-                    return "a macro transformer has the character " + c;
-                }
-            }
-            return null;
-        }
-
-        /// <summary>Tells whether the character is a macro letter (RFC 7208 section 7.1).</summary>
-        /// <param name="c">The character.</param>
-        /// <returns>True for s, l, o, d, i, p, v, h, c, r or t, in either case.</returns>
-        private static bool IsMacroLetter(char c)
-        {
-            char lower = char.ToLowerInvariant(c);
-            return lower == 's' || lower == 'l' || lower == 'o' || lower == 'd' || lower == 'i' || lower == 'p'
-                || lower == 'v' || lower == 'h' || lower == 'c' || lower == 'r' || lower == 't';
         }
     }
 }

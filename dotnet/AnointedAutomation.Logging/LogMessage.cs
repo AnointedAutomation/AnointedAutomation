@@ -10,7 +10,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
-namespace AnointedAutomation.Optimization.Logging
+namespace AnointedAutomation.Logging
 {
     /// <summary>
     /// Log Message Object for easier logging. Its members are PascalCase for reference types and camelCase for value types
@@ -19,85 +19,22 @@ namespace AnointedAutomation.Optimization.Logging
     /// </summary>
     public partial class LogMessage
     {
-        /// <summary>
-        /// Names where a method lives: its declaring type, or for methods with no declaring type (dynamic methods,
-        /// module-level methods) the module name, so a log never loses its source.
-        /// </summary>
-        /// <param name="method">The method to describe.</param>
-        /// <returns>The declaring type's full name, or the module name when there is no declaring type.</returns>
-        internal static string DescribeDeclaringType(System.Reflection.MethodBase method)
-        {
-            if (method.DeclaringType != null && method.DeclaringType.FullName != null)
-            {
-                return method.DeclaringType.FullName;
-            }
-            return method.Module.Name;
-        }
 
         /// <summary>
-        /// Extracts the actual method name from async state machine types
+        /// Most messages kept for the first <see cref="LogAdded"/> subscriber while none exists (startup ordering).
+        /// When more arrive the oldest are dropped and the first subscriber receives one Warning with the dropped count.
         /// </summary>
-        /// <param name="stackTrace">The stack trace to analyze</param>
-        /// <returns>The formatted method name</returns>
-        private static string GetMethodNameFromStackTrace(StackTrace stackTrace)
-        {
-            // Walk up the stack to find the first non-framework method
-            for (int i = 1; i < stackTrace.FrameCount; i++)
-            {
-                StackFrame? frame = stackTrace.GetFrame(i);
-                if (frame == null) continue;
+        public const int PreSubscriptionBufferCapacity = 1000;
 
-                System.Reflection.MethodBase? method = frame.GetMethod();
-                if (method == null) continue;
+        /// <summary>
+        /// Value of <see cref="MessageSourceSetter"/> until the host names itself.
+        /// </summary>
+        public const string UnsetMessageSource = "You didn't set the name of your program!";
 
-                string declaringTypeName = DescribeDeclaringType(method);
-                string methodName = method.Name;
-
-                // Skip LogMessage constructors
-                if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal)) continue;
-
-                // Check if this is an async state machine generated method
-                if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal) && declaringTypeName.Contains("+<") && declaringTypeName.Contains(">d"))
-                {
-                    // Extract the actual method name from the compiler-generated type name
-                    // Format: Namespace.Class+<MethodName>d__XX
-                    int startIndex = declaringTypeName.IndexOf("+<") + 2;
-                    int endIndex = declaringTypeName.IndexOf(">d", startIndex);
-                    
-                    if (startIndex > 1 && endIndex > startIndex)
-                    {
-                        string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
-                        // Get the actual class name (before the +)
-                        string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
-                        return $"{actualClassName}.{actualMethodName}";
-                    }
-                }
-
-                // Check if this is a lambda or anonymous method  
-                if (methodName.Contains("<") && methodName.Contains(">"))
-                {
-                    // This is a lambda/anonymous method, keep looking up the stack
-                    continue;
-                }
-
-                // For regular methods, return the full name
-                return $"{declaringTypeName}.{methodName}";
-            }
-
-            // Fallback to the first frame method
-            StackFrame? fallbackFrame = stackTrace.GetFrame(1);
-            if (fallbackFrame != null)
-            {
-                System.Reflection.MethodBase? method = fallbackFrame.GetMethod();
-                if (method != null)
-                {
-                    return $"{DescribeDeclaringType(method)}.{method.Name}";
-                }
-            }
-
-            // No frame could be resolved: say so with the facts we have instead of pretending to know the caller.
-            return $"unresolved caller (stack frames: {stackTrace.FrameCount})";
-        }
+        /// <summary>
+        /// The process-wide subscriber list and startup buffer behind <see cref="LogAdded"/>.
+        /// </summary>
+        internal static readonly LogDispatcher Dispatcher = new LogDispatcher(PreSubscriptionBufferCapacity);
 
         /// <summary>
         /// Default constructor for object initializers and deserializers.
@@ -184,108 +121,26 @@ namespace AnointedAutomation.Optimization.Logging
             }
             RaiseLogAdded(this);
         }
-
         /// <summary>
-        /// Builds "File.Member:line" from caller information, or null when the compiler supplied none.
+        /// Gets or sets the calling source file supplied by the compiler (factories only), or null.
         /// </summary>
-        /// <param name="member">The calling member.</param>
-        /// <param name="file">The calling source file.</param>
-        /// <param name="line">The calling line.</param>
-        /// <returns>The operation name, or null.</returns>
-        internal static string? FormatOperationName(string? member, string? file, int line)
-        {
-            if (string.IsNullOrEmpty(member) || string.IsNullOrEmpty(file))
-            {
-                return null;
-            }
-            string? stem = FileStem(file);
-            return line > 0 ? $"{stem}.{member}:{line}" : $"{stem}.{member}";
-        }
-
+        public string? CallerFilePath { get; set; }
         /// <summary>
-        /// The file name without directory or extension ("C:\src\OrderService.cs" gives "OrderService"), used as the
-        /// default category. Null or empty input gives null.
+        /// Gets or sets the calling source line supplied by the compiler (factories only), or 0.
         /// </summary>
-        /// <param name="file">A source file path.</param>
-        /// <returns>The file stem, or null.</returns>
-        internal static string? FileStem(string? file)
-        {
-            // An explicit null check (not IsNullOrEmpty) so net472, which has no NotNullWhen on it, sees file as non-null below.
-            if (file == null || file.Length == 0)
-            {
-                return null;
-            }
-            int slash = Math.Max(file.LastIndexOf('/'), file.LastIndexOf('\\'));
-            string fileName = slash >= 0 ? file.Substring(slash + 1) : file;
-            int dot = fileName.LastIndexOf('.');
-            return dot > 0 ? fileName.Substring(0, dot) : fileName;
-        }
-
+        public int callerLineNumber { get; set; }
         /// <summary>
-        /// Records the message in every active <see cref="LogStoreCapture"/> of this async flow, then hands it to the
-        /// <see cref="LogAdded"/> subscribers (or to the pre-subscription buffer when none has subscribed yet).
+        /// Gets or sets the calling member supplied by the compiler (factories only), or null.
         /// </summary>
-        /// <param name="log">The new message.</param>
-        private static void RaiseLogAdded(LogMessage log)
-        {
-            LogStoreCapture.Record(log);
-            Dispatcher.Raise(log);
-        }
-
+        public string? CallerMemberName { get; set; }
         /// <summary>
-        /// Value of <see cref="MessageSourceSetter"/> until the host names itself.
+        /// Gets or sets an optional logger category (for bridges such as an ILogger provider), or null.
         /// </summary>
-        public const string UnsetMessageSource = "You didn't set the name of your program!";
-
+        public string? Category { get; set; }
         /// <summary>
-        /// Opt-in for hosts: buffers messages raised before the first <see cref="LogAdded"/> subscriber attaches (up to
-        /// <see cref="PreSubscriptionBufferCapacity"/>) and delivers them to it, so startup logs are not lost. Call it first
-        /// thing in Main, before anything logs. Off by default, so libraries and test processes never hold or replay stale
-        /// messages. Has no effect (returns false) once a subscriber has attached.
+        /// Gets or sets the full type name of the exception passed to an exception overload, or null.
         /// </summary>
-        /// <returns>True when buffering is on; false when a subscriber already attached.</returns>
-        public static bool BufferUntilFirstSubscriber()
-        {
-            return Dispatcher.EnableBuffering();
-        }
-
-        /// <summary>
-        /// Most messages kept for the first <see cref="LogAdded"/> subscriber while none exists (startup ordering).
-        /// When more arrive the oldest are dropped and the first subscriber receives one Warning with the dropped count.
-        /// </summary>
-        public const int PreSubscriptionBufferCapacity = 1000;
-
-        /// <summary>
-        /// The process-wide subscriber list and startup buffer behind <see cref="LogAdded"/>.
-        /// </summary>
-        internal static readonly LogDispatcher Dispatcher = new LogDispatcher(PreSubscriptionBufferCapacity);
-
-        // Define the delegate and event
-        /// <summary>
-        /// Delegate for handling log message events.
-        /// </summary>
-        /// <param name="sender">The source of the event.</param>
-        /// <param name="e">The log message event arguments.</param>
-        public delegate void LogAddedEventHandler(object sender, LogMessageEventArgs e);
-
-        /// <summary>
-        /// Event triggered when a new log message is added. Handlers run synchronously on the logging thread, so they
-        /// must be fast and must not block (queue the work). Each subscriber is invoked in isolation: an exception in
-        /// one subscriber is written to <see cref="Console.Error"/> and does not reach the logging caller or other subscribers.
-        /// After <see cref="BufferUntilFirstSubscriber"/>, messages raised before the FIRST subscriber ever attaches are
-        /// buffered (up to <see cref="PreSubscriptionBufferCapacity"/>) and delivered to that subscriber when it attaches.
-        /// </summary>
-        public static event LogAddedEventHandler LogAdded
-        {
-            add { Dispatcher.Subscribe(value); }
-            remove { Dispatcher.Unsubscribe(value); }
-        }
-
-        /// <summary>
-        /// Gets or sets the default message source for all log messages.
-        /// Default value indicates that the program name hasn't been set.
-        /// </summary>
-        public static string MessageSourceSetter { get; set; } = UnsetMessageSource;
+        public string? ExceptionType { get; set; }
 
         /// <summary>
         /// Gets or sets the unique identifier for the log message.
@@ -305,43 +160,25 @@ namespace AnointedAutomation.Optimization.Logging
         /// Gets or sets the source of the log message (typically the program name).
         /// </summary>
         public string? MessageSource { get; set; }
+
+        /// <summary>
+        /// Gets or sets the default message source for all log messages.
+        /// Default value indicates that the program name hasn't been set.
+        /// </summary>
+        public static string MessageSourceSetter { get; set; } = UnsetMessageSource;
         /// <summary>
         /// Gets or sets the type of the log message (e.g., Error, Warning, Info).
         /// </summary>
         public MessageType messageType { get; set; }
         /// <summary>
-        /// Gets or sets the UTC timestamp when the log message was created.
-        /// </summary>
-        public DateTime timeStamp { get; set; }
-        /// <summary>
-        /// Gets or sets the full type name of the exception passed to an exception overload, or null.
-        /// </summary>
-        public string? ExceptionType { get; set; }
-        /// <summary>
-        /// Gets or sets the calling member supplied by the compiler (factories only), or null.
-        /// </summary>
-        public string? CallerMemberName { get; set; }
-        /// <summary>
-        /// Gets or sets the calling source file supplied by the compiler (factories only), or null.
-        /// </summary>
-        public string? CallerFilePath { get; set; }
-        /// <summary>
-        /// Gets or sets the calling source line supplied by the compiler (factories only), or 0.
-        /// </summary>
-        public int callerLineNumber { get; set; }
-        /// <summary>
-        /// Gets or sets an optional logger category (for bridges such as an ILogger provider), or null.
-        /// </summary>
-        public string? Category { get; set; }
-        /// <summary>
-        /// Gets or sets an optional tenant or store identifier the log belongs to, or null.
-        /// </summary>
-        public string? StoreSlug { get; set; }
-        /// <summary>
         /// Gets or sets optional structured properties as a JSON object, or null. The factories fill it from the
         /// <see cref="Scope"/> and call-site properties (see <see cref="StructuredProperties"/>).
         /// </summary>
         public string? Properties { get; set; }
+        /// <summary>
+        /// Gets or sets an optional tenant or store identifier the log belongs to, or null.
+        /// </summary>
+        public string? StoreSlug { get; set; }
         /// <summary>
         /// Gets or sets the structured properties (active scopes first, call-site values win on a repeated key), or null
         /// when there are none. <see cref="Properties"/> holds the same values as JSON, and is the field to persist: this one
@@ -350,6 +187,35 @@ namespace AnointedAutomation.Optimization.Logging
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore]
         public IReadOnlyDictionary<string, object?>? StructuredProperties { get; internal set; }
+        /// <summary>
+        /// Gets or sets the UTC timestamp when the log message was created.
+        /// </summary>
+        public DateTime timeStamp { get; set; }
+
+        /// <summary>
+        /// Event triggered when a new log message is added. Handlers run synchronously on the logging thread, so they
+        /// must be fast and must not block (queue the work). Each subscriber is invoked in isolation: an exception in
+        /// one subscriber is logged at Warning with the full exception (on <see cref="Console.Error"/> only when it happens while another such failure is being logged) and does not reach the logging caller or other subscribers.
+        /// After <see cref="BufferUntilFirstSubscriber"/>, messages raised before the FIRST subscriber ever attaches are
+        /// buffered (up to <see cref="PreSubscriptionBufferCapacity"/>) and delivered to that subscriber when it attaches.
+        /// </summary>
+        public static event LogAddedEventHandler LogAdded
+        {
+            add { Dispatcher.Subscribe(value); }
+            remove { Dispatcher.Unsubscribe(value); }
+        }
+
+        /// <summary>
+        /// Opt-in for hosts: buffers messages raised before the first <see cref="LogAdded"/> subscriber attaches (up to
+        /// <see cref="PreSubscriptionBufferCapacity"/>) and delivers them to it, so startup logs are not lost. Call it first
+        /// thing in Main, before anything logs. Off by default, so libraries and test processes never hold or replay stale
+        /// messages. Has no effect (returns false) once a subscriber has attached.
+        /// </summary>
+        /// <returns>True when buffering is on; false when a subscriber already attached.</returns>
+        public static bool BufferUntilFirstSubscriber()
+        {
+            return Dispatcher.EnableBuffering();
+        }
 
         /// <summary>
         /// Creates a celebrate log message (MessageType.Celebrate) and raises <see cref="LogAdded"/>.
@@ -463,6 +329,33 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
+        /// Creates a message log message (MessageType.Message) and raises <see cref="LogAdded"/>.
+        /// </summary>
+        /// <param name="message">The message.</param>
+        /// <param name="callerMemberName">Supplied by the compiler; do not pass.</param>
+        /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
+        /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
+        /// <returns>A LogMessage instance with MessageType.Message.</returns>
+        public static LogMessage General(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        {
+            return new LogMessage(0, MessageType.Message, message, null, callerMemberName, callerFilePath, callerLineNumber);
+        }
+
+        /// <summary>
+        /// Creates a message log message (MessageType.Message) with an id and raises <see cref="LogAdded"/>.
+        /// </summary>
+        /// <param name="id">ID of the log message.</param>
+        /// <param name="message">The message.</param>
+        /// <param name="callerMemberName">Supplied by the compiler; do not pass.</param>
+        /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
+        /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
+        /// <returns>A LogMessage instance with MessageType.Message.</returns>
+        public static LogMessage General(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        {
+            return new LogMessage(id, MessageType.Message, message, null, callerMemberName, callerFilePath, callerLineNumber);
+        }
+
+        /// <summary>
         /// Creates an informational log message (MessageType.Informational) and raises <see cref="LogAdded"/>.
         /// </summary>
         /// <param name="message">The message.</param>
@@ -514,33 +407,6 @@ namespace AnointedAutomation.Optimization.Logging
         public static LogMessage Informational(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(id, MessageType.Informational, message, null, callerMemberName, callerFilePath, callerLineNumber);
-        }
-
-        /// <summary>
-        /// Creates a message log message (MessageType.Message) and raises <see cref="LogAdded"/>.
-        /// </summary>
-        /// <param name="message">The message.</param>
-        /// <param name="callerMemberName">Supplied by the compiler; do not pass.</param>
-        /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
-        /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
-        /// <returns>A LogMessage instance with MessageType.Message.</returns>
-        public static LogMessage General(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
-        {
-            return new LogMessage(0, MessageType.Message, message, null, callerMemberName, callerFilePath, callerLineNumber);
-        }
-
-        /// <summary>
-        /// Creates a message log message (MessageType.Message) with an id and raises <see cref="LogAdded"/>.
-        /// </summary>
-        /// <param name="id">ID of the log message.</param>
-        /// <param name="message">The message.</param>
-        /// <param name="callerMemberName">Supplied by the compiler; do not pass.</param>
-        /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
-        /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
-        /// <returns>A LogMessage instance with MessageType.Message.</returns>
-        public static LogMessage General(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
-        {
-            return new LogMessage(id, MessageType.Message, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
 
         /// <summary>
@@ -611,6 +477,147 @@ namespace AnointedAutomation.Optimization.Logging
         {
             return new LogMessage(0, MessageType.Warning, message, exception, callerMemberName, callerFilePath, callerLineNumber);
         }
+        /// <summary>
+        /// Names where a method lives: its declaring type, or for methods with no declaring type (dynamic methods,
+        /// module-level methods) the module name, so a log never loses its source.
+        /// </summary>
+        /// <param name="method">The method to describe.</param>
+        /// <returns>The declaring type's full name, or the module name when there is no declaring type.</returns>
+        internal static string DescribeDeclaringType(System.Reflection.MethodBase method)
+        {
+            if (method.DeclaringType != null && method.DeclaringType.FullName != null)
+            {
+                return method.DeclaringType.FullName;
+            }
+            return method.Module.Name;
+        }
+
+        /// <summary>
+        /// The file name without directory or extension ("C:\src\OrderService.cs" gives "OrderService"), used as the
+        /// default category. Null or empty input gives null.
+        /// </summary>
+        /// <param name="file">A source file path.</param>
+        /// <returns>The file stem, or null.</returns>
+        internal static string? FileStem(string? file)
+        {
+            // An explicit null check (not IsNullOrEmpty) so net472, which has no NotNullWhen on it, sees file as non-null below.
+            if (file == null || file.Length == 0)
+            {
+                return null;
+            }
+            int slash = Math.Max(file.LastIndexOf('/'), file.LastIndexOf('\\'));
+            string fileName = slash >= 0 ? file.Substring(slash + 1) : file;
+            int dot = fileName.LastIndexOf('.');
+            return dot > 0 ? fileName.Substring(0, dot) : fileName;
+        }
+
+        /// <summary>
+        /// Builds "File.Member:line" from caller information, or null when the compiler supplied none.
+        /// </summary>
+        /// <param name="member">The calling member.</param>
+        /// <param name="file">The calling source file.</param>
+        /// <param name="line">The calling line.</param>
+        /// <returns>The operation name, or null.</returns>
+        internal static string? FormatOperationName(string? member, string? file, int line)
+        {
+            if (string.IsNullOrEmpty(member) || string.IsNullOrEmpty(file))
+            {
+                return null;
+            }
+            string? stem = FileStem(file);
+            return line > 0 ? $"{stem}.{member}:{line}" : $"{stem}.{member}";
+        }
+
+        private static string? AsyncOperationName(string declaringTypeName, string methodName)
+        {
+            // Check if this is an async state machine generated method
+            if (string.Equals(methodName, "MoveNext", StringComparison.Ordinal) && declaringTypeName.Contains("+<") && declaringTypeName.Contains(">d"))
+            {
+                // Extract the actual method name from the compiler-generated type name
+                // Format: Namespace.Class+<MethodName>d__XX
+                int startIndex = declaringTypeName.IndexOf("+<") + 2;
+                int endIndex = declaringTypeName.IndexOf(">d", startIndex);
+
+                if (startIndex > 1 && endIndex > startIndex)
+                {
+                    string actualMethodName = declaringTypeName.Substring(startIndex, endIndex - startIndex);
+                    // Get the actual class name (before the +)
+                    string actualClassName = declaringTypeName.Substring(0, declaringTypeName.IndexOf("+<"));
+                    return $"{actualClassName}.{actualMethodName}";
+                }
+            }
+            return null;
+        }
+
+        private static string FallbackOperationName(StackTrace stackTrace)
+        {
+            StackFrame? frame = stackTrace.GetFrame(1);
+            if (frame != null)
+            {
+                System.Reflection.MethodBase? method = frame.GetMethod();
+                if (method != null) return $"{DescribeDeclaringType(method)}.{method.Name}";
+            }
+
+            return $"unresolved caller (stack frames: {stackTrace.FrameCount})";
+        }
+
+        /// <summary>
+        /// Extracts the actual method name from async state machine types
+        /// </summary>
+        /// <param name="stackTrace">The stack trace to analyze</param>
+        /// <returns>The formatted method name</returns>
+        private static string GetMethodNameFromStackTrace(StackTrace stackTrace)
+        {
+            // Walk up the stack to find the first non-framework method
+            for (int i = 1; i < stackTrace.FrameCount; i++)
+            {
+                StackFrame? frame = stackTrace.GetFrame(i);
+                if (frame == null) continue;
+
+                System.Reflection.MethodBase? method = frame.GetMethod();
+                if (method == null) continue;
+
+                string declaringTypeName = DescribeDeclaringType(method);
+                string methodName = method.Name;
+
+                // Skip LogMessage constructors
+                if (method.DeclaringType != null && string.Equals(method.DeclaringType.Name, "LogMessage", StringComparison.Ordinal)) continue;
+
+                string? asyncName = AsyncOperationName(declaringTypeName, methodName);
+                if (asyncName != null) return asyncName;
+
+                // Check if this is a lambda or anonymous method  
+                if (methodName.Contains("<") && methodName.Contains(">"))
+                {
+                    // This is a lambda/anonymous method, keep looking up the stack
+                    continue;
+                }
+
+                // For regular methods, return the full name
+                return $"{declaringTypeName}.{methodName}";
+            }
+
+            return FallbackOperationName(stackTrace);
+        }
+
+        /// <summary>
+        /// Records the message in every active <see cref="LogStoreCapture"/> of this async flow, then hands it to the
+        /// <see cref="LogAdded"/> subscribers (or to the pre-subscription buffer when none has subscribed yet).
+        /// </summary>
+        /// <param name="log">The new message.</param>
+        private static void RaiseLogAdded(LogMessage log)
+        {
+            LogStoreCapture.Record(log);
+            Dispatcher.Raise(log);
+        }
+
+        // Define the delegate and event
+        /// <summary>
+        /// Delegate for handling log message events.
+        /// </summary>
+        /// <param name="sender">The source of the event.</param>
+        /// <param name="e">The log message event arguments.</param>
+        public delegate void LogAddedEventHandler(object sender, LogMessageEventArgs e);
     }
 
     /// <summary>

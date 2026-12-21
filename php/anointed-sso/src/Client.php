@@ -11,6 +11,7 @@ use Firebase\JWT\JWT;
 use GuzzleHttp\Psr7\Request;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
+use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
@@ -27,12 +28,14 @@ final class Client
     private readonly Closure $clock;
 
     /**
+     * @param LoggerInterface $logger Receives every failure the client handles or rethrows, with the exception in the context
      * @param ClientInterface|null $http Any PSR-18 client; defaults to Guzzle
      * @param MetadataCache|null $cache Discovery and JWKS cache; defaults to a per-process array
      * @param (Closure(): int)|null $clock Seconds since the epoch (tests)
      */
     public function __construct(
         private readonly SsoConfig $config,
+        private readonly LoggerInterface $logger,
         ?ClientInterface $http = null,
         ?MetadataCache $cache = null,
         ?Closure $clock = null,
@@ -226,7 +229,8 @@ final class Client
         }
         try {
             $body = Base64Url::decodeJson($value);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $this->logger->warning('The flow cookie is not base64url JSON, so it is treated as missing.', ['exception' => $e]);
             return null;
         }
         if (!isset($body['s'], $body['n'], $body['v'], $body['t']) || !is_string($body['s']) || !is_string($body['n'])
@@ -357,9 +361,11 @@ final class Client
                 throw new \UnexpectedValueException('neither sub nor sid is present');
             }
             return new LogoutToken($sub, $sid, $p['jti'], isset($p['exp']) ? $p['exp'] : null, $p);
-        } catch (AnointedSsoException $e) {
-            throw $e;
         } catch (Throwable $e) {
+            $this->logger->error('The logout token was rejected, so the call stops.', ['exception' => $e]);
+            if ($e instanceof AnointedSsoException) {
+                throw $e;
+            }
             throw new AnointedSsoException('logout_token_invalid', 'logout token rejected: ' . $e->getMessage(), null, null, $e);
         }
     }
@@ -410,9 +416,11 @@ final class Client
                 throw new \UnexpectedValueException('sub is missing');
             }
             return $c;
-        } catch (AnointedSsoException $e) {
-            throw $e;
         } catch (Throwable $e) {
+            $this->logger->error('The id_token was rejected, so the call stops.', ['exception' => $e]);
+            if ($e instanceof AnointedSsoException) {
+                throw $e;
+            }
             throw new AnointedSsoException('id_token_invalid', 'id_token rejected: ' . $e->getMessage(), null, null, $e);
         }
     }
@@ -446,8 +454,9 @@ final class Client
         }
         try {
             $header = Base64Url::decodeJson($segments[0]);
-        } catch (Throwable) {
-            throw new \UnexpectedValueException('token header is malformed');
+        } catch (Throwable $e) {
+            $this->logger->error('The token header is not base64url JSON, so the token is rejected.', ['exception' => $e]);
+            throw new \UnexpectedValueException('token header is malformed', 0, $e);
         }
         if (($header['alg'] ?? null) !== 'RS256') {
             throw new \UnexpectedValueException('alg is not RS256');
@@ -575,6 +584,7 @@ final class Client
         try {
             $response = $this->http->sendRequest(new Request($method, $url, $headers, $body));
         } catch (ClientExceptionInterface $e) {
+            $this->logger->error("The request to {$url} failed, so the call stops with {$failCode}.", ['exception' => $e]);
             throw new AnointedSsoException($failCode, "{$url} request failed: " . $e->getMessage(), null, null, $e);
         }
         $text = (string) $response->getBody();

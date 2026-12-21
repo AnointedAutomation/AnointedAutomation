@@ -12,25 +12,21 @@ namespace AnointedAutomation.Concepts.Reasoning
     /// </summary>
     internal static class ReasoningGuard
     {
-        internal static T NotNull<T>(T value, string parameterName)
-            where T : class
+
+        internal static IReadOnlyList<T> CopyOf<T>(IEnumerable<T> items, string parameterName)
         {
-            if (value == null)
+            if (items == null)
             {
                 throw new System.ArgumentNullException(parameterName);
             }
 
-            return value;
-        }
-
-        internal static string NotBlank(string value, string parameterName)
-        {
-            if (string.IsNullOrWhiteSpace(value))
+            List<T> copy = new List<T>(items);
+            if (copy.Exists(item => object.ReferenceEquals(item, null)))
             {
-                throw new System.ArgumentException("A non-blank value is required.", parameterName);
+                throw new System.ArgumentException("The list must not contain null entries.", parameterName);
             }
 
-            return value;
+            return copy.AsReadOnly();
         }
 
         internal static TEnum Defined<TEnum>(TEnum value, string parameterName)
@@ -59,23 +55,24 @@ namespace AnointedAutomation.Concepts.Reasoning
             return value;
         }
 
-        internal static IReadOnlyList<T> CopyOf<T>(IEnumerable<T> items, string parameterName)
+        internal static string NotBlank(string value, string parameterName)
         {
-            if (items == null)
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new System.ArgumentException("A non-blank value is required.", parameterName);
+            }
+
+            return value;
+        }
+        internal static T NotNull<T>(T value, string parameterName)
+            where T : class
+        {
+            if (value == null)
             {
                 throw new System.ArgumentNullException(parameterName);
             }
 
-            List<T> copy = new List<T>(items);
-            foreach (T item in copy)
-            {
-                if (item == null)
-                {
-                    throw new System.ArgumentException("The list must not contain null entries.", parameterName);
-                }
-            }
-
-            return copy.AsReadOnly();
+            return value;
         }
     }
 }

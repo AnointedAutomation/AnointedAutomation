@@ -3,7 +3,7 @@
 // Edited by Takeria Thompson
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 using Xunit;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Logging.Tests
 {

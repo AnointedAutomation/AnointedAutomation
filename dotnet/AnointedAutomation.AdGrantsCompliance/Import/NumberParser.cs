@@ -11,6 +11,42 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
     /// </summary>
     internal static class NumberParser
     {
+
+        /// <summary>Reads a whole number, which may carry a thousands comma.</summary>
+        /// <param name="cell">The cell text. Not null.</param>
+        /// <param name="report">The report the cell is in, for the error message.</param>
+        /// <param name="column">The canonical column name, for the error message.</param>
+        /// <param name="row">The 1-based file line, for the error message.</param>
+        /// <returns>The number, or null when the cell is <c>--</c> or empty.</returns>
+        /// <exception cref="AdGrantsCsvException">The cell is not a whole number.</exception>
+        internal static long? ParseCount(string cell, ReportType report, string column, int row)
+        {
+            decimal? value = ParseDecimal(cell, report, column, row);
+            if (!value.HasValue)
+            {
+                return null;
+            }
+
+            decimal number = value.Value;
+            if (number != decimal.Truncate(number))
+            {
+                throw new AdGrantsCsvException(
+                    report,
+                    column,
+                    row,
+                    "The value '" + cell + "' is not a whole number.");
+            }
+            if (number < long.MinValue || number > long.MaxValue)
+            {
+                throw new AdGrantsCsvException(
+                    report,
+                    column,
+                    row,
+                    "The value '" + cell + "' is too large.");
+            }
+
+            return (long)number;
+        }
         /// <summary>Reads a decimal number, which may carry a thousands comma or a trailing percent sign.</summary>
         /// <param name="cell">The cell text. Not null.</param>
         /// <param name="report">The report the cell is in, for the error message.</param>
@@ -49,42 +85,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             }
 
             return value;
-        }
-
-        /// <summary>Reads a whole number, which may carry a thousands comma.</summary>
-        /// <param name="cell">The cell text. Not null.</param>
-        /// <param name="report">The report the cell is in, for the error message.</param>
-        /// <param name="column">The canonical column name, for the error message.</param>
-        /// <param name="row">The 1-based file line, for the error message.</param>
-        /// <returns>The number, or null when the cell is <c>--</c> or empty.</returns>
-        /// <exception cref="AdGrantsCsvException">The cell is not a whole number.</exception>
-        internal static long? ParseCount(string cell, ReportType report, string column, int row)
-        {
-            decimal? value = ParseDecimal(cell, report, column, row);
-            if (!value.HasValue)
-            {
-                return null;
-            }
-
-            decimal number = value.Value;
-            if (number != decimal.Truncate(number))
-            {
-                throw new AdGrantsCsvException(
-                    report,
-                    column,
-                    row,
-                    "The value '" + cell + "' is not a whole number.");
-            }
-            if (number < long.MinValue || number > long.MaxValue)
-            {
-                throw new AdGrantsCsvException(
-                    report,
-                    column,
-                    row,
-                    "The value '" + cell + "' is too large.");
-            }
-
-            return (long)number;
         }
 
         /// <summary>Reads a Quality Score, which is 1 to 10.</summary>

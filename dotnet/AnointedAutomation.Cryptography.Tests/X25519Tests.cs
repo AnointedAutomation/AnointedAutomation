@@ -11,6 +11,80 @@ namespace AnointedAutomation.Cryptography.Tests
     /// </summary>
     public class X25519Tests
     {
+
+        /// <summary>
+        /// Proves that a generated key pair derives the same public key it returned.
+        /// </summary>
+        [Fact]
+        public void GenerateKeyPair_ThenPublicKeyFromPrivate_ReturnsSamePublicKey()
+        {
+            // Arrange
+            byte[] privateKey = new byte[32];
+            byte[] publicKey = new byte[32];
+            byte[] derived = new byte[32];
+
+            // Act
+            X25519.GenerateKeyPair(privateKey, publicKey);
+            X25519.PublicKeyFromPrivate(privateKey, derived);
+
+            // Assert
+            Assert.Equal(publicKey, derived);
+        }
+
+        /// <summary>
+        /// Proves the RFC 7748 section 5.2 iteration result after one call, starting from the base point.
+        /// </summary>
+        [Fact]
+        public void Iterate_OneIteration_ReturnsExpectedOutput()
+        {
+            // Arrange
+            byte[] expected = TestVectors.FromHex("422c8e7a6227d7bca1350b3e2bb7279f7897b87bb6854b783c60e80311ae3079");
+
+            // Act
+            byte[] actual = Iterate(1);
+
+            // Assert
+            Assert.Equal(expected, actual);
+        }
+
+        /// <summary>
+        /// Proves the RFC 7748 section 5.2 one million iteration vector, which runs only when the person running the
+        /// tests sets RUN_SLOW_VECTORS to 1 because it takes minutes.
+        /// </summary>
+        [Fact]
+        public void Iterate_OneMillionIterations_WhenSlowVectorsEnabled_ReturnsExpectedOutput()
+        {
+            // Arrange
+            if (!string.Equals(Environment.GetEnvironmentVariable("RUN_SLOW_VECTORS"), "1", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            byte[] expected = TestVectors.FromHex("7c3911e0ab2586fd864497297e575e6f3bc601c0883c30df5f4dd2d24f665424");
+
+            // Act
+            byte[] actual = Iterate(1000000);
+
+            // Assert
+            Assert.Equal(expected, actual);
+        }
+
+        /// <summary>
+        /// Proves the RFC 7748 section 5.2 iteration result after one thousand calls, where each call feeds the previous
+        /// result back in as both scalar and u-coordinate.
+        /// </summary>
+        [Fact]
+        public void Iterate_OneThousandIterations_ReturnsExpectedOutput()
+        {
+            // Arrange
+            byte[] expected = TestVectors.FromHex("684cf59ba83309552800ef566f2f4d3c1c3887c49360e3875f2eb94d99532c51");
+
+            // Act
+            byte[] actual = Iterate(1000);
+
+            // Assert
+            Assert.Equal(expected, actual);
+        }
         /// <summary>
         /// Proves the first RFC 7748 section 5.2 vector for a scalar multiplication with an arbitrary u-coordinate.
         /// </summary>
@@ -52,58 +126,24 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
-        /// Proves the RFC 7748 section 5.2 iteration result after one call, starting from the base point.
+        /// Proves that a low order public key, which produces the all-zero shared secret, is reported as a failure and
+        /// leaves no secret behind in the destination.
         /// </summary>
         [Fact]
-        public void Iterate_OneIteration_ReturnsExpectedOutput()
+        public void TryAgree_LowOrderPublicKey_ReturnsFalseAndZeroesSharedSecret()
         {
             // Arrange
-            byte[] expected = TestVectors.FromHex("422c8e7a6227d7bca1350b3e2bb7279f7897b87bb6854b783c60e80311ae3079");
+            byte[] privateKey = TestVectors.FromHex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a");
+            byte[] lowOrderPublic = new byte[32];
+            byte[] sharedSecret = new byte[32];
+            sharedSecret.AsSpan().Fill(0xAA);
 
             // Act
-            byte[] actual = Iterate(1);
+            bool agreed = X25519.TryAgree(privateKey, lowOrderPublic, sharedSecret);
 
             // Assert
-            Assert.Equal(expected, actual);
-        }
-
-        /// <summary>
-        /// Proves the RFC 7748 section 5.2 iteration result after one thousand calls, where each call feeds the previous
-        /// result back in as both scalar and u-coordinate.
-        /// </summary>
-        [Fact]
-        public void Iterate_OneThousandIterations_ReturnsExpectedOutput()
-        {
-            // Arrange
-            byte[] expected = TestVectors.FromHex("684cf59ba83309552800ef566f2f4d3c1c3887c49360e3875f2eb94d99532c51");
-
-            // Act
-            byte[] actual = Iterate(1000);
-
-            // Assert
-            Assert.Equal(expected, actual);
-        }
-
-        /// <summary>
-        /// Proves the RFC 7748 section 5.2 one million iteration vector, which runs only when the person running the
-        /// tests sets RUN_SLOW_VECTORS to 1 because it takes minutes.
-        /// </summary>
-        [Fact]
-        public void Iterate_OneMillionIterations_WhenSlowVectorsEnabled_ReturnsExpectedOutput()
-        {
-            // Arrange
-            if (!string.Equals(Environment.GetEnvironmentVariable("RUN_SLOW_VECTORS"), "1", StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            byte[] expected = TestVectors.FromHex("7c3911e0ab2586fd864497297e575e6f3bc601c0883c30df5f4dd2d24f665424");
-
-            // Act
-            byte[] actual = Iterate(1000000);
-
-            // Assert
-            Assert.Equal(expected, actual);
+            Assert.False(agreed);
+            Assert.Equal(new byte[32], sharedSecret);
         }
 
         /// <summary>
@@ -137,46 +177,6 @@ namespace AnointedAutomation.Cryptography.Tests
             Assert.True(bobAgreed);
             Assert.Equal(expected, sharedAlice);
             Assert.Equal(expected, sharedBob);
-        }
-
-        /// <summary>
-        /// Proves that a low order public key, which produces the all-zero shared secret, is reported as a failure and
-        /// leaves no secret behind in the destination.
-        /// </summary>
-        [Fact]
-        public void TryAgree_LowOrderPublicKey_ReturnsFalseAndZeroesSharedSecret()
-        {
-            // Arrange
-            byte[] privateKey = TestVectors.FromHex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a");
-            byte[] lowOrderPublic = new byte[32];
-            byte[] sharedSecret = new byte[32];
-            sharedSecret.AsSpan().Fill(0xAA);
-
-            // Act
-            bool agreed = X25519.TryAgree(privateKey, lowOrderPublic, sharedSecret);
-
-            // Assert
-            Assert.False(agreed);
-            Assert.Equal(new byte[32], sharedSecret);
-        }
-
-        /// <summary>
-        /// Proves that a generated key pair derives the same public key it returned.
-        /// </summary>
-        [Fact]
-        public void GenerateKeyPair_ThenPublicKeyFromPrivate_ReturnsSamePublicKey()
-        {
-            // Arrange
-            byte[] privateKey = new byte[32];
-            byte[] publicKey = new byte[32];
-            byte[] derived = new byte[32];
-
-            // Act
-            X25519.GenerateKeyPair(privateKey, publicKey);
-            X25519.PublicKeyFromPrivate(privateKey, derived);
-
-            // Assert
-            Assert.Equal(publicKey, derived);
         }
 
         private static byte[] Iterate(int iterations)

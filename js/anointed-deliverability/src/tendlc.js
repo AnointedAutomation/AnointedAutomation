@@ -112,7 +112,7 @@ export function loadTenDlcRules(rulesJson) {
   try {
     parsed = JSON.parse(rulesJson);
   } catch (error) {
-    logWarning(`The 10DLC rules table is not valid JSON: ${error.message}`);
+    logWarning("The 10DLC rules table is not valid JSON.", error);
     throw new TypeError(`The 10DLC rules table is not valid JSON for this package: ${error.message}`, { cause: error });
   }
 
@@ -173,7 +173,7 @@ export function loadCampaignRegistration(json) {
   try {
     parsed = JSON.parse(json);
   } catch (error) {
-    logWarning(`The campaign registration JSON is not valid JSON: ${error.message}`);
+    logWarning("The campaign registration JSON is not valid JSON.", error);
     throw new TypeError(`The campaign registration JSON is not valid JSON: ${error.message}`, { cause: error });
   }
 
@@ -422,7 +422,7 @@ function validateParameters(parameters) {
   try {
     optOut = new RegExp(parameters.optOutPattern.trim(), "i");
   } catch (error) {
-    logWarning(`The 10DLC rules table has an optOutPattern that is not a valid regular expression: ${error.message}`);
+    logWarning("The 10DLC rules table has an optOutPattern that is not a valid regular expression.", error);
     throw new TypeError(
       `The 10DLC rules table has an optOutPattern that is not a valid regular expression: ${error.message}`,
       { cause: error },

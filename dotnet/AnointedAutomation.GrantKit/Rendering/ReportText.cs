@@ -14,30 +14,6 @@ namespace AnointedAutomation.GrantKit.Rendering
     /// </summary>
     internal static class ReportText
     {
-        /// <summary>
-        /// Finds the mapped field of a template field with one dictionary lookup, so rendering stays linear in the
-        /// number of fields.
-        /// </summary>
-        /// <param name="summary">The summary of the same template and report. Not null.</param>
-        /// <param name="fieldId">The template field id. Not null.</param>
-        /// <returns>The mapped field, or null when the report has no row for the id.</returns>
-        internal static MappedField? FieldOf(ReportSummary summary, string fieldId)
-        {
-            MappedField? field;
-            if (!summary.FieldsById.TryGetValue(fieldId, out field))
-            {
-                field = null;
-            }
-            return field;
-        }
-
-        /// <summary>Writes the line that stands for a field without text.</summary>
-        /// <param name="builder">The output. Not null.</param>
-        /// <param name="field">The template field. Not null.</param>
-        internal static void AppendMissing(StringBuilder builder, TemplateField field)
-        {
-            builder.Append("Missing: ").Append(field.Label).Append(" (").Append(field.Id).Append(')').Append('\n');
-        }
 
         /// <summary>Writes one line per id, or one line when the list is empty.</summary>
         /// <param name="builder">The output. Not null.</param>
@@ -55,6 +31,30 @@ namespace AnointedAutomation.GrantKit.Rendering
             {
                 builder.Append(itemPrefix).Append(ids[i]).Append('\n');
             }
+        }
+
+        /// <summary>Writes the line that stands for a field without text.</summary>
+        /// <param name="builder">The output. Not null.</param>
+        /// <param name="field">The template field. Not null.</param>
+        internal static void AppendMissing(StringBuilder builder, TemplateField field)
+        {
+            builder.Append("Missing: ").Append(field.Label).Append(" (").Append(field.Id).Append(')').Append('\n');
+        }
+        /// <summary>
+        /// Finds the mapped field of a template field with one dictionary lookup, so rendering stays linear in the
+        /// number of fields.
+        /// </summary>
+        /// <param name="summary">The summary of the same template and report. Not null.</param>
+        /// <param name="fieldId">The template field id. Not null.</param>
+        /// <returns>The mapped field, or null when the report has no row for the id.</returns>
+        internal static MappedField? FieldOf(ReportSummary summary, string fieldId)
+        {
+            MappedField? field;
+            if (!summary.FieldsById.TryGetValue(fieldId, out field))
+            {
+                field = null;
+            }
+            return field;
         }
 
         /// <summary>Writes a number in the invariant culture, so the output is the same on every machine.</summary>

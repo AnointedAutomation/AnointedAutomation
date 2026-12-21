@@ -30,23 +30,6 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
-        public void Decide_WhenNotCalledToSacrifice_FallsThroughToAgape()
-        {
-            // Arrange — no ultimate sacrifice is needed, but a neighbor is in need.
-            Love love = new SacrificialLove();
-            Situation situation = new Situation("A stranger in need by the road.")
-                .With(new Need())
-                .With(new Means());
-
-            // Act
-            LoveAction action = love.Decide(situation);
-
-            // Assert — inherits agape's repertoire
-            Assert.True(action.acts);
-            Assert.Contains("meet the need", action.Deed);
-        }
-
-        [Fact]
         public void Decide_GreaterDeedThanAgape_ForSameSituation()
         {
             // Arrange — "greater love" (John 15:13): same situation, a greater deed.
@@ -64,15 +47,32 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
-        public void SacrificialLove_IsPerfect_AndSacrificial()
+        public void Decide_WhenNotCalledToSacrifice_FallsThroughToAgape()
         {
-            // Act
-            SacrificialLove love = new SacrificialLove();
+            // Arrange — no ultimate sacrifice is needed, but a neighbor is in need.
+            Love love = new SacrificialLove();
+            Situation situation = new Situation("A stranger in need by the road.")
+                .With(new Need())
+                .With(new Means());
 
-            // Assert (inherits the full agape character)
-            Assert.True(love.IsPerfect());
-            Assert.True(love.sacrificial);
-            Assert.Equal(Love.MaxCompleteness, love.Completeness());
+            // Act
+            LoveAction action = love.Decide(situation);
+
+            // Assert — inherits agape's repertoire
+            Assert.True(action.acts);
+            Assert.Contains("meet the need", action.Deed);
+        }
+
+        // EDGE CASE TESTS
+
+        [Fact]
+        public void Decide_WithNullSituation_ThrowsArgumentNullException()
+        {
+            // Arrange
+            Love love = new SacrificialLove();
+
+            // Assert
+            Assert.Throws<System.ArgumentNullException>(() => { love.Decide(NullArgument.Of<Situation>()); });
         }
 
         [Fact]
@@ -97,30 +97,15 @@ namespace AnointedAutomation.Concepts.Tests
         }
 
         [Fact]
-        public void SacrificialLove_WithParties_SetsLoverAndBeloved()
+        public void SacrificialLove_IsPerfect_AndSacrificial()
         {
-            // Arrange (Christ laying down His life for His friends)
-            string lover = "Christ";
-            string beloved = "His friends";
-
             // Act
-            SacrificialLove love = new SacrificialLove(lover, beloved);
+            SacrificialLove love = new SacrificialLove();
 
-            // Assert
-            Assert.Equal(lover, love.Lover);
-            Assert.Equal(beloved, love.Beloved);
-        }
-
-        // EDGE CASE TESTS
-
-        [Fact]
-        public void Decide_WithNullSituation_ThrowsArgumentNullException()
-        {
-            // Arrange
-            Love love = new SacrificialLove();
-
-            // Assert
-            Assert.Throws<System.ArgumentNullException>(() => { love.Decide(NullArgument.Of<Situation>()); });
+            // Assert (inherits the full agape character)
+            Assert.True(love.IsPerfect());
+            Assert.True(love.sacrificial);
+            Assert.Equal(Love.MaxCompleteness, love.Completeness());
         }
 
         [Fact]
@@ -134,6 +119,21 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Null(love.Lover);
             Assert.Null(love.Beloved);
             Assert.True(love.IsPerfect());
+        }
+
+        [Fact]
+        public void SacrificialLove_WithParties_SetsLoverAndBeloved()
+        {
+            // Arrange (Christ laying down His life for His friends)
+            string lover = "Christ";
+            string beloved = "His friends";
+
+            // Act
+            SacrificialLove love = new SacrificialLove(lover, beloved);
+
+            // Assert
+            Assert.Equal(lover, love.Lover);
+            Assert.Equal(beloved, love.Beloved);
         }
     }
 }

@@ -21,113 +21,6 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
         private static readonly Reviewer Owner = new Reviewer("canon-owner");
         private static readonly Reviewer Stranger = new Reviewer("someone-else");
 
-        private static Query Unsettled()
-        {
-            return CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Mercy);
-        }
-
-        private static Query Settled()
-        {
-            return CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Justice);
-        }
-
-        private sealed class Kit
-        {
-            public Kit()
-            {
-                Model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
-                Language = new LanguageReasoner(Model, LanguageKit.Parser(), new CanonKit.FixedClock(CanonKit.Now));
-                Store = new InMemoryInterpretationStore();
-                Ledger = new InterpretationLedger(Store, new OwnerOnlyPolicy(Owner), new CanonKit.FixedClock(CanonKit.Now));
-            }
-
-            public LanguageKit.FakeLanguageModel Model { get; }
-
-            public LanguageReasoner Language { get; }
-
-            public InMemoryInterpretationStore Store { get; }
-
-            public InterpretationLedger Ledger { get; }
-
-            public HybridReasoner With(ILanguageModel model, OwnerScope owner)
-            {
-                var language = new LanguageReasoner(model, LanguageKit.Parser(), new CanonKit.FixedClock(CanonKit.Now));
-                return new HybridReasoner(CanonKit.Reasoner(), language, Ledger, owner);
-            }
-
-            public HybridReasoner For(OwnerScope owner)
-            {
-                return new HybridReasoner(CanonKit.Reasoner(), Language, Ledger, owner);
-            }
-        }
-
-        private sealed class OwnerOnlyPolicy : IPromotionPolicy
-        {
-            private readonly Reviewer owner;
-
-            public OwnerOnlyPolicy(Reviewer owner)
-            {
-                this.owner = owner;
-            }
-
-            public bool MayPromote(Reviewer reviewer, InterpretationEntry entry)
-            {
-                return reviewer == owner;
-            }
-
-            public bool MayReject(Reviewer reviewer, InterpretationEntry entry)
-            {
-                return reviewer == owner;
-            }
-        }
-
-        private sealed class GatedModel : ILanguageModel
-        {
-            private readonly string reply;
-            private readonly TaskCompletionSource gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            private int calls;
-
-            public GatedModel(string reply)
-            {
-                this.reply = reply;
-            }
-
-            public int Calls => Volatile.Read(ref calls);
-
-            public string Name => LanguageKit.ModelName;
-
-            public void Release()
-            {
-                gate.SetResult();
-            }
-
-            public async Task<string> Complete(string prompt, CancellationToken ct)
-            {
-                Interlocked.Increment(ref calls);
-                await gate.Task;
-                return reply;
-            }
-        }
-
-        private sealed class DenyAllPolicy : IPromotionPolicy
-        {
-            public bool MayPromote(Reviewer reviewer, InterpretationEntry entry)
-            {
-                return false;
-            }
-
-            public bool MayReject(Reviewer reviewer, InterpretationEntry entry)
-            {
-                return false;
-            }
-        }
-
-        private static InterpretationEntry EntryOf(HybridResult result)
-        {
-            Assert.NotNull(result.Entry);
-            return result.Entry;
-        }
-
         [Fact]
         public async Task Ask_CanonSettles_NeverCallsTheModel()
         {
@@ -162,16 +55,23 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
         }
 
         [Fact]
-        public async Task Ask_SameQueryTwice_CallsTheModelOnce()
+        public async Task Ask_ConcurrentCallerCancels_OtherCallerStillGetsTheSharedAnswer()
         {
             var kit = new Kit();
-            HybridReasoner reasoner = kit.For(Alice);
+            var model = new GatedModel(LanguageKit.Golden("reply-valid.json"));
+            HybridReasoner reasoner = kit.With(model, Alice);
+            using var cancel = new CancellationTokenSource();
 
-            HybridResult first = await reasoner.AskWithEntry(Unsettled(), CancellationToken.None);
-            HybridResult second = await reasoner.AskWithEntry(Unsettled(), CancellationToken.None);
+            Task<HybridResult> cancelled = reasoner.AskWithEntry(Unsettled(), cancel.Token);
+            Task<HybridResult> waiting = reasoner.AskWithEntry(Unsettled(), CancellationToken.None);
+            await cancel.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
+            Assert.False(waiting.IsCompleted);
+            model.Release();
+            HybridResult result = await waiting;
 
-            Assert.Single(kit.Model.Prompts);
-            Assert.Equal(EntryOf(first).Id, EntryOf(second).Id);
+            Assert.Equal(1, model.Calls);
+            Assert.Equal(InterpretationStatus.Unverified, EntryOf(result).Status);
             Assert.Equal(1, (await kit.Ledger.List(Alice, 0, 10, CancellationToken.None)).Total);
         }
 
@@ -195,27 +95,6 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
         }
 
         [Fact]
-        public async Task Ask_ConcurrentCallerCancels_OtherCallerStillGetsTheSharedAnswer()
-        {
-            var kit = new Kit();
-            var model = new GatedModel(LanguageKit.Golden("reply-valid.json"));
-            HybridReasoner reasoner = kit.With(model, Alice);
-            using var cancel = new CancellationTokenSource();
-
-            Task<HybridResult> cancelled = reasoner.AskWithEntry(Unsettled(), cancel.Token);
-            Task<HybridResult> waiting = reasoner.AskWithEntry(Unsettled(), CancellationToken.None);
-            cancel.Cancel();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
-            Assert.False(waiting.IsCompleted);
-            model.Release();
-            HybridResult result = await waiting;
-
-            Assert.Equal(1, model.Calls);
-            Assert.Equal(InterpretationStatus.Unverified, EntryOf(result).Status);
-            Assert.Equal(1, (await kit.Ledger.List(Alice, 0, 10, CancellationToken.None)).Total);
-        }
-
-        [Fact]
         public async Task Ask_LanguageAnswer_NeverChangesALaterCanonAnswer()
         {
             var kit = new Kit();
@@ -233,15 +112,18 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
         }
 
         [Fact]
-        public async Task Ledger_OneOwnerCannotReadAnothersEntries()
+        public async Task Ask_LanguageFails_RecordsNothingAndRetries()
         {
             var kit = new Kit();
-            HybridResult alices = await kit.For(Alice).AskWithEntry(Unsettled(), CancellationToken.None);
+            var badModel = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-bad-truth.json"));
+            var badLanguage = new LanguageReasoner(badModel, new CanonKit.FixedClock(CanonKit.Now));
+            var reasoner = new HybridReasoner(CanonKit.Reasoner(), badLanguage, kit.Ledger, Alice);
 
-            await Assert.ThrowsAsync<KeyNotFoundException>(() => kit.Ledger.Get(Bob, EntryOf(alices).Id, CancellationToken.None));
-            Assert.Null(await kit.Store.Find(Bob, EntryOf(alices).Id, CancellationToken.None));
-            Assert.Equal(0, (await kit.Ledger.List(Bob, 0, 10, CancellationToken.None)).Total);
-            Assert.Equal(alices.Entry, await kit.Ledger.Get(Alice, EntryOf(alices).Id, CancellationToken.None));
+            await Assert.ThrowsAsync<InterpretationRejectedException>(() => reasoner.Ask(Unsettled(), CancellationToken.None));
+            await Assert.ThrowsAsync<InterpretationRejectedException>(() => reasoner.Ask(Unsettled(), CancellationToken.None));
+
+            Assert.Equal(2, badModel.Prompts.Count);
+            Assert.Equal(0, (await kit.Ledger.List(Alice, 0, 10, CancellationToken.None)).Total);
         }
 
         [Fact]
@@ -255,6 +137,64 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             Assert.NotEqual(EntryOf(alices).Id, EntryOf(bobs).Id);
             Assert.Equal(Bob, EntryOf(bobs).Owner);
             Assert.Equal(2, kit.Model.Prompts.Count);
+        }
+
+        [Fact]
+        public async Task Ask_SameQueryTwice_CallsTheModelOnce()
+        {
+            var kit = new Kit();
+            HybridReasoner reasoner = kit.For(Alice);
+
+            HybridResult first = await reasoner.AskWithEntry(Unsettled(), CancellationToken.None);
+            HybridResult second = await reasoner.AskWithEntry(Unsettled(), CancellationToken.None);
+
+            Assert.Single(kit.Model.Prompts);
+            Assert.Equal(EntryOf(first).Id, EntryOf(second).Id);
+            Assert.Equal(1, (await kit.Ledger.List(Alice, 0, 10, CancellationToken.None)).Total);
+        }
+
+        [Fact]
+        public void Constructors_RequireEveryDependency()
+        {
+            var kit = new Kit();
+            var clock = new CanonKit.FixedClock(CanonKit.Now);
+
+            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(NullArgument.Of<CanonReasoner>(), kit.Language, kit.Ledger, Alice); });
+            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), NullArgument.Of<LanguageReasoner>(), kit.Ledger, Alice); });
+            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), kit.Language, NullArgument.Of<InterpretationLedger>(), Alice); });
+            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), kit.Language, kit.Ledger, NullArgument.Of<OwnerScope>()); });
+            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(NullArgument.Of<IInterpretationStore>(), new DenyAllPolicy(), clock); });
+            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(kit.Store, NullArgument.Of<IPromotionPolicy>(), clock); });
+            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(kit.Store, new DenyAllPolicy(), NullArgument.Of<TimeProvider>()); });
+            Assert.Throws<ArgumentException>(() => new OwnerScope(" "));
+            Assert.Throws<ArgumentException>(() => new Reviewer(""));
+        }
+
+        [Fact]
+        public async Task Ledger_OneOwnerCannotReadAnothersEntries()
+        {
+            var kit = new Kit();
+            HybridResult alices = await kit.For(Alice).AskWithEntry(Unsettled(), CancellationToken.None);
+
+            await Assert.ThrowsAsync<KeyNotFoundException>(() => kit.Ledger.Get(Bob, EntryOf(alices).Id, CancellationToken.None));
+            Assert.Null(await kit.Store.Find(Bob, EntryOf(alices).Id, CancellationToken.None));
+            Assert.Equal(0, (await kit.Ledger.List(Bob, 0, 10, CancellationToken.None)).Total);
+            Assert.Equal(alices.Entry, await kit.Ledger.Get(Alice, EntryOf(alices).Id, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task List_PagesTheOwnersEntries()
+        {
+            var kit = new Kit();
+            await kit.For(Alice).Ask(Unsettled(), CancellationToken.None);
+            await kit.For(Alice).Ask(CanonKit.Ask(new ConceptRef("Nowhere", "Nothing"), RelationKind.Violates, CanonKit.Love), CancellationToken.None);
+
+            InterpretationPage page = await kit.Ledger.List(Alice, 1, 1, CancellationToken.None);
+
+            Assert.Equal(2, page.Total);
+            Assert.Single(page.Entries);
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => kit.Ledger.List(Alice, -1, 1, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => kit.Ledger.List(Alice, 0, 0, CancellationToken.None));
         }
 
         [Fact]
@@ -326,51 +266,111 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             Assert.Equal(InterpretationStatus.Unverified, (await kit.Ledger.Get(Alice, EntryOf(asked).Id, CancellationToken.None)).Status);
         }
 
-        [Fact]
-        public async Task Ask_LanguageFails_RecordsNothingAndRetries()
+        private static InterpretationEntry EntryOf(HybridResult result)
         {
-            var kit = new Kit();
-            var badModel = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-bad-truth.json"));
-            var badLanguage = new LanguageReasoner(badModel, LanguageKit.Parser(), new CanonKit.FixedClock(CanonKit.Now));
-            var reasoner = new HybridReasoner(CanonKit.Reasoner(), badLanguage, kit.Ledger, Alice);
-
-            await Assert.ThrowsAsync<InterpretationRejected>(() => reasoner.Ask(Unsettled(), CancellationToken.None));
-            await Assert.ThrowsAsync<InterpretationRejected>(() => reasoner.Ask(Unsettled(), CancellationToken.None));
-
-            Assert.Equal(2, badModel.Prompts.Count);
-            Assert.Equal(0, (await kit.Ledger.List(Alice, 0, 10, CancellationToken.None)).Total);
+            Assert.NotNull(result.Entry);
+            return result.Entry;
         }
 
-        [Fact]
-        public async Task List_PagesTheOwnersEntries()
+        private static Query Settled()
         {
-            var kit = new Kit();
-            await kit.For(Alice).Ask(Unsettled(), CancellationToken.None);
-            await kit.For(Alice).Ask(CanonKit.Ask(new ConceptRef("Nowhere", "Nothing"), RelationKind.Violates, CanonKit.Love), CancellationToken.None);
-
-            InterpretationPage page = await kit.Ledger.List(Alice, 1, 1, CancellationToken.None);
-
-            Assert.Equal(2, page.Total);
-            Assert.Single(page.Entries);
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => kit.Ledger.List(Alice, -1, 1, CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => kit.Ledger.List(Alice, 0, 0, CancellationToken.None));
+            return CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Justice);
         }
 
-        [Fact]
-        public void Constructors_RequireEveryDependency()
+        private static Query Unsettled()
         {
-            var kit = new Kit();
-            var clock = new CanonKit.FixedClock(CanonKit.Now);
+            return CanonKit.Ask(CanonKit.Abortion, RelationKind.Violates, CanonKit.Mercy);
+        }
 
-            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(NullArgument.Of<CanonReasoner>(), kit.Language, kit.Ledger, Alice); });
-            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), NullArgument.Of<LanguageReasoner>(), kit.Ledger, Alice); });
-            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), kit.Language, NullArgument.Of<InterpretationLedger>(), Alice); });
-            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), kit.Language, kit.Ledger, NullArgument.Of<OwnerScope>()); });
-            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(NullArgument.Of<IInterpretationStore>(), new DenyAllPolicy(), clock); });
-            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(kit.Store, NullArgument.Of<IPromotionPolicy>(), clock); });
-            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(kit.Store, new DenyAllPolicy(), NullArgument.Of<TimeProvider>()); });
-            Assert.Throws<ArgumentException>(() => new OwnerScope(" "));
-            Assert.Throws<ArgumentException>(() => new Reviewer(""));
+        private sealed class DenyAllPolicy : IPromotionPolicy
+        {
+            public bool MayPromote(Reviewer reviewer, InterpretationEntry entry)
+            {
+                return false;
+            }
+
+            public bool MayReject(Reviewer reviewer, InterpretationEntry entry)
+            {
+                return false;
+            }
+        }
+
+        private sealed class GatedModel : ILanguageModel
+        {
+            private readonly TaskCompletionSource gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            private readonly string reply;
+            private int calls;
+
+            public GatedModel(string reply)
+            {
+                this.reply = reply;
+            }
+
+            public int Calls => Volatile.Read(ref calls);
+
+            public string Name => LanguageKit.ModelName;
+
+            public async Task<string> Complete(string prompt, CancellationToken ct)
+            {
+                Interlocked.Increment(ref calls);
+                await gate.Task;
+                return reply;
+            }
+
+            public void Release()
+            {
+                gate.SetResult();
+            }
+        }
+
+        private sealed class Kit
+        {
+            public Kit()
+            {
+                Model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
+                Language = new LanguageReasoner(Model, new CanonKit.FixedClock(CanonKit.Now));
+                Store = new InMemoryInterpretationStore();
+                Ledger = new InterpretationLedger(Store, new OwnerOnlyPolicy(Owner), new CanonKit.FixedClock(CanonKit.Now));
+            }
+
+            public LanguageReasoner Language { get; }
+
+            public InterpretationLedger Ledger { get; }
+
+            public LanguageKit.FakeLanguageModel Model { get; }
+
+            public InMemoryInterpretationStore Store { get; }
+
+            public HybridReasoner For(OwnerScope owner)
+            {
+                return new HybridReasoner(CanonKit.Reasoner(), Language, Ledger, owner);
+            }
+
+            public HybridReasoner With(ILanguageModel model, OwnerScope owner)
+            {
+                var language = new LanguageReasoner(model, new CanonKit.FixedClock(CanonKit.Now));
+                return new HybridReasoner(CanonKit.Reasoner(), language, Ledger, owner);
+            }
+        }
+
+        private sealed class OwnerOnlyPolicy : IPromotionPolicy
+        {
+            private readonly Reviewer owner;
+
+            public OwnerOnlyPolicy(Reviewer owner)
+            {
+                this.owner = owner;
+            }
+
+            public bool MayPromote(Reviewer reviewer, InterpretationEntry entry)
+            {
+                return reviewer == owner;
+            }
+
+            public bool MayReject(Reviewer reviewer, InterpretationEntry entry)
+            {
+                return reviewer == owner;
+            }
         }
     }
 }

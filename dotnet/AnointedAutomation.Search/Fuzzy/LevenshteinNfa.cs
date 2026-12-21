@@ -7,12 +7,13 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace AnointedAutomation.Search.Fuzzy
 {
     /// <summary>One NFA state: how far into the query, how many edits so far, and whether a transposition is open.</summary>
-    internal readonly struct NfaState : IComparable<NfaState>
+    internal readonly struct NfaState
     {
         public NfaState(int offset, int distance, bool inTranspose)
         {
@@ -21,9 +22,9 @@ namespace AnointedAutomation.Search.Fuzzy
             InTranspose = inTranspose;
         }
 
-        public int Offset { get; }
         public int Distance { get; }
         public bool InTranspose { get; }
+        public int Offset { get; }
 
         /// <summary>True when this state makes <paramref name="other"/> redundant.</summary>
         public bool Imply(NfaState other)
@@ -36,15 +37,6 @@ namespace AnointedAutomation.Search.Fuzzy
             }
             return other.Distance > Distance + deltaOffset;
         }
-
-        public int CompareTo(NfaState other)
-        {
-            int c = Offset.CompareTo(other.Offset);
-            if (c != 0) { return c; }
-            c = Distance.CompareTo(other.Distance);
-            if (c != 0) { return c; }
-            return InTranspose.CompareTo(other.InTranspose);
-        }
     }
 
     /// <summary>A set of NFA states with redundant states pruned.</summary>
@@ -52,37 +44,11 @@ namespace AnointedAutomation.Search.Fuzzy
     {
         public readonly List<NfaState> States = new List<NfaState>();
 
-        public void Clear() => States.Clear();
-
-        /// <summary>Shifts offsets so the smallest is 0; returns the shift.</summary>
-        public int Normalize()
-        {
-            int min = 0;
-            if (States.Count > 0)
-            {
-                min = int.MaxValue;
-                foreach (NfaState s in States)
-                {
-                    if (s.Offset < min) { min = s.Offset; }
-                }
-            }
-            for (int i = 0; i < States.Count; i++)
-            {
-                NfaState s = States[i];
-                States[i] = new NfaState(s.Offset - min, s.Distance, s.InTranspose);
-            }
-            States.Sort();
-            return min;
-        }
-
         public void AddState(NfaState newState)
         {
-            foreach (NfaState s in States)
+            if (States.Any(s => s.Imply(newState)))
             {
-                if (s.Imply(newState))
-                {
-                    return;
-                }
+                return;
             }
             int i = 0;
             while (i < States.Count)
@@ -101,6 +67,8 @@ namespace AnointedAutomation.Search.Fuzzy
             States.Add(newState);
         }
 
+        public void Clear() => States.Clear();
+
         public MultiState Clone()
         {
             MultiState copy = new MultiState();
@@ -118,6 +86,26 @@ namespace AnointedAutomation.Search.Fuzzy
             }
             return sb.ToString();
         }
+
+        /// <summary>Shifts offsets so the smallest is 0; returns the shift.</summary>
+        public int Normalize()
+        {
+            int min = States.Count == 0 ? 0 : States.Min(state => state.Offset);
+            for (int i = 0; i < States.Count; i++)
+            {
+                NfaState s = States[i];
+                States[i] = new NfaState(s.Offset - min, s.Distance, s.InTranspose);
+            }
+            SortStates();
+            return min;
+        }
+
+        public void SortStates()
+        {
+            States.Sort(static (left, right) =>
+                (left.Offset, left.Distance, left.InTranspose).CompareTo(
+                    (right.Offset, right.Distance, right.InTranspose)));
+        }
     }
 
     /// <summary>The (Damerau) Levenshtein NFA, simulated over characteristic vectors.</summary>
@@ -129,13 +117,36 @@ namespace AnointedAutomation.Search.Fuzzy
             Damerau = transposition;
         }
 
-        public int MaxDistance { get; }
-
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public bool Damerau { get; }
 
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public int MaxDistance { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int MultistateDiameter => 2 * MaxDistance + 1;
 
-        public MultiState InitialStates()
+        /// <summary>Distance by direct NFA simulation (reference implementation for tests).</summary>
+        public LevenshteinDistance ComputeDistance(string query, string other)
+        {
+            MultiState current = InitialStates();
+            MultiState next = new MultiState();
+            foreach (char c in other)
+            {
+                ulong chi = 0;
+                for (int i = 0; i < query.Length && i < 64; i++)
+                {
+                    if (query[i] == c) { chi |= 1UL << i; }
+                }
+                Transition(current, next, chi);
+                MultiState swap = current;
+                current = next;
+                next = swap;
+            }
+            return MultistateDistance(current, query.Length);
+        }
+
+        public static MultiState InitialStates()
         {
             MultiState ms = new MultiState();
             ms.AddState(new NfaState(0, 0, false));
@@ -154,6 +165,18 @@ namespace AnointedAutomation.Search.Fuzzy
                 }
             }
             return best == int.MaxValue ? LevenshteinDistance.AtLeast(MaxDistance + 1) : LevenshteinDistance.Exact(best);
+        }
+
+        public void Transition(MultiState current, MultiState dest, ulong shiftedChiVector)
+        {
+            dest.Clear();
+            ulong mask = (1UL << MultistateDiameter) - 1UL;
+            foreach (NfaState state in current.States)
+            {
+                ulong shifted = (shiftedChiVector >> state.Offset) & mask;
+                SimpleTransition(state, shifted, dest);
+            }
+            dest.SortStates();
         }
 
         private static bool ExtractBit(ulong bitset, int pos) => ((bitset >> pos) & 1UL) == 1UL;
@@ -188,38 +211,6 @@ namespace AnointedAutomation.Search.Fuzzy
             {
                 multistate.AddState(new NfaState(state.Offset + 2, state.Distance, false));
             }
-        }
-
-        public void Transition(MultiState current, MultiState dest, ulong shiftedChiVector)
-        {
-            dest.Clear();
-            ulong mask = (1UL << MultistateDiameter) - 1UL;
-            foreach (NfaState state in current.States)
-            {
-                ulong shifted = (shiftedChiVector >> state.Offset) & mask;
-                SimpleTransition(state, shifted, dest);
-            }
-            dest.States.Sort();
-        }
-
-        /// <summary>Distance by direct NFA simulation (reference implementation for tests).</summary>
-        public LevenshteinDistance ComputeDistance(string query, string other)
-        {
-            MultiState current = InitialStates();
-            MultiState next = new MultiState();
-            foreach (char c in other)
-            {
-                ulong chi = 0;
-                for (int i = 0; i < query.Length && i < 64; i++)
-                {
-                    if (query[i] == c) { chi |= 1UL << i; }
-                }
-                Transition(current, next, chi);
-                MultiState swap = current;
-                current = next;
-                next = swap;
-            }
-            return MultistateDistance(current, query.Length);
         }
     }
 }

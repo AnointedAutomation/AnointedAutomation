@@ -13,11 +13,12 @@ namespace AnointedAutomation.Deliverability.Dns
     /// </summary>
     public interface IDnsResolver
     {
-        /// <summary>Reads the TXT records at a name.</summary>
-        /// <param name="name">The absolute DNS name, for example <c>example.com</c> or <c>_dmarc.example.com</c>.</param>
+
+        /// <summary>Reads the AAAA records at a name.</summary>
+        /// <param name="name">The absolute DNS name.</param>
         /// <param name="ct">Cancels the query.</param>
-        /// <returns>One record per TXT record, its character-strings joined.</returns>
-        Task<DnsResult> QueryTxtAsync(string name, CancellationToken ct = default);
+        /// <returns>One record per IPv6 address, in RFC 5952 text.</returns>
+        Task<DnsResult> QueryAaaaAsync(string name, CancellationToken ct = default);
 
         /// <summary>Reads the A records at a name.</summary>
         /// <param name="name">The absolute DNS name.</param>
@@ -25,11 +26,11 @@ namespace AnointedAutomation.Deliverability.Dns
         /// <returns>One record per IPv4 address, in dotted-quad text.</returns>
         Task<DnsResult> QueryAAsync(string name, CancellationToken ct = default);
 
-        /// <summary>Reads the AAAA records at a name.</summary>
+        /// <summary>Reads the CNAME record at a name, which DKIM selector resolution (#839) follows.</summary>
         /// <param name="name">The absolute DNS name.</param>
         /// <param name="ct">Cancels the query.</param>
-        /// <returns>One record per IPv6 address, in RFC 5952 text.</returns>
-        Task<DnsResult> QueryAaaaAsync(string name, CancellationToken ct = default);
+        /// <returns>The single target name when the name is an alias.</returns>
+        Task<DnsResult> QueryCnameAsync(string name, CancellationToken ct = default);
 
         /// <summary>Reads the MX records at a name.</summary>
         /// <param name="name">The absolute DNS name.</param>
@@ -42,11 +43,10 @@ namespace AnointedAutomation.Deliverability.Dns
         /// <param name="ct">Cancels the query.</param>
         /// <returns>One record per PTR name.</returns>
         Task<DnsResult> QueryPtrAsync(string ipAddress, CancellationToken ct = default);
-
-        /// <summary>Reads the CNAME record at a name, which DKIM selector resolution (#839) follows.</summary>
-        /// <param name="name">The absolute DNS name.</param>
+        /// <summary>Reads the TXT records at a name.</summary>
+        /// <param name="name">The absolute DNS name, for example <c>example.com</c> or <c>_dmarc.example.com</c>.</param>
         /// <param name="ct">Cancels the query.</param>
-        /// <returns>The single target name when the name is an alias.</returns>
-        Task<DnsResult> QueryCnameAsync(string name, CancellationToken ct = default);
+        /// <returns>One record per TXT record, its character-strings joined.</returns>
+        Task<DnsResult> QueryTxtAsync(string name, CancellationToken ct = default);
     }
 }

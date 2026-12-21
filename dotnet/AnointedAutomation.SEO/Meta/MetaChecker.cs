@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
@@ -13,25 +14,38 @@ namespace AnointedAutomation.SEO.Meta
     /// Thresholds and requirements for <see cref="MetaChecker"/>. The length defaults follow Google's common guidance:
     /// about 60 characters for a title and 155 for a description.
     /// </summary>
+    [System.Runtime.Serialization.DataContract]
     public sealed class MetaCheckOptions
     {
-        /// <summary>Longest recommended title. Default 60.</summary>
-        public int titleMaxLength { get; set; } = 60;
-
-        /// <summary>Shortest recommended title. Default 30.</summary>
-        public int titleMinLength { get; set; } = 30;
-
         /// <summary>Longest recommended description. Default 155.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [System.Runtime.Serialization.DataMember(Order = 2)]
         public int descriptionMaxLength { get; set; } = 155;
 
         /// <summary>Shortest recommended description. Default 70.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [System.Runtime.Serialization.DataMember(Order = 3)]
         public int descriptionMinLength { get; set; } = 70;
 
         /// <summary>Require <c>og:title</c>, <c>og:description</c> and <c>og:image</c>. Default true.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [System.Runtime.Serialization.DataMember(Order = 4)]
         public bool requireOpenGraph { get; set; } = true;
 
         /// <summary>Report a missing Twitter card as a warning instead of info. Default false.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [System.Runtime.Serialization.DataMember(Order = 5)]
         public bool requireTwitterCard { get; set; }
+
+        /// <summary>Longest recommended title. Default 60.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [System.Runtime.Serialization.DataMember(Order = 0)]
+        public int titleMaxLength { get; set; } = 60;
+
+        /// <summary>Shortest recommended title. Default 30.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [System.Runtime.Serialization.DataMember(Order = 1)]
+        public int titleMinLength { get; set; } = 30;
     }
 
     /// <summary>
@@ -54,11 +68,13 @@ namespace AnointedAutomation.SEO.Meta
             Html = html == null ? string.Empty : html;
         }
 
-        /// <summary>The page URL.</summary>
-        public string Url { get; }
-
         /// <summary>The page markup.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Html { get; }
+
+        /// <summary>The page URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Url { get; }
     }
 
     /// <summary>
@@ -181,27 +197,6 @@ namespace AnointedAutomation.SEO.Meta
             return report;
         }
 
-        internal static void CheckXRibots(SeoReport report, System.Collections.Generic.IEnumerable<string> tags, string page)
-        {
-            foreach (string tag in tags)
-            {
-                if (string.IsNullOrWhiteSpace(tag))
-                {
-                    continue;
-                }
-                string value = tag.Trim();
-                bool none = value.IndexOf("none", StringComparison.OrdinalIgnoreCase) >= 0;
-                if (none || value.IndexOf("noindex", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    report.Add(new SeoFinding("meta.xrobots.noindex", SeoSeverity.Info, "The X-Robots-Tag header asks search engines not to index this page.", page));
-                }
-                if (none || value.IndexOf("nofollow", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    report.Add(new SeoFinding("meta.xrobots.nofollow", SeoSeverity.Warning, "The X-Robots-Tag header tells crawlers not to follow this page's links.", page));
-                }
-            }
-        }
-
         /// <summary>Renders a report as JSON: passed, score, counts and the findings with code, severity, message and page.</summary>
         /// <param name="report">The report to render.</param>
         /// <returns>The JSON document.</returns>
@@ -239,74 +234,57 @@ namespace AnointedAutomation.SEO.Meta
             return builder.ToString();
         }
 
-        private SeoReport CheckHead(MetaHead head, string? page)
+        internal static void CheckXRibots(SeoReport report, System.Collections.Generic.IEnumerable<string> tags, string page)
         {
-            SeoReport report = new SeoReport();
-
-            if (head.Title == null)
+            foreach (string tag in tags)
             {
-                report.Add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The document has no <title>.", page));
-            }
-            else
-            {
-                if (head.Title.Length > Options.titleMaxLength)
+                if (string.IsNullOrWhiteSpace(tag))
                 {
-                    report.Add(new SeoFinding("meta.title.long", SeoSeverity.Warning, "Title is " + head.Title.Length + " characters; search results truncate around " + Options.titleMaxLength + ".", page));
+                    continue;
                 }
-                else if (head.Title.Length < Options.titleMinLength)
+                string value = tag.Trim();
+                bool none = value.IndexOf("none", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (none || value.IndexOf("noindex", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    report.Add(new SeoFinding("meta.title.short", SeoSeverity.Warning, "Title is only " + head.Title.Length + " characters; it says little about the page.", page));
+                    report.Add(new SeoFinding("meta.xrobots.noindex", SeoSeverity.Info, "The X-Robots-Tag header asks search engines not to index this page.", page));
                 }
-            }
-
-            if (head.Description == null)
-            {
-                report.Add(new SeoFinding("meta.description.missing", SeoSeverity.Warning, "The document has no meta description.", page));
-            }
-            else
-            {
-                if (head.Description.Length > Options.descriptionMaxLength)
+                if (none || value.IndexOf("nofollow", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    report.Add(new SeoFinding("meta.description.long", SeoSeverity.Warning, "Description is " + head.Description.Length + " characters; snippets truncate around " + Options.descriptionMaxLength + ".", page));
-                }
-                else if (head.Description.Length < Options.descriptionMinLength)
-                {
-                    report.Add(new SeoFinding("meta.description.short", SeoSeverity.Warning, "Description is only " + head.Description.Length + " characters.", page));
+                    report.Add(new SeoFinding("meta.xrobots.nofollow", SeoSeverity.Warning, "The X-Robots-Tag header tells crawlers not to follow this page's links.", page));
                 }
             }
-
-            CheckCanonical(report, head, page);
-            CheckRobots(report, head, page);
-            CheckOpenGraph(report, head, page);
-            CheckDuplicateTags(report, head, page);
-            CheckLanguage(report, head, page);
-
-            if (head.Alternates.Count > 0 && page != null)
-            {
-                string pageKey = NormalizePage(page);
-                bool selfReferenced = false;
-                for (int i = 0; i < head.Alternates.Count; i++)
-                {
-                    string href = head.Alternates[i].Href;
-                    if (!IsValidHreflang(head.Alternates[i].Hreflang))
-                    {
-                        report.Add(new SeoFinding("meta.hreflang.invalid", SeoSeverity.Warning, "hreflang \"" + head.Alternates[i].Hreflang + "\" is not a language tag.", page));
-                    }
-                    if (string.Equals(NormalizePage(href), pageKey, StringComparison.Ordinal))
-                    {
-                        selfReferenced = true;
-                    }
-                }
-                if (!selfReferenced)
-                {
-                    report.Add(new SeoFinding("meta.hreflang.no-self", SeoSeverity.Warning, "The hreflang set has no self-referencing entry for this page.", page));
-                }
-            }
-
-            return report;
         }
 
-        private void CheckCanonical(SeoReport report, MetaHead head, string? page)
+        private static void AddDuplicates(SeoReport report, Dictionary<string, List<string>> groups, string code, string label)
+        {
+            foreach (List<string> urls in groups.Select(group => group.Value))
+            {
+                if (urls.Count < 2)
+                {
+                    continue;
+                }
+                for (int i = 0; i < urls.Count; i++)
+                {
+                    report.Add(new SeoFinding(
+                        code,
+                        SeoSeverity.Warning,
+                        label + " is shared by " + urls.Count + " pages: " + string.Join(", ", urls) + ".",
+                        urls[i]));
+                }
+            }
+        }
+
+        private static void AddToGroup(Dictionary<string, List<string>> groups, string key, string url)
+        {
+            if (!groups.TryGetValue(key, out List<string>? urls))
+            {
+                urls = new List<string>();
+                groups.Add(key, urls);
+            }
+            urls.Add(url);
+        }
+
+        private static void CheckCanonical(SeoReport report, MetaHead head, string? page)
         {
             if (head.Canonicals.Count == 0)
             {
@@ -340,19 +318,71 @@ namespace AnointedAutomation.SEO.Meta
             }
         }
 
-        private void CheckRobots(SeoReport report, MetaHead head, string? page)
+        private static void CheckDuplicates(SeoReport report, string? page, string code, string label, IReadOnlyList<string> values)
         {
-            if (head.Robots == null)
+            if (values.Count < 2)
             {
                 return;
             }
-            if (head.NoIndex)
+            HashSet<string> distinct = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < values.Count; i++)
             {
-                report.Add(new SeoFinding("meta.robots.noindex", SeoSeverity.Info, "robots asks search engines not to index this page.", page));
+                distinct.Add(GroupKey(values[i]));
             }
-            if (head.Robots.IndexOf("nofollow", StringComparison.OrdinalIgnoreCase) >= 0)
+            string detail = distinct.Count > 1
+                ? "with different content; only one is used, so which value wins is unpredictable."
+                : "with the same content; only one is used, so remove the duplicate.";
+            report.Add(new SeoFinding(
+                code,
+                SeoSeverity.Warning,
+                "The document declares " + values.Count + " " + label + " tags " + detail,
+                page));
+        }
+
+        /// <summary>
+        /// Reports a tag the head declares more than once. Search engines and social previews read one value, so a second
+        /// one makes the page's title, description or preview image a coin toss.
+        /// </summary>
+        private static void CheckDuplicateTags(SeoReport report, MetaHead head, string? page)
+        {
+            CheckDuplicates(report, page, "meta.title.multiple", "<title>", head.Titles);
+            for (int i = 0; i < SingleValueTags.Length; i++)
             {
-                report.Add(new SeoFinding("meta.robots.nofollow", SeoSeverity.Warning, "robots tells crawlers not to follow this page's links.", page));
+                SingleValueTag tag = SingleValueTags[i];
+                CheckDuplicates(report, page, tag.Code, tag.Label, TagContents(head, tag.Attribute, tag.Key));
+            }
+        }
+
+        private SeoReport CheckHead(MetaHead head, string? page)
+        {
+            SeoReport report = new SeoReport();
+            CheckTitleAndDescription(report, head, page);
+            CheckCanonical(report, head, page);
+            CheckRobots(report, head, page);
+            CheckOpenGraph(report, head, page);
+            CheckDuplicateTags(report, head, page);
+            CheckLanguage(report, head, page);
+
+            CheckPageAlternates(report, head, page);
+
+            return report;
+        }
+
+        private static void CheckHreflang(SeoReport report, List<MetaPage> pages, Dictionary<string, MetaHead> heads)
+        {
+            for (int i = 0; i < pages.Count; i++)
+            {
+                string pageKey = NormalizePage(pages[i].Url);
+                MetaHead head = MetaHead.Parse(pages[i].Html);
+                CheckReciprocalLinks(report, heads, pages[i].Url, pageKey, head);
+            }
+        }
+
+        private static void CheckLanguage(SeoReport report, MetaHead head, string? page)
+        {
+            if (head.Lang == null)
+            {
+                report.Add(new SeoFinding("meta.lang.missing", SeoSeverity.Warning, "The <html> element has no lang attribute.", page));
             }
         }
 
@@ -386,241 +416,107 @@ namespace AnointedAutomation.SEO.Meta
             }
         }
 
-        /// <summary>
-        /// Reports a tag the head declares more than once. Search engines and social previews read one value, so a second
-        /// one makes the page's title, description or preview image a coin toss.
-        /// </summary>
-        private static void CheckDuplicateTags(SeoReport report, MetaHead head, string? page)
+        private static void CheckPageAlternates(SeoReport report, MetaHead head, string? page)
         {
-            CheckDuplicates(report, page, "meta.title.multiple", "<title>", head.Titles);
-            for (int i = 0; i < SingleValueTags.Length; i++)
+            if (head.Alternates.Count > 0 && page != null)
             {
-                SingleValueTag tag = SingleValueTags[i];
-                CheckDuplicates(report, page, tag.Code, tag.Label, TagContents(head, tag.Attribute, tag.Key));
+                string pageKey = NormalizePage(page);
+                bool selfReferenced = false;
+                for (int i = 0; i < head.Alternates.Count; i++)
+                {
+                    string href = head.Alternates[i].Href;
+                    if (!IsValidHreflang(head.Alternates[i].Hreflang))
+                    {
+                        report.Add(new SeoFinding("meta.hreflang.invalid", SeoSeverity.Warning, "hreflang \"" + head.Alternates[i].Hreflang + "\" is not a language tag.", page));
+                    }
+                    if (string.Equals(NormalizePage(href), pageKey, StringComparison.Ordinal))
+                    {
+                        selfReferenced = true;
+                    }
+                }
+                if (!selfReferenced)
+                {
+                    report.Add(new SeoFinding("meta.hreflang.no-self", SeoSeverity.Warning, "The hreflang set has no self-referencing entry for this page.", page));
+                }
             }
         }
 
-        private static void CheckDuplicates(SeoReport report, string? page, string code, string label, IReadOnlyList<string> values)
+        private static void CheckReciprocalLinks(SeoReport report, Dictionary<string, MetaHead> heads, string page, string pageKey, MetaHead head)
         {
-            if (values.Count < 2)
+            for (int j = 0; j < head.Alternates.Count; j++)
+            {
+                HreflangLink alternate = head.Alternates[j];
+                if (string.Equals(alternate.Hreflang, "x-default", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                string targetKey = NormalizePage(alternate.Href);
+                if (!heads.TryGetValue(targetKey, out MetaHead? target) || string.Equals(targetKey, pageKey, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                bool returns = target.Alternates.Any(link =>
+                    string.Equals(NormalizePage(link.Href), pageKey, StringComparison.Ordinal));
+                if (!returns)
+                {
+                    report.Add(new SeoFinding(
+                        "meta.hreflang.not-reciprocal",
+                        SeoSeverity.Warning,
+                        "hreflang " + alternate.Hreflang + " points at " + alternate.Href + ", which does not point back.",
+                        page));
+                }
+            }
+        }
+
+        private static void CheckRobots(SeoReport report, MetaHead head, string? page)
+        {
+            if (head.Robots == null)
             {
                 return;
             }
-            HashSet<string> distinct = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < values.Count; i++)
+            if (head.NoIndex)
             {
-                distinct.Add(GroupKey(values[i]));
+                report.Add(new SeoFinding("meta.robots.noindex", SeoSeverity.Info, "robots asks search engines not to index this page.", page));
             }
-            string detail = distinct.Count > 1
-                ? "with different content; only one is used, so which value wins is unpredictable."
-                : "with the same content; only one is used, so remove the duplicate.";
-            report.Add(new SeoFinding(
-                code,
-                SeoSeverity.Warning,
-                "The document declares " + values.Count + " " + label + " tags " + detail,
-                page));
+            if (head.Robots.IndexOf("nofollow", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                report.Add(new SeoFinding("meta.robots.nofollow", SeoSeverity.Warning, "robots tells crawlers not to follow this page's links.", page));
+            }
         }
 
-        private static List<string> TagContents(MetaHead head, string attribute, string key)
+        private void CheckTitleAndDescription(SeoReport report, MetaHead head, string? page)
         {
-            List<string> values = new List<string>();
-            for (int i = 0; i < head.Tags.Count; i++)
+            if (head.Title == null)
             {
-                MetaTag tag = head.Tags[i];
-                string? value = string.Equals(attribute, "name", StringComparison.Ordinal) ? tag.Name : tag.Property;
-                if (value != null && string.Equals(value, key, StringComparison.OrdinalIgnoreCase) && tag.Content.Trim().Length > 0)
+                report.Add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The document has no <title>.", page));
+            }
+            else
+            {
+                if (head.Title.Length > Options.titleMaxLength)
                 {
-                    values.Add(tag.Content);
+                    report.Add(new SeoFinding("meta.title.long", SeoSeverity.Warning, "Title is " + head.Title.Length + " characters; search results truncate around " + Options.titleMaxLength + ".", page));
+                }
+                else if (head.Title.Length < Options.titleMinLength)
+                {
+                    report.Add(new SeoFinding("meta.title.short", SeoSeverity.Warning, "Title is only " + head.Title.Length + " characters; it says little about the page.", page));
                 }
             }
-            return values;
-        }
 
-        private static void CheckLanguage(SeoReport report, MetaHead head, string? page)
-        {
-            if (head.Lang == null)
+            if (head.Description == null)
             {
-                report.Add(new SeoFinding("meta.lang.missing", SeoSeverity.Warning, "The <html> element has no lang attribute.", page));
+                report.Add(new SeoFinding("meta.description.missing", SeoSeverity.Warning, "The document has no meta description.", page));
             }
-        }
-
-        private static void CheckHreflang(SeoReport report, List<MetaPage> pages, Dictionary<string, MetaHead> heads)
-        {
-            for (int i = 0; i < pages.Count; i++)
+            else
             {
-                string pageKey = NormalizePage(pages[i].Url);
-                MetaHead head = MetaHead.Parse(pages[i].Html);
-                for (int j = 0; j < head.Alternates.Count; j++)
+                if (head.Description.Length > Options.descriptionMaxLength)
                 {
-                    HreflangLink alternate = head.Alternates[j];
-                    if (string.Equals(alternate.Hreflang, "x-default", StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-                    string targetKey = NormalizePage(alternate.Href);
-                    if (!heads.TryGetValue(targetKey, out MetaHead? target) || string.Equals(targetKey, pageKey, StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-                    bool returns = false;
-                    for (int k = 0; k < target.Alternates.Count; k++)
-                    {
-                        if (string.Equals(NormalizePage(target.Alternates[k].Href), pageKey, StringComparison.Ordinal))
-                        {
-                            returns = true;
-                            break;
-                        }
-                    }
-                    if (!returns)
-                    {
-                        report.Add(new SeoFinding(
-                            "meta.hreflang.not-reciprocal",
-                            SeoSeverity.Warning,
-                            "hreflang " + alternate.Hreflang + " points at " + alternate.Href + ", which does not point back.",
-                            pages[i].Url));
-                    }
+                    report.Add(new SeoFinding("meta.description.long", SeoSeverity.Warning, "Description is " + head.Description.Length + " characters; snippets truncate around " + Options.descriptionMaxLength + ".", page));
+                }
+                else if (head.Description.Length < Options.descriptionMinLength)
+                {
+                    report.Add(new SeoFinding("meta.description.short", SeoSeverity.Warning, "Description is only " + head.Description.Length + " characters.", page));
                 }
             }
-        }
-
-        private static void AddToGroup(Dictionary<string, List<string>> groups, string key, string url)
-        {
-            if (!groups.TryGetValue(key, out List<string>? urls))
-            {
-                urls = new List<string>();
-                groups.Add(key, urls);
-            }
-            urls.Add(url);
-        }
-
-        private static void AddDuplicates(SeoReport report, Dictionary<string, List<string>> groups, string code, string label)
-        {
-            foreach (KeyValuePair<string, List<string>> group in groups)
-            {
-                if (group.Value.Count < 2)
-                {
-                    continue;
-                }
-                for (int i = 0; i < group.Value.Count; i++)
-                {
-                    report.Add(new SeoFinding(
-                        code,
-                        SeoSeverity.Warning,
-                        label + " is shared by " + group.Value.Count + " pages: " + string.Join(", ", group.Value) + ".",
-                        group.Value[i]));
-                }
-            }
-        }
-
-        private static bool IsAbsoluteHttpUrl(string value)
-        {
-            return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
-        }
-
-        private static bool IsValidHreflang(string value)
-        {
-            if (string.Equals(value, "x-default", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-            string[] parts = value.Split('-');
-            if (parts.Length == 0 || parts.Length > 3 || !IsAlpha(parts[0], 2, 3))
-            {
-                return false;
-            }
-            for (int i = 1; i < parts.Length; i++)
-            {
-                string part = parts[i];
-                if (IsAlpha(part, 4, 4) || IsAlpha(part, 2, 2) || IsDigits(part, 3))
-                {
-                    continue;
-                }
-                return false;
-            }
-            return true;
-        }
-
-        private static bool IsAlpha(string value, int minLength, int maxLength)
-        {
-            if (value.Length < minLength || value.Length > maxLength)
-            {
-                return false;
-            }
-            for (int i = 0; i < value.Length; i++)
-            {
-                if (!char.IsLetter(value[i]))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        private static bool IsDigits(string value, int length)
-        {
-            if (value.Length != length)
-            {
-                return false;
-            }
-            for (int i = 0; i < value.Length; i++)
-            {
-                if (!char.IsDigit(value[i]))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        private static string NormalizePage(string url)
-        {
-            // Normalize refuses only a blank value, so a blank page key is kept as is instead of relying on a catch.
-            if (string.IsNullOrWhiteSpace(url))
-            {
-                return url.Trim();
-            }
-            return CanonicalUrl.Normalize(url);
-        }
-
-        private static string GroupKey(string value)
-        {
-            string collapsed = System.Text.RegularExpressions.Regex.Replace(value, "\\s+", " ").Trim();
-            return collapsed.ToLowerInvariant();
-        }
-
-        private static string SeverityName(SeoSeverity severity)
-        {
-            switch (severity)
-            {
-                case SeoSeverity.Error:
-                    return "error";
-                case SeoSeverity.Warning:
-                    return "warning";
-                case SeoSeverity.Info:
-                    return "info";
-                default:
-                    return "none";
-            }
-        }
-
-        private sealed class SingleValueTag
-        {
-            public SingleValueTag(string code, string label, string attribute, string key)
-            {
-                Code = code;
-                Label = label;
-                Attribute = attribute;
-                Key = key;
-            }
-
-            public string Code { get; }
-
-            public string Label { get; }
-
-            public string Attribute { get; }
-
-            public string Key { get; }
         }
 
         private static string Escape(string value)
@@ -659,6 +555,136 @@ namespace AnointedAutomation.SEO.Meta
                 }
             }
             return builder.ToString();
+        }
+
+        private static string GroupKey(string value)
+        {
+            string collapsed = InlineText.Collapse(value);
+            return collapsed.ToLowerInvariant();
+        }
+
+        private static bool IsAbsoluteHttpUrl(string value)
+        {
+            return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
+                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
+        }
+
+        private static bool IsAlpha(string value, int minLength, int maxLength)
+        {
+            if (value.Length < minLength || value.Length > maxLength)
+            {
+                return false;
+            }
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (!char.IsLetter(value[i]))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool IsDigits(string value, int length)
+        {
+            if (value.Length != length)
+            {
+                return false;
+            }
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (!char.IsDigit(value[i]))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool IsValidHreflang(string value)
+        {
+            if (string.Equals(value, "x-default", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            string[] parts = value.Split('-');
+            if (parts.Length == 0 || parts.Length > 3 || !IsAlpha(parts[0], 2, 3))
+            {
+                return false;
+            }
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string part = parts[i];
+                if (IsAlpha(part, 4, 4) || IsAlpha(part, 2, 2) || IsDigits(part, 3))
+                {
+                    continue;
+                }
+                return false;
+            }
+            return true;
+        }
+
+        private static string NormalizePage(string url)
+        {
+            // Normalize refuses only a blank value, so a blank page key is kept as is instead of relying on a catch.
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                return url.Trim();
+            }
+            return CanonicalUrl.Normalize(url);
+        }
+
+        private static string SeverityName(SeoSeverity severity)
+        {
+            switch (severity)
+            {
+                case SeoSeverity.Error:
+                    return "error";
+                case SeoSeverity.Warning:
+                    return "warning";
+                case SeoSeverity.Info:
+                    return "info";
+                default:
+                    return "none";
+            }
+        }
+
+        private static List<string> TagContents(MetaHead head, string attribute, string key)
+        {
+            List<string> values = new List<string>();
+            for (int i = 0; i < head.Tags.Count; i++)
+            {
+                MetaTag tag = head.Tags[i];
+                string? value = string.Equals(attribute, "name", StringComparison.Ordinal) ? tag.Name : tag.Property;
+                if (value != null && string.Equals(value, key, StringComparison.OrdinalIgnoreCase) && tag.Content.Trim().Length > 0)
+                {
+                    values.Add(tag.Content);
+                }
+            }
+            return values;
+        }
+
+        private sealed class SingleValueTag
+        {
+            public SingleValueTag(string code, string label, string attribute, string key)
+            {
+                Code = code;
+                Label = label;
+                Attribute = attribute;
+                Key = key;
+            }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+            public string Attribute { get; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public string Code { get; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+            public string Key { get; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+            public string Label { get; }
         }
     }
 }

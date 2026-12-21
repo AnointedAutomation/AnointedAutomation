@@ -1,6 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 // Minimal Cookie / Set-Cookie helpers so the adapters need no cookie-parser dependency.
 
+import { logWarning } from "./log.js";
+
 const COOKIE_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 
 /**
@@ -23,7 +25,8 @@ export function parseCookieHeader(header) {
     if (value.startsWith('"') && value.endsWith('"') && value.length >= 2) value = value.slice(1, -1);
     try {
       cookies[name] = decodeURIComponent(value);
-    } catch {
+    } catch (err) {
+      logWarning("cookies.parseCookieHeader", `The value of the cookie ${name} is not valid percent-encoding, so it is kept as sent.`, err);
       cookies[name] = value;
     }
   }

@@ -57,15 +57,19 @@ namespace AnointedAutomation.DonationReceipts
         }
 
         /// <summary>Stable dotted code, for example <c>gift.amount.missing</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Code { get; }
 
-        /// <summary>How much the finding matters.</summary>
-        public ReceiptSeverity Severity { get; }
-
         /// <summary>Human readable explanation.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string Message { get; }
 
+        /// <summary>How much the finding matters.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public ReceiptSeverity Severity { get; }
+
         /// <summary>The gift or donor id the finding concerns, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? SubjectId { get; }
 
         /// <summary>Renders the finding as <c>[Severity] code: message (subjectId)</c>.</summary>

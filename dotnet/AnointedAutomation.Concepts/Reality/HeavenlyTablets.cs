@@ -16,39 +16,15 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class HeavenlyTablets
     {
+
+        private readonly System.Collections.Generic.List<Resolution> record =
+            new System.Collections.Generic.List<Resolution>();
         /// <summary>
         /// Initializes a new instance of the <see cref="HeavenlyTablets"/> class. A new record holds
         /// no deeds yet, so reality stands fully ordered.
         /// </summary>
         public HeavenlyTablets()
         {
-        }
-
-        private readonly System.Collections.Generic.List<Resolution> record =
-            new System.Collections.Generic.List<Resolution>();
-
-        /// <summary>
-        /// Writes a witnessed deed onto the record. What is recorded is permanent; the tablets hold
-        /// "the earlier and the later" (Psalm 139:16).
-        /// </summary>
-        /// <param name="resolution">The resolution of a deed reality has witnessed.</param>
-        public void Record(Resolution resolution)
-        {
-            if (resolution == null)
-            {
-                throw new System.ArgumentNullException(nameof(resolution));
-            }
-
-            record.Add(resolution);
-        }
-
-        /// <summary>
-        /// The whole record of deeds witnessed so far, in the order they happened.
-        /// </summary>
-        /// <returns>A read-only view of every recorded resolution.</returns>
-        public System.Collections.Generic.IReadOnlyList<Resolution> History()
-        {
-            return record;
         }
 
         /// <summary>
@@ -68,6 +44,30 @@ namespace AnointedAutomation.Concepts
             }
 
             return coherence;
+        }
+
+        /// <summary>
+        /// The whole record of deeds witnessed so far, in the order they happened.
+        /// </summary>
+        /// <returns>A read-only view of every recorded resolution.</returns>
+        public System.Collections.Generic.IReadOnlyList<Resolution> History()
+        {
+            return record;
+        }
+
+        /// <summary>
+        /// Writes a witnessed deed onto the record. What is recorded is permanent; the tablets hold
+        /// "the earlier and the later" (Psalm 139:16).
+        /// </summary>
+        /// <param name="resolution">The resolution of a deed reality has witnessed.</param>
+        public void Record(Resolution resolution)
+        {
+            if (resolution == null)
+            {
+                throw new System.ArgumentNullException(nameof(resolution));
+            }
+
+            record.Add(resolution);
         }
     }
 }

@@ -15,20 +15,29 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     public static class SarifExport
     {
-        /// <summary>
-        /// The schema every SARIF 2.1.0 log names.
-        /// </summary>
-        private const string SchemaUrl = "https://json.schemastore.org/sarif-2.1.0.json";
 
         /// <summary>
         /// The driver name reported in the log.
         /// </summary>
         private const string DriverName = "AnointedAutomation.Compliance";
 
+        private const string SarifVersion = "2.1.0";
+
         /// <summary>
         /// The information address reported in the log.
         /// </summary>
-        private const string InformationUri = "https://github.com/AnointedAutomation/AnointedAutomation";
+        private static readonly Uri InformationUri = new UriBuilder(Uri.UriSchemeHttps, "github.com")
+        {
+            Path = "AnointedAutomation/AnointedAutomation"
+        }.Uri;
+
+        /// <summary>
+        /// The schema every SARIF 2.1.0 log names.
+        /// </summary>
+        private static readonly Uri SchemaUrl = new UriBuilder(Uri.UriSchemeHttps, "json.schemastore.org")
+        {
+            Path = $"sarif-{SarifVersion}.json"
+        }.Uri;
 
         /// <summary>
         /// Validates a run and writes it as a SARIF 2.1.0 log.
@@ -85,13 +94,13 @@ namespace AnointedAutomation.Compliance
                 driver["version"] = run.ToolVersion;
             }
 
-            driver["informationUri"] = InformationUri;
+            driver["informationUri"] = InformationUri.AbsoluteUri;
             driver["rules"] = rules;
 
             JObject log = new JObject
             {
-                ["version"] = "2.1.0",
-                ["$schema"] = SchemaUrl,
+                ["version"] = SarifVersion,
+                ["$schema"] = SchemaUrl.AbsoluteUri,
                 ["runs"] = new JArray
                 {
                     new JObject
@@ -110,26 +119,37 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Builds the run property bag that lists what the audit skipped, so a SARIF reader sees partial evidence.
+        /// Builds a <c>file://</c> URI for an absolute path by percent-encoding each segment itself, rather than
+        /// handing the path to <see cref="Uri"/>. A forward-slashed drive-less rooted path (<c>/x</c>) or UNC path
+        /// (<c>//server/share/x</c>) is a valid absolute path that <see cref="Uri"/> refuses to parse on Windows,
+        /// which would throw an undocumented <see cref="UriFormatException"/> out of the whole export; building the
+        /// URI by hand gives the same result on every platform and never throws.
         /// </summary>
-        /// <param name="scope">The scan scope, or null for a run that recorded none.</param>
-        /// <returns>The property bag.</returns>
-        private static JObject ScopeProperties(ScanScope? scope)
+        /// <param name="normalizedPath">An absolute path that already uses <c>/</c> as its separator.</param>
+        /// <returns>A <c>file://</c> URI whose path segments are percent-encoded.</returns>
+        private static string AbsoluteFileUri(string normalizedPath)
         {
-            if (scope == null)
+            if (normalizedPath.StartsWith("//", StringComparison.Ordinal))
             {
-                return new JObject { ["scanScopeRecorded"] = false };
+                string rest = normalizedPath.Substring(2);
+                int slash = rest.IndexOf('/');
+                if (slash < 0)
+                {
+                    return "file://" + rest;
+                }
+                string authority = rest.Substring(0, slash);
+                string path = rest.Substring(slash + 1);
+                return "file://" + authority + "/" + EncodeSegments(path);
             }
 
-            return new JObject
+            if (normalizedPath.Length >= 3 && char.IsLetter(normalizedPath[0]) && normalizedPath[1] == ':' && normalizedPath[2] == '/')
             {
-                ["scanScopeRecorded"] = true,
-                ["excludePatterns"] = new JArray(scope.ExcludePatterns),
-                ["excludedPaths"] = new JArray(scope.ExcludedPaths),
-                ["oversizedFiles"] = new JArray(scope.OversizedFiles),
-                ["unreadableFiles"] = new JArray(scope.UnreadableFiles),
-                ["maxScannedFiles"] = scope.maxScannedFiles
-            };
+                string drive = normalizedPath.Substring(0, 2);
+                string path = normalizedPath.Substring(3);
+                return "file:///" + drive + "/" + EncodeSegments(path);
+            }
+
+            return "file://" + EncodeSegments(normalizedPath);
         }
 
         /// <summary>
@@ -187,6 +207,35 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Percent-encodes each forward-slash separated segment of a relative path, so the result is a valid URI reference.
+        /// </summary>
+        /// <param name="relativePath">A forward-slash separated path whose segments are to be escaped.</param>
+        /// <returns>The path with each segment percent-encoded, joined by <c>/</c>.</returns>
+        private static string EncodeSegments(string relativePath)
+        {
+            string[] segments = relativePath.Split('/');
+            for (int index = 0; index < segments.Length; index++)
+            {
+                segments[index] = Uri.EscapeDataString(segments[index]);
+            }
+            return string.Join("/", segments);
+        }
+
+        /// <summary>
+        /// True when the path is rooted on this platform or carries a Windows drive letter (which is not rooted on Linux).
+        /// </summary>
+        /// <param name="normalizedPath">A path that already uses <c>/</c> as its separator.</param>
+        /// <returns><c>true</c> when the path is absolute or carries a drive letter; otherwise <c>false</c>.</returns>
+        private static bool IsAbsoluteOrDrivePath(string normalizedPath)
+        {
+            if (Path.IsPathRooted(normalizedPath))
+            {
+                return true;
+            }
+            return normalizedPath.Length >= 2 && char.IsLetter(normalizedPath[0]) && normalizedPath[1] == ':';
+        }
+
+        /// <summary>
         /// Maps a severity to the SARIF level.
         /// </summary>
         /// <param name="severity">The severity to map.</param>
@@ -240,66 +289,26 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Percent-encodes each forward-slash separated segment of a relative path, so the result is a valid URI reference.
+        /// Builds the run property bag that lists what the audit skipped, so a SARIF reader sees partial evidence.
         /// </summary>
-        /// <param name="relativePath">A forward-slash separated path whose segments are to be escaped.</param>
-        /// <returns>The path with each segment percent-encoded, joined by <c>/</c>.</returns>
-        private static string EncodeSegments(string relativePath)
+        /// <param name="scope">The scan scope, or null for a run that recorded none.</param>
+        /// <returns>The property bag.</returns>
+        private static JObject ScopeProperties(ScanScope? scope)
         {
-            string[] segments = relativePath.Split('/');
-            for (int index = 0; index < segments.Length; index++)
+            if (scope == null)
             {
-                segments[index] = Uri.EscapeDataString(segments[index]);
-            }
-            return string.Join("/", segments);
-        }
-
-        /// <summary>
-        /// Builds a <c>file://</c> URI for an absolute path by percent-encoding each segment itself, rather than
-        /// handing the path to <see cref="Uri"/>. A forward-slashed drive-less rooted path (<c>/x</c>) or UNC path
-        /// (<c>//server/share/x</c>) is a valid absolute path that <see cref="Uri"/> refuses to parse on Windows,
-        /// which would throw an undocumented <see cref="UriFormatException"/> out of the whole export; building the
-        /// URI by hand gives the same result on every platform and never throws.
-        /// </summary>
-        /// <param name="normalizedPath">An absolute path that already uses <c>/</c> as its separator.</param>
-        /// <returns>A <c>file://</c> URI whose path segments are percent-encoded.</returns>
-        private static string AbsoluteFileUri(string normalizedPath)
-        {
-            if (normalizedPath.StartsWith("//", StringComparison.Ordinal))
-            {
-                string rest = normalizedPath.Substring(2);
-                int slash = rest.IndexOf('/');
-                if (slash < 0)
-                {
-                    return "file://" + rest;
-                }
-                string authority = rest.Substring(0, slash);
-                string path = rest.Substring(slash + 1);
-                return "file://" + authority + "/" + EncodeSegments(path);
+                return new JObject { ["scanScopeRecorded"] = false };
             }
 
-            if (normalizedPath.Length >= 3 && char.IsLetter(normalizedPath[0]) && normalizedPath[1] == ':' && normalizedPath[2] == '/')
+            return new JObject
             {
-                string drive = normalizedPath.Substring(0, 2);
-                string path = normalizedPath.Substring(3);
-                return "file:///" + drive + "/" + EncodeSegments(path);
-            }
-
-            return "file://" + EncodeSegments(normalizedPath);
-        }
-
-        /// <summary>
-        /// True when the path is rooted on this platform or carries a Windows drive letter (which is not rooted on Linux).
-        /// </summary>
-        /// <param name="normalizedPath">A path that already uses <c>/</c> as its separator.</param>
-        /// <returns><c>true</c> when the path is absolute or carries a drive letter; otherwise <c>false</c>.</returns>
-        private static bool IsAbsoluteOrDrivePath(string normalizedPath)
-        {
-            if (Path.IsPathRooted(normalizedPath))
-            {
-                return true;
-            }
-            return normalizedPath.Length >= 2 && char.IsLetter(normalizedPath[0]) && normalizedPath[1] == ':';
+                ["scanScopeRecorded"] = true,
+                ["excludePatterns"] = new JArray(scope.ExcludePatterns),
+                ["excludedPaths"] = new JArray(scope.ExcludedPaths),
+                ["oversizedFiles"] = new JArray(scope.OversizedFiles),
+                ["unreadableFiles"] = new JArray(scope.UnreadableFiles),
+                ["maxScannedFiles"] = scope.maxScannedFiles
+            };
         }
     }
 }

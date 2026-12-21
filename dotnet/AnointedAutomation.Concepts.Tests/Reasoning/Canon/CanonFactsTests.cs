@@ -10,10 +10,39 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
 {
     public class CanonFactsTests
     {
+
         [Fact]
-        public void Canon_IsBuiltOnce()
+        public void About_UnknownSubject_IsEmpty()
         {
-            Assert.Same(CanonFacts.Canon, CanonFacts.Canon);
+            Assert.Empty(CanonFacts.Canon.About(new ConceptRef("Nowhere", "Nothing"), RelationKind.Upholds));
+        }
+
+        [Fact]
+        public void CanonFact_NeedsScripture()
+        {
+            var assertion = new Assertion(CanonKit.Compassion, RelationKind.Upholds, CanonKit.Love);
+            Assert.Throws<ArgumentException>(() => new CanonFact(assertion, new ScriptureReference[0]));
+            Assert.Throws<ArgumentNullException>(() => new CanonFact(NullArgument.Of<Assertion>(), new[] { new ScriptureReference(BibleBook.Luke, 6, 36, 0) }));
+            Assert.Throws<ArgumentNullException>(() => { new CanonFact(assertion, NullArgument.Of<IReadOnlyList<ScriptureReference>>()); });
+        }
+
+        [Fact]
+        public void Canon_EveryFactCitesScripture()
+        {
+            Assert.NotEmpty(CanonFacts.Canon.All);
+            foreach (var fact in CanonFacts.Canon.All)
+            {
+                Assert.NotEmpty(fact.Scripture);
+            }
+        }
+
+        [Fact]
+        public void Canon_IndexesEveryFacetOfGod()
+        {
+            foreach (var facet in new[] { CanonKit.Love, CanonKit.Justice, CanonKit.Mercy, CanonKit.Faithfulness })
+            {
+                Assert.True(CanonFacts.Canon.TryGetAttribute(facet, out _), facet.ToString());
+            }
         }
 
         [Fact]
@@ -38,74 +67,10 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
                 Assert.True(grounded.SetEquals(entry.References), entry.Name);
             }
         }
-
         [Fact]
-        public void Canon_IndexesEveryFacetOfGod()
+        public void Canon_IsBuiltOnce()
         {
-            foreach (var facet in new[] { CanonKit.Love, CanonKit.Justice, CanonKit.Mercy, CanonKit.Faithfulness })
-            {
-                Assert.True(CanonFacts.Canon.TryGetAttribute(facet, out _), facet.ToString());
-            }
-        }
-
-        [Fact]
-        public void Canon_EveryFactCitesScripture()
-        {
-            Assert.NotEmpty(CanonFacts.Canon.All);
-            foreach (var fact in CanonFacts.Canon.All)
-            {
-                Assert.NotEmpty(fact.Scripture);
-            }
-        }
-
-        [Fact]
-        public void About_UnknownSubject_IsEmpty()
-        {
-            Assert.Empty(CanonFacts.Canon.About(new ConceptRef("Nowhere", "Nothing"), RelationKind.Upholds));
-        }
-
-        [Fact]
-        public void With_ReturnsANewIndexAndLeavesTheCanonUnchanged()
-        {
-            var subject = CanonKit.Concept("AddedTestConcept");
-            var fact = new CanonFact(new Assertion(subject, RelationKind.Upholds, CanonKit.Love), new[] { new ScriptureReference(BibleBook.John, 13, 34, 0) });
-            var extended = CanonFacts.Canon.With(new[] { fact });
-
-            Assert.True(extended.TryGetFact(fact.Assertion, out _));
-            Assert.False(CanonFacts.Canon.TryGetFact(fact.Assertion, out _));
-            Assert.Equal(CanonFacts.Canon.All.Count + 1, extended.All.Count);
-        }
-
-        [Fact]
-        public void With_SameAssertionTwice_MergesScripture()
-        {
-            var assertion = new Assertion(CanonKit.Concept("MergedTestConcept"), RelationKind.Upholds, CanonKit.Love);
-            var first = new ScriptureReference(BibleBook.John, 13, 34, 0);
-            var second = new ScriptureReference(BibleBook.FirstJohn, 4, 8, 0);
-            var extended = CanonFacts.Canon.With(new[]
-            {
-                new CanonFact(assertion, new[] { first }),
-                new CanonFact(assertion, new[] { second, first }),
-            });
-
-            Assert.True(extended.TryGetFact(assertion, out var merged));
-            Assert.Equal(new[] { first, second }, merged.Scripture);
-        }
-
-        [Fact]
-        public void With_Null_Throws()
-        {
-            Assert.Throws<ArgumentNullException>(() => { CanonFacts.Canon.With(NullArgument.Of<IEnumerable<CanonFact>>()); });
-            Assert.Throws<ArgumentNullException>(() => CanonFacts.Canon.With(new CanonFact[] { NullArgument.Of<CanonFact>() }));
-        }
-
-        [Fact]
-        public void CanonFact_NeedsScripture()
-        {
-            var assertion = new Assertion(CanonKit.Compassion, RelationKind.Upholds, CanonKit.Love);
-            Assert.Throws<ArgumentException>(() => new CanonFact(assertion, new ScriptureReference[0]));
-            Assert.Throws<ArgumentNullException>(() => new CanonFact(NullArgument.Of<Assertion>(), new[] { new ScriptureReference(BibleBook.Luke, 6, 36, 0) }));
-            Assert.Throws<ArgumentNullException>(() => { new CanonFact(assertion, NullArgument.Of<IReadOnlyList<ScriptureReference>>()); });
+            Assert.Same(CanonFacts.Canon, CanonFacts.Canon);
         }
 
         [Fact]
@@ -137,6 +102,41 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
         public void ScriptureReference_Parse_RejectsMalformedText(string text)
         {
             Assert.Throws<FormatException>(() => ScriptureReference.Parse(text));
+        }
+
+        [Fact]
+        public void With_Null_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => { CanonFacts.Canon.With(NullArgument.Of<IEnumerable<CanonFact>>()); });
+            Assert.Throws<ArgumentNullException>(() => CanonFacts.Canon.With(new CanonFact[] { NullArgument.Of<CanonFact>() }));
+        }
+
+        [Fact]
+        public void With_ReturnsANewIndexAndLeavesTheCanonUnchanged()
+        {
+            var subject = CanonKit.Concept("AddedTestConcept");
+            var fact = new CanonFact(new Assertion(subject, RelationKind.Upholds, CanonKit.Love), new[] { new ScriptureReference(BibleBook.John, 13, 34, 0) });
+            var extended = CanonFacts.Canon.With(new[] { fact });
+
+            Assert.True(extended.TryGetFact(fact.Assertion, out _));
+            Assert.False(CanonFacts.Canon.TryGetFact(fact.Assertion, out _));
+            Assert.Equal(CanonFacts.Canon.All.Count + 1, extended.All.Count);
+        }
+
+        [Fact]
+        public void With_SameAssertionTwice_MergesScripture()
+        {
+            var assertion = new Assertion(CanonKit.Concept("MergedTestConcept"), RelationKind.Upholds, CanonKit.Love);
+            var first = new ScriptureReference(BibleBook.John, 13, 34, 0);
+            var second = new ScriptureReference(BibleBook.FirstJohn, 4, 8, 0);
+            var extended = CanonFacts.Canon.With(new[]
+            {
+                new CanonFact(assertion, new[] { first }),
+                new CanonFact(assertion, new[] { second, first }),
+            });
+
+            Assert.True(extended.TryGetFact(assertion, out var merged));
+            Assert.Equal(new[] { first, second }, merged.Scripture);
         }
     }
 }

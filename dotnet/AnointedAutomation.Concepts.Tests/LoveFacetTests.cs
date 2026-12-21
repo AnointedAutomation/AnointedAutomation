@@ -10,12 +10,15 @@ namespace AnointedAutomation.Concepts.Tests
 {
     public class LoveFacetTests
     {
-        [Fact]
-        public void LoveFacet_IsNamed()
-        {
-            LoveFacet love = new LoveFacet();
 
-            Assert.Equal("Love", love.Name);
+        [Fact]
+        public void Compassion_ReadsFullyCoherent_ToLove()
+        {
+            // "Love ... always protects." (1 Corinthians 13:7)
+            LoveFacet love = new LoveFacet();
+            Act act = new Act("binding the wounds of a stranger", VirtueCatalog.Concept(VirtueId.Compassion));
+
+            Assert.Equal(1.0, love.Read(act));
         }
 
         [Fact]
@@ -26,15 +29,12 @@ namespace AnointedAutomation.Concepts.Tests
 
             Assert.True(love.Agape.IsPerfect());
         }
-
         [Fact]
-        public void Compassion_ReadsFullyCoherent_ToLove()
+        public void LoveFacet_IsNamed()
         {
-            // "Love ... always protects." (1 Corinthians 13:7)
             LoveFacet love = new LoveFacet();
-            Act act = new Act("binding the wounds of a stranger", VirtueCatalog.Concept(VirtueId.Compassion));
 
-            Assert.Equal(1.0, love.Read(act));
+            Assert.Equal("Love", love.Name);
         }
 
         [Fact]

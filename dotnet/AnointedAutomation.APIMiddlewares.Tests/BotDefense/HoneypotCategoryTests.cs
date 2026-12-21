@@ -15,17 +15,25 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
     [Collection("Sequential")]
     public class HoneypotCategoryTests
     {
-        private sealed class NoCrawlers : ICrawlerVerifier
+
+        [Fact]
+        public void BadExclude_IsRejectedAtValidation()
         {
-            public Task<bool> VerifyAsync(System.Net.IPAddress address, System.Collections.Generic.IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)
-            {
-                return Task.FromResult(false);
-            }
+            BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.Exclude.Add("no-slash");
+            Assert.Throws<ArgumentException>(() => options.Validate());
         }
 
-        private static HoneypotCategory Match(HoneypotPathOptions options, string path)
+        [Fact]
+        public void CustomPathsAndNames_AreAddedOnTopOfEnabledCategories()
         {
-            return new HoneypotMatcher(options).Match(new PathString(path));
+            HoneypotPathOptions options = new HoneypotPathOptions();
+            options.Paths.Add("/only-this");
+            options.FileNames.Add("secret.txt");
+            Assert.Equal(HoneypotCategory.Custom, Match(options, "/only-this/x"));
+            Assert.Equal(HoneypotCategory.Custom, Match(options, "/a/secret.txt"));
+            Assert.Equal(HoneypotCategory.Secrets, Match(options, "/.env"));
         }
 
         [Fact]
@@ -37,42 +45,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.False(options.Php);
             Assert.False(options.Recon);
             Assert.Empty(options.Exclude);
-        }
-
-        [Theory]
-        [InlineData("/.env")]
-        [InlineData("/app/.env.production")]
-        [InlineData("/.git/config")]
-        [InlineData("/x/.aws/credentials")]
-        [InlineData("/.svn/entries")]
-        [InlineData("/.vscode/sftp.json")]
-        [InlineData("/.DS_Store")]
-        public void Secrets_MatchByDefault(string path)
-        {
-            Assert.Equal(HoneypotCategory.Secrets, Match(new HoneypotPathOptions(), path));
-        }
-
-        [Theory]
-        [InlineData("/wp-admin")]
-        [InlineData("/wp-login.php")]
-        [InlineData("/xmlrpc.php")]
-        [InlineData("/wp-content/a.php")]
-        [InlineData("/wp-includes/x.js")]
-        [InlineData("/blog/wlwmanifest.xml")]
-        [InlineData("/phpmyadmin")]
-        [InlineData("/cgi-bin/x")]
-        [InlineData("/info.php")]
-        [InlineData("/phpinfo.php")]
-        [InlineData("/style.php")]
-        [InlineData("/a/zwso.php")]
-        [InlineData("/actuator/env")]
-        [InlineData("/debug/default/view")]
-        [InlineData("/v2/_catalog")]
-        [InlineData("/ecp/")]
-        [InlineData("/server-status")]
-        public void OtherCategories_AreOffByDefault(string path)
-        {
-            Assert.Equal(HoneypotCategory.None, Match(new HoneypotPathOptions(), path));
         }
 
         [Theory]
@@ -107,23 +79,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         }
 
         [Fact]
-        public void SecretsOff_StopsMatchingSecrets()
-        {
-            Assert.Equal(HoneypotCategory.None, Match(new HoneypotPathOptions { Secrets = false }, "/.env"));
-        }
-
-        [Fact]
-        public void CustomPathsAndNames_AreAddedOnTopOfEnabledCategories()
-        {
-            HoneypotPathOptions options = new HoneypotPathOptions();
-            options.Paths.Add("/only-this");
-            options.FileNames.Add("secret.txt");
-            Assert.Equal(HoneypotCategory.Custom, Match(options, "/only-this/x"));
-            Assert.Equal(HoneypotCategory.Custom, Match(options, "/a/secret.txt"));
-            Assert.Equal(HoneypotCategory.Secrets, Match(options, "/.env"));
-        }
-
-        [Fact]
         public void Exclude_WinsOverCategoriesAndCustomPaths()
         {
             HoneypotPathOptions options = new HoneypotPathOptions { WordPress = true };
@@ -138,38 +93,53 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Equal(HoneypotCategory.None, Match(options, "/.well-known/.env"));
         }
 
+        [Theory]
+        [InlineData("/wp-admin")]
+        [InlineData("/wp-login.php")]
+        [InlineData("/xmlrpc.php")]
+        [InlineData("/wp-content/a.php")]
+        [InlineData("/wp-includes/x.js")]
+        [InlineData("/blog/wlwmanifest.xml")]
+        [InlineData("/phpmyadmin")]
+        [InlineData("/cgi-bin/x")]
+        [InlineData("/info.php")]
+        [InlineData("/phpinfo.php")]
+        [InlineData("/style.php")]
+        [InlineData("/a/zwso.php")]
+        [InlineData("/actuator/env")]
+        [InlineData("/debug/default/view")]
+        [InlineData("/v2/_catalog")]
+        [InlineData("/ecp/")]
+        [InlineData("/server-status")]
+        public void OtherCategories_AreOffByDefault(string path)
+        {
+            Assert.Equal(HoneypotCategory.None, Match(new HoneypotPathOptions(), path));
+        }
+
         [Fact]
-        public void BadExclude_IsRejectedAtValidation()
+        public void SecretsOff_StopsMatchingSecrets()
         {
-            BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
-            options.HoneypotPaths.Enabled = true;
-            options.HoneypotPaths.Exclude.Add("no-slash");
-            Assert.Throws<ArgumentException>(() => options.Validate());
+            Assert.Equal(HoneypotCategory.None, Match(new HoneypotPathOptions { Secrets = false }, "/.env"));
         }
 
-        private static async Task<DefaultHttpContext> SecondHit(HoneypotPathOptions honeypot, string first, string second)
+        [Theory]
+        [InlineData("/.env")]
+        [InlineData("/app/.env.production")]
+        [InlineData("/.git/config")]
+        [InlineData("/x/.aws/credentials")]
+        [InlineData("/.svn/entries")]
+        [InlineData("/.vscode/sftp.json")]
+        [InlineData("/.DS_Store")]
+        public void Secrets_MatchByDefault(string path)
         {
-            BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
-            options.HoneypotPaths = honeypot;
-            options.HoneypotPaths.Enabled = true;
-            options.HoneypotPaths.ZipBombExpandedBytes = 1024 * 1024;
-            options.HoneypotPaths.ZipBombOneIn = 3;
-            InMemoryBanStore bans = new InMemoryBanStore(() => DateTimeOffset.UtcNow);
-            BotDefenseMiddleware middleware = new BotDefenseMiddleware(ctx => Task.CompletedTask, Options.Create(options), bans, new NoCrawlers(),
-                new FixedWindowRateLimiter(() => DateTimeOffset.UtcNow), max => 0);
-            await middleware.InvokeAsync(Hit(first));
-            DefaultHttpContext again = Hit(second);
-            await middleware.InvokeAsync(again);
-            return again;
+            Assert.Equal(HoneypotCategory.Secrets, Match(new HoneypotPathOptions(), path));
         }
 
-        private static DefaultHttpContext Hit(string path)
+        [Fact]
+        public async Task ZipBomb_FiresForSecretsBan_OnOrdinaryPath()
         {
-            DefaultHttpContext context = new DefaultHttpContext();
-            context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("198.51.100.20");
-            context.Request.Path = path;
-            context.Response.Body = new MemoryStream();
-            return context;
+            DefaultHttpContext again = await SecondHit(new HoneypotPathOptions(), "/.env", "/api/products");
+            Assert.Equal("application/zip", again.Response.ContentType);
         }
 
         [Fact]
@@ -197,11 +167,41 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             }
         }
 
-        [Fact]
-        public async Task ZipBomb_FiresForSecretsBan_OnOrdinaryPath()
+        private static DefaultHttpContext Hit(string path)
         {
-            DefaultHttpContext again = await SecondHit(new HoneypotPathOptions(), "/.env", "/api/products");
-            Assert.Equal("application/zip", again.Response.ContentType);
+            DefaultHttpContext context = new DefaultHttpContext();
+            context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("198.51.100.20");
+            context.Request.Path = path;
+            context.Response.Body = new MemoryStream();
+            return context;
+        }
+
+        private static HoneypotCategory Match(HoneypotPathOptions options, string path)
+        {
+            return new HoneypotMatcher(options).Match(new PathString(path));
+        }
+
+        private static async Task<DefaultHttpContext> SecondHit(HoneypotPathOptions honeypot, string first, string second)
+        {
+            BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
+            options.HoneypotPaths = honeypot;
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.ZipBombExpandedBytes = 1024 * 1024;
+            options.HoneypotPaths.ZipBombOneIn = 3;
+            InMemoryBanStore bans = new InMemoryBanStore(() => DateTimeOffset.UtcNow);
+            BotDefenseMiddleware middleware = new BotDefenseMiddleware(ctx => Task.CompletedTask, Options.Create(options), bans, new NoCrawlers(),
+                new FixedWindowRateLimiter(() => DateTimeOffset.UtcNow), max => 0);
+            await middleware.InvokeAsync(Hit(first));
+            DefaultHttpContext again = Hit(second);
+            await middleware.InvokeAsync(again);
+            return again;
+        }
+        private sealed class NoCrawlers : ICrawlerVerifier
+        {
+            public Task<bool> VerifyAsync(System.Net.IPAddress address, System.Collections.Generic.IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)
+            {
+                return Task.FromResult(false);
+            }
         }
     }
 }

@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Logging.Tests
@@ -17,7 +17,90 @@ namespace AnointedAutomation.Logging.Tests
     {
         private DateTime _now = new DateTime(2026, 11, 12, 0, 0, 0, DateTimeKind.Utc);
 
-        private LogStoreThrottle NewThrottle() => new LogStoreThrottle(TimeSpan.FromMinutes(10), () => _now);
+        [Fact]
+        public async Task ConcurrentPassesAndSummaries_NeverLoseACount()
+        {
+            long ticks = new DateTime(2026, 11, 12, 0, 0, 0, DateTimeKind.Utc).Ticks;
+            LogStoreThrottle throttle = new LogStoreThrottle(TimeSpan.FromMinutes(10), () => new DateTime(Interlocked.Read(ref ticks), DateTimeKind.Utc));
+            const int writers = 4;
+            const int perWriter = 5000;
+            int passed = 0;
+            long suppressed = 0;
+            using CancellationTokenSource stop = new CancellationTokenSource();
+
+            Task sweeper = Task.Run(() =>
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    Interlocked.Add(ref ticks, TimeSpan.FromMinutes(3).Ticks);
+                    foreach (LogStoreThrottleSummary summary in throttle.TakeSummaries(force: true))
+                    {
+                        Interlocked.Add(ref suppressed, summary.Suppressed);
+                    }
+                }
+            });
+            Parallel.For(0, writers, _ =>
+            {
+                for (int i = 0; i < perWriter; i++)
+                {
+                    if (throttle.TryPass("Cat", MessageType.Warning, null, "same"))
+                    {
+                        Interlocked.Increment(ref passed);
+                    }
+                }
+            });
+            await stop.CancelAsync();
+            await sweeper;
+            foreach (LogStoreThrottleSummary summary in throttle.TakeSummaries(force: true))
+            {
+                suppressed += summary.Suppressed;
+            }
+
+            Assert.Equal(writers * perWriter, passed + suppressed);
+        }
+
+        [Fact]
+        public void Constructor_RejectsBadArguments()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new LogStoreThrottle(TimeSpan.Zero, () => DateTime.UtcNow));
+            // The nulls are deliberate: the test proves the non-nullable parameters reject them. Dynamic locals
+            // carry them to the calls without null literals.
+            dynamic? nullClock = null;
+            dynamic? nullText = null;
+            dynamic? nullCategory = null;
+            Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle(TimeSpan.FromMinutes(1), nullClock));
+            Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle().TryPass("c", MessageType.Warning, null, nullText));
+            Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle().TryPass(nullCategory, MessageType.Warning, null, "x"));
+            Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle().TryPass(nullCategory, MessageType.Critical, null, "x"));
+        }
+
+        [Fact]
+        public void Critical_IsNeverThrottled()
+        {
+            LogStoreThrottle throttle = NewThrottle();
+            for (int i = 0; i < 50; i++)
+            {
+                Assert.True(throttle.TryPass("Cat", MessageType.Critical, null, "same"));
+            }
+        }
+
+        [Fact]
+        public void ForcedSummaries_ReportOpenWindowsOnce_AndRolledWindowsQueueTheirSummary()
+        {
+            LogStoreThrottle throttle = NewThrottle();
+            for (int i = 0; i < 7; i++)
+            {
+                throttle.TryPass("Cat", MessageType.Error, null, "x");
+            }
+
+            Assert.Equal(2, Assert.Single(throttle.TakeSummaries(force: true)).Suppressed);
+            Assert.Empty(throttle.TakeSummaries(force: true));
+
+            throttle.TryPass("Cat", MessageType.Error, null, "x");
+            _now = _now.AddMinutes(10);
+            Assert.True(throttle.TryPass("Cat", MessageType.Error, null, "x"));
+            Assert.Equal(1, Assert.Single(throttle.TakeSummaries(force: false)).Suppressed);
+        }
 
         [Fact]
         public void IdenticalText_PassesFiveTimesPerWindow_ThenSummarizesWhenWindowEnds()
@@ -61,89 +144,6 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal(LogStoreThrottle.MaxErrorsPerTemplatePerWindow, errors);
         }
 
-        [Fact]
-        public void Critical_IsNeverThrottled()
-        {
-            LogStoreThrottle throttle = NewThrottle();
-            for (int i = 0; i < 50; i++)
-            {
-                Assert.True(throttle.TryPass("Cat", MessageType.Critical, null, "same"));
-            }
-        }
-
-        [Fact]
-        public void ForcedSummaries_ReportOpenWindowsOnce_AndRolledWindowsQueueTheirSummary()
-        {
-            LogStoreThrottle throttle = NewThrottle();
-            for (int i = 0; i < 7; i++)
-            {
-                throttle.TryPass("Cat", MessageType.Error, null, "x");
-            }
-
-            Assert.Equal(2, Assert.Single(throttle.TakeSummaries(force: true)).Suppressed);
-            Assert.Empty(throttle.TakeSummaries(force: true));
-
-            throttle.TryPass("Cat", MessageType.Error, null, "x");
-            _now = _now.AddMinutes(10);
-            Assert.True(throttle.TryPass("Cat", MessageType.Error, null, "x"));
-            Assert.Equal(1, Assert.Single(throttle.TakeSummaries(force: false)).Suppressed);
-        }
-
-        [Fact]
-        public async Task ConcurrentPassesAndSummaries_NeverLoseACount()
-        {
-            long ticks = new DateTime(2026, 11, 12, 0, 0, 0, DateTimeKind.Utc).Ticks;
-            LogStoreThrottle throttle = new LogStoreThrottle(TimeSpan.FromMinutes(10), () => new DateTime(Interlocked.Read(ref ticks), DateTimeKind.Utc));
-            const int writers = 4;
-            const int perWriter = 5000;
-            int passed = 0;
-            long suppressed = 0;
-            using CancellationTokenSource stop = new CancellationTokenSource();
-
-            Task sweeper = Task.Run(() =>
-            {
-                while (!stop.IsCancellationRequested)
-                {
-                    Interlocked.Add(ref ticks, TimeSpan.FromMinutes(3).Ticks);
-                    foreach (LogStoreThrottleSummary summary in throttle.TakeSummaries(force: true))
-                    {
-                        Interlocked.Add(ref suppressed, summary.Suppressed);
-                    }
-                }
-            });
-            Parallel.For(0, writers, _ =>
-            {
-                for (int i = 0; i < perWriter; i++)
-                {
-                    if (throttle.TryPass("Cat", MessageType.Warning, null, "same"))
-                    {
-                        Interlocked.Increment(ref passed);
-                    }
-                }
-            });
-            stop.Cancel();
-            await sweeper;
-            foreach (LogStoreThrottleSummary summary in throttle.TakeSummaries(force: true))
-            {
-                suppressed += summary.Suppressed;
-            }
-
-            Assert.Equal(writers * perWriter, passed + suppressed);
-        }
-
-        [Fact]
-        public void Constructor_RejectsBadArguments()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => new LogStoreThrottle(TimeSpan.Zero, () => DateTime.UtcNow));
-            // The nulls are deliberate: the test proves the non-nullable parameters reject them. Dynamic locals
-            // carry them to the calls without null literals.
-            dynamic? nullClock = null;
-            dynamic? nullText = null;
-            dynamic? nullCategory = null;
-            Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle(TimeSpan.FromMinutes(1), nullClock));
-            Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle().TryPass("c", MessageType.Warning, null, nullText));
-            Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle().TryPass(nullCategory, MessageType.Warning, null, "x"));
-            Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle().TryPass(nullCategory, MessageType.Critical, null, "x"));
-        }
+        private LogStoreThrottle NewThrottle() => new LogStoreThrottle(TimeSpan.FromMinutes(10), () => _now);
     }
 }

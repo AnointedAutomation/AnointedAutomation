@@ -28,6 +28,19 @@ namespace AnointedAutomation.A11yAudit.Tests
         };
 
         /// <summary>
+        /// Proves the shared coverage file both stacks read carries the same rows as the code table, including the reason.
+        /// </summary>
+        [Fact]
+        public void CoverageFile_EqualsRows()
+        {
+            string path = Path.Combine(RepositoryRoot(), "fixtures", "a11y-audit", "coverage.json");
+            string text = File.ReadAllText(path, Encoding.UTF8).Replace("\r\n", "\n", StringComparison.Ordinal);
+            string rendered = Render(WcagCoverage.Rows);
+
+            Assert.Equal(rendered, text);
+        }
+
+        /// <summary>
         /// Proves every registered rule appears in a coverage row, so a rule that tests a criterion is never missing from
         /// the table a reader uses to judge the kit.
         /// </summary>
@@ -85,6 +98,20 @@ namespace AnointedAutomation.A11yAudit.Tests
         }
 
         /// <summary>
+        /// Proves the table of the package README is the rendering of the code table, so the README a reader sees cannot
+        /// drift from the rows the tests check.
+        /// </summary>
+        [Fact]
+        public void ReadmeSection_EqualsToMarkdown()
+        {
+            string path = Path.Combine(RepositoryRoot(), "dotnet", "AnointedAutomation.A11yAudit", "README.md");
+            string text = File.ReadAllText(path, Encoding.UTF8).Replace("\r\n", "\n", StringComparison.Ordinal);
+            string block = Between(text, "<!-- coverage:start -->", "<!-- coverage:end -->", path);
+
+            Assert.Equal(WcagCoverage.ToMarkdown(), block);
+        }
+
+        /// <summary>
         /// Proves the table holds all 55 WCAG 2.2 level A and AA criteria, once each, in order, without 4.1.1.
         /// </summary>
         [Fact]
@@ -107,33 +134,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
 
             Assert.Equal(31, levelA);
-        }
-
-        /// <summary>
-        /// Proves the table of the package README is the rendering of the code table, so the README a reader sees cannot
-        /// drift from the rows the tests check.
-        /// </summary>
-        [Fact]
-        public void ReadmeSection_EqualsToMarkdown()
-        {
-            string path = Path.Combine(RepositoryRoot(), "dotnet", "AnointedAutomation.A11yAudit", "README.md");
-            string text = File.ReadAllText(path, Encoding.UTF8).Replace("\r\n", "\n", StringComparison.Ordinal);
-            string block = Between(text, "<!-- coverage:start -->", "<!-- coverage:end -->", path);
-
-            Assert.Equal(WcagCoverage.ToMarkdown(), block);
-        }
-
-        /// <summary>
-        /// Proves the shared coverage file both stacks read carries the same rows as the code table, including the reason.
-        /// </summary>
-        [Fact]
-        public void CoverageFile_EqualsRows()
-        {
-            string path = Path.Combine(RepositoryRoot(), "fixtures", "a11y-audit", "coverage.json");
-            string text = File.ReadAllText(path, Encoding.UTF8).Replace("\r\n", "\n", StringComparison.Ordinal);
-            string rendered = Render(WcagCoverage.Rows);
-
-            Assert.Equal(rendered, text);
         }
 
         /// <summary>Renders the coverage rows as the shared JSON file.</summary>
@@ -165,14 +165,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             return json.ToString();
         }
 
-        /// <summary>Escapes a string for the JSON file.</summary>
-        /// <param name="value">The value.</param>
-        /// <returns>The value with its quotes and backslashes escaped.</returns>
-        private static string Escape(string value)
-        {
-            return value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
-        }
-
         /// <summary>Reads the block between two markers of a README.</summary>
         /// <param name="text">The README text, with newlines normalized.</param>
         /// <param name="startMarker">The marker before the block.</param>
@@ -195,6 +187,14 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
 
             return text.Substring(start + startMarker.Length, end - start - startMarker.Length).Trim();
+        }
+
+        /// <summary>Escapes a string for the JSON file.</summary>
+        /// <param name="value">The value.</param>
+        /// <returns>The value with its quotes and backslashes escaped.</returns>
+        private static string Escape(string value)
+        {
+            return value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
         }
 
         /// <summary>Finds the repository root from the path of this source file.</summary>

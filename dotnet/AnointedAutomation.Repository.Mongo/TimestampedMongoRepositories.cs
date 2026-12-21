@@ -96,6 +96,23 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
+        /// Stamps UpdatedAt on the replacement document, then replaces the stored one.
+        /// </summary>
+        /// <param name="id">The document's <c>_id</c> value.</param>
+        /// <param name="document">The new document.</param>
+        /// <returns>The result of the replace operation.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
+        public override Task<ReplaceOneResult> ReplaceByIdAsync(string id, TDoc document)
+        {
+            if (document == null)
+            {
+                throw new ArgumentNullException(nameof(document));
+            }
+            StampForReplace(document, UtcNow, SystemActor, Array.Empty<string>());
+            return base.ReplaceByIdAsync(id, document);
+        }
+
+        /// <summary>
         /// Applies the update plus the UpdatedAt stamp to the document with this <c>_id</c>.
         /// </summary>
         /// <param name="id">The document's <c>_id</c> value.</param>
@@ -117,27 +134,22 @@ namespace AnointedAutomation.Repository.Mongo
             return base.UpsertAsync(filter, StampUpsert(update, UtcNow, SystemActor, Array.Empty<string>()));
         }
 
-        /// <summary>
-        /// Stamps UpdatedAt on the replacement document, then replaces the stored one.
-        /// </summary>
-        /// <param name="id">The document's <c>_id</c> value.</param>
-        /// <param name="document">The new document.</param>
-        /// <returns>The result of the replace operation.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
-        public override Task<ReplaceOneResult> ReplaceByIdAsync(string id, TDoc document)
-        {
-            if (document == null)
-            {
-                throw new ArgumentNullException(nameof(document));
-            }
-            StampForReplace(document, UtcNow, SystemActor, Array.Empty<string>());
-            return base.ReplaceByIdAsync(id, document);
-        }
-
         /// <inheritdoc />
         protected override void StampForCreate(TDoc document, DateTime now)
         {
             base.StampForCreate(document, now);
+            document.UpdatedAt = now;
+        }
+
+        /// <summary>
+        /// Stamps a whole replacement document.
+        /// </summary>
+        /// <param name="document">The replacement document.</param>
+        /// <param name="now">The current UTC time.</param>
+        /// <param name="by">Who made the change.</param>
+        /// <param name="fields">The property names that changed.</param>
+        protected virtual void StampForReplace(TDoc document, DateTime now, string? by, IReadOnlyList<string>? fields)
+        {
             document.UpdatedAt = now;
         }
 
@@ -175,18 +187,6 @@ namespace AnointedAutomation.Repository.Mongo
                 StampUpdate(update, now, by, fields),
                 Builders<TDoc>.Update.SetOnInsert(d => d.CreatedAt, now));
         }
-
-        /// <summary>
-        /// Stamps a whole replacement document.
-        /// </summary>
-        /// <param name="document">The replacement document.</param>
-        /// <param name="now">The current UTC time.</param>
-        /// <param name="by">Who made the change.</param>
-        /// <param name="fields">The property names that changed.</param>
-        protected virtual void StampForReplace(TDoc document, DateTime now, string? by, IReadOnlyList<string>? fields)
-        {
-            document.UpdatedAt = now;
-        }
     }
 
     /// <summary>
@@ -215,6 +215,25 @@ namespace AnointedAutomation.Repository.Mongo
         protected virtual int UpdateHistoryLimit => 50;
 
         /// <summary>
+        /// Replaces the document, stamping UpdatedAt and recording who changed which fields.
+        /// </summary>
+        /// <param name="id">The document's <c>_id</c> value.</param>
+        /// <param name="document">The new document.</param>
+        /// <param name="by">Who made the change.</param>
+        /// <param name="fields">The property names that changed.</param>
+        /// <returns>The result of the replace operation.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
+        public Task<ReplaceOneResult> ReplaceByIdAsync(string id, TDoc document, string? by, params string[]? fields)
+        {
+            if (document == null)
+            {
+                throw new ArgumentNullException(nameof(document));
+            }
+            StampForReplace(document, UtcNow, by, fields);
+            return Mongo.ReplaceByIdAsync(CollectionName, id, document);
+        }
+
+        /// <summary>
         /// Applies the update, stamping UpdatedAt and recording who changed which fields.
         /// </summary>
         /// <param name="id">The document's <c>_id</c> value.</param>
@@ -241,35 +260,6 @@ namespace AnointedAutomation.Repository.Mongo
             return Mongo.UpsertAsync(CollectionName, Builders<TDoc>.Filter.Where(filter), StampUpsert(update, UtcNow, by, fields));
         }
 
-        /// <summary>
-        /// Replaces the document, stamping UpdatedAt and recording who changed which fields.
-        /// </summary>
-        /// <param name="id">The document's <c>_id</c> value.</param>
-        /// <param name="document">The new document.</param>
-        /// <param name="by">Who made the change.</param>
-        /// <param name="fields">The property names that changed.</param>
-        /// <returns>The result of the replace operation.</returns>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
-        public Task<ReplaceOneResult> ReplaceByIdAsync(string id, TDoc document, string? by, params string[]? fields)
-        {
-            if (document == null)
-            {
-                throw new ArgumentNullException(nameof(document));
-            }
-            StampForReplace(document, UtcNow, by, fields);
-            return Mongo.ReplaceByIdAsync(CollectionName, id, document);
-        }
-
-        /// <inheritdoc />
-        protected override UpdateDefinition<TDoc> StampUpdate(
-            UpdateDefinition<TDoc> update, DateTime now, string? by, IReadOnlyList<string>? fields)
-        {
-            UpdateStamp stamp = NewStamp(now, by, fields);
-            return Builders<TDoc>.Update.Combine(
-                base.StampUpdate(update, now, by, fields),
-                Builders<TDoc>.Update.PushEach(d => d.UpdateHistory, new[] { stamp }, slice: -UpdateHistoryLimit));
-        }
-
         /// <inheritdoc />
         protected override void StampForReplace(TDoc document, DateTime now, string? by, IReadOnlyList<string>? fields)
         {
@@ -291,6 +281,16 @@ namespace AnointedAutomation.Repository.Mongo
                 history.RemoveRange(0, history.Count - UpdateHistoryLimit);
             }
             document.UpdateHistory = history;
+        }
+
+        /// <inheritdoc />
+        protected override UpdateDefinition<TDoc> StampUpdate(
+            UpdateDefinition<TDoc> update, DateTime now, string? by, IReadOnlyList<string>? fields)
+        {
+            UpdateStamp stamp = NewStamp(now, by, fields);
+            return Builders<TDoc>.Update.Combine(
+                base.StampUpdate(update, now, by, fields),
+                Builders<TDoc>.Update.PushEach(d => d.UpdateHistory, new[] { stamp }, slice: -UpdateHistoryLimit));
         }
 
         private static UpdateStamp NewStamp(DateTime now, string? by, IReadOnlyList<string>? fields)

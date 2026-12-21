@@ -1,0 +1,67 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+// Run only the requested analyzers on tracked source. Never load project targets or generators.
+using System.Collections.Immutable;
+using System.Reflection;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+DiagnosticAnalyzer Analyzer(string file, string name)
+{
+    Type type = Assembly.LoadFrom(Path.GetFullPath(file)).GetType(name, throwOnError: true)!;
+    return (DiagnosticAnalyzer)Activator.CreateInstance(type)!;
+}
+string[] ids = { "CA1502", "S3776" };
+ImmutableArray<DiagnosticAnalyzer> analyzers = ImmutableArray.Create(
+    Analyzer("Microsoft.CodeAnalysis.NetAnalyzers.dll", "Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.CodeMetricsAnalyzer"),
+    Analyzer("SonarAnalyzer.CSharp.dll", "SonarAnalyzer.CSharp.Rules.CognitiveComplexity"));
+foreach (string id in ids)
+{
+    if (!analyzers.Any(a => a.SupportedDiagnostics.Any(d => d.Id.Equals(id, StringComparison.Ordinal))))
+        throw new InvalidOperationException($"Missing analyzer {id}");
+}
+MetadataReference[] references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+    .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path)).ToArray();
+CSharpCompilationOptions options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+    .WithSpecificDiagnosticOptions(ids.ToDictionary(id => id, id => ReportDiagnostic.Warn));
+AnalyzerOptions config = new AnalyzerOptions(ImmutableArray.Create<AdditionalText>(new Threshold()));
+using StreamWriter output = File.CreateText("cs.tsv");
+foreach (IGrouping<string, string> group in File.ReadLines("cs.list").GroupBy(Project))
+{
+    SyntaxTree[] trees = group.Select(file => CSharpSyntaxTree.ParseText(
+        File.ReadAllText(Path.Combine(args[0], file)), path: file)).ToArray();
+    foreach (SyntaxTree tree in trees)
+    {
+        foreach (ParameterListSyntax list in tree.GetRoot().DescendantNodes().OfType<ParameterListSyntax>())
+        {
+            if (list.Parameters.Count > 7)
+                output.WriteLine($"{tree.FilePath}\t{list.GetLocation().GetLineSpan().StartLinePosition.Line + 1}\tParameters\t{list.Parameters.Count} parameters (limit 7)");
+        }
+    }
+    CSharpCompilation compilation = CSharpCompilation.Create("Audit", trees, references, options);
+    foreach (Diagnostic diagnostic in await compilation.WithAnalyzers(analyzers, config).GetAnalyzerDiagnosticsAsync())
+    {
+        if (!ids.Contains(diagnostic.Id)) throw new InvalidOperationException(diagnostic.ToString());
+        FileLinePositionSpan span = diagnostic.Location.GetLineSpan();
+        output.WriteLine($"{span.Path}\t{span.StartLinePosition.Line + 1}\t{diagnostic.Id}\t{diagnostic.GetMessage()}");
+    }
+}
+
+string Project(string file)
+{
+    string? dir = Path.GetDirectoryName(Path.Combine(args[0], file));
+    while (dir != null && !dir.Equals(args[0], StringComparison.Ordinal))
+    {
+        if (Directory.EnumerateFiles(dir, "*.csproj").Any()) return dir;
+        dir = Path.GetDirectoryName(dir);
+    }
+    return args[0];
+}
+
+sealed class Threshold : AdditionalText
+{
+    public override string Path => "CodeMetricsConfig.txt";
+    public override Microsoft.CodeAnalysis.Text.SourceText GetText(CancellationToken token = default)
+        => Microsoft.CodeAnalysis.Text.SourceText.From("CA1502: 10");
+}

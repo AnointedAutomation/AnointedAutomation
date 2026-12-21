@@ -3,6 +3,8 @@
 // Edited by Takeria Thompson
 // Stewarded by Alexander Fields
 
+using System.Linq;
+
 namespace AnointedAutomation.Concepts
 {
     /// <summary>
@@ -22,6 +24,8 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class DivineCharacter
     {
+
+        private readonly DivineAttribute[] facets;
         /// <summary>
         /// Initializes a new instance of the <see cref="DivineCharacter"/> class from the facets that
         /// are all always live.
@@ -42,8 +46,6 @@ namespace AnointedAutomation.Concepts
 
             this.facets = facets;
         }
-
-        private readonly DivineAttribute[] facets;
 
         /// <summary>
         /// Gets every facet of God's character, all always live (added in 1.1.0).
@@ -88,26 +90,6 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// How much a deed restores the order sin has broken: the strongest restorative concept it
-        /// carries (repentance, atonement, forgiveness, grace). 2 Chronicles 7:14; Romans 5:20.
-        /// </summary>
-        /// <param name="act">The deed being witnessed.</param>
-        /// <returns>The restoration it offers, from 0.0 to 1.0.</returns>
-        private static double Restoration(Act act)
-        {
-            double restoration = 0.0;
-            foreach (MoralConcept concept in act.Concepts)
-            {
-                if (concept.Restoration > restoration)
-                {
-                    restoration = concept.Restoration;
-                }
-            }
-
-            return restoration;
-        }
-
-        /// <summary>
         /// The disorder a deed unleashes into reality: the gravity of the gravest wrong it commits.
         /// Scripture grades sin (Matthew 23:23; John 19:11), so a capital wrong (murder, innocent
         /// blood) destabilizes reality far more than a minor one (a rude word). A deed that offends
@@ -118,15 +100,12 @@ namespace AnointedAutomation.Concepts
         private double Disorder(Act act)
         {
             double disorder = 0.0;
-            foreach (MoralConcept concept in act.Concepts)
+            foreach (MoralConcept concept in act.Concepts.Where(concept => Offends(concept, act)))
             {
-                if (Offends(concept, act))
+                double weight = Weight(concept.Gravity);
+                if (weight > disorder)
                 {
-                    double weight = Weight(concept.Gravity);
-                    if (weight > disorder)
-                    {
-                        disorder = weight;
-                    }
+                    disorder = weight;
                 }
             }
 
@@ -141,15 +120,19 @@ namespace AnointedAutomation.Concepts
         /// <returns><c>true</c> if the concept violates at least one facet here.</returns>
         private bool Offends(MoralConcept concept, Act act)
         {
-            foreach (DivineAttribute facet in facets)
-            {
-                if (concept.Violates(facet, act))
-                {
-                    return true;
-                }
-            }
+            return facets.Any(facet => concept.Violates(facet, act));
+        }
 
-            return false;
+        /// <summary>
+        /// How much a deed restores the order sin has broken: the strongest restorative concept it
+        /// carries (repentance, atonement, forgiveness, grace). 2 Chronicles 7:14; Romans 5:20.
+        /// </summary>
+        /// <param name="act">The deed being witnessed.</param>
+        /// <returns>The restoration it offers, from 0.0 to 1.0.</returns>
+        private static double Restoration(Act act)
+        {
+            return act.Concepts.Select(concept => concept.Restoration)
+                .Aggregate(0.0, (highest, value) => value > highest ? value : highest);
         }
 
         /// <summary>

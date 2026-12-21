@@ -13,6 +13,32 @@ namespace AnointedAutomation.Mathematics.Tests
     /// </summary>
     public class PhysicalTheoriesTests
     {
+
+        [Fact]
+        public void All_ContainsExactlyTwelveTheories()
+        {
+            Assert.Equal(12, PhysicalTheories.All.Count);
+        }
+
+        [Fact]
+        public void EveryTheory_HasStatusTheory()
+        {
+            foreach (FoundationalClaim theory in PhysicalTheories.All)
+            {
+                Assert.Equal(EpistemicStatus.Theory, theory.Status);
+            }
+        }
+
+        [Fact]
+        public void EveryTheory_IsIntraUniverseAtPointNineFive()
+        {
+            foreach (FoundationalClaim theory in PhysicalTheories.All)
+            {
+                Assert.Equal(EpistemicStatus.Theory, theory.Status);
+                Assert.Equal(LawDomain.IntraUniverse, theory.Domain);
+                Assert.Equal(0.95, theory.SurvivedFalsificationWeight);
+            }
+        }
         [Fact]
         public void EveryTheory_IsNotNull()
         {
@@ -31,22 +57,6 @@ namespace AnointedAutomation.Mathematics.Tests
         }
 
         [Fact]
-        public void EveryTheory_HasStatusTheory()
-        {
-            foreach (FoundationalClaim theory in PhysicalTheories.All)
-            {
-                Assert.Equal(EpistemicStatus.Theory, theory.Status);
-            }
-        }
-
-        [Fact]
-        public void MassEnergyEquivalence_IsIntraUniverseAtPointNineFive()
-        {
-            Assert.Equal(LawDomain.IntraUniverse, PhysicalTheories.MassEnergyEquivalence.Domain);
-            Assert.Equal(0.95, PhysicalTheories.MassEnergyEquivalence.SurvivedFalsificationWeight);
-        }
-
-        [Fact]
         public void InvariantLightSpeed_IsIntraUniverseAtPointNineFive()
         {
             Assert.Equal(LawDomain.IntraUniverse, PhysicalTheories.InvariantLightSpeed.Domain);
@@ -54,20 +64,10 @@ namespace AnointedAutomation.Mathematics.Tests
         }
 
         [Fact]
-        public void All_ContainsExactlyTwelveTheories()
+        public void MassEnergyEquivalence_IsIntraUniverseAtPointNineFive()
         {
-            Assert.Equal(12, PhysicalTheories.All.Count);
-        }
-
-        [Fact]
-        public void EveryTheory_IsIntraUniverseAtPointNineFive()
-        {
-            foreach (FoundationalClaim theory in PhysicalTheories.All)
-            {
-                Assert.Equal(EpistemicStatus.Theory, theory.Status);
-                Assert.Equal(LawDomain.IntraUniverse, theory.Domain);
-                Assert.Equal(0.95, theory.SurvivedFalsificationWeight);
-            }
+            Assert.Equal(LawDomain.IntraUniverse, PhysicalTheories.MassEnergyEquivalence.Domain);
+            Assert.Equal(0.95, PhysicalTheories.MassEnergyEquivalence.SurvivedFalsificationWeight);
         }
     }
 }

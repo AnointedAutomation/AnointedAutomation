@@ -27,126 +27,6 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
         private const string GoodPage =
             "<html lang=\"en\"><head><title>Good</title></head><body><main><h1>Good</h1><img src=\"a.png\" alt=\"A\"></main></body></html>";
 
-        /// <summary>Proves <c>--help</c> prints the usage and the exit codes, and returns 0.</summary>
-        [Fact]
-        public void Help_PrintsUsageAndReturnsZero()
-        {
-            StringWriter output = new StringWriter();
-            StringWriter error = new StringWriter();
-
-            int exitCode = Program.Run(new[] { "--help" }, output, error);
-
-            Assert.Equal(0, exitCode);
-            Assert.Contains("Usage: anointed-a11y-audit", output.ToString());
-            Assert.Contains("Exit codes:", output.ToString());
-            Assert.Equal(string.Empty, error.ToString());
-        }
-
-        /// <summary>Proves <c>-h</c> is the same request as <c>--help</c>, so the short form is not an argument error.</summary>
-        [Fact]
-        public void ShortHelp_IsHelp()
-        {
-            StringWriter output = new StringWriter();
-
-            int exitCode = Program.Run(new[] { "-h" }, output, new StringWriter());
-
-            Assert.Equal(0, exitCode);
-            Assert.Contains("Usage: anointed-a11y-audit", output.ToString());
-        }
-
-        /// <summary>Proves <c>--version</c> prints a dotted version and returns 0, so a pipeline can record it.</summary>
-        [Fact]
-        public void Version_PrintsTheVersionAndReturnsZero()
-        {
-            StringWriter output = new StringWriter();
-
-            int exitCode = Program.Run(new[] { "--version" }, output, new StringWriter());
-
-            Assert.Equal(0, exitCode);
-            Assert.Matches("^[0-9]+\\.[0-9]+\\.[0-9]+$", output.ToString().Trim());
-        }
-
-        /// <summary>Proves no argument is refused with code 2, so an empty pipeline call is not a pass.</summary>
-        [Fact]
-        public void NoArguments_ReturnTwo()
-        {
-            StringWriter error = new StringWriter();
-
-            int exitCode = Program.Run(Array.Empty<string>(), new StringWriter(), error);
-
-            Assert.Equal(2, exitCode);
-            Assert.Contains("Name the site to audit", error.ToString());
-        }
-
-        /// <summary>Proves a null argument list is refused instead of read, so a caller error is not hidden.</summary>
-        [Fact]
-        public void NullArguments_Throw()
-        {
-            Assert.Throws<ArgumentNullException>(() => Program.Run(null!, new StringWriter(), new StringWriter()));
-        }
-
-        /// <summary>Proves an unknown option is refused before any fetch, so a typo cannot run a different audit.</summary>
-        [Fact]
-        public void UnknownOption_ReturnsTwo()
-        {
-            StringWriter error = new StringWriter();
-
-            int exitCode = Program.Run(new[] { "https://example.com/", "--colour" }, new StringWriter(), error);
-
-            Assert.Equal(2, exitCode);
-            Assert.Contains("Unknown option '--colour'", error.ToString());
-        }
-
-        /// <summary>Proves a format the tool cannot write is refused with the list of formats it can.</summary>
-        [Fact]
-        public void UnknownFormat_ReturnsTwo()
-        {
-            StringWriter error = new StringWriter();
-
-            int exitCode = Program.Run(new[] { "https://example.com/", "--format", "xml" }, new StringWriter(), error);
-
-            Assert.Equal(2, exitCode);
-            Assert.Contains("--format takes text, markdown, html, json or sarif", error.ToString());
-        }
-
-        /// <summary>Proves a page cap above the 500 ceiling is refused, so the ceiling cannot be raised by a typo.</summary>
-        [Fact]
-        public void PageCapAboveTheCeiling_ReturnsTwo()
-        {
-            StringWriter error = new StringWriter();
-
-            int exitCode = Program.Run(new[] { "https://example.com/", "--max-pages", "501" }, new StringWriter(), error);
-
-            Assert.Equal(2, exitCode);
-            Assert.Contains("--max-pages", error.ToString());
-        }
-
-        /// <summary>Proves <c>--list-rules</c> names the rules with their WCAG criterion and returns 0.</summary>
-        [Fact]
-        public void ListRules_PrintsTheRules()
-        {
-            StringWriter output = new StringWriter();
-
-            int exitCode = Program.Run(new[] { "--list-rules" }, output, new StringWriter());
-
-            Assert.Equal(0, exitCode);
-            Assert.Contains("img-alt  WCAG 1.1.1", output.ToString());
-        }
-
-        /// <summary>Proves a clean site passes the gate with exit code 0 and a plain-language report on the output.</summary>
-        [Fact]
-        public void CleanSite_PassesWithZero()
-        {
-            StringWriter output = new StringWriter();
-            StringWriter error = new StringWriter();
-
-            int exitCode = Program.Run(new[] { "https://example.com/" }, output, error, Handler(GoodPage));
-
-            Assert.Equal(0, exitCode);
-            Assert.Contains("Accessibility report for https://example.com/", output.ToString());
-            Assert.Contains("pass", error.ToString());
-        }
-
         /// <summary>Proves a site with problems fails the gate with exit code 1, so CI stops on a real accessibility failure.</summary>
         [Fact]
         public void BrokenSite_FailsWithOne()
@@ -175,32 +55,52 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             Assert.Contains("fail-under 3: pass", error.ToString());
         }
 
-        /// <summary>Proves a written baseline makes the next run pass, which is how a team accepts today's problems.</summary>
+        /// <summary>Proves a clean site passes the gate with exit code 0 and a plain-language report on the output.</summary>
         [Fact]
-        public void WrittenBaseline_MakesTheNextRunPass()
+        public void CleanSite_PassesWithZero()
         {
-            string directory = NewDirectory();
-            string baselinePath = Path.Combine(directory, "a11y-baseline.json");
-            try
-            {
-                int first = Program.Run(
-                    new[] { "https://example.com/", "--write-baseline", baselinePath },
-                    new StringWriter(),
-                    new StringWriter(),
-                    Handler(BrokenPage));
-                int second = Program.Run(
-                    new[] { "https://example.com/", "--baseline", baselinePath },
-                    new StringWriter(),
-                    new StringWriter(),
-                    Handler(BrokenPage));
+            StringWriter output = new StringWriter();
+            StringWriter error = new StringWriter();
 
-                Assert.Equal(1, first);
-                Assert.True(File.Exists(baselinePath));
-                Assert.Equal(0, second);
-            }
-            finally
+            int exitCode = Program.Run(new[] { "https://example.com/" }, output, error, Handler(GoodPage));
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("Accessibility report for https://example.com/", output.ToString());
+            Assert.Contains("pass", error.ToString());
+        }
+
+        /// <summary>Proves <c>--help</c> prints the usage and the exit codes, and returns 0.</summary>
+        [Fact]
+        public void Help_PrintsUsageAndReturnsZero()
+        {
+            StringWriter output = new StringWriter();
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(new[] { "--help" }, output, error);
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("Usage: anointed-a11y-audit", output.ToString());
+            Assert.Contains("Exit codes:", output.ToString());
+            Assert.Equal(string.Empty, error.ToString());
+        }
+
+        /// <summary>Proves the JSON report carries the two skip counts, so a stored run says what the crawl left out.</summary>
+        [Fact]
+        public void JsonFormat_CarriesTheSkipCounts()
+        {
+            StringWriter output = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "https://example.com/", "--format", "json", "--fail-under", "100" },
+                output,
+                new StringWriter(),
+                RunLogHandler());
+
+            Assert.Equal(0, exitCode);
+            using (JsonDocument document = JsonDocument.Parse(output.ToString()))
             {
-                Directory.Delete(directory, true);
+                Assert.Equal(1, document.RootElement.GetProperty("pagesSkippedByRobots").GetInt32());
+                Assert.Equal(0, document.RootElement.GetProperty("pagesSkippedByCap").GetInt32());
             }
         }
 
@@ -222,6 +122,52 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
                 Assert.Equal(1, document.RootElement.GetProperty("pagesAudited").GetInt32());
                 Assert.True(document.RootElement.GetProperty("failedByImpact").GetProperty("critical").GetInt32() >= 1);
             }
+        }
+
+        /// <summary>Proves <c>--list-rules</c> names the rules with their WCAG criterion and returns 0.</summary>
+        [Fact]
+        public void ListRules_PrintsTheRules()
+        {
+            StringWriter output = new StringWriter();
+
+            int exitCode = Program.Run(new[] { "--list-rules" }, output, new StringWriter());
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("img-alt  WCAG 1.1.1", output.ToString());
+        }
+
+        /// <summary>Proves a missing input file is a bad argument (exit 2), not a passing audit.</summary>
+        [Fact]
+        public void MissingAxeFile_ReturnsTwo()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "https://example.com/", "--axe-results", Path.Combine(Path.GetTempPath(), "no-such-axe-report.json") },
+                new StringWriter(),
+                error);
+
+            Assert.Equal(2, exitCode);
+            Assert.Contains("anointed-a11y-audit:", error.ToString());
+        }
+
+        /// <summary>Proves no argument is refused with code 2, so an empty pipeline call is not a pass.</summary>
+        [Fact]
+        public void NoArguments_ReturnTwo()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(Array.Empty<string>(), new StringWriter(), error);
+
+            Assert.Equal(2, exitCode);
+            Assert.Contains("Name the site to audit", error.ToString());
+        }
+
+        /// <summary>Proves a null argument list is refused instead of read, so a caller error is not hidden.</summary>
+        [Fact]
+        public void NullArguments_Throw()
+        {
+            Assert.Throws<ArgumentNullException>(() => Program.Run(null!, new StringWriter(), new StringWriter()));
         }
 
         /// <summary>Proves <c>--output</c> writes the report to a file and leaves the terminal for the gate summary.</summary>
@@ -249,6 +195,31 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             }
         }
 
+        /// <summary>Proves a page cap above the 500 ceiling is refused, so the ceiling cannot be raised by a typo.</summary>
+        [Fact]
+        public void PageCapAboveTheCeiling_ReturnsTwo()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(new[] { "https://example.com/", "--max-pages", "501" }, new StringWriter(), error);
+
+            Assert.Equal(2, exitCode);
+            Assert.Contains("--max-pages", error.ToString());
+        }
+
+        /// <summary>Proves a run that read a page names the pages read in its summary, so a pass shows what was checked.</summary>
+        [Fact]
+        public void ReadableSite_SaysHowManyPagesItRead()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(new[] { "https://example.com/" }, new StringWriter(), error, Handler(GoodPage));
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("read 1 of 1 page; 0 new problems", error.ToString());
+            Assert.DoesNotContain("No page could be read", error.ToString());
+        }
+
         /// <summary>Proves the run log counts the requests of one host, so #860 can show what the run asked for.</summary>
         [Fact]
         public void RunLog_CountsTheRequestsOfOneHost()
@@ -265,6 +236,39 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             Assert.Contains(
                 "anointed-a11y-audit: example.com: 4 requests, 2 pages read, 1 path kept out by robots.txt, no delay between requests.",
                 error.ToString());
+        }
+
+        /// <summary>Proves the run log writes one line per host, so a run that names another host shows it.</summary>
+        [Fact]
+        public void RunLog_ListsEachHostWithItsOwnCount()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "https://example.com/", "--url", "https://other.example/x", "--delay-ms", "0", "--fail-under", "100" },
+                new StringWriter(),
+                error,
+                RunLogHandler());
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("anointed-a11y-audit: example.com: 4 requests, 2 pages read, 1 path kept out by robots.txt, no delay between requests.", error.ToString());
+            Assert.Contains("anointed-a11y-audit: other.example: 1 request, 1 page read, no delay between requests.", error.ToString());
+        }
+
+        /// <summary>Proves a run that sent no request says so, so an empty run log is not read as a clean crawl.</summary>
+        [Fact]
+        public void RunLog_SaysWhenNoRequestWasSent()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "http://127.0.0.1/", "--fail-under", "100" },
+                new StringWriter(),
+                error,
+                RunLogHandler());
+
+            Assert.Equal(1, exitCode);
+            Assert.Contains("anointed-a11y-audit: 0 requests sent", error.ToString());
         }
 
         /// <summary>
@@ -313,72 +317,40 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
                 error.ToString());
         }
 
-        /// <summary>Proves the run log writes one line per host, so a run that names another host shows it.</summary>
+        /// <summary>Proves <c>-h</c> is the same request as <c>--help</c>, so the short form is not an argument error.</summary>
         [Fact]
-        public void RunLog_ListsEachHostWithItsOwnCount()
-        {
-            StringWriter error = new StringWriter();
-
-            int exitCode = Program.Run(
-                new[] { "https://example.com/", "--url", "https://other.example/x", "--delay-ms", "0", "--fail-under", "100" },
-                new StringWriter(),
-                error,
-                RunLogHandler());
-
-            Assert.Equal(0, exitCode);
-            Assert.Contains("anointed-a11y-audit: example.com: 4 requests, 2 pages read, 1 path kept out by robots.txt, no delay between requests.", error.ToString());
-            Assert.Contains("anointed-a11y-audit: other.example: 1 request, 1 page read, no delay between requests.", error.ToString());
-        }
-
-        /// <summary>Proves a run that sent no request says so, so an empty run log is not read as a clean crawl.</summary>
-        [Fact]
-        public void RunLog_SaysWhenNoRequestWasSent()
-        {
-            StringWriter error = new StringWriter();
-
-            int exitCode = Program.Run(
-                new[] { "http://127.0.0.1/", "--fail-under", "100" },
-                new StringWriter(),
-                error,
-                RunLogHandler());
-
-            Assert.Equal(1, exitCode);
-            Assert.Contains("anointed-a11y-audit: 0 requests sent", error.ToString());
-        }
-
-        /// <summary>Proves the JSON report carries the two skip counts, so a stored run says what the crawl left out.</summary>
-        [Fact]
-        public void JsonFormat_CarriesTheSkipCounts()
+        public void ShortHelp_IsHelp()
         {
             StringWriter output = new StringWriter();
 
-            int exitCode = Program.Run(
-                new[] { "https://example.com/", "--format", "json", "--fail-under", "100" },
-                output,
-                new StringWriter(),
-                RunLogHandler());
+            int exitCode = Program.Run(new[] { "-h" }, output, new StringWriter());
 
             Assert.Equal(0, exitCode);
-            using (JsonDocument document = JsonDocument.Parse(output.ToString()))
-            {
-                Assert.Equal(1, document.RootElement.GetProperty("pagesSkippedByRobots").GetInt32());
-                Assert.Equal(0, document.RootElement.GetProperty("pagesSkippedByCap").GetInt32());
-            }
+            Assert.Contains("Usage: anointed-a11y-audit", output.ToString());
         }
 
-        /// <summary>Proves a missing input file is a bad argument (exit 2), not a passing audit.</summary>
+        /// <summary>Proves a format the tool cannot write is refused with the list of formats it can.</summary>
         [Fact]
-        public void MissingAxeFile_ReturnsTwo()
+        public void UnknownFormat_ReturnsTwo()
         {
             StringWriter error = new StringWriter();
 
-            int exitCode = Program.Run(
-                new[] { "https://example.com/", "--axe-results", Path.Combine(Path.GetTempPath(), "no-such-axe-report.json") },
-                new StringWriter(),
-                error);
+            int exitCode = Program.Run(new[] { "https://example.com/", "--format", "xml" }, new StringWriter(), error);
 
             Assert.Equal(2, exitCode);
-            Assert.Contains("anointed-a11y-audit:", error.ToString());
+            Assert.Contains("--format takes text, markdown, html, json or sarif", error.ToString());
+        }
+
+        /// <summary>Proves an unknown option is refused before any fetch, so a typo cannot run a different audit.</summary>
+        [Fact]
+        public void UnknownOption_ReturnsTwo()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(new[] { "https://example.com/", "--colour" }, new StringWriter(), error);
+
+            Assert.Equal(2, exitCode);
+            Assert.Contains("Unknown option '--colour'", error.ToString());
         }
 
         /// <summary>
@@ -402,17 +374,45 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             Assert.Contains("No page could be read", error.ToString());
         }
 
-        /// <summary>Proves a run that read a page names the pages read in its summary, so a pass shows what was checked.</summary>
+        /// <summary>Proves <c>--version</c> prints a dotted version and returns 0, so a pipeline can record it.</summary>
         [Fact]
-        public void ReadableSite_SaysHowManyPagesItRead()
+        public void Version_PrintsTheVersionAndReturnsZero()
         {
-            StringWriter error = new StringWriter();
+            StringWriter output = new StringWriter();
 
-            int exitCode = Program.Run(new[] { "https://example.com/" }, new StringWriter(), error, Handler(GoodPage));
+            int exitCode = Program.Run(new[] { "--version" }, output, new StringWriter());
 
             Assert.Equal(0, exitCode);
-            Assert.Contains("read 1 of 1 page; 0 new problems", error.ToString());
-            Assert.DoesNotContain("No page could be read", error.ToString());
+            Assert.Matches("^[0-9]+\\.[0-9]+\\.[0-9]+$", output.ToString().Trim());
+        }
+
+        /// <summary>Proves a written baseline makes the next run pass, which is how a team accepts today's problems.</summary>
+        [Fact]
+        public void WrittenBaseline_MakesTheNextRunPass()
+        {
+            string directory = NewDirectory();
+            string baselinePath = Path.Combine(directory, "a11y-baseline.json");
+            try
+            {
+                int first = Program.Run(
+                    new[] { "https://example.com/", "--write-baseline", baselinePath },
+                    new StringWriter(),
+                    new StringWriter(),
+                    Handler(BrokenPage));
+                int second = Program.Run(
+                    new[] { "https://example.com/", "--baseline", baselinePath },
+                    new StringWriter(),
+                    new StringWriter(),
+                    Handler(BrokenPage));
+
+                Assert.Equal(1, first);
+                Assert.True(File.Exists(baselinePath));
+                Assert.Equal(0, second);
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
         }
 
         /// <summary>Answers every page with HTTP 503, so a CLI test can see a run that read no page.</summary>
@@ -440,23 +440,13 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             };
         }
 
-        /// <summary>Filters the run log lines out of stderr, so a test can pin the lines in order.</summary>
-        /// <param name="error">The stderr text.</param>
-        /// <returns>The run log lines, with their line breaks removed.</returns>
-        private static string[] RunLogLines(string error)
+        /// <summary>Creates an empty temporary directory for a test's files.</summary>
+        /// <returns>The directory path.</returns>
+        private static string NewDirectory()
         {
-            List<string> lines = new List<string>();
-            string[] parts = error.Split('\n');
-            for (int i = 0; i < parts.Length; i++)
-            {
-                string line = parts[i].Trim();
-                if (line.StartsWith("anointed-a11y-audit: ", StringComparison.Ordinal) && line.Contains(" read, "))
-                {
-                    lines.Add(line);
-                }
-            }
-
-            return lines.ToArray();
+            string directory = Path.Combine(Path.GetTempPath(), "a11y-cli-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            return directory;
         }
 
         /// <summary>
@@ -488,13 +478,23 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             };
         }
 
-        /// <summary>Creates an empty temporary directory for a test's files.</summary>
-        /// <returns>The directory path.</returns>
-        private static string NewDirectory()
+        /// <summary>Filters the run log lines out of stderr, so a test can pin the lines in order.</summary>
+        /// <param name="error">The stderr text.</param>
+        /// <returns>The run log lines, with their line breaks removed.</returns>
+        private static string[] RunLogLines(string error)
         {
-            string directory = Path.Combine(Path.GetTempPath(), "a11y-cli-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(directory);
-            return directory;
+            List<string> lines = new List<string>();
+            string[] parts = error.Split('\n');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string line = parts[i].Trim();
+                if (line.StartsWith("anointed-a11y-audit: ", StringComparison.Ordinal) && line.Contains(" read, "))
+                {
+                    lines.Add(line);
+                }
+            }
+
+            return lines.ToArray();
         }
     }
 }

@@ -17,36 +17,6 @@ namespace AnointedAutomation.Cryptography.Tests
     {
         private const string Base64UrlAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-        private static byte[] Fill(byte value, int length)
-        {
-            byte[] bytes = new byte[length];
-            for (int index = 0; index < length; index++)
-            {
-                bytes[index] = value;
-            }
-
-            return bytes;
-        }
-
-        private static string RandomText(Random random)
-        {
-            if (random.Next(0, 2) == 0)
-            {
-                byte[] bytes = new byte[random.Next(0, 300)];
-                random.NextBytes(bytes);
-                return Encoding.ASCII.GetString(bytes);
-            }
-
-            int length = random.Next(0, 300);
-            StringBuilder builder = new StringBuilder(DeviceLink.UriPrefix, DeviceLink.UriPrefix.Length + length);
-            for (int index = 0; index < length; index++)
-            {
-                builder.Append(Base64UrlAlphabet[random.Next(0, Base64UrlAlphabet.Length)]);
-            }
-
-            return builder.ToString();
-        }
-
         /// <summary>Proves 1000 random inputs to every new parser return an error value without throwing or hanging.</summary>
         [Fact]
         public void RandomInputs_EveryParser_ReturnsErrorValueWithoutThrowing()
@@ -129,6 +99,36 @@ namespace AnointedAutomation.Cryptography.Tests
 
             // Assert
             Assert.Equal(0, parsed);
+        }
+
+        private static byte[] Fill(byte value, int length)
+        {
+            byte[] bytes = new byte[length];
+            for (int index = 0; index < length; index++)
+            {
+                bytes[index] = value;
+            }
+
+            return bytes;
+        }
+
+        private static string RandomText(Random random)
+        {
+            if (random.Next(0, 2) == 0)
+            {
+                byte[] bytes = new byte[random.Next(0, 300)];
+                random.NextBytes(bytes);
+                return Encoding.ASCII.GetString(bytes);
+            }
+
+            int length = random.Next(0, 300);
+            StringBuilder builder = new StringBuilder(DeviceLink.UriPrefix, DeviceLink.UriPrefix.Length + length);
+            for (int index = 0; index < length; index++)
+            {
+                builder.Append(Base64UrlAlphabet[random.Next(0, Base64UrlAlphabet.Length)]);
+            }
+
+            return builder.ToString();
         }
     }
 }

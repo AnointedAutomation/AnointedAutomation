@@ -11,22 +11,28 @@ namespace AnointedAutomation.Objects.Tests
 {
     public class ConstructorNullGuardTests
     {
-        private static Bill FullBill(Address address, List<string> orders, PaymentCredentials paymentTypes,
-            List<Purchase> purchases, List<Purchase> refunds, List<Subscription> subscriptions)
-        {
-            return new Bill("u1", address, orders, paymentTypes, purchases, refunds, subscriptions);
-        }
 
-        private static Bill ValidBill()
+        /// <summary>
+        /// A Bill given every argument stores the very instances it was handed, so the guards changed no assignment.
+        /// </summary>
+        [Fact]
+        public void Bill_AllArgumentsGiven_AssignsSameInstances()
         {
-            return FullBill(new Address(), new List<string>(), new PaymentCredentials(), new List<Purchase>(),
-                new List<Purchase>(), new List<Subscription>());
-        }
+            Address address = new Address();
+            List<string> orders = new List<string> { "o1" };
+            PaymentCredentials paymentTypes = new PaymentCredentials();
+            List<Purchase> purchases = new List<Purchase>();
+            List<Purchase> refunds = new List<Purchase>();
+            List<Subscription> subscriptions = new List<Subscription>();
 
-        private static User LegacyUser(List<IPInfo> ipAddresses, Profile profile)
-        {
-            return new User(default, default, "a@x.com", false, ipAddresses, default, null, profile, "user",
-                TimeSpan.Zero, "u1", "name", null, default);
+            Bill bill = FullBill(address, orders, paymentTypes, purchases, refunds, subscriptions);
+
+            Assert.Same(address, bill.AdressBilling);
+            Assert.Same(orders, bill.Orders);
+            Assert.Same(paymentTypes, bill.PaymentTypesOnFile);
+            Assert.Same(purchases, bill.Purchases);
+            Assert.Same(refunds, bill.Refunds);
+            Assert.Same(subscriptions, bill.Subscriptions);
         }
 
         /// <summary>
@@ -114,42 +120,6 @@ namespace AnointedAutomation.Objects.Tests
         }
 
         /// <summary>
-        /// A Bill given every argument stores the very instances it was handed, so the guards changed no assignment.
-        /// </summary>
-        [Fact]
-        public void Bill_AllArgumentsGiven_AssignsSameInstances()
-        {
-            Address address = new Address();
-            List<string> orders = new List<string> { "o1" };
-            PaymentCredentials paymentTypes = new PaymentCredentials();
-            List<Purchase> purchases = new List<Purchase>();
-            List<Purchase> refunds = new List<Purchase>();
-            List<Subscription> subscriptions = new List<Subscription>();
-
-            Bill bill = FullBill(address, orders, paymentTypes, purchases, refunds, subscriptions);
-
-            Assert.Same(address, bill.AdressBilling);
-            Assert.Same(orders, bill.Orders);
-            Assert.Same(paymentTypes, bill.PaymentTypesOnFile);
-            Assert.Same(purchases, bill.Purchases);
-            Assert.Same(refunds, bill.Refunds);
-            Assert.Same(subscriptions, bill.Subscriptions);
-        }
-
-        /// <summary>
-        /// A Contact built without a first name fails at construction instead of storing an empty string:
-        /// ArgumentNullException names firstName.
-        /// </summary>
-        [Fact]
-        public void Contact_NullFirstName_ThrowsArgumentNull()
-        {
-            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() =>
-                new Contact(new DateTime(1990, 1, 1), null!, "Doe", "Q", 0));
-
-            Assert.Equal("firstName", ex.ParamName);
-        }
-
-        /// <summary>
         /// A Contact built with an empty first name fails at construction, the same silent blank the null case is:
         /// ArgumentException names firstName.
         /// </summary>
@@ -157,7 +127,7 @@ namespace AnointedAutomation.Objects.Tests
         public void Contact_EmptyFirstName_ThrowsArgument()
         {
             ArgumentException ex = Assert.Throws<ArgumentException>(() =>
-                new Contact(new DateTime(1990, 1, 1), "", "Doe", "Q", 0));
+                new Contact(new DateTime(1990, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), "", "Doe", "Q", 0));
 
             Assert.Equal("firstName", ex.ParamName);
         }
@@ -170,35 +140,22 @@ namespace AnointedAutomation.Objects.Tests
         public void Contact_EmptyLastName_ThrowsArgument()
         {
             ArgumentException ex = Assert.Throws<ArgumentException>(() =>
-                new Contact(new DateTime(1990, 1, 1), "Jane", "", "Q", 0));
+                new Contact(new DateTime(1990, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), "Jane", "", "Q", 0));
 
             Assert.Equal("lastName", ex.ParamName);
         }
 
         /// <summary>
-        /// The legacy User constructor rejects a null IP address list instead of substituting an empty one:
-        /// ArgumentNullException names ipAddresses.
+        /// A Contact built without a first name fails at construction instead of storing an empty string:
+        /// ArgumentNullException names firstName.
         /// </summary>
         [Fact]
-        public void User_NullIpAddresses_Throws()
+        public void Contact_NullFirstName_ThrowsArgumentNull()
         {
             ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() =>
-                LegacyUser(null!, new Profile()));
+                new Contact(new DateTime(1990, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), null!, "Doe", "Q", 0));
 
-            Assert.Equal("ipAddresses", ex.ParamName);
-        }
-
-        /// <summary>
-        /// The legacy User constructor rejects a null profile instead of substituting a blank one:
-        /// ArgumentNullException names profile.
-        /// </summary>
-        [Fact]
-        public void User_NullProfile_Throws()
-        {
-            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() =>
-                LegacyUser(new List<IPInfo>(), null!));
-
-            Assert.Equal("profile", ex.ParamName);
+            Assert.Equal("firstName", ex.ParamName);
         }
 
         /// <summary>
@@ -252,6 +209,43 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Null(new User().IPAddresses);
             Assert.Null(new GoogleObjects().GoogleTokenInfo);
             Assert.Empty(new PaginatedResponse<string>().Data);
+        }
+
+        /// <summary>
+        /// The legacy User constructor rejects a null IP address list instead of substituting an empty one:
+        /// ArgumentNullException names ipAddresses.
+        /// </summary>
+        [Fact]
+        public void User_NullIpAddresses_Throws()
+        {
+            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() =>
+                LegacyUser(null!, new Profile()));
+
+            Assert.Equal("ipAddresses", ex.ParamName);
+        }
+
+        /// <summary>
+        /// The legacy User constructor rejects a null profile instead of substituting a blank one:
+        /// ArgumentNullException names profile.
+        /// </summary>
+        [Fact]
+        public void User_NullProfile_Throws()
+        {
+            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() =>
+                LegacyUser(new List<IPInfo>(), null!));
+
+            Assert.Equal("profile", ex.ParamName);
+        }
+        private static Bill FullBill(Address address, List<string> orders, PaymentCredentials paymentTypes,
+            List<Purchase> purchases, List<Purchase> refunds, List<Subscription> subscriptions)
+        {
+            return new Bill("u1", address, orders, paymentTypes, purchases, refunds, subscriptions);
+        }
+
+        private static User LegacyUser(List<IPInfo> ipAddresses, Profile profile)
+        {
+            return new User(default, default, "a@x.com", false, ipAddresses, default, null, profile, "user",
+                TimeSpan.Zero, "u1", "name", null, default);
         }
     }
 }

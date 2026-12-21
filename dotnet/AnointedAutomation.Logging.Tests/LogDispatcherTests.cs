@@ -3,7 +3,7 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Logging.Tests
@@ -13,49 +13,6 @@ namespace AnointedAutomation.Logging.Tests
     /// </summary>
     public class LogDispatcherTests
     {
-        private static LogMessage Row(string text, string source)
-        {
-            return new LogMessage { Message = text, MessageSource = source, messageType = MessageType.Informational };
-        }
-
-        [Fact]
-        public void FirstSubscriber_ReceivesBufferedLogsInOrder_WithSourceRestamped()
-        {
-            LogDispatcher dispatcher = new LogDispatcher(10);
-            Assert.True(dispatcher.EnableBuffering());
-            dispatcher.Raise(Row("one", LogMessage.UnsetMessageSource));
-            dispatcher.Raise(Row("two", "Named"));
-            Assert.Equal(2, dispatcher.PendingCount);
-            List<LogMessage> first = new List<LogMessage>();
-            List<LogMessage> second = new List<LogMessage>();
-
-            dispatcher.Subscribe((s, e) => first.Add(e.Log));
-            dispatcher.Subscribe((s, e) => second.Add(e.Log));
-            dispatcher.Raise(Row("three", "Named"));
-
-            Assert.Equal(new[] { "one", "two", "three" }, first.ConvertAll(l => l.Message));
-            Assert.Equal(LogMessage.MessageSourceSetter, first[0].MessageSource);
-            Assert.Equal("Named", first[1].MessageSource);
-            Assert.Equal(new[] { "three" }, second.ConvertAll(l => l.Message));
-            Assert.Equal(0, dispatcher.PendingCount);
-        }
-
-        [Fact]
-        public void Overflow_DropsOldest_AndWarnsWithTheDroppedCount()
-        {
-            LogDispatcher dispatcher = new LogDispatcher(2);
-            Assert.True(dispatcher.EnableBuffering());
-            dispatcher.Raise(Row("a", "S"));
-            dispatcher.Raise(Row("b", "S"));
-            dispatcher.Raise(Row("c", "S"));
-            List<string?> seen = new List<string?>();
-            using LogStoreCapture capture = LogStoreCapture.Start();
-
-            dispatcher.Subscribe((s, e) => seen.Add(e.Log.Message));
-
-            Assert.Equal(new[] { "b", "c" }, seen);
-            Assert.True(capture.Contains(MessageType.Warning, "1 log message(s) raised before the first LogAdded subscriber were dropped"));
-        }
 
         [Fact]
         public void AfterAllUnsubscribe_NothingIsBufferedAgain()
@@ -86,6 +43,79 @@ namespace AnointedAutomation.Logging.Tests
         }
 
         [Fact]
+        public void FirstSubscriber_ReceivesBufferedLogsInOrder_WithSourceRestamped()
+        {
+            LogDispatcher dispatcher = new LogDispatcher(10);
+            Assert.True(dispatcher.EnableBuffering());
+            dispatcher.Raise(Row("one", LogMessage.UnsetMessageSource));
+            dispatcher.Raise(Row("two", "Named"));
+            Assert.Equal(2, dispatcher.PendingCount);
+            List<LogMessage> first = new List<LogMessage>();
+            List<LogMessage> second = new List<LogMessage>();
+
+            dispatcher.Subscribe((s, e) => first.Add(e.Log));
+            dispatcher.Subscribe((s, e) => second.Add(e.Log));
+            dispatcher.Raise(Row("three", "Named"));
+
+            Assert.Equal(new[] { "one", "two", "three" }, first.ConvertAll(l => l.Message));
+            Assert.Equal(LogMessage.MessageSourceSetter, first[0].MessageSource);
+            Assert.Equal("Named", first[1].MessageSource);
+            Assert.Equal(new[] { "three" }, second.ConvertAll(l => l.Message));
+            Assert.Equal(0, dispatcher.PendingCount);
+        }
+
+        [Fact]
+        public void LoggingFaults_FailureWhileAnotherIsBeingLogged_GoesToConsoleErrorOnly()
+        {
+            string outer = "outer-probe-" + Guid.NewGuid().ToString("N");
+            string nested = "nested-probe-" + Guid.NewGuid().ToString("N");
+            LogMessage.LogAddedEventHandler handler = (s, e) =>
+            {
+                if (e.Log.Message != null && e.Log.Message.Contains(outer, StringComparison.Ordinal))
+                {
+                    LoggingFaults.LogFailure(nested, new InvalidOperationException("nested failure"));
+                }
+            };
+            System.IO.TextWriter original = Console.Error;
+            System.IO.StringWriter captured = new System.IO.StringWriter();
+            Console.SetError(captured);
+            LogMessage.LogAdded += handler;
+            try
+            {
+                using LogStoreCapture capture = LogStoreCapture.Start();
+
+                LoggingFaults.LogFailure(outer, new InvalidOperationException("outer failure"));
+
+                Assert.True(capture.Contains(MessageType.Warning, outer));
+                Assert.False(capture.Contains(MessageType.Warning, nested));
+                Assert.Contains(nested, captured.ToString());
+                Assert.Contains("nested failure", captured.ToString());
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+                Console.SetError(original);
+            }
+        }
+
+        [Fact]
+        public void Overflow_DropsOldest_AndWarnsWithTheDroppedCount()
+        {
+            LogDispatcher dispatcher = new LogDispatcher(2);
+            Assert.True(dispatcher.EnableBuffering());
+            dispatcher.Raise(Row("a", "S"));
+            dispatcher.Raise(Row("b", "S"));
+            dispatcher.Raise(Row("c", "S"));
+            List<string?> seen = new List<string?>();
+            using LogStoreCapture capture = LogStoreCapture.Start();
+
+            dispatcher.Subscribe((s, e) => seen.Add(e.Log.Message));
+
+            Assert.Equal(new[] { "b", "c" }, seen);
+            Assert.True(capture.Contains(MessageType.Warning, "1 log message(s) raised before the first LogAdded subscriber were dropped"));
+        }
+
+        [Fact]
         public void ThrowingSubscriber_DoesNotStopOthers_AndNullIsIgnored()
         {
             LogDispatcher dispatcher = new LogDispatcher(5);
@@ -98,6 +128,26 @@ namespace AnointedAutomation.Logging.Tests
 
             Assert.True(secondCalled);
             Assert.Throws<ArgumentOutOfRangeException>(() => new LogDispatcher(0));
+        }
+
+        [Fact]
+        public void ThrowingSubscriber_IsLoggedAtWarningWithTheFullException()
+        {
+            LogDispatcher dispatcher = new LogDispatcher(5);
+            dispatcher.Subscribe((s, e) => throw new InvalidOperationException("subscriber failure"));
+            using LogStoreCapture capture = LogStoreCapture.Start();
+
+            dispatcher.Raise(Row("payload that must not be copied into the failure log", "S"));
+
+            Assert.True(capture.Contains(MessageType.Warning, "LogAdded subscriber"));
+            LogMessage failure = capture.OfLevel(MessageType.Warning)[0];
+            Assert.Equal("System.InvalidOperationException", failure.ExceptionType);
+            Assert.Contains("subscriber failure", failure.Message);
+            Assert.DoesNotContain("payload that must not be copied", failure.Message);
+        }
+        private static LogMessage Row(string text, string source)
+        {
+            return new LogMessage { Message = text, MessageSource = source, messageType = MessageType.Informational };
         }
     }
 }

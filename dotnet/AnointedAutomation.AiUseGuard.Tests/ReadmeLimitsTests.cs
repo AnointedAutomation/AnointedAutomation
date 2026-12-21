@@ -17,16 +17,6 @@ namespace AnointedAutomation.AiUseGuard.Tests
         /// <summary>The marker that starts a note of a row the heuristics are known to miss.</summary>
         private const string KnownMissPrefix = "Known miss:";
 
-        /// <summary>Proves the second line of the README is the required line.</summary>
-        [Fact]
-        public void Readme_SecondLineIsJesusIsKing()
-        {
-            string[] lines = Readme().Replace("\r\n", "\n").Split('\n');
-
-            Assert.True(lines.Length >= 2, "The README needs a title line and the required second line.");
-            Assert.Equal("Jesus is King ✝️", lines[1].Trim());
-        }
-
         /// <summary>
         /// Proves the README repeats every known miss of the matrix word for word, and that the matrix has the four
         /// known misses this issue names: a lower-case name, a UK postcode, a number in words and an SSN over a line
@@ -51,6 +41,16 @@ namespace AnointedAutomation.AiUseGuard.Tests
             {
                 Assert.Contains(notes[i], readme, StringComparison.Ordinal);
             }
+        }
+
+        /// <summary>Proves the second line of the README is the required line.</summary>
+        [Fact]
+        public void Readme_SecondLineIsJesusIsKing()
+        {
+            string[] lines = Readme().Replace("\r\n", "\n").Split('\n');
+
+            Assert.True(lines.Length >= 2, "The README needs a title line and the required second line.");
+            Assert.Equal("Jesus is King ✝️", lines[1].Trim());
         }
 
         /// <summary>Reads the README that the test project copies beside the test assembly.</summary>

@@ -1,0 +1,22 @@
+<!-- Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️ -->
+<Project>
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <RunAnalyzersDuringBuild>true</RunAnalyzersDuringBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138"
+                      PrivateAssets="all" />
+    <EditorConfigFiles Include="$(MSBuildThisFileDirectory)dotnet/quality/Compiler.globalconfig" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)dotnet/quality/CodeMetricsConfig.txt" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)dotnet/quality/SonarLint.xml" />
+  </ItemGroup>
+  <!-- Bootstrap the three analyzer projects from the last published analyzer (1.0.0), not from source and not from the version they are about to publish. PackageDownload avoids a PackageReference to self. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'AnointedAutomation.Analyzers' Or '$(MSBuildProjectName)' == 'AnointedAutomation.Analyzers.CodeFixes' Or '$(MSBuildProjectName)' == 'AnointedAutomation.Analyzers.Tests'">
+    <PackageDownload Include="AnointedAutomation.Analyzers" Version="[1.0.0]" />
+    <Analyzer Include="$(NuGetPackageRoot)/anointedautomation.analyzers/1.0.0/analyzers/dotnet/cs/AnointedAutomation.Analyzers.dll" />
+    <Analyzer Include="$(NuGetPackageRoot)/anointedautomation.analyzers/1.0.0/analyzers/dotnet/cs/AnointedAutomation.Analyzers.CodeFixes.dll" />
+  </ItemGroup>
+</Project>

@@ -20,9 +20,8 @@ namespace AnointedAutomation.Deliverability.Dmarc
     /// </summary>
     public static class DmarcChecker
     {
-        private const string TagDoc = "https://www.rfc-editor.org/rfc/rfc7489#section-6.3";
-        private const string DiscoveryDoc = "https://www.rfc-editor.org/rfc/rfc7489#section-6.6.3";
-        private const string ExternalDoc = "https://www.rfc-editor.org/rfc/rfc7489#section-7.1";
+        private const string DmarcRecordPrefix = "The DMARC record at ";
+        private const string DmarcSyntaxCode = "dmarc.syntax";
 
         private const string VersionTag = "v";
         private const string VersionValue = "DMARC1";
@@ -69,335 +68,6 @@ namespace AnointedAutomation.Deliverability.Dmarc
             return CheckCoreAsync(checkedDomain, organization, resolver, ct);
         }
 
-        /// <summary>Reads the record at the domain, falls back to the organizational domain, then builds the result.</summary>
-        /// <param name="domain">The normalized domain.</param>
-        /// <param name="organizationalDomain">The normalized organizational domain.</param>
-        /// <param name="resolver">The resolver.</param>
-        /// <param name="ct">Cancels the DNS reads.</param>
-        /// <returns>The result.</returns>
-        private static async Task<DmarcResult> CheckCoreAsync(string domain, string organizationalDomain, IDnsResolver resolver, CancellationToken ct)
-        {
-            DeliverabilityReport report = new DeliverabilityReport();
-            string name = "_dmarc." + domain;
-            DnsResult answer = await resolver.QueryTxtAsync(name, ct);
-
-            if (answer.Status == DnsStatus.Timeout || answer.Status == DnsStatus.ServerFail)
-            {
-                report.Add(DnsError("TXT", name, answer.Status));
-                return Unusable(domain, DmarcPolicy.None, report);
-            }
-
-            ReportMisplacedRecords(name, answer.Records, report);
-            List<string> records = SelectRecords(answer.Records);
-            if (records.Count > 1)
-            {
-                report.Add(MultipleRecords(name, records));
-                return Unusable(domain, DmarcPolicy.Missing, report);
-            }
-            if (records.Count == 1)
-            {
-                return await BuildAsync(domain, organizationalDomain, records[0], DmarcRecordSource.Domain, false, report, resolver, ct);
-            }
-
-            if (string.Equals(domain, organizationalDomain, StringComparison.Ordinal))
-            {
-                report.Add(Missing(domain, null));
-                return Unusable(domain, DmarcPolicy.Missing, report);
-            }
-
-            // RFC 7489 section 6.6.3: no record at the subdomain means the organizational domain's record applies.
-            string organizationalName = "_dmarc." + organizationalDomain;
-            DnsResult organizationalAnswer = await resolver.QueryTxtAsync(organizationalName, ct);
-            if (organizationalAnswer.Status == DnsStatus.Timeout || organizationalAnswer.Status == DnsStatus.ServerFail)
-            {
-                report.Add(DnsError("TXT", organizationalName, organizationalAnswer.Status));
-                return Unusable(domain, DmarcPolicy.None, report);
-            }
-
-            ReportMisplacedRecords(organizationalName, organizationalAnswer.Records, report);
-            List<string> organizationalRecords = SelectRecords(organizationalAnswer.Records);
-            if (organizationalRecords.Count > 1)
-            {
-                report.Add(MultipleRecords(organizationalName, organizationalRecords));
-                return Unusable(domain, DmarcPolicy.Missing, report);
-            }
-            if (organizationalRecords.Count == 1)
-            {
-                return await BuildAsync(domain, organizationalDomain, organizationalRecords[0], DmarcRecordSource.Organizational, true, report, resolver, ct);
-            }
-
-            report.Add(Missing(domain, organizationalDomain));
-            return Unusable(domain, DmarcPolicy.Missing, report);
-        }
-
-        /// <summary>Parses the record, checks its report destinations and computes the effective policy.</summary>
-        /// <param name="domain">The normalized domain that was checked.</param>
-        /// <param name="organizationalDomain">The normalized organizational domain.</param>
-        /// <param name="record">The DMARC record text.</param>
-        /// <param name="source">Where the record was read.</param>
-        /// <param name="useSubdomainPolicy">True when the record is the organizational one that covers a subdomain.</param>
-        /// <param name="report">The report the findings go into.</param>
-        /// <param name="resolver">The resolver.</param>
-        /// <param name="ct">Cancels the DNS reads.</param>
-        /// <returns>The result.</returns>
-        private static async Task<DmarcResult> BuildAsync(
-            string domain,
-            string organizationalDomain,
-            string record,
-            DmarcRecordSource source,
-            bool useSubdomainPolicy,
-            DeliverabilityReport report,
-            IDnsResolver resolver,
-            CancellationToken ct)
-        {
-            // The record belongs to the domain that published it: a subdomain falls back to the organizational record,
-            // and RFC 7489 section 7.1 names the publishing domain, not the checked one, in the authorization query.
-            string publishingDomain = domain;
-            if (source == DmarcRecordSource.Organizational)
-            {
-                publishingDomain = organizationalDomain;
-            }
-
-            DmarcParsed parsed = Parse(publishingDomain, record, report);
-
-            await CheckAuthorizationAsync(publishingDomain, organizationalDomain, parsed.Rua, "rua", report, resolver, ct);
-            await CheckAuthorizationAsync(publishingDomain, organizationalDomain, parsed.Ruf, "ruf", report, resolver, ct);
-
-            string? published = parsed.Policy;
-            string? subdomain = parsed.SubdomainPolicy;
-            DmarcPolicy policy = DmarcPolicy.Missing;
-            if (parsed.HasPolicy && published != null)
-            {
-                string effective = published;
-                if (useSubdomainPolicy && subdomain != null)
-                {
-                    effective = subdomain;
-                }
-                policy = ToPolicy(effective);
-
-                if (string.Equals(published, "none", StringComparison.Ordinal))
-                {
-                    report.Add(Finding(
-                        "dmarc.policy-none",
-                        DeliverabilitySeverity.Info,
-                        "The DMARC record at " + publishingDomain + " asks receivers to take no action on a failed message (p=none), which meets the Gmail and Yahoo minimum for bulk senders; quarantine or reject protects the domain.",
-                        "p=none",
-                        TagDoc));
-                }
-            }
-
-            if (parsed.HasPolicy && published != null && subdomain != null && Strength(subdomain) < Strength(published))
-            {
-                report.Add(Finding(
-                    "dmarc.subdomain-weaker",
-                    DeliverabilitySeverity.Info,
-                    "The DMARC record at " + publishingDomain + " asks for " + published + " on the domain but only " + subdomain + " on its subdomains, so a subdomain is easier to spoof than the domain itself.",
-                    "p=" + published + " sp=" + subdomain,
-                    TagDoc));
-            }
-
-            if (!parsed.RuaPresent)
-            {
-                report.Add(Finding(
-                    "dmarc.no-rua",
-                    DeliverabilitySeverity.Warning,
-                    "The DMARC record at " + publishingDomain + " names no rua, so receivers send no aggregate reports and the domain owner cannot see who sends as it.",
-                    record,
-                    TagDoc));
-            }
-
-            if (parsed.Pct.HasValue && parsed.Pct.Value < 100)
-            {
-                string pct = parsed.Pct.Value.ToString(CultureInfo.InvariantCulture);
-                report.Add(Finding(
-                    "dmarc.pct-partial",
-                    DeliverabilitySeverity.Warning,
-                    "The DMARC record at " + publishingDomain + " applies its policy to " + pct + " percent of messages, so the other "
-                    + (100 - parsed.Pct.Value).ToString(CultureInfo.InvariantCulture) + " percent is monitored only.",
-                    "pct=" + pct,
-                    TagDoc));
-            }
-
-            return new DmarcResult(
-                domain,
-                record,
-                source,
-                policy,
-                parsed.Pct,
-                parsed.Adkim,
-                parsed.Aspf,
-                parsed.Rua,
-                parsed.Ruf,
-                report.Findings);
-        }
-
-        /// <summary>Reads the tags of one record and reports the tag-level problems.</summary>
-        /// <param name="publishingDomain">The domain that publishes the record.</param>
-        /// <param name="record">The record text.</param>
-        /// <param name="report">The report the findings go into.</param>
-        /// <returns>The parsed tags and whether they name a usable policy.</returns>
-        private static DmarcParsed Parse(string publishingDomain, string record, DeliverabilityReport report)
-        {
-            DmarcParsed parsed = new DmarcParsed();
-            List<DmarcTag> tags = new List<DmarcTag>();
-
-            string[] parts = record.Split(';');
-            for (int i = 0; i < parts.Length; i++)
-            {
-                string segment = parts[i].Trim();
-                if (segment.Length == 0)
-                {
-                    continue;
-                }
-                int equals = segment.IndexOf('=');
-                if (equals <= 0)
-                {
-                    report.Add(Finding(
-                        "dmarc.syntax",
-                        DeliverabilitySeverity.Error,
-                        "The DMARC record at " + publishingDomain + " has a part that is not tag=value: " + segment + ".",
-                        segment,
-                        TagDoc));
-                    continue;
-                }
-
-                DmarcTag tag = new DmarcTag();
-                tag.Name = segment.Substring(0, equals).Trim();
-                tag.Value = segment.Substring(equals + 1).Trim();
-                tag.Raw = segment;
-                tags.Add(tag);
-            }
-
-            int policyIndex = -1;
-            for (int i = 0; i < tags.Count; i++)
-            {
-                if (string.Equals(tags[i].Name, "p", StringComparison.OrdinalIgnoreCase))
-                {
-                    policyIndex = i;
-                    break;
-                }
-            }
-
-            bool policyValid = false;
-            if (policyIndex < 0)
-            {
-                report.Add(Finding(
-                    "dmarc.policy-invalid",
-                    DeliverabilitySeverity.Error,
-                    "The DMARC record at " + publishingDomain + " has no p tag, and RFC 7489 requires one that names the policy.",
-                    record,
-                    TagDoc));
-            }
-            else if (policyIndex != 1)
-            {
-                report.Add(Finding(
-                    "dmarc.syntax",
-                    DeliverabilitySeverity.Error,
-                    "The DMARC record at " + publishingDomain + " does not put the p tag second, which the RFC 7489 section 6.3 grammar requires.",
-                    tags[policyIndex].Raw,
-                    TagDoc));
-            }
-            else
-            {
-                string? policy = PolicyName(tags[policyIndex].Value);
-                if (policy == null)
-                {
-                    report.Add(Finding(
-                        "dmarc.policy-invalid",
-                        DeliverabilitySeverity.Error,
-                        "The DMARC record at " + publishingDomain + " sets p=" + tags[policyIndex].Value + ", which is not none, quarantine or reject.",
-                        tags[policyIndex].Raw,
-                        TagDoc));
-                }
-                else
-                {
-                    parsed.Policy = policy;
-                    policyValid = true;
-                }
-            }
-
-            for (int i = 1; i < tags.Count; i++)
-            {
-                DmarcTag tag = tags[i];
-                string name = tag.Name.ToLowerInvariant();
-                if (string.Equals(name, "p", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-                if (string.Equals(name, "sp", StringComparison.Ordinal))
-                {
-                    string? subdomain = PolicyName(tag.Value);
-                    if (subdomain == null)
-                    {
-                        report.Add(Finding(
-                            "dmarc.policy-invalid",
-                            DeliverabilitySeverity.Error,
-                            "The DMARC record at " + publishingDomain + " sets sp=" + tag.Value + ", which is not none, quarantine or reject.",
-                            tag.Raw,
-                            TagDoc));
-                    }
-                    else
-                    {
-                        parsed.SubdomainPolicy = subdomain;
-                    }
-                    continue;
-                }
-                if (string.Equals(name, "pct", StringComparison.Ordinal))
-                {
-                    int pct;
-                    if (!int.TryParse(tag.Value, NumberStyles.None, CultureInfo.InvariantCulture, out pct) || pct < 0 || pct > 100)
-                    {
-                        report.Add(Finding(
-                            "dmarc.syntax",
-                            DeliverabilitySeverity.Error,
-                            "The DMARC record at " + publishingDomain + " sets pct=" + tag.Value + ", which is not a whole number from 0 to 100.",
-                            tag.Raw,
-                            TagDoc));
-                    }
-                    else
-                    {
-                        parsed.Pct = pct;
-                    }
-                    continue;
-                }
-                if (string.Equals(name, "adkim", StringComparison.Ordinal) || string.Equals(name, "aspf", StringComparison.Ordinal))
-                {
-                    char? alignment = Alignment(tag.Value);
-                    if (!alignment.HasValue)
-                    {
-                        report.Add(Finding(
-                            "dmarc.alignment-invalid",
-                            DeliverabilitySeverity.Error,
-                            "The DMARC record at " + publishingDomain + " sets " + name + "=" + tag.Value + ", which is neither r (relaxed) nor s (strict).",
-                            tag.Raw,
-                            TagDoc));
-                    }
-                    else if (string.Equals(name, "adkim", StringComparison.Ordinal))
-                    {
-                        parsed.Adkim = alignment;
-                    }
-                    else
-                    {
-                        parsed.Aspf = alignment;
-                    }
-                    continue;
-                }
-                if (string.Equals(name, "rua", StringComparison.Ordinal))
-                {
-                    parsed.RuaPresent = true;
-                    AddReportUris(publishingDomain, "rua", tag.Value, parsed.Rua, report);
-                    continue;
-                }
-                if (string.Equals(name, "ruf", StringComparison.Ordinal))
-                {
-                    AddReportUris(publishingDomain, "ruf", tag.Value, parsed.Ruf, report);
-                }
-            }
-
-            parsed.HasPolicy = policyValid;
-            return parsed;
-        }
-
         /// <summary>Splits one <c>rua</c> or <c>ruf</c> value into URIs and reports a scheme that cannot receive a report.</summary>
         /// <param name="publishingDomain">The domain that publishes the record.</param>
         /// <param name="tagName">The tag name, <c>rua</c> or <c>ruf</c>.</param>
@@ -437,9 +107,116 @@ namespace AnointedAutomation.Deliverability.Dmarc
                         DeliverabilitySeverity.Error,
                         "The " + tagName + " URI " + uri + " at " + publishingDomain + " does not use mailto or https, so receivers cannot send a report to it.",
                         uri,
-                        TagDoc));
+                        FindingLinks.DmarcTags));
                 }
             }
+        }
+
+        /// <summary>Takes the alignment mode of an <c>adkim</c> or <c>aspf</c> value.</summary>
+        /// <param name="value">The tag value.</param>
+        /// <returns><c>r</c> or <c>s</c>, or null when the value is neither.</returns>
+        private static char? Alignment(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return null;
+            }
+            char mode = char.ToLowerInvariant(value[0]);
+            if (value.Length == 1 && (mode == 'r' || mode == 's'))
+            {
+                return mode;
+            }
+            return null;
+        }
+
+        /// <summary>Parses the record, checks its report destinations and computes the effective policy.</summary>
+        /// <param name="domain">The normalized domain that was checked.</param>
+        /// <param name="organizationalDomain">The normalized organizational domain.</param>
+        /// <param name="record">The DMARC record text.</param>
+        /// <param name="source">Where the record was read. Organizational records use the subdomain policy when present.</param>
+        /// <param name="report">The report the findings go into.</param>
+        /// <param name="resolver">The resolver.</param>
+        /// <param name="ct">Cancels the DNS reads.</param>
+        /// <returns>The result.</returns>
+        private static async Task<DmarcResult> BuildAsync(
+            string domain,
+            string organizationalDomain,
+            string record,
+            DmarcRecordSource source,
+            DeliverabilityReport report,
+            IDnsResolver resolver,
+            CancellationToken ct)
+        {
+            // The record belongs to the domain that published it: a subdomain falls back to the organizational record,
+            // and RFC 7489 section 7.1 names the publishing domain, not the checked one, in the authorization query.
+            string publishingDomain = domain;
+            if (source == DmarcRecordSource.Organizational)
+            {
+                publishingDomain = organizationalDomain;
+            }
+
+            DmarcParsed parsed = Parse(publishingDomain, record, report);
+
+            await CheckAuthorizationAsync(publishingDomain, organizationalDomain, parsed.Rua, "rua", report, resolver, ct);
+            await CheckAuthorizationAsync(publishingDomain, organizationalDomain, parsed.Ruf, "ruf", report, resolver, ct);
+
+            DmarcPolicy policy = EffectivePolicy(parsed, source, publishingDomain, report);
+
+            if (!parsed.RuaPresent)
+            {
+                report.Add(Finding(
+                    "dmarc.no-rua",
+                    DeliverabilitySeverity.Warning,
+                    DmarcRecordPrefix + publishingDomain + " names no rua, so receivers send no aggregate reports and the domain owner cannot see who sends as it.",
+                    record,
+                    FindingLinks.DmarcTags));
+            }
+
+            if (parsed.Pct.HasValue && parsed.Pct.Value < 100)
+            {
+                string pct = parsed.Pct.Value.ToString(CultureInfo.InvariantCulture);
+                report.Add(Finding(
+                    "dmarc.pct-partial",
+                    DeliverabilitySeverity.Warning,
+                    DmarcRecordPrefix + publishingDomain + " applies its policy to " + pct + " percent of messages, so the other "
+                    + (100 - parsed.Pct.Value).ToString(CultureInfo.InvariantCulture) + " percent is monitored only.",
+                    "pct=" + pct,
+                    FindingLinks.DmarcTags));
+            }
+
+            return new DmarcResult(
+                domain,
+                record,
+                source,
+                policy,
+                (parsed.Pct, parsed.Adkim, parsed.Aspf),
+                (parsed.Rua, parsed.Ruf),
+                report.Findings);
+        }
+
+        /// <summary>Tells whether a TXT record carries the <c>v=DMARC1</c> tag in any position.</summary>
+        /// <param name="record">The TXT record, trimmed.</param>
+        /// <returns>True when one part is the version tag.</returns>
+        private static bool CarriesVersionTag(string record)
+        {
+            string[] parts = record.Split(';');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string segment = parts[i].Trim();
+                int equals = segment.IndexOf('=');
+                if (equals <= 0)
+                {
+                    continue;
+                }
+                string tagName = segment.Substring(0, equals).Trim();
+                string tagValue = segment.Substring(equals + 1).Trim();
+                if (string.Equals(tagName, VersionTag, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(tagValue, VersionValue, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>
@@ -475,11 +252,11 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 if (target == null)
                 {
                     report.Add(Finding(
-                        "dmarc.syntax",
+                        DmarcSyntaxCode,
                         DeliverabilitySeverity.Error,
                         "The " + tagName + " URI " + uri + " at " + publishingDomain + " names no destination domain.",
                         uri,
-                        TagDoc));
+                        FindingLinks.DmarcTags));
                     continue;
                 }
                 if (IsSameOrSubdomain(target, organizationalDomain))
@@ -504,75 +281,146 @@ namespace AnointedAutomation.Deliverability.Dmarc
                     DeliverabilitySeverity.Warning,
                     "The " + tagName + " URI " + uri + " at " + publishingDomain + " sends reports to " + target + ", which publishes no v=DMARC1 TXT record at " + authorizationName + " to authorize them.",
                     uri,
-                    ExternalDoc));
+                    FindingLinks.DmarcExternal));
             }
         }
 
-        /// <summary>Keeps the TXT records that carry a <c>v=DMARC1</c> tag, trimmed, in answer order.</summary>
-        /// <param name="records">The TXT records of one name.</param>
-        /// <returns>The DMARC records.</returns>
-        private static List<string> SelectRecords(IReadOnlyList<string> records)
+        /// <summary>Reads the record at the domain, falls back to the organizational domain, then builds the result.</summary>
+        /// <param name="domain">The normalized domain.</param>
+        /// <param name="organizationalDomain">The normalized organizational domain.</param>
+        /// <param name="resolver">The resolver.</param>
+        /// <param name="ct">Cancels the DNS reads.</param>
+        /// <returns>The result.</returns>
+        private static async Task<DmarcResult> CheckCoreAsync(string domain, string organizationalDomain, IDnsResolver resolver, CancellationToken ct)
         {
-            List<string> dmarc = new List<string>();
-            for (int i = 0; i < records.Count; i++)
+            DeliverabilityReport report = new DeliverabilityReport();
+            string name = "_dmarc." + domain;
+            DnsResult answer = await resolver.QueryTxtAsync(name, ct);
+
+            if (answer.Status == DnsStatus.Timeout || answer.Status == DnsStatus.ServerFail)
             {
-                string record = records[i].Trim();
-                if (IsDmarcRecord(record))
+                report.Add(DnsError("TXT", name, answer.Status));
+                return Unusable(domain, DmarcPolicy.None, report);
+            }
+
+            ReportMisplacedRecords(name, answer.Records, report);
+            List<string> records = SelectRecords(answer.Records);
+            if (records.Count > 1)
+            {
+                report.Add(MultipleRecords(name, records));
+                return Unusable(domain, DmarcPolicy.Missing, report);
+            }
+            if (records.Count == 1)
+            {
+                return await BuildAsync(domain, organizationalDomain, records[0], DmarcRecordSource.Domain, report, resolver, ct);
+            }
+
+            if (string.Equals(domain, organizationalDomain, StringComparison.Ordinal))
+            {
+                report.Add(Missing(domain, null));
+                return Unusable(domain, DmarcPolicy.Missing, report);
+            }
+
+            // RFC 7489 section 6.6.3: no record at the subdomain means the organizational domain's record applies.
+            string organizationalName = "_dmarc." + organizationalDomain;
+            DnsResult organizationalAnswer = await resolver.QueryTxtAsync(organizationalName, ct);
+            if (organizationalAnswer.Status == DnsStatus.Timeout || organizationalAnswer.Status == DnsStatus.ServerFail)
+            {
+                report.Add(DnsError("TXT", organizationalName, organizationalAnswer.Status));
+                return Unusable(domain, DmarcPolicy.None, report);
+            }
+
+            ReportMisplacedRecords(organizationalName, organizationalAnswer.Records, report);
+            List<string> organizationalRecords = SelectRecords(organizationalAnswer.Records);
+            if (organizationalRecords.Count > 1)
+            {
+                report.Add(MultipleRecords(organizationalName, organizationalRecords));
+                return Unusable(domain, DmarcPolicy.Missing, report);
+            }
+            if (organizationalRecords.Count == 1)
+            {
+                return await BuildAsync(domain, organizationalDomain, organizationalRecords[0], DmarcRecordSource.Organizational, report, resolver, ct);
+            }
+
+            report.Add(Missing(domain, organizationalDomain));
+            return Unusable(domain, DmarcPolicy.Missing, report);
+        }
+
+        /// <summary>Builds the finding for a DNS answer that leaves the policy undetermined.</summary>
+        /// <param name="type">The record type queried.</param>
+        /// <param name="name">The name queried.</param>
+        /// <param name="status">The answer status.</param>
+        /// <returns>The warning finding.</returns>
+        private static DeliverabilityFinding DnsError(string type, string name, DnsStatus status)
+        {
+            return Finding(
+                "dmarc.dns-error",
+                DeliverabilitySeverity.Warning,
+                "The DNS " + type + " query for " + name + " returned " + status + ", so the DMARC policy is undetermined.",
+                type + " " + name + " returned " + status,
+                FindingLinks.DmarcDiscovery);
+        }
+
+        private static DmarcPolicy EffectivePolicy(DmarcParsed parsed, DmarcRecordSource source, string publishingDomain, DeliverabilityReport report)
+        {
+            string? published = parsed.Policy;
+            string? subdomain = parsed.SubdomainPolicy;
+            DmarcPolicy policy = DmarcPolicy.Missing;
+            if (parsed.HasPolicy && published != null)
+            {
+                string effective = published;
+                if (source == DmarcRecordSource.Organizational && subdomain != null)
                 {
-                    dmarc.Add(record);
+                    effective = subdomain;
+                }
+                policy = ToPolicy(effective);
+
+                if (string.Equals(published, "none", StringComparison.Ordinal))
+                {
+                    report.Add(Finding(
+                        "dmarc.policy-none",
+                        DeliverabilitySeverity.Info,
+                        DmarcRecordPrefix + publishingDomain + " asks receivers to take no action on a failed message (p=none), which meets the Gmail and Yahoo minimum for bulk senders; quarantine or reject protects the domain.",
+                        "p=none",
+                        FindingLinks.DmarcTags));
                 }
             }
-            return dmarc;
+
+            if (parsed.HasPolicy && published != null && subdomain != null && Strength(subdomain) < Strength(published))
+            {
+                report.Add(Finding(
+                    "dmarc.subdomain-weaker",
+                    DeliverabilitySeverity.Info,
+                    DmarcRecordPrefix + publishingDomain + " asks for " + published + " on the domain but only " + subdomain + " on its subdomains, so a subdomain is easier to spoof than the domain itself.",
+                    "p=" + published + " sp=" + subdomain,
+                    FindingLinks.DmarcTags));
+            }
+            return policy;
+        }
+
+        /// <summary>Builds a finding.</summary>
+        /// <param name="code">The stable dotted code.</param>
+        /// <param name="severity">How much it matters.</param>
+        /// <param name="message">The explanation.</param>
+        /// <param name="evidence">The record, tag or name it is about.</param>
+        /// <param name="docUrl">The RFC 7489 section that explains the rule.</param>
+        /// <returns>The finding.</returns>
+        private static DeliverabilityFinding Finding(string code, DeliverabilitySeverity severity, string message, string evidence, string docUrl)
+        {
+            return new DeliverabilityFinding(code, severity, message, evidence, docUrl);
         }
 
         /// <summary>
-        /// Reports a TXT record that carries <c>v=DMARC1</c> outside the first tag position. Discovery discards such a
-        /// record (RFC 7489 section 6.6.3), so it never decides the policy, but the order is still the publisher's
-        /// mistake and the record is reported as <c>dmarc.syntax</c>.
+        /// Tells whether an authorization answer carries the version tag, which is all RFC 7489 section 7.1 requires of
+        /// the record.
         /// </summary>
-        /// <param name="name">The name that was queried.</param>
-        /// <param name="records">The TXT records of that name.</param>
-        /// <param name="report">The report the findings go into.</param>
-        private static void ReportMisplacedRecords(string name, IReadOnlyList<string> records, DeliverabilityReport report)
+        /// <param name="records">The TXT records of the authorization name.</param>
+        /// <returns>True when one record starts with <c>v=DMARC1</c>.</returns>
+        private static bool HasVersionRecord(IReadOnlyList<string> records)
         {
             for (int i = 0; i < records.Count; i++)
             {
-                string record = records[i].Trim();
-                if (record.Length == 0 || IsDmarcRecord(record))
-                {
-                    continue;
-                }
-                if (!CarriesVersionTag(record))
-                {
-                    continue;
-                }
-                report.Add(Finding(
-                    "dmarc.syntax",
-                    DeliverabilitySeverity.Error,
-                    "The TXT record at " + name + " carries v=DMARC1 but not as its first tag, so receivers discard it as a DMARC record.",
-                    record,
-                    TagDoc));
-            }
-        }
-
-        /// <summary>Tells whether a TXT record carries the <c>v=DMARC1</c> tag in any position.</summary>
-        /// <param name="record">The TXT record, trimmed.</param>
-        /// <returns>True when one part is the version tag.</returns>
-        private static bool CarriesVersionTag(string record)
-        {
-            string[] parts = record.Split(';');
-            for (int i = 0; i < parts.Length; i++)
-            {
-                string segment = parts[i].Trim();
-                int equals = segment.IndexOf('=');
-                if (equals <= 0)
-                {
-                    continue;
-                }
-                string tagName = segment.Substring(0, equals).Trim();
-                string tagValue = segment.Substring(equals + 1).Trim();
-                if (string.Equals(tagName, VersionTag, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(tagValue, VersionValue, StringComparison.Ordinal))
+                if (IsDmarcRecord(records[i].Trim()))
                 {
                     return true;
                 }
@@ -610,37 +458,6 @@ namespace AnointedAutomation.Deliverability.Dmarc
             return false;
         }
 
-        /// <summary>
-        /// Tells whether an authorization answer carries the version tag, which is all RFC 7489 section 7.1 requires of
-        /// the record.
-        /// </summary>
-        /// <param name="records">The TXT records of the authorization name.</param>
-        /// <returns>True when one record starts with <c>v=DMARC1</c>.</returns>
-        private static bool HasVersionRecord(IReadOnlyList<string> records)
-        {
-            for (int i = 0; i < records.Count; i++)
-            {
-                if (IsDmarcRecord(records[i].Trim()))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /// <summary>Normalizes a DNS name: trimmed, one trailing dot removed, lower case.</summary>
-        /// <param name="name">The name.</param>
-        /// <returns>The normalized name.</returns>
-        private static string NormalizeName(string name)
-        {
-            string trimmed = name.Trim();
-            if (trimmed.EndsWith(".", StringComparison.Ordinal))
-            {
-                trimmed = trimmed.Substring(0, trimmed.Length - 1);
-            }
-            return trimmed.ToLowerInvariant();
-        }
-
         /// <summary>Tells whether a name is a domain or one of its subdomains.</summary>
         /// <param name="name">The normalized name.</param>
         /// <param name="parent">The normalized parent domain.</param>
@@ -652,51 +469,6 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 return true;
             }
             return name.EndsWith("." + parent, StringComparison.OrdinalIgnoreCase);
-        }
-
-        /// <summary>Takes the lower-cased policy name of a valid <c>p</c> or <c>sp</c> value.</summary>
-        /// <param name="value">The tag value.</param>
-        /// <returns><c>none</c>, <c>quarantine</c> or <c>reject</c>, or null when the value names no policy.</returns>
-        private static string? PolicyName(string value)
-        {
-            string lower = value.ToLowerInvariant();
-            if (string.Equals(lower, "none", StringComparison.Ordinal)
-                || string.Equals(lower, "quarantine", StringComparison.Ordinal)
-                || string.Equals(lower, "reject", StringComparison.Ordinal))
-            {
-                return lower;
-            }
-            return null;
-        }
-
-        /// <summary>Takes the alignment mode of an <c>adkim</c> or <c>aspf</c> value.</summary>
-        /// <param name="value">The tag value.</param>
-        /// <returns><c>r</c> or <c>s</c>, or null when the value is neither.</returns>
-        private static char? Alignment(string value)
-        {
-            if (string.IsNullOrEmpty(value))
-            {
-                return null;
-            }
-            char mode = char.ToLowerInvariant(value[0]);
-            if (value.Length == 1 && (mode == 'r' || mode == 's'))
-            {
-                return mode;
-            }
-            return null;
-        }
-
-        /// <summary>Takes the scheme of a URI, or null when it has none.</summary>
-        /// <param name="uri">The URI.</param>
-        /// <returns>The text before the first colon, or null.</returns>
-        private static string? SchemeOf(string uri)
-        {
-            int colon = uri.IndexOf(':');
-            if (colon <= 0)
-            {
-                return null;
-            }
-            return uri.Substring(0, colon);
         }
 
         /// <summary>Takes the destination domain of a <c>mailto</c> URI.</summary>
@@ -725,7 +497,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
             {
                 return null;
             }
-            string target = rest.Substring(at + 1).Trim().TrimEnd(new char[] { '.' });
+            string target = rest.Substring(at + 1).Trim().TrimEnd('.');
             if (target.Length == 0)
             {
                 return null;
@@ -733,20 +505,317 @@ namespace AnointedAutomation.Deliverability.Dmarc
             return target.ToLowerInvariant();
         }
 
-        /// <summary>Maps a policy name to the reported policy.</summary>
-        /// <param name="name">The policy name.</param>
-        /// <returns>The policy.</returns>
-        private static DmarcPolicy ToPolicy(string name)
+        /// <summary>Builds the finding for a domain with no DMARC record anywhere it was looked for.</summary>
+        /// <param name="domain">The domain with no record.</param>
+        /// <param name="organizationalDomain">The organizational domain that was tried, or null when it was not.</param>
+        /// <returns>The error finding.</returns>
+        private static DeliverabilityFinding Missing(string domain, string? organizationalDomain)
         {
-            if (string.Equals(name, "none", StringComparison.Ordinal))
+            if (organizationalDomain == null)
             {
-                return DmarcPolicy.NoneMonitor;
+                return Finding(
+                    "dmarc.missing",
+                    DeliverabilitySeverity.Error,
+                    "The domain " + domain + " publishes no DMARC record, so receivers have no policy for it and its subdomains.",
+                    "no v=DMARC1 TXT record at _dmarc." + domain,
+                    FindingLinks.DmarcDiscovery);
             }
-            if (string.Equals(name, "quarantine", StringComparison.Ordinal))
+            return Finding(
+                "dmarc.missing",
+                DeliverabilitySeverity.Error,
+                "The domain " + domain + " and its organizational domain " + organizationalDomain + " publish no DMARC record, so receivers have no policy for it.",
+                "no v=DMARC1 TXT record at _dmarc." + domain + " or _dmarc." + organizationalDomain,
+                FindingLinks.DmarcDiscovery);
+        }
+
+        /// <summary>Builds the finding for a name that publishes more than one DMARC record.</summary>
+        /// <param name="name">The name that holds the records.</param>
+        /// <param name="records">The DMARC records found.</param>
+        /// <returns>The error finding.</returns>
+        private static DeliverabilityFinding MultipleRecords(string name, List<string> records)
+        {
+            // The evidence sorts the records, so the answer order a resolver returns never changes the finding.
+            List<string> ordered = new List<string>(records);
+            ordered.Sort(StringComparer.Ordinal);
+            return Finding(
+                "dmarc.multiple-records",
+                DeliverabilitySeverity.Error,
+                "The name " + name + " publishes " + records.Count.ToString(CultureInfo.InvariantCulture)
+                + " DMARC records, and RFC 7489 allows one, so receivers treat the domain as having none.",
+                string.Join(" | ", ordered),
+                FindingLinks.DmarcDiscovery);
+        }
+
+        /// <summary>Normalizes a DNS name: trimmed, one trailing dot removed, lower case.</summary>
+        /// <param name="name">The name.</param>
+        /// <returns>The normalized name.</returns>
+        private static string NormalizeName(string name)
+        {
+            string trimmed = name.Trim();
+            if (trimmed.EndsWith(".", StringComparison.Ordinal))
             {
-                return DmarcPolicy.Quarantine;
+                trimmed = trimmed.Substring(0, trimmed.Length - 1);
             }
-            return DmarcPolicy.Reject;
+            return trimmed.ToLowerInvariant();
+        }
+
+        /// <summary>Reads the tags of one record and reports the tag-level problems.</summary>
+        /// <param name="publishingDomain">The domain that publishes the record.</param>
+        /// <param name="record">The record text.</param>
+        /// <param name="report">The report the findings go into.</param>
+        /// <returns>The parsed tags and whether they name a usable policy.</returns>
+        private static DmarcParsed Parse(string publishingDomain, string record, DeliverabilityReport report)
+        {
+            DmarcParsed parsed = new DmarcParsed();
+            List<DmarcTag> tags = ParseTags(publishingDomain, record, report);
+            bool policyValid = ParsePolicy(parsed, tags, publishingDomain, record, report);
+
+            for (int i = 1; i < tags.Count; i++)
+            {
+                DmarcTag tag = tags[i];
+                switch (tag.Name.ToLowerInvariant())
+                {
+                    case "sp":
+                        ParseSubdomain(parsed, tag, publishingDomain, report);
+                        break;
+                    case "pct":
+                        ParsePercentage(parsed, tag, publishingDomain, report);
+                        break;
+                    case "adkim":
+                    case "aspf":
+                        ParseAlignment(parsed, tag, publishingDomain, report);
+                        break;
+                    case "rua":
+                        parsed.RuaPresent = true;
+                        AddReportUris(publishingDomain, "rua", tag.Value, parsed.Rua, report);
+                        break;
+                    case "ruf":
+                        AddReportUris(publishingDomain, "ruf", tag.Value, parsed.Ruf, report);
+                        break;
+                }
+            }
+
+            parsed.HasPolicy = policyValid;
+            return parsed;
+        }
+
+        private static void ParseAlignment(DmarcParsed parsed, DmarcTag tag, string publishingDomain, DeliverabilityReport report)
+        {
+            string name = tag.Name.ToLowerInvariant();
+            char? alignment = Alignment(tag.Value);
+            if (!alignment.HasValue)
+            {
+                report.Add(Finding(
+                    "dmarc.alignment-invalid",
+                    DeliverabilitySeverity.Error,
+                    DmarcRecordPrefix + publishingDomain + " sets " + name + "=" + tag.Value + ", which is neither r (relaxed) nor s (strict).",
+                    tag.Raw,
+                    FindingLinks.DmarcTags));
+            }
+            else if (string.Equals(name, "adkim", StringComparison.Ordinal))
+            {
+                parsed.Adkim = alignment;
+            }
+            else
+            {
+                parsed.Aspf = alignment;
+            }
+        }
+
+        private static void ParsePercentage(DmarcParsed parsed, DmarcTag tag, string publishingDomain, DeliverabilityReport report)
+        {
+            int pct;
+            if (!int.TryParse(tag.Value, NumberStyles.None, CultureInfo.InvariantCulture, out pct) || pct < 0 || pct > 100)
+            {
+                report.Add(Finding(
+                    DmarcSyntaxCode,
+                    DeliverabilitySeverity.Error,
+                    DmarcRecordPrefix + publishingDomain + " sets pct=" + tag.Value + ", which is not a whole number from 0 to 100.",
+                    tag.Raw,
+                    FindingLinks.DmarcTags));
+            }
+            else
+            {
+                parsed.Pct = pct;
+            }
+        }
+
+        private static bool ParsePolicy(DmarcParsed parsed, List<DmarcTag> tags, string publishingDomain, string record, DeliverabilityReport report)
+        {
+            int policyIndex = -1;
+            for (int i = 0; i < tags.Count; i++)
+            {
+                if (string.Equals(tags[i].Name, "p", StringComparison.OrdinalIgnoreCase))
+                {
+                    policyIndex = i;
+                    break;
+                }
+            }
+
+            bool policyValid = false;
+            if (policyIndex < 0)
+            {
+                report.Add(Finding(
+                    "dmarc.policy-invalid",
+                    DeliverabilitySeverity.Error,
+                    DmarcRecordPrefix + publishingDomain + " has no p tag, and RFC 7489 requires one that names the policy.",
+                    record,
+                    FindingLinks.DmarcTags));
+            }
+            else if (policyIndex != 1)
+            {
+                report.Add(Finding(
+                    DmarcSyntaxCode,
+                    DeliverabilitySeverity.Error,
+                    DmarcRecordPrefix + publishingDomain + " does not put the p tag second, which the RFC 7489 section 6.3 grammar requires.",
+                    tags[policyIndex].Raw,
+                    FindingLinks.DmarcTags));
+            }
+            else
+            {
+                string? policy = PolicyName(tags[policyIndex].Value);
+                if (policy == null)
+                {
+                    report.Add(Finding(
+                        "dmarc.policy-invalid",
+                        DeliverabilitySeverity.Error,
+                        DmarcRecordPrefix + publishingDomain + " sets p=" + tags[policyIndex].Value + ", which is not none, quarantine or reject.",
+                        tags[policyIndex].Raw,
+                        FindingLinks.DmarcTags));
+                }
+                else
+                {
+                    parsed.Policy = policy;
+                    policyValid = true;
+                }
+            }
+            return policyValid;
+        }
+
+        private static void ParseSubdomain(DmarcParsed parsed, DmarcTag tag, string publishingDomain, DeliverabilityReport report)
+        {
+            string? subdomain = PolicyName(tag.Value);
+            if (subdomain == null)
+            {
+                report.Add(Finding(
+                    "dmarc.policy-invalid",
+                    DeliverabilitySeverity.Error,
+                    DmarcRecordPrefix + publishingDomain + " sets sp=" + tag.Value + ", which is not none, quarantine or reject.",
+                    tag.Raw,
+                    FindingLinks.DmarcTags));
+            }
+            else
+            {
+                parsed.SubdomainPolicy = subdomain;
+            }
+        }
+
+        private static List<DmarcTag> ParseTags(string publishingDomain, string record, DeliverabilityReport report)
+        {
+            List<DmarcTag> tags = new List<DmarcTag>();
+
+            string[] parts = record.Split(';');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string segment = parts[i].Trim();
+                if (segment.Length == 0)
+                {
+                    continue;
+                }
+                int equals = segment.IndexOf('=');
+                if (equals <= 0)
+                {
+                    report.Add(Finding(
+                        DmarcSyntaxCode,
+                        DeliverabilitySeverity.Error,
+                        DmarcRecordPrefix + publishingDomain + " has a part that is not tag=value: " + segment + ".",
+                        segment,
+                        FindingLinks.DmarcTags));
+                    continue;
+                }
+
+                DmarcTag tag = new DmarcTag();
+                tag.Name = segment.Substring(0, equals).Trim();
+                tag.Value = segment.Substring(equals + 1).Trim();
+                tag.Raw = segment;
+                tags.Add(tag);
+            }
+            return tags;
+        }
+
+        /// <summary>Takes the lower-cased policy name of a valid <c>p</c> or <c>sp</c> value.</summary>
+        /// <param name="value">The tag value.</param>
+        /// <returns><c>none</c>, <c>quarantine</c> or <c>reject</c>, or null when the value names no policy.</returns>
+        private static string? PolicyName(string value)
+        {
+            string lower = value.ToLowerInvariant();
+            if (string.Equals(lower, "none", StringComparison.Ordinal)
+                || string.Equals(lower, "quarantine", StringComparison.Ordinal)
+                || string.Equals(lower, "reject", StringComparison.Ordinal))
+            {
+                return lower;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Reports a TXT record that carries <c>v=DMARC1</c> outside the first tag position. Discovery discards such a
+        /// record (RFC 7489 section 6.6.3), so it never decides the policy, but the order is still the publisher's
+        /// mistake and the record is reported as <c>dmarc.syntax</c>.
+        /// </summary>
+        /// <param name="name">The name that was queried.</param>
+        /// <param name="records">The TXT records of that name.</param>
+        /// <param name="report">The report the findings go into.</param>
+        private static void ReportMisplacedRecords(string name, IReadOnlyList<string> records, DeliverabilityReport report)
+        {
+            for (int i = 0; i < records.Count; i++)
+            {
+                string record = records[i].Trim();
+                if (record.Length == 0 || IsDmarcRecord(record))
+                {
+                    continue;
+                }
+                if (!CarriesVersionTag(record))
+                {
+                    continue;
+                }
+                report.Add(Finding(
+                    DmarcSyntaxCode,
+                    DeliverabilitySeverity.Error,
+                    "The TXT record at " + name + " carries v=DMARC1 but not as its first tag, so receivers discard it as a DMARC record.",
+                    record,
+                    FindingLinks.DmarcTags));
+            }
+        }
+
+        /// <summary>Takes the scheme of a URI, or null when it has none.</summary>
+        /// <param name="uri">The URI.</param>
+        /// <returns>The text before the first colon, or null.</returns>
+        private static string? SchemeOf(string uri)
+        {
+            int colon = uri.IndexOf(':');
+            if (colon <= 0)
+            {
+                return null;
+            }
+            return uri.Substring(0, colon);
+        }
+
+        /// <summary>Keeps the TXT records that carry a <c>v=DMARC1</c> tag, trimmed, in answer order.</summary>
+        /// <param name="records">The TXT records of one name.</param>
+        /// <returns>The DMARC records.</returns>
+        private static List<string> SelectRecords(IReadOnlyList<string> records)
+        {
+            List<string> dmarc = new List<string>();
+            for (int i = 0; i < records.Count; i++)
+            {
+                string record = records[i].Trim();
+                if (IsDmarcRecord(record))
+                {
+                    dmarc.Add(record);
+                }
+            }
+            return dmarc;
         }
 
         /// <summary>Ranks a policy from weakest to strongest: none, quarantine, reject.</summary>
@@ -765,72 +834,20 @@ namespace AnointedAutomation.Deliverability.Dmarc
             return 2;
         }
 
-        /// <summary>Builds a finding.</summary>
-        /// <param name="code">The stable dotted code.</param>
-        /// <param name="severity">How much it matters.</param>
-        /// <param name="message">The explanation.</param>
-        /// <param name="evidence">The record, tag or name it is about.</param>
-        /// <param name="docUrl">The RFC 7489 section that explains the rule.</param>
-        /// <returns>The finding.</returns>
-        private static DeliverabilityFinding Finding(string code, DeliverabilitySeverity severity, string message, string evidence, string docUrl)
+        /// <summary>Maps a policy name to the reported policy.</summary>
+        /// <param name="name">The policy name.</param>
+        /// <returns>The policy.</returns>
+        private static DmarcPolicy ToPolicy(string name)
         {
-            return new DeliverabilityFinding(code, severity, message, evidence, docUrl);
-        }
-
-        /// <summary>Builds the finding for a domain with no DMARC record anywhere it was looked for.</summary>
-        /// <param name="domain">The domain with no record.</param>
-        /// <param name="organizationalDomain">The organizational domain that was tried, or null when it was not.</param>
-        /// <returns>The error finding.</returns>
-        private static DeliverabilityFinding Missing(string domain, string? organizationalDomain)
-        {
-            if (organizationalDomain == null)
+            if (string.Equals(name, "none", StringComparison.Ordinal))
             {
-                return Finding(
-                    "dmarc.missing",
-                    DeliverabilitySeverity.Error,
-                    "The domain " + domain + " publishes no DMARC record, so receivers have no policy for it and its subdomains.",
-                    "no v=DMARC1 TXT record at _dmarc." + domain,
-                    DiscoveryDoc);
+                return DmarcPolicy.NoneMonitor;
             }
-            return Finding(
-                "dmarc.missing",
-                DeliverabilitySeverity.Error,
-                "The domain " + domain + " and its organizational domain " + organizationalDomain + " publish no DMARC record, so receivers have no policy for it.",
-                "no v=DMARC1 TXT record at _dmarc." + domain + " or _dmarc." + organizationalDomain,
-                DiscoveryDoc);
-        }
-
-        /// <summary>Builds the finding for a name that publishes more than one DMARC record.</summary>
-        /// <param name="name">The name that holds the records.</param>
-        /// <param name="records">The DMARC records found.</param>
-        /// <returns>The error finding.</returns>
-        private static DeliverabilityFinding MultipleRecords(string name, List<string> records)
-        {
-            // The evidence sorts the records, so the answer order a resolver returns never changes the finding.
-            List<string> ordered = new List<string>(records);
-            ordered.Sort(StringComparer.Ordinal);
-            return Finding(
-                "dmarc.multiple-records",
-                DeliverabilitySeverity.Error,
-                "The name " + name + " publishes " + records.Count.ToString(CultureInfo.InvariantCulture)
-                + " DMARC records, and RFC 7489 allows one, so receivers treat the domain as having none.",
-                string.Join(" | ", ordered),
-                DiscoveryDoc);
-        }
-
-        /// <summary>Builds the finding for a DNS answer that leaves the policy undetermined.</summary>
-        /// <param name="type">The record type queried.</param>
-        /// <param name="name">The name queried.</param>
-        /// <param name="status">The answer status.</param>
-        /// <returns>The warning finding.</returns>
-        private static DeliverabilityFinding DnsError(string type, string name, DnsStatus status)
-        {
-            return Finding(
-                "dmarc.dns-error",
-                DeliverabilitySeverity.Warning,
-                "The DNS " + type + " query for " + name + " returned " + status + ", so the DMARC policy is undetermined.",
-                type + " " + name + " returned " + status,
-                DiscoveryDoc);
+            if (string.Equals(name, "quarantine", StringComparison.Ordinal))
+            {
+                return DmarcPolicy.Quarantine;
+            }
+            return DmarcPolicy.Reject;
         }
 
         /// <summary>Builds a result for a record that could not be used.</summary>
@@ -845,44 +862,53 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 null,
                 DmarcRecordSource.None,
                 policy,
-                null,
-                null,
-                null,
-                Array.Empty<string>(),
-                Array.Empty<string>(),
+                (null, null, null),
+                (Array.Empty<string>(), Array.Empty<string>()),
                 report.Findings);
         }
 
         /// <summary>One parsed record: the tags the checks read and whether they name a usable policy.</summary>
         private sealed class DmarcParsed
         {
-            public string? Policy { get; set; }
-
-            public string? SubdomainPolicy { get; set; }
-
-            public int? Pct { get; set; }
-
+            [System.Text.Json.Serialization.JsonPropertyOrder(3)]
             public char? Adkim { get; set; }
 
+            [System.Text.Json.Serialization.JsonPropertyOrder(4)]
             public char? Aspf { get; set; }
 
+            [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+            public bool HasPolicy { get; set; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+            public int? Pct { get; set; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+            public string? Policy { get; set; }
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(5)]
             public List<string> Rua { get; } = new List<string>();
 
-            public List<string> Ruf { get; } = new List<string>();
-
+            [System.Text.Json.Serialization.JsonPropertyOrder(7)]
             public bool RuaPresent { get; set; }
 
-            public bool HasPolicy { get; set; }
+            [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+            public List<string> Ruf { get; } = new List<string>();
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+            public string? SubdomainPolicy { get; set; }
         }
 
         /// <summary>One <c>tag=value</c> pair of a record.</summary>
         private sealed class DmarcTag
         {
+            [System.Text.Json.Serialization.JsonPropertyOrder(0)]
             public string Name { get; set; } = string.Empty;
 
-            public string Value { get; set; } = string.Empty;
-
+            [System.Text.Json.Serialization.JsonPropertyOrder(2)]
             public string Raw { get; set; } = string.Empty;
+
+            [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+            public string Value { get; set; } = string.Empty;
         }
     }
 }

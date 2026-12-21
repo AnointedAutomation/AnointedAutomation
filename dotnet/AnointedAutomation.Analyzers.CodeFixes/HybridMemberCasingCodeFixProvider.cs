@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Composition;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
@@ -62,7 +63,7 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             }
 
             SyntaxNode node = root.FindNode(context.Span, getInnermostNodeForTie: true);
-            ISymbol? symbol = MemberSymbol(model, node, expected);
+            ISymbol? symbol = MemberSymbol(model, node);
             if (symbol == null)
             {
                 return;
@@ -80,38 +81,6 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                     createChangedDocument: cancellationToken => RenameAsync(context.Document, symbol, expected, cancellationToken),
                     equivalenceKey: DiagnosticIds.Rule7),
                 diagnostic);
-        }
-
-        private static ISymbol? MemberSymbol(SemanticModel model, SyntaxNode node, string expected)
-        {
-            if (node is VariableDeclaratorSyntax declarator)
-            {
-                return model.GetDeclaredSymbol(declarator);
-            }
-
-            if (node is PropertyDeclarationSyntax property)
-            {
-                return model.GetDeclaredSymbol(property);
-            }
-
-            // A record positional parameter is checked through the property it declares, so the fix renames that
-            // property and the parameter follows.
-            if (node is ParameterSyntax parameter)
-            {
-                IParameterSymbol? parameterSymbol = model.GetDeclaredSymbol(parameter) as IParameterSymbol;
-                if (parameterSymbol != null && parameterSymbol.ContainingSymbol is INamedTypeSymbol owner)
-                {
-                    foreach (ISymbol candidate in owner.GetMembers(parameterSymbol.Name))
-                    {
-                        if (candidate is IPropertySymbol)
-                        {
-                            return candidate;
-                        }
-                    }
-                }
-            }
-
-            return null;
         }
 
         /// <summary>
@@ -135,57 +104,15 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 document.Project.Solution,
                 cancellationToken).ConfigureAwait(false);
 
-            foreach (ReferencedSymbol reference in references)
+            foreach (ReferenceLocation location in references.SelectMany(reference => reference.Locations))
             {
-                foreach (ReferenceLocation location in reference.Locations)
+                if (await HasLocationCollisionAsync(
+                        document,
+                        location,
+                        (symbol, newName),
+                        cancellationToken).ConfigureAwait(false))
                 {
-                    if (!location.Location.IsInSource)
-                    {
-                        continue;
-                    }
-
-                    Document? referenceDocument = document.Project.Solution.GetDocument(location.Document.Id);
-                    if (referenceDocument == null)
-                    {
-                        continue;
-                    }
-
-                    SemanticModel? referenceModel = await referenceDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-                    if (referenceModel != null
-                        && HasLocalCollision(referenceModel, location.Location.SourceSpan.Start, symbol, newName))
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-
-        private static bool HasTypeCollision(ISymbol symbol, string newName)
-        {
-            for (INamedTypeSymbol? current = symbol.ContainingType; current != null; current = current.BaseType)
-            {
-                foreach (ISymbol candidate in current.GetMembers(newName))
-                {
-                    if (!SymbolEqualityComparer.Default.Equals(candidate, symbol))
-                    {
-                        return true;
-                    }
-                }
-
-                foreach (ISymbol candidate in current.GetMembers())
-                {
-                    if (candidate is IMethodSymbol method)
-                    {
-                        foreach (IParameterSymbol parameter in method.Parameters)
-                        {
-                            if (string.Equals(parameter.Name, newName, StringComparison.Ordinal))
-                            {
-                                return true;
-                            }
-                        }
-                    }
+                    return true;
                 }
             }
 
@@ -210,6 +137,73 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             return false;
         }
 
+        private static async Task<bool> HasLocationCollisionAsync(
+            Document document,
+            ReferenceLocation location,
+            (ISymbol Symbol, string NewName) target,
+            CancellationToken cancellationToken)
+        {
+            if (!location.Location.IsInSource)
+            {
+                return false;
+            }
+
+            Document? referenceDocument = document.Project.Solution.GetDocument(location.Document.Id);
+            if (referenceDocument == null)
+            {
+                return false;
+            }
+
+            SemanticModel? referenceModel = await referenceDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+            return referenceModel != null
+                && HasLocalCollision(referenceModel, location.Location.SourceSpan.Start, target.Symbol, target.NewName);
+        }
+
+        private static bool HasTypeCollision(ISymbol symbol, string newName)
+        {
+            for (INamedTypeSymbol? current = symbol.ContainingType; current != null; current = current.BaseType)
+            {
+                if (current.GetMembers(newName).Any(candidate => !SymbolEqualityComparer.Default.Equals(candidate, symbol)))
+                {
+                    return true;
+                }
+
+                if (current.GetMembers().OfType<IMethodSymbol>().Any(method =>
+                    method.Parameters.Any(parameter => string.Equals(parameter.Name, newName, StringComparison.Ordinal))))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static ISymbol? MemberSymbol(SemanticModel model, SyntaxNode node)
+        {
+            if (node is VariableDeclaratorSyntax declarator)
+            {
+                return model.GetDeclaredSymbol(declarator);
+            }
+
+            if (node is PropertyDeclarationSyntax property)
+            {
+                return model.GetDeclaredSymbol(property);
+            }
+
+            // A record positional parameter is checked through the property it declares, so the fix renames that
+            // property and the parameter follows.
+            if (node is ParameterSyntax parameter)
+            {
+                IParameterSymbol? parameterSymbol = model.GetDeclaredSymbol(parameter) as IParameterSymbol;
+                if (parameterSymbol != null && parameterSymbol.ContainingSymbol is INamedTypeSymbol owner)
+                {
+                    return owner.GetMembers(parameterSymbol.Name).OfType<IPropertySymbol>().FirstOrDefault();
+                }
+            }
+
+            return null;
+        }
+
         private static async Task<Document> RenameAsync(Document document, ISymbol symbol, string newName, CancellationToken cancellationToken)
         {
             Solution renamed = await Renamer.RenameSymbolAsync(
@@ -219,7 +213,8 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 newName,
                 cancellationToken).ConfigureAwait(false);
 
-            return renamed.GetDocument(document.Id) ?? document;
+            return renamed.GetDocument(document.Id)
+                ?? throw new InvalidOperationException("The renamed solution lost the document containing the member.");
         }
     }
 }

@@ -22,14 +22,14 @@ namespace AnointedAutomation.Analyzers
         public const string AllowDelegateInvokeKey = "aa0004.allow_delegate_invoke";
 
         /// <summary>
-        /// Whether <c>x ??= Create()</c> (lazy initialization) is allowed. Default <c>false</c>.
-        /// </summary>
-        public const string AllowNullCoalescingAssignmentKey = "aa0004.allow_null_coalescing_assignment";
-
-        /// <summary>
         /// Whether test projects are exempt. Default <c>false</c>; a project sets it per folder in .editorconfig.
         /// </summary>
         public const string AllowInTestsKey = "aa0004.allow_in_tests";
+
+        /// <summary>
+        /// Whether <c>x ??= Create()</c> (lazy initialization) is allowed. Default <c>false</c>.
+        /// </summary>
+        public const string AllowNullCoalescingAssignmentKey = "aa0004.allow_null_coalescing_assignment";
 
         internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0004.md";
 
@@ -115,35 +115,10 @@ namespace AnointedAutomation.Analyzers
                 return;
             }
 
-            switch (operation)
+            Location? location = NonCompliantLocation(operation, reader, tree);
+            if (location != null)
             {
-                case ICoalesceOperation coalesce:
-                    if (IsThrowExpression(coalesce.WhenNull))
-                    {
-                        return;
-                    }
-
-                    Report(context, OperatorLocation(coalesce.Syntax));
-                    return;
-                case ICoalesceAssignmentOperation assignment:
-                    if (reader.GetBool(tree, AllowNullCoalescingAssignmentKey, defaultValue: false))
-                    {
-                        return;
-                    }
-
-                    Report(context, OperatorLocation(assignment.Syntax));
-                    return;
-                case IConditionalAccessOperation access:
-                    if (reader.GetBool(tree, AllowDelegateInvokeKey, defaultValue: true)
-                        && IsStatementDelegateInvoke(access))
-                    {
-                        return;
-                    }
-
-                    Report(context, OperatorLocation(access.Syntax));
-                    return;
-                default:
-                    return;
+                context.ReportDiagnostic(Diagnostic.Create(Rule, location));
             }
         }
 
@@ -156,6 +131,26 @@ namespace AnointedAutomation.Analyzers
             }
 
             return current is IThrowOperation;
+        }
+
+        private static Location? NonCompliantLocation(IOperation operation, AnalyzerOptionsReader reader, SyntaxTree tree)
+        {
+            switch (operation)
+            {
+                case ICoalesceOperation coalesce:
+                    return IsThrowExpression(coalesce.WhenNull) ? null : OperatorLocation(coalesce.Syntax);
+                case ICoalesceAssignmentOperation assignment:
+                    return reader.GetBool(tree, AllowNullCoalescingAssignmentKey, defaultValue: false)
+                        ? null
+                        : OperatorLocation(assignment.Syntax);
+                case IConditionalAccessOperation access:
+                    return reader.GetBool(tree, AllowDelegateInvokeKey, defaultValue: true)
+                        && IsStatementDelegateInvoke(access)
+                        ? null
+                        : OperatorLocation(access.Syntax);
+                default:
+                    return null;
+            }
         }
 
         private static Location OperatorLocation(SyntaxNode syntax)
@@ -174,9 +169,5 @@ namespace AnointedAutomation.Analyzers
             }
         }
 
-        private static void Report(OperationAnalysisContext context, Location location)
-        {
-            context.ReportDiagnostic(Diagnostic.Create(Rule, location));
-        }
     }
 }

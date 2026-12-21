@@ -53,7 +53,7 @@ Org: AnointedAutomation on GitHub. Umbrella site: anointed.company.
 
 ## Landmines
 - Any change under `js/` bumps and republishes the npm package; do not touch `js/anointed-sso/README.md` casually.
-- Adding a package: update the lists in `version-increment.yml`, `nuget-publish.yml`, `dotnet/publish-packages.sh`, root README, and `dotnet/PUBLISHING.md`.
+- Adding a package: no workflow or script list to edit; `.github/scripts/dotnet-packages.sh` finds every packable csproj and orders it by its references. Add the root README row and `dotnet/PUBLISHING.md`; never list packages in a workflow.
 - Templates reference SSO and SSO.UI with `Version="*"` in `dotnet/templates/AnointedAutomation.Templates/content/*/*.csproj` (own packages are never pinned); version-increment must not pin them.
 - SSO.Owin is net472: its tests target net48 only and run on Windows (`test-owin-windows` job). All .NET tests use xunit.
 - When packages, versions, or public types change, update `llms.txt`, `llms.md`, `llms.json` in the same change.

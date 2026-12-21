@@ -12,29 +12,6 @@ namespace AnointedAutomation.Algorithms.Color
     /// </summary>
     public static class SrgbColor
     {
-        /// <summary>
-        /// Converts one sRGB channel to linear light, as the fork's <c>MathUtil.SRgbToLinear(float)</c> does.
-        /// </summary>
-        /// <param name="value">The sRGB channel, usually in [0, 1].</param>
-        /// <returns>The linear light value, usually in [0, 1].</returns>
-        /// <exception cref="ArgumentOutOfRangeException">The value is NaN.</exception>
-        /// <example>A mid grey on screen: <c>SRgbToLinear(0.5)</c> returns 0.21404114048223255.</example>
-        [Algorithm(
-            "srgb-to-linear",
-            "Convert color brightness from the screen (sRGB) to linear light for correct blending and lighting.",
-            "value (double, 0 to 1)",
-            "double, linear light",
-            "srgb-to-linear 0.5 => 0.21404114048223255")]
-        public static double SRgbToLinear(double value)
-        {
-            InputGuard.NotNaN(value, nameof(value));
-            if (value < 0.04045)
-            {
-                return value / 12.92;
-            }
-
-            return Math.Pow((value + 0.055) / 1.055, 2.4);
-        }
 
         /// <summary>
         /// Converts one linear light channel to its sRGB encoding, as the fork's <c>MathUtil.LinearToSRgb(float)</c> does.
@@ -58,6 +35,29 @@ namespace AnointedAutomation.Algorithms.Color
             }
 
             return (1.055 * Math.Pow(value, 1 / 2.4)) - 0.055;
+        }
+        /// <summary>
+        /// Converts one sRGB channel to linear light, as the fork's <c>MathUtil.SRgbToLinear(float)</c> does.
+        /// </summary>
+        /// <param name="value">The sRGB channel, usually in [0, 1].</param>
+        /// <returns>The linear light value, usually in [0, 1].</returns>
+        /// <exception cref="ArgumentOutOfRangeException">The value is NaN.</exception>
+        /// <example>A mid grey on screen: <c>SRgbToLinear(0.5)</c> returns 0.21404114048223255.</example>
+        [Algorithm(
+            "srgb-to-linear",
+            "Convert color brightness from the screen (sRGB) to linear light for correct blending and lighting.",
+            "value (double, 0 to 1)",
+            "double, linear light",
+            "srgb-to-linear 0.5 => 0.21404114048223255")]
+        public static double SRgbToLinear(double value)
+        {
+            InputGuard.NotNaN(value, nameof(value));
+            if (value < 0.04045)
+            {
+                return value / 12.92;
+            }
+
+            return Math.Pow((value + 0.055) / 1.055, 2.4);
         }
     }
 }

@@ -63,35 +63,14 @@ namespace AnointedAutomation.A11yAudit.Report
             }
         }
 
-        /// <summary>Writes one page.</summary>
-        /// <param name="json">The writer.</param>
-        /// <param name="page">The page to write.</param>
-        private static void WritePage(Utf8JsonWriter json, A11yPageResult page)
+        /// <summary>Counts the failed findings with one impact.</summary>
+        /// <param name="site">The run to read.</param>
+        /// <param name="impact">The impact to count.</param>
+        /// <returns>The count, or 0 when there is none.</returns>
+        private static int Count(A11ySiteResult site, A11yImpact impact)
         {
-            json.WriteStartObject();
-            json.WriteString("url", page.Url);
-            WriteNullableString(json, "finalUrl", page.FinalUrl);
-            if (page.statusCode == null)
-            {
-                json.WriteNull("statusCode");
-            }
-            else
-            {
-                json.WriteNumber("statusCode", page.statusCode.Value);
-            }
-            WriteNullableString(json, "contentType", page.ContentType);
-            json.WriteNumber("bytesRead", page.bytesRead);
-            json.WriteBoolean("truncated", page.truncated);
-            WriteNullableString(json, "failure", page.Failure);
-
-            json.WriteStartArray("findings");
-            for (int i = 0; i < page.Findings.Count; i++)
-            {
-                WriteFinding(json, page.Findings[i]);
-            }
-            json.WriteEndArray();
-
-            json.WriteEndObject();
+            int count;
+            return site.FailedByImpact.TryGetValue(impact, out count) ? count : 0;
         }
 
         /// <summary>Writes one finding.</summary>
@@ -128,14 +107,35 @@ namespace AnointedAutomation.A11yAudit.Report
             json.WriteString(name, value);
         }
 
-        /// <summary>Counts the failed findings with one impact.</summary>
-        /// <param name="site">The run to read.</param>
-        /// <param name="impact">The impact to count.</param>
-        /// <returns>The count, or 0 when there is none.</returns>
-        private static int Count(A11ySiteResult site, A11yImpact impact)
+        /// <summary>Writes one page.</summary>
+        /// <param name="json">The writer.</param>
+        /// <param name="page">The page to write.</param>
+        private static void WritePage(Utf8JsonWriter json, A11yPageResult page)
         {
-            int count;
-            return site.FailedByImpact.TryGetValue(impact, out count) ? count : 0;
+            json.WriteStartObject();
+            json.WriteString("url", page.Url);
+            WriteNullableString(json, "finalUrl", page.FinalUrl);
+            if (page.statusCode == null)
+            {
+                json.WriteNull("statusCode");
+            }
+            else
+            {
+                json.WriteNumber("statusCode", page.statusCode.Value);
+            }
+            WriteNullableString(json, "contentType", page.ContentType);
+            json.WriteNumber("bytesRead", page.bytesRead);
+            json.WriteBoolean("truncated", page.truncated);
+            WriteNullableString(json, "failure", page.Failure);
+
+            json.WriteStartArray("findings");
+            for (int i = 0; i < page.Findings.Count; i++)
+            {
+                WriteFinding(json, page.Findings[i]);
+            }
+            json.WriteEndArray();
+
+            json.WriteEndObject();
         }
     }
 }

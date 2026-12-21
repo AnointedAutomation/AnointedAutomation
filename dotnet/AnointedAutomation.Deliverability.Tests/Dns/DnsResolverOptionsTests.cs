@@ -14,25 +14,12 @@ namespace AnointedAutomation.Deliverability.Tests.Dns
     /// </summary>
     public class DnsResolverOptionsTests
     {
-        /// <summary>Proves a zero timeout is refused, so a query can never be given no time at all.</summary>
-        [Fact]
-        public void ZeroTimeout_Throws()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => Options(TimeSpan.Zero, 1, 8));
-        }
 
         /// <summary>Proves an empty name server list is refused: there is no baked-in public server to fall back to.</summary>
         [Fact]
         public void EmptyNameservers_Throws()
         {
             Assert.Throws<ArgumentException>(() => new DnsResolverOptions(new List<IPAddress>(), TimeSpan.FromSeconds(5), 1, 8));
-        }
-
-        /// <summary>Proves a retry count above the documented bound is refused instead of quietly clamped.</summary>
-        [Fact]
-        public void TooManyRetries_Throws()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => Options(TimeSpan.FromSeconds(5), 4, 8));
         }
 
         /// <summary>Proves the recommended values are the ones the issue fixes, so a caller that picks them knows them.</summary>
@@ -45,6 +32,19 @@ namespace AnointedAutomation.Deliverability.Tests.Dns
             Assert.Equal(1, options.Retries);
             Assert.Equal(8, options.MaxConcurrency);
             Assert.Single(options.Nameservers);
+        }
+
+        /// <summary>Proves a retry count above the documented bound is refused instead of quietly clamped.</summary>
+        [Fact]
+        public void TooManyRetries_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => Options(TimeSpan.FromSeconds(5), 4, 8));
+        }
+        /// <summary>Proves a zero timeout is refused, so a query can never be given no time at all.</summary>
+        [Fact]
+        public void ZeroTimeout_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => Options(TimeSpan.Zero, 1, 8));
         }
 
         private static DnsResolverOptions Options(TimeSpan timeout, int retries, int concurrency)

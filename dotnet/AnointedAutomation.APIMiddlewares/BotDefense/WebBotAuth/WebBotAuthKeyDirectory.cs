@@ -10,7 +10,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using AnointedAutomation.Shared;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
@@ -29,9 +29,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <param name="y">The Y coordinate for EC keys, base64url.</param>
         /// <param name="n">The RSA modulus, base64url.</param>
         /// <param name="e">The RSA exponent, base64url.</param>
-        /// <param name="kid">The key id, matched against the signature's keyid parameter.</param>
-        /// <param name="alg">The algorithm the directory says this key uses, when it says.</param>
-        public WebBotAuthKey(string kty, string? crv, string? x, string? y, string? n, string? e, string? kid, string? alg)
+        /// <param name="identity">The optional key id and algorithm.</param>
+        public WebBotAuthKey(string kty, string? crv, string? x, string? y, string? n, string? e, WebBotKeyIdentity identity)
         {
             Kty = kty;
             Crv = crv;
@@ -39,33 +38,41 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             Y = y;
             N = n;
             E = e;
-            Kid = kid;
-            Alg = alg;
+            Kid = identity.Kid;
+            Alg = identity.Alg;
         }
 
-        /// <summary>The key type: EC, RSA or OKP.</summary>
-        public string Kty { get; }
+        /// <summary>The algorithm the directory says this key uses, when it says.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        public string? Alg { get; }
 
         /// <summary>The curve for EC and OKP keys.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Crv { get; }
 
-        /// <summary>The X coordinate (EC) or public key (OKP), base64url.</summary>
-        public string? X { get; }
-
-        /// <summary>The Y coordinate for EC keys, base64url.</summary>
-        public string? Y { get; }
-
-        /// <summary>The RSA modulus, base64url.</summary>
-        public string? N { get; }
-
         /// <summary>The RSA exponent, base64url.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string? E { get; }
 
         /// <summary>The key id.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public string? Kid { get; }
 
-        /// <summary>The algorithm the directory says this key uses, when it says.</summary>
-        public string? Alg { get; }
+        /// <summary>The key type: EC, RSA or OKP.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Kty { get; }
+
+        /// <summary>The RSA modulus, base64url.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public string? N { get; }
+
+        /// <summary>The X coordinate (EC) or public key (OKP), base64url.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        public string? X { get; }
+
+        /// <summary>The Y coordinate for EC keys, base64url.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public string? Y { get; }
 
         /// <summary>Reads one JWK from JSON.</summary>
         /// <param name="json">The JWK object.</param>
@@ -88,8 +95,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 ReadString(json, "y"),
                 ReadString(json, "n"),
                 ReadString(json, "e"),
-                ReadString(json, "kid"),
-                ReadString(json, "alg"));
+                new WebBotKeyIdentity(ReadString(json, "kid"), ReadString(json, "alg")));
         }
 
         private static string? ReadString(JsonElement json, string name)
@@ -121,9 +127,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         }
 
         /// <summary>The agent origin the keys were fetched from.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Agent { get; }
 
         /// <summary>The published keys.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<WebBotAuthKey> Keys { get; }
     }
 
@@ -146,27 +154,16 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
     /// </summary>
     public sealed class HttpWebBotAuthKeyDirectoryClient : IWebBotAuthKeyDirectoryClient
     {
-        private sealed class CacheEntry
-        {
-            public CacheEntry(DateTimeOffset expires, WebBotAuthKeySet keys)
-            {
-                this.expires = expires;
-                KeySet = keys;
-            }
-
-            public DateTimeOffset expires { get; }
-
-            public WebBotAuthKeySet KeySet { get; }
-        }
+        private const string DirectoryPrefix = "The key directory at ";
+        private static readonly JsonDocumentOptions DocumentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
 
         private static readonly TimeSpan FailureCacheFor = TimeSpan.FromSeconds(30);
-        private static readonly JsonDocumentOptions DocumentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
-        private readonly HttpClient _http;
-        private readonly WebBotAuthOptions _options;
-        private readonly Func<DateTimeOffset> _clock;
         private readonly ConcurrentDictionary<string, CacheEntry> _cache = new ConcurrentDictionary<string, CacheEntry>(StringComparer.Ordinal);
+        private readonly Func<DateTimeOffset> _clock;
         private readonly ConcurrentDictionary<string, DateTimeOffset> _failures = new ConcurrentDictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+        private readonly HttpClient _http;
         private readonly ConcurrentDictionary<string, Task<WebBotAuthKeySet?>> _inflight = new ConcurrentDictionary<string, Task<WebBotAuthKeySet?>>(StringComparer.Ordinal);
+        private readonly WebBotAuthOptions _options;
 
         /// <summary>Creates the client.</summary>
         /// <param name="http">The HTTP client used for directory fetches.</param>
@@ -209,6 +206,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         }
 
         /// <summary>The reason the last fetch failed, or null after a success.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string? LastFailure { get; private set; }
 
         /// <summary>
@@ -224,13 +222,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 throw new ArgumentNullException(nameof(options));
             }
-            SocketsHttpHandler handler = HostGuard.CreateHandler(options.AllowPrivateHosts, options.ResolveHost, LogConnectFailure);
+            SocketsHttpHandler handler = HostGuard.CreateHandler(options.AllowPrivateHosts, options.ResolveHost, IPBlacklistMiddleware.AddLog);
             return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
-        }
-
-        private static void LogConnectFailure(string host, IPAddress address, Exception ex)
-        {
-            IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth could not connect to key directory host " + host + " at " + address + "; trying the next validated address.", ex));
         }
 
         /// <inheritdoc />
@@ -267,85 +260,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
         }
 
-        private async Task<WebBotAuthKeySet?> FetchAsync(string agent)
-        {
-            DateTimeOffset now = _clock();
-            CacheEntry? cached;
-            if (_cache.TryGetValue(agent, out cached) && cached.expires > now)
-            {
-                return cached.KeySet;
-            }
-            DateTimeOffset retryAfter;
-            if (_failures.TryGetValue(agent, out retryAfter) && retryAfter > now)
-            {
-                return null;
-            }
-            try
-            {
-                WebBotAuthKeySet? keys = await FetchCoreAsync(agent, now).ConfigureAwait(false);
-                if (keys == null)
-                {
-                    RememberFailure(agent, now);
-                    return null;
-                }
-                LastFailure = null;
-                return keys;
-            }
-            catch (Exception ex)
-            {
-                RememberFailure(agent, now);
-                LastFailure = "The key directory at " + agent + " could not be read: " + ex.Message;
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth key directory " + agent + " could not be read.", ex));
-                return null;
-            }
-        }
-
-        private async Task<WebBotAuthKeySet?> FetchCoreAsync(string agent, DateTimeOffset now)
-        {
-            Uri? origin;
-            if (!TryValidateAgent(agent, out origin))
-            {
-                LastFailure = "The Signature-Agent origin " + agent + " is not a public https origin.";
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth refused the Signature-Agent origin " + agent + " because it is not a public https origin."));
-                return null;
-            }
-
-            // Throws when the origin is private or does not resolve; FetchAsync logs it and caches the failure.
-            await HostGuard.ResolveAsync(origin.DnsSafeHost.Trim('[', ']'), _options.AllowPrivateHosts, _options.ResolveHost, CancellationToken.None).ConfigureAwait(false);
-
-            string path = _options.KeyDirectoryPath;
-            string url = origin.GetLeftPart(UriPartial.Authority) + path;
-            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Accept.ParseAdd("application/json");
-            using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None).ConfigureAwait(false);
-            if (IsRedirect((int)response.StatusCode))
-            {
-                LastFailure = "The key directory at " + url + " answered a redirect, which is not followed.";
-                return null;
-            }
-            if (!response.IsSuccessStatusCode)
-            {
-                LastFailure = "The key directory at " + url + " answered " + (int)response.StatusCode + ".";
-                return null;
-            }
-            Uri? finalUri = response.RequestMessage == null ? null : response.RequestMessage.RequestUri;
-            if (finalUri == null || !SameOriginAndPath(finalUri, origin, path))
-            {
-                LastFailure = "The key directory at " + url + " was served from another origin or path.";
-                return null;
-            }
-            using Stream stream = await response.Content.ReadAsStreamAsync(CancellationToken.None).ConfigureAwait(false);
-            byte[] body = await ReadBoundedAsync(stream, _options.MaxKeyDirectoryBytes, CancellationToken.None).ConfigureAwait(false);
-            WebBotAuthKeySet? keys = Parse(agent, body);
-            if (keys == null)
-            {
-                LastFailure = "The key directory at " + url + " is not a JWK Set with at least one usable key.";
-                return null;
-            }
-            Remember(agent, keys, now);
-            return keys;
-        }
-
         /// <summary>Parses a JWK Set body. Exposed so a host can reuse the parser for a stored directory.</summary>
         /// <param name="agent">The agent origin.</param>
         /// <param name="body">The UTF-8 JSON body.</param>
@@ -378,14 +292,87 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
         }
 
-        private bool TryValidateAgent(string agent, [NotNullWhen(true)] out Uri? origin)
+        private async Task<WebBotAuthKeySet?> FetchAsync(string agent)
         {
-            origin = null;
-            Uri? parsed;
-            if (!Uri.TryCreate(agent, UriKind.Absolute, out parsed))
+            DateTimeOffset now = _clock();
+            CacheEntry? cached;
+            if (_cache.TryGetValue(agent, out cached) && cached.expires > now)
             {
-                return false;
+                return cached.KeySet;
             }
+            DateTimeOffset retryAfter;
+            if (_failures.TryGetValue(agent, out retryAfter) && retryAfter > now)
+            {
+                return null;
+            }
+            try
+            {
+                WebBotAuthKeySet? keys = await FetchCoreAsync(agent, now).ConfigureAwait(false);
+                if (keys == null)
+                {
+                    RememberFailure(agent, now);
+                    return null;
+                }
+                LastFailure = null;
+                return keys;
+            }
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+            {
+                RememberFailure(agent, now);
+                LastFailure = DirectoryPrefix + agent + " could not be read: " + ex.Message;
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth key directory " + agent + " could not be read.", ex));
+                return null;
+            }
+        }
+
+        private async Task<WebBotAuthKeySet?> FetchCoreAsync(string agent, DateTimeOffset now)
+        {
+            Uri? origin;
+            if (!TryValidateAgent(agent, out origin))
+            {
+                LastFailure = "The Signature-Agent origin " + agent + " is not a public https origin.";
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth refused the Signature-Agent origin " + agent + " because it is not a public https origin."));
+                return null;
+            }
+
+            // Throws when the origin is private or does not resolve; FetchAsync logs it and caches the failure.
+            await HostGuard.ResolveAsync(origin.DnsSafeHost.Trim('[', ']'), _options.AllowPrivateHosts, _options.ResolveHost, CancellationToken.None).ConfigureAwait(false);
+
+            string path = _options.KeyDirectoryPath;
+            string url = origin.GetLeftPart(UriPartial.Authority) + path;
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Accept.ParseAdd("application/json");
+            using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None).ConfigureAwait(false);
+            if (IsRedirect((int)response.StatusCode))
+            {
+                LastFailure = DirectoryPrefix + url + " answered a redirect, which is not followed.";
+                return null;
+            }
+            if (!response.IsSuccessStatusCode)
+            {
+                LastFailure = DirectoryPrefix + url + " answered " + (int)response.StatusCode + ".";
+                return null;
+            }
+            Uri? finalUri = response.RequestMessage == null ? null : response.RequestMessage.RequestUri;
+            if (finalUri == null || !SameOriginAndPath(finalUri, origin, path))
+            {
+                LastFailure = DirectoryPrefix + url + " was served from another origin or path.";
+                return null;
+            }
+            using Stream stream = await response.Content.ReadAsStreamAsync(CancellationToken.None).ConfigureAwait(false);
+            byte[] body = await ReadBoundedAsync(stream, _options.MaxKeyDirectoryBytes, CancellationToken.None).ConfigureAwait(false);
+            WebBotAuthKeySet? keys = Parse(agent, body);
+            if (keys == null)
+            {
+                LastFailure = DirectoryPrefix + url + " is not a JWK Set with at least one usable key.";
+                return null;
+            }
+            Remember(agent, keys, now);
+            return keys;
+        }
+
+        private bool IsAllowedOrigin(Uri parsed)
+        {
             bool https = string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);
             bool http = string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal);
             if (!https && (!http || _options.RequireHttps))
@@ -396,31 +383,28 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return false;
             }
-            string host = parsed.DnsSafeHost.Trim('[', ']');
-            if (host.Length == 0 || (!_options.AllowPrivateHosts && HostGuard.IsBlockedHostName(host)))
-            {
-                return false;
-            }
-            IPAddress? literal;
-            if (IPAddress.TryParse(host, out literal) && !_options.AllowPrivateHosts && HostGuard.IsBlockedAddress(literal))
-            {
-                return false;
-            }
-            origin = parsed;
             return true;
-        }
-
-        private static bool SameOriginAndPath(Uri finalUri, Uri origin, string path)
-        {
-            return string.Equals(finalUri.Scheme, origin.Scheme, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(finalUri.Host, origin.Host, StringComparison.OrdinalIgnoreCase)
-                && finalUri.Port == origin.Port
-                && string.Equals(finalUri.AbsolutePath, path, StringComparison.Ordinal);
         }
 
         private static bool IsRedirect(int statusCode)
         {
             return statusCode == 301 || statusCode == 302 || statusCode == 303 || statusCode == 307 || statusCode == 308;
+        }
+
+        private static async Task<byte[]> ReadBoundedAsync(Stream stream, int limit, CancellationToken cancellationToken)
+        {
+            using MemoryStream buffer = new MemoryStream();
+            byte[] chunk = new byte[8192];
+            int read;
+            while ((read = await stream.ReadAsync(chunk.AsMemory(0, chunk.Length), cancellationToken).ConfigureAwait(false)) > 0)
+            {
+                if (buffer.Length + read > limit)
+                {
+                    throw new InvalidOperationException("The key directory is larger than " + limit + " bytes.");
+                }
+                await buffer.WriteAsync(chunk.AsMemory(0, read), CancellationToken.None).ConfigureAwait(false);
+            }
+            return buffer.ToArray();
         }
 
         private void Remember(string agent, WebBotAuthKeySet keys, DateTimeOffset now)
@@ -472,20 +456,50 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             _failures[agent] = now + FailureCacheFor;
         }
 
-        private static async Task<byte[]> ReadBoundedAsync(Stream stream, int limit, CancellationToken cancellationToken)
+        private static bool SameOriginAndPath(Uri finalUri, Uri origin, string path)
         {
-            using MemoryStream buffer = new MemoryStream();
-            byte[] chunk = new byte[8192];
-            int read;
-            while ((read = await stream.ReadAsync(chunk.AsMemory(0, chunk.Length), cancellationToken).ConfigureAwait(false)) > 0)
+            return string.Equals(finalUri.Scheme, origin.Scheme, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(finalUri.Host, origin.Host, StringComparison.OrdinalIgnoreCase)
+                && finalUri.Port == origin.Port
+                && string.Equals(finalUri.AbsolutePath, path, StringComparison.Ordinal);
+        }
+
+        private bool TryValidateAgent(string agent, [NotNullWhen(true)] out Uri? origin)
+        {
+            origin = null;
+            Uri? parsed;
+            if (!Uri.TryCreate(agent, UriKind.Absolute, out parsed))
             {
-                if (buffer.Length + read > limit)
-                {
-                    throw new InvalidOperationException("The key directory is larger than " + limit + " bytes.");
-                }
-                buffer.Write(chunk, 0, read);
+                return false;
             }
-            return buffer.ToArray();
+            if (!IsAllowedOrigin(parsed))
+            {
+                return false;
+            }
+            string host = parsed.DnsSafeHost.Trim('[', ']');
+            if (host.Length == 0 || (!_options.AllowPrivateHosts && HostGuard.IsBlockedHostName(host)))
+            {
+                return false;
+            }
+            IPAddress? literal;
+            if (IPAddress.TryParse(host, out literal) && !_options.AllowPrivateHosts && HostGuard.IsBlockedAddress(literal))
+            {
+                return false;
+            }
+            origin = parsed;
+            return true;
+        }
+        private sealed class CacheEntry
+        {
+            public CacheEntry(DateTimeOffset expires, WebBotAuthKeySet keys)
+            {
+                this.expires = expires;
+                KeySet = keys;
+            }
+
+            public DateTimeOffset expires { get; }
+
+            public WebBotAuthKeySet KeySet { get; }
         }
     }
 }

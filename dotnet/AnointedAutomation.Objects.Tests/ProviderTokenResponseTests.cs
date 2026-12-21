@@ -20,6 +20,38 @@ namespace AnointedAutomation.Objects.Tests
     /// <summary>Provider token / envelope responses deserialize from each provider's documented sample JSON.</summary>
     public class ProviderTokenResponseTests
     {
+
+        [Fact]
+        public void AmazonTokenResponse_DeserializesDocumentedErrorParameters()
+        {
+            // https://developer.amazon.com/docs/login-with-amazon/authorization-code-grant.html (Access Token Errors)
+            const string json = "{\"error\":\"invalid_grant\",\"error_description\":\"The authorization code is invalid, expired or revoked\",\"error_uri\":\"https://developer.amazon.com/docs/login-with-amazon/authorization-code-grant.html\"}";
+
+            AmazonTokenResponse? r = JsonConvert.DeserializeObject<AmazonTokenResponse>(json);
+            Assert.NotNull(r);
+
+            Assert.Null(r.AccessToken);
+            Assert.Null(r.ExpiresIn);
+            Assert.Equal("invalid_grant", r.Error);
+            Assert.Equal("The authorization code is invalid, expired or revoked", r.ErrorDescription);
+            Assert.Equal("https://developer.amazon.com/docs/login-with-amazon/authorization-code-grant.html", r.ErrorUri);
+        }
+
+        [Fact]
+        public void AmazonTokenResponse_DeserializesDocumentedSample()
+        {
+            // https://developer.amazon.com/docs/login-with-amazon/authorization-code-grant.html (Access Token Response)
+            const string json = "{\"access_token\":\"Atza|IQEBLjAsAhRmHjNgHpi0U-Dme37rR6CuUpSR\",\"token_type\":\"bearer\",\"expires_in\":3600,\"refresh_token\":\"Atzr|IQEBLzAtAhRPpMJxdwVz2Nn6f2y-tpJX2DeX\"}";
+
+            AmazonTokenResponse? r = JsonConvert.DeserializeObject<AmazonTokenResponse>(json);
+            Assert.NotNull(r);
+
+            Assert.Equal("Atza|IQEBLjAsAhRmHjNgHpi0U-Dme37rR6CuUpSR", r.AccessToken);
+            Assert.Equal("bearer", r.TokenType);
+            Assert.Equal(3600L, r.ExpiresIn);
+            Assert.Equal("Atzr|IQEBLzAtAhRPpMJxdwVz2Nn6f2y-tpJX2DeX", r.RefreshToken);
+            Assert.Null(r.Error);
+        }
         [Fact]
         public void DiscordTokenResponse_DeserializesDocumentedSample()
         {
@@ -37,21 +69,6 @@ namespace AnointedAutomation.Objects.Tests
         }
 
         [Fact]
-        public void GitHubTokenResponse_DeserializesDocumentedSample()
-        {
-            // https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps (Accept: application/json)
-            const string json = "{\"access_token\":\"gho_16C7e42F292c6912E7710c838347Ae178B4a\",\"scope\":\"repo,gist\",\"token_type\":\"bearer\"}";
-
-            GitHubTokenResponse? r = JsonConvert.DeserializeObject<GitHubTokenResponse>(json);
-            Assert.NotNull(r);
-
-            Assert.Equal("gho_16C7e42F292c6912E7710c838347Ae178B4a", r.AccessToken);
-            Assert.Equal("repo,gist", r.Scope);
-            Assert.Equal("bearer", r.TokenType);
-            Assert.Null(r.Error);
-        }
-
-        [Fact]
         public void GitHubTokenResponse_DeserializesDocumentedError()
         {
             // https://docs.github.com/en/apps/oauth-apps/maintaining-oauth-apps/troubleshooting-oauth-app-access-token-request-errors
@@ -64,6 +81,21 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Equal("bad_verification_code", r.Error);
             Assert.Equal("The code passed is incorrect or expired.", r.ErrorDescription);
             Assert.StartsWith("https://docs.github.com/", r.ErrorUri);
+        }
+
+        [Fact]
+        public void GitHubTokenResponse_DeserializesDocumentedSample()
+        {
+            // https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps (Accept: application/json)
+            const string json = "{\"access_token\":\"gho_16C7e42F292c6912E7710c838347Ae178B4a\",\"scope\":\"repo,gist\",\"token_type\":\"bearer\"}";
+
+            GitHubTokenResponse? r = JsonConvert.DeserializeObject<GitHubTokenResponse>(json);
+            Assert.NotNull(r);
+
+            Assert.Equal("gho_16C7e42F292c6912E7710c838347Ae178B4a", r.AccessToken);
+            Assert.Equal("repo,gist", r.Scope);
+            Assert.Equal("bearer", r.TokenType);
+            Assert.Null(r.Error);
         }
 
         [Fact]
@@ -100,6 +132,63 @@ namespace AnointedAutomation.Objects.Tests
         }
 
         [Fact]
+        public void RedditTokenResponse_DeserializesDocumentedError()
+        {
+            // https://github.com/reddit-archive/reddit/wiki/OAuth2 (error: invalid_grant)
+            const string json = "{\"error\":\"invalid_grant\"}";
+
+            RedditTokenResponse? r = JsonConvert.DeserializeObject<RedditTokenResponse>(json);
+            Assert.NotNull(r);
+
+            Assert.Null(r.AccessToken);
+            Assert.Equal("invalid_grant", r.Error);
+        }
+
+        [Fact]
+        public void RedditTokenResponse_DeserializesDocumentedSample()
+        {
+            // https://github.com/reddit-archive/reddit/wiki/OAuth2 (Retrieving the access token)
+            const string json = "{\"access_token\":\"J1qK1c18UUGJFAzz9xnH56584l4\",\"token_type\":\"bearer\",\"expires_in\":3600,\"scope\":\"identity\",\"refresh_token\":\"16924386-Z4w9JQ8C1zJ-SqiJ6uOyCPVRTew\"}";
+
+            RedditTokenResponse? r = JsonConvert.DeserializeObject<RedditTokenResponse>(json);
+            Assert.NotNull(r);
+
+            Assert.Equal("J1qK1c18UUGJFAzz9xnH56584l4", r.AccessToken);
+            Assert.Equal("bearer", r.TokenType);
+            Assert.Equal(3600L, r.ExpiresIn);
+            Assert.Equal("identity", r.Scope);
+            Assert.Equal("16924386-Z4w9JQ8C1zJ-SqiJ6uOyCPVRTew", r.RefreshToken);
+            Assert.Null(r.Error);
+        }
+
+        [Fact]
+        public void RedditTokenResponse_RefreshAnswer_HasNoRefreshToken()
+        {
+            // https://github.com/reddit-archive/reddit/wiki/OAuth2 (Refreshing the token: no refresh_token field)
+            const string json = "{\"access_token\":\"J1qK1c18UUGJFAzz9xnH56584l4\",\"token_type\":\"bearer\",\"expires_in\":3600,\"scope\":\"identity\"}";
+
+            RedditTokenResponse? r = JsonConvert.DeserializeObject<RedditTokenResponse>(json);
+            Assert.NotNull(r);
+
+            Assert.Equal("J1qK1c18UUGJFAzz9xnH56584l4", r.AccessToken);
+            Assert.Null(r.RefreshToken);
+        }
+
+        [Fact]
+        public void TwitchTokenResponse_DeserializesDocumentedError()
+        {
+            // https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/ (error body: status + message)
+            const string json = "{\"status\":400,\"message\":\"Invalid authorization code\"}";
+
+            TwitchTokenResponse? r = JsonConvert.DeserializeObject<TwitchTokenResponse>(json);
+            Assert.NotNull(r);
+
+            Assert.Null(r.AccessToken);
+            Assert.Equal(400, r.Status);
+            Assert.Equal("Invalid authorization code", r.Message);
+        }
+
+        [Fact]
         public void TwitchTokenResponse_DeserializesDocumentedSample()
         {
             // https://dev.twitch.tv/docs/authentication/getting-tokens-oidc/ (authorization code grant flow)
@@ -116,20 +205,6 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Equal(new List<string> { "channel:moderate", "chat:edit", "chat:read" }, r.Scope);
             Assert.Equal("bearer", r.TokenType);
             Assert.Null(r.Status);
-        }
-
-        [Fact]
-        public void TwitchTokenResponse_DeserializesDocumentedError()
-        {
-            // https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/ (error body: status + message)
-            const string json = "{\"status\":400,\"message\":\"Invalid authorization code\"}";
-
-            TwitchTokenResponse? r = JsonConvert.DeserializeObject<TwitchTokenResponse>(json);
-            Assert.NotNull(r);
-
-            Assert.Null(r.AccessToken);
-            Assert.Equal(400, r.Status);
-            Assert.Equal("Invalid authorization code", r.Message);
         }
 
         [Fact]
@@ -182,81 +257,6 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Null(r.AccessToken);
             Assert.Equal("invalid_grant", r.Error);
             Assert.Equal("Authorization code expired", r.ErrorDescription);
-        }
-
-        [Fact]
-        public void AmazonTokenResponse_DeserializesDocumentedSample()
-        {
-            // https://developer.amazon.com/docs/login-with-amazon/authorization-code-grant.html (Access Token Response)
-            const string json = "{\"access_token\":\"Atza|IQEBLjAsAhRmHjNgHpi0U-Dme37rR6CuUpSR\",\"token_type\":\"bearer\",\"expires_in\":3600,\"refresh_token\":\"Atzr|IQEBLzAtAhRPpMJxdwVz2Nn6f2y-tpJX2DeX\"}";
-
-            AmazonTokenResponse? r = JsonConvert.DeserializeObject<AmazonTokenResponse>(json);
-            Assert.NotNull(r);
-
-            Assert.Equal("Atza|IQEBLjAsAhRmHjNgHpi0U-Dme37rR6CuUpSR", r.AccessToken);
-            Assert.Equal("bearer", r.TokenType);
-            Assert.Equal(3600L, r.ExpiresIn);
-            Assert.Equal("Atzr|IQEBLzAtAhRPpMJxdwVz2Nn6f2y-tpJX2DeX", r.RefreshToken);
-            Assert.Null(r.Error);
-        }
-
-        [Fact]
-        public void AmazonTokenResponse_DeserializesDocumentedErrorParameters()
-        {
-            // https://developer.amazon.com/docs/login-with-amazon/authorization-code-grant.html (Access Token Errors)
-            const string json = "{\"error\":\"invalid_grant\",\"error_description\":\"The authorization code is invalid, expired or revoked\",\"error_uri\":\"https://developer.amazon.com/docs/login-with-amazon/authorization-code-grant.html\"}";
-
-            AmazonTokenResponse? r = JsonConvert.DeserializeObject<AmazonTokenResponse>(json);
-            Assert.NotNull(r);
-
-            Assert.Null(r.AccessToken);
-            Assert.Null(r.ExpiresIn);
-            Assert.Equal("invalid_grant", r.Error);
-            Assert.Equal("The authorization code is invalid, expired or revoked", r.ErrorDescription);
-            Assert.Equal("https://developer.amazon.com/docs/login-with-amazon/authorization-code-grant.html", r.ErrorUri);
-        }
-
-        [Fact]
-        public void RedditTokenResponse_DeserializesDocumentedSample()
-        {
-            // https://github.com/reddit-archive/reddit/wiki/OAuth2 (Retrieving the access token)
-            const string json = "{\"access_token\":\"J1qK1c18UUGJFAzz9xnH56584l4\",\"token_type\":\"bearer\",\"expires_in\":3600,\"scope\":\"identity\",\"refresh_token\":\"16924386-Z4w9JQ8C1zJ-SqiJ6uOyCPVRTew\"}";
-
-            RedditTokenResponse? r = JsonConvert.DeserializeObject<RedditTokenResponse>(json);
-            Assert.NotNull(r);
-
-            Assert.Equal("J1qK1c18UUGJFAzz9xnH56584l4", r.AccessToken);
-            Assert.Equal("bearer", r.TokenType);
-            Assert.Equal(3600L, r.ExpiresIn);
-            Assert.Equal("identity", r.Scope);
-            Assert.Equal("16924386-Z4w9JQ8C1zJ-SqiJ6uOyCPVRTew", r.RefreshToken);
-            Assert.Null(r.Error);
-        }
-
-        [Fact]
-        public void RedditTokenResponse_RefreshAnswer_HasNoRefreshToken()
-        {
-            // https://github.com/reddit-archive/reddit/wiki/OAuth2 (Refreshing the token: no refresh_token field)
-            const string json = "{\"access_token\":\"J1qK1c18UUGJFAzz9xnH56584l4\",\"token_type\":\"bearer\",\"expires_in\":3600,\"scope\":\"identity\"}";
-
-            RedditTokenResponse? r = JsonConvert.DeserializeObject<RedditTokenResponse>(json);
-            Assert.NotNull(r);
-
-            Assert.Equal("J1qK1c18UUGJFAzz9xnH56584l4", r.AccessToken);
-            Assert.Null(r.RefreshToken);
-        }
-
-        [Fact]
-        public void RedditTokenResponse_DeserializesDocumentedError()
-        {
-            // https://github.com/reddit-archive/reddit/wiki/OAuth2 (error: invalid_grant)
-            const string json = "{\"error\":\"invalid_grant\"}";
-
-            RedditTokenResponse? r = JsonConvert.DeserializeObject<RedditTokenResponse>(json);
-            Assert.NotNull(r);
-
-            Assert.Null(r.AccessToken);
-            Assert.Equal("invalid_grant", r.Error);
         }
     }
 }

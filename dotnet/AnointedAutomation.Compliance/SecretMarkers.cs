@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -15,22 +16,28 @@ namespace AnointedAutomation.Compliance
     internal sealed class SecretSafeCallSet
     {
         /// <summary>
-        /// The version of the marker data.
-        /// </summary>
-        [JsonPropertyName("version")]
-        public int Version { get; set; }
-
-        /// <summary>
         /// What the markers are for, written for a person reading the data file.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [Newtonsoft.Json.JsonProperty(Order = 1)]
         [JsonPropertyName("description")]
         public string Description { get; set; } = string.Empty;
 
         /// <summary>
         /// The calls that hash, fingerprint, mask or otherwise remove the value of their argument.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [Newtonsoft.Json.JsonProperty(Order = 2)]
         [JsonPropertyName("safe-calls")]
         public List<string> SafeCalls { get; set; } = new List<string>();
+
+        /// <summary>
+        /// The version of the marker data.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [Newtonsoft.Json.JsonProperty(Order = 0)]
+        [JsonPropertyName("version")]
+        public int Version { get; set; }
     }
 
     /// <summary>
@@ -52,14 +59,14 @@ namespace AnointedAutomation.Compliance
         private static readonly Lazy<SecretSafeCallSet> LoadedMarkers = new Lazy<SecretSafeCallSet>(Load);
 
         /// <summary>
-        /// The calls that remove the value of their argument.
-        /// </summary>
-        public static IReadOnlyList<string> SafeCalls => LoadedMarkers.Value.SafeCalls;
-
-        /// <summary>
         /// What the marker data says it is for.
         /// </summary>
         public static string Description => LoadedMarkers.Value.Description;
+
+        /// <summary>
+        /// The calls that remove the value of their argument.
+        /// </summary>
+        public static IReadOnlyList<string> SafeCalls => LoadedMarkers.Value.SafeCalls;
 
         /// <summary>
         /// Tells whether the named call hashes, fingerprints or masks its argument, so a secret passed to it never reaches
@@ -76,15 +83,7 @@ namespace AnointedAutomation.Compliance
             }
 
             string trimmed = name.Trim();
-            foreach (string marker in SafeCalls)
-            {
-                if (string.Equals(trimmed, marker.Trim(), StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return SafeCalls.Any(marker => string.Equals(trimmed, marker.Trim(), StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
@@ -95,15 +94,7 @@ namespace AnointedAutomation.Compliance
         private static SecretSafeCallSet Load()
         {
             Assembly assembly = typeof(SecretMarkers).Assembly;
-            string? resourceName = null;
-            foreach (string candidate in assembly.GetManifestResourceNames())
-            {
-                if (candidate.EndsWith(ResourceSuffix, StringComparison.Ordinal))
-                {
-                    resourceName = candidate;
-                    break;
-                }
-            }
+            string? resourceName = assembly.GetManifestResourceNames().FirstOrDefault(candidate => candidate.EndsWith(ResourceSuffix, StringComparison.Ordinal));
 
             if (resourceName == null)
             {

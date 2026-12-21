@@ -10,6 +10,35 @@ namespace AnointedAutomation.AiUseGuard.Tests
     /// <summary>Tests the phone detector: the fixtures, the fixed confidences and the error paths.</summary>
     public sealed class PhoneDetectorTests
     {
+
+        /// <summary>Proves a date around a valid number does not hide the number itself, because only an overlap rejects.</summary>
+        [Fact]
+        public void Detect_DateNearANumber_KeepsTheNumber()
+        {
+            PhoneDetector detector = new PhoneDetector();
+
+            Assert.Single(detector.Detect("On 2024-05-06 call 555-234-5678."));
+        }
+
+        /// <summary>Proves an empty text gives no match instead of throwing.</summary>
+        [Fact]
+        public void Detect_EmptyText_ReturnsNoMatch()
+        {
+            PhoneDetector detector = new PhoneDetector();
+
+            Assert.Empty(detector.Detect(string.Empty));
+        }
+
+        /// <summary>Proves every look-alike fixture gives no match, so a date, an ISBN or a mixed form is not masked.</summary>
+        /// <param name="text">The text that looks like a number.</param>
+        [Theory]
+        [MemberData(nameof(PiiFixtures.PhoneNegatives), MemberType = typeof(PiiFixtures))]
+        public void Detect_LookAlikeFixtures_FindsNothing(string text)
+        {
+            PhoneDetector detector = new PhoneDetector();
+
+            Assert.Empty(detector.Detect(text));
+        }
         /// <summary>Proves every positive fixture is found once, with the expected number at its exact span.</summary>
         /// <param name="text">The text that holds a number.</param>
         /// <param name="expected">The exact number the text holds.</param>
@@ -30,35 +59,6 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Equal(DetectorIds.Phone, match.DetectorId);
             Assert.Equal(RedactionCategory.Phone, match.category);
             Assert.Equal(confidence, match.confidence, 2);
-        }
-
-        /// <summary>Proves every look-alike fixture gives no match, so a date, an ISBN or a mixed form is not masked.</summary>
-        /// <param name="text">The text that looks like a number.</param>
-        [Theory]
-        [MemberData(nameof(PiiFixtures.PhoneNegatives), MemberType = typeof(PiiFixtures))]
-        public void Detect_LookAlikeFixtures_FindsNothing(string text)
-        {
-            PhoneDetector detector = new PhoneDetector();
-
-            Assert.Empty(detector.Detect(text));
-        }
-
-        /// <summary>Proves a date around a valid number does not hide the number itself, because only an overlap rejects.</summary>
-        [Fact]
-        public void Detect_DateNearANumber_KeepsTheNumber()
-        {
-            PhoneDetector detector = new PhoneDetector();
-
-            Assert.Single(detector.Detect("On 2024-05-06 call 555-234-5678."));
-        }
-
-        /// <summary>Proves an empty text gives no match instead of throwing.</summary>
-        [Fact]
-        public void Detect_EmptyText_ReturnsNoMatch()
-        {
-            PhoneDetector detector = new PhoneDetector();
-
-            Assert.Empty(detector.Detect(string.Empty));
         }
     }
 }

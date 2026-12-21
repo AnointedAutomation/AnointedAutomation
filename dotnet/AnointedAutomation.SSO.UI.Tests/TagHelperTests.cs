@@ -15,14 +15,12 @@ namespace AnointedAutomation.SSO.UI.Tests
 {
     public class TagHelperTests
     {
-        private static TagHelperOutput NewOutput(string tag, TagHelperAttributeList attributes)
-        {
-            return new TagHelperOutput(tag, attributes, (useCachedResult, encoder) => Task.FromResult<TagHelperContent>(new DefaultTagHelperContent()));
-        }
 
-        private static TagHelperContext NewContext(TagHelperAttributeList attributes)
+        [Fact]
+        public void SignIn_MissingStartUrl_Throws()
         {
-            return new TagHelperContext(attributes, new Dictionary<object, object>(), Guid.NewGuid().ToString("N"));
+            AnointedSignInTagHelper helper = new AnointedSignInTagHelper();
+            Assert.Throws<InvalidOperationException>(() => helper.Process(NewContext(new TagHelperAttributeList()), NewOutput("anointed-sign-in", new TagHelperAttributeList())));
         }
 
         [Fact]
@@ -54,10 +52,10 @@ namespace AnointedAutomation.SSO.UI.Tests
         }
 
         [Fact]
-        public void SignIn_MissingStartUrl_Throws()
+        public void SignOut_MissingAction_Throws()
         {
-            AnointedSignInTagHelper helper = new AnointedSignInTagHelper();
-            Assert.Throws<InvalidOperationException>(() => helper.Process(NewContext(new TagHelperAttributeList()), NewOutput("anointed-sign-in", new TagHelperAttributeList())));
+            AnointedSignOutTagHelper helper = new AnointedSignOutTagHelper();
+            Assert.Throws<InvalidOperationException>(() => helper.Process(NewContext(new TagHelperAttributeList()), NewOutput("anointed-sign-out", new TagHelperAttributeList())));
         }
 
         [Fact]
@@ -97,11 +95,13 @@ namespace AnointedAutomation.SSO.UI.Tests
             Assert.DoesNotContain("name=\"returnTo\"", content);
         }
 
-        [Fact]
-        public void SignOut_MissingAction_Throws()
+        private static TagHelperContext NewContext(TagHelperAttributeList attributes)
         {
-            AnointedSignOutTagHelper helper = new AnointedSignOutTagHelper();
-            Assert.Throws<InvalidOperationException>(() => helper.Process(NewContext(new TagHelperAttributeList()), NewOutput("anointed-sign-out", new TagHelperAttributeList())));
+            return new TagHelperContext(attributes, new Dictionary<object, object>(), Guid.NewGuid().ToString("N"));
+        }
+        private static TagHelperOutput NewOutput(string tag, TagHelperAttributeList attributes)
+        {
+            return new TagHelperOutput(tag, attributes, (useCachedResult, encoder) => Task.FromResult<TagHelperContent>(new DefaultTagHelperContent()));
         }
     }
 }

@@ -12,10 +12,10 @@ namespace AnointedAutomation.Voice
     /// </summary>
     public sealed class TokenBucket
     {
-        private readonly double _ratePerTick;
         private readonly double _burst;
-        private double _tokens;
+        private readonly double _ratePerTick;
         private long _lastTicks;
+        private double _tokens;
 
         /// <summary>Creates a full bucket refilling at ratePerSecond up to burst.</summary>
         public TokenBucket(double ratePerSecond, double burst, long nowTicks)

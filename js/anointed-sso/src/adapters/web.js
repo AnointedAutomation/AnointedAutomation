@@ -95,7 +95,7 @@ export function createWebHandlers(client, options = {}) {
    * @param {Request} request
    * @returns {Promise<Response>}
    */
-  async function fail(step, err, request) {
+  async function logAndFail(step, err, request) {
     logger(levelOf(err), `anointed-sso ${step} failed`, describeError(err));
     return onError(err, request);
   }
@@ -115,7 +115,7 @@ export function createWebHandlers(client, options = {}) {
         headers: { location: auth.url, "set-cookie": auth.setCookieHeader, "cache-control": "no-store" },
       });
     } catch (err) {
-      return fail("start", err, request);
+      return logAndFail("start", err, request);
     }
   }
 
@@ -132,7 +132,7 @@ export function createWebHandlers(client, options = {}) {
       const result = await client.handleCallback({ url: request.url, cookieValue, request });
       return withSetCookie(await options.onSignedIn(result, request), clear);
     } catch (err) {
-      return withSetCookie(await fail("callback", err, request), clear);
+      return withSetCookie(await logAndFail("callback", err, request), clear);
     }
   }
 

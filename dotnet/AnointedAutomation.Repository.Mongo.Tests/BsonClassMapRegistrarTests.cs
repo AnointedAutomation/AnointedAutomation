@@ -31,16 +31,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public void RegisterClassMaps_RegistersUserClassMap()
-        {
-            // Arrange & Act
-            BsonClassMapRegistrar.RegisterClassMaps();
-
-            // Assert
-            Assert.True(BsonClassMap.IsClassMapRegistered(typeof(User)));
-        }
-
-        [Fact]
         public void RegisterClassMaps_IsIdempotent()
         {
             // Arrange
@@ -57,6 +47,40 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
+        public void RegisterClassMaps_IsThreadSafe()
+        {
+            // Arrange
+            System.Threading.Tasks.Task[] tasks = new System.Threading.Tasks.Task[10];
+
+            // Act - Call from multiple threads simultaneously
+            for (int i = 0; i < tasks.Length; i++)
+            {
+                tasks[i] = System.Threading.Tasks.Task.Run(() =>
+                {
+                    BsonClassMapRegistrar.RegisterClassMaps();
+                });
+            }
+
+            Exception exception = Record.Exception(() =>
+            {
+                System.Threading.Tasks.Task.WaitAll(tasks);
+            });
+
+            // Assert - No exceptions from race conditions
+            Assert.Null(exception);
+        }
+
+        [Fact]
+        public void RegisterClassMaps_RegistersUserClassMap()
+        {
+            // Arrange & Act
+            BsonClassMapRegistrar.RegisterClassMaps();
+
+            // Assert
+            Assert.True(BsonClassMap.IsClassMapRegistered(typeof(User)));
+        }
+
+        [Fact]
         public void RegisterDerivedUser_CanBeCalledWithDerivedType()
         {
             // Arrange - Ensure base registration is done first
@@ -70,6 +94,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Assert
             Assert.Null(exception);
+            Assert.NotNull(BsonClassMap.LookupClassMap(typeof(TestDerivedUser)).GetMemberMap(nameof(TestDerivedUser.TestProperty)));
         }
 
         [Fact]
@@ -100,38 +125,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Assert
             Assert.True(BsonClassMap.IsClassMapRegistered(typeof(AnotherDerivedUser)));
-        }
-
-        [Fact]
-        public void RegisterClassMaps_IsThreadSafe()
-        {
-            // Arrange
-            System.Threading.Tasks.Task[] tasks = new System.Threading.Tasks.Task[10];
-
-            // Act - Call from multiple threads simultaneously
-            for (int i = 0; i < tasks.Length; i++)
-            {
-                tasks[i] = System.Threading.Tasks.Task.Run(() =>
-                {
-                    BsonClassMapRegistrar.RegisterClassMaps();
-                });
-            }
-
-            Exception exception = Record.Exception(() =>
-            {
-                System.Threading.Tasks.Task.WaitAll(tasks);
-            });
-
-            // Assert - No exceptions from race conditions
-            Assert.Null(exception);
-        }
-
-        /// <summary>
-        /// Test class derived from User for testing RegisterDerivedUser.
-        /// </summary>
-        private class TestDerivedUser : User
-        {
-            public string? TestProperty { get; set; }
+            Assert.NotNull(BsonClassMap.LookupClassMap(typeof(AnotherDerivedUser)).GetMemberMap(nameof(AnotherDerivedUser.AnotherProperty)));
         }
 
         /// <summary>
@@ -140,6 +134,14 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         private class AnotherDerivedUser : User
         {
             public int AnotherProperty { get; set; }
+        }
+
+        /// <summary>
+        /// Test class derived from User for testing RegisterDerivedUser.
+        /// </summary>
+        private class TestDerivedUser : User
+        {
+            public string? TestProperty { get; set; }
         }
     }
 }

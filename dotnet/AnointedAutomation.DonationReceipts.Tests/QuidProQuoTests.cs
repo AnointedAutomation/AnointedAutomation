@@ -13,25 +13,6 @@ namespace AnointedAutomation.DonationReceipts.Tests
     /// </summary>
     public class QuidProQuoTests
     {
-        private static Gift CashGift(long amountMinor, IReadOnlyList<GiftBenefit> benefits)
-        {
-            return new Gift(
-                "gift-1",
-                "donor-1",
-                new DateOnly(2026, 12, 1),
-                GiftKind.Cash,
-                amountMinor,
-                "USD",
-                null,
-                NonCashCategory.None,
-                null,
-                benefits);
-        }
-
-        private static List<GiftBenefit> Ticket(long valueMinor)
-        {
-            return new List<GiftBenefit> { new GiftBenefit("A concert ticket", valueMinor, false, false) };
-        }
 
         /// <summary>
         /// Proves the Publication 1771 example holds: a 100.00 payment with a 40.00 ticket is disclosed, 60.00 is
@@ -74,6 +55,19 @@ namespace AnointedAutomation.DonationReceipts.Tests
         }
 
         /// <summary>
+        /// Proves a payment under the threshold still has its deduction reduced by the benefit, because Publication 526
+        /// applies to every payment even when no disclosure is due.
+        /// </summary>
+        [Fact]
+        public void Evaluate_BelowThresholdWithBenefit_ReducesDeductibleWithoutDisclosure()
+        {
+            QuidProQuoResult result = QuidProQuo.Evaluate(CashGift(5000L, Ticket(1000L)), StatementTexts.Pub1771, false);
+
+            Assert.False(result.DisclosureRequired);
+            Assert.Equal(4000L, result.DeductibleMinor);
+        }
+
+        /// <summary>
         /// Proves a benefit worth more than the payment keeps the deduction at zero and raises one Warning named
         /// <c>qpq.benefit-exceeds-payment</c> for the gift.
         /// </summary>
@@ -87,6 +81,48 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Equal("qpq.benefit-exceeds-payment", finding.Code);
             Assert.Equal(ReceiptSeverity.Warning, finding.Severity);
             Assert.Equal("gift-1", finding.SubjectId);
+        }
+
+        /// <summary>Proves a substantial benefit without a value fails fast and names the gift.</summary>
+        [Fact]
+        public void Evaluate_MissingValue_ThrowsNamingGift()
+        {
+            List<GiftBenefit> benefits = new List<GiftBenefit> { new GiftBenefit("A concert ticket", null, false, false) };
+
+            ArgumentException error = Assert.Throws<ArgumentException>(
+                () => QuidProQuo.Evaluate(CashGift(10000L, benefits), StatementTexts.Pub1771, false));
+
+            Assert.Equal("Gift gift-1 benefit 'A concert ticket' needs fairMarketValueMinor.", error.Message);
+            Assert.Contains("gift-1", error.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves a non-cash gift is rejected with the exact message, because only a cash payment is bordered by a value.</summary>
+        [Fact]
+        public void Evaluate_NonCashGift_Throws()
+        {
+            Gift gift = new Gift(
+                "gift-1",
+                "donor-1",
+                new DateOnly(2026, 12, 1),
+                (GiftKind.NonCash, null, "USD"),
+                ("A used piano", NonCashCategory.Property),
+                null,
+                new List<GiftBenefit>());
+
+            ArgumentException error = Assert.Throws<ArgumentException>(
+                () => QuidProQuo.Evaluate(gift, StatementTexts.Pub1771, false));
+
+            Assert.Equal("Gift gift-1 quid pro quo needs a cash-type gift with amountMinor.", error.Message);
+        }
+
+        /// <summary>Proves both required arguments are checked, so no result is built from a null.</summary>
+        [Fact]
+        public void Evaluate_NullArguments_Throw()
+        {
+            Gift gift = CashGift(10000L, Ticket(4000L));
+
+            Assert.Throws<ArgumentNullException>(() => QuidProQuo.Evaluate(null!, StatementTexts.Pub1771, false));
+            Assert.Throws<ArgumentNullException>(() => QuidProQuo.Evaluate(gift, null!, false));
         }
 
         /// <summary>
@@ -106,30 +142,20 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Equal(0L, result.BenefitValueMinor);
         }
 
-        /// <summary>Proves a substantial benefit without a value fails fast and names the gift.</summary>
-        [Fact]
-        public void Evaluate_MissingValue_ThrowsNamingGift()
-        {
-            List<GiftBenefit> benefits = new List<GiftBenefit> { new GiftBenefit("A concert ticket", null, false, false) };
-
-            ArgumentException error = Assert.Throws<ArgumentException>(
-                () => QuidProQuo.Evaluate(CashGift(10000L, benefits), StatementTexts.Pub1771, false));
-
-            Assert.Equal("Gift gift-1 benefit 'A concert ticket' needs fairMarketValueMinor.", error.Message);
-            Assert.Contains("gift-1", error.Message, StringComparison.Ordinal);
-        }
-
         /// <summary>
-        /// Proves a payment under the threshold still has its deduction reduced by the benefit, because Publication 526
-        /// applies to every payment even when no disclosure is due.
+        /// Proves the same benefit is ordinary goods or services at a non-religious organization, so the disclosure is
+        /// required and the value is subtracted.
         /// </summary>
         [Fact]
-        public void Evaluate_BelowThresholdWithBenefit_ReducesDeductibleWithoutDisclosure()
+        public void Evaluate_ReligiousIntangibleAtNonReligiousOrg_Disclosed()
         {
-            QuidProQuoResult result = QuidProQuo.Evaluate(CashGift(5000L, Ticket(1000L)), StatementTexts.Pub1771, false);
+            List<GiftBenefit> benefits = new List<GiftBenefit> { new GiftBenefit("A religious ceremony", 4000L, false, true) };
 
-            Assert.False(result.DisclosureRequired);
-            Assert.Equal(4000L, result.DeductibleMinor);
+            QuidProQuoResult result = QuidProQuo.Evaluate(CashGift(10000L, benefits), StatementTexts.Pub1771, false);
+
+            Assert.True(result.DisclosureRequired);
+            Assert.Equal(4000L, result.BenefitValueMinor);
+            Assert.Equal(6000L, result.DeductibleMinor);
         }
 
         /// <summary>
@@ -147,53 +173,21 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Equal(0L, result.BenefitValueMinor);
             Assert.Equal(10000L, result.DeductibleMinor);
         }
-
-        /// <summary>
-        /// Proves the same benefit is ordinary goods or services at a non-religious organization, so the disclosure is
-        /// required and the value is subtracted.
-        /// </summary>
-        [Fact]
-        public void Evaluate_ReligiousIntangibleAtNonReligiousOrg_Disclosed()
+        private static Gift CashGift(long amountMinor, IReadOnlyList<GiftBenefit> benefits)
         {
-            List<GiftBenefit> benefits = new List<GiftBenefit> { new GiftBenefit("A religious ceremony", 4000L, false, true) };
-
-            QuidProQuoResult result = QuidProQuo.Evaluate(CashGift(10000L, benefits), StatementTexts.Pub1771, false);
-
-            Assert.True(result.DisclosureRequired);
-            Assert.Equal(4000L, result.BenefitValueMinor);
-            Assert.Equal(6000L, result.DeductibleMinor);
-        }
-
-        /// <summary>Proves a non-cash gift is rejected with the exact message, because only a cash payment is bordered by a value.</summary>
-        [Fact]
-        public void Evaluate_NonCashGift_Throws()
-        {
-            Gift gift = new Gift(
+            return new Gift(
                 "gift-1",
                 "donor-1",
                 new DateOnly(2026, 12, 1),
-                GiftKind.NonCash,
+                (GiftKind.Cash, amountMinor, "USD"),
+                (null, NonCashCategory.None),
                 null,
-                "USD",
-                "A used piano",
-                NonCashCategory.Property,
-                null,
-                new List<GiftBenefit>());
-
-            ArgumentException error = Assert.Throws<ArgumentException>(
-                () => QuidProQuo.Evaluate(gift, StatementTexts.Pub1771, false));
-
-            Assert.Equal("Gift gift-1 quid pro quo needs a cash-type gift with amountMinor.", error.Message);
+                benefits);
         }
 
-        /// <summary>Proves both required arguments are checked, so no result is built from a null.</summary>
-        [Fact]
-        public void Evaluate_NullArguments_Throw()
+        private static List<GiftBenefit> Ticket(long valueMinor)
         {
-            Gift gift = CashGift(10000L, Ticket(4000L));
-
-            Assert.Throws<ArgumentNullException>(() => QuidProQuo.Evaluate(null!, StatementTexts.Pub1771, false));
-            Assert.Throws<ArgumentNullException>(() => QuidProQuo.Evaluate(gift, null!, false));
+            return new List<GiftBenefit> { new GiftBenefit("A concert ticket", valueMinor, false, false) };
         }
     }
 }

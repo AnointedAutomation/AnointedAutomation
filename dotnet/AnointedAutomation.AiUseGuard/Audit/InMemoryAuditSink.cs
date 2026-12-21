@@ -16,6 +16,18 @@ namespace AnointedAutomation.AiUseGuard.Audit
         private readonly List<AuditEntry> _entries = new List<AuditEntry>();
         private readonly object _gate = new object();
 
+        /// <summary>A copy of every entry written so far, in the order it arrived.</summary>
+        public IReadOnlyList<AuditEntry> Entries
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return new List<AuditEntry>(_entries).AsReadOnly();
+                }
+            }
+        }
+
         /// <summary>Writes one entry by adding it to the list.</summary>
         /// <param name="entry">The entry to add. Not null.</param>
         /// <param name="ct">Not used; an in-memory write cannot wait.</param>
@@ -34,18 +46,6 @@ namespace AnointedAutomation.AiUseGuard.Audit
             }
 
             return Task.CompletedTask;
-        }
-
-        /// <summary>A copy of every entry written so far, in the order it arrived.</summary>
-        public IReadOnlyList<AuditEntry> Entries
-        {
-            get
-            {
-                lock (_gate)
-                {
-                    return new List<AuditEntry>(_entries).AsReadOnly();
-                }
-            }
         }
     }
 }

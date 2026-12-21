@@ -14,6 +14,16 @@ namespace AnointedAutomation.DonationReceipts.Tests
     /// </summary>
     public class SourceGuardTests
     {
+
+        /// <summary>Proves the guard found the real package folder and not an empty build directory.</summary>
+        [Fact]
+        public void PackageDirectory_Exists()
+        {
+            string packageDirectory = PackageDirectory();
+
+            Assert.True(Directory.Exists(packageDirectory));
+            Assert.True(File.Exists(Path.Combine(packageDirectory, "AnointedAutomation.DonationReceipts.csproj")));
+        }
         /// <summary>
         /// Proves no source file of the package reads the machine clock or creates a random value: no
         /// <c>DateTime.Now</c>, <c>DateTime.UtcNow</c>, <c>DateTime.Today</c>, <c>Environment.TickCount</c>,
@@ -55,14 +65,12 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Empty(offenders);
         }
 
-        /// <summary>Proves the guard found the real package folder and not an empty build directory.</summary>
-        [Fact]
-        public void PackageDirectory_Exists()
+        /// <summary>True for a generated file under a bin or obj folder.</summary>
+        private static bool IsBuildOutput(string path)
         {
-            string packageDirectory = PackageDirectory();
-
-            Assert.True(Directory.Exists(packageDirectory));
-            Assert.True(File.Exists(Path.Combine(packageDirectory, "AnointedAutomation.DonationReceipts.csproj")));
+            string separator = Path.DirectorySeparatorChar.ToString();
+            return path.Contains(separator + "bin" + separator, StringComparison.Ordinal)
+                || path.Contains(separator + "obj" + separator, StringComparison.Ordinal);
         }
 
         /// <summary>Walks up from the test output folder to the repository root and returns the package folder.</summary>
@@ -78,14 +86,6 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 current = current.Parent;
             }
             throw new InvalidOperationException("Could not find dotnet/AnointedAutomation.sln above " + AppContext.BaseDirectory + ".");
-        }
-
-        /// <summary>True for a generated file under a bin or obj folder.</summary>
-        private static bool IsBuildOutput(string path)
-        {
-            string separator = Path.DirectorySeparatorChar.ToString();
-            return path.Contains(separator + "bin" + separator, StringComparison.Ordinal)
-                || path.Contains(separator + "obj" + separator, StringComparison.Ordinal);
         }
     }
 }

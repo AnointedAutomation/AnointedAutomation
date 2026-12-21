@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AnointedAutomation.APIMiddleware;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.AspNetCore.Http;
 using Xunit;
 
@@ -19,58 +19,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
     [Collection("Sequential")]
     public class LogNoiseTests
     {
-        [Fact]
-        public void WindowLogGate_LetsOnePerWindowThroughAndCountsTheRest()
-        {
-            WindowLogGate throttle = new WindowLogGate(TimeSpan.FromMinutes(5));
-            DateTime start = new DateTime(2026, 10, 28, 12, 0, 0, DateTimeKind.Utc);
-
-            Assert.True(throttle.TryEnter(start, out int first));
-            Assert.Equal(0, first);
-            Assert.False(throttle.TryEnter(start.AddMinutes(1), out _));
-            Assert.False(throttle.TryEnter(start.AddMinutes(4), out _));
-            Assert.True(throttle.TryEnter(start.AddMinutes(5), out int suppressed));
-            Assert.Equal(2, suppressed);
-        }
-
-        [Fact]
-        public void MissingClientIp_IsNeverCritical()
-        {
-            List<LogMessage> seen = new List<LogMessage>();
-            string path = "/missing-ip-" + Guid.NewGuid().ToString("N");
-            LogMessage.LogAddedEventHandler handler = (sender, e) =>
-            {
-                if (e.Log.Message != null && e.Log.Message.Contains(path, StringComparison.Ordinal))
-                {
-                    lock (seen)
-                    {
-                        seen.Add(e.Log);
-                    }
-                }
-            };
-            LogMessage.LogAdded += handler;
-            try
-            {
-                APIUtility.MissingIpThrottle.Reset();
-                DefaultHttpContext context = new DefaultHttpContext();
-                context.Request.Method = "POST";
-                context.Request.Path = path;
-                context.Connection.RemoteIpAddress = null;
-
-                string first = APIUtility.GetClientPublicIPAddress(context);
-                string second = APIUtility.GetClientPublicIPAddress(context);
-
-                Assert.Equal("198.51.100.255", first);
-                Assert.Equal("198.51.100.255", second);
-                LogMessage only = Assert.Single(seen);
-                Assert.Equal(MessageType.Warning, only.messageType);
-                Assert.Contains("POST " + path, only.Message);
-            }
-            finally
-            {
-                LogMessage.LogAdded -= handler;
-            }
-        }
 
         [Fact]
         public void DescribeRequest_IsMethodAndPathWithoutQuery()
@@ -80,8 +28,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             context.Request.Path = "/api/orders";
             context.Request.QueryString = new QueryString("?token=secret");
 
-            Assert.Equal("GET /api/orders", APIUtility.DescribeRequest(context));
-            Assert.Equal("(no HttpContext)", APIUtility.DescribeRequest(null));
+            Assert.Equal("GET /api/orders", ApiUtility.DescribeRequest(context));
+            Assert.Equal("(no HttpContext)", ApiUtility.DescribeRequest(null));
         }
 
         /// <summary>
@@ -112,7 +60,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
                 context.Request.Path = path;
                 context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("::1");
 
-                APIUtility.GetClientPublicIPAddress(context);
+                ApiUtility.GetClientPublicIPAddress(context);
 
                 Assert.Equal(MessageType.Informational, Assert.Single(seen).messageType);
             }
@@ -132,6 +80,58 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
 
             // Other tests may add concurrently, so allow a little slack over the cap.
             Assert.True(IPBlacklistMiddleware.GetLogs().Count <= IPBlacklistMiddleware.MaxBufferedLogs + 10);
+        }
+
+        [Fact]
+        public void MissingClientIp_IsNeverCritical()
+        {
+            List<LogMessage> seen = new List<LogMessage>();
+            string path = "/missing-ip-" + Guid.NewGuid().ToString("N");
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.Message != null && e.Log.Message.Contains(path, StringComparison.Ordinal))
+                {
+                    lock (seen)
+                    {
+                        seen.Add(e.Log);
+                    }
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                ApiUtility.MissingIpThrottle.Reset();
+                DefaultHttpContext context = new DefaultHttpContext();
+                context.Request.Method = "POST";
+                context.Request.Path = path;
+                context.Connection.RemoteIpAddress = null;
+
+                string first = ApiUtility.GetClientPublicIPAddress(context);
+                string second = ApiUtility.GetClientPublicIPAddress(context);
+
+                Assert.Equal("198.51.100.255", first);
+                Assert.Equal("198.51.100.255", second);
+                LogMessage only = Assert.Single(seen);
+                Assert.Equal(MessageType.Warning, only.messageType);
+                Assert.Contains("POST " + path, only.Message);
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+        }
+        [Fact]
+        public void WindowLogGate_LetsOnePerWindowThroughAndCountsTheRest()
+        {
+            WindowLogGate throttle = new WindowLogGate(TimeSpan.FromMinutes(5));
+            DateTime start = new DateTime(2026, 10, 28, 12, 0, 0, DateTimeKind.Utc);
+
+            Assert.True(throttle.TryEnter(start, out int first));
+            Assert.Equal(0, first);
+            Assert.False(throttle.TryEnter(start.AddMinutes(1), out _));
+            Assert.False(throttle.TryEnter(start.AddMinutes(4), out _));
+            Assert.True(throttle.TryEnter(start.AddMinutes(5), out int suppressed));
+            Assert.Equal(2, suppressed);
         }
     }
 }

@@ -12,8 +12,8 @@ namespace AnointedAutomation.Search.Analysis
     /// <summary>Keeps terms whose length is in [min, max], leaving a position hole for the rest.</summary>
     public sealed class LengthFilter : ITokenFilter
     {
-        private readonly int _min;
         private readonly int _max;
+        private readonly int _min;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="LengthFilter"/> class.

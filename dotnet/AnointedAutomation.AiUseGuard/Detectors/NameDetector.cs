@@ -21,11 +21,11 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// </summary>
     public sealed class NameDetector : IDetector
     {
-        /// <summary>The confidence of a name the caller listed in the gazetteer.</summary>
-        private const double GazetteerConfidence = 0.95;
-
         /// <summary>The confidence of a name after a title or a role cue.</summary>
         private const double CueConfidence = 0.80;
+
+        /// <summary>The confidence of a name the caller listed in the gazetteer.</summary>
+        private const double GazetteerConfidence = 0.95;
 
         /// <summary>The confidence of a bare capitalised sequence of two or three tokens.</summary>
         private const double SequenceConfidence = 0.50;
@@ -56,14 +56,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             "West Virginia", "Wisconsin", "Wyoming"
         };
 
-        /// <summary>The gazetteer entries as token sequences, the longest first.</summary>
-        private readonly List<string[]> _gazetteer;
+        /// <summary>Whether a bare capitalised sequence of two or three tokens is reported.</summary>
+        private readonly bool _detectCapitalisedSequences;
 
         /// <summary>Whether a name after a title or a role cue is reported.</summary>
         private readonly bool _detectCueNames;
 
-        /// <summary>Whether a bare capitalised sequence of two or three tokens is reported.</summary>
-        private readonly bool _detectCapitalisedSequences;
+        /// <summary>The gazetteer entries as token sequences, the longest first.</summary>
+        private readonly List<string[]> _gazetteer;
 
         /// <summary>
         /// Creates the detector.
@@ -112,14 +112,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             _detectCapitalisedSequences = detectCapitalisedSequences;
         }
 
-        /// <summary>The stable detector id; a gazetteer match reports <see cref="DetectorIds.NameGazetteer"/> instead.</summary>
-        public string Id { get { return DetectorIds.Name; } }
+        /// <summary>Masks what it finds; it never blocks the prompt.</summary>
+        public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
 
         /// <summary>The category of every match.</summary>
         public RedactionCategory category { get { return RedactionCategory.PersonName; } }
 
-        /// <summary>Masks what it finds; it never blocks the prompt.</summary>
-        public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
+        /// <summary>The stable detector id; a gazetteer match reports <see cref="DetectorIds.NameGazetteer"/> instead.</summary>
+        public string Id { get { return DetectorIds.Name; } }
 
         /// <summary>
         /// Finds the names in the prompt. A gazetteer match wins over the cue and sequence passes, and a span reported
@@ -156,6 +156,104 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
             matches.Sort(CompareMatches);
             return matches.AsReadOnly();
+        }
+
+        /// <summary>Reports a bare capitalised sequence of two or three tokens that does not start a sentence.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="tokens">The tokens of the prompt.</param>
+        /// <param name="covered">The tokens a match already covers; this pass marks what it finds.</param>
+        /// <param name="matches">The match list to add to.</param>
+        private void CollectCapitalisedSequences(string text, List<Token> tokens, bool[] covered, List<Detection> matches)
+        {
+            int index = 0;
+            while (index < tokens.Count)
+            {
+                if (!IsCandidate(tokens, covered, index))
+                {
+                    index++;
+                    continue;
+                }
+
+                int startIndex = index;
+                int endIndex = index;
+                while (endIndex + 1 < tokens.Count && IsCandidate(tokens, covered, endIndex + 1))
+                {
+                    endIndex++;
+                }
+                int count = endIndex - startIndex + 1;
+                bool atSentenceStart = StartsSentence(text, tokens[startIndex].start);
+                if (count >= 2 && count <= 3 && !atSentenceStart)
+                {
+                    int start = tokens[startIndex].start;
+                    int end = tokens[endIndex].end;
+                    matches.Add(new Detection(
+                        DetectorIds.Name,
+                        category,
+                        start,
+                        end - start,
+                        text.Substring(start, end - start),
+                        SequenceConfidence));
+                    for (int tokenIndex = startIndex; tokenIndex <= endIndex; tokenIndex++)
+                    {
+                        covered[tokenIndex] = true;
+                    }
+                }
+
+                index = endIndex + 1;
+            }
+        }
+
+        /// <summary>Reports a name of one to three capitalised tokens after a title or a role cue.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="tokens">The tokens of the prompt.</param>
+        /// <param name="covered">The tokens a match already covers; this pass marks what it finds.</param>
+        /// <param name="matches">The match list to add to.</param>
+        private void CollectCues(string text, List<Token> tokens, bool[] covered, List<Detection> matches)
+        {
+            int index = 0;
+            while (index < tokens.Count)
+            {
+                if (covered[index] || !IsCue(tokens[index].Text))
+                {
+                    index++;
+                    continue;
+                }
+
+                int endIndex = index + 1;
+                int count = 0;
+                while (endIndex < tokens.Count && count < 3)
+                {
+                    if (!IsCandidate(tokens, covered, endIndex))
+                    {
+                        break;
+                    }
+
+                    count++;
+                    endIndex++;
+                }
+
+                if (count == 0)
+                {
+                    index++;
+                    continue;
+                }
+
+                int start = tokens[index + 1].start;
+                int end = tokens[endIndex - 1].end;
+                matches.Add(new Detection(
+                    DetectorIds.Name,
+                    category,
+                    start,
+                    end - start,
+                    text.Substring(start, end - start),
+                    CueConfidence));
+                for (int tokenIndex = index; tokenIndex < endIndex; tokenIndex++)
+                {
+                    covered[tokenIndex] = true;
+                }
+
+                index = endIndex;
+            }
         }
 
         /// <summary>Reports every gazetteer entry in the prompt, the longest entry first at each token.</summary>
@@ -208,143 +306,39 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
         }
 
-        /// <summary>Reports a name of one to three capitalised tokens after a title or a role cue.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="tokens">The tokens of the prompt.</param>
-        /// <param name="covered">The tokens a match already covers; this pass marks what it finds.</param>
-        /// <param name="matches">The match list to add to.</param>
-        private void CollectCues(string text, List<Token> tokens, bool[] covered, List<Detection> matches)
+        /// <summary>Orders the gazetteer entries by their token count, the longest first, and by ordinal text at a tie.</summary>
+        /// <param name="left">The first entry.</param>
+        /// <param name="right">The second entry.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareGazetteerEntries(string[] left, string[] right)
         {
-            for (int index = 0; index < tokens.Count; index++)
+            int result = right.Length.CompareTo(left.Length);
+            if (result != 0)
             {
-                if (covered[index] || !IsCue(tokens[index].Text))
-                {
-                    continue;
-                }
-
-                int endIndex = index + 1;
-                int count = 0;
-                while (endIndex < tokens.Count && count < 3)
-                {
-                    Token token = tokens[endIndex];
-                    if (covered[endIndex] || !char.IsUpper(token.Text[0]) || IsStopWord(token.Text))
-                    {
-                        break;
-                    }
-
-                    count++;
-                    endIndex++;
-                }
-
-                if (count == 0)
-                {
-                    continue;
-                }
-
-                int start = tokens[index + 1].start;
-                int end = tokens[endIndex - 1].end;
-                matches.Add(new Detection(
-                    DetectorIds.Name,
-                    category,
-                    start,
-                    end - start,
-                    text.Substring(start, end - start),
-                    CueConfidence));
-                for (int tokenIndex = index; tokenIndex < endIndex; tokenIndex++)
-                {
-                    covered[tokenIndex] = true;
-                }
-
-                index = endIndex - 1;
-            }
-        }
-
-        /// <summary>Reports a bare capitalised sequence of two or three tokens that does not start a sentence.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="tokens">The tokens of the prompt.</param>
-        /// <param name="covered">The tokens a match already covers; this pass marks what it finds.</param>
-        /// <param name="matches">The match list to add to.</param>
-        private void CollectCapitalisedSequences(string text, List<Token> tokens, bool[] covered, List<Detection> matches)
-        {
-            int index = 0;
-            while (index < tokens.Count)
-            {
-                if (covered[index] || !char.IsUpper(tokens[index].Text[0]) || IsStopWord(tokens[index].Text))
-                {
-                    index++;
-                    continue;
-                }
-
-                int startIndex = index;
-                int endIndex = index;
-                while (endIndex + 1 < tokens.Count)
-                {
-                    int next = endIndex + 1;
-                    if (covered[next] || !char.IsUpper(tokens[next].Text[0]) || IsStopWord(tokens[next].Text))
-                    {
-                        break;
-                    }
-
-                    endIndex = next;
-                }
-
-                int count = endIndex - startIndex + 1;
-                bool atSentenceStart = StartsSentence(text, tokens[startIndex].start);
-                if (count >= 2 && count <= 3 && !atSentenceStart)
-                {
-                    int start = tokens[startIndex].start;
-                    int end = tokens[endIndex].end;
-                    matches.Add(new Detection(
-                        DetectorIds.Name,
-                        category,
-                        start,
-                        end - start,
-                        text.Substring(start, end - start),
-                        SequenceConfidence));
-                    for (int tokenIndex = startIndex; tokenIndex <= endIndex; tokenIndex++)
-                    {
-                        covered[tokenIndex] = true;
-                    }
-                }
-
-                index = endIndex + 1;
-            }
-        }
-
-        /// <summary>Splits the prompt into tokens of letters, apostrophes and hyphens.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <returns>The tokens in document order; a token always starts with a letter.</returns>
-        private static List<Token> Tokenize(string text)
-        {
-            List<Token> tokens = new List<Token>();
-            int index = 0;
-            while (index < text.Length)
-            {
-                if (!char.IsLetter(text[index]))
-                {
-                    index++;
-                    continue;
-                }
-
-                int start = index;
-                index++;
-                while (index < text.Length && IsNameChar(text[index]))
-                {
-                    index++;
-                }
-
-                tokens.Add(new Token(text.Substring(start, index - start), start));
+                return result;
             }
 
-            return tokens;
+            return string.CompareOrdinal(string.Join(" ", left), string.Join(" ", right));
         }
 
-        /// <summary>Tells whether a character continues a name token.</summary>
-        /// <param name="value">The character.</param>
-        /// <returns>True for a letter, an apostrophe or a hyphen.</returns>
-        private static bool IsNameChar(char value)
+        /// <summary>Orders the matches by their start, and by length descending at the same start.</summary>
+        /// <param name="left">The first match.</param>
+        /// <param name="right">The second match.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareMatches(Detection left, Detection right)
         {
-            return char.IsLetter(value) || value == '\'' || value == '-';
+            int result = left.start.CompareTo(right.start);
+            if (result != 0)
+            {
+                return result;
+            }
+
+            return right.length.CompareTo(left.length);
+        }
+
+        private static bool IsCandidate(List<Token> tokens, bool[] covered, int index)
+        {
+            return !covered[index] && char.IsUpper(tokens[index].Text[0]) && !IsStopWord(tokens[index].Text);
         }
 
         /// <summary>Tells whether a token is a title or a role cue, without a difference in case.</summary>
@@ -363,33 +357,20 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return false;
         }
 
+        /// <summary>Tells whether a character continues a name token.</summary>
+        /// <param name="value">The character.</param>
+        /// <returns>True for a letter, an apostrophe or a hyphen.</returns>
+        private static bool IsNameChar(char value)
+        {
+            return char.IsLetter(value) || value == '\'' || value == '-';
+        }
+
         /// <summary>Tells whether a token is a stop word, without a difference in case.</summary>
         /// <param name="value">The token text.</param>
         /// <returns>True for a stop word.</returns>
         private static bool IsStopWord(string value)
         {
             return StopWords.Contains(value);
-        }
-
-        /// <summary>Tells whether a token begins a sentence: the first token, or one after a full stop, a question, an exclamation or a line break.</summary>
-        /// <param name="text">The prompt.</param>
-        /// <param name="start">The offset of the token.</param>
-        /// <returns>True when no word comes before the token in its sentence.</returns>
-        private static bool StartsSentence(string text, int start)
-        {
-            int index = start - 1;
-            while (index >= 0 && (text[index] == ' ' || text[index] == '\t' || text[index] == '\r'))
-            {
-                index--;
-            }
-
-            if (index < 0)
-            {
-                return true;
-            }
-
-            char previous = text[index];
-            return previous == '.' || previous == '!' || previous == '?' || previous == '\n';
         }
 
         /// <summary>Tells whether the tokens at an offset equal a gazetteer entry, without a difference in case.</summary>
@@ -437,34 +418,53 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return words.ToArray();
         }
 
-        /// <summary>Orders the gazetteer entries by their token count, the longest first, and by ordinal text at a tie.</summary>
-        /// <param name="left">The first entry.</param>
-        /// <param name="right">The second entry.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareGazetteerEntries(string[] left, string[] right)
+        /// <summary>Tells whether a token begins a sentence: the first token, or one after a full stop, a question, an exclamation or a line break.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="start">The offset of the token.</param>
+        /// <returns>True when no word comes before the token in its sentence.</returns>
+        private static bool StartsSentence(string text, int start)
         {
-            int result = right.Length.CompareTo(left.Length);
-            if (result != 0)
+            int index = start - 1;
+            while (index >= 0 && (text[index] == ' ' || text[index] == '\t' || text[index] == '\r'))
             {
-                return result;
+                index--;
             }
 
-            return string.CompareOrdinal(string.Join(" ", left), string.Join(" ", right));
+            if (index < 0)
+            {
+                return true;
+            }
+
+            char previous = text[index];
+            return previous == '.' || previous == '!' || previous == '?' || previous == '\n';
         }
 
-        /// <summary>Orders the matches by their start, and by length descending at the same start.</summary>
-        /// <param name="left">The first match.</param>
-        /// <param name="right">The second match.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareMatches(Detection left, Detection right)
+        /// <summary>Splits the prompt into tokens of letters, apostrophes and hyphens.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <returns>The tokens in document order; a token always starts with a letter.</returns>
+        private static List<Token> Tokenize(string text)
         {
-            int result = left.start.CompareTo(right.start);
-            if (result != 0)
+            List<Token> tokens = new List<Token>();
+            int index = 0;
+            while (index < text.Length)
             {
-                return result;
+                if (!char.IsLetter(text[index]))
+                {
+                    index++;
+                    continue;
+                }
+
+                int start = index;
+                index++;
+                while (index < text.Length && IsNameChar(text[index]))
+                {
+                    index++;
+                }
+
+                tokens.Add(new Token(text.Substring(start, index - start), start));
             }
 
-            return right.length.CompareTo(left.length);
+            return tokens;
         }
 
         /// <summary>One token of the prompt: its text and its offset.</summary>
@@ -479,14 +479,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 this.start = start;
             }
 
-            /// <summary>The token text.</summary>
-            internal string Text { get; }
+            /// <summary>The exclusive end offset of the token in the prompt.</summary>
+            internal int end { get { return start + Text.Length; } }
 
             /// <summary>The offset of the token in the prompt.</summary>
             internal int start { get; }
 
-            /// <summary>The exclusive end offset of the token in the prompt.</summary>
-            internal int end { get { return start + Text.Length; } }
+            /// <summary>The token text.</summary>
+            internal string Text { get; }
         }
     }
 }

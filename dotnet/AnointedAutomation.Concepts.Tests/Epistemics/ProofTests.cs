@@ -9,12 +9,55 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
 {
     public class ProofTests
     {
-        private static List<ProofSymbol> SingleEntryGlossary()
+
+        [Fact]
+        public void Agnosticism_HasExpectedSymbolicFormAndGlossary()
         {
-            return new List<ProofSymbol>
+            // Act
+            Proof proof = TheoreticalProofs.Agnosticism();
+
+            // Assert
+            Assert.Equal("Agnosticism", proof.Name);
+            Assert.Equal("∃x (G(x) ∧ (I(x) ⊕ O(x)))", proof.SymbolicForm);
+            Assert.Contains(proof.Glossary, symbol => symbol.Token.Equals("⊕", System.StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void Christianity_DerivesInSixOrderedSteps()
+        {
+            // Act
+            Proof proof = TheoreticalProofs.Christianity();
+
+            // Assert
+            Assert.Equal("(∃x J(x)) ∧ (∀p (C(J,p) → T(p))) ∧ C(J,G(J))", proof.SymbolicForm);
+            Assert.Equal(6, proof.Steps.Count);
+            for (int index = 0; index < proof.Steps.Count; index++)
             {
-                new ProofSymbol("∃", "there exists"),
-            };
+                Assert.Equal(index + 1, proof.Steps[index].Number);
+            }
+
+            Assert.Equal("Christianity", proof.Steps[5].SymbolicForm);
+        }
+
+        [Fact]
+        public void ExistsGlyph_IsASingleUtf16CodeUnit()
+        {
+            // Assert — "∃" (U+2203) fits in one UTF-16 char; no surrogate pair, no UTF-32 needed.
+            string exists = "∃";
+            Assert.Single(exists);
+            Assert.Equal(0x2203, exists[0]);
+        }
+
+        [Fact]
+        public void ProofStep_RejectsNumberBelowOne()
+        {
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => new ProofStep(0, "∃", "reading"));
+        }
+
+        [Fact]
+        public void ProofSymbol_RejectsBlankToken()
+        {
+            Assert.Throws<System.ArgumentException>(() => new ProofSymbol("  ", "meaning"));
         }
 
         [Fact]
@@ -35,23 +78,6 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
 
             // Assert
             Assert.Equal(symbolic, proof.SymbolicForm);
-        }
-
-        [Fact]
-        public void ExistsGlyph_IsASingleUtf16CodeUnit()
-        {
-            // Assert — "∃" (U+2203) fits in one UTF-16 char; no surrogate pair, no UTF-32 needed.
-            string exists = "∃";
-            Assert.Single(exists);
-            Assert.Equal(0x2203, exists[0]);
-        }
-
-        [Fact]
-        public void UnicodeEscape_EqualsRawGlyph()
-        {
-            // Assert — the \uXXXX escape form the source comments describe compiles to the same
-            // string as the raw glyph.
-            Assert.Equal("∃x (G(x) ∧ (I(x) ⊕ O(x)))", "∃x (G(x) ∧ (I(x) ⊕ O(x)))");
         }
 
         [Fact]
@@ -96,44 +122,18 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         }
 
         [Fact]
-        public void ProofStep_RejectsNumberBelowOne()
+        public void UnicodeEscape_EqualsRawGlyph()
         {
-            Assert.Throws<System.ArgumentOutOfRangeException>(() => new ProofStep(0, "∃", "reading"));
+            // Assert — the \uXXXX escape form the source comments describe compiles to the same
+            // string as the raw glyph.
+            Assert.Equal("∃x (G(x) ∧ (I(x) ⊕ O(x)))", "∃x (G(x) ∧ (I(x) ⊕ O(x)))");
         }
-
-        [Fact]
-        public void ProofSymbol_RejectsBlankToken()
+        private static List<ProofSymbol> SingleEntryGlossary()
         {
-            Assert.Throws<System.ArgumentException>(() => new ProofSymbol("  ", "meaning"));
-        }
-
-        [Fact]
-        public void Agnosticism_HasExpectedSymbolicFormAndGlossary()
-        {
-            // Act
-            Proof proof = TheoreticalProofs.Agnosticism();
-
-            // Assert
-            Assert.Equal("Agnosticism", proof.Name);
-            Assert.Equal("∃x (G(x) ∧ (I(x) ⊕ O(x)))", proof.SymbolicForm);
-            Assert.Contains(proof.Glossary, symbol => symbol.Token.Equals("⊕", System.StringComparison.Ordinal));
-        }
-
-        [Fact]
-        public void Christianity_DerivesInSixOrderedSteps()
-        {
-            // Act
-            Proof proof = TheoreticalProofs.Christianity();
-
-            // Assert
-            Assert.Equal("(∃x J(x)) ∧ (∀p (C(J,p) → T(p))) ∧ C(J,G(J))", proof.SymbolicForm);
-            Assert.Equal(6, proof.Steps.Count);
-            for (int index = 0; index < proof.Steps.Count; index++)
+            return new List<ProofSymbol>
             {
-                Assert.Equal(index + 1, proof.Steps[index].Number);
-            }
-
-            Assert.Equal("Christianity", proof.Steps[5].SymbolicForm);
+                new ProofSymbol("∃", "there exists"),
+            };
         }
     }
 }

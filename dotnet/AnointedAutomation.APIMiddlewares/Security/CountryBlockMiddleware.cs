@@ -4,10 +4,9 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware.Utility;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.AspNetCore.Http;
 
 namespace AnointedAutomation.APIMiddleware.Security
@@ -19,13 +18,13 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// </summary>
     public class CountryBlockMiddleware
     {
-        private readonly RequestDelegate _next;
-        private readonly CountryBlockOptions _options;
-        private readonly ICountryLookup _lookup;
+        private readonly Func<IpNetworkList> _cloudflareEdge;
         private readonly HashSet<string> _countries;
         private readonly PathExemptions _exemptions;
+        private readonly ICountryLookup _lookup;
+        private readonly RequestDelegate _next;
+        private readonly CountryBlockOptions _options;
         private readonly IpNetworkList _trustedProxies;
-        private readonly Func<IpNetworkList> _cloudflareEdge;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CountryBlockMiddleware"/> class.
@@ -86,25 +85,10 @@ namespace AnointedAutomation.APIMiddleware.Security
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning(
                     "CountryBlock blocked " + (client == null ? "(no client address)" : client.ToString())
-                    + " country=" + (country == null ? "unknown" : country) + " " + APIUtility.DescribeRequest(context) + ": " + reason + "."));
+                    + " country=" + (country == null ? "unknown" : country) + " " + ApiUtility.DescribeRequest(context) + ": " + reason + "."));
                 return;
             }
             await _next(context);
-        }
-
-        private string? ResolveCountry(HttpContext context, IPAddress? client, IpNetworkList cloudflareEdge)
-        {
-            // Only a Cloudflare edge sets CF-IPCountry; any other trusted proxy may relay a client's forged copy.
-            if (_options.UseCfIpCountryHeader && ClientIpResolver.IsPeerCloudflare(context, _trustedProxies, cloudflareEdge))
-            {
-                string header = context.Request.Headers["CF-IPCountry"].ToString().Trim();
-                // Cloudflare sends XX when it does not know and T1 for Tor; neither is a country.
-                if (Regex.IsMatch(header, "^[A-Za-z]{2}$") && !header.Equals("XX", StringComparison.OrdinalIgnoreCase) && !header.Equals("T1", StringComparison.OrdinalIgnoreCase))
-                {
-                    return header.ToUpperInvariant();
-                }
-            }
-            return client == null ? null : _lookup.Lookup(client);
         }
 
         private string? Decide(string? country)
@@ -119,6 +103,21 @@ namespace AnointedAutomation.APIMiddleware.Security
                 return listed ? "country is on the block list" : null;
             }
             return listed ? null : "country is not on the allow-only list";
+        }
+
+        private string? ResolveCountry(HttpContext context, IPAddress? client, IpNetworkList cloudflareEdge)
+        {
+            // Only a Cloudflare edge sets CF-IPCountry; any other trusted proxy may relay a client's forged copy.
+            if (_options.UseCfIpCountryHeader && ClientIpResolver.IsPeerCloudflare(context, _trustedProxies, cloudflareEdge))
+            {
+                string header = context.Request.Headers["CF-IPCountry"].ToString().Trim();
+                // Cloudflare sends XX when it does not know and T1 for Tor; neither is a country.
+                if (CountryBlockOptions.IsCountryCode(header) && !header.Equals("XX", StringComparison.OrdinalIgnoreCase) && !header.Equals("T1", StringComparison.OrdinalIgnoreCase))
+                {
+                    return header.ToUpperInvariant();
+                }
+            }
+            return client == null ? null : _lookup.Lookup(client);
         }
     }
 }

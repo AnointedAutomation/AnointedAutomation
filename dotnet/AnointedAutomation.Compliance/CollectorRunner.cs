@@ -2,7 +2,7 @@
 
 using System;
 using System.Collections.Generic;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Compliance
 {
@@ -97,7 +97,7 @@ namespace AnointedAutomation.Compliance
 
                 return result;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 LogMessage.Error($"CollectorRunner: collector {collector.ControlId} threw and was recorded as failed.", ex);
 

@@ -23,87 +23,50 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
         private const string BrokenPage =
             "<html lang=\"en\"><head><title>Broken</title></head><body><main><img src=\"a.png\"><form><input type=\"text\" name=\"n\"></form></main></body></html>";
 
-        /// <summary>A page that passes every native rule.</summary>
-        private const string GoodPage =
-            "<html lang=\"en\"><head><title>Good</title></head><body><main><h1>Good</h1><img src=\"a.png\" alt=\"A\"></main></body></html>";
-
-        /// <summary>Proves the whole documented trial command is accepted and writes one file per format.</summary>
+        /// <summary>Proves a delay above the range is refused with the option name, so a typo cannot pause a run for hours.</summary>
         [Fact]
-        public void TrialCommand_WritesOneFilePerFormat()
-        {
-            string directory = NewDirectory();
-            StringWriter error = new StringWriter();
-            try
-            {
-                int exitCode = Program.Run(
-                    new[]
-                    {
-                        "https://example.com/",
-                        "--pages",
-                        "--max-pages", "50",
-                        "--format", "json,md,html",
-                        "--respect-robots",
-                        "--delay-ms", "250",
-                        "--user-agent", "anointed-a11y-trial/1.0",
-                        "--out-dir", directory,
-                        "--fail-under", "10"
-                    },
-                    new StringWriter(),
-                    error,
-                    Handler(BrokenPage));
-
-                Assert.Equal(0, exitCode);
-                Assert.DoesNotContain("Unknown option", error.ToString());
-                Assert.StartsWith("{", File.ReadAllText(Path.Combine(directory, "a11y-report.json")));
-                Assert.Contains("# Accessibility report", File.ReadAllText(Path.Combine(directory, "a11y-report.md")));
-                Assert.StartsWith("<!DOCTYPE html>", File.ReadAllText(Path.Combine(directory, "a11y-report.html")));
-            }
-            finally
-            {
-                Directory.Delete(directory, true);
-            }
-        }
-
-        /// <summary>Proves a comma list for <c>--format</c> is refused without <c>--out-dir</c>, so two reports never share one stream.</summary>
-        [Fact]
-        public void FormatCommaList_WithoutOutDir_ReturnsTwo()
-        {
-            StringWriter error = new StringWriter();
-
-            int exitCode = Program.Run(new[] { "https://example.com/", "--format", "json,md" }, new StringWriter(), error);
-
-            Assert.Equal(2, exitCode);
-            Assert.Contains("--out-dir", error.ToString());
-        }
-
-        /// <summary>Proves naming both a file and a directory for the report is refused, so the tool never guesses.</summary>
-        [Fact]
-        public void OutputAndOutDir_ReturnsTwo()
+        public void DelayAboveTheRange_ReturnsTwo()
         {
             StringWriter error = new StringWriter();
 
             int exitCode = Program.Run(
-                new[] { "https://example.com/", "--output", "r.html", "--out-dir", "." },
+                new[] { "https://example.com/", "--delay-ms", "600001" },
                 new StringWriter(),
                 error);
 
             Assert.Equal(2, exitCode);
-            Assert.Contains("--output or --out-dir, not both", error.ToString());
+            Assert.Contains("--delay-ms", error.ToString());
         }
 
-        /// <summary>Proves one format named twice in the list is refused, so a run cannot write one file twice.</summary>
+        /// <summary>Proves a call that omits --delay-ms still paces itself at the 250 ms default, so #860's floor holds without a flag.</summary>
         [Fact]
-        public void FormatListWithADuplicate_ReturnsTwo()
+        public void DelayMs_Omitted_Defaults250()
         {
             StringWriter error = new StringWriter();
 
             int exitCode = Program.Run(
-                new[] { "https://example.com/", "--format", "json,json", "--out-dir", "." },
+                new[] { "https://example.com/", "--fail-under", "10" },
+                new StringWriter(),
+                error,
+                Handler(BrokenPage));
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("250 ms delay between pages", error.ToString());
+        }
+
+        /// <summary>Proves a delay that is not a whole number is refused, so the crawl never guesses a pause.</summary>
+        [Fact]
+        public void DelayNotANumber_ReturnsTwo()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "https://example.com/", "--delay-ms", "fast" },
                 new StringWriter(),
                 error);
 
             Assert.Equal(2, exitCode);
-            Assert.Contains("names one format twice", error.ToString());
+            Assert.Contains("--delay-ms needs a whole number", error.ToString());
         }
 
         /// <summary>Proves <c>--fail-on any</c> counts a problem the baseline accepts, so a team can fail on every problem.</summary>
@@ -184,29 +147,31 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             Assert.Contains("--fail-on takes new, any or none", error.ToString());
         }
 
-        /// <summary>Proves <c>--no-respect-robots</c> reads a page robots.txt disallows, and the default keeps it out.</summary>
+        /// <summary>Proves a comma list for <c>--format</c> is refused without <c>--out-dir</c>, so two reports never share one stream.</summary>
         [Fact]
-        public void NoRespectRobots_AuditsAPageRobotsDisallows()
+        public void FormatCommaList_WithoutOutDir_ReturnsTwo()
         {
-            const string Start = "<html lang=\"en\"><head><title>Start</title></head><body><main><h1>Start</h1><a href=\"/hidden\">Hidden</a></main></body></html>";
+            StringWriter error = new StringWriter();
 
-            StringWriter kept = new StringWriter();
-            int keptExit = Program.Run(
-                new[] { "https://example.com/", "--format", "json", "--fail-under", "10" },
-                kept,
-                new StringWriter(),
-                RobotsHandler(Start));
-            StringWriter read = new StringWriter();
-            int readExit = Program.Run(
-                new[] { "https://example.com/", "--format", "json", "--fail-under", "10", "--no-respect-robots" },
-                read,
-                new StringWriter(),
-                RobotsHandler(Start));
+            int exitCode = Program.Run(new[] { "https://example.com/", "--format", "json,md" }, new StringWriter(), error);
 
-            Assert.Equal(0, keptExit);
-            Assert.Equal(0, readExit);
-            Assert.Equal(1, PagesAudited(kept.ToString()));
-            Assert.Equal(2, PagesAudited(read.ToString()));
+            Assert.Equal(2, exitCode);
+            Assert.Contains("--out-dir", error.ToString());
+        }
+
+        /// <summary>Proves one format named twice in the list is refused, so a run cannot write one file twice.</summary>
+        [Fact]
+        public void FormatListWithADuplicate_ReturnsTwo()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "https://example.com/", "--format", "json,json", "--out-dir", "." },
+                new StringWriter(),
+                error);
+
+            Assert.Equal(2, exitCode);
+            Assert.Contains("names one format twice", error.ToString());
         }
 
         /// <summary>Proves <c>--no-pages</c> keeps the crawl to the links, so the sitemap's pages are not read.</summary>
@@ -234,62 +199,81 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             Assert.Equal(1, PagesAudited(withoutSitemap.ToString()));
         }
 
-        /// <summary>Proves a call that omits --delay-ms still paces itself at the 250 ms default, so #860's floor holds without a flag.</summary>
+        /// <summary>Proves <c>--no-respect-robots</c> reads a page robots.txt disallows, and the default keeps it out.</summary>
         [Fact]
-        public void DelayMs_Omitted_Defaults250()
+        public void NoRespectRobots_AuditsAPageRobotsDisallows()
         {
-            StringWriter error = new StringWriter();
+            const string Start = "<html lang=\"en\"><head><title>Start</title></head><body><main><h1>Start</h1><a href=\"/hidden\">Hidden</a></main></body></html>";
 
-            int exitCode = Program.Run(
-                new[] { "https://example.com/", "--fail-under", "10" },
+            StringWriter kept = new StringWriter();
+            int keptExit = Program.Run(
+                new[] { "https://example.com/", "--format", "json", "--fail-under", "10" },
+                kept,
                 new StringWriter(),
-                error,
-                Handler(BrokenPage));
+                RobotsHandler(Start));
+            StringWriter read = new StringWriter();
+            int readExit = Program.Run(
+                new[] { "https://example.com/", "--format", "json", "--fail-under", "10", "--no-respect-robots" },
+                read,
+                new StringWriter(),
+                RobotsHandler(Start));
 
-            Assert.Equal(0, exitCode);
-            Assert.Contains("250 ms delay between pages", error.ToString());
+            Assert.Equal(0, keptExit);
+            Assert.Equal(0, readExit);
+            Assert.Equal(1, PagesAudited(kept.ToString()));
+            Assert.Equal(2, PagesAudited(read.ToString()));
         }
 
-        /// <summary>Proves a delay above the range is refused with the option name, so a typo cannot pause a run for hours.</summary>
+        /// <summary>Proves naming both a file and a directory for the report is refused, so the tool never guesses.</summary>
         [Fact]
-        public void DelayAboveTheRange_ReturnsTwo()
+        public void OutputAndOutDir_ReturnsTwo()
         {
             StringWriter error = new StringWriter();
 
             int exitCode = Program.Run(
-                new[] { "https://example.com/", "--delay-ms", "600001" },
-                new StringWriter(),
-                error);
-
-            Assert.Equal(2, exitCode);
-            Assert.Contains("--delay-ms", error.ToString());
-        }
-
-        /// <summary>Proves a delay that is not a whole number is refused, so the crawl never guesses a pause.</summary>
-        [Fact]
-        public void DelayNotANumber_ReturnsTwo()
-        {
-            StringWriter error = new StringWriter();
-
-            int exitCode = Program.Run(
-                new[] { "https://example.com/", "--delay-ms", "fast" },
+                new[] { "https://example.com/", "--output", "r.html", "--out-dir", "." },
                 new StringWriter(),
                 error);
 
             Assert.Equal(2, exitCode);
-            Assert.Contains("--delay-ms needs a whole number", error.ToString());
+            Assert.Contains("--output or --out-dir, not both", error.ToString());
         }
 
-        /// <summary>Proves <c>--user-agent</c> without a value is refused, so no read goes out with an empty agent.</summary>
+        /// <summary>Proves the whole documented trial command is accepted and writes one file per format.</summary>
         [Fact]
-        public void UserAgentWithoutValue_ReturnsTwo()
+        public void TrialCommand_WritesOneFilePerFormat()
         {
+            string directory = NewDirectory();
             StringWriter error = new StringWriter();
+            try
+            {
+                int exitCode = Program.Run(
+                    new[]
+                    {
+                        "https://example.com/",
+                        "--pages",
+                        "--max-pages", "50",
+                        "--format", "json,md,html",
+                        "--respect-robots",
+                        "--delay-ms", "250",
+                        "--user-agent", "anointed-a11y-trial/1.0",
+                        "--out-dir", directory,
+                        "--fail-under", "10"
+                    },
+                    new StringWriter(),
+                    error,
+                    Handler(BrokenPage));
 
-            int exitCode = Program.Run(new[] { "https://example.com/", "--user-agent" }, new StringWriter(), error);
-
-            Assert.Equal(2, exitCode);
-            Assert.Contains("--user-agent needs a value", error.ToString());
+                Assert.Equal(0, exitCode);
+                Assert.DoesNotContain("Unknown option", error.ToString());
+                Assert.StartsWith("{", File.ReadAllText(Path.Combine(directory, "a11y-report.json")));
+                Assert.Contains("# Accessibility report", File.ReadAllText(Path.Combine(directory, "a11y-report.md")));
+                Assert.StartsWith("<!DOCTYPE html>", File.ReadAllText(Path.Combine(directory, "a11y-report.html")));
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
         }
 
         /// <summary>Proves the usage text names every flag of the documented trial command, so the tools agree.</summary>
@@ -311,15 +295,16 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             Assert.Contains("--format <a,b,...>", usage);
         }
 
-        /// <summary>Reads how many pages the JSON report audited.</summary>
-        /// <param name="json">The report.</param>
-        /// <returns>The page count.</returns>
-        private static int PagesAudited(string json)
+        /// <summary>Proves <c>--user-agent</c> without a value is refused, so no read goes out with an empty agent.</summary>
+        [Fact]
+        public void UserAgentWithoutValue_ReturnsTwo()
         {
-            using (JsonDocument document = JsonDocument.Parse(json))
-            {
-                return document.RootElement.GetProperty("pagesAudited").GetInt32();
-            }
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(new[] { "https://example.com/", "--user-agent" }, new StringWriter(), error);
+
+            Assert.Equal(2, exitCode);
+            Assert.Contains("--user-agent needs a value", error.ToString());
         }
 
         /// <summary>Answers every path with one page and no robots.txt or sitemap, so a CLI test never touches the network.</summary>
@@ -337,6 +322,26 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
 
                 return Task.FromResult(new CrawlHttpResponse(200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html), null));
             };
+        }
+
+        /// <summary>Creates an empty temporary directory for a test's files.</summary>
+        /// <returns>The directory path.</returns>
+        private static string NewDirectory()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "a11y-cli-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            return directory;
+        }
+
+        /// <summary>Reads how many pages the JSON report audited.</summary>
+        /// <param name="json">The report.</param>
+        /// <returns>The page count.</returns>
+        private static int PagesAudited(string json)
+        {
+            using (JsonDocument document = JsonDocument.Parse(json))
+            {
+                return document.RootElement.GetProperty("pagesAudited").GetInt32();
+            }
         }
 
         /// <summary>Answers with a robots.txt that disallows <c>/hidden</c> and a page at that path.</summary>
@@ -387,15 +392,6 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
                 string html = string.Equals(uri.AbsolutePath, "/about", StringComparison.Ordinal) ? About : startPage;
                 return Task.FromResult(new CrawlHttpResponse(200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html), null));
             };
-        }
-
-        /// <summary>Creates an empty temporary directory for a test's files.</summary>
-        /// <returns>The directory path.</returns>
-        private static string NewDirectory()
-        {
-            string directory = Path.Combine(Path.GetTempPath(), "a11y-cli-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(directory);
-            return directory;
         }
     }
 }

@@ -23,24 +23,20 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             + "\"explanation\":\"Taking an unborn life sheds innocent blood, which God's love forbids.\","
             + "\"scripture\":[\"Jeremiah 1:5\"],\"sinIds\":[\"Abortion\"],\"assertions\":[]}";
 
-        public static AnthropicLanguageModelOptions Options()
-        {
-            return new AnthropicLanguageModelOptions
-            {
-                ApiKey = ApiKey,
-                Model = ModelId,
-                MaxTokens = 4096,
-                TimeoutSeconds = 30,
-                MaxAttempts = 3,
-                RetryBaseDelayMilliseconds = 1,
-            };
-        }
-
         public static Query AbortionViolatesLove()
         {
             return new Query(
                 new Assertion(ConceptRef.Of(SinId.Abortion), RelationKind.Violates, new ConceptRef(CanonFacts.AttributeKind, "Love")),
                 new List<Circumstance>());
+        }
+
+        /// <summary>
+        /// A recorded Messages API error body.
+        /// </summary>
+        public static HttpResponseMessage Error(int status, string type, string message)
+        {
+            string body = JsonSerializer.Serialize(new { type = "error", error = new { type, message }, request_id = "req_recorded_01" });
+            return Json((HttpStatusCode)status, body);
         }
 
         /// <summary>
@@ -64,13 +60,17 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             return Json(HttpStatusCode.OK, body);
         }
 
-        /// <summary>
-        /// A recorded Messages API error body.
-        /// </summary>
-        public static HttpResponseMessage Error(int status, string type, string message)
+        public static AnthropicLanguageModelOptions Options()
         {
-            string body = JsonSerializer.Serialize(new { type = "error", error = new { type, message }, request_id = "req_recorded_01" });
-            return Json((HttpStatusCode)status, body);
+            return new AnthropicLanguageModelOptions
+            {
+                ApiKey = ApiKey,
+                Model = ModelId,
+                MaxTokens = 4096,
+                TimeoutSeconds = 30,
+                MaxAttempts = 3,
+                RetryBaseDelayMilliseconds = 1,
+            };
         }
 
         private static HttpResponseMessage Json(HttpStatusCode status, string body)
@@ -100,6 +100,10 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             }
         }
 
+        public List<string> Bodies { get; } = new List<string>();
+
+        public List<HttpRequestMessage> Requests { get; } = new List<HttpRequestMessage>();
+
         /// <summary>
         /// A handler whose steps may throw or wait (for network failures and timeouts).
         /// </summary>
@@ -113,10 +117,6 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
 
             return handler;
         }
-
-        public List<HttpRequestMessage> Requests { get; } = new List<HttpRequestMessage>();
-
-        public List<string> Bodies { get; } = new List<string>();
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {

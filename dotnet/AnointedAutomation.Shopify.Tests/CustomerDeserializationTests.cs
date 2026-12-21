@@ -17,11 +17,21 @@ namespace AnointedAutomation.Shopify.Tests
     /// </summary>
     public class CustomerDeserializationTests
     {
-        private static Customer Load()
+
+        [Fact]
+        public void Customer_Addresses_Deserialize()
         {
-            string json = File.ReadAllText(Path.Combine("Fixtures", "customer_rest.json"));
-            return JsonConvert.DeserializeObject<Customer>(json)
-                ?? throw new InvalidOperationException("The customer fixture did not deserialize.");
+            Customer customer = Load();
+
+            Assert.NotNull(customer.Addresses);
+            Address address = customer.Addresses.Single();
+            Assert.Equal(3000000000001L, address.Id);
+            Assert.Equal("Springfield", address.City);
+            Assert.Equal("GA", address.ProvinceCode);
+            Assert.Equal("US", address.CountryCode);
+            Assert.True(address.Default);
+            Assert.NotNull(customer.DefaultAddress);
+            Assert.Equal("Springfield", customer.DefaultAddress.City);
         }
 
         [Fact]
@@ -45,22 +55,6 @@ namespace AnointedAutomation.Shopify.Tests
             Assert.Null(customer.Phone);
             Assert.NotNull(customer.CreatedAt);
             Assert.Contains("newsletter", customer.Tags);
-        }
-
-        [Fact]
-        public void Customer_Addresses_Deserialize()
-        {
-            Customer customer = Load();
-
-            Assert.NotNull(customer.Addresses);
-            Address address = customer.Addresses.Single();
-            Assert.Equal(3000000000001L, address.Id);
-            Assert.Equal("Springfield", address.City);
-            Assert.Equal("GA", address.ProvinceCode);
-            Assert.Equal("US", address.CountryCode);
-            Assert.True(address.Default);
-            Assert.NotNull(customer.DefaultAddress);
-            Assert.Equal("Springfield", customer.DefaultAddress.City);
         }
 
         [Fact]
@@ -109,6 +103,12 @@ namespace AnointedAutomation.Shopify.Tests
             Assert.Equal(11L, line.VariantId);
             Assert.Equal(2, line.Quantity);
             Assert.Equal("SKU-1", line.SKU);
+        }
+        private static Customer Load()
+        {
+            string json = File.ReadAllText(Path.Combine("Fixtures", "customer_rest.json"));
+            return JsonConvert.DeserializeObject<Customer>(json)
+                ?? throw new InvalidOperationException("The customer fixture did not deserialize.");
         }
     }
 }

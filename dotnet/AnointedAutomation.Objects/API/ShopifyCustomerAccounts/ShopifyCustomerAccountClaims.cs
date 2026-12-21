@@ -17,48 +17,59 @@ namespace AnointedAutomation.Objects.ShopifyCustomerAccounts
     /// </summary>
     public class ShopifyCustomerAccountClaims
     {
-        /// <summary>Issuer (<c>https://shopify.com/authentication/{shopId}</c>).</summary>
-        [JsonProperty("iss")]
-        public string? Iss { get; set; }
-
-        /// <summary>The customer's stable id for this shop.</summary>
-        [JsonProperty("sub")]
-        public string? Sub { get; set; }
-
         /// <summary>Audience: our Customer Account API client id.</summary>
-        [JsonProperty("aud")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("aud", Order = 2)]
         public string? Aud { get; set; }
 
-        /// <summary>Expiry, epoch seconds.</summary>
-        [JsonProperty("exp")]
-        public long? Exp { get; set; }
-
-        /// <summary>Issued-at, epoch seconds.</summary>
-        [JsonProperty("iat")]
-        public long? Iat { get; set; }
-
-        /// <summary>The nonce from the authorization request.</summary>
-        [JsonProperty("nonce")]
-        public string? Nonce { get; set; }
-
-        /// <summary>The Shopify session id (used for logout).</summary>
-        [JsonProperty("sid")]
-        public string? Sid { get; set; }
-
         /// <summary>The customer's email (<c>email</c> scope).</summary>
-        [JsonProperty("email")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+        [JsonProperty("email", Order = 7)]
         public string? Email { get; set; }
 
         /// <summary>Whether Shopify has verified the email.</summary>
-        [JsonProperty("email_verified")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
+        [JsonProperty("email_verified", Order = 8)]
         public bool? EmailVerified { get; set; }
 
-        /// <summary>The customer's first name, when sent.</summary>
-        [JsonProperty("given_name")]
-        public string? GivenName { get; set; }
+        /// <summary>Expiry, epoch seconds.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [JsonProperty("exp", Order = 3)]
+        public long? Exp { get; set; }
 
         /// <summary>The customer's last name, when sent.</summary>
-        [JsonProperty("family_name")]
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
+        [JsonProperty("family_name", Order = 10)]
         public string? FamilyName { get; set; }
+
+        /// <summary>The customer's first name, when sent.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
+        [JsonProperty("given_name", Order = 9)]
+        public string? GivenName { get; set; }
+
+        /// <summary>Issued-at, epoch seconds.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [JsonProperty("iat", Order = 4)]
+        public long? Iat { get; set; }
+
+        /// <summary>Issuer (<c>https://shopify.com/authentication/{shopId}</c>).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("iss", Order = 0)]
+        public string? Iss { get; set; }
+
+        /// <summary>The nonce from the authorization request.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+        [JsonProperty("nonce", Order = 5)]
+        public string? Nonce { get; set; }
+
+        /// <summary>The Shopify session id (used for logout).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+        [JsonProperty("sid", Order = 6)]
+        public string? Sid { get; set; }
+
+        /// <summary>The customer's stable id for this shop.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonProperty("sub", Order = 1)]
+        public string? Sub { get; set; }
     }
 }

@@ -13,10 +13,10 @@ namespace AnointedAutomation.Deliverability.Cli
     /// <summary>The entry point of the <c>anointed-deliverability</c> dotnet tool.</summary>
     public static class Program
     {
-        /// <summary>The retry count and concurrency the tool shares with <see cref="DnsResolverOptions.Recommended"/>.</summary>
-        private const int Retries = 1;
 
         private const int MaxConcurrency = 8;
+        /// <summary>The retry count and concurrency the tool shares with <see cref="DnsResolverOptions.Recommended"/>.</summary>
+        private const int Retries = 1;
 
         /// <summary>Runs the tool over the console and the production resolver.</summary>
         /// <param name="args">The command line arguments.</param>

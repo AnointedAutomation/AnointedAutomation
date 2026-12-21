@@ -7,7 +7,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using AnointedAutomation.Shopify.GraphQL;
 using Xunit;
 
@@ -16,32 +16,6 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
     /// <summary>Delegated logging (issue 683, point 3): with a sink the client writes no LogMessage row of its own.</summary>
     public class ShopifyGraphQlLogSinkTests
     {
-        private static ShopifyGraphQlRequest Query() => new ShopifyGraphQlRequest(Bodies.Query, null);
-
-        private static void AssertNoOwnRows(Harness h)
-        {
-            Assert.DoesNotContain(h.Logger.Entries, e => Assert.IsType<string>(e.Message).StartsWith("Shopify GraphQL", StringComparison.Ordinal));
-        }
-
-        [Fact]
-        public async Task RetryAndGiveUp_GoToTheSink_AndNotToLogMessage()
-        {
-            Harness h = new Harness();
-            RecordingLogSink sink = new RecordingLogSink();
-            h.LogSink = sink;
-            h.Handler.Json(HttpStatusCode.InternalServerError, "{}").Json(HttpStatusCode.InternalServerError, "{}").Json(HttpStatusCode.InternalServerError, "{\"body\":\"x\"}");
-            await h.Client().SendFinalAsync(Query(), CancellationToken.None);
-
-            Assert.Equal(2, sink.Events.Count(e => e.Kind == ShopifyGraphQlLogKind.Retry));
-            ShopifyGraphQlLogEvent gaveUp = Assert.Single(sink.Events, e => e.Kind == ShopifyGraphQlLogKind.GaveUp);
-            Assert.Equal(MessageType.Error, gaveUp.Level);
-            Assert.Equal("ShopName", gaveUp.Operation);
-            Assert.Equal(500, gaveUp.StatusCode);
-            Assert.Equal("{\"body\":\"x\"}", gaveUp.BodySnippet);
-            Assert.Contains("HTTP 500", gaveUp.Message);
-            Assert.All(sink.Events.Where(e => e.Kind == ShopifyGraphQlLogKind.Retry), e => Assert.Equal(MessageType.Warning, e.Level));
-            AssertNoOwnRows(h);
-        }
 
         [Fact]
         public async Task IndeterminateOutcome_IsCriticalOnTheSink()
@@ -89,20 +63,6 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         }
 
         [Fact]
-        public async Task SnippetIsCapped_AndNeverCarriesTheToken()
-        {
-            Harness h = new Harness();
-            RecordingLogSink sink = new RecordingLogSink();
-            h.LogSink = sink;
-            h.Handler.Json(HttpStatusCode.Forbidden, new string('x', 500));
-            await h.Client().SendFinalAsync(Query(), CancellationToken.None);
-            ShopifyGraphQlLogEvent gaveUp = Assert.Single(sink.Events, e => e.Kind == ShopifyGraphQlLogKind.GaveUp);
-            Assert.NotNull(gaveUp.BodySnippet);
-            Assert.Equal(ShopifyGraphQlClient.LogSnippetLength + 3, gaveUp.BodySnippet.Length);
-            Assert.DoesNotContain(h.Store.Token, gaveUp.Message);
-        }
-
-        [Fact]
         public async Task QueryAndMutate_RowsGoToTheSink()
         {
             Harness h = new Harness();
@@ -123,6 +83,26 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         }
 
         [Fact]
+        public async Task RetryAndGiveUp_GoToTheSink_AndNotToLogMessage()
+        {
+            Harness h = new Harness();
+            RecordingLogSink sink = new RecordingLogSink();
+            h.LogSink = sink;
+            h.Handler.Json(HttpStatusCode.InternalServerError, "{}").Json(HttpStatusCode.InternalServerError, "{}").Json(HttpStatusCode.InternalServerError, "{\"body\":\"x\"}");
+            await h.Client().SendFinalAsync(Query(), CancellationToken.None);
+
+            Assert.Equal(2, sink.Events.Count(e => e.Kind == ShopifyGraphQlLogKind.Retry));
+            ShopifyGraphQlLogEvent gaveUp = Assert.Single(sink.Events, e => e.Kind == ShopifyGraphQlLogKind.GaveUp);
+            Assert.Equal(MessageType.Error, gaveUp.Level);
+            Assert.Equal("ShopName", gaveUp.Operation);
+            Assert.Equal(500, gaveUp.StatusCode);
+            Assert.Equal("{\"body\":\"x\"}", gaveUp.BodySnippet);
+            Assert.Contains("HTTP 500", gaveUp.Message);
+            Assert.All(sink.Events.Where(e => e.Kind == ShopifyGraphQlLogKind.Retry), e => Assert.Equal(MessageType.Warning, e.Level));
+            AssertNoOwnRows(h);
+        }
+
+        [Fact]
         public async Task SinkSetOnSendAsync_AlsoSilencesTheClient()
         {
             Harness h = new Harness();
@@ -135,6 +115,20 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         }
 
         [Fact]
+        public async Task SnippetIsCapped_AndNeverCarriesTheToken()
+        {
+            Harness h = new Harness();
+            RecordingLogSink sink = new RecordingLogSink();
+            h.LogSink = sink;
+            h.Handler.Json(HttpStatusCode.Forbidden, new string('x', 500));
+            await h.Client().SendFinalAsync(Query(), CancellationToken.None);
+            ShopifyGraphQlLogEvent gaveUp = Assert.Single(sink.Events, e => e.Kind == ShopifyGraphQlLogKind.GaveUp);
+            Assert.NotNull(gaveUp.BodySnippet);
+            Assert.Equal(ShopifyGraphQlClient.LogSnippetLength + 3, gaveUp.BodySnippet.Length);
+            Assert.DoesNotContain(h.Store.Token, gaveUp.Message);
+        }
+
+        [Fact]
         public async Task WithoutASink_TheClientLogsItselfAsBefore()
         {
             Harness h = new Harness();
@@ -142,5 +136,11 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             await h.Client().SendFinalAsync(Query(), CancellationToken.None);
             Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && Assert.IsType<string>(e.Message).Contains("gave up"));
         }
+
+        private static void AssertNoOwnRows(Harness h)
+        {
+            Assert.DoesNotContain(h.Logger.Entries, e => Assert.IsType<string>(e.Message).StartsWith("Shopify GraphQL", StringComparison.Ordinal));
+        }
+        private static ShopifyGraphQlRequest Query() => new ShopifyGraphQlRequest(Bodies.Query, null);
     }
 }

@@ -48,16 +48,6 @@ namespace AnointedAutomation.DonationReceipts.Tests
         /// </summary>
         internal abstract IReadOnlyList<string> PendingOutputFileNames { get; }
 
-        /// <summary>Builds one output file the stack produces today.</summary>
-        /// <param name="fileName">The output file name, one of <see cref="OutputFileNames"/>.</param>
-        /// <returns>The exact text the stack must produce.</returns>
-        internal abstract string Render(string fileName);
-
-        /// <summary>Copies the case with its donor and gift lists in another order.</summary>
-        /// <param name="random">The seeded shuffle source.</param>
-        /// <returns>The same case with shuffled input.</returns>
-        internal abstract FixtureInput Shuffled(Random random);
-
         /// <summary>Copies a list in a seeded random order.</summary>
         /// <param name="items">The items to shuffle.</param>
         /// <param name="random">The seeded shuffle source.</param>
@@ -75,6 +65,16 @@ namespace AnointedAutomation.DonationReceipts.Tests
 
             return copy;
         }
+
+        /// <summary>Builds one output file the stack produces today.</summary>
+        /// <param name="fileName">The output file name, one of <see cref="OutputFileNames"/>.</param>
+        /// <returns>The exact text the stack must produce.</returns>
+        internal abstract string Render(string fileName);
+
+        /// <summary>Copies the case with its donor and gift lists in another order.</summary>
+        /// <param name="random">The seeded shuffle source.</param>
+        /// <returns>The same case with shuffled input.</returns>
+        internal abstract FixtureInput Shuffled(Random random);
     }
 
     /// <summary>
@@ -90,31 +90,25 @@ namespace AnointedAutomation.DonationReceipts.Tests
             FixtureLoader.ReceiptHtmlOutput,
             FixtureLoader.ReceiptTextOutput
         };
+        private readonly DateOnly _clock;
+        private readonly DateOnly? _donorFilingDeadline;
+        private readonly long _start;
 
         private readonly Organization _organization;
-        private readonly DateOnly _clock;
         private readonly string _prefix;
-        private readonly long _start;
-        private readonly DateOnly? _donorFilingDeadline;
 
         /// <summary>Creates a receipt case.</summary>
         /// <param name="caseName">The case folder name.</param>
         /// <param name="organization">The charity that issues the acknowledgment.</param>
         /// <param name="donors">The donors; a receipt case has exactly one.</param>
         /// <param name="gifts">The gifts; a receipt case has exactly one.</param>
-        /// <param name="clock">The date the acknowledgment is issued on.</param>
-        /// <param name="prefix">The receipt number prefix.</param>
-        /// <param name="start">The first receipt number.</param>
-        /// <param name="donorFilingDeadline">The donor's likely filing deadline, or null to switch the rule off.</param>
+        /// <param name="issue">Clock, numbering prefix, starting number and optional filing deadline.</param>
         internal ReceiptFixture(
             string caseName,
             Organization organization,
             IReadOnlyList<Donor> donors,
             IReadOnlyList<Gift> gifts,
-            DateOnly clock,
-            string prefix,
-            long start,
-            DateOnly? donorFilingDeadline)
+            (DateOnly Clock, string Prefix, long Start, DateOnly? Deadline) issue)
             : base(caseName, donors, gifts)
         {
             if (donors.Count != 1)
@@ -132,10 +126,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
             }
 
             _organization = organization;
-            _clock = clock;
-            _prefix = prefix;
-            _start = start;
-            _donorFilingDeadline = donorFilingDeadline;
+            _clock = issue.Clock;
+            _prefix = issue.Prefix;
+            _start = issue.Start;
+            _donorFilingDeadline = issue.Deadline;
         }
 
         /// <summary>The one expected output file this stack produces, <c>receipt.json</c>.</summary>
@@ -172,10 +166,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 _organization,
                 Shuffle(Donors, random),
                 Shuffle(Gifts, random),
-                _clock,
-                _prefix,
-                _start,
-                _donorFilingDeadline);
+                (_clock, _prefix, _start, _donorFilingDeadline));
         }
 
         private Receipt Build()
@@ -197,14 +188,14 @@ namespace AnointedAutomation.DonationReceipts.Tests
     internal class StatementFixture : FixtureInput
     {
         private static readonly string[] NoOutputs = new string[0];
+        private readonly DateOnly _clock;
+        private readonly DateOnly? _donorFilingDeadline;
+        private readonly long _start;
+        private readonly int _year;
+        private readonly HouseholdOptions _householdOptions;
 
         private readonly Organization _organization;
-        private readonly int _year;
-        private readonly DateOnly _clock;
         private readonly string _prefix;
-        private readonly long _start;
-        private readonly DateOnly? _donorFilingDeadline;
-        private readonly HouseholdOptions _householdOptions;
 
         /// <summary>Creates a statement case.</summary>
         /// <param name="caseName">The case folder name.</param>
@@ -212,10 +203,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
         /// <param name="donors">The donors to group into households.</param>
         /// <param name="gifts">The gifts to consider; gifts outside the year are left out.</param>
         /// <param name="year">The calendar year the statements cover.</param>
-        /// <param name="clock">The date the statements are issued on.</param>
-        /// <param name="prefix">The receipt number prefix.</param>
-        /// <param name="start">The first receipt number.</param>
-        /// <param name="donorFilingDeadline">The donor's likely filing deadline, or null to switch the rule off.</param>
+        /// <param name="issue">Clock, numbering prefix, starting number and optional filing deadline.</param>
         /// <param name="householdOptions">The grouping rules from the input file.</param>
         internal StatementFixture(
             string caseName,
@@ -223,19 +211,16 @@ namespace AnointedAutomation.DonationReceipts.Tests
             IReadOnlyList<Donor> donors,
             IReadOnlyList<Gift> gifts,
             int year,
-            DateOnly clock,
-            string prefix,
-            long start,
-            DateOnly? donorFilingDeadline,
+            (DateOnly Clock, string Prefix, long Start, DateOnly? Deadline) issue,
             HouseholdOptions householdOptions)
             : base(caseName, donors, gifts)
         {
             _organization = organization;
             _year = year;
-            _clock = clock;
-            _prefix = prefix;
-            _start = start;
-            _donorFilingDeadline = donorFilingDeadline;
+            _clock = issue.Clock;
+            _prefix = issue.Prefix;
+            _start = issue.Start;
+            _donorFilingDeadline = issue.Deadline;
             _householdOptions = householdOptions;
         }
 
@@ -247,6 +232,23 @@ namespace AnointedAutomation.DonationReceipts.Tests
         /// <c>statement-{householdId}.txt</c> for every household of the case.
         /// </summary>
         internal override IReadOnlyList<string> PendingOutputFileNames { get { return PendingOutputs(); } }
+
+        /// <summary>The expected files of the case, in the order the spec names them.</summary>
+        /// <returns><c>statements.json</c> then each household's HTML and plain text.</returns>
+        protected virtual IReadOnlyList<string> PendingOutputs()
+        {
+            HouseholdResult households = HouseholdResolver.Resolve(Donors, _householdOptions);
+            List<string> outputs = new List<string>(1 + (households.Households.Count * 2));
+            outputs.Add(FixtureLoader.StatementsJsonOutput);
+            for (int i = 0; i < households.Households.Count; i++)
+            {
+                string householdId = households.Households[i].Id;
+                outputs.Add(FixtureLoader.StatementHtmlOutput(householdId));
+                outputs.Add(FixtureLoader.StatementTextOutput(householdId));
+            }
+
+            return outputs;
+        }
 
         /// <summary>Builds one expected output file of the case.</summary>
         /// <param name="fileName">A file name from <see cref="PendingOutputFileNames"/>.</param>
@@ -269,28 +271,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 Shuffle(Donors, random),
                 Shuffle(Gifts, random),
                 _year,
-                _clock,
-                _prefix,
-                _start,
-                _donorFilingDeadline,
+                (_clock, _prefix, _start, _donorFilingDeadline),
                 _householdOptions);
-        }
-
-        /// <summary>The expected files of the case, in the order the spec names them.</summary>
-        /// <returns><c>statements.json</c> then each household's HTML and plain text.</returns>
-        protected virtual IReadOnlyList<string> PendingOutputs()
-        {
-            HouseholdResult households = HouseholdResolver.Resolve(Donors, _householdOptions);
-            List<string> outputs = new List<string>(1 + (households.Households.Count * 2));
-            outputs.Add(FixtureLoader.StatementsJsonOutput);
-            for (int i = 0; i < households.Households.Count; i++)
-            {
-                string householdId = households.Households[i].Id;
-                outputs.Add(FixtureLoader.StatementHtmlOutput(householdId));
-                outputs.Add(FixtureLoader.StatementTextOutput(householdId));
-            }
-
-            return outputs;
         }
     }
 
@@ -310,10 +292,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 BuildDonors(),
                 BuildGifts(),
                 2026,
-                new DateOnly(2027, 1, 15),
-                "R-",
-                1L,
-                null,
+                (new DateOnly(2027, 1, 15), "R-", 1L, null),
                 new HouseholdOptions(false, false, false, new List<(string, string)>()))
         {
         }
@@ -326,12 +305,6 @@ namespace AnointedAutomation.DonationReceipts.Tests
         protected override IReadOnlyList<string> PendingOutputs()
         {
             return Outputs;
-        }
-
-        private static Organization BuildOrganization()
-        {
-            PostalAddress address = new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
-            return new Organization("Example Charity", "12-3456789", address, false, null, null);
         }
 
         private static IReadOnlyList<Donor> BuildDonors()
@@ -353,16 +326,19 @@ namespace AnointedAutomation.DonationReceipts.Tests
                     "g" + i.ToString("D4", System.Globalization.CultureInfo.InvariantCulture),
                     "donor-1",
                     firstDay.AddDays((i - 1) % 365),
-                    GiftKind.Cash,
-                    1000L + i,
-                    "USD",
-                    null,
-                    NonCashCategory.None,
+                    (GiftKind.Cash, 1000L + i, "USD"),
+                    (null, NonCashCategory.None),
                     null,
                     new List<GiftBenefit>()));
             }
 
             return gifts;
+        }
+
+        private static Organization BuildOrganization()
+        {
+            PostalAddress address = new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
+            return new Organization("Example Charity", "12-3456789", address, false, null, null);
         }
     }
 }

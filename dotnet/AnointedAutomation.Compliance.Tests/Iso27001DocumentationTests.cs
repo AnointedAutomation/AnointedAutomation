@@ -39,7 +39,7 @@ namespace AnointedAutomation.Compliance.Tests
             {
                 FrameworkControlDefinition? definition = Iso27001ControlCatalog.Find(controlId);
                 Assert.True(definition != null, "The ISO/IEC 27001 catalog has no control " + controlId + ".");
-                Assert.False(string.IsNullOrWhiteSpace(definition!.Requirement));
+                Assert.False(string.IsNullOrWhiteSpace(definition.Requirement));
                 Assert.False(string.IsNullOrWhiteSpace(definition.Remediation));
             }
         }
@@ -63,8 +63,26 @@ namespace AnointedAutomation.Compliance.Tests
             {
                 FrameworkControlDefinition? definition = Iso27001ControlCatalog.Find(controlId);
                 Assert.True(definition != null, "The ISO/IEC 27001 catalog has no control " + controlId + ".");
-                Assert.True(definition!.NeedsHumanEvidence, controlId + " must need human evidence.");
+                Assert.True(definition.NeedsHumanEvidence, controlId + " must need human evidence.");
             }
+        }
+
+        /// <summary>
+        /// Proves that the machine-readable catalog names the ISMS clauses and the Annex A groups the skill checks, so the
+        /// YAML a fresh chat reads matches what the auditor implements.
+        /// </summary>
+        [Fact]
+        public void ControlsYaml_NamesTheClausesAndAnnexAGroups()
+        {
+            string text = File.ReadAllText(Path.Combine(SkillDirectory(), "controls.yaml"));
+
+            Assert.Contains("Clause 4.3", text);
+            Assert.Contains("Clause 6.1.2", text);
+            Assert.Contains("Clause 9.3", text);
+            Assert.Contains("Annex A 5.9", text);
+            Assert.Contains("Annex A 5.12", text);
+            Assert.Contains("Annex A 8.2", text);
+            Assert.Contains("Annex A 8.32", text);
         }
 
         /// <summary>
@@ -87,24 +105,6 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Contains("A.6 people", text);
             Assert.Contains("A.7 physical", text);
             Assert.Contains("A.8 technological", text);
-        }
-
-        /// <summary>
-        /// Proves that the machine-readable catalog names the ISMS clauses and the Annex A groups the skill checks, so the
-        /// YAML a fresh chat reads matches what the auditor implements.
-        /// </summary>
-        [Fact]
-        public void ControlsYaml_NamesTheClausesAndAnnexAGroups()
-        {
-            string text = File.ReadAllText(Path.Combine(SkillDirectory(), "controls.yaml"));
-
-            Assert.Contains("Clause 4.3", text);
-            Assert.Contains("Clause 6.1.2", text);
-            Assert.Contains("Clause 9.3", text);
-            Assert.Contains("Annex A 5.9", text);
-            Assert.Contains("Annex A 5.12", text);
-            Assert.Contains("Annex A 8.2", text);
-            Assert.Contains("Annex A 8.32", text);
         }
 
         /// <summary>

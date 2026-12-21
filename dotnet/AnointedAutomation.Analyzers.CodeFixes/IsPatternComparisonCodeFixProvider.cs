@@ -56,10 +56,10 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             }
 
             PatternSyntax pattern = isPattern.Pattern;
-            bool negated = false;
+            SyntaxKind kind = SyntaxKind.EqualsExpression;
             if (pattern is UnaryPatternSyntax unary && unary.IsKind(SyntaxKind.NotPattern))
             {
-                negated = true;
+                kind = SyntaxKind.NotEqualsExpression;
                 pattern = unary.Pattern;
             }
 
@@ -78,7 +78,7 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             context.RegisterCodeFix(
                 CodeAction.Create(
                     title: Title,
-                    createChangedDocument: cancellationToken => FixAsync(context.Document, isPattern, constant, negated, cancellationToken),
+                    createChangedDocument: cancellationToken => FixAsync(context.Document, isPattern, CreateComparison(isPattern, constant, kind), cancellationToken),
                     equivalenceKey: DiagnosticIds.Rule3),
                 diagnostic);
         }
@@ -114,6 +114,15 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             return model.ClassifyConversion(constant.Expression, operandType).Exists;
         }
 
+        private static BinaryExpressionSyntax CreateComparison(
+            IsPatternExpressionSyntax isPattern, ConstantPatternSyntax constant, SyntaxKind kind)
+        {
+            return SyntaxFactory.BinaryExpression(
+                kind,
+                isPattern.Expression.WithoutTrivia(),
+                constant.Expression.WithoutTrivia());
+        }
+
         private static bool DeclaresEqualityOperator(ITypeSymbol type)
         {
             if (type.GetMembers("op_Equality").Length > 0)
@@ -127,8 +136,7 @@ namespace AnointedAutomation.Analyzers.CodeFixes
         private static async Task<Document> FixAsync(
             Document document,
             IsPatternExpressionSyntax isPattern,
-            ConstantPatternSyntax constant,
-            bool negated,
+            BinaryExpressionSyntax comparison,
             CancellationToken cancellationToken)
         {
             SyntaxNode? root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
@@ -136,12 +144,6 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             {
                 return document;
             }
-
-            SyntaxKind kind = negated ? SyntaxKind.NotEqualsExpression : SyntaxKind.EqualsExpression;
-            BinaryExpressionSyntax comparison = SyntaxFactory.BinaryExpression(
-                kind,
-                isPattern.Expression.WithoutTrivia(),
-                constant.Expression.WithoutTrivia());
 
             // 'is' binds tighter than '==', so the pattern can sit where a comparison cannot: 'flag == value is null'
             // is 'flag == (value is null)'. Parenthesize every replacement and let the simplifier drop the parentheses

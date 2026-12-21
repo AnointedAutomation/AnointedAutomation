@@ -11,8 +11,8 @@ namespace AnointedAutomation.SEO.Redirects
     /// </summary>
     public sealed class RedirectEngine
     {
-        private readonly RedirectTable _table;
         private readonly Uri? _origin;
+        private readonly RedirectTable _table;
 
         /// <summary>Creates an engine.</summary>
         /// <param name="table">The redirect table.</param>
@@ -49,19 +49,7 @@ namespace AnointedAutomation.SEO.Redirects
             {
                 return result;
             }
-            string location = result.Location;
-            if (location.Length >= 2 && (location[0] == '/' || location[0] == '\\') && (location[1] == '/' || location[1] == '\\'))
-            {
-                location = "/" + location.TrimStart('/', '\\');
-            }
-            else if (location.Length == 0 || (location[0] != '/' && location[0] != '\\'))
-            {
-                location = "/" + location;
-            }
-            else if (location[0] == '\\')
-            {
-                location = "/" + location.TrimStart('\\');
-            }
+            string location = NormalizeLocation(result.Location);
             return new RedirectResult(true, new Uri(_origin, location).AbsoluteUri, result.statusCode, result.Chain, result.loop);
         }
 
@@ -78,6 +66,23 @@ namespace AnointedAutomation.SEO.Redirects
         {
             canonicalPath = CanonicalUrl.NormalizePath(pathAndQuery, options);
             return !string.Equals(pathAndQuery, canonicalPath, StringComparison.Ordinal);
+        }
+
+        private static string NormalizeLocation(string location)
+        {
+            if (RedirectRule.HasDoubleSeparator(location))
+            {
+                location = "/" + location.TrimStart('/', '\\');
+            }
+            else if (location.Length == 0 || (location[0] != '/' && location[0] != '\\'))
+            {
+                location = "/" + location;
+            }
+            else if (location[0] == '\\')
+            {
+                location = "/" + location.TrimStart('\\');
+            }
+            return location;
         }
     }
 }

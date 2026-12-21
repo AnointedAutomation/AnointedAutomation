@@ -16,7 +16,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Optimization
 {
@@ -26,6 +26,31 @@ namespace AnointedAutomation.Optimization
     /// </summary>
     public static class Utility
     {
+
+        /// <summary>Reads a delimited file from a path into a <see cref="DataTable"/>.</summary>
+        public static DataTable ConvertCSVtoDataTable(string strFilePath, char delimiter)
+        {
+            using StreamReader streamReader = new StreamReader(strFilePath);
+            return ReadCsv(streamReader, delimiter);
+        }
+
+        /// <summary>Reads delimited data from a stream into a <see cref="DataTable"/>.</summary>
+        public static DataTable ConvertCSVtoDataTable(Stream csvStream, char delimiter)
+        {
+            using StreamReader streamReader = new StreamReader(csvStream);
+            return ReadCsv(streamReader, delimiter);
+        }
+
+        /// <summary>Generic converter for an <see cref="IDataReader"/> to a list of objects.</summary>
+        public static List<T> ConvertDataReaderToList<T>(IDataReader reader)
+        {
+            List<T> data = new List<T>();
+            while (reader.Read())
+            {
+                data.Add(GetObjectFromDataReader<T>(reader));
+            }
+            return data;
+        }
         /// <summary>
         /// Converts a <see cref="DataTable"/> to an HTML table.
         /// </summary>
@@ -77,17 +102,6 @@ namespace AnointedAutomation.Optimization
             return data;
         }
 
-        /// <summary>Generic converter for an <see cref="IDataReader"/> to a list of objects.</summary>
-        public static List<T> ConvertDataReaderToList<T>(IDataReader reader)
-        {
-            List<T> data = new List<T>();
-            while (reader.Read())
-            {
-                data.Add(GetObjectFromDataReader<T>(reader));
-            }
-            return data;
-        }
-
         /// <summary>
         /// Converts a <see cref="DataTable"/> to a list of objects, preserving row order. Mapping in-memory rows is cheap CPU
         /// work, so this runs sequentially (the former per-row Task.Run fan-out blocked threads with WaitAll and Result,
@@ -104,6 +118,27 @@ namespace AnointedAutomation.Optimization
                 throw new ArgumentOutOfRangeException(nameof(rowsAtOnce), rowsAtOnce, "rowsAtOnce must be positive");
             }
             return ConvertDataTableToList<T>(dataTable);
+        }
+
+        /// <summary>
+        /// Converts a <see cref="DataTable"/> into delimited lines. The first line is the header.
+        /// </summary>
+        public static List<string> ConvertDataTableToListString(DataTable dataTable, string delimiter)
+        {
+            List<string> lines = new List<string>();
+
+            string[] columnNames = dataTable.Columns
+                .Cast<DataColumn>()
+                .Select(column => column.ColumnName)
+                .ToArray();
+
+            lines.Add(string.Join(delimiter, columnNames.Select(name => $"{name}")));
+
+            IEnumerable<string> valueLines = dataTable.AsEnumerable()
+                .Select(row => string.Join(delimiter, row.ItemArray.Select(val => $"\"{val}\"")));
+
+            lines.AddRange(valueLines);
+            return lines;
         }
 
         /// <summary>Converts a list of objects to a <see cref="DataTable"/>.</summary>
@@ -128,65 +163,104 @@ namespace AnointedAutomation.Optimization
             return table;
         }
 
-        /// <summary>Writes a delimited file from a list of objects, including a header row.</summary>
-        public static void CreateCsvFromList<T>(IEnumerable<T> data, string csvPath, string delimiter)
+        /// <summary>Writes a delimited file from a <see cref="DbDataReader"/>, including a header row.</summary>
+        public static void CreateCsvFromDataReader(DbDataReader reader, string csvPath, string delimiter) =>
+            CreateCsvFromDataReader((IDataReader)reader, csvPath, delimiter);
+
+        /// <summary>Writes a delimited file from an <see cref="IDataReader"/>, including a header row.</summary>
+        public static void CreateCsvFromDataReader(IDataReader reader, string csvPath, string delimiter)
         {
             StringBuilder csv = new StringBuilder();
-            PropertyDescriptorCollection props = TypeDescriptor.GetProperties(typeof(T));
+            int fieldCount = reader.FieldCount;
 
-            csv.AppendLine(string.Join(delimiter, props.Cast<PropertyDescriptor>().Select(p => p.Name)));
-            foreach (T item in data)
+            for (int i = 0; i < fieldCount; i++)
             {
-                csv.AppendLine(string.Join(delimiter, props.Cast<PropertyDescriptor>().Select(p => $"\"{p.GetValue(item)}\"")));
+                csv.Append(reader.GetName(i));
+                if (i < fieldCount - 1)
+                {
+                    csv.Append(delimiter);
+                }
+            }
+            csv.AppendLine();
+
+            while (reader.Read())
+            {
+                for (int i = 0; i < fieldCount; i++)
+                {
+                    csv.Append('"');
+                    csv.Append(reader[i]);
+                    csv.Append('"');
+                    if (i < fieldCount - 1)
+                    {
+                        csv.Append(delimiter);
+                    }
+                }
+                csv.AppendLine();
             }
 
             File.WriteAllText(csvPath, csv.ToString());
         }
 
-        /// <summary>Streams a delimited file from a list of objects (low heap), including a header row.</summary>
-        public static void CreateCsvFromListNoHeap<T>(IEnumerable<T> data, string csvPath, char delimiter)
+        /// <summary>Streams a delimited file from a <see cref="DbDataReader"/> with no header row.</summary>
+        public static void CreateCsvFromDataReaderNoHeaders(DbDataReader reader, string csvPath, string delimiter) =>
+            CreateCsvFromDataReaderNoHeaders((IDataReader)reader, csvPath, delimiter);
+
+        /// <summary>Streams a delimited file from an <see cref="IDataReader"/> with no header row.</summary>
+        public static void CreateCsvFromDataReaderNoHeaders(IDataReader reader, string csvPath, string delimiter)
         {
             using StreamWriter writer = new StreamWriter(csvPath, false, Encoding.UTF8);
-            PropertyDescriptorCollection props = TypeDescriptor.GetProperties(typeof(T));
+            int fieldCount = reader.FieldCount;
 
-            writer.WriteLine(string.Join(delimiter, props.Cast<PropertyDescriptor>().Select(p => p.Name)));
-            foreach (T item in data)
+            while (reader.Read())
             {
-                writer.WriteLine(string.Join(delimiter, props.Cast<PropertyDescriptor>().Select(p => $"\"{p.GetValue(item)}\"")));
+                for (int i = 0; i < fieldCount; i++)
+                {
+                    writer.Write('"');
+                    writer.Write(reader[i]);
+                    writer.Write('"');
+                    if (i < fieldCount - 1)
+                    {
+                        writer.Write(delimiter);
+                    }
+                }
+                writer.WriteLine();
             }
         }
 
-        /// <summary>Streams a delimited file from a list of objects (low heap) with no header row.</summary>
-        public static void CreateCsvFromListNoHeaders<T>(IEnumerable<T> data, string csvPath, string delimiter)
+        /// <summary>Streams a delimited file from a <see cref="DbDataReader"/> (low heap), including a header row.</summary>
+        public static void CreateCsvFromDataReaderNoHeap(DbDataReader reader, string csvPath, char delimiter) =>
+            CreateCsvFromDataReaderNoHeap((IDataReader)reader, csvPath, delimiter);
+
+        /// <summary>Streams a delimited file from an <see cref="IDataReader"/> (low heap), including a header row.</summary>
+        public static void CreateCsvFromDataReaderNoHeap(IDataReader reader, string csvPath, char delimiter)
         {
             using StreamWriter writer = new StreamWriter(csvPath, false, Encoding.UTF8);
-            PropertyDescriptorCollection props = TypeDescriptor.GetProperties(typeof(T));
+            int fieldCount = reader.FieldCount;
 
-            foreach (T item in data)
+            for (int i = 0; i < fieldCount; i++)
             {
-                writer.WriteLine(string.Join(delimiter, props.Cast<PropertyDescriptor>().Select(p => $"\"{p.GetValue(item)}\"")));
+                writer.Write(reader.GetName(i));
+                if (i < fieldCount - 1)
+                {
+                    writer.Write(delimiter);
+                }
             }
-        }
+            writer.WriteLine();
 
-        /// <summary>
-        /// Converts a <see cref="DataTable"/> into delimited lines. The first line is the header.
-        /// </summary>
-        public static List<string> ConvertDataTableToListString(DataTable dataTable, string delimiter)
-        {
-            List<string> lines = new List<string>();
-
-            string[] columnNames = dataTable.Columns
-                .Cast<DataColumn>()
-                .Select(column => column.ColumnName)
-                .ToArray();
-
-            lines.Add(string.Join(delimiter, columnNames.Select(name => $"{name}")));
-
-            IEnumerable<string> valueLines = dataTable.AsEnumerable()
-                .Select(row => string.Join(delimiter, row.ItemArray.Select(val => $"\"{val}\"")));
-
-            lines.AddRange(valueLines);
-            return lines;
+            while (reader.Read())
+            {
+                for (int i = 0; i < fieldCount; i++)
+                {
+                    writer.Write('"');
+                    writer.Write(reader[i]);
+                    writer.Write('"');
+                    if (i < fieldCount - 1)
+                    {
+                        writer.Write(delimiter);
+                    }
+                }
+                writer.WriteLine();
+            }
         }
 
         /// <summary>Writes a delimited file from a <see cref="DataTable"/>, including a header row.</summary>
@@ -200,6 +274,20 @@ namespace AnointedAutomation.Optimization
                 .ToArray();
 
             csv.AppendLine(string.Join(delimiter, columnNames.Select(name => $"{name}")));
+
+            object?[][] rowValues = dataTable.AsEnumerable().Select(row => row.ItemArray).ToArray();
+            foreach (object?[] values in rowValues)
+            {
+                csv.AppendLine(string.Join(delimiter, values.Select(val => $"\"{val}\"")));
+            }
+
+            File.WriteAllText(csvPath, csv.ToString());
+        }
+
+        /// <summary>Writes a delimited file from a <see cref="DataTable"/> with no header row.</summary>
+        public static void CreateCsvFromDataTableNoHeaders(DataTable dataTable, string csvPath, string delimiter)
+        {
+            StringBuilder csv = new StringBuilder();
 
             object?[][] rowValues = dataTable.AsEnumerable().Select(row => row.ItemArray).ToArray();
             foreach (object?[] values in rowValues)
@@ -246,178 +334,43 @@ namespace AnointedAutomation.Optimization
             File.WriteAllText(csvPath, csv.ToString());
         }
 
-        /// <summary>Writes a delimited file from a <see cref="DataTable"/> with no header row.</summary>
-        public static void CreateCsvFromDataTableNoHeaders(DataTable dataTable, string csvPath, string delimiter)
+        /// <summary>Writes a delimited file from a list of objects, including a header row.</summary>
+        public static void CreateCsvFromList<T>(IEnumerable<T> data, string csvPath, string delimiter)
         {
             StringBuilder csv = new StringBuilder();
+            PropertyDescriptorCollection props = TypeDescriptor.GetProperties(typeof(T));
 
-            object?[][] rowValues = dataTable.AsEnumerable().Select(row => row.ItemArray).ToArray();
-            foreach (object?[] values in rowValues)
+            csv.AppendLine(string.Join(delimiter, props.Cast<PropertyDescriptor>().Select(p => p.Name)));
+            foreach (T item in data)
             {
-                csv.AppendLine(string.Join(delimiter, values.Select(val => $"\"{val}\"")));
+                csv.AppendLine(string.Join(delimiter, props.Cast<PropertyDescriptor>().Select(p => $"\"{p.GetValue(item)}\"")));
             }
 
             File.WriteAllText(csvPath, csv.ToString());
         }
 
-        /// <summary>Reads a delimited file from a path into a <see cref="DataTable"/>.</summary>
-        public static DataTable ConvertCSVtoDataTable(string strFilePath, char delimiter)
-        {
-            using StreamReader streamReader = new StreamReader(strFilePath);
-            return ReadCsv(streamReader, delimiter);
-        }
-
-        /// <summary>Reads delimited data from a stream into a <see cref="DataTable"/>.</summary>
-        public static DataTable ConvertCSVtoDataTable(Stream csvStream, char delimiter)
-        {
-            using StreamReader streamReader = new StreamReader(csvStream);
-            return ReadCsv(streamReader, delimiter);
-        }
-
-        private static DataTable ReadCsv(StreamReader streamReader, char delimiter)
-        {
-            DataTable dataTable = new DataTable();
-
-            string? headerLine = streamReader.ReadLine();
-            if (headerLine == null)
-            {
-                return dataTable;
-            }
-
-            string[] headers = headerLine.Split(delimiter);
-            foreach (string header in headers)
-            {
-                string newHeader = header;
-                if (newHeader.StartsWith("\"") && newHeader.EndsWith("\""))
-                {
-                    newHeader = newHeader.Substring(1, newHeader.Length - 2);
-                }
-                newHeader = newHeader.Replace(" ", string.Empty);
-                dataTable.Columns.Add(newHeader);
-            }
-
-            while (!streamReader.EndOfStream)
-            {
-                string? line = streamReader.ReadLine();
-                if (line == null)
-                {
-                    break;
-                }
-
-                string[] rows = Regex.Split(line, Regex.Escape(delimiter.ToString()) + "(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)");
-                DataRow dr = dataTable.NewRow();
-                for (int i = 0; i < headers.Length; i++)
-                {
-                    string field = rows[i].Trim();
-                    if (field.StartsWith("\"") && field.EndsWith("\""))
-                    {
-                        field = field.Substring(1, field.Length - 2);
-                    }
-                    dr[i] = field;
-                }
-                dataTable.Rows.Add(dr);
-            }
-
-            return dataTable;
-        }
-
-        /// <summary>Writes a delimited file from a <see cref="DbDataReader"/>, including a header row.</summary>
-        public static void CreateCsvFromDataReader(DbDataReader reader, string csvPath, string delimiter) =>
-            CreateCsvFromDataReader((IDataReader)reader, csvPath, delimiter);
-
-        /// <summary>Writes a delimited file from an <see cref="IDataReader"/>, including a header row.</summary>
-        public static void CreateCsvFromDataReader(IDataReader reader, string csvPath, string delimiter)
-        {
-            StringBuilder csv = new StringBuilder();
-            int fieldCount = reader.FieldCount;
-
-            for (int i = 0; i < fieldCount; i++)
-            {
-                csv.Append(reader.GetName(i));
-                if (i < fieldCount - 1)
-                {
-                    csv.Append(delimiter);
-                }
-            }
-            csv.AppendLine();
-
-            while (reader.Read())
-            {
-                for (int i = 0; i < fieldCount; i++)
-                {
-                    csv.Append('"');
-                    csv.Append(reader[i]);
-                    csv.Append('"');
-                    if (i < fieldCount - 1)
-                    {
-                        csv.Append(delimiter);
-                    }
-                }
-                csv.AppendLine();
-            }
-
-            File.WriteAllText(csvPath, csv.ToString());
-        }
-
-        /// <summary>Streams a delimited file from a <see cref="DbDataReader"/> (low heap), including a header row.</summary>
-        public static void CreateCsvFromDataReaderNoHeap(DbDataReader reader, string csvPath, char delimiter) =>
-            CreateCsvFromDataReaderNoHeap((IDataReader)reader, csvPath, delimiter);
-
-        /// <summary>Streams a delimited file from an <see cref="IDataReader"/> (low heap), including a header row.</summary>
-        public static void CreateCsvFromDataReaderNoHeap(IDataReader reader, string csvPath, char delimiter)
+        /// <summary>Streams a delimited file from a list of objects (low heap) with no header row.</summary>
+        public static void CreateCsvFromListNoHeaders<T>(IEnumerable<T> data, string csvPath, string delimiter)
         {
             using StreamWriter writer = new StreamWriter(csvPath, false, Encoding.UTF8);
-            int fieldCount = reader.FieldCount;
+            PropertyDescriptorCollection props = TypeDescriptor.GetProperties(typeof(T));
 
-            for (int i = 0; i < fieldCount; i++)
+            foreach (T item in data)
             {
-                writer.Write(reader.GetName(i));
-                if (i < fieldCount - 1)
-                {
-                    writer.Write(delimiter);
-                }
-            }
-            writer.WriteLine();
-
-            while (reader.Read())
-            {
-                for (int i = 0; i < fieldCount; i++)
-                {
-                    writer.Write('"');
-                    writer.Write(reader[i]);
-                    writer.Write('"');
-                    if (i < fieldCount - 1)
-                    {
-                        writer.Write(delimiter);
-                    }
-                }
-                writer.WriteLine();
+                writer.WriteLine(string.Join(delimiter, props.Cast<PropertyDescriptor>().Select(p => $"\"{p.GetValue(item)}\"")));
             }
         }
 
-        /// <summary>Streams a delimited file from a <see cref="DbDataReader"/> with no header row.</summary>
-        public static void CreateCsvFromDataReaderNoHeaders(DbDataReader reader, string csvPath, string delimiter) =>
-            CreateCsvFromDataReaderNoHeaders((IDataReader)reader, csvPath, delimiter);
-
-        /// <summary>Streams a delimited file from an <see cref="IDataReader"/> with no header row.</summary>
-        public static void CreateCsvFromDataReaderNoHeaders(IDataReader reader, string csvPath, string delimiter)
+        /// <summary>Streams a delimited file from a list of objects (low heap), including a header row.</summary>
+        public static void CreateCsvFromListNoHeap<T>(IEnumerable<T> data, string csvPath, char delimiter)
         {
             using StreamWriter writer = new StreamWriter(csvPath, false, Encoding.UTF8);
-            int fieldCount = reader.FieldCount;
+            PropertyDescriptorCollection props = TypeDescriptor.GetProperties(typeof(T));
 
-            while (reader.Read())
+            writer.WriteLine(string.Join(delimiter, props.Cast<PropertyDescriptor>().Select(p => p.Name)));
+            foreach (T item in data)
             {
-                for (int i = 0; i < fieldCount; i++)
-                {
-                    writer.Write('"');
-                    writer.Write(reader[i]);
-                    writer.Write('"');
-                    if (i < fieldCount - 1)
-                    {
-                        writer.Write(delimiter);
-                    }
-                }
-                writer.WriteLine();
+                writer.WriteLine(string.Join(delimiter, props.Cast<PropertyDescriptor>().Select(p => $"\"{p.GetValue(item)}\"")));
             }
         }
 
@@ -446,37 +399,15 @@ namespace AnointedAutomation.Optimization
                 + "abcdefghijklmnopqrztuvwxyz"
                 + "0123456789";
 
-            Random random = new Random();
             if (length <= 0)
             {
-                length = random.Next(7, 255);
+                length = System.Security.Cryptography.RandomNumberGenerator.GetInt32(7, 255);
             }
 
             IEnumerable<char> chars = Enumerable.Range(0, length)
-                .Select(_ => pool[random.Next(0, pool.Length)]);
+                .Select(_ => pool[System.Security.Cryptography.RandomNumberGenerator.GetInt32(pool.Length)]);
 
             return new string(chars.ToArray());
-        }
-
-        /// <summary>Maps a <see cref="DataRow"/> onto a new instance of <typeparamref name="T"/> by matching column names to writable properties.</summary>
-        public static T GetObjectFromDataRow<T>(DataRow dataRow)
-        {
-            Type type = typeof(T);
-            T obj = Activator.CreateInstance<T>();
-
-            foreach (DataColumn column in dataRow.Table.Columns)
-            {
-                foreach (PropertyInfo prop in type.GetProperties())
-                {
-                    if (!prop.Name.Equals(column.ColumnName, StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    AssignProperty(obj, prop, dataRow[column.ColumnName]);
-                }
-            }
-            return obj;
         }
 
         /// <summary>Maps the current record of an <see cref="IDataReader"/> onto a new instance of <typeparamref name="T"/>.</summary>
@@ -499,38 +430,25 @@ namespace AnointedAutomation.Optimization
             return obj;
         }
 
-        private static void AssignProperty<T>(T obj, PropertyInfo prop, object? value)
+        /// <summary>Maps a <see cref="DataRow"/> onto a new instance of <typeparamref name="T"/> by matching column names to writable properties.</summary>
+        public static T GetObjectFromDataRow<T>(DataRow dataRow)
         {
-            if (value == null || value == DBNull.Value)
-            {
-                prop.SetValue(obj, null);
-                return;
-            }
+            Type type = typeof(T);
+            T obj = Activator.CreateInstance<T>();
 
-            string? asString = value.ToString();
+            foreach (DataColumn column in dataRow.Table.Columns)
+            {
+                foreach (PropertyInfo prop in type.GetProperties())
+                {
+                    if (!prop.Name.Equals(column.ColumnName, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
 
-            if (prop.PropertyType == typeof(DateOnly))
-            {
-                prop.SetValue(obj, DateOnly.TryParse(asString, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly parsedDateOnly) ? parsedDateOnly : default(DateOnly));
-                return;
+                    AssignProperty(obj, prop, dataRow[column.ColumnName]);
+                }
             }
-
-            if (prop.PropertyType == typeof(DateTime))
-            {
-                prop.SetValue(obj, DateTime.TryParse(asString, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsedDateTime) ? parsedDateTime : default(DateTime));
-                return;
-            }
-
-            try
-            {
-                prop.SetValue(obj, Convert.ChangeType(value, prop.PropertyType, CultureInfo.InvariantCulture));
-            }
-            catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException or ArgumentException)
-            {
-                // The value is dropped, so say which property lost it and why (the value itself may be data, so only its type).
-                LogMessage.Warning($"Utility.AssignProperty: {typeof(T).Name}.{prop.Name} could not take a {value.GetType().Name} value as {prop.PropertyType.Name}; set to null", ex);
-                prop.SetValue(obj, null);
-            }
+            return obj;
         }
 
         /// <summary>Formats a <see cref="TimeSpan"/> as <c>0h:0m:0s</c>.</summary>
@@ -572,39 +490,6 @@ namespace AnointedAutomation.Optimization
             return Convert.TryFromBase64String(base64, buffer, out _);
         }
 
-        /// <summary>Converts a two dimensional array into a jagged array.</summary>
-        public static T[][] ToJaggedArray<T>(this T[,] twoDimensionalArray)
-        {
-            int rows = twoDimensionalArray.GetLength(0);
-            int columns = twoDimensionalArray.GetLength(1);
-            T[][] jaggedArray = new T[rows][];
-
-            for (int i = 0; i < rows; i++)
-            {
-                jaggedArray[i] = new T[columns];
-                for (int j = 0; j < columns; j++)
-                {
-                    jaggedArray[i][j] = twoDimensionalArray[i, j];
-                }
-            }
-
-            return jaggedArray;
-        }
-
-        /// <summary>Splits an enumerable into chunks of at most <paramref name="chunkSize"/> items.</summary>
-        public static IEnumerable<IEnumerable<T>> ToChunks<T>(this IEnumerable<T> enumerable, int chunkSize)
-        {
-            int itemsReturned = 0;
-            List<T> list = enumerable.ToList();
-            int count = list.Count;
-            while (itemsReturned < count)
-            {
-                int currentChunkSize = Math.Min(chunkSize, count - itemsReturned);
-                yield return list.GetRange(itemsReturned, currentChunkSize);
-                itemsReturned += currentChunkSize;
-            }
-        }
-
         /// <summary>Recursively deletes a directory and its contents.</summary>
         public static void RecursiveDelete(DirectoryInfo baseDir)
         {
@@ -623,6 +508,39 @@ namespace AnointedAutomation.Optimization
             });
 
             baseDir.Delete();
+        }
+
+        /// <summary>Splits an enumerable into chunks of at most <paramref name="chunkSize"/> items.</summary>
+        public static IEnumerable<IEnumerable<T>> ToChunks<T>(this IEnumerable<T> enumerable, int chunkSize)
+        {
+            int itemsReturned = 0;
+            List<T> list = enumerable.ToList();
+            int count = list.Count;
+            while (itemsReturned < count)
+            {
+                int currentChunkSize = Math.Min(chunkSize, count - itemsReturned);
+                yield return list.GetRange(itemsReturned, currentChunkSize);
+                itemsReturned += currentChunkSize;
+            }
+        }
+
+        /// <summary>Converts a two dimensional array into a jagged array.</summary>
+        public static T[][] ToJaggedArray<T>(this T[,] twoDimensionalArray)
+        {
+            int rows = twoDimensionalArray.GetLength(0);
+            int columns = twoDimensionalArray.GetLength(1);
+            T[][] jaggedArray = new T[rows][];
+
+            for (int i = 0; i < rows; i++)
+            {
+                jaggedArray[i] = new T[columns];
+                for (int j = 0; j < columns; j++)
+                {
+                    jaggedArray[i][j] = twoDimensionalArray[i, j];
+                }
+            }
+
+            return jaggedArray;
         }
 
         /// <summary>Returns the substrings that <paramref name="stringToCompare"/> contains.</summary>
@@ -649,6 +567,87 @@ namespace AnointedAutomation.Optimization
             return ignoreCase
                 ? subStrings.Where(substring => stringToCompare.Contains(substring, StringComparison.CurrentCultureIgnoreCase))
                 : subStrings.Where(stringToCompare.Contains);
+        }
+
+        private static void AssignProperty<T>(T obj, PropertyInfo prop, object? value)
+        {
+            if (value == null || value == DBNull.Value)
+            {
+                prop.SetValue(obj, null);
+                return;
+            }
+
+            string? asString = value.ToString();
+
+            if (prop.PropertyType == typeof(DateOnly))
+            {
+                prop.SetValue(obj, DateOnly.TryParse(asString, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly parsedDateOnly) ? parsedDateOnly : default(DateOnly));
+                return;
+            }
+
+            if (prop.PropertyType == typeof(DateTime))
+            {
+                prop.SetValue(obj, DateTime.TryParse(asString, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsedDateTime) ? parsedDateTime : default(DateTime));
+                return;
+            }
+
+            try
+            {
+                prop.SetValue(obj, Convert.ChangeType(value, prop.PropertyType, CultureInfo.InvariantCulture));
+            }
+            catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException or ArgumentException)
+            {
+                // The value is dropped, so say which property lost it and why (the value itself may be data, so only its type).
+                LogMessage.Warning($"Utility.AssignProperty: {typeof(T).Name}.{prop.Name} could not take a {value.GetType().Name} value as {prop.PropertyType.Name}; set to null", ex);
+                prop.SetValue(obj, null);
+            }
+        }
+
+        private static DataTable ReadCsv(StreamReader streamReader, char delimiter)
+        {
+            DataTable dataTable = new DataTable();
+
+            string? headerLine = streamReader.ReadLine();
+            if (headerLine == null)
+            {
+                return dataTable;
+            }
+
+            string[] headers = headerLine.Split(delimiter);
+            foreach (string header in headers)
+            {
+                string newHeader = header;
+                if (newHeader.StartsWith('"') && newHeader.EndsWith('"'))
+                {
+                    newHeader = newHeader.Substring(1, newHeader.Length - 2);
+                }
+                newHeader = newHeader.Replace(" ", string.Empty);
+                dataTable.Columns.Add(newHeader);
+            }
+
+            while (!streamReader.EndOfStream)
+            {
+                string? line = streamReader.ReadLine();
+                if (line == null)
+                {
+                    break;
+                }
+
+                string[] rows = RegexExecution.Run(() => Regex.Split(line, Regex.Escape(delimiter.ToString()) + "(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2)));
+                DataRow dr = dataTable.NewRow();
+                for (int i = 0; i < headers.Length; i++)
+                {
+                    string field = rows[i].Trim();
+                    if (field.StartsWith('"') && field.EndsWith('"'))
+                    {
+                        field = field.Substring(1, field.Length - 2);
+                    }
+                    dr[i] = field;
+                }
+                dataTable.Rows.Add(dr);
+            }
+
+            return dataTable;
         }
     }
 }

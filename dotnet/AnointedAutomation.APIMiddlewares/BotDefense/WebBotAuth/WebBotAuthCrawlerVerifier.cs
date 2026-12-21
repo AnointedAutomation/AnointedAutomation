@@ -6,7 +6,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -26,10 +26,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
     /// </summary>
     public sealed class WebBotAuthCrawlerVerifier : ICrawlerVerifier
     {
-        private readonly WebBotAuthVerifier _verifier;
         private readonly IHttpContextAccessor _accessor;
-        private readonly IOptions<BotDefenseOptions> _options;
         private readonly ICrawlerVerifier _addressVerifier;
+        private readonly IOptions<BotDefenseOptions> _options;
+        private readonly WebBotAuthVerifier _verifier;
 
         /// <summary>Creates the adapter.</summary>
         /// <param name="verifier">The Web Bot Auth verifier.</param>
@@ -93,7 +93,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 throw;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth verification failed for a request claiming " + claimed.Name + " from " + address + ".", ex));
                 return false;
@@ -127,24 +127,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             return null;
         }
 
-        private static bool OriginIsMapped(string? agent, IReadOnlyList<string> origins)
-        {
-            string? agentOrigin = NormalizeOrigin(agent);
-            if (agentOrigin == null)
-            {
-                return false;
-            }
-            for (int i = 0; i < origins.Count; i++)
-            {
-                string? allowed = NormalizeOrigin(origins[i]);
-                if (allowed != null && string.Equals(agentOrigin, allowed, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         private static string? NormalizeOrigin(string? value)
         {
             if (string.IsNullOrWhiteSpace(value))
@@ -161,6 +143,24 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 return null;
             }
             return parsed.GetLeftPart(UriPartial.Authority).ToLowerInvariant();
+        }
+
+        private static bool OriginIsMapped(string? agent, IReadOnlyList<string> origins)
+        {
+            string? agentOrigin = NormalizeOrigin(agent);
+            if (agentOrigin == null)
+            {
+                return false;
+            }
+            for (int i = 0; i < origins.Count; i++)
+            {
+                string? allowed = NormalizeOrigin(origins[i]);
+                if (allowed != null && string.Equals(agentOrigin, allowed, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 

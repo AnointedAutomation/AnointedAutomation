@@ -1,0 +1,65 @@
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+name: Code quality warnings
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.405'
+      - name: Scan tracked source and report warnings
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/quality"
+          source_dir="$RUNNER_TEMP/snapshot"
+          mkdir "$tools" "$source_dir"
+          git ls-files -z -- . ':(exclude).github/quality' ':(exclude).github/workflows/quality.yml' | tar -cf - --null -T - | tar -x -C "$source_dir"
+          cp .github/quality/report.py "$tools/"
+          cp .github/quality/web.mjs.txt "$tools/web.mjs"
+          cp .github/quality/metrics.cs.txt "$tools/metrics.cs"
+          cp .github/quality/metrics.proj.txt "$tools/audit.csproj"
+          cd "$tools"
+          npm install --no-audit --no-fund --ignore-scripts --no-save \
+            eslint@9.39.5 eslint-plugin-sonarjs@4.2.3 @typescript-eslint/parser@8.76.0 \
+            typescript@6.0.3 parse5@8.1.1 jscpd@5.4.3
+          python -m pip install lizard==1.26.1
+          dotnet new globaljson --sdk-version 10.0.405 --roll-forward disable
+          sdk=$(dotnet --list-sdks | awk '$1 == "10.0.405" {print substr($2,2,length($2)-2)}')
+          cp "$sdk/10.0.405/Sdks/Microsoft.NET.Sdk/analyzers/Microsoft.CodeAnalysis.NetAnalyzers.dll" .
+          curl --fail --silent --show-error --retry 3 -o sonar.zip \
+            https://api.nuget.org/v3-flatcontainer/sonaranalyzer.csharp/10.38.0.16364/sonaranalyzer.csharp.10.38.0.16364.nupkg
+          echo '5f001d0aa9c2cf1eb1587a279e7ad0d76ebfe909c216a42c91e764e731571077  sonar.zip' | sha256sum -c -
+          unzip -j sonar.zip analyzers/SonarAnalyzer.CSharp.dll
+          mkdir "$RUNNER_TEMP/probe"
+          cd "$RUNNER_TEMP/probe"
+          python "$GITHUB_WORKSPACE/.github/quality/smoke.py" "$tools"
+          cd "$source_dir"
+          python "$tools/report.py"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quality-report
+          path: ${{ runner.temp }}/quality/quality.tsv
+          if-no-files-found: error
+          retention-days: 14

@@ -1,7 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
-using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.DonationReceipts
 {
@@ -11,8 +10,7 @@ namespace AnointedAutomation.DonationReceipts
     /// </summary>
     internal static class ModelValidator
     {
-        private static readonly Regex EinPattern = new Regex("^\\d{2}-\\d{7}$", RegexOptions.CultureInvariant);
-        private static readonly Regex CurrencyPattern = new Regex("^[A-Z]{3}$", RegexOptions.CultureInvariant);
+        private const string GiftPrefix = "Gift ";
 
         /// <summary>Checks an organization.</summary>
         /// <param name="organization">The organization to check.</param>
@@ -23,7 +21,7 @@ namespace AnointedAutomation.DonationReceipts
             {
                 throw new ArgumentException("Organization legalName is required.");
             }
-            if (string.IsNullOrEmpty(organization.Ein) || !EinPattern.IsMatch(organization.Ein))
+            if (string.IsNullOrEmpty(organization.Ein) || !ReceiptFormat.IsEin(organization.Ein))
             {
                 throw new ArgumentException("Organization ein must match NN-NNNNNNN.");
             }
@@ -53,50 +51,68 @@ namespace AnointedAutomation.DonationReceipts
             {
                 throw new ArgumentException("Gift id is required.");
             }
-            if (string.IsNullOrEmpty(gift.Currency) || !CurrencyPattern.IsMatch(gift.Currency))
+            if (string.IsNullOrEmpty(gift.Currency) || !ReceiptFormat.IsCurrency(gift.Currency))
             {
-                throw new ArgumentException("Gift " + gift.Id + " currency must be a 3-letter upper-case ISO 4217 code.");
+                throw new ArgumentException(GiftPrefix + gift.Id + " currency must be a 3-letter upper-case ISO 4217 code.");
             }
             if (gift.Kind == GiftKind.None)
             {
-                throw new ArgumentException("Gift " + gift.Id + " kind is required.");
+                throw new ArgumentException(GiftPrefix + gift.Id + " kind is required.");
             }
 
+            ValidateAmountAndKind(gift);
+            ValidateBenefits(gift);
+        }
+
+        private static bool IsCashType(GiftKind kind)
+        {
+            return kind == GiftKind.Cash
+                || kind == GiftKind.Check
+                || kind == GiftKind.Card
+                || kind == GiftKind.Ach;
+        }
+
+        private static void ValidateAmountAndKind(Gift gift)
+        {
             long? amountMinor = gift.AmountMinor;
             if (amountMinor.HasValue && amountMinor.Value < 0)
             {
-                throw new ArgumentException("Gift " + gift.Id + " amountMinor must not be negative.");
+                throw new ArgumentException(GiftPrefix + gift.Id + " amountMinor must not be negative.");
             }
 
-            bool isCashType = gift.Kind == GiftKind.Cash
-                || gift.Kind == GiftKind.Check
-                || gift.Kind == GiftKind.Card
-                || gift.Kind == GiftKind.Ach;
-            if (isCashType && !amountMinor.HasValue)
+            if (IsCashType(gift.Kind) && !amountMinor.HasValue)
             {
-                throw new ArgumentException("Gift " + gift.Id + " is a cash-type gift and needs amountMinor.");
+                throw new ArgumentException(GiftPrefix + gift.Id + " is a cash-type gift and needs amountMinor.");
             }
             if (gift.Kind == GiftKind.NonCash && amountMinor.HasValue)
             {
-                throw new ArgumentException("Gift " + gift.Id + " is non-cash and must not have amountMinor.");
+                throw new ArgumentException(GiftPrefix + gift.Id + " is non-cash and must not have amountMinor.");
             }
-            if (gift.Kind == GiftKind.NonCash && string.IsNullOrWhiteSpace(gift.Description))
-            {
-                throw new ArgumentException("Gift " + gift.Id + " is non-cash and needs a description.");
-            }
-            if (gift.Kind == GiftKind.NonCash && gift.NonCashCategory == NonCashCategory.None)
-            {
-                throw new ArgumentException("Gift " + gift.Id + " is non-cash and needs a nonCashCategory.");
-            }
+            ValidateNonCashDetails(gift);
+        }
 
+        private static void ValidateBenefits(Gift gift)
+        {
             for (int i = 0; i < gift.Benefits.Count; i++)
             {
                 GiftBenefit benefit = gift.Benefits[i];
                 long? fairMarketValueMinor = benefit.FairMarketValueMinor;
                 if (fairMarketValueMinor.HasValue && fairMarketValueMinor.Value < 0)
                 {
-                    throw new ArgumentException("Gift " + gift.Id + " benefit fairMarketValueMinor must not be negative.");
+                    throw new ArgumentException(GiftPrefix + gift.Id + " benefit fairMarketValueMinor must not be negative.");
                 }
+            }
+        }
+
+        private static void ValidateNonCashDetails(Gift gift)
+        {
+            if (gift.Kind == GiftKind.NonCash && string.IsNullOrWhiteSpace(gift.Description))
+            {
+                throw new ArgumentException(GiftPrefix + gift.Id + " is non-cash and needs a description.");
+            }
+            if (gift.Kind == GiftKind.NonCash && gift.NonCashCategory == NonCashCategory.None)
+            {
+                throw new ArgumentException(GiftPrefix + gift.Id + " is non-cash and needs a nonCashCategory.");
             }
         }
     }

@@ -62,6 +62,42 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             return kept.AsReadOnly();
         }
 
+        /// <summary>Orders the kept detections by start, then by the order they were kept.</summary>
+        /// <param name="left">The first detection.</param>
+        /// <param name="right">The second detection.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareByStart(Detection left, Detection right)
+        {
+            return left.start.CompareTo(right.start);
+        }
+
+        /// <summary>Orders the stronger detection first: longer, then surer, then stricter, then the smaller id.</summary>
+        /// <param name="left">The first detection.</param>
+        /// <param name="right">The second detection.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareByStrength(Detection left, Detection right)
+        {
+            if (left.length != right.length)
+            {
+                return right.length.CompareTo(left.length);
+            }
+            int confidenceOrder = right.confidence.CompareTo(left.confidence);
+            if (confidenceOrder != 0)
+            {
+                return confidenceOrder;
+            }
+            if (Strictness(left.category) != Strictness(right.category))
+            {
+                return Strictness(right.category).CompareTo(Strictness(left.category));
+            }
+            if (!string.Equals(left.DetectorId, right.DetectorId, StringComparison.Ordinal))
+            {
+                return string.CompareOrdinal(left.DetectorId, right.DetectorId);
+            }
+
+            return left.start.CompareTo(right.start);
+        }
+
         /// <summary>Tells whether a detection shares a character with a kept one.</summary>
         /// <param name="candidate">The detection to test.</param>
         /// <param name="kept">The kept detections.</param>
@@ -80,41 +116,6 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             }
 
             return false;
-        }
-
-        /// <summary>Orders the stronger detection first: longer, then surer, then stricter, then the smaller id.</summary>
-        /// <param name="left">The first detection.</param>
-        /// <param name="right">The second detection.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareByStrength(Detection left, Detection right)
-        {
-            if (left.length != right.length)
-            {
-                return right.length.CompareTo(left.length);
-            }
-            if (left.confidence != right.confidence)
-            {
-                return right.confidence.CompareTo(left.confidence);
-            }
-            if (Strictness(left.category) != Strictness(right.category))
-            {
-                return Strictness(right.category).CompareTo(Strictness(left.category));
-            }
-            if (!string.Equals(left.DetectorId, right.DetectorId, StringComparison.Ordinal))
-            {
-                return string.CompareOrdinal(left.DetectorId, right.DetectorId);
-            }
-
-            return left.start.CompareTo(right.start);
-        }
-
-        /// <summary>Orders the kept detections by start, then by the order they were kept.</summary>
-        /// <param name="left">The first detection.</param>
-        /// <param name="right">The second detection.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareByStart(Detection left, Detection right)
-        {
-            return left.start.CompareTo(right.start);
         }
 
         /// <summary>Ranks how strictly the package treats a category, higher being stricter.</summary>
@@ -141,7 +142,6 @@ namespace AnointedAutomation.AiUseGuard.Redaction
                     return 1;
                 case RedactionCategory.Custom:
                     return 0;
-                case RedactionCategory.None:
                 default:
                     throw new ArgumentException("A detection never carries the undetermined category.", nameof(category));
             }

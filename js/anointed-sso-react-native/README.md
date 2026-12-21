@@ -77,6 +77,26 @@ const { signIn } = useAnointedSignIn({
 No auth-session library? `createLinkingOpener(Linking)` opens the system browser and waits for your scheme's
 deep link (register the scheme in `Info.plist` and `AndroidManifest.xml`).
 
+## Logging (required)
+
+The package runs on the person's device, so it never prints to a console. Set a sink before you create a sign-in; it
+receives every failure the package handles, and every factory (`createAnointedSignIn`, `useAnointedSignIn`,
+`createExpoOpener`, `createLinkingOpener`) throws a `config` error up front when no sink is set. Send the lines to your
+own backend, which keeps the full log:
+
+```js
+import { setLogger } from "@anointedautomation/sso-react-native";
+
+setLogger((level, id, message, cause) => {
+  // level is "warning" or "error"; id names the call, for example "signIn.signIn".
+  fetch("https://api.yourapp.com/client-logs", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ level, id, message, cause: cause instanceof Error ? cause.message : String(cause) }),
+  });
+});
+```
+
 ## Server side
 
 ```js

@@ -48,6 +48,62 @@ namespace AnointedAutomation.SEO.Feeds
             DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
         };
 
+        /// <summary>The feed word for an availability, or null for <see cref="ProductAvailability.None"/>.</summary>
+        /// <param name="availability">The availability.</param>
+        /// <returns><c>in_stock</c>, <c>out_of_stock</c>, <c>pre_order</c>, <c>backorder</c>, <c>unknown</c> or null.</returns>
+        public static string? AvailabilityText(ProductAvailability availability)
+        {
+            switch (availability)
+            {
+                case ProductAvailability.InStock:
+                    return "in_stock";
+                case ProductAvailability.OutOfStock:
+                    return "out_of_stock";
+                case ProductAvailability.Preorder:
+                    return "pre_order";
+                case ProductAvailability.Backorder:
+                    return "backorder";
+                case ProductAvailability.Unknown:
+                    return "unknown";
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>The feed word for a condition, or null for <see cref="ProductCondition.None"/>.</summary>
+        /// <param name="condition">The condition.</param>
+        /// <returns><c>new</c>, <c>refurbished</c>, <c>used</c> or null.</returns>
+        public static string? ConditionText(ProductCondition condition)
+        {
+            switch (condition)
+            {
+                case ProductCondition.New:
+                    return "new";
+                case ProductCondition.Refurbished:
+                    return "refurbished";
+                case ProductCondition.Used:
+                    return "used";
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>Renders <see cref="ToJsonLines"/> and gzips it.</summary>
+        /// <param name="products">The variants to render.</param>
+        /// <returns>The gzip bytes.</returns>
+        public static byte[] ToGzippedJsonLines(IReadOnlyList<FeedProduct> products)
+        {
+            return Gzip(Encoding.UTF8.GetBytes(ToJsonLines(products)));
+        }
+
+        /// <summary>Renders <see cref="ToTsv"/> and gzips it.</summary>
+        /// <param name="products">The variants to render.</param>
+        /// <returns>The gzip bytes.</returns>
+        public static byte[] ToGzippedTsv(IReadOnlyList<FeedProduct> products)
+        {
+            return Gzip(Encoding.UTF8.GetBytes(ToTsv(products)));
+        }
+
         /// <summary>Renders one JSON object per variant, newline separated, ending with a newline.</summary>
         /// <param name="products">The variants to render. Must not be null.</param>
         /// <returns>The JSONL document.</returns>
@@ -63,6 +119,44 @@ namespace AnointedAutomation.SEO.Feeds
                 builder.Append('\n');
             }
             return builder.ToString();
+        }
+
+        /// <summary>Maps one variant to its feed row, without null columns.</summary>
+        /// <param name="product">The variant. Must not be null.</param>
+        /// <returns>Ordered columns for one row.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="product"/> is null.</exception>
+        public static Dictionary<string, object?> ToRow(FeedProduct product)
+        {
+            ArgumentNullException.ThrowIfNull(product);
+
+            bool hasVariants = !Blank(product.ItemGroupId)
+                && product.VariantAttributes != null
+                && product.VariantAttributes.Count > 0;
+            Dictionary<string, object?> row = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["item_id"] = product.Id,
+                ["title"] = product.Title,
+                ["description"] = product.Description,
+                ["url"] = product.Link,
+                ["image_url"] = product.ImageLink,
+                ["brand"] = Optional(product.Brand),
+                ["seller_name"] = Optional(product.SellerName),
+                ["availability"] = AvailabilityText(product.availability),
+                ["price"] = PriceText(product.priceAmount, product.Currency),
+                ["target_countries"] = product.TargetCountries == null || product.TargetCountries.Count == 0 ? null : product.TargetCountries,
+                ["store_country"] = Optional(product.StoreCountry),
+                ["condition"] = ConditionText(product.condition),
+                ["sale_price"] = PriceText(product.salePriceAmount, product.Currency),
+                ["group_id"] = Optional(product.ItemGroupId),
+                ["listing_has_variations"] = hasVariants ? true : null,
+                ["variant_dict"] = hasVariants ? product.VariantAttributes : null,
+                ["offer_id"] = Optional(product.OfferId),
+                ["gtin"] = Optional(product.Gtin),
+                ["mpn"] = Optional(product.Mpn),
+                ["seller_url"] = Optional(product.SellerUrl),
+                ["is_eligible_search"] = product.IsEligibleSearch
+            };
+            return row;
         }
 
         /// <summary>Renders the catalog as TSV with a header row.</summary>
@@ -90,147 +184,6 @@ namespace AnointedAutomation.SEO.Feeds
                 builder.Append('\n');
             }
             return builder.ToString();
-        }
-
-        /// <summary>Renders <see cref="ToJsonLines"/> and gzips it.</summary>
-        /// <param name="products">The variants to render.</param>
-        /// <returns>The gzip bytes.</returns>
-        public static byte[] ToGzippedJsonLines(IReadOnlyList<FeedProduct> products)
-        {
-            return Gzip(Encoding.UTF8.GetBytes(ToJsonLines(products)));
-        }
-
-        /// <summary>Renders <see cref="ToTsv"/> and gzips it.</summary>
-        /// <param name="products">The variants to render.</param>
-        /// <returns>The gzip bytes.</returns>
-        public static byte[] ToGzippedTsv(IReadOnlyList<FeedProduct> products)
-        {
-            return Gzip(Encoding.UTF8.GetBytes(ToTsv(products)));
-        }
-
-        /// <summary>Maps one variant to its feed row, without null columns.</summary>
-        /// <param name="product">The variant. Must not be null.</param>
-        /// <returns>Ordered columns for one row.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="product"/> is null.</exception>
-        public static Dictionary<string, object?> ToRow(FeedProduct product)
-        {
-            if (product == null)
-            {
-                throw new ArgumentNullException(nameof(product));
-            }
-
-            bool hasVariants = !Blank(product.ItemGroupId)
-                && product.VariantAttributes != null
-                && product.VariantAttributes.Count > 0;
-            Dictionary<string, object?> row = new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                ["item_id"] = product.Id,
-                ["title"] = product.Title,
-                ["description"] = product.Description,
-                ["url"] = product.Link,
-                ["image_url"] = product.ImageLink,
-                ["brand"] = Blank(product.Brand) ? null : product.Brand,
-                ["seller_name"] = Blank(product.SellerName) ? null : product.SellerName,
-                ["availability"] = AvailabilityText(product.availability),
-                ["price"] = PriceText(product.priceAmount, product.Currency),
-                ["target_countries"] = product.TargetCountries == null || product.TargetCountries.Count == 0 ? null : product.TargetCountries,
-                ["store_country"] = Blank(product.StoreCountry) ? null : product.StoreCountry,
-                ["condition"] = ConditionText(product.condition),
-                ["sale_price"] = PriceText(product.salePriceAmount, product.Currency),
-                ["group_id"] = Blank(product.ItemGroupId) ? null : product.ItemGroupId,
-                ["listing_has_variations"] = hasVariants ? true : null,
-                ["variant_dict"] = hasVariants ? product.VariantAttributes : null,
-                ["offer_id"] = Blank(product.OfferId) ? null : product.OfferId,
-                ["gtin"] = Blank(product.Gtin) ? null : product.Gtin,
-                ["mpn"] = Blank(product.Mpn) ? null : product.Mpn,
-                ["seller_url"] = Blank(product.SellerUrl) ? null : product.SellerUrl,
-                ["is_eligible_search"] = product.IsEligibleSearch
-            };
-            return row;
-        }
-
-        /// <summary>The feed word for a condition, or null for <see cref="ProductCondition.None"/>.</summary>
-        /// <param name="condition">The condition.</param>
-        /// <returns><c>new</c>, <c>refurbished</c>, <c>used</c> or null.</returns>
-        public static string? ConditionText(ProductCondition condition)
-        {
-            switch (condition)
-            {
-                case ProductCondition.New:
-                    return "new";
-                case ProductCondition.Refurbished:
-                    return "refurbished";
-                case ProductCondition.Used:
-                    return "used";
-                default:
-                    return null;
-            }
-        }
-
-        /// <summary>The feed word for an availability, or null for <see cref="ProductAvailability.None"/>.</summary>
-        /// <param name="availability">The availability.</param>
-        /// <returns><c>in_stock</c>, <c>out_of_stock</c>, <c>pre_order</c>, <c>backorder</c>, <c>unknown</c> or null.</returns>
-        public static string? AvailabilityText(ProductAvailability availability)
-        {
-            switch (availability)
-            {
-                case ProductAvailability.InStock:
-                    return "in_stock";
-                case ProductAvailability.OutOfStock:
-                    return "out_of_stock";
-                case ProductAvailability.Preorder:
-                    return "pre_order";
-                case ProductAvailability.Backorder:
-                    return "backorder";
-                case ProductAvailability.Unknown:
-                    return "unknown";
-                default:
-                    return null;
-            }
-        }
-
-        private static string? PriceText(decimal? amount, string? currency)
-        {
-            if (!amount.HasValue)
-            {
-                return null;
-            }
-            string value = amount.Value.ToString("0.00", CultureInfo.InvariantCulture);
-            return string.IsNullOrWhiteSpace(currency) ? value : value + " " + currency;
-        }
-
-        private static string TsvCell(object? value)
-        {
-            if (value == null)
-            {
-                return string.Empty;
-            }
-            string text;
-            string? scalar = value as string;
-            IEnumerable<string>? list = value as IEnumerable<string>;
-            IReadOnlyDictionary<string, string>? attributes = value as IReadOnlyDictionary<string, string>;
-            if (value.GetType() == typeof(bool))
-            {
-                text = (bool)value ? "true" : "false";
-            }
-            else if (scalar != null)
-            {
-                text = scalar;
-            }
-            else if (list != null)
-            {
-                text = JsonSerializer.Serialize(list);
-            }
-            else if (attributes != null)
-            {
-                text = JsonSerializer.Serialize(attributes);
-            }
-            else
-            {
-                string? converted = Convert.ToString(value, CultureInfo.InvariantCulture);
-                text = converted == null ? string.Empty : converted;
-            }
-            return text.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Trim();
         }
 
         private static bool Blank(string? value)
@@ -261,6 +214,56 @@ namespace AnointedAutomation.SEO.Feeds
                 }
                 return output.ToArray();
             }
+        }
+
+        private static string? Optional(string? value)
+        {
+            return Blank(value) ? null : value;
+        }
+
+        private static string? PriceText(decimal? amount, string? currency)
+        {
+            if (!amount.HasValue)
+            {
+                return null;
+            }
+            string value = amount.Value.ToString("0.00", CultureInfo.InvariantCulture);
+            return string.IsNullOrWhiteSpace(currency) ? value : value + " " + currency;
+        }
+
+        private static string TsvCell(object? value)
+        {
+            if (value == null)
+            {
+                return string.Empty;
+            }
+            string text;
+            string? scalar = value as string;
+            IEnumerable<string>? list = value as IEnumerable<string>;
+            IReadOnlyDictionary<string, string>? attributes = value as IReadOnlyDictionary<string, string>;
+            bool? flag = value as bool?;
+            if (flag.HasValue)
+            {
+                text = flag.Value ? "true" : "false";
+            }
+            else if (scalar != null)
+            {
+                text = scalar;
+            }
+            else if (list != null)
+            {
+                text = JsonSerializer.Serialize(list);
+            }
+            else if (attributes != null)
+            {
+                text = JsonSerializer.Serialize(attributes);
+            }
+            else
+            {
+                string? converted = Convert.ToString(value, CultureInfo.InvariantCulture);
+                text = converted == null ? string.Empty : converted;
+            }
+            return text.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Trim();
         }
     }
 }

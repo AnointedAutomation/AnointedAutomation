@@ -1,0 +1,62 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using AnointedAutomation.Notifications;
+using Xunit;
+
+namespace AnointedAutomation.Notifications.Tests
+{
+    public class PlaceholderFormatterTests
+    {
+
+        /// <summary>
+        /// Proves a template with an unclosed {{ makes the constructor throw.
+        /// </summary>
+        [Fact]
+        public void Ctor_UnclosedPlaceholder_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new PlaceholderFormatter("email", "Hi {{name"));
+        }
+        /// <summary>
+        /// Proves email and sms formatters produce their own texts from the same message.
+        /// </summary>
+        [Fact]
+        public void Format_EmailAndSmsChannels_ProduceTheirTexts()
+        {
+            NotificationMessage message = new NotificationMessage("msg-1", "recipient-1", "welcome",
+                new Dictionary<string, string> { { "name", "Ada" } }, new Dictionary<string, string>());
+
+            INotificationFormatter email = new PlaceholderFormatter("email", "Hi {{name}}, welcome!");
+            INotificationFormatter sms = new PlaceholderFormatter("sms", "Hi {{name}}!");
+
+            FormatResult emailResult = email.Format(message);
+            FormatResult smsResult = sms.Format(message);
+
+            Assert.True(emailResult.Succeeded);
+            Assert.Equal("Hi Ada, welcome!", emailResult.Text);
+            Assert.True(smsResult.Succeeded);
+            Assert.Equal("Hi Ada!", smsResult.Text);
+            Assert.Equal("email", email.Channel);
+            Assert.Equal("sms", sms.Channel);
+        }
+
+        /// <summary>
+        /// Proves a missing placeholder value fails with the missing name listed and null text.
+        /// </summary>
+        [Fact]
+        public void Format_MissingValue_FailsWithNameAndNullText()
+        {
+            NotificationMessage message = new NotificationMessage("msg-1", "recipient-1", "welcome",
+                new Dictionary<string, string>(), new Dictionary<string, string>());
+
+            PlaceholderFormatter formatter = new PlaceholderFormatter("email", "Hi {{name}}, welcome!");
+            FormatResult result = formatter.Format(message);
+
+            Assert.False(result.Succeeded);
+            Assert.Null(result.Text);
+            Assert.Single(result.MissingValues);
+            Assert.Equal("name", result.MissingValues[0]);
+        }
+    }
+}

@@ -11,20 +11,23 @@ namespace AnointedAutomation.Shopify;
 public class TrackingInfo
 {
     /// <summary>
+    /// The tracking company name.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+    [JsonProperty("company", Order = 2)]
+    public string? Company { get; set; }
+
+    /// <summary>
     /// The tracking number.
     /// </summary>
-    [JsonProperty("number")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("number", Order = 0)]
     public string? Number { get; set; }
 
     /// <summary>
     /// The public URL to the tracking company.
     /// </summary>
-    [JsonProperty("url")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("url", Order = 1)]
     public string? Url { get; set; }
-
-    /// <summary>
-    /// The tracking company name.
-    /// </summary>
-    [JsonProperty("company")]
-    public string? Company { get; set; }
 }

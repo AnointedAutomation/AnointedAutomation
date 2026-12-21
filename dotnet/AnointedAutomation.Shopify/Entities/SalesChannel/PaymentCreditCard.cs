@@ -10,35 +10,43 @@ namespace AnointedAutomation.Shopify;
 /// <summary>Represents a Shopify payment credit card.</summary>
 public class PaymentCreditCard
 {
-    /// <summary>Gets or sets the first name.</summary>
-    [JsonProperty("first_name")]
-    public string? FirstName { get; set; }
-
-    /// <summary>Gets or sets the last name.</summary>
-    [JsonProperty("last_name")]
-    public string? LastName { get; set; }
-
-    /// <summary>Gets or sets the first digits.</summary>
-    [JsonProperty("first_digits")]
-    public long FirstDigits { get; set; }
-
-    /// <summary>Gets or sets the last digits.</summary>
-    [JsonProperty("last_digits")]
-    public long LastDigits { get; set; }
-
     /// <summary>Gets or sets the brand.</summary>
-    [JsonProperty("brand")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+    [JsonProperty("brand", Order = 4)]
     public string? Brand { get; set; }
 
+    /// <summary>Gets or sets the customer ID.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(7)]
+    [JsonProperty("customer_id", Order = 7)]
+    public long CustomerId { get; set; }
+
     /// <summary>Gets or sets the expiry month.</summary>
-    [JsonProperty("expiry_month")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(5)]
+    [JsonProperty("expiry_month", Order = 5)]
     public long ExpiryMonth { get; set; }
 
     /// <summary>Gets or sets the expiry year.</summary>
-    [JsonProperty("expiry_year")]
+    [System.Text.Json.Serialization.JsonPropertyOrder(6)]
+    [JsonProperty("expiry_year", Order = 6)]
     public long ExpiryYear { get; set; }
 
-    /// <summary>Gets or sets the customer ID.</summary>
-    [JsonProperty("customer_id")]
-    public long CustomerId { get; set; }
+    /// <summary>Gets or sets the first digits.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+    [JsonProperty("first_digits", Order = 2)]
+    public long FirstDigits { get; set; }
+
+    /// <summary>Gets or sets the first name.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+    [JsonProperty("first_name", Order = 0)]
+    public string? FirstName { get; set; }
+
+    /// <summary>Gets or sets the last digits.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+    [JsonProperty("last_digits", Order = 3)]
+    public long LastDigits { get; set; }
+
+    /// <summary>Gets or sets the last name.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+    [JsonProperty("last_name", Order = 1)]
+    public string? LastName { get; set; }
 }

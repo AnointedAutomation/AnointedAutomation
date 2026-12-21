@@ -32,32 +32,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         }
 
         /// <summary>
-        /// Proves that each single-violation account fails with exactly one warning or error, and that finding names the
-        /// rule id of the folder, so a fixture cannot hide a second problem and the spec's one-finding rule holds.
-        /// </summary>
-        /// <param name="scenario">The fixture folder.</param>
-        /// <param name="ruleId">The rule id the folder violates.</param>
-        [Theory]
-        [InlineData("fail-account-ctr", "account-ctr")]
-        [InlineData("fail-quality-score", "quality-score")]
-        [InlineData("fail-single-word-keyword", "single-word-keyword")]
-        [InlineData("fail-geo-targeting", "geo-targeting")]
-        [InlineData("fail-structure-ad-groups-per-campaign", "structure.ad-groups-per-campaign")]
-        [InlineData("fail-structure-ads-per-ad-group", "structure.ads-per-ad-group")]
-        [InlineData("fail-sitelinks", "sitelinks")]
-        [InlineData("fail-conversion-none", "conversion.none")]
-        [InlineData("fail-conversion-zero-month", "conversion.zero-month")]
-        [InlineData("fail-conversion-non-qualifying", "conversion.non-qualifying")]
-        public void Fail_OnlyThatRuleFails(string scenario, string ruleId)
-        {
-            ComplianceReport report = Run(scenario);
-            List<AdGrantsFinding> failing = Failing(report);
-
-            Assert.Single(failing);
-            Assert.Equal(ruleId, failing[0].RuleId);
-        }
-
-        /// <summary>
         /// Proves the boundary case of each rule: a fixture that sits on the line passes, or reports the one severity the
         /// rule gives at that line (a paused ad group does not count, only excluded locations do not count, a monthly
         /// conversion action that is not counted does not count), so the boundary is tested and not only the plain
@@ -70,13 +44,16 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         /// passes.
         /// </param>
         [Theory]
-        [InlineData("account-ctr", "edge-account-ctr", AdGrantSeverity.None)]
+        [InlineData("ctr.monthly-below-5", "edge-account-ctr", AdGrantSeverity.None)]
         [InlineData("quality-score", "edge-quality-score", AdGrantSeverity.None)]
         [InlineData("single-word-keyword", "edge-single-word-keyword", AdGrantSeverity.None)]
-        [InlineData("geo-targeting", "edge-geo-targeting", AdGrantSeverity.Error)]
+        [InlineData("geo.missing", "edge-geo-targeting", AdGrantSeverity.Error)]
+        [InlineData("geo.missing", "edge-geo.missing", AdGrantSeverity.None)]
+        [InlineData("geo.broader-than-service-area", "edge-geo.broader-than-service-area", AdGrantSeverity.None)]
         [InlineData("structure.ad-groups-per-campaign", "edge-structure-ad-groups-per-campaign", AdGrantSeverity.Error)]
         [InlineData("structure.ads-per-ad-group", "edge-structure-ads-per-ad-group", AdGrantSeverity.None)]
         [InlineData("sitelinks", "edge-sitelinks", AdGrantSeverity.None)]
+        [InlineData("sitelinks.minimum", "edge-sitelinks.minimum", AdGrantSeverity.Error)]
         [InlineData("conversion.none", "edge-conversion-none", AdGrantSeverity.Error)]
         [InlineData("conversion.zero-month", "edge-conversion-zero-month", AdGrantSeverity.Warning)]
         [InlineData("conversion.non-qualifying", "edge-conversion-non-qualifying", AdGrantSeverity.None)]
@@ -92,11 +69,52 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             }
 
             Assert.NotEmpty(failing);
+            string[] expected = ruleId.Split('|');
             for (int i = 0; i < failing.Count; i++)
             {
-                Assert.Equal(ruleId, failing[i].RuleId);
+                Assert.Contains(failing[i].RuleId, expected);
                 Assert.Equal(expectedSeverity, failing[i].severity);
             }
+        }
+
+        /// <summary>
+        /// Proves that each single-violation account fails with exactly the warning or error the folder names, so a
+        /// fixture cannot hide a second problem. When a legacy rule and a new rule cover the same condition, the
+        /// expected ids are joined by <c>|</c> and the fixture must report exactly that set.
+        /// </summary>
+        /// <param name="scenario">The fixture folder.</param>
+        /// <param name="ruleId">The rule id the folder violates, or the ids joined by <c>|</c>.</param>
+        [Theory]
+        [InlineData("fail-account-ctr", "ctr.monthly-below-5")]
+        [InlineData("fail-quality-score", "quality-score")]
+        [InlineData("fail-single-word-keyword", "single-word-keyword")]
+        [InlineData("fail-geo-targeting", "geo.missing")]
+        [InlineData("fail-geo.missing", "geo.missing|geo.broader-than-service-area")]
+        [InlineData("fail-geo.broader-than-service-area", "geo.broader-than-service-area")]
+        [InlineData("fail-structure-ad-groups-per-campaign", "structure.ad-groups-per-campaign")]
+        [InlineData("fail-structure-ads-per-ad-group", "structure.ads-per-ad-group")]
+        [InlineData("fail-sitelinks", "sitelinks.minimum")]
+        [InlineData("fail-sitelinks.minimum", "sitelinks.minimum")]
+        [InlineData("fail-conversion-none", "conversion.none")]
+        [InlineData("fail-conversion-zero-month", "conversion.zero-month")]
+        [InlineData("fail-conversion-non-qualifying", "conversion.non-qualifying")]
+        public void Fail_OnlyThatRuleFails(string scenario, string ruleId)
+        {
+            ComplianceReport report = Run(scenario);
+            List<AdGrantsFinding> failing = Failing(report);
+            List<string> found = new List<string>();
+            for (int i = 0; i < failing.Count; i++)
+            {
+                if (!found.Contains(failing[i].RuleId))
+                {
+                    found.Add(failing[i].RuleId);
+                }
+            }
+
+            found.Sort(StringComparer.Ordinal);
+            string[] expected = ruleId.Split('|');
+            Array.Sort(expected, StringComparer.Ordinal);
+            Assert.Equal(string.Join(",", expected), string.Join(",", found));
         }
 
         /// <summary>
@@ -108,10 +126,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             string[] expected = new string[]
             {
-                "account-ctr",
+                "ctr.monthly-below-5",
+                "ctr.two-consecutive-months",
                 "quality-score",
                 "single-word-keyword",
-                "sitelinks",
+                "sitelinks.minimum",
                 "structure.ads-per-ad-group",
             };
 
@@ -128,38 +147,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
 
             found.Sort(StringComparer.Ordinal);
             Assert.Equal(string.Join(",", expected), string.Join(",", found));
-        }
-
-        /// <summary>Runs every rule over one fixture account.</summary>
-        /// <param name="scenario">The fixture folder name.</param>
-        /// <returns>The report.</returns>
-        private static ComplianceReport Run(string scenario)
-        {
-            ComplianceOptions options = new ComplianceOptions
-            {
-                accountCreated = new DateOnly(2020, 1, 1),
-                clock = new FixedClock(2026, 12, 10),
-            };
-
-            return new ComplianceLinter(options).Run(Load(scenario));
-        }
-
-        /// <summary>Builds the snapshot of one fixture folder.</summary>
-        /// <param name="scenario">The fixture folder name.</param>
-        /// <returns>The snapshot.</returns>
-        private static AccountSnapshot Load(string scenario)
-        {
-            string folder = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Accounts", scenario);
-            ReportSet reports = new ReportSet();
-            Add(reports, ReportType.Campaign, folder, "campaigns.csv");
-            Add(reports, ReportType.AdGroup, folder, "ad-groups.csv");
-            Add(reports, ReportType.Ad, folder, "ads.csv");
-            Add(reports, ReportType.Keyword, folder, "keywords.csv");
-            Add(reports, ReportType.Location, folder, "locations.csv");
-            Add(reports, ReportType.SitelinkAsset, folder, "sitelinks.csv");
-            Add(reports, ReportType.Conversion, folder, "conversions.csv");
-            Add(reports, ReportType.MonthlyAccountStats, folder, "performance.csv");
-            return SnapshotBuilder.FromReports(reports);
         }
 
         /// <summary>Adds one CSV file of a fixture folder to the report set.</summary>
@@ -188,6 +175,39 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             }
 
             return failing;
+        }
+
+        /// <summary>Builds the snapshot of one fixture folder.</summary>
+        /// <param name="scenario">The fixture folder name.</param>
+        /// <returns>The snapshot.</returns>
+        private static AccountSnapshot Load(string scenario)
+        {
+            string folder = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Accounts", scenario);
+            ReportSet reports = new ReportSet();
+            Add(reports, ReportType.Campaign, folder, "campaigns.csv");
+            Add(reports, ReportType.AdGroup, folder, "ad-groups.csv");
+            Add(reports, ReportType.Ad, folder, "ads.csv");
+            Add(reports, ReportType.Keyword, folder, "keywords.csv");
+            Add(reports, ReportType.Location, folder, "locations.csv");
+            Add(reports, ReportType.SitelinkAsset, folder, "sitelinks.csv");
+            Add(reports, ReportType.Conversion, folder, "conversions.csv");
+            Add(reports, ReportType.MonthlyAccountStats, folder, "performance.csv");
+            return SnapshotBuilder.FromReports(reports);
+        }
+
+        /// <summary>Runs every rule over one fixture account.</summary>
+        /// <param name="scenario">The fixture folder name.</param>
+        /// <returns>The report.</returns>
+        private static ComplianceReport Run(string scenario)
+        {
+            ComplianceOptions options = new ComplianceOptions
+            {
+                accountCreated = new DateOnly(2020, 1, 1),
+                clock = new FixedClock(2026, 12, 10),
+                ServiceAreaLocations = new List<string> { "Denver" }.AsReadOnly(),
+            };
+
+            return new ComplianceLinter(options).Run(Load(scenario));
         }
     }
 }

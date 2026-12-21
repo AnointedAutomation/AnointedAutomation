@@ -29,12 +29,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
         }
 
         [Fact]
-        public void AnointedLogout_NullJti_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => new AnointedLogout(NullArgument.Of<string>()));
-        }
-
-        [Fact]
         public void AnointedLogout_KeepsJti()
         {
             AnointedLogout logout = new AnointedLogout("jti-1") { Sid = "grant-1" };
@@ -44,62 +38,9 @@ namespace AnointedAutomation.SSO.Owin.Tests
         }
 
         [Fact]
-        public void ValidationResult_SuccessCarriesLogout_FailureCarriesError()
+        public void AnointedLogout_NullJti_Throws()
         {
-            AnointedLogout logout = new AnointedLogout("jti-1") { Sub = "u1" };
-            AnointedLogoutValidationResult success = AnointedLogoutValidationResult.Success(logout);
-            Assert.True(success.IsValid);
-            Assert.Same(logout, success.Logout);
-            Assert.Null(success.Error);
-
-            AnointedLogoutValidationResult failure = AnointedLogoutValidationResult.Failure("token is expired");
-            Assert.False(failure.IsValid);
-            Assert.Null(failure.Logout);
-            Assert.Equal("token is expired", failure.Error);
-        }
-
-        [Fact]
-        public void ValidationResult_NullArguments_Throw()
-        {
-            Assert.Throws<ArgumentNullException>(() => AnointedLogoutValidationResult.Success(NullArgument.Of<AnointedLogout>()));
-            Assert.Throws<ArgumentException>(() => AnointedLogoutValidationResult.Failure(NullArgument.Of<string>()));
-        }
-
-        [Fact]
-        public async Task Validator_NullOrBlankToken_ReturnsFailedResult()
-        {
-            FakeConfigurationManager configuration = new FakeConfigurationManager(TestKeys.ConfigurationWith(new TestKeys("k1")), null);
-            AnointedLogoutTokenValidator validator = AnointedLogoutTokenValidatorTests.CreateValidator(configuration, new MutableTimeProvider(Now));
-            AnointedLogoutValidationResult missing = await validator.ValidateAsync(null, CancellationToken.None);
-            Assert.False(missing.IsValid);
-            Assert.Equal("logout_token is missing", missing.Error);
-            AnointedLogoutValidationResult blank = await validator.ValidateAsync(" ", CancellationToken.None);
-            Assert.False(blank.IsValid);
-        }
-
-        [Fact]
-        public void Validator_NullDependencies_Throw()
-        {
-            FakeConfigurationManager configuration = new FakeConfigurationManager(TestKeys.ConfigurationWith(new TestKeys("k1")), null);
-            MutableTimeProvider clock = new MutableTimeProvider(Now);
-            AnointedLogoutValidationOptions options = new AnointedLogoutValidationOptions { Issuer = TestKeys.Issuer, ClientId = TestKeys.ClientId };
-            Assert.Throws<ArgumentNullException>(() => new AnointedLogoutTokenValidator(NullArgument.Of<AnointedLogoutValidationOptions>(), configuration, clock));
-            Assert.Throws<ArgumentNullException>(() => new AnointedLogoutTokenValidator(options, NullArgument.Of<IConfigurationManager<OpenIdConnectConfiguration>>(), clock));
-            Assert.Throws<ArgumentNullException>(() => new AnointedLogoutTokenValidator(options, configuration, NullArgument.Of<TimeProvider>()));
-        }
-
-        [Fact]
-        public void ValidationOptions_MissingIssuerOrClientId_Throws()
-        {
-            Assert.Throws<InvalidOperationException>(() => new AnointedLogoutValidationOptions { ClientId = TestKeys.ClientId }.Validate());
-            Assert.Throws<InvalidOperationException>(() => new AnointedLogoutValidationOptions { Issuer = TestKeys.Issuer }.Validate());
-        }
-
-        [Fact]
-        public void UseAnointedAutomation_NullArguments_Throw()
-        {
-            Assert.Throws<ArgumentNullException>(() => AnointedAutomationAppBuilderExtensions.UseAnointedAutomation(NullArgument.Of<global::Owin.IAppBuilder>(), AnointedAutomationOptionsTests.ValidOptions()));
-            Assert.Throws<ArgumentNullException>(() => new FakeAppBuilder().UseAnointedAutomation(NullArgument.Of<AnointedAutomationOptions>()));
+            Assert.Throws<ArgumentException>(() => new AnointedLogout(NullArgument.Of<string>()));
         }
 
         [Theory]
@@ -135,6 +76,12 @@ namespace AnointedAutomation.SSO.Owin.Tests
         }
 
         [Fact]
+        public void ReplayStore_NullTimeProvider_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new InMemoryAnointedLogoutReplayStore(NullArgument.Of<TimeProvider>()));
+        }
+
+        [Fact]
         public void SessionCheck_ActiveAndEnded_AcceptNullReason()
         {
             Assert.Null(AnointedSessionCheck.Active(null).Reason);
@@ -152,9 +99,62 @@ namespace AnointedAutomation.SSO.Owin.Tests
         }
 
         [Fact]
-        public void ReplayStore_NullTimeProvider_Throws()
+        public void UseAnointedAutomation_NullArguments_Throw()
         {
-            Assert.Throws<ArgumentNullException>(() => new InMemoryAnointedLogoutReplayStore(NullArgument.Of<TimeProvider>()));
+            Assert.Throws<ArgumentNullException>(() => AnointedAutomationAppBuilderExtensions.UseAnointedAutomation(NullArgument.Of<global::Owin.IAppBuilder>(), AnointedAutomationOptionsTests.ValidOptions()));
+            Assert.Throws<ArgumentNullException>(() => new FakeAppBuilder().UseAnointedAutomation(NullArgument.Of<AnointedAutomationOptions>()));
+        }
+
+        [Fact]
+        public void ValidationOptions_MissingIssuerOrClientId_Throws()
+        {
+            Assert.Throws<InvalidOperationException>(() => new AnointedLogoutValidationOptions { ClientId = TestKeys.ClientId }.Validate());
+            Assert.Throws<InvalidOperationException>(() => new AnointedLogoutValidationOptions { Issuer = TestKeys.Issuer }.Validate());
+        }
+
+        [Fact]
+        public void ValidationResult_NullArguments_Throw()
+        {
+            Assert.Throws<ArgumentNullException>(() => AnointedLogoutValidationResult.Success(NullArgument.Of<AnointedLogout>()));
+            Assert.Throws<ArgumentException>(() => AnointedLogoutValidationResult.Failure(NullArgument.Of<string>()));
+        }
+
+        [Fact]
+        public void ValidationResult_SuccessCarriesLogout_FailureCarriesError()
+        {
+            AnointedLogout logout = new AnointedLogout("jti-1") { Sub = "u1" };
+            AnointedLogoutValidationResult success = AnointedLogoutValidationResult.Success(logout);
+            Assert.True(success.IsValid);
+            Assert.Same(logout, success.Logout);
+            Assert.Null(success.Error);
+
+            AnointedLogoutValidationResult failure = AnointedLogoutValidationResult.Failure("token is expired");
+            Assert.False(failure.IsValid);
+            Assert.Null(failure.Logout);
+            Assert.Equal("token is expired", failure.Error);
+        }
+
+        [Fact]
+        public void Validator_NullDependencies_Throw()
+        {
+            FakeConfigurationManager configuration = new FakeConfigurationManager(TestKeys.ConfigurationWith(new TestKeys("k1")), null);
+            MutableTimeProvider clock = new MutableTimeProvider(Now);
+            AnointedLogoutValidationOptions options = new AnointedLogoutValidationOptions { Issuer = TestKeys.Issuer, ClientId = TestKeys.ClientId };
+            Assert.Throws<ArgumentNullException>(() => new AnointedLogoutTokenValidator(NullArgument.Of<AnointedLogoutValidationOptions>(), configuration, clock));
+            Assert.Throws<ArgumentNullException>(() => new AnointedLogoutTokenValidator(options, NullArgument.Of<IConfigurationManager<OpenIdConnectConfiguration>>(), clock));
+            Assert.Throws<ArgumentNullException>(() => new AnointedLogoutTokenValidator(options, configuration, NullArgument.Of<TimeProvider>()));
+        }
+
+        [Fact]
+        public async Task Validator_NullOrBlankToken_ReturnsFailedResult()
+        {
+            FakeConfigurationManager configuration = new FakeConfigurationManager(TestKeys.ConfigurationWith(new TestKeys("k1")), null);
+            AnointedLogoutTokenValidator validator = AnointedLogoutTokenValidatorTests.CreateValidator(configuration, new MutableTimeProvider(Now));
+            AnointedLogoutValidationResult missing = await validator.ValidateAsync(null, CancellationToken.None);
+            Assert.False(missing.IsValid);
+            Assert.Equal("logout_token is missing", missing.Error);
+            AnointedLogoutValidationResult blank = await validator.ValidateAsync(" ", CancellationToken.None);
+            Assert.False(blank.IsValid);
         }
     }
 }

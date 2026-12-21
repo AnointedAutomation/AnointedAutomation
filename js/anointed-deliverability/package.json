@@ -1,6 +1,6 @@
 {
   "name": "@anointedautomation/anointed-deliverability",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Email deliverability preflight with no dependencies: typed findings and a DNS resolver abstraction for SPF, DKIM and DMARC checks, List-Unsubscribe and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight.",
   "type": "module",
   "main": "./src/index.js",

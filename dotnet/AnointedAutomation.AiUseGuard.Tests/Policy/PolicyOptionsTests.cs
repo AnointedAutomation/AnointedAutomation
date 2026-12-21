@@ -21,6 +21,20 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
             Assert.Contains("organizationName", error.ParamName);
         }
 
+        /// <summary>Proves a repeated data class name is refused, without a difference in case, so one class is listed once.</summary>
+        [Fact]
+        public void Constructor_DuplicateClassName_Throws()
+        {
+            ArgumentException error = Assert.Throws<ArgumentException>(() => Build(
+                dataClasses: new DataClass[]
+                {
+                    new DataClass("Pastoral notes", "Counseling notes and prayer requests.", DataClassRule.Forbidden),
+                    new DataClass("pastoral NOTES", "The same class, written another way.", DataClassRule.Allowed)
+                }));
+
+            Assert.Equal("dataClasses", error.ParamName);
+        }
+
         /// <summary>Proves options need at least one forbidden data class, so the "Data we never enter" section is never empty.</summary>
         [Fact]
         public void Constructor_NoForbiddenClass_Throws()
@@ -32,6 +46,71 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
                 }));
 
             Assert.Equal("dataClasses", error.ParamName);
+        }
+
+        /// <summary>Proves a blank role, a null or empty list and a blank list entry are refused, each naming its parameter.</summary>
+        [Fact]
+        public void Constructor_OtherInvalidValues_Throw()
+        {
+            Assert.Equal("ownerRole", Assert.Throws<ArgumentException>(() => Build(ownerRole: " ")).ParamName);
+            Assert.Equal("contactRole", Assert.Throws<ArgumentException>(() => Build(contactRole: " ")).ParamName);
+            Assert.Equal(
+                "approvedTools",
+                Assert.Throws<ArgumentException>(() => Build(approvedTools: Array.Empty<string>())).ParamName);
+            Assert.Equal(
+                "approvedTools",
+                Assert.Throws<ArgumentException>(() => Build(approvedTools: new string[] { " " })).ParamName);
+            Assert.Equal(
+                "guardedCategories",
+                Assert.Throws<ArgumentException>(() => Build(guardedCategories: new string[] { " " })).ParamName);
+            Assert.Equal(
+                "approvedTools",
+                Assert.Throws<ArgumentException>(() => new PolicyOptions(
+                    new PolicyIdentity
+                    {
+                        OrganizationName = "Grace Church",
+                        EffectiveDate = new DateOnly(2026, 12, 10),
+                        OwnerRole = "The lead pastor",
+                    },
+                    null!,
+                    DefaultDataClasses(),
+                    12,
+                    "The privacy lead",
+                    DefaultCategories())).ParamName);
+            Assert.Equal(
+                "guardedCategories",
+                Assert.Throws<ArgumentException>(() => new PolicyOptions(
+                    new PolicyIdentity
+                    {
+                        OrganizationName = "Grace Church",
+                        EffectiveDate = new DateOnly(2026, 12, 10),
+                        OwnerRole = "The lead pastor",
+                    },
+                    DefaultTools(),
+                    DefaultDataClasses(),
+                    12,
+                    "The privacy lead",
+                    null!)).ParamName);
+            Assert.Equal(
+                "dataClasses",
+                Assert.Throws<ArgumentException>(() => new PolicyOptions(
+                    new PolicyIdentity
+                    {
+                        OrganizationName = "Grace Church",
+                        EffectiveDate = new DateOnly(2026, 12, 10),
+                        OwnerRole = "The lead pastor",
+                    },
+                    DefaultTools(),
+                    null!,
+                    12,
+                    "The privacy lead",
+                    DefaultCategories())).ParamName);
+            Assert.Equal(
+                "dataClasses",
+                Assert.Throws<ArgumentException>(() => Build(dataClasses: new DataClass[0])).ParamName);
+            Assert.Equal(
+                "dataClasses",
+                Assert.Throws<ArgumentException>(() => Build(dataClasses: new DataClass[] { null! })).ParamName);
         }
 
         /// <summary>Proves a review interval of 0, above 36 or below 1 is refused, so the cadence is a real one.</summary>
@@ -57,76 +136,6 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
             Assert.Equal("dataClasses", error.ParamName);
         }
 
-        /// <summary>Proves a repeated data class name is refused, without a difference in case, so one class is listed once.</summary>
-        [Fact]
-        public void Constructor_DuplicateClassName_Throws()
-        {
-            ArgumentException error = Assert.Throws<ArgumentException>(() => Build(
-                dataClasses: new DataClass[]
-                {
-                    new DataClass("Pastoral notes", "Counseling notes and prayer requests.", DataClassRule.Forbidden),
-                    new DataClass("pastoral NOTES", "The same class, written another way.", DataClassRule.Allowed)
-                }));
-
-            Assert.Equal("dataClasses", error.ParamName);
-        }
-
-        /// <summary>Proves a blank role, a null or empty list and a blank list entry are refused, each naming its parameter.</summary>
-        [Fact]
-        public void Constructor_OtherInvalidValues_Throw()
-        {
-            Assert.Equal("ownerRole", Assert.Throws<ArgumentException>(() => Build(ownerRole: " ")).ParamName);
-            Assert.Equal("contactRole", Assert.Throws<ArgumentException>(() => Build(contactRole: " ")).ParamName);
-            Assert.Equal(
-                "approvedTools",
-                Assert.Throws<ArgumentException>(() => Build(approvedTools: Array.Empty<string>())).ParamName);
-            Assert.Equal(
-                "approvedTools",
-                Assert.Throws<ArgumentException>(() => Build(approvedTools: new string[] { " " })).ParamName);
-            Assert.Equal(
-                "guardedCategories",
-                Assert.Throws<ArgumentException>(() => Build(guardedCategories: new string[] { " " })).ParamName);
-            Assert.Equal(
-                "approvedTools",
-                Assert.Throws<ArgumentException>(() => new PolicyOptions(
-                    "Grace Church",
-                    new DateOnly(2026, 12, 10),
-                    "The lead pastor",
-                    null!,
-                    DefaultDataClasses(),
-                    12,
-                    "The privacy lead",
-                    DefaultCategories())).ParamName);
-            Assert.Equal(
-                "guardedCategories",
-                Assert.Throws<ArgumentException>(() => new PolicyOptions(
-                    "Grace Church",
-                    new DateOnly(2026, 12, 10),
-                    "The lead pastor",
-                    DefaultTools(),
-                    DefaultDataClasses(),
-                    12,
-                    "The privacy lead",
-                    null!)).ParamName);
-            Assert.Equal(
-                "dataClasses",
-                Assert.Throws<ArgumentException>(() => new PolicyOptions(
-                    "Grace Church",
-                    new DateOnly(2026, 12, 10),
-                    "The lead pastor",
-                    DefaultTools(),
-                    null!,
-                    12,
-                    "The privacy lead",
-                    DefaultCategories())).ParamName);
-            Assert.Equal(
-                "dataClasses",
-                Assert.Throws<ArgumentException>(() => Build(dataClasses: new DataClass[0])).ParamName);
-            Assert.Equal(
-                "dataClasses",
-                Assert.Throws<ArgumentException>(() => Build(dataClasses: new DataClass[] { null! })).ParamName);
-        }
-
         /// <summary>Builds options with every value valid unless the test replaces one.</summary>
         /// <param name="organizationName">The organization.</param>
         /// <param name="ownerRole">The owner.</param>
@@ -146,9 +155,12 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
             string[] guardedCategories = null!)
         {
             return new PolicyOptions(
-                organizationName,
-                new DateOnly(2026, 12, 10),
-                ownerRole,
+                new PolicyIdentity
+                {
+                    OrganizationName = organizationName,
+                    EffectiveDate = new DateOnly(2026, 12, 10),
+                    OwnerRole = ownerRole,
+                },
                 approvedTools == null ? DefaultTools() : approvedTools,
                 dataClasses == null ? DefaultDataClasses() : dataClasses,
                 reviewIntervalMonths,
@@ -156,9 +168,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
                 guardedCategories == null ? DefaultCategories() : guardedCategories);
         }
 
-        private static string[] DefaultTools()
+        private static string[] DefaultCategories()
         {
-            return new string[] { "Claude (staff account)" };
+            return new string[] { "email" };
         }
 
         private static DataClass[] DefaultDataClasses()
@@ -169,9 +181,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
             };
         }
 
-        private static string[] DefaultCategories()
+        private static string[] DefaultTools()
         {
-            return new string[] { "email" };
+            return new string[] { "Claude (staff account)" };
         }
     }
 }

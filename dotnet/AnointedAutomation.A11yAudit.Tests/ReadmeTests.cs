@@ -20,21 +20,6 @@ namespace AnointedAutomation.A11yAudit.Tests
         private static readonly Regex RelativeLink = new Regex(@"\]\((?!https?://|#)", RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// Proves both READMEs keep "Jesus is King ✝️" on their second line, so each package page carries the same
-        /// witness as every other kit in AnointedAutomation.
-        /// </summary>
-        [Fact]
-        public void Readme_SecondLineIsJesusIsKing()
-        {
-            foreach (string path in Readmes())
-            {
-                string[] lines = File.ReadAllLines(path);
-                Assert.True(lines.Length > 1, path + " has no second line.");
-                Assert.Equal("Jesus is King ✝️", lines[1].Trim());
-            }
-        }
-
-        /// <summary>
         /// Proves both READMEs link only to absolute URLs or in-page anchors, so every link still resolves on the NuGet
         /// package page, where a relative path points at no file.
         /// </summary>
@@ -52,6 +37,21 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
 
             Assert.True(failures.Count == 0, "The READMEs have relative links: " + string.Join(", ", failures));
+        }
+
+        /// <summary>
+        /// Proves both READMEs keep "Jesus is King ✝️" on their second line, so each package page carries the same
+        /// witness as every other kit in AnointedAutomation.
+        /// </summary>
+        [Fact]
+        public void Readme_SecondLineIsJesusIsKing()
+        {
+            foreach (string path in Readmes())
+            {
+                string[] lines = File.ReadAllLines(path);
+                Assert.True(lines.Length > 1, path + " has no second line.");
+                Assert.Equal("Jesus is King ✝️", lines[1].Trim());
+            }
         }
 
         /// <summary>The two READMEs of this kit, found from the path of this source file.</summary>
