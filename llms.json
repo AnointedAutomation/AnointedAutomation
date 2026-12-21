@@ -767,7 +767,9 @@
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Firecrawl/README.md",
       "dependencies": {
         "nuget": [],
-        "anointed": []
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.Firecrawl"
