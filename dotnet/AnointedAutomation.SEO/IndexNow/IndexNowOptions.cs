@@ -69,17 +69,21 @@ namespace AnointedAutomation.SEO.IndexNow
         };
 
         /// <summary>Submission endpoint; defaults to <see cref="DefaultEndpoint"/>. Optional.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Endpoint { get; set; }
 
         /// <summary>
         /// The host the URLs belong to. Defaults to the host of the first submitted URL. Optional.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Host { get; set; }
 
         /// <summary>The key (8 to 128 letters, digits or dashes), published at <c>/{key}.txt</c>. Required.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string? Key { get; set; }
 
         /// <summary>Full URL of the key file, when it is not at the root of the host. Optional.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? KeyLocation { get; set; }
 
         /// <summary>The endpoint to submit to (the default when unset).</summary>
@@ -156,12 +160,15 @@ namespace AnointedAutomation.SEO.IndexNow
         public bool Accepted { get { return Result.Accepted; } }
 
         /// <summary>The endpoint that was called.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string endpoint { get; }
 
         /// <summary>The engine name (indexnow, bing or yandex).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string engine { get; }
 
         /// <summary>The engine's batch answers.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public IndexNowResult Result { get; }
     }
 
@@ -185,15 +192,19 @@ namespace AnointedAutomation.SEO.IndexNow
         public bool Accepted { get { return statusCode == IndexNowStatus.Ok || statusCode == IndexNowStatus.Accepted; } }
 
         /// <summary>How many URLs the batch held.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int count { get; }
 
         /// <summary>The HTTP status; 0 when the request never reached the endpoint.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int httpStatusCode { get; }
 
         /// <summary>The endpoint's body or the transport error, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Message { get; }
 
         /// <summary>The typed answer.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IndexNowStatus statusCode { get; }
     }
 

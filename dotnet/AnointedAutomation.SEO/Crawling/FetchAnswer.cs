@@ -72,47 +72,60 @@ namespace AnointedAutomation.SEO.Crawling
         }
 
         /// <summary>The URL the host guard refused; null when nothing was refused.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(11)]
         public string? BlockedUrl { get; }
 
         /// <summary>The capped body when one was read; null when the answer carried none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Body { get; }
 
         /// <summary>How many body bytes were read, never more than the cap.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
         public long bytesRead { get; }
 
         /// <summary>The response content type, when there was one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? ContentType { get; }
 
         /// <summary>Why the request failed or was refused; null when it was answered.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(12)]
         public string? Failure { get; }
 
         /// <summary>
         /// The URL that answered, after any redirects; empty when the request failed or was refused.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(9)]
         public string FinalUrl { get; }
 
         /// <summary>
         /// The absolute target a <c>3xx</c> names, when the answer is a redirect; null otherwise. A single-hop request
         /// returns it so the caller sees the redirect instead of having it followed.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Location { get; }
 
         /// <summary>How many redirects were followed before the answer arrived.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(10)]
         public int redirectCount { get; }
 
         /// <summary>The URL the caller asked for.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
         public string RequestedUrl { get; }
 
         /// <summary>The HTTP status code; null when the request was refused or failed, or when one hop carried none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int? statusCode { get; }
 
         /// <summary>True when the body was cut at the byte cap.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public bool truncated { get; }
 
         /// <summary>The <c>Vary</c> header, when there was one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string? Vary { get; }
 
         /// <summary>The <c>X-Robots-Tag</c> header, when there was one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string? XRobotsTag { get; }
 
         /// <summary>An answer for a target the host guard refused, so it was never requested.</summary>

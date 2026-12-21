@@ -823,8 +823,10 @@ namespace AnointedAutomation.SEO.Markdown
                     Ordered = ordered;
                 }
 
+                [System.Text.Json.Serialization.JsonPropertyOrder(1)]
                 public int Counter { get; set; }
 
+                [System.Text.Json.Serialization.JsonPropertyOrder(0)]
                 public bool Ordered { get; }
             }
         }

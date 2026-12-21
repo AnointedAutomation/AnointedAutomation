@@ -39,15 +39,19 @@ namespace AnointedAutomation.SEO.Markdown
         }
 
         /// <summary>The Accept header value, or null when the client sent none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? AcceptHeader { get; }
 
         /// <summary>Returns the page HTML for a path, or null when the page does not exist.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public Func<string, string?> HtmlProvider { get; }
 
         /// <summary>HTTP method, for example GET or HEAD.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Method { get; }
 
         /// <summary>Request path, for example <c>/pricing</c> or <c>/pricing.md</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Path { get; }
     }
 
@@ -71,15 +75,19 @@ namespace AnointedAutomation.SEO.Markdown
         }
 
         /// <summary>Response body.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Body { get; }
 
         /// <summary>Content-Type header value.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string ContentType { get; }
 
         /// <summary>True when this response replaces the HTML pipeline (the caller must not call next).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public bool handled { get; }
 
         /// <summary>HTTP status code.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int statusCode { get; }
 
         /// <summary>Vary header value; content negotiated on Accept, so it is always the header name.</summary>

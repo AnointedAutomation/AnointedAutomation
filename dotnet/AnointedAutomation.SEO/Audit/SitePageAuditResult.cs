@@ -50,18 +50,22 @@ namespace AnointedAutomation.SEO.Audit
         public IReadOnlyList<SeoFinding> Findings { get { return Report.Findings; } }
 
         /// <summary>The audited pages, in sitemap or list order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IReadOnlyList<PageAuditEntry> Pages { get; }
 
         /// <summary>The site-wide findings, scored the same way as a single-page audit.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public SeoReport Report { get; }
 
         /// <summary>The site-wide score.</summary>
         public int Score { get { return Report.Score; } }
 
         /// <summary>The run summary.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public PageAuditSummary Summary { get; }
 
         /// <summary>The site URL that was audited.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Url { get; }
 
         /// <summary>

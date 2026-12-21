@@ -63,9 +63,11 @@ namespace AnointedAutomation.SEO.Sitemaps
         public int Count { get { return _urls.Count; } }
 
         /// <summary>Maximum uncompressed bytes in one document.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public long maxBytesPerSitemap { get; }
 
         /// <summary>Maximum entries in one document.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int maxUrlsPerSitemap { get; }
 
         /// <summary>Adds one entry.</summary>
@@ -526,12 +528,15 @@ namespace AnointedAutomation.SEO.Sitemaps
         }
 
         /// <summary>The urlset documents, in order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public IReadOnlyList<string> Documents { get; }
 
         /// <summary>The sitemapindex, or null when one document is enough.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Index { get; }
 
         /// <summary>The absolute URL of each document, in order.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public IReadOnlyList<string> Locations { get; }
     }
 

@@ -77,6 +77,7 @@ namespace AnointedAutomation.SEO.Robots
         }
 
         /// <summary>What the crawler does with a page.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public CrawlerCategory Category { get; }
 
         /// <summary>The reverse DNS host suffixes that prove a search engine's address; empty for the others.</summary>
@@ -89,6 +90,7 @@ namespace AnointedAutomation.SEO.Robots
         }
 
         /// <summary>The robots.txt token.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
 
         /// <summary>The User-Agent fragments that identify this crawler.</summary>

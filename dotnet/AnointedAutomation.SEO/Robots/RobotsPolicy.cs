@@ -52,6 +52,7 @@ namespace AnointedAutomation.SEO.Robots
         public IReadOnlyList<string> Allows { get { return _allows; } }
 
         /// <summary>The Crawl-delay in seconds, when the group sets one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public double? crawlDelay { get; private set; }
 
         /// <summary>The Disallow paths, in order.</summary>
@@ -119,9 +120,11 @@ namespace AnointedAutomation.SEO.Robots
         }
 
         /// <summary>The Content Signal for AI input, or <see cref="ContentSignalValue.None"/> when unstated.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public ContentSignalValue aiInput { get; private set; }
 
         /// <summary>The Content Signal for AI training, or <see cref="ContentSignalValue.None"/> when unstated.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public ContentSignalValue aiTrain { get; private set; }
 
         /// <summary>The comment lines, rendered as <c># ...</c> at the top of the file.</summary>
@@ -131,6 +134,7 @@ namespace AnointedAutomation.SEO.Robots
         public IReadOnlyList<RobotsGroup> Groups { get { return _groups; } }
 
         /// <summary>The Content Signal for search, or <see cref="ContentSignalValue.None"/> when unstated.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public ContentSignalValue search { get; private set; }
 
         /// <summary>The Sitemap URLs, in order.</summary>

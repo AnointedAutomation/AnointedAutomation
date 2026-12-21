@@ -44,6 +44,7 @@ namespace AnointedAutomation.SEO.Redirects
         }
 
         /// <summary>The source path; a trailing <c>/*</c> makes it a subtree rule.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string From { get; }
 
         /// <summary>True when the source ends in <c>/*</c>.</summary>
@@ -53,9 +54,11 @@ namespace AnointedAutomation.SEO.Redirects
         }
 
         /// <summary>301 or 308.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int statusCode { get; }
 
         /// <summary>The target path, absolute URL or relative path.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string To { get; }
 
         private static bool HasUnsafeTargetStart(string target)
@@ -95,18 +98,23 @@ namespace AnointedAutomation.SEO.Redirects
         }
 
         /// <summary>True when a rule matched.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public bool applies { get; }
 
         /// <summary>Every source path visited, in order (the collapsed chain).</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public IReadOnlyList<string> Chain { get; }
 
         /// <summary>The final target, or null when nothing matched.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Location { get; }
 
         /// <summary>True when the chain revisits a path, which the host must not serve.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public bool loop { get; }
 
         /// <summary>The status of the first hop, or 0 when nothing matched.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int statusCode { get; }
     }
 

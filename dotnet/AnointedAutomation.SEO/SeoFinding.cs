@@ -57,15 +57,19 @@ namespace AnointedAutomation.SEO
         }
 
         /// <summary>Stable dotted code, for example <c>meta.title.missing</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Code { get; }
 
         /// <summary>Human readable explanation.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string Message { get; }
 
         /// <summary>The page, file or URL the finding concerns, when there is one.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Page { get; }
 
         /// <summary>How much the finding matters.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public SeoSeverity Severity { get; }
 
         /// <summary>Renders the finding as <c>[Severity] code: message (page)</c>.</summary>

@@ -76,24 +76,31 @@ namespace AnointedAutomation.SEO.JsonLd
         }
 
         /// <summary>A <see cref="JsonLdAvailability"/> value, for example <see cref="JsonLdAvailability.InStock"/>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Availability { get; init; }
 
         /// <summary>A <see cref="JsonLdItemCondition"/> value; omitted when the product is new.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public string? ItemCondition { get; init; }
 
         /// <summary>The price as a decimal string, for example <c>9.99</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Price { get; }
 
         /// <summary>The three-letter ISO 4217 currency, for example <c>USD</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string PriceCurrency { get; }
 
         /// <summary>The last date the price is valid, rendered as a date.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public DateTimeOffset? PriceValidUntil { get; init; }
 
         /// <summary>The seller's name; written as an <c>Organization</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public string? SellerName { get; init; }
 
         /// <summary>The offer's own URL, when it differs from the product URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Url { get; init; }
 
         /// <summary>Validates the price, currency, availability and URLs.</summary>
@@ -173,15 +180,19 @@ namespace AnointedAutomation.SEO.JsonLd
         }
 
         /// <summary>The top of the rating scale.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public double BestRating { get; }
 
         /// <summary>How many ratings the average covers.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int RatingCount { get; }
 
         /// <summary>The average rating.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public double RatingValue { get; }
 
         /// <summary>The bottom of the rating scale.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public double WorstRating { get; }
 
         /// <summary>Validates that the average sits on the declared scale.</summary>
@@ -305,18 +316,23 @@ namespace AnointedAutomation.SEO.JsonLd
         }
 
         /// <summary>The ISO 3166-1 country code or name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string AddressCountry { get; }
 
         /// <summary>The city or town.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string AddressLocality { get; }
 
         /// <summary>The state, province or region.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string? AddressRegion { get; init; }
 
         /// <summary>The postal or ZIP code.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string PostalCode { get; }
 
         /// <summary>The street and number.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string StreetAddress { get; }
 
         /// <summary>Validates the country code shape.</summary>
@@ -407,9 +423,11 @@ namespace AnointedAutomation.SEO.JsonLd
         }
 
         /// <summary>The person's name.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
 
         /// <summary>A profile URL for the person.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Url { get; init; }
 
         /// <summary>Validates the profile URL.</summary>
@@ -454,9 +472,11 @@ namespace AnointedAutomation.SEO.JsonLd
         }
 
         /// <summary>The page URL, when the crumb links somewhere.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Item { get; }
 
         /// <summary>The visible label.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
 
         /// <summary>Writes the item at a 1-based position.</summary>
@@ -498,9 +518,11 @@ namespace AnointedAutomation.SEO.JsonLd
         }
 
         /// <summary>The answer text.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string AnswerText { get; }
 
         /// <summary>The question text.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Name { get; }
 
         /// <summary>Writes the question, without <c>@context</c> and <c>@type</c>.</summary>

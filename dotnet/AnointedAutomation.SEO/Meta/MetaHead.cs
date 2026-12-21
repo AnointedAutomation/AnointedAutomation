@@ -23,12 +23,15 @@ namespace AnointedAutomation.SEO.Meta
         }
 
         /// <summary>The <c>content</c> attribute.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string Content { get; }
 
         /// <summary>The <c>name</c> attribute, when present.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string? Name { get; }
 
         /// <summary>The <c>property</c> attribute (Open Graph), when present.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Property { get; }
     }
 
@@ -56,9 +59,11 @@ namespace AnointedAutomation.SEO.Meta
         }
 
         /// <summary>The target URL.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Href { get; }
 
         /// <summary>The <c>hreflang</c> value, for example <c>en-US</c> or <c>x-default</c>.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Hreflang { get; }
     }
 
@@ -112,9 +117,11 @@ namespace AnointedAutomation.SEO.Meta
         public IReadOnlyList<string> Canonicals { get { return _canonicals; } }
 
         /// <summary>The <c>meta name="description"</c> content, trimmed, or null when there is none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Description { get; }
 
         /// <summary>The <c>lang</c> attribute of the <c>&lt;html&gt;</c> element, or null when there is none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public string? Lang { get; }
 
         /// <summary>True when the robots meta asks search engines not to index the page.</summary>
@@ -124,12 +131,14 @@ namespace AnointedAutomation.SEO.Meta
         }
 
         /// <summary>The <c>meta name="robots"</c> content, or null when there is none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public string? Robots { get; }
 
         /// <summary>Every meta tag in document order.</summary>
         public IReadOnlyList<MetaTag> Tags { get { return _tags; } }
 
         /// <summary>The document title, trimmed, or null when there is none.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string? Title { get; }
 
         /// <summary>Every non-empty document title, trimmed, in document order. More than one means the head declares the title twice.</summary>
