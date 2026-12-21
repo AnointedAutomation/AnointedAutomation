@@ -51,6 +51,19 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
         }
 
         /// <summary>
+        /// Proves a rule id beyond AA0007 (AA0012) is accepted, since RuleIds is built from every analyzer's
+        /// SupportedDiagnostics and not only the first seven rules.
+        /// </summary>
+        [Fact]
+        public void RuleBeyondRule7_Accepted()
+        {
+            FakeProjectLoader loader = new FakeProjectLoader();
+            RunResult result = Runner.Run(loader, "Fixture.sln", "--rules", "AA0012");
+
+            Assert.DoesNotContain("is not an Anointed rule", result.Error);
+        }
+
+        /// <summary>
         /// Proves an unknown option is a usage error, so a typo cannot be read as a path.
         /// </summary>
         [Fact]
@@ -75,19 +88,6 @@ namespace AnointedAutomation.Analyzers.Cli.Tests
             Assert.Equal(2, result.ExitCode);
             Assert.Contains("The rule 'AA9999' is not an Anointed rule", result.Error);
             Assert.Contains("AA0007", result.Error);
-        }
-
-        /// <summary>
-        /// Proves a rule id beyond AA0007 (AA0012) is accepted, since RuleIds is built from every analyzer's
-        /// SupportedDiagnostics and not only the first seven rules.
-        /// </summary>
-        [Fact]
-        public void RuleBeyondRule7_Accepted()
-        {
-            FakeProjectLoader loader = new FakeProjectLoader();
-            RunResult result = Runner.Run(loader, "Fixture.sln", "--rules", "AA0012");
-
-            Assert.DoesNotContain("is not an Anointed rule", result.Error);
         }
     }
 }
