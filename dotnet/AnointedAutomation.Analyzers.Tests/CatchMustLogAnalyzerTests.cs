@@ -1198,8 +1198,15 @@ class C
         /// Proves the assembly glob ignores case, so a repository that spells its assembly name in another case still
         /// counts its console error output.
         /// </summary>
-        [Fact]
-        public async Task StderrGlobIsCaseInsensitive_NoDiagnostic()
+        /// <param name="pattern">The allowed assembly glob.</param>
+        /// <param name="assemblyName">The assembly being analyzed.</param>
+        [Theory]
+        [InlineData("*.cli", "Tool.Cli")]
+        [InlineData("To**ol*.C*i", "Tool.Cli")]
+        [InlineData("A*B*B*Z", "AbbbZ")]
+        [InlineData("*", "Tool.Cli")]
+        [InlineData("Tool.Cli", "Tool.Cli")]
+        public async Task StderrGlobIsCaseInsensitive_NoDiagnostic(string pattern, string assemblyName)
         {
             string source = @"class C
 {
@@ -1217,16 +1224,23 @@ class C
 
             await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(
                 source,
-                settings: "aa0005.stderr_assemblies = *.cli",
-                assemblyName: "Tool.Cli");
+                settings: "aa0005.stderr_assemblies = " + pattern,
+                assemblyName: assemblyName);
         }
 
         /// <summary>
         /// Proves <c>*</c> is the only wildcard: a <c>?</c> in the glob stands for itself, so it does not match another
         /// character and the catch reports.
         /// </summary>
-        [Fact]
-        public async Task StderrGlobTreatsQuestionMarkAsLiteral_Reports()
+        /// <param name="pattern">The allowed assembly glob.</param>
+        /// <param name="assemblyName">The assembly being analyzed.</param>
+        [Theory]
+        [InlineData("Tool?.Cli", "ToolX.Cli")]
+        [InlineData("abc*bc", "abc")]
+        [InlineData("*.Cli", "Tool.Cli.Other")]
+        [InlineData("Tool.*", "MyTool.Cli")]
+        [InlineData("a*b*c", "acb")]
+        public async Task StderrGlobTreatsQuestionMarkAsLiteral_Reports(string pattern, string assemblyName)
         {
             string source = @"class C
 {
@@ -1244,8 +1258,8 @@ class C
 
             await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(
                 source,
-                settings: "aa0005.stderr_assemblies = Tool?.Cli",
-                assemblyName: "ToolX.Cli");
+                settings: "aa0005.stderr_assemblies = " + pattern,
+                assemblyName: assemblyName);
         }
 
         /// <summary>
