@@ -1,9 +1,5 @@
 # Changelog: AnointedAutomation.APIMiddlewares
 
-## 5.0.0
-
-Breaking change. Replace registrations that pass timeout or cleanMem with `app.UseMiddleware<EndpointAccessMiddleware>();` before deployment. ASP.NET Core resolves extra arguments at startup. Direct callers pass only the next delegate. Remove disposal calls. Tracking still uses five minutes. The timer and forced collection are retired.
-
 ## 4.2.0
 
 Additive: Web Bot Auth verification for signed agent requests (IETF Web Bot Auth HTTP Message Signatures draft).
