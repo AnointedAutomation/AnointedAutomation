@@ -16,3 +16,4 @@ export * from "./audit.js";
 export * from "./crawling.js";
 export * from "./repository.js";
 export { LOG_PREFIX, setLogger, resetLogger, logWarning, logError } from "./log.js";
+export * from "./well-known.js";

@@ -8,6 +8,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.Firecrawl
 {
@@ -69,6 +70,7 @@ namespace AnointedAutomation.Firecrawl
             }
             catch (JsonException exception)
             {
+                LogMessage.Warning(FormatFailure(request.Method, FirecrawlFailure.Permanent, exception));
                 throw new FirecrawlException(FirecrawlFailure.Permanent, null, exception);
             }
             if (usage == null)
@@ -120,6 +122,7 @@ namespace AnointedAutomation.Firecrawl
             }
             catch (JsonException exception)
             {
+                LogMessage.Warning(FormatFailure(request.Method, FirecrawlFailure.Permanent, exception));
                 throw new FirecrawlException(FirecrawlFailure.Permanent, null, exception);
             }
             if (parsedVariants == null)
@@ -149,6 +152,13 @@ namespace AnointedAutomation.Firecrawl
             }
 
             return FirecrawlFailure.Permanent;
+        }
+
+        /// <summary>Use only fixed endpoints and diagnostic metadata. Exception messages can contain request or page data.</summary>
+        private static string FormatFailure(HttpMethod method, FirecrawlFailure failure, Exception exception)
+        {
+            string endpoint = method == HttpMethod.Get ? CreditUsageEndpoint : ScrapeEndpoint;
+            return $"Firecrawl {endpoint} {failure} failure ({exception.GetType().FullName}). {exception.StackTrace}";
         }
 
         /// <summary>Reads the reported credit usage from the product metadata.</summary>
@@ -225,14 +235,17 @@ namespace AnointedAutomation.Firecrawl
             }
             catch (HttpRequestException exception)
             {
+                LogMessage.Warning(FormatFailure(request.Method, FirecrawlFailure.Transient, exception));
                 throw new FirecrawlException(FirecrawlFailure.Transient, null, exception);
             }
             catch (OperationCanceledException exception) when (!ct.IsCancellationRequested)
             {
+                LogMessage.Warning(FormatFailure(request.Method, FirecrawlFailure.Transient, exception));
                 throw new FirecrawlException(FirecrawlFailure.Transient, null, exception);
             }
             catch (JsonException exception)
             {
+                LogMessage.Warning(FormatFailure(request.Method, FirecrawlFailure.Permanent, exception));
                 throw new FirecrawlException(FirecrawlFailure.Permanent, null, exception);
             }
         }

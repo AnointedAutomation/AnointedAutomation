@@ -25,6 +25,7 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 | HTTP Message Signatures verification (Web Bot Auth) | `AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth` | #701 |
 | Scored audits tying them together | `SeoAudit` (a URL), `RepositoryAudit` (local code, no network) | #702 |
 | Sitemap URL and canonical link integrity (status, redirects, redirect or canonical loops) | `SeoAudit` (`MaxUrls`, `Concurrency`, `CheckLinks`) | #819 |
+| Discovery files in `/.well-known` (security.txt per RFC 9116, change-password per the W3C (provisional), api-catalog per RFC 9727) | `SecurityTxtBuilder`, `SecurityTxt`, `ChangePasswordRedirect`, `ApiCatalogBuilder`, `ApiCatalog`, `WellKnownPaths` | #803 |
 
 ## Results
 
@@ -303,6 +304,50 @@ The safeguards, in one place:
   `maxPages` with a hard ceiling of `HardPageCeiling` (500), and lists the foreign-origin URLs separately.
 - A refused or failed request is a value (`FetchAnswer.blocked`, `Failure`), never an exception; only a bad option
   throws.
+
+## Discovery files (`/.well-known`)
+
+`WellKnownPaths` holds the three fixed paths and their content types. Each builder fails fast on input that breaks its
+standard, and each `Validate` reports problems as `SeoFinding` codes, so a generator and an audit describe the same file
+the same way. Only registered, standard-backed files are here; JSON comes from `System.Text.Json`, with no runtime
+dependency.
+
+```csharp
+using AnointedAutomation.SEO.WellKnown;
+
+// RFC 9116: at least one Contact and exactly one Expires.
+SecurityTxt securityTxt = new SecurityTxtBuilder()
+    .AddComment("Security policy")
+    .AddContact("mailto:security@example.com")   // mailto, tel or https only
+    .WithExpires(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero))
+    .AddPolicy("https://example.com/security-policy")
+    .WithPreferredLanguages("en", "fr-CA")
+    .Build();
+string file = securityTxt.ToText();                                  // LF line endings, one trailing LF
+SeoReport check = securityTxt.Validate(DateTimeOffset.UtcNow);        // wellknown.security.*
+
+// W3C "A Well-Known URL for Changing Passwords", provisional in the IANA registry: a temporary redirect.
+ChangePasswordRedirect redirect = new ChangePasswordRedirect("/account/password", 302);
+// redirect.Path is "/.well-known/change-password", redirect.Location "/account/password", redirect.statusCode 302
+
+// RFC 9727: a Linkset document (RFC 9264 JSON form), one entry per API.
+ApiCatalog catalog = new ApiCatalogBuilder()
+    .AddApi("https://api.example.com", "https://api.example.com/openapi.json", "https://api.example.com/docs", null)
+    .Build();
+string linkset = catalog.ToJson();
+```
+
+Serving rules, from each standard:
+
+| File | Path | Content type | Notes |
+|---|---|---|---|
+| security.txt | `WellKnownPaths.SecurityTxt` | `WellKnownPaths.SecurityTxtContentType` | https only; a copy at `/security.txt` is allowed (RFC 9116 section 3). Signing is not generated: sign the text of `ToText()`, or check a signed file with `SecurityTxt.Validate(text, now)` |
+| change-password | `WellKnownPaths.ChangePassword` | none (a redirect) | provisional W3C registration; answer with 302, 303 or 307 and the `Location` of the real page |
+| api-catalog | `WellKnownPaths.ApiCatalog` | `WellKnownPaths.ApiCatalogContentType` | over TLS; the content type carries the `profile` parameter RFC 9727 asks for, and a redirect to this path is allowed |
+
+`Expires` is judged against a clock you pass in (`DateTimeOffset now`), never a hidden `DateTimeOffset.UtcNow`, and the
+validator never throws on file content: it reports `wellknown.security.*`, `wellknown.change-password.*` and
+`wellknown.api-catalog.*` codes with the severities listed in `SeoFinding.cs`.
 
 ## ASP.NET Core middleware
 

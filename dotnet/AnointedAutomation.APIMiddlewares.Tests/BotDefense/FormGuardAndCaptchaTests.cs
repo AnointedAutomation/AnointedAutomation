@@ -19,7 +19,7 @@ using Xunit;
 namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 {
     [Collection("Sequential")]
-    public sealed class FormGuardAndCaptchaTests : IDisposable
+    public sealed class FormGuardAndCaptchaTests
     {
         private const string Key = "0123456789abcdef0123456789abcdef";
 
@@ -48,10 +48,6 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Equal(FormBotCheckResult.Ok, Guard(3, false).Check(Http(), "bot filled", null));
             Assert.Empty(_logs.Get());
             Assert.False(new FormBotGuardOptions().Enabled);
-        }
-
-        public void Dispose()
-        {
         }
 
         [Fact]

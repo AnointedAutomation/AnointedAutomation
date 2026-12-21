@@ -6,6 +6,10 @@ ASP.NET Core middleware and filters for protecting small APIs: API key authentic
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.APIMiddlewares.svg)](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.APIMiddlewares.svg)](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares)
 
+## Address privacy in middleware logs
+
+Bot defense, blacklist, failed request tracking and client address diagnostics use keyed address tokens for correlation. The random key stays in memory and changes on process restart. Treat tokens as pseudonymous data. Enforcement and ban storage still use the actual address. Ban store and resolver failure messages include the exception type and stack without copying provider-supplied exception text.
+
 ## Installation
 
 ```bash
@@ -137,7 +141,7 @@ Read these before you switch things on:
 - The ban store is IN MEMORY unless you register your own `IBanStore`. Bans are lost on restart and are not shared across instances. Register your own before `AddBotDefense` for durable, shared bans.
 - WARNING: the `WordPress` and `Php` categories ban real visitors on sites that serve WordPress or PHP (`/wp-login.php`, `/wp-content`, `info.php` are legitimate there). Turn them on only when your site serves none of those paths, and use `Exclude` for the rare route you do serve.
 - The client IP must come from a trusted forwarded header (`ClientIp.TrustedProxies` or `ClientIp.TrustedProxyProviders`). Without it, behind a proxy or CDN the "client" is your proxy, and the first honeypot hit can ban the proxy and lock out everyone. Never-ban guards for CDN edges and private ranges help, but do not replace configuring `ClientIp`.
-- Every block is logged at Warning with the IP, the rule and the path (no silent drops).
+- Every block is logged at Warning with a process-local address token, the rule and the path (no silent drops).
 
 Minimal `appsettings.json`: Secrets honeypots only (a hit on `.env`, `.git` and similar bans the IP):
 
@@ -418,7 +422,7 @@ builder.Services.AddTrustedProxies("10.0.0.0/8"); // read X-Forwarded-For only f
 - Only set it when every request reaches the service through that edge: the header is believed as sent, so a client that reaches the service directly could forge it.
 - `ClientIp.ClientIpHeader` (`ClientIpOptions`, available on `BotDefense`, `FormBotGuard`, `IpAllowlist` and `CountryBlock`) sets it for one section and overrides the process-wide value there. For the blacklist, the tracker and bot defense to agree, set it once with `AddClientIpHeader` (or `ClientIpHeaderSetting.Configure`) and leave the sections alone.
 - Trusted proxies may also be registered the ASP.NET way, with `ForwardedHeadersOptions.KnownProxies` / `KnownIPNetworks` (`KnownNetworks` before .NET 10). Those count only when `AddTrustedProxies` was not called, and the framework's built-in loopback defaults never count, so an app that names no proxy still ignores `X-Forwarded-For`.
-- A forwarding header that names a loopback, private, link-local or unspecified address is spoofed: it is never the client (the socket peer is), never banned, and is logged at Warning with the request path and the raw header value, at most once per 5 minutes. `IPBlacklist.ReplaceAll` drops such entries too, so a shared ban list cannot lock out localhost.
+- A forwarding header that names a loopback, private, link-local or unspecified address is spoofed: it is never the client (the socket peer is), never banned, and is logged at Warning with the request path and a process-local token for the forwarding chain, at most once per 5 minutes. `IPBlacklist.ReplaceAll` drops such entries too, so a shared ban list cannot lock out localhost.
 
 ```json
 "BotDefense": { "ClientIp": { "ClientIpHeader": "X-Real-IP" } }
@@ -496,3 +500,20 @@ Found a bug or have a request? Open an issue at [https://github.com/AnointedAuto
 - Replace `IpProviderPresets.Names` and `state.ProviderNames` with `IpProviderPresets.GetNames()` and `state.GetProviderNames()`. Both still return snapshots.
 - Pass `new WebBotKeyIdentity(kid, alg)` as the last constructor argument of `WebBotAuthKey`. JWK members, signature checks, nonce expiry and provider order are unchanged.
 - Ordinary hook failures retain their previous outcomes. Process-fatal exceptions propagate under the shared recovery policy.
+
+## Data subject access
+
+The optional handler returns the authenticated subject's own JSON export. Register a route in the host after configuring authentication and a policy that verifies the caller's identity and tenant. The library registers no routes automatically.
+
+```csharp
+using AnointedAutomation.APIMiddleware.Privacy;
+
+app.MapGet("/me/data", (HttpContext context, AccountExportService exports) =>
+    DataSubjectAccessHandler.HandleAsync<AccountExport>(
+        context, exports.ReadForSubjectAsync, TimeSpan.FromSeconds(30)))
+    .RequireAuthorization("VerifiedAccount");
+```
+
+The host supplies the example service and DTO. Its reader takes the validated claim issuer, subject and request cancellation token. Bind the reader to the authorized tenant, check ownership, and exclude credentials, internal fields and other people's data before returning the DTO. Return null to deny the export. Never resolve ownership from a query string or route ID.
+
+Configure the identity provider to preserve the original `sub` claim with its validated issuer. The default local issuer is rejected. The provider must honor cancellation and return a task promptly. Both disconnects and the export deadline cancel the token and stop the wait. No authenticated identity returns 401. Multiple authenticated identities, missing or ambiguous subjects and denied exports return 403. Responses use `private, no-store`. Cancellation and provider failures propagate to the host. The host owns identity verification, audit records, legal response deadlines and delivery policy.
