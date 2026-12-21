@@ -194,9 +194,9 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
             InterpretationEntry entry = new InterpretationEntry(
                 Guid.NewGuid().ToString("N"),
                 owner,
-                queryKey,
+                (queryKey,
                 result.Answer.Query,
-                result.Answer,
+                result.Answer),
                 result.Interpretation,
                 provenance,
                 InterpretationStatus.Unverified,

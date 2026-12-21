@@ -1,5 +1,15 @@
 # Changelog: AnointedAutomation.Concepts
 
+## 5.0.0
+
+Recompile callers and migrate three constructor argument groups.
+
+- ConscienceResult groups upheld facets, violated facets, sins and scripture into the evidence tuple.
+- InterpretationEntry groups query key, query and answer into the exchange tuple.
+- VirtueEntry groups Greek term, Hebrew term and note into the terms tuple.
+
+The public property names and JSON output order stay unchanged. Consumers that bind JSON through constructors must migrate that binding.
+
 ## 4.1.0 (breaking, shipped as a minor by owner decision: no major bump)
 
 Adds the virtue catalog and the conscience charter, and folds the virtue classes into the catalog.
