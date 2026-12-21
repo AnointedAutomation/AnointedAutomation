@@ -390,7 +390,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 {
                     foreach (RouteRateLimit route in RateLimit.Routes)
                     {
-                        new PathExemptions(new string[] { route.PathPrefix });
+                        if (string.IsNullOrWhiteSpace(route.PathPrefix) || !route.PathPrefix.StartsWith("/", StringComparison.Ordinal) || route.PathPrefix.TrimEnd('/').Length == 0)
+                        {
+                            throw new ArgumentException("An exempt path must start with '/': '" + route.PathPrefix + "'.");
+                        }
                         if (route.Limit <= 0 || route.Window <= TimeSpan.Zero)
                         {
                             throw new InvalidOperationException("BotDefense route limit for '" + route.PathPrefix + "' needs a positive Limit and Window.");

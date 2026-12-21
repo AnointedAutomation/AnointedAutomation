@@ -94,7 +94,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 // The client went away: not a hook failure, so it is neither logged as one nor cached as untrusted.
                 throw;
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Error(
                     source + " TrustedCaller hook threw for " + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context)

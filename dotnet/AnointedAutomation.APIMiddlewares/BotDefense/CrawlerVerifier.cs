@@ -6,6 +6,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Optimization.Logging;
@@ -133,7 +134,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 throw;
             }
-            catch (Exception ex)
+            catch (SocketException ex)
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense reverse DNS check failed for " + address + "; treating as unverified.", ex));
                 return false;

@@ -156,7 +156,12 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 using ECDsa ecdsa = ECDsa.Create(new ECParameters
                 {
-                    Curve = string.Equals(curve, "P-384", StringComparison.Ordinal) ? ECCurve.NamedCurves.nistP384 : string.Equals(curve, "P-521", StringComparison.Ordinal) ? ECCurve.NamedCurves.nistP521 : ECCurve.NamedCurves.nistP256,
+                    Curve = curve switch
+                    {
+                        "P-384" => ECCurve.NamedCurves.nistP384,
+                        "P-521" => ECCurve.NamedCurves.nistP521,
+                        _ => ECCurve.NamedCurves.nistP256,
+                    },
                     Q = new ECPoint { X = Base64Url.Decode(key.X), Y = Base64Url.Decode(key.Y) }
                 });
                 return ecdsa.VerifyData(signatureBase, signature, hash, DSASignatureFormat.IeeeP1363FixedFieldConcatenation)
