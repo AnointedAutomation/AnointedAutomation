@@ -61,12 +61,24 @@ namespace AnointedAutomation.A11yAudit.Html
     /// </summary>
     internal sealed class HtmlTokenizer
     {
+        /// <summary>The named entities this parser decodes to one character.</summary>
+        private static readonly Dictionary<string, string> NamedEntities = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { "amp", "&" },
+            { "lt", "<" },
+            { "gt", ">" },
+            { "quot", "\"" },
+            { "apos", "'" },
+            { "nbsp", "\u00A0" },
+            { "copy", "\u00A9" }
+        };
 
         private readonly string _html;
         private int _index;
         private int _lastNewline;
         private int _line;
         private int _lineCursor;
+
         /// <summary>The raw text this scan has to skip before the next tag, or null.</summary>
         private string? _rawTextTag;
 
@@ -101,9 +113,7 @@ namespace AnointedAutomation.A11yAudit.Html
                 int tagStart = _html.IndexOf('<', _index);
                 if (tagStart < 0)
                 {
-                    string rest = DecodeEntities(_html.Substring(_index));
-                    _index = _html.Length;
-                    return TextToken(rest);
+                    return RestAsText();
                 }
 
                 if (tagStart > _index)
@@ -113,12 +123,11 @@ namespace AnointedAutomation.A11yAudit.Html
                     return TextToken(run);
                 }
 
-                if (SkipMarkup(tagStart))
+                HtmlToken? token = ReadTokenAt(tagStart);
+                if (token != null)
                 {
-                    continue;
+                    return token;
                 }
-
-                return ReadTag(tagStart);
             }
         }
 
@@ -176,45 +185,20 @@ namespace AnointedAutomation.A11yAudit.Html
         /// <returns>The decoded text, or null when the name is not one this parser decodes.</returns>
         private static string? DecodeEntity(string name)
         {
-            if (string.Equals(name, "amp", StringComparison.Ordinal))
+            string? named;
+            if (NamedEntities.TryGetValue(name, out named))
             {
-                return "&";
-            }
-            if (string.Equals(name, "lt", StringComparison.Ordinal))
-            {
-                return "<";
-            }
-            if (string.Equals(name, "gt", StringComparison.Ordinal))
-            {
-                return ">";
-            }
-            if (string.Equals(name, "quot", StringComparison.Ordinal))
-            {
-                return "\"";
-            }
-            if (string.Equals(name, "apos", StringComparison.Ordinal))
-            {
-                return "'";
-            }
-            if (string.Equals(name, "nbsp", StringComparison.Ordinal))
-            {
-                return "\u00A0";
-            }
-            if (string.Equals(name, "copy", StringComparison.Ordinal))
-            {
-                return "\u00A9";
+                return named;
             }
 
-            return DecodeNumericEntity(name);
+            return IsNumericEntity(name) ? DecodeNumericEntity(name) : null;
         }
 
+        /// <summary>Decodes one numeric entity name, with its <c>#</c> prefix and without <c>&amp;</c> and <c>;</c>.</summary>
+        /// <param name="name">The numeric entity name.</param>
+        /// <returns>The decoded text, or null when the number is invalid or out of range.</returns>
         private static string? DecodeNumericEntity(string name)
         {
-            if (name.Length < 2 || name[0] != '#')
-            {
-                return null;
-            }
-
             int code;
             if (name.Length > 2 && (name[1] == 'x' || name[1] == 'X'))
             {
@@ -254,6 +238,14 @@ namespace AnointedAutomation.A11yAudit.Html
             return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
         }
 
+        /// <summary>Checks whether an entity name has the <c>#</c> prefix of a numeric reference.</summary>
+        /// <param name="name">The entity name.</param>
+        /// <returns>True when the name starts with <c>#</c> and has at least one character after it.</returns>
+        private static bool IsNumericEntity(string name)
+        {
+            return name.Length >= 2 && name[0] == '#';
+        }
+
         /// <summary>Tells whether a character is HTML whitespace.</summary>
         /// <param name="c">The character.</param>
         /// <returns>True for space, tab, form feed, carriage return and line feed.</returns>
@@ -285,19 +277,14 @@ namespace AnointedAutomation.A11yAudit.Html
             column = position - _lastNewline;
         }
 
-        private void ReadAttribute(HtmlToken token, ref int position)
+        /// <summary>Reads one attribute, with its optional value, and adds it to the token.</summary>
+        /// <param name="position">The index of the first character of the attribute name.</param>
+        /// <param name="token">The token that receives the attribute.</param>
+        /// <returns>The index after the attribute.</returns>
+        private int ReadAttribute(int position, HtmlToken token)
         {
-            int attributeStart = position;
-            while (position < _html.Length
-                && !IsSpace(_html[position])
-                && _html[position] != '='
-                && _html[position] != '>'
-                && _html[position] != '/')
-            {
-                position++;
-            }
+            string attributeName = ReadAttributeName(ref position);
 
-            string attributeName = _html.Substring(attributeStart, position - attributeStart);
             string attributeValue = string.Empty;
 
             int afterName = position;
@@ -317,37 +304,26 @@ namespace AnointedAutomation.A11yAudit.Html
             {
                 token.Attributes.Add(new KeyValuePair<string, string>(attributeName, attributeValue));
             }
+
+            return position;
         }
 
-        private void ReadAttributes(HtmlToken token, ref int position)
+        /// <summary>Reads one attribute name from a position.</summary>
+        /// <param name="position">The index of the first character; advanced past the name.</param>
+        /// <returns>The attribute name.</returns>
+        private string ReadAttributeName(ref int position)
         {
-            while (position < _html.Length)
+            int start = position;
+            while (position < _html.Length
+                && !IsSpace(_html[position])
+                && _html[position] != '='
+                && _html[position] != '>'
+                && _html[position] != '/')
             {
-                char c = _html[position];
-                if (IsSpace(c))
-                {
-                    position++;
-                    continue;
-                }
-                if (c == '>')
-                {
-                    position++;
-                    break;
-                }
-                if (c == '/')
-                {
-                    if (position + 1 < _html.Length && _html[position + 1] == '>')
-                    {
-                        token.SelfClosing = true;
-                        position += 2;
-                        break;
-                    }
-                    position++;
-                    continue;
-                }
-
-                ReadAttribute(token, ref position);
+                position++;
             }
+
+            return _html.Substring(start, position - start);
         }
 
         /// <summary>Reads one attribute value: double-quoted, single-quoted or unquoted.</summary>
@@ -430,7 +406,7 @@ namespace AnointedAutomation.A11yAudit.Html
             }
             token.Name = _html.Substring(nameStart, position - nameStart).ToLowerInvariant();
 
-            ReadAttributes(token, ref position);
+            position = ReadStartTagBody(position, token);
 
             int tagEnd = position > tagStart ? position : tagStart + 1;
             token.StartTagSource = _html.Substring(tagStart, tagEnd - tagStart);
@@ -445,8 +421,75 @@ namespace AnointedAutomation.A11yAudit.Html
             return token;
         }
 
-        private HtmlToken ReadTag(int tagStart)
+        /// <summary>Reads attributes and the closing of a start tag from a position just after the tag name.</summary>
+        /// <param name="position">The index of the first character after the tag name.</param>
+        /// <param name="token">The token that receives the attributes and the self-closing flag.</param>
+        /// <returns>The index just after the start tag.</returns>
+        private int ReadStartTagBody(int position, HtmlToken token)
         {
+            while (position < _html.Length)
+            {
+                char c = _html[position];
+                if (IsSpace(c))
+                {
+                    position++;
+                    continue;
+                }
+                if (c == '>')
+                {
+                    position++;
+                    break;
+                }
+                if (c == '/')
+                {
+                    if (position + 1 < _html.Length && _html[position + 1] == '>')
+                    {
+                        token.SelfClosing = true;
+                        position += 2;
+                        break;
+                    }
+                    position++;
+                    continue;
+                }
+
+                position = ReadAttribute(position, token);
+            }
+
+            return position;
+        }
+
+        /// <summary>
+        /// Reads the token starting at <paramref name="tagStart"/>. Returns null when the scanner skipped a comment or
+        /// declaration and must read the next token, or when the <c>&lt;</c> is text.
+        /// </summary>
+        /// <param name="tagStart">The index of the <c>&lt;</c>.</param>
+        /// <returns>The token, or null when this position produced no token.</returns>
+        private HtmlToken? ReadTokenAt(int tagStart)
+        {
+            if (StartsWith(tagStart, "<!--"))
+            {
+                int commentEnd = _html.IndexOf("-->", tagStart + 4, StringComparison.Ordinal);
+                if (commentEnd < 0)
+                {
+                    _index = _html.Length;
+                    return EndOfFile();
+                }
+                _index = commentEnd + 3;
+                return null;
+            }
+
+            if (StartsWith(tagStart, "<!") || StartsWith(tagStart, "<?"))
+            {
+                int declarationEnd = _html.IndexOf('>', tagStart + 2);
+                if (declarationEnd < 0)
+                {
+                    _index = _html.Length;
+                    return EndOfFile();
+                }
+                _index = declarationEnd + 1;
+                return null;
+            }
+
             if (tagStart + 1 < _html.Length && _html[tagStart + 1] == '/')
             {
                 return ReadEndTag(tagStart);
@@ -462,21 +505,13 @@ namespace AnointedAutomation.A11yAudit.Html
             return TextToken("<");
         }
 
-        private bool SkipMarkup(int start)
+        /// <summary>Consumes the rest of the input as one decoded text token.</summary>
+        /// <returns>The text token.</returns>
+        private HtmlToken RestAsText()
         {
-            if (StartsWith(start, "<!--"))
-            {
-                int end = _html.IndexOf("-->", start + 4, StringComparison.Ordinal);
-                _index = end < 0 ? _html.Length : end + 3;
-                return true;
-            }
-            if (StartsWith(start, "<!") || StartsWith(start, "<?"))
-            {
-                int end = _html.IndexOf('>', start + 2);
-                _index = end < 0 ? _html.Length : end + 1;
-                return true;
-            }
-            return false;
+            string rest = DecodeEntities(_html.Substring(_index));
+            _index = _html.Length;
+            return TextToken(rest);
         }
 
         /// <summary>
@@ -498,6 +533,8 @@ namespace AnointedAutomation.A11yAudit.Html
             return true;
         }
 
+        /// <summary>Advances a position past HTML whitespace.</summary>
+        /// <param name="position">The index to advance.</param>
         private void SkipSpaces(ref int position)
         {
             while (position < _html.Length && IsSpace(_html[position]))
