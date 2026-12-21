@@ -24,34 +24,20 @@ namespace AnointedAutomation.DonationReceipts
         /// <param name="householdId">The household that receives the statement.</param>
         /// <param name="year">The calendar year the statement covers.</param>
         /// <param name="issuedOn">The date the statement was issued, from the caller's clock.</param>
-        /// <param name="organizationName">The legal name of the charity.</param>
-        /// <param name="organizationEin">The charity's employer identification number.</param>
-        /// <param name="signerName">The name of the person who signs the statement, when there is one.</param>
-        /// <param name="signerTitle">The title of the person who signs the statement, when there is one.</param>
+        /// <param name="organization">The charity that received the gifts. Not null.</param>
         /// <param name="members">The members and their totals, sorted by donor id. The list is copied.</param>
         /// <param name="lines">The gift lines, in date then gift id order. The list is copied.</param>
-        /// <param name="cashTotalMinor">The cash given by the whole household in integer minor units.</param>
-        /// <param name="deductibleTotalMinor">The deductible part for the whole household in integer minor units.</param>
-        /// <param name="nonCashCount">How many non-cash gifts the household gave in the year.</param>
-        /// <param name="excludedGiftCount">How many of the household's gifts fall outside the year.</param>
-        /// <param name="findings">The findings the rules produced. The list is copied.</param>
+        /// <param name="totals">The household totals and findings. Not null.</param>
         /// <exception cref="ArgumentNullException">A required argument is null.</exception>
         /// <exception cref="ArgumentException">The household id is missing, the year is outside 1 to 9999, or a count is negative.</exception>
         internal YearEndStatement(
             string householdId,
             int year,
             DateOnly issuedOn,
-            string organizationName,
-            string organizationEin,
-            string? signerName,
-            string? signerTitle,
+            Organization organization,
             IReadOnlyList<MemberTotals> members,
             IReadOnlyList<StatementLine> lines,
-            long cashTotalMinor,
-            long deductibleTotalMinor,
-            int nonCashCount,
-            int excludedGiftCount,
-            IReadOnlyList<ReceiptFinding> findings)
+            Totals totals)
         {
             if (string.IsNullOrWhiteSpace(householdId))
             {
@@ -69,33 +55,33 @@ namespace AnointedAutomation.DonationReceipts
             {
                 throw new ArgumentNullException(nameof(lines));
             }
-            if (findings == null)
+            if (totals == null)
             {
-                throw new ArgumentNullException(nameof(findings));
+                throw new ArgumentNullException(nameof(totals));
             }
-            if (nonCashCount < 0)
+            if (totals.NonCashCount < 0)
             {
-                throw new ArgumentOutOfRangeException(nameof(nonCashCount), "A count cannot be negative.");
+                throw new ArgumentOutOfRangeException(nameof(totals), "totals.NonCashCount cannot be negative.");
             }
-            if (excludedGiftCount < 0)
+            if (totals.ExcludedGiftCount < 0)
             {
-                throw new ArgumentOutOfRangeException(nameof(excludedGiftCount), "A count cannot be negative.");
+                throw new ArgumentOutOfRangeException(nameof(totals), "totals.ExcludedGiftCount cannot be negative.");
             }
 
             HouseholdId = householdId;
             Year = year;
             IssuedOn = issuedOn;
-            OrganizationName = organizationName;
-            OrganizationEin = organizationEin;
-            SignerName = signerName;
-            SignerTitle = signerTitle;
+            OrganizationName = organization.LegalName;
+            OrganizationEin = organization.Ein;
+            SignerName = organization.SignerName;
+            SignerTitle = organization.SignerTitle;
             _members = new List<MemberTotals>(members).AsReadOnly();
             _lines = new List<StatementLine>(lines).AsReadOnly();
-            CashTotalMinor = cashTotalMinor;
-            DeductibleTotalMinor = deductibleTotalMinor;
-            NonCashCount = nonCashCount;
-            ExcludedGiftCount = excludedGiftCount;
-            _findings = new List<ReceiptFinding>(findings).AsReadOnly();
+            CashTotalMinor = totals.CashTotalMinor;
+            DeductibleTotalMinor = totals.DeductibleTotalMinor;
+            NonCashCount = totals.NonCashCount;
+            ExcludedGiftCount = totals.ExcludedGiftCount;
+            _findings = new List<ReceiptFinding>(totals.Findings).AsReadOnly();
         }
 
         /// <summary>The cash given by the whole household in integer minor units.</summary>
@@ -161,6 +147,25 @@ namespace AnointedAutomation.DonationReceipts
         public string ToJson()
         {
             return ReceiptJson.Serialize(this);
+        }
+
+        /// <summary>The household-wide totals and findings the builder adds to the members and lines.</summary>
+        internal sealed class Totals
+        {
+            /// <summary>The cash given by the whole household in integer minor units.</summary>
+            internal required long CashTotalMinor { get; init; }
+
+            /// <summary>The deductible part for the whole household in integer minor units.</summary>
+            internal required long DeductibleTotalMinor { get; init; }
+
+            /// <summary>How many of the household's gifts fall outside the year.</summary>
+            internal required int ExcludedGiftCount { get; init; }
+
+            /// <summary>The findings the rules produced, ordered by code. Not null.</summary>
+            internal required IReadOnlyList<ReceiptFinding> Findings { get; init; }
+
+            /// <summary>How many non-cash gifts the household gave in the year.</summary>
+            internal required int NonCashCount { get; init; }
         }
     }
 }

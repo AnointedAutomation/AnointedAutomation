@@ -93,6 +93,37 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Equal("Gift gift-1 kind is required.", error.Message);
         }
 
+        /// <summary>Proves the short constructor keeps a cash gift exactly as given, so callers need not pass unused fields.</summary>
+        [Fact]
+        public void Gift_ShortConstructor_KeepsFields()
+        {
+            DateOnly date = new DateOnly(2026, 12, 1);
+            List<GiftBenefit> benefits = new List<GiftBenefit> { new GiftBenefit("A dinner", 2500L, false, false) };
+            Gift gift = new Gift("gift-1", "donor-1", date, GiftKind.Cash, 12500L, "USD", benefits);
+
+            Assert.Equal("gift-1", gift.Id);
+            Assert.Equal("donor-1", gift.DonorId);
+            Assert.Equal(date, gift.Date);
+            Assert.Equal(GiftKind.Cash, gift.Kind);
+            Assert.Equal(12500L, gift.AmountMinor);
+            Assert.Equal("USD", gift.Currency);
+            Assert.Null(gift.Description);
+            Assert.Equal(NonCashCategory.None, gift.NonCashCategory);
+            Assert.Null(gift.FundOrNote);
+            Assert.Single(gift.Benefits);
+            Assert.Equal("A dinner", gift.Benefits[0].Description);
+        }
+
+        /// <summary>Proves the short constructor cannot bypass non-cash validation by omitting the description.</summary>
+        [Fact]
+        public void Gift_ShortConstructor_NonCash_Throws()
+        {
+            ArgumentException error = Assert.Throws<ArgumentException>(
+                () => new Gift("gift-1", "donor-1", new DateOnly(2026, 12, 1), GiftKind.NonCash, null, "USD", new List<GiftBenefit>()));
+
+            Assert.Equal("Gift gift-1 is non-cash and needs a description.", error.Message);
+        }
+
         /// <summary>Proves a valid cash gift is kept exactly as given: every property and the copied lists match the input.</summary>
         [Fact]
         public void Gift_Valid_KeepsFields()

@@ -13,6 +13,20 @@ namespace AnointedAutomation.DonationReceipts
     {
         private readonly IReadOnlyList<GiftBenefit> _benefits;
 
+        /// <summary>Creates a gift without a designation, a non-cash description or a category.</summary>
+        /// <param name="id">The caller's stable gift id. Not null or empty.</param>
+        /// <param name="donorId">The id of the <see cref="Donor"/> the gift came from.</param>
+        /// <param name="date">The calendar date the gift was given, with no time zone.</param>
+        /// <param name="kind">How the gift was given. A non-cash gift needs the full constructor.</param>
+        /// <param name="amountMinor">The amount in integer minor units of <paramref name="currency"/>.</param>
+        /// <param name="currency">Three-letter upper-case ISO 4217 code.</param>
+        /// <param name="benefits">What the donor received in return. The list is copied.</param>
+        /// <exception cref="ArgumentException">A field is missing or contradicts the gift kind.</exception>
+        public Gift(string id, string donorId, DateOnly date, GiftKind kind, long? amountMinor, string currency, IReadOnlyList<GiftBenefit> benefits)
+            : this(id, donorId, date, kind, amountMinor, currency, null, NonCashCategory.None, null, benefits)
+        {
+        }
+
         /// <summary>Creates a gift.</summary>
         /// <param name="id">The caller's stable gift id. Not null or empty.</param>
         /// <param name="donorId">The id of the <see cref="Donor"/> the gift came from.</param>
