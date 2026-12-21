@@ -337,42 +337,53 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 return;
             }
-            new PathExemptions(ExemptPaths);
+            PathExemptions.Parse(ExemptPaths);
             if (ClientIp == null || HoneypotPaths == null || UserAgent == null || RateLimit == null)
             {
                 throw new InvalidOperationException("BotDefense option groups must not be null.");
             }
             ClientIp.Validate();
-            if (UnbanRequestUrl != null && !(Uri.TryCreate(UnbanRequestUrl, UriKind.Absolute, out Uri? unbanUri) && (string.Equals(unbanUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) || string.Equals(unbanUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
-                && !UnbanRequestUrl.StartsWith("/", StringComparison.Ordinal))
+            ValidateUnbanRequest();
+            ValidateUnbanLinks();
+            ValidateHoneypot();
+            if (UserAgent.Enabled)
             {
-                throw new InvalidOperationException("BotDefense UnbanRequestUrl must be an absolute http(s) URL or a path starting with \"/\".");
-            }
-            if (UnbanRequestPath != null && (!UnbanRequestPath.StartsWith("/", StringComparison.Ordinal) || UnbanRequestPath.Trim('/').Length == 0))
-            {
-                throw new InvalidOperationException("BotDefense UnbanRequestPath must start with \"/\" and must not be the site root.");
-            }
-            if (UnbanLinkPaths == null)
-            {
-                throw new InvalidOperationException("BotDefense UnbanLinkPaths must not be null.");
-            }
-            foreach (string linkPath in UnbanLinkPaths)
-            {
-                if (string.IsNullOrWhiteSpace(linkPath) || !linkPath.StartsWith("/", StringComparison.Ordinal))
+                foreach (GoodCrawler crawler in UserAgent.ResolveGoodCrawlers())
                 {
-                    throw new InvalidOperationException("BotDefense UnbanLinkPaths entries must start with \"/\".");
+                    ValidateCrawler(crawler);
                 }
             }
-            foreach (string message in ResolveReturnMessages())
+            ValidateRateLimit();
+        }
+
+        private static bool InvalidOrigin(string origin)
+        {
+            return !Uri.TryCreate(origin, UriKind.Absolute, out Uri? parsed)
+                || !string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)
+                || parsed.UserInfo.Length != 0
+                || (parsed.AbsolutePath.Length > 1 && !string.Equals(parsed.AbsolutePath, "/", StringComparison.Ordinal))
+                || parsed.Query.Length != 0
+                || parsed.Fragment.Length != 0;
+        }
+
+        private static void ValidateCrawler(GoodCrawler crawler)
+        {
+            if (string.IsNullOrWhiteSpace(crawler.UserAgentFragment) || crawler.HostSuffixes == null || crawler.HostSuffixes.Count == 0)
             {
-                if (string.IsNullOrWhiteSpace(message))
-                {
-                    throw new InvalidOperationException("BotDefense ReturnMessages must not contain a blank message.");
-                }
+                throw new InvalidOperationException("BotDefense good crawler '" + crawler.Name + "' needs a UserAgentFragment and HostSuffixes.");
             }
+            if (crawler.SignatureAgentOrigins != null && crawler.SignatureAgentOrigins.Exists(InvalidOrigin))
+            {
+                throw new InvalidOperationException("BotDefense good crawler '" + crawler.Name + "' has an invalid SignatureAgentOrigins entry; use an https origin such as https://agent.example.");
+            }
+        }
+
+        private void ValidateHoneypot()
+        {
             if (HoneypotPaths.Enabled)
             {
-                new HoneypotMatcher(HoneypotPaths);
+                // Construction validates the configured match rules and exclusions.
+                _ = new HoneypotMatcher(HoneypotPaths);
                 if (!HoneypotPaths.Permanent && HoneypotPaths.BanDuration <= TimeSpan.Zero)
                 {
                     throw new InvalidOperationException("BotDefense HoneypotPaths.BanDuration must be positive.");
@@ -391,31 +402,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                     throw new InvalidOperationException("BotDefense HoneypotPaths.ResponseStatus must be an HTTP status code.");
                 }
             }
-            if (UserAgent.Enabled)
-            {
-                foreach (GoodCrawler crawler in UserAgent.ResolveGoodCrawlers())
-                {
-                    if (string.IsNullOrWhiteSpace(crawler.UserAgentFragment) || crawler.HostSuffixes == null || crawler.HostSuffixes.Count == 0)
-                    {
-                        throw new InvalidOperationException("BotDefense good crawler '" + crawler.Name + "' needs a UserAgentFragment and HostSuffixes.");
-                    }
-                    if (crawler.SignatureAgentOrigins != null)
-                    {
-                        foreach (string origin in crawler.SignatureAgentOrigins)
-                        {
-                            if (!Uri.TryCreate(origin, UriKind.Absolute, out Uri? parsed)
-                                || !string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)
-                                || parsed.UserInfo.Length != 0
-                                || (parsed.AbsolutePath.Length > 1 && !string.Equals(parsed.AbsolutePath, "/", StringComparison.Ordinal))
-                                || parsed.Query.Length != 0
-                                || parsed.Fragment.Length != 0)
-                            {
-                                throw new InvalidOperationException("BotDefense good crawler '" + crawler.Name + "' has an invalid SignatureAgentOrigins entry; use an https origin such as https://agent.example.");
-                            }
-                        }
-                    }
-                }
-            }
+        }
+
+        private void ValidateRateLimit()
+        {
             if (RateLimit.Enabled)
             {
                 if (RateLimit.PerIpLimit < 0 || (RateLimit.PerIpLimit > 0 && RateLimit.PerIpWindow <= TimeSpan.Zero))
@@ -430,13 +420,47 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 {
                     foreach (RouteRateLimit route in RateLimit.Routes)
                     {
-                        new PathExemptions(new string[] { route.PathPrefix });
-                        if (route.Limit <= 0 || route.Window <= TimeSpan.Zero)
-                        {
-                            throw new InvalidOperationException("BotDefense route limit for '" + route.PathPrefix + "' needs a positive Limit and Window.");
-                        }
+                        ValidateRoute(route);
                     }
                 }
+            }
+        }
+
+        private static void ValidateRoute(RouteRateLimit route)
+        {
+            PathExemptions.Parse(new string[] { route.PathPrefix });
+            if (route.Limit <= 0 || route.Window <= TimeSpan.Zero)
+            {
+                throw new InvalidOperationException("BotDefense route limit for '" + route.PathPrefix + "' needs a positive Limit and Window.");
+            }
+        }
+
+        private void ValidateUnbanLinks()
+        {
+            if (UnbanLinkPaths == null)
+            {
+                throw new InvalidOperationException("BotDefense UnbanLinkPaths must not be null.");
+            }
+            if (UnbanLinkPaths.Exists(linkPath => string.IsNullOrWhiteSpace(linkPath) || !linkPath.StartsWith("/", StringComparison.Ordinal)))
+            {
+                throw new InvalidOperationException("BotDefense UnbanLinkPaths entries must start with \"/\".");
+            }
+            if (ResolveReturnMessages().Exists(string.IsNullOrWhiteSpace))
+            {
+                throw new InvalidOperationException("BotDefense ReturnMessages must not contain a blank message.");
+            }
+        }
+
+        private void ValidateUnbanRequest()
+        {
+            if (UnbanRequestUrl != null && !(Uri.TryCreate(UnbanRequestUrl, UriKind.Absolute, out Uri? unbanUri) && (string.Equals(unbanUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) || string.Equals(unbanUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
+                && !UnbanRequestUrl.StartsWith("/", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("BotDefense UnbanRequestUrl must be an absolute http(s) URL or a path starting with \"/\".");
+            }
+            if (UnbanRequestPath != null && (!UnbanRequestPath.StartsWith("/", StringComparison.Ordinal) || UnbanRequestPath.Trim('/').Length == 0))
+            {
+                throw new InvalidOperationException("BotDefense UnbanRequestPath must start with \"/\" and must not be the site root.");
             }
         }
     }

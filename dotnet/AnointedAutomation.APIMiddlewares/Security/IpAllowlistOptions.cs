@@ -58,6 +58,21 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 return;
             }
+            ValidateSources();
+            PathExemptions.Parse(ExemptPaths);
+            if (ClientIp == null)
+            {
+                throw new InvalidOperationException("IpAllowlist ClientIp options must not be null.");
+            }
+            ClientIp.Validate();
+            if (RefreshEnabled && (RefreshInterval <= TimeSpan.Zero || RefreshTimeout <= TimeSpan.Zero))
+            {
+                throw new InvalidOperationException("IpAllowlist RefreshInterval and RefreshTimeout must be positive.");
+            }
+        }
+
+        private void ValidateSources()
+        {
             if ((Allowlist == null || Allowlist.Count == 0) && (Providers == null || Providers.Count == 0))
             {
                 throw new InvalidOperationException("IpAllowlist is enabled but Allowlist and Providers are both empty; that would block every request. Add an entry or disable it.");
@@ -69,16 +84,6 @@ namespace AnointedAutomation.APIMiddleware.Security
                 {
                     IpProviderPresets.GetSource(provider);
                 }
-            }
-            new PathExemptions(ExemptPaths);
-            if (ClientIp == null)
-            {
-                throw new InvalidOperationException("IpAllowlist ClientIp options must not be null.");
-            }
-            ClientIp.Validate();
-            if (RefreshEnabled && (RefreshInterval <= TimeSpan.Zero || RefreshTimeout <= TimeSpan.Zero))
-            {
-                throw new InvalidOperationException("IpAllowlist RefreshInterval and RefreshTimeout must be positive.");
             }
         }
     }

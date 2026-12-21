@@ -3,7 +3,6 @@
 // Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.APIMiddleware.Security
 {
@@ -114,7 +113,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 foreach (string code in Countries)
                 {
-                    if (code == null || !Regex.IsMatch(code.Trim(), "^[A-Za-z]{2}$"))
+                    if (code == null || !IsCountryCode(code.Trim()))
                     {
                         throw new FormatException("Not an ISO 3166-1 alpha-2 country code: '" + code + "'.");
                     }
@@ -155,7 +154,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 throw new InvalidOperationException("CountryBlock is enabled but Countries is empty.");
             }
-            new PathExemptions(ExemptPaths);
+            PathExemptions.Parse(ExemptPaths);
             if (ClientIp == null)
             {
                 throw new InvalidOperationException("CountryBlock ClientIp options must not be null.");
@@ -176,6 +175,11 @@ namespace AnointedAutomation.APIMiddleware.Security
                     throw new InvalidOperationException("CountryBlock RefreshInterval, RetryInterval and RefreshTimeout must be positive.");
                 }
             }
+        }
+
+        internal static bool IsCountryCode(string value)
+        {
+            return value.Length == 2 && char.IsAsciiLetter(value[0]) && char.IsAsciiLetter(value[1]);
         }
 
         /// <summary>
