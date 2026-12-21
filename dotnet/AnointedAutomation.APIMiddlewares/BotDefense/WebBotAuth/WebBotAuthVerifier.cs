@@ -6,7 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 {

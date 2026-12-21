@@ -2,7 +2,7 @@
 
 // Edited by Takeria Thompson
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 
 //Stewarded by Alexander Fields
 using MongoDB.Bson;

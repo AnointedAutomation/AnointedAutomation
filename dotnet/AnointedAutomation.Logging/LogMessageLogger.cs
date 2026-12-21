@@ -6,7 +6,7 @@ using System.Linq;
 using System.Collections.Generic;
 using Microsoft.Extensions.Logging;
 
-namespace AnointedAutomation.Optimization.Logging
+namespace AnointedAutomation.Logging
 {
     /// <summary>
     /// An <see cref="ILogger"/> that writes through <see cref="LogMessage"/>, for third-party APIs that require an

@@ -14,7 +14,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Shopify.GraphQL;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using System.Linq;
 
 namespace AnointedAutomation.Shopify.Webhooks

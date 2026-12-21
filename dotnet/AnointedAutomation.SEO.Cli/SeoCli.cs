@@ -9,7 +9,7 @@ using System.Net.Http;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
+using AnointedAutomation.Logging;
 using AnointedAutomation.SEO.Audit;
 
 namespace AnointedAutomation.SEO.Cli

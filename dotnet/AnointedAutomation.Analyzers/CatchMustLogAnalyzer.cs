@@ -68,9 +68,9 @@ namespace AnointedAutomation.Analyzers
 
         private static readonly string[] DefaultLoggerMethods =
         {
-            "AnointedAutomation.Optimization.Logging.LogMessage.Warning",
-            "AnointedAutomation.Optimization.Logging.LogMessage.Error",
-            "AnointedAutomation.Optimization.Logging.LogMessage.Critical",
+            "AnointedAutomation.Logging.LogMessage.Warning",
+            "AnointedAutomation.Logging.LogMessage.Error",
+            "AnointedAutomation.Logging.LogMessage.Critical",
             "Microsoft.Extensions.Logging.LoggerExtensions.LogWarning",
             "Microsoft.Extensions.Logging.LoggerExtensions.LogError",
             "Microsoft.Extensions.Logging.LoggerExtensions.LogCritical",
