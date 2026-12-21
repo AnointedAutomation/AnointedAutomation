@@ -16,8 +16,6 @@ namespace AnointedAutomation.GrantKit.Rendering
     {
         private ReportSummary(
             int filled,
-            int missing,
-            int overLimit,
             IReadOnlyList<string> MissingIds,
             IReadOnlyList<string> OverLimitIds,
             IReadOnlyList<SummaryLimitRow> Limits,
@@ -26,8 +24,8 @@ namespace AnointedAutomation.GrantKit.Rendering
             IReadOnlyDictionary<string, MappedField> FieldsById)
         {
             this.filled = filled;
-            this.missing = missing;
-            this.overLimit = overLimit;
+            missing = MissingIds.Count;
+            overLimit = OverLimitIds.Count;
             this.MissingIds = MissingIds;
             this.OverLimitIds = OverLimitIds;
             this.Limits = Limits;
@@ -83,44 +81,10 @@ namespace AnointedAutomation.GrantKit.Rendering
                     nameof(report));
             }
 
-            Dictionary<string, MappedField> reportFields = new Dictionary<string, MappedField>(StringComparer.Ordinal);
-            for (int i = 0; i < report.Fields.Count; i++)
-            {
-                MappedField field = report.Fields[i];
-                reportFields.Add(field.FieldId, field);
-            }
+            Dictionary<string, MappedField> reportFields = ById(report);
 
-            HashSet<string> templateIds = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < template.Sections.Count; i++)
-            {
-                TemplateSection section = template.Sections[i];
-                for (int j = 0; j < section.Fields.Count; j++)
-                {
-                    templateIds.Add(section.Fields[j].Id);
-                }
-            }
-
-            for (int i = 0; i < report.Fields.Count; i++)
-            {
-                string fieldId = report.Fields[i].FieldId;
-                if (!templateIds.Contains(fieldId))
-                {
-                    throw new ArgumentException(
-                        "Mapped field '" + fieldId + "' is not in template '" + template.Id + "'.",
-                        nameof(report));
-                }
-            }
-
-            HashSet<string> overLimitIds = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < report.Findings.Count; i++)
-            {
-                MappingFinding finding = report.Findings[i];
-                if (string.Equals(finding.Code, FindingCodes.OverLimit, StringComparison.Ordinal)
-                    && finding.FieldId != null)
-                {
-                    overLimitIds.Add(finding.FieldId);
-                }
-            }
+            ValidateFields(template, report);
+            HashSet<string> overLimitIds = OverLimitFields(report);
 
             List<string> missingIds = new List<string>();
             List<string> overLimitFieldIds = new List<string>();
@@ -128,60 +92,45 @@ namespace AnointedAutomation.GrantKit.Rendering
             List<SummaryAnswerUse> answersUsed = new List<SummaryAnswerUse>();
             int filled = 0;
 
-            for (int i = 0; i < template.Sections.Count; i++)
+            foreach (TemplateField templateField in Fields(template))
             {
-                TemplateSection section = template.Sections[i];
-                for (int j = 0; j < section.Fields.Count; j++)
+                reportFields.TryGetValue(templateField.Id, out MappedField? mappedField);
+                if (mappedField != null && mappedField.Text != null)
                 {
-                    TemplateField templateField = section.Fields[j];
-                    MappedField? mappedField = null;
-                    if (reportFields.TryGetValue(templateField.Id, out MappedField? reportField))
-                    {
-                        mappedField = reportField;
-                    }
-                    if (mappedField != null && mappedField.Text != null)
-                    {
-                        filled++;
-                    }
-                    else
-                    {
-                        missingIds.Add(templateField.Id);
-                    }
+                    filled++;
+                }
+                else
+                {
+                    missingIds.Add(templateField.Id);
+                }
 
-                    if (overLimitIds.Contains(templateField.Id))
-                    {
-                        overLimitFieldIds.Add(templateField.Id);
-                    }
+                if (overLimitIds.Contains(templateField.Id))
+                {
+                    overLimitFieldIds.Add(templateField.Id);
+                }
 
-                    if (templateField.Limit != null)
-                    {
-                        limits.Add(new SummaryLimitRow(
-                            templateField.Id,
-                            CountOf(mappedField, templateField.Limit),
-                            templateField.Limit.max,
-                            templateField.Limit.unit));
-                    }
+                if (templateField.Limit != null)
+                {
+                    limits.Add(new SummaryLimitRow(
+                        templateField.Id,
+                        CountOf(mappedField, templateField.Limit),
+                        templateField.Limit.max,
+                        templateField.Limit.unit));
+                }
 
-                    if (mappedField != null && mappedField.AnswerId != null && mappedField.answerVersion != null)
-                    {
-                        answersUsed.Add(new SummaryAnswerUse(
-                            templateField.Id,
-                            mappedField.AnswerId,
-                            mappedField.answerVersion.Value));
-                    }
+                if (mappedField != null && mappedField.AnswerId != null && mappedField.answerVersion != null)
+                {
+                    answersUsed.Add(new SummaryAnswerUse(
+                        templateField.Id,
+                        mappedField.AnswerId,
+                        mappedField.answerVersion.Value));
                 }
             }
 
-            List<MappingFinding> findings = new List<MappingFinding>(report.Findings.Count);
-            for (int i = 0; i < report.Findings.Count; i++)
-            {
-                findings.Add(report.Findings[i]);
-            }
+            List<MappingFinding> findings = new List<MappingFinding>(report.Findings);
 
             return new ReportSummary(
                 filled,
-                missingIds.Count,
-                overLimitFieldIds.Count,
                 missingIds.AsReadOnly(),
                 overLimitFieldIds.AsReadOnly(),
                 limits.AsReadOnly(),
@@ -220,6 +169,63 @@ namespace AnointedAutomation.GrantKit.Rendering
                 return "characters";
             }
             return "words";
+        }
+
+        private static Dictionary<string, MappedField> ById(MappedReport report)
+        {
+            Dictionary<string, MappedField> reportFields = new Dictionary<string, MappedField>(StringComparer.Ordinal);
+            for (int i = 0; i < report.Fields.Count; i++)
+            {
+                MappedField field = report.Fields[i];
+                reportFields.Add(field.FieldId, field);
+            }
+            return reportFields;
+        }
+
+        private static IEnumerable<TemplateField> Fields(ReportTemplate template)
+        {
+            for (int i = 0; i < template.Sections.Count; i++)
+            {
+                TemplateSection section = template.Sections[i];
+                for (int j = 0; j < section.Fields.Count; j++)
+                {
+                    yield return section.Fields[j];
+                }
+            }
+        }
+
+        private static HashSet<string> OverLimitFields(MappedReport report)
+        {
+            HashSet<string> overLimitIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < report.Findings.Count; i++)
+            {
+                MappingFinding finding = report.Findings[i];
+                if (string.Equals(finding.Code, FindingCodes.OverLimit, StringComparison.Ordinal)
+                    && finding.FieldId != null)
+                {
+                    overLimitIds.Add(finding.FieldId);
+                }
+            }
+            return overLimitIds;
+        }
+
+        private static void ValidateFields(ReportTemplate template, MappedReport report)
+        {
+            HashSet<string> templateIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (TemplateField field in Fields(template))
+            {
+                templateIds.Add(field.Id);
+            }
+            for (int i = 0; i < report.Fields.Count; i++)
+            {
+                string fieldId = report.Fields[i].FieldId;
+                if (!templateIds.Contains(fieldId))
+                {
+                    throw new ArgumentException(
+                        "Mapped field '" + fieldId + "' is not in template '" + template.Id + "'.",
+                        nameof(report));
+                }
+            }
         }
     }
 

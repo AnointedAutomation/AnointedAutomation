@@ -146,52 +146,10 @@ namespace AnointedAutomation.GrantKit.Bank
             {
                 throw Error("The title at " + path + ".title is blank.", path + ".title", spots);
             }
-            List<string> tags = ReadStringArray(Required(element, "tags", path, spots), path + ".tags", spots);
-            for (int i = 0; i < tags.Count; i++)
-            {
-                if (string.IsNullOrWhiteSpace(tags[i]))
-                {
-                    throw Error(
-                        "The tag at "
-                        + path
-                        + ".tags["
-                        + i.ToString(CultureInfo.InvariantCulture)
-                        + "] is blank.",
-                        path + ".tags[" + i.ToString(CultureInfo.InvariantCulture) + "]",
-                        spots);
-                }
-            }
+            List<string> tags = ReadTags(element, path, spots);
             int latestVersion = ReadInt(Required(element, "latestVersion", path, spots), path + ".latestVersion", spots);
             bool retired = ReadBool(Required(element, "retired", path, spots), path + ".retired", spots);
-            JsonElement versionsElement = Required(element, "versions", path, spots);
-            if (versionsElement.ValueKind != JsonValueKind.Array)
-            {
-                throw Error("The versions at " + path + ".versions must be an array.", path + ".versions", spots);
-            }
-            List<AnswerVersion> versions = new List<AnswerVersion>();
-            int index = 0;
-            foreach (JsonElement versionElement in versionsElement.EnumerateArray())
-            {
-                string versionPath = path + ".versions[" + index.ToString(CultureInfo.InvariantCulture) + "]";
-                versions.Add(ReadVersion(versionElement, versionPath, spots));
-                index++;
-            }
-            for (int i = 0; i < versions.Count; i++)
-            {
-                if (versions[i].version != i + 1)
-                {
-                    throw Error(
-                        "The versions of an answer are numbered 1 up with no gap, and "
-                        + path
-                        + ".versions holds version "
-                        + versions[i].version.ToString(CultureInfo.InvariantCulture)
-                        + " at position "
-                        + (i + 1).ToString(CultureInfo.InvariantCulture)
-                        + ".",
-                        path + ".versions",
-                        spots);
-                }
-            }
+            List<AnswerVersion> versions = ReadVersions(element, path, spots);
             if (latestVersion < 1 || latestVersion > versions.Count)
             {
                 throw Error(
@@ -275,6 +233,26 @@ namespace AnointedAutomation.GrantKit.Bank
             return values;
         }
 
+        private static List<string> ReadTags(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
+        {
+            List<string> tags = ReadStringArray(Required(element, "tags", path, spots), path + ".tags", spots);
+            for (int i = 0; i < tags.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(tags[i]))
+                {
+                    throw Error(
+                        "The tag at "
+                        + path
+                        + ".tags["
+                        + i.ToString(CultureInfo.InvariantCulture)
+                        + "] is blank.",
+                        path + ".tags[" + i.ToString(CultureInfo.InvariantCulture) + "]",
+                        spots);
+                }
+            }
+            return tags;
+        }
+
         private static AnswerVersion ReadVersion(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
         {
             if (element.ValueKind != JsonValueKind.Object)
@@ -334,6 +312,40 @@ namespace AnointedAutomation.GrantKit.Bank
                     spots);
             }
             return version;
+        }
+
+        private static List<AnswerVersion> ReadVersions(JsonElement element, string path, Dictionary<string, JsonSpot> spots)
+        {
+            JsonElement versionsElement = Required(element, "versions", path, spots);
+            if (versionsElement.ValueKind != JsonValueKind.Array)
+            {
+                throw Error("The versions at " + path + ".versions must be an array.", path + ".versions", spots);
+            }
+            List<AnswerVersion> versions = new List<AnswerVersion>();
+            int index = 0;
+            foreach (JsonElement versionElement in versionsElement.EnumerateArray())
+            {
+                string versionPath = path + ".versions[" + index.ToString(CultureInfo.InvariantCulture) + "]";
+                versions.Add(ReadVersion(versionElement, versionPath, spots));
+                index++;
+            }
+            for (int i = 0; i < versions.Count; i++)
+            {
+                if (versions[i].version != i + 1)
+                {
+                    throw Error(
+                        "The versions of an answer are numbered 1 up with no gap, and "
+                        + path
+                        + ".versions holds version "
+                        + versions[i].version.ToString(CultureInfo.InvariantCulture)
+                        + " at position "
+                        + (i + 1).ToString(CultureInfo.InvariantCulture)
+                        + ".",
+                        path + ".versions",
+                        spots);
+                }
+            }
+            return versions;
         }
 
         private static JsonElement Required(

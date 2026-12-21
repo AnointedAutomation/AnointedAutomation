@@ -29,5 +29,17 @@ namespace AnointedAutomation.GrantKit
             }
             return !input.AsSpan().ContainsAnyExcept("abcdefghijklmnopqrstuvwxyz0123456789-");
         }
+
+        internal static void Require(string input, string label, string parameterName)
+        {
+            if (input == null)
+            {
+                throw new ArgumentNullException(parameterName);
+            }
+            if (!IsValid(input))
+            {
+                throw new ArgumentException(label + " id '" + input + "' must match " + DisplayPattern + ".");
+            }
+        }
     }
 }
