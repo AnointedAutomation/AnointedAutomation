@@ -20,9 +20,9 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// </remarks>
     public sealed partial class PhoneDetector : IDetector
     {
-
         /// <summary>The number of characters on each side of a match that can hold a date.</summary>
         private const int DateLookAhead = 10;
+
         /// <summary>The confidence of an E.164 number.</summary>
         private const double E164Confidence = 0.90;
 

@@ -375,7 +375,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
 
     public class AnointedSessionStatusCookieEventsTests
     {
-
         [Fact]
         public async Task Active_Keeps()
         {
@@ -432,6 +431,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
             await AnointedSessionStatusCookieEvents.ValidateIdentityAsync(context, status, true);
             return Tuple.Create(context, status);
         }
+
         /// <summary>A session status stub that returns one fixed answer.</summary>
         private sealed class StubStatus : IAnointedSessionStatus
         {

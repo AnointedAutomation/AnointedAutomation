@@ -14,7 +14,6 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
     /// </summary>
     public sealed class PolicyTemplateGeneratorTests
     {
-
         /// <summary>Proves a change to the data classes changes only the block between "Scope" and "Human review of AI output".</summary>
         [Fact]
         public void Generate_ChangeDataClasses_OnlyDataSectionsChange()
@@ -85,6 +84,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
 
             Assert.Contains("{{reviewCadence}}", error.Message);
         }
+
         /// <summary>Proves fixed options give the checked-in Markdown byte for byte, so a wording change shows in the diff.</summary>
         [Fact]
         public void Generate_FixedOptions_MatchesGoldenFileByteForByte()

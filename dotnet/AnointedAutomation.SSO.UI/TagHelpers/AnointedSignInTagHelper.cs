@@ -15,7 +15,6 @@ namespace AnointedAutomation.SSO.UI.TagHelpers
     [HtmlTargetElement("anointed-sign-in", TagStructure = TagStructure.WithoutEndTag)]
     public class AnointedSignInTagHelper : TagHelper
     {
-
         /// <summary>Button text. Default "Sign in with Anointed Automation".</summary>
         [HtmlAttributeName("label")]
         public string Label { get; set; } = AnointedButtonLook.DefaultSignInLabel;
@@ -27,6 +26,7 @@ namespace AnointedAutomation.SSO.UI.TagHelpers
         /// <summary>The parameter your server reads. Default <c>returnTo</c>.</summary>
         [HtmlAttributeName("return-to-param")]
         public string ReturnToParam { get; set; } = AnointedButtonLook.DefaultReturnToParam;
+
         /// <summary>Required. Path or URL of your start route (see <c>MapAnointedAutomationAuth</c>).</summary>
         [HtmlAttributeName("start-url")]
         public string? StartUrl { get; set; }

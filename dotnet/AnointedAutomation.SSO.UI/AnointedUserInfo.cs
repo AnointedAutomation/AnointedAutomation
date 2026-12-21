@@ -12,11 +12,11 @@ namespace AnointedAutomation.SSO.UI
     /// </summary>
     public class AnointedUserInfo
     {
-
         /// <summary>The verified email, or null.</summary>
         [JsonPropertyOrder(2)]
         [JsonPropertyName("email")]
         public string? Email { get; set; }
+
         /// <summary>True when a local session cookie is present and valid.</summary>
         [JsonPropertyOrder(0)]
         [JsonPropertyName("isAuthenticated")]

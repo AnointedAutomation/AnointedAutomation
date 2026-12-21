@@ -28,9 +28,9 @@ namespace AnointedAutomation.SSO.UI
     /// </summary>
     public static class AnointedAuthEndpoints
     {
-
         /// <summary>The sign-out route, relative to the prefix.</summary>
         public const string SignOutRoute = "sign-out";
+
         /// <summary>The start route, relative to the prefix.</summary>
         public const string StartRoute = "start";
 

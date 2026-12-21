@@ -11,7 +11,6 @@ namespace AnointedAutomation.AiUseGuard
     /// </summary>
     public interface IDetector
     {
-
         /// <summary>
         /// What the guard does with a detection. Every built-in detector masks, which is
         /// <see cref="SensitiveContentAction.Mask"/>; a sensitive category pack can ask for
@@ -21,6 +20,7 @@ namespace AnointedAutomation.AiUseGuard
 
         /// <summary>The category of every value this detector reports.</summary>
         RedactionCategory category { get; }
+
         /// <summary>The stable id of the detector, for example <c>email</c>. It names the detector in the audit log.</summary>
         string Id { get; }
 

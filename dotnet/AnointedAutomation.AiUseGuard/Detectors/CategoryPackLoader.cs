@@ -35,11 +35,11 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// </remarks>
     public partial class CategoryPackLoader
     {
-
         private const string FieldPrefix = ": field '";
 
         /// <summary>The example pack for medical notes.</summary>
         public const string Medical = "medical";
+
         /// <summary>The example pack for pastoral care and counseling notes.</summary>
         public const string PastoralCounseling = "pastoral-counseling";
         private const string ResourcePrefix = "AnointedAutomation.AiUseGuard.Packs.";

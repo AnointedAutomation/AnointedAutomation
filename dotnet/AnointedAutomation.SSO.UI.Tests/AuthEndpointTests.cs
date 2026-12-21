@@ -128,6 +128,7 @@ namespace AnointedAutomation.SSO.UI.Tests
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
             Assert.Contains("expires=Thu, 01 Jan 1970", string.Join(",", response.Headers.GetValues("Set-Cookie")));
         }
+
         /// <summary>Proves a local return path is used after form sign-out.</summary>
         [Fact]
         public async Task SignOut_LocalReturnTo_RedirectsThere()
@@ -233,6 +234,5 @@ namespace AnointedAutomation.SSO.UI.Tests
             Assert.DoesNotContain("SECRET-TOKEN", body);
             return JsonDocument.Parse(body).RootElement;
         }
-
     }
 }

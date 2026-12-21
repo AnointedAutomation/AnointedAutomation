@@ -330,7 +330,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
 
     public class InMemoryAnointedLogoutReplayStoreTests
     {
-
         [Fact]
         public async Task Remove_AllowsReAdd()
         {

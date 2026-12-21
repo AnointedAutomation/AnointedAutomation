@@ -21,9 +21,9 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// </summary>
     public sealed class NameDetector : IDetector
     {
-
         /// <summary>The confidence of a name after a title or a role cue.</summary>
         private const double CueConfidence = 0.80;
+
         /// <summary>The confidence of a name the caller listed in the gazetteer.</summary>
         private const double GazetteerConfidence = 0.95;
 

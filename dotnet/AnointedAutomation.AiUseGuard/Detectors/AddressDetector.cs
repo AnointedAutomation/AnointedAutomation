@@ -21,9 +21,9 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// </summary>
     public sealed partial class AddressDetector : IDetector
     {
-
         /// <summary>The confidence of a PO box.</summary>
         private const double PoBoxConfidence = 0.90;
+
         /// <summary>The confidence of a street address.</summary>
         private const double StreetConfidence = 0.85;
 

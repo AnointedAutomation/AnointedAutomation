@@ -19,12 +19,12 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// </remarks>
     public sealed partial class SsnDetector : IDetector
     {
-
         /// <summary>How much a nearby cue adds to a number's confidence.</summary>
         private const double ContextKeywordBonus = 0.09;
 
         /// <summary>How far before a number a cue must end.</summary>
         private const int ContextWindow = 32;
+
         /// <summary>The confidence of a dashed number.</summary>
         private const double DashedConfidence = 0.90;
 

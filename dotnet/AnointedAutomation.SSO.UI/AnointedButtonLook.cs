@@ -12,12 +12,12 @@ namespace AnointedAutomation.SSO.UI
     /// </summary>
     public static class AnointedButtonLook
     {
-
         /// <summary>The built-in inline button style. Dropped when you pass your own CSS class.</summary>
         public const string ButtonStyle = "display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:10px 18px;border:1px solid #1f2a44;border-radius:8px;background:#1f2a44;color:#ffffff;font:600 15px/1.2 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;cursor:pointer;text-decoration:none;";
 
         /// <summary>The default query (or form) parameter that carries the return target.</summary>
         public const string DefaultReturnToParam = "returnTo";
+
         /// <summary>The default sign-in label.</summary>
         public const string DefaultSignInLabel = "Sign in with Anointed Automation";
 
