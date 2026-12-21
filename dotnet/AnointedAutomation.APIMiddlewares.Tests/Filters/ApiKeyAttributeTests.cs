@@ -122,6 +122,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
 
                 Assert.NotEmpty(seen);
                 Assert.All(seen, log => Assert.DoesNotContain(sentKey, log.Message));
+                Assert.All(seen, log => Assert.DoesNotContain("192.168.1.2", log.Message));
             }
             finally
             {

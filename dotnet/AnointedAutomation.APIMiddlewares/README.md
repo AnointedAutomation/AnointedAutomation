@@ -74,7 +74,7 @@ Note the namespace: the code lives in `AnointedAutomation.APIMiddleware` (singul
 
 | Type | What it does |
 |---|---|
-| `ApiKeyAttribute` | `[ApiKey]` action filter for controllers or actions. Reads the header name from the `API_KEY_NAME` environment variable and the expected key from `API_KEY`; a missing or wrong key returns `401` and logs a warning with the client IP. |
+| `ApiKeyAttribute` | `[ApiKey]` action filter for controllers or actions. Reads the header name from the `API_KEY_NAME` environment variable and the expected key from `API_KEY`; a missing or wrong key returns `401` and logs a fixed message without client data. |
 
 ### Objects (`AnointedAutomation.APIMiddleware.Objects`)
 
@@ -406,7 +406,7 @@ app.UseIpAllowlist(); // first in the pipeline
 Some hosts put their own edge in front of your service, so the first `X-Forwarded-For` hop is the edge, not the visitor, and bans and records land on the wrong address. Those edges overwrite one header on every request with the real client address (`X-Real-IP`, for example). Name it once and every client IP read in the package uses it:
 
 ```csharp
-builder.Services.AddClientIpHeader("X-Real-IP"); // process-wide: blacklist, tracker, [ApiKey], BotDefense, form guard, allowlist, country block
+builder.Services.AddClientIpHeader("X-Real-IP"); // process-wide: blacklist, tracker, BotDefense, form guard, allowlist, country block
 builder.Services.AddTrustedProxies("10.0.0.0/8"); // read X-Forwarded-For only from these proxies
 ```
 

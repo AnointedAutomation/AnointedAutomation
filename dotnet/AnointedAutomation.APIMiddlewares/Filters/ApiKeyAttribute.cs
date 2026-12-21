@@ -3,7 +3,6 @@
 // Edited by Takeria Thompson
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
-using AnointedAutomation.APIMiddleware.Utility;
 using AnointedAutomation.Optimization.Logging;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -43,20 +42,19 @@ namespace AnointedAutomation.APIMiddleware.Filters
         /// <returns>A task representing the asynchronous operation.</returns>
         /// <remarks>
         /// If the API key is missing or incorrect, returns an UnauthorizedResult and logs a warning.
-        /// The client's IP address is included in the warning logs for security tracking.
+        /// Rejection logs omit the client address, request path and credentials.
         /// </remarks>
         public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
         {
             string apiKeyHeaderName = _apiKeyHeaderName;
 
             Microsoft.Extensions.Primitives.StringValues potentialKey = "";
-            string clientIP = ApiUtility.GetClientPublicIPAddress(context);
 
             // Try to retrieve the API key from the request headers
             if (!context.HttpContext.Request.Headers.TryGetValue(apiKeyHeaderName, out potentialKey))
             {
                 // A missing key is an ordinary client 401 (Info); a wrong key is worth a Warning.
-                IPBlacklistMiddleware.AddLog(LogMessage.Info($"API Key not found in header '{apiKeyHeaderName}' from IP {clientIP} ({ApiUtility.DescribeRequest(context.HttpContext)})"));
+                IPBlacklistMiddleware.AddLog(LogMessage.Info("API Key not found in the required header."));
                 context.Result = new UnauthorizedResult();
                 return;
             }
@@ -65,7 +63,7 @@ namespace AnointedAutomation.APIMiddleware.Filters
             if (!ApiKeyAuthMiddleware.IsAuthorized(potentialKey.ToString(), _expectedKey))
             {
                 // Never log the key that was sent: it may be a real secret (another environment's key, a typo of ours).
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning($"IP {clientIP} provided an incorrect key ({potentialKey.ToString().Length} chars) in header '{apiKeyHeaderName}' for {ApiUtility.DescribeRequest(context.HttpContext)}"));
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Request provided an incorrect key in the API key header."));
                 context.Result = new UnauthorizedResult();
                 return;
             }
