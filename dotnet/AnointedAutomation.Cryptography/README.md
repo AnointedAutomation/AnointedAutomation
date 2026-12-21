@@ -131,3 +131,16 @@ bool valid = MessageFranking.VerifyReport(serverKey, commitment, stamp, metadata
 
 MIT. See [LICENSE](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/LICENSE).
 Copyright © Anointed Automation Corporation. Stewarded by Alexander Fields.
+
+### Opt-in key retention
+
+Start one `ring.RunCleanupAsync(TimeSpan.FromHours(1), stoppingToken)` task per
+long-lived ring and keep its task handle. The first check runs after one interval.
+Each tick applies the same UTC policy as manual pruning. It removes keys older
+than 30 days or outside the newest 20 epochs, always keeping the latest epoch.
+Ensure older messages no longer need those keys before enabling cleanup.
+
+Cancel and await the task during shutdown, handling expected cancellation.
+Disposing the ring alone stops the loop on the next tick. Cleanup affects only
+the in-memory ring. Hosts must separately replace persisted copies and enforce
+backup retention. No timer starts automatically.
