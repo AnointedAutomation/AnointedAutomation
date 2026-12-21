@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 import { ApiCatalog, ApiCatalogBuilder, ChangePasswordRedirect, SecurityTxt, SecurityTxtBuilder, WellKnownPaths } from "../src/well-known.js";
+import { resetLogger, setLogger } from "../src/log.js";
 import { SeoSeverity } from "../src/severity.js";
 
 const fixedNow = new Date("2026-12-12T00:00:00Z");
@@ -261,6 +262,20 @@ test("ApiCatalogValidate_InvalidJson_ReportsError", () => {
   // Proves text that is not JSON is reported instead of thrown, because validate reads someone else's file.
   const report = ApiCatalog.validate('{"linkset":');
   assert.ok(report.findings.some((finding) => finding.code === "wellknown.api-catalog.invalid-json"));
+});
+
+test("ApiCatalogValidate_InvalidJson_LogsWarning", () => {
+  // Proves the invalid-JSON catch writes a warning with the parser failure, so no failure is lost (SOC2-CC7).
+  const lines = [];
+  setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
+  try {
+    ApiCatalog.validate('{"linkset":');
+  } finally {
+    resetLogger();
+  }
+  assert.ok(lines.some((line) => line.level === "warning"
+    && line.id === "wellknown.ApiCatalog.validate"
+    && line.cause instanceof SyntaxError));
 });
 
 test("ApiCatalogValidate_EmptyLinkset_ReportsError", () => {

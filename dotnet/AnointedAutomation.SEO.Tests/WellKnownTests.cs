@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.SEO;
 using AnointedAutomation.SEO.WellKnown;
 using Xunit;
@@ -29,6 +30,35 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Contains(
                 report.Findings,
                 finding => string.Equals(finding.Code, "wellknown.api-catalog.empty", StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// Proves that the invalid-JSON catch writes a warning with the parser failure, so no failure is lost.
+        /// </summary>
+        [Fact]
+        public void ApiCatalogValidate_InvalidJson_LogsWarning()
+        {
+            bool logged = false;
+            LogMessage.LogAddedEventHandler handler = (sender, args) =>
+            {
+                if (args.Log.messageType == MessageType.Warning
+                    && args.Log.Message != null
+                    && args.Log.Message.Contains("api-catalog document is not valid JSON", StringComparison.Ordinal))
+                {
+                    logged = true;
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                ApiCatalog.Validate("{\"linkset\":");
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            Assert.True(logged);
         }
 
         /// <summary>
