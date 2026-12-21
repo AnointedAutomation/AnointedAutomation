@@ -136,6 +136,31 @@ test("SecurityTxtValidate_Unparseable_ReportsError", () => {
   assert.ok(report.findings.some((finding) => finding.code === "wellknown.security.expires-unparseable"));
 });
 
+test("SecurityTxtValidate_UnparseableNoOffset_ReportsError", () => {
+  // Proves an Expires with no offset is unparseable, because RFC 3339 requires an offset or Z and local time would
+  // make the result depend on the host time zone. Same parity case as the .NET kit.
+  const report = SecurityTxt.validate("Contact: mailto:a@b.c\nExpires: 2027-01-01T00:00:00\n", fixedNow);
+  assert.ok(report.findings.some((finding) => finding.code === "wellknown.security.expires-unparseable"));
+});
+
+test("SecurityTxtValidate_NumericOffset_Passes", () => {
+  // Proves a numeric offset is accepted as RFC 3339, so a file written in a non-UTC zone stays valid.
+  const report = SecurityTxt.validate("Contact: mailto:a@b.c\nExpires: 2027-01-01T00:00:00+02:00\n", fixedNow);
+  assert.equal(report.passed, true);
+  assert.deepEqual(report.findings, []);
+});
+
+test("SecurityTxtValidate_LenientForms_ReportError", () => {
+  // Proves lenient non-RFC 3339 forms are refused, so both kits accept the same inputs.
+  for (const value of ["2027-01-01", "01/02/2027", "2027-01-01T00:00:00+0200", "2027-02-30T00:00:00Z"]) {
+    const report = SecurityTxt.validate(`Contact: mailto:a@b.c\nExpires: ${value}\n`, fixedNow);
+    assert.ok(
+      report.findings.some((finding) => finding.code === "wellknown.security.expires-unparseable"),
+      `expected ${value} to be unparseable`,
+    );
+  }
+});
+
 test("SecurityTxtValidate_MissingContact_ReportsError", () => {
   // Proves a file without a Contact is reported, so an audit finds the gap the builder refuses to create.
   const report = SecurityTxt.validate("Expires: 2027-01-01T00:00:00Z\n", fixedNow);

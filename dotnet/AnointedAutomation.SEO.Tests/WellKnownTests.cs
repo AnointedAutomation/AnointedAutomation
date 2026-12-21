@@ -207,6 +207,56 @@ namespace AnointedAutomation.SEO.Tests
         }
 
         /// <summary>
+        /// Proves that an Expires with no offset is reported as unparseable, because RFC 3339 requires an offset or Z
+        /// and reading it as local time would make the result depend on the host time zone.
+        /// </summary>
+        [Fact]
+        public void SecurityTxtValidate_UnparseableNoOffset_ReportsError()
+        {
+            string text = "Contact: mailto:a@b.c\nExpires: 2027-01-01T00:00:00\n";
+
+            SeoReport report = SecurityTxt.Validate(text, FixedNow);
+
+            Assert.Contains(
+                report.Findings,
+                finding => string.Equals(finding.Code, "wellknown.security.expires-unparseable", StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// Proves that a numeric offset is accepted as RFC 3339, so a file written in a non-UTC zone stays valid.
+        /// </summary>
+        [Fact]
+        public void SecurityTxtValidate_NumericOffset_Passes()
+        {
+            string text = "Contact: mailto:a@b.c\nExpires: 2027-01-01T00:00:00+02:00\n";
+
+            SeoReport report = SecurityTxt.Validate(text, FixedNow);
+
+            Assert.True(report.Passed);
+            Assert.Empty(report.Findings);
+        }
+
+        /// <summary>
+        /// Proves that lenient non-RFC 3339 forms are refused: a bare date, a slash date and an offset with no colon
+        /// all report unparseable, so the two kits accept the same inputs.
+        /// </summary>
+        [Fact]
+        public void SecurityTxtValidate_LenientForms_ReportError()
+        {
+            string[] values = new string[] { "2027-01-01", "01/02/2027", "2027-01-01T00:00:00+0200", "2027-02-30T00:00:00Z" };
+            for (int i = 0; i < values.Length; i++)
+            {
+                string text = "Contact: mailto:a@b.c\nExpires: " + values[i] + "\n";
+
+                SeoReport report = SecurityTxt.Validate(text, FixedNow);
+
+                Assert.Contains(
+                    report.Findings,
+                    finding => string.Equals(finding.Code, "wellknown.security.expires-unparseable", StringComparison.Ordinal));
+            }
+        }
+
+        /// <summary>
         /// Proves that a file without a Contact is reported, so an audit finds the same gap the builder refuses to
         /// create.
         /// </summary>
