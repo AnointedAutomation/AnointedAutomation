@@ -57,6 +57,8 @@ namespace AnointedAutomation.Compliance.Tests
             {
                 Directory.Delete(Root, true);
             }
+
+            GC.SuppressFinalize(this);
         }
 
         /// <summary>

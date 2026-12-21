@@ -337,6 +337,8 @@ namespace AnointedAutomation.Compliance.Tests
                     Directory.Delete(root, true);
                 }
             }
+
+            GC.SuppressFinalize(this);
         }
 
         /// <summary>

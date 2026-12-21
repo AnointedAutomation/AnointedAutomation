@@ -72,132 +72,124 @@ namespace AnointedAutomation.Compliance.Cli
                 return UsageExitCode;
             }
 
-            // The baseline is read only when it decides the exit code. A named file that is missing is a usage error, never an
-            // empty backlog, so a typo in the path cannot make every failing control look new or old.
-            ComplianceBaseline baseline = new ComplianceBaseline { FailingControls = new List<string>() };
-            if (command.BaselinePath != null && !command.UpdateBaseline)
+            ComplianceBaseline baseline = LoadBaseline(command, error);
+            if (baseline == null)
             {
-                if (!File.Exists(command.BaselinePath))
-                {
-                    LogMessage.Warning("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' does not exist.");
-                    error.WriteLine("The baseline file does not exist: " + command.BaselinePath + ". Check the --baseline path, or create it with --update-baseline.");
-                    return UsageExitCode;
-                }
-
-                try
-                {
-                    baseline = ComplianceBaseline.Load(command.BaselinePath);
-                }
-                catch (IOException ex)
-                {
-                    return BaselineUnreadable(command, error, ex);
-                }
-                catch (UnauthorizedAccessException ex)
-                {
-                    return BaselineUnreadable(command, error, ex);
-                }
-                catch (System.Text.Json.JsonException ex)
-                {
-                    return BaselineUnreadable(command, error, ex);
-                }
-                catch (InvalidOperationException ex)
-                {
-                    return BaselineUnreadable(command, error, ex);
-                }
+                return UsageExitCode;
             }
 
-            ComplianceRun run;
-            try
+            ComplianceRun run = RunAudit(command);
+            if (run == null)
             {
-                run = Audit(command);
-            }
-            catch (IOException ex)
-            {
-                return AuditFailed(command, error, ex);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                return AuditFailed(command, error, ex);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return AuditFailed(command, error, ex);
-            }
-            catch (ArgumentException ex)
-            {
-                return AuditFailed(command, error, ex);
+                return UsageExitCode;
             }
 
-            try
-            {
-                if (command.JsonPath != null)
-                {
-                    WriteReport(command.JsonPath, ComplianceJson.Serialize(run));
-                }
+            WriteReports(command, run);
+            UpdateBaselineIfNeeded(command, ref baseline, run);
 
-                if (command.SarifPath != null)
-                {
-                    WriteReport(command.SarifPath, SarifExport.ToSarif(run));
-                }
-
-                if (command.SoaPath != null)
-                {
-                    WriteReport(command.SoaPath, StatementOfApplicabilityDraft.FromRun(run).ToMarkdown());
-                }
-
-                if (command.UpdateBaseline && command.BaselinePath != null)
-                {
-                    baseline = ComplianceBaseline.Write(command.BaselinePath, run);
-                }
-            }
-            catch (IOException ex)
-            {
-                return WriteFailed(command, error, ex);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                return WriteFailed(command, error, ex);
-            }
-            catch (ArgumentException ex)
-            {
-                return WriteFailed(command, error, ex);
-            }
-            catch (NotSupportedException ex)
-            {
-                return WriteFailed(command, error, ex);
-            }
-
-            List<ControlResult> failures = command.FailOn == FailOn.New
-                ? baseline.NewFailures(run)
-                : new List<ControlResult>(run.Controls.FindAll(control => control.status == ControlStatus.Fail));
-
+            List<ControlResult> failures = CalculateFailures(command, run, baseline);
             WriteSummary(output, run, failures, command.FailOn);
             return command.FailOn == FailOn.None || failures.Count == 0 ? 0 : FindingsExitCode;
         }
 
-        /// <summary>
-        /// Runs the framework's auditor.
-        /// </summary>
-        /// <param name="command">The parsed command.</param>
-        /// <returns>The run.</returns>
-        /// <exception cref="InvalidOperationException">The framework is not supported.</exception>
-        private static ComplianceRun Audit(ComplianceCommand command)
+        private static ComplianceBaseline LoadBaseline(ComplianceCommand command, TextWriter error)
         {
-            ScanOptions options = new ScanOptions(command.ExcludePatterns, command.MaxFiles, ScanOptions.DefaultTextCacheBytes);
-            CollectorContext context = new CollectorContext(command.Path, options);
-            switch (command.Framework)
+            if (command.BaselinePath == null || command.UpdateBaseline)
             {
-                case ComplianceFramework.Soc2:
-                    return Soc2Auditor.Audit(context, ToolVersion);
-                case ComplianceFramework.Iso27001:
-                    return Iso27001Auditor.Audit(context, ToolVersion);
-                case ComplianceFramework.Hipaa:
-                    return HipaaAuditor.Audit(context, ToolVersion);
-                case ComplianceFramework.Gdpr:
-                    return GdprAuditor.Audit(context, ToolVersion);
-                default:
-                    throw new InvalidOperationException("The framework " + command.Framework + " is not supported.");
+                return new ComplianceBaseline { FailingControls = new List<string>() };
             }
+
+            if (!File.Exists(command.BaselinePath))
+            {
+                LogMessage.Warning("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' does not exist.");
+                error.WriteLine("The baseline file does not exist: " + command.BaselinePath + ". Check the --baseline path, or create it with --update-baseline.");
+                return null;
+            }
+
+            try
+            {
+                return ComplianceBaseline.Load(command.BaselinePath);
+            }
+            catch (IOException)
+            {
+                error.WriteLine("The baseline file could not be read: " + command.BaselinePath + ". Check the --baseline path, or create it with --update-baseline.");
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                error.WriteLine("The baseline file could not be read: " + command.BaselinePath + ". Check the --baseline path, or create it with --update-baseline.");
+                return null;
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                error.WriteLine("The baseline file could not be read: " + command.BaselinePath + ". Check the --baseline path, or create it with --update-baseline.");
+                return null;
+            }
+            catch (InvalidOperationException)
+            {
+                error.WriteLine("The baseline file could not be read: " + command.BaselinePath + ". Check the --baseline path, or create it with --update-baseline.");
+                return null;
+            }
+        }
+
+        private static ComplianceRun RunAudit(ComplianceCommand command)
+        {
+            try
+            {
+                return Audit(command);
+            }
+            catch (IOException ex)
+            {
+                return AuditFailed(command, ex);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return AuditFailed(command, ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return AuditFailed(command, ex);
+            }
+            catch (ArgumentException ex)
+            {
+                return AuditFailed(command, ex);
+            }
+        }
+
+        private static void WriteReports(ComplianceCommand command, ComplianceRun run)
+        {
+            if (command.JsonPath != null)
+            {
+                WriteReport(command.JsonPath, ComplianceJson.Serialize(run));
+            }
+
+            if (command.SarifPath != null)
+            {
+                WriteReport(command.SarifPath, SarifExport.ToSarif(run));
+            }
+
+            if (command.SoaPath != null)
+            {
+                WriteReport(command.SoaPath, StatementOfApplicabilityDraft.FromRun(run).ToMarkdown());
+            }
+        }
+
+        private static void UpdateBaselineIfNeeded(ComplianceCommand command, ref ComplianceBaseline baseline, ComplianceRun run)
+        {
+            if (command.UpdateBaseline && command.BaselinePath != null)
+            {
+                baseline = ComplianceBaseline.Write(command.BaselinePath, run);
+            }
+        }
+
+        private static List<ControlResult> CalculateFailures(ComplianceCommand command, ComplianceRun run, ComplianceBaseline baseline)
+        {
+            if (command.FailOn == FailOn.New)
+            {
+                return baseline.NewFailures(run);
+            }
+
+            return new List<ControlResult>(run.Controls.FindAll(control => control.status == ControlStatus.Fail));
         }
 
         /// <summary>

@@ -109,93 +109,27 @@ namespace AnointedAutomation.Compliance.Cli
 
             ComplianceCommand parsed = new ComplianceCommand();
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 1; i < args.Length; i++)
+            int i = 1;
+            while (i < args.Length)
             {
                 string argument = args[i];
+                i++;
                 if (string.Equals(argument, "--update-baseline", StringComparison.Ordinal))
                 {
                     parsed.UpdateBaseline = true;
                     continue;
                 }
 
-                if (i + 1 >= args.Length)
+                if (i >= args.Length)
                 {
                     error = "The option '" + argument + "' needs a value.";
                     return false;
                 }
 
-                string value = args[++i];
-                if (string.Equals(argument, "--exclude", StringComparison.Ordinal))
+                string value = args[i];
+                if (!HandleOption(argument, value, parsed, out error))
                 {
-                    try
-                    {
-                        // Compiled here only to reject a bad glob as a usage error before any file is read.
-                        _ = new ScanOptions(new[] { value }, ScanOptions.DefaultMaxScannedFiles, ScanOptions.DefaultTextCacheBytes);
-                    }
-                    catch (ArgumentException ex)
-                    {
-                        LogMessage.Warning("ComplianceCommand.TryParse: the --exclude glob '" + value + "' was rejected as a usage error.", ex);
-                        error = "The --exclude glob is not valid: " + ex.Message;
-                        return false;
-                    }
-
-                    parsed.ExcludePatterns.Add(value);
-                    continue;
-                }
-
-                if (!seen.Add(argument))
-                {
-                    error = "The option '" + argument + "' was given twice.";
                     return false;
-                }
-
-                switch (argument)
-                {
-                    case "--framework":
-                        if (!TryParseFramework(value, out ComplianceFramework framework))
-                        {
-                            error = "The framework '" + value + "' is not soc2, iso27001, hipaa or gdpr.";
-                            return false;
-                        }
-
-                        parsed.Framework = framework;
-                        break;
-                    case "--path":
-                        parsed.Path = value;
-                        break;
-                    case "--json":
-                        parsed.JsonPath = value;
-                        break;
-                    case "--sarif":
-                        parsed.SarifPath = value;
-                        break;
-                    case "--soa":
-                        parsed.SoaPath = value;
-                        break;
-                    case "--baseline":
-                        parsed.BaselinePath = value;
-                        break;
-                    case "--max-files":
-                        if (!int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int maxFiles) || maxFiles < 1)
-                        {
-                            error = "The value '" + value + "' for --max-files is not a whole number of at least 1.";
-                            return false;
-                        }
-
-                        parsed.MaxFiles = maxFiles;
-                        break;
-                    case "--fail-on":
-                        if (!TryParseFailOn(value, out FailOn failOn))
-                        {
-                            error = "The value '" + value + "' for --fail-on is not new, any or none.";
-                            return false;
-                        }
-
-                        parsed.FailOn = failOn;
-                        break;
-                    default:
-                        error = "Unknown option '" + argument + "'.";
-                        return false;
                 }
             }
 
@@ -225,6 +159,73 @@ namespace AnointedAutomation.Compliance.Cli
 
             command = parsed;
             return true;
+        }
+
+        private static bool HandleOption(string argument, string value, ComplianceCommand parsed, out string? error)
+        {
+            error = null;
+            switch (argument)
+            {
+                case "--exclude":
+                    try
+                    {
+                        _ = new ScanOptions(new[] { value }, ScanOptions.DefaultMaxScannedFiles, ScanOptions.DefaultTextCacheBytes);
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        LogMessage.Warning("ComplianceCommand.TryParse: the --exclude glob '" + value + "' was rejected as a usage error.", ex);
+                        error = "The --exclude glob is not valid: " + ex.Message;
+                        return false;
+                    }
+
+                    parsed.ExcludePatterns.Add(value);
+                    return true;
+                case "--framework":
+                    if (!TryParseFramework(value, out ComplianceFramework framework))
+                    {
+                        error = "The framework '" + value + "' is not soc2, iso27001, hipaa or gdpr.";
+                        return false;
+                    }
+
+                    parsed.Framework = framework;
+                    return true;
+                case "--path":
+                    parsed.Path = value;
+                    return true;
+                case "--json":
+                    parsed.JsonPath = value;
+                    return true;
+                case "--sarif":
+                    parsed.SarifPath = value;
+                    return true;
+                case "--soa":
+                    parsed.SoaPath = value;
+                    return true;
+                case "--baseline":
+                    parsed.BaselinePath = value;
+                    return true;
+                case "--max-files":
+                    if (!int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int maxFiles) || maxFiles < 1)
+                    {
+                        error = "The value '" + value + "' for --max-files is not a whole number of at least 1.";
+                        return false;
+                    }
+
+                    parsed.MaxFiles = maxFiles;
+                    return true;
+                case "--fail-on":
+                    if (!TryParseFailOn(value, out FailOn failOn))
+                    {
+                        error = "The value '" + value + "' for --fail-on is not new, any or none.";
+                        return false;
+                    }
+
+                    parsed.FailOn = failOn;
+                    return true;
+                default:
+                    error = "Unknown option '" + argument + "'.";
+                    return false;
+            }
         }
 
         /// <summary>
