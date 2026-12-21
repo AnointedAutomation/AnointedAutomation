@@ -4,6 +4,8 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace AnointedAutomation.Cryptography
 {
@@ -203,6 +205,28 @@ namespace AnointedAutomation.Cryptography
 
                 KeyEntry entry = _entries[_latestEpoch];
                 return nowUnixSeconds - entry.CreatedUnixSeconds >= RotationIntervalDays * SecondsPerDay;
+            }
+        }
+
+        /// <summary>Prunes in-memory keys on each tick until cancelled or the ring is disposed.</summary>
+        /// <param name="interval">Time between checks. The first check occurs after one interval.</param>
+        /// <param name="cancellationToken">Cancel and await the task before shutting down the host.</param>
+        /// <returns>The running cleanup task. Cancellation cancels the task.</returns>
+        public async Task RunCleanupAsync(TimeSpan interval, CancellationToken cancellationToken)
+        {
+            using PeriodicTimer timer = new PeriodicTimer(interval);
+            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            {
+                lock (_lock)
+                {
+                    if (_disposed)
+                    {
+                        return;
+                    }
+
+                    cancellationToken.ThrowIfCancellationRequested();
+                    Prune(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                }
             }
         }
 
