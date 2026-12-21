@@ -168,8 +168,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 await _bans.BanAsync(ip, record.Reason, record.Category, record.Path, record.UserAgent, _options.HoneypotPaths.Permanent ? TimeSpan.MaxValue : _options.HoneypotPaths.BanDuration, CancellationToken.None);
                 return true;
             }
-            // OutOfMemoryException and StackOverflowException are fatal: never swallow them, let them propagate.
-            catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException) && ex.GetType() != typeof(StackOverflowException))
+            catch (Exception ex) when (!IsFatal(ex))
             {
                 return HandleBanWriteFailure(ip, record, ex);
             }
@@ -344,8 +343,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 throw;
             }
-            // OutOfMemoryException and StackOverflowException are fatal: never swallow them, let them propagate.
-            catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException) && ex.GetType() != typeof(StackOverflowException))
+            catch (Exception ex) when (!IsFatal(ex))
             {
                 return HandleBanReadFailure(context, ip, ex);
             }
@@ -369,6 +367,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             Block(context, StatusCodes.Status403Forbidden, ip, "IP is banned " + (ban.ExpiresAt == DateTimeOffset.MaxValue ? "permanently" : "until " + ban.ExpiresAt.ToString("u", CultureInfo.InvariantCulture)) + " (" + ban.Reason + ")");
             await WriteBannedAsync(context, NextReturnMessage());
             return true;
+        }
+
+        private static bool IsFatal(Exception ex)
+        {
+            // Fatal exceptions corrupt the process and must never be swallowed; rethrow them so the host can tear
+            // down cleanly. Everything else is a store failure the middleware logs at Error and reports through
+            // BlockWhenBanStoreFails per the IBanStore contract.
+            return ex.GetType() == typeof(OutOfMemoryException)
+                || ex.GetType() == typeof(StackOverflowException);
         }
 
         private bool IsUnbanRequest(HttpContext context)
