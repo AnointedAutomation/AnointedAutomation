@@ -107,33 +107,24 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             ArgumentNullException.ThrowIfNull(snapshot);
 
             List<LowCtrKeyword> keywords = new List<LowCtrKeyword>();
-            for (int i = 0; i < snapshot.Campaigns.Count; i++)
+            foreach ((CampaignData campaign, AdGroupData adGroup, KeywordData keyword) in CampaignKeywords.Enumerate(snapshot))
             {
-                CampaignData campaign = snapshot.Campaigns[i];
-                for (int j = 0; j < campaign.AdGroups.Count; j++)
+                decimal? ctr = keyword.ClickThroughRate;
+                if (!keyword.isEnabled || keyword.IsNegativeMatchType || keyword.impressions == null || keyword.impressions == 0 || ctr == null)
                 {
-                    AdGroupData adGroup = campaign.AdGroups[j];
-                    for (int k = 0; k < adGroup.Keywords.Count; k++)
-                    {
-                        KeywordData keyword = adGroup.Keywords[k];
-                        decimal? ctr = keyword.ClickThroughRate;
-                        if (!keyword.isEnabled || keyword.IsNegativeMatchType || keyword.impressions == null || keyword.impressions == 0 || ctr == null)
-                        {
-                            continue;
-                        }
-                        if (ctr.Value >= CtrMonthlyBelowFiveRule.MinimumCtr)
-                        {
-                            continue;
-                        }
-
-                        keywords.Add(new LowCtrKeyword(
-                            keyword.Text,
-                            campaign.Name,
-                            adGroup.Name,
-                            keyword.impressions.Value,
-                            ctr.Value));
-                    }
+                    continue;
                 }
+                if (ctr.Value >= CtrMonthlyBelowFiveRule.MinimumCtr)
+                {
+                    continue;
+                }
+
+                keywords.Add(new LowCtrKeyword(
+                    keyword.Text,
+                    campaign.Name,
+                    adGroup.Name,
+                    keyword.impressions.Value,
+                    ctr.Value));
             }
 
             if (keywords.Count == 0)
@@ -142,18 +133,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             }
 
             keywords.Sort(CompareLowCtrKeywords);
-            int count = keywords.Count < MaximumKeywordsInFix ? keywords.Count : MaximumKeywordsInFix;
-            List<string> lines = new List<string>(count);
-            for (int i = 0; i < count; i++)
-            {
-                LowCtrKeyword keyword = keywords[i];
-                lines.Add(
-                    "- " + keyword.Text + " (" + keyword.Campaign + " / " + keyword.AdGroup + "): "
-                    + keyword.impressions.ToString(CultureInfo.InvariantCulture) + " impressions, "
-                    + Percent(keyword.ctr) + "% CTR");
-            }
-
-            return string.Join("\n", lines);
+            return FormatKeywords(keywords);
         }
 
         /// <summary>Writes the month a person reads, for example <c>November 2026</c>.</summary>
@@ -222,6 +202,22 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
         private static int CompareMonths(MonthlyPerformance left, MonthlyPerformance right)
         {
             return left.Month.CompareTo(right.Month);
+        }
+
+        private static string FormatKeywords(List<LowCtrKeyword> keywords)
+        {
+            int count = keywords.Count < MaximumKeywordsInFix ? keywords.Count : MaximumKeywordsInFix;
+            List<string> lines = new List<string>(count);
+            for (int i = 0; i < count; i++)
+            {
+                LowCtrKeyword keyword = keywords[i];
+                lines.Add(
+                    "- " + keyword.Text + " (" + keyword.Campaign + " / " + keyword.AdGroup + "): "
+                    + keyword.impressions.ToString(CultureInfo.InvariantCulture) + " impressions, "
+                    + Percent(keyword.ctr) + "% CTR");
+            }
+
+            return string.Join("\n", lines);
         }
 
         /// <summary>One keyword the fix names, with the figures it was ranked by.</summary>

@@ -73,33 +73,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
 
                 Report report = Read(reportType, reports, overrides);
                 loadedReports.Add(reportType);
-                switch (reportType)
-                {
-                    case ReportType.Campaign:
-                        ReadCampaigns(report, campaigns, campaignsByName);
-                        break;
-                    case ReportType.AdGroup:
-                        ReadAdGroups(report, campaignsByName, adGroups);
-                        break;
-                    case ReportType.Ad:
-                        ReadAds(report, campaignsByName, adGroups);
-                        break;
-                    case ReportType.Keyword:
-                        ReadKeywords(report, campaignsByName, adGroups);
-                        break;
-                    case ReportType.Location:
-                        ReadLocations(report, campaignsByName);
-                        break;
-                    case ReportType.SitelinkAsset:
-                        ReadSitelinkAssets(report, campaignsByName, sitelinks);
-                        break;
-                    case ReportType.Conversion:
-                        ReadConversions(report, conversionActions);
-                        break;
-                    default:
-                        ReadMonthlyAccountStats(report, months);
-                        break;
-                }
+                ApplyReport(reportType, report, (campaigns, campaignsByName), adGroups, sitelinks, conversionActions, months);
             }
 
             if (campaigns.Count == 0)
@@ -130,35 +104,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 campaignList.Add(campaigns[i].ToCampaignData());
             }
 
-            bool tracked = false;
-            bool otherCategory = false;
-            for (int i = 0; i < conversionActions.Count; i++)
-            {
-                ConversionAction action = conversionActions[i];
-                // Only an enabled action the account counts in Conversions tracks a conversion the program accepts.
-                if (!action.isEnabled || !action.includeInConversions)
-                {
-                    continue;
-                }
-
-                tracked = true;
-                if (action.IsInOtherCategory)
-                {
-                    otherCategory = true;
-                }
-            }
-
-            ConversionCategory category = ConversionCategory.None;
-            if (otherCategory)
-            {
-                category = ConversionCategory.Other;
-            }
-
             return new AccountSnapshot(
                 campaignList.AsReadOnly(),
                 monthList.AsReadOnly(),
                 sitelinks.AsReadOnly(),
-                new ConversionTracking(tracked, category),
+                BuildTracking(conversionActions),
                 conversionActions.AsReadOnly(),
                 loadedReports.AsReadOnly());
         }
@@ -188,6 +138,70 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             }
 
             return adGroup;
+        }
+
+        private static void ApplyReport(ReportType reportType, Report report,
+            (List<CampaignDraft> Items, Dictionary<string, CampaignDraft> ByName) campaignIndex,
+            Dictionary<string, AdGroupDraft> adGroups, List<SitelinkAsset> sitelinks,
+            List<ConversionAction> conversionActions, Dictionary<DateOnly, MonthDraft> months)
+        {
+            switch (reportType)
+            {
+                case ReportType.Campaign:
+                    ReadCampaigns(report, campaignIndex.Items, campaignIndex.ByName);
+                    break;
+                case ReportType.AdGroup:
+                    ReadAdGroups(report, campaignIndex.ByName, adGroups);
+                    break;
+                case ReportType.Ad:
+                    ReadAds(report, campaignIndex.ByName, adGroups);
+                    break;
+                case ReportType.Keyword:
+                    ReadKeywords(report, campaignIndex.ByName, adGroups);
+                    break;
+                case ReportType.Location:
+                    ReadLocations(report, campaignIndex.ByName);
+                    break;
+                case ReportType.SitelinkAsset:
+                    ReadSitelinkAssets(report, campaignIndex.ByName, sitelinks);
+                    break;
+                case ReportType.Conversion:
+                    ReadConversions(report, conversionActions);
+                    break;
+                default:
+                    ReadMonthlyAccountStats(report, months);
+                    break;
+            }
+        }
+
+
+        private static ConversionTracking BuildTracking(List<ConversionAction> conversionActions)
+        {
+            bool tracked = false;
+            bool otherCategory = false;
+            for (int i = 0; i < conversionActions.Count; i++)
+            {
+                ConversionAction action = conversionActions[i];
+                // Only an enabled action the account counts in Conversions tracks a conversion the program accepts.
+                if (!action.isEnabled || !action.includeInConversions)
+                {
+                    continue;
+                }
+
+                tracked = true;
+                if (action.IsInOtherCategory)
+                {
+                    otherCategory = true;
+                }
+            }
+
+            ConversionCategory category = ConversionCategory.None;
+            if (otherCategory)
+            {
+                category = ConversionCategory.Other;
+            }
+
+            return new ConversionTracking(tracked, category);
         }
 
         /// <summary>Finds the campaign a row names.</summary>
