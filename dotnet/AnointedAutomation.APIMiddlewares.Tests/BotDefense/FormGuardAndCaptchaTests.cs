@@ -48,7 +48,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Equal(FormBotCheckResult.Ok, Guard(3, false).Check(Http(), "bot filled", null));
             Assert.Empty(_logs.Get());
             Assert.False(new FormBotGuardOptions().Enabled);
-                }
+        }
 
         [Fact]
         public void EmptyHoneypotAndSlowEnough_IsOk()
