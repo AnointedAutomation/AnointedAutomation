@@ -30,7 +30,6 @@ dotnet add package AnointedAutomation.Analyzers
 | AA0016 | Order constructors by increasing parameter count | Info, code fix | [Ordering](#member-ordering) |
 | AA0017 | Keep overloads together within each accessibility group | Info, code fix | [Ordering](#member-ordering) |
 | AA0018 | Alphabetize nested types | Info, code fix | [Ordering](#member-ordering) |
-| AA0019 | Keep a method, constructor, local function or delegate to 7 parameters unless a smaller overload exists | Error, no fix | [AA0019](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0019.md) |
 
 The docs index is [docs/README.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/README.md).
 
@@ -45,8 +44,7 @@ is not ignored: the rule keeps its default and reports **AA9000** (error) as `In
 | Key | Kind | Notes |
 |-----|------|-------|
 | `build_property.IsTestProject` | bool, supplied by MSBuild | Read by `AnalyzerOptionsReader.IsTestProject`; true when the assembly name also ends with `.Tests` or `.Test`. |
-| `dotnet_diagnostic.AA0001.severity` … `AA0019.severity` | severity | The standard .editorconfig severity for each rule. |
-| `aa0019.max_parameters` | int 1-255, default `7` | AA0019: the most parameters a method or constructor may have without a smaller overload. |
+| `dotnet_diagnostic.AA0001.severity` … `AA0018.severity` | severity | The standard .editorconfig severity for each rule. |
 | `aa0005.logger_methods` | list | AA0005: the logger methods that count, as `Namespace.Type.Method`. |
 | `aa0005.max_delegation_depth` | int 0-5, default `2` | AA0005: how many same-compilation helpers are followed. |
 | `aa0005.logging_helpers` | list | AA0005: helpers in other assemblies that log or rethrow. |
@@ -56,12 +54,6 @@ is not ignored: the rule keeps its default and reports **AA9000** (error) as `In
 | `aa0005.ignored_exception_types` | list | AA0005: exception types a catch may handle without logging. |
 
 Each rule's page lists the kinds, the defaults and a sample `.editorconfig`.
-
-## SonarAnalyzer S107
-
-AA0019 replaces S107 ("too many parameters"). The package ships `build/AnointedAutomation.Analyzers.globalconfig`, added
-as a global analyzer config by `build/AnointedAutomation.Analyzers.props`, which sets `dotnet_diagnostic.S107.severity = none`
-at `global_level = 1000` so it wins over a consumer's own global config (see [AA0019](docs/AA0019.md)).
 
 ## Generated code
 

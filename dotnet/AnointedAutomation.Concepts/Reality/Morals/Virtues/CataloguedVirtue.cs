@@ -2,7 +2,6 @@
 
 // Edited by Takeria Thompson
 using System;
-using System.Linq;
 
 namespace AnointedAutomation.Concepts
 {
@@ -31,20 +30,16 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>The catalog entry.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-2000)]
         public VirtueEntry Entry { get; }
 
         /// <summary>The entry's label.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1999)]
         public override string Name => Entry.Name;
 
-        /// <summary>The entry's restoration.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1997)]
-        public override double Restoration => Entry.Restoration;
-
         /// <summary>The entry's first Scripture reference; all of them are on <see cref="VirtueEntry.References"/>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(-1998)]
         public override string Scripture => Entry.References[0].ToString();
+
+        /// <summary>The entry's restoration.</summary>
+        public override double Restoration => Entry.Restoration;
 
         /// <summary>
         /// Whether this virtue embodies a facet of God's character.
@@ -53,7 +48,15 @@ namespace AnointedAutomation.Concepts
         /// <returns>True when the entry lists the facet's type as one it upholds.</returns>
         public override bool Upholds(DivineAttribute facet)
         {
-            return Entry.UpholdsFacets.Any(type => type.IsInstanceOfType(facet));
+            foreach (Type type in Entry.UpholdsFacets)
+            {
+                if (type.IsInstanceOfType(facet))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

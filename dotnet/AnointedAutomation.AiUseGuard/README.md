@@ -51,10 +51,11 @@ List<IDetector> detectors = new List<IDetector>();
 detectors.Add(new EmailDetector(new EmailDetectorOptions(detectObfuscated: false)));
 detectors.Add(new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: true)));
 
+RedactionEngine engine = new RedactionEngine();
 RedactionPolicy policy = new RedactionPolicy(detectors, MaskingKind.Label);
 
 string prompt = "Write to anna@example.org about the donor 123-45-6789.";
-RedactionResult result = RedactionEngine.Redact(prompt, policy);
+RedactionResult result = engine.Redact(prompt, policy);
 Console.WriteLine(result.MaskedText);
 // Write to [REDACTED:email] about the donor [REDACTED:ssn].
 ```
@@ -75,6 +76,7 @@ using MemoryStream log = new MemoryStream();
 RedactionAuditor auditor = new RedactionAuditor(new JsonLinesAuditSink(log), auditKey, TimeProvider.System);
 
 RedactingLanguageModelOptions options = new RedactingLanguageModelOptions(
+    new RedactionEngine(),
     new RedactionPolicy(BuiltInDetectors.All(), MaskingKind.Placeholder),
     auditor,
     () => "request-42",
@@ -112,8 +114,9 @@ CategoryPack pack = CategoryPackLoader.FromJson(packJson);
 List<IDetector> packDetectors = new List<IDetector>();
 packDetectors.Add(new CategoryDetector(pack));
 
+RedactionEngine packEngine = new RedactionEngine();
 RedactionPolicy packPolicy = new RedactionPolicy(packDetectors, MaskingKind.Label);
-RedactionResult packResult = RedactionEngine.Redact("A confession about the addiction was shared.", packPolicy);
+RedactionResult packResult = packEngine.Redact("A confession about the addiction was shared.", packPolicy);
 Console.WriteLine(packResult.MaskedText);
 // [REDACTED:pastoral_note]
 ```
@@ -136,9 +139,10 @@ byte[] auditKey = Convert.FromBase64String("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBka
 using MemoryStream log = new MemoryStream();
 JsonLinesAuditSink sink = new JsonLinesAuditSink(log);
 
+RedactionEngine auditEngine = new RedactionEngine();
 RedactionPolicy auditPolicy = new RedactionPolicy(BuiltInDetectors.All(), MaskingKind.Label);
 string prompt = "Email anna@example.org about the visit.";
-RedactionResult auditResult = RedactionEngine.Redact(prompt, auditPolicy);
+RedactionResult auditResult = auditEngine.Redact(prompt, auditPolicy);
 
 RedactionAuditor auditor = new RedactionAuditor(sink, auditKey, TimeProvider.System);
 await auditor.RecordAsync(auditResult, prompt, "example-1", CancellationToken.None);
@@ -158,12 +162,9 @@ advice; a translation is a `PolicyText` of your own, and an unfilled token throw
 
 ```csharp
 PolicyOptions policyOptions = new PolicyOptions(
-    identity: new PolicyIdentity
-    {
-        OrganizationName = "Example Community Fellowship",
-        EffectiveDate = new DateOnly(2026, 12, 10),
-        OwnerRole = "Lead pastor",
-    },
+    organizationName: "Example Community Fellowship",
+    effectiveDate: new DateOnly(2026, 12, 10),
+    ownerRole: "Lead pastor",
     approvedTools: new string[] { "Claude (staff account)" },
     dataClasses: new DataClass[]
     {
@@ -213,13 +214,9 @@ missed value; every detection carries a confidence, and the policy's minimum con
 | `CategoryPack`, `CategoryPackLoader`, `CategoryAction` | A sensitive category as JSON data and the loader that checks it |
 | `RedactionAuditor`, `AuditEntry`, `JsonLinesAuditSink`, `InMemoryAuditSink` | The audit log and its sinks |
 | `RedactingLanguageModel`, `RedactingLanguageModelOptions`, `PromptBlockedException` | The optional decorator over `ILanguageModel` |
-| `PolicyTemplateGenerator`, `PolicyOptions`, `PolicyIdentity`, `PolicyText`, `PolicyIntroduction`, `DataClass`, `DataClassRule` | The Markdown AI-use policy template |
+| `PolicyTemplateGenerator`, `PolicyOptions`, `PolicyText`, `DataClass`, `DataClassRule` | The Markdown AI-use policy template |
 
 ## License
 
 MIT. Copyright © Anointed Automation Corporation. Provided "as is" without warranty (see LICENSE). Source:
 https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.AiUseGuard
-
-### Migrating redaction calls in 2.0
-
-Call `RedactionEngine.Redact` and `RedactionEngine.Restore` directly. Remove the engine argument from `RedactingLanguageModelOptions` and use static calls in place of its former `Engine` property. `CategoryPackLoader` is also static. Its log category retains the fully qualified type name.

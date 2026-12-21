@@ -23,8 +23,8 @@ namespace AnointedAutomation.SSO.Owin.Tests
     {
         private const string StatusPath = "/api/session-status";
         private const string TokenPath = "/api/auth/machine-token";
-        private readonly AnointedSessionStatusCache _cache = new AnointedSessionStatusCache();
         private readonly MutableTimeProvider _clock = new MutableTimeProvider(new DateTimeOffset(2026, 10, 7, 12, 0, 0, TimeSpan.Zero));
+        private readonly AnointedSessionStatusCache _cache = new AnointedSessionStatusCache();
         private readonly FakeHttpHandler _http;
         private int _exchanges;
 
@@ -36,11 +36,57 @@ namespace AnointedAutomation.SSO.Owin.Tests
             ExchangeResponder = () => FakeHttpHandler.Json(HttpStatusCode.OK, TokenBody("tok-" + _exchanges.ToString(CultureInfo.InvariantCulture), _clock.Now.AddHours(1)));
         }
 
+        /// <summary>Answers session-status requests.</summary>
+        private Func<HttpRequestMessage, Task<HttpResponseMessage>> StatusResponder { get; set; }
+
         /// <summary>Answers machine-token requests.</summary>
         private Func<Task<HttpResponseMessage>> ExchangeResponder { get; set; }
 
-        /// <summary>Answers session-status requests.</summary>
-        private Func<HttpRequestMessage, Task<HttpResponseMessage>> StatusResponder { get; set; }
+        /// <summary>A machine-token response body.</summary>
+        /// <param name="token">The token.</param>
+        /// <param name="expiresAt">Its expiry.</param>
+        /// <returns>The JSON body.</returns>
+        private static string TokenBody(string token, DateTimeOffset expiresAt)
+        {
+            return "{\"Data\":{\"token\":\"" + token + "\",\"expiresAt\":\"" + expiresAt.UtcDateTime.ToString("o", CultureInfo.InvariantCulture) + "\"},\"success\":true}";
+        }
+
+        /// <summary>Routes a fake request.</summary>
+        /// <param name="request">The request.</param>
+        /// <param name="body">The request body.</param>
+        /// <returns>The response.</returns>
+        private Task<HttpResponseMessage> Respond(HttpRequestMessage request, string? body)
+        {
+            Assert.NotNull(request.RequestUri);
+            if (request.RequestUri.AbsolutePath.EndsWith(TokenPath, StringComparison.Ordinal))
+            {
+                _exchanges++;
+                return ExchangeResponder();
+            }
+            return StatusResponder(request);
+        }
+
+        /// <summary>A client over the fake API.</summary>
+        /// <param name="timeout">The per-request timeout.</param>
+        /// <returns>The client.</returns>
+        private AnointedSessionStatusClient Create(TimeSpan timeout)
+        {
+            AnointedSessionStatusOptions options = new AnointedSessionStatusOptions
+            {
+                ApiKey = "partner-key",
+                AppName = "Test App",
+                BaseAddress = new Uri("https://api.test/"),
+                Timeout = timeout,
+            };
+            return new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock);
+        }
+
+        /// <summary>A client with the default 3 second timeout.</summary>
+        /// <returns>The client.</returns>
+        private AnointedSessionStatusClient Create()
+        {
+            return Create(TimeSpan.FromSeconds(3));
+        }
 
         [Fact]
         public async Task Active_SendsBearerAndQuery()
@@ -55,82 +101,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
             Assert.NotNull(status.Headers.Authorization);
             Assert.Equal("Bearer", status.Headers.Authorization.Scheme);
             Assert.Equal("tok-1", status.Headers.Authorization.Parameter);
-        }
-
-        [Fact]
-        public async Task Answers_CachedFiveMinutesPerUserAndGrant()
-        {
-            AnointedSessionStatusClient client = Create();
-            await client.CheckAsync("u1", true, CancellationToken.None);
-            await client.CheckAsync("u1", true, CancellationToken.None);
-            Assert.Equal(1, _http.Count(StatusPath));
-            await client.CheckAsync("u1", false, CancellationToken.None);
-            Assert.Equal(2, _http.Count(StatusPath));
-            _clock.Advance(TimeSpan.FromMinutes(4));
-            await client.CheckAsync("u1", true, CancellationToken.None);
-            Assert.Equal(2, _http.Count(StatusPath));
-            _clock.Advance(TimeSpan.FromMinutes(1).Add(TimeSpan.FromSeconds(1)));
-            await client.CheckAsync("u1", true, CancellationToken.None);
-            Assert.Equal(3, _http.Count(StatusPath));
-        }
-
-        [Fact]
-        public async Task CallerCancellation_Throws()
-        {
-            using (CancellationTokenSource cancelled = new CancellationTokenSource())
-            {
-                cancelled.Cancel();
-                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Create().CheckAsync("u1", true, cancelled.Token));
-            }
-        }
-
-        [Theory]
-        [InlineData(null, "App")]
-        [InlineData("", "App")]
-        [InlineData("key", null)]
-        [InlineData("key", " ")]
-        public void Create_MissingRequired_Throws(string? apiKey, string? appName)
-        {
-            AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = apiKey, AppName = appName };
-            Assert.Throws<InvalidOperationException>(() => AnointedSessionStatusClient.Create(options));
-        }
-
-        [Fact]
-        public void Create_ValidOptions_ReturnsClient()
-        {
-            AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = "k", AppName = "a" };
-            Assert.NotNull(AnointedSessionStatusClient.Create(options));
-        }
-
-        [Fact]
-        public async Task EmptyUserId_Throws()
-        {
-            await Assert.ThrowsAsync<ArgumentException>(() => Create().CheckAsync(" ", true, CancellationToken.None));
-        }
-
-        [Fact]
-        public async Task EndedAnswer_IsCached()
-        {
-            StatusResponder = request => FakeHttpHandler.Json(HttpStatusCode.OK, "{\"success\":true,\"Data\":{\"active\":false,\"Reason\":\"account_banned\"}}");
-            AnointedSessionStatusClient client = Create();
-            await client.CheckAsync("u1", true, CancellationToken.None);
-            AnointedSessionCheck second = await client.CheckAsync("u1", true, CancellationToken.None);
-            Assert.True(second.ShouldEndSession);
-            Assert.Equal(1, _http.Count(StatusPath));
-        }
-
-        [Theory]
-        [InlineData("account_gone")]
-        [InlineData("account_banned")]
-        [InlineData("signin_off")]
-        [InlineData("app_disconnected")]
-        public async Task Ended_WithReason(string reason)
-        {
-            StatusResponder = request => FakeHttpHandler.Json(HttpStatusCode.OK, "{\"success\":true,\"Data\":{\"active\":false,\"Reason\":\"" + reason + "\"}}");
-            AnointedSessionCheck check = await Create().CheckAsync("u1", true, CancellationToken.None);
-            Assert.Equal(AnointedSessionOutcome.Ended, check.Outcome);
-            Assert.Equal(reason, check.Reason);
-            Assert.True(check.ShouldEndSession);
         }
 
         [Fact]
@@ -151,6 +121,29 @@ namespace AnointedAutomation.SSO.Owin.Tests
         }
 
         [Theory]
+        [InlineData("account_gone")]
+        [InlineData("account_banned")]
+        [InlineData("signin_off")]
+        [InlineData("app_disconnected")]
+        public async Task Ended_WithReason(string reason)
+        {
+            StatusResponder = request => FakeHttpHandler.Json(HttpStatusCode.OK, "{\"success\":true,\"Data\":{\"active\":false,\"Reason\":\"" + reason + "\"}}");
+            AnointedSessionCheck check = await Create().CheckAsync("u1", true, CancellationToken.None);
+            Assert.Equal(AnointedSessionOutcome.Ended, check.Outcome);
+            Assert.Equal(reason, check.Reason);
+            Assert.True(check.ShouldEndSession);
+        }
+
+        [Fact]
+        public async Task Parses_CaseInsensitively()
+        {
+            StatusResponder = request => FakeHttpHandler.Json(HttpStatusCode.OK, "{\"SUCCESS\":true,\"data\":{\"Active\":false,\"reason\":\"signin_off\"}}");
+            AnointedSessionCheck check = await Create().CheckAsync("u1", true, CancellationToken.None);
+            Assert.Equal(AnointedSessionOutcome.Ended, check.Outcome);
+            Assert.Equal("signin_off", check.Reason);
+        }
+
+        [Theory]
         [InlineData(HttpStatusCode.InternalServerError, "{}")]
         [InlineData(HttpStatusCode.Forbidden, "{}")]
         [InlineData(HttpStatusCode.NotFound, "{}")]
@@ -168,6 +161,14 @@ namespace AnointedAutomation.SSO.Owin.Tests
             Assert.False(check.ShouldEndSession);
             Assert.NotNull(check.Error);
             Assert.Null(check.Reason);
+        }
+
+        [Fact]
+        public async Task FailOpen_NetworkError_Unknown()
+        {
+            StatusResponder = request => Task.FromException<HttpResponseMessage>(new HttpRequestException("down"));
+            AnointedSessionCheck check = await Create().CheckAsync("u1", true, CancellationToken.None);
+            Assert.Equal(AnointedSessionOutcome.Unknown, check.Outcome);
         }
 
         [Fact]
@@ -195,14 +196,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
             Assert.Contains("0 similar failure(s)", warnings[0].Message);
             Assert.Contains("2 similar failure(s)", warnings[1].Message);
             Assert.Equal(2, logger.OfLevel(MessageType.Debug).Count);
-        }
-
-        [Fact]
-        public async Task FailOpen_NetworkError_Unknown()
-        {
-            StatusResponder = request => Task.FromException<HttpResponseMessage>(new HttpRequestException("down"));
-            AnointedSessionCheck check = await Create().CheckAsync("u1", true, CancellationToken.None);
-            Assert.Equal(AnointedSessionOutcome.Unknown, check.Outcome);
         }
 
         [Fact]
@@ -237,64 +230,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
         }
 
         [Fact]
-        public async Task Failures_AreNotCached()
-        {
-            int statusCalls = 0;
-            StatusResponder = request =>
-            {
-                statusCalls++;
-                if (statusCalls == 1)
-                {
-                    return FakeHttpHandler.Json(HttpStatusCode.ServiceUnavailable, "{}");
-                }
-                return FakeHttpHandler.Json(HttpStatusCode.OK, "{\"success\":true,\"Data\":{\"active\":true,\"Reason\":\"active\"}}");
-            };
-            AnointedSessionStatusClient client = Create();
-            AnointedSessionCheck first = await client.CheckAsync("u1", true, CancellationToken.None);
-            AnointedSessionCheck second = await client.CheckAsync("u1", true, CancellationToken.None);
-            Assert.Equal(AnointedSessionOutcome.Unknown, first.Outcome);
-            Assert.Equal(AnointedSessionOutcome.Active, second.Outcome);
-            Assert.Equal(2, _http.Count(StatusPath));
-        }
-
-        [Fact]
-        public async Task MachineToken_IsCachedAcrossUsers()
-        {
-            AnointedSessionStatusClient client = Create();
-            await client.CheckAsync("u1", true, CancellationToken.None);
-            await client.CheckAsync("u2", true, CancellationToken.None);
-            await Create().CheckAsync("u3", true, CancellationToken.None);
-            Assert.Equal(1, _exchanges);
-            Assert.Equal(3, _http.Count(StatusPath));
-        }
-
-        [Fact]
-        public async Task MachineToken_ReExchangedNearExpiry()
-        {
-            AnointedSessionStatusClient client = Create();
-            await client.CheckAsync("u1", true, CancellationToken.None);
-            _clock.Advance(TimeSpan.FromMinutes(59).Add(TimeSpan.FromSeconds(1)));
-            await client.CheckAsync("u2", true, CancellationToken.None);
-            Assert.Equal(2, _exchanges);
-        }
-
-        [Fact]
-        public void Options_HttpBaseAddress_Throws()
-        {
-            AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = "k", AppName = "a", BaseAddress = new Uri("http://api.test/") };
-            Assert.Throws<InvalidOperationException>(() => options.Validate());
-        }
-
-        [Fact]
-        public async Task Parses_CaseInsensitively()
-        {
-            StatusResponder = request => FakeHttpHandler.Json(HttpStatusCode.OK, "{\"SUCCESS\":true,\"data\":{\"Active\":false,\"reason\":\"signin_off\"}}");
-            AnointedSessionCheck check = await Create().CheckAsync("u1", true, CancellationToken.None);
-            Assert.Equal(AnointedSessionOutcome.Ended, check.Outcome);
-            Assert.Equal("signin_off", check.Reason);
-        }
-
-        [Fact]
         public async Task Unauthorized_ReExchangesOnce_ThenSucceeds()
         {
             int statusCalls = 0;
@@ -326,55 +261,121 @@ namespace AnointedAutomation.SSO.Owin.Tests
             Assert.Equal(2, _http.Count(StatusPath));
         }
 
-        /// <summary>A client over the fake API.</summary>
-        /// <param name="timeout">The per-request timeout.</param>
-        /// <returns>The client.</returns>
-        private AnointedSessionStatusClient Create(TimeSpan timeout)
+        [Fact]
+        public async Task MachineToken_IsCachedAcrossUsers()
         {
-            AnointedSessionStatusOptions options = new AnointedSessionStatusOptions
+            AnointedSessionStatusClient client = Create();
+            await client.CheckAsync("u1", true, CancellationToken.None);
+            await client.CheckAsync("u2", true, CancellationToken.None);
+            await Create().CheckAsync("u3", true, CancellationToken.None);
+            Assert.Equal(1, _exchanges);
+            Assert.Equal(3, _http.Count(StatusPath));
+        }
+
+        [Fact]
+        public async Task MachineToken_ReExchangedNearExpiry()
+        {
+            AnointedSessionStatusClient client = Create();
+            await client.CheckAsync("u1", true, CancellationToken.None);
+            _clock.Advance(TimeSpan.FromMinutes(59).Add(TimeSpan.FromSeconds(1)));
+            await client.CheckAsync("u2", true, CancellationToken.None);
+            Assert.Equal(2, _exchanges);
+        }
+
+        [Fact]
+        public async Task Answers_CachedFiveMinutesPerUserAndGrant()
+        {
+            AnointedSessionStatusClient client = Create();
+            await client.CheckAsync("u1", true, CancellationToken.None);
+            await client.CheckAsync("u1", true, CancellationToken.None);
+            Assert.Equal(1, _http.Count(StatusPath));
+            await client.CheckAsync("u1", false, CancellationToken.None);
+            Assert.Equal(2, _http.Count(StatusPath));
+            _clock.Advance(TimeSpan.FromMinutes(4));
+            await client.CheckAsync("u1", true, CancellationToken.None);
+            Assert.Equal(2, _http.Count(StatusPath));
+            _clock.Advance(TimeSpan.FromMinutes(1).Add(TimeSpan.FromSeconds(1)));
+            await client.CheckAsync("u1", true, CancellationToken.None);
+            Assert.Equal(3, _http.Count(StatusPath));
+        }
+
+        [Fact]
+        public async Task EndedAnswer_IsCached()
+        {
+            StatusResponder = request => FakeHttpHandler.Json(HttpStatusCode.OK, "{\"success\":true,\"Data\":{\"active\":false,\"Reason\":\"account_banned\"}}");
+            AnointedSessionStatusClient client = Create();
+            await client.CheckAsync("u1", true, CancellationToken.None);
+            AnointedSessionCheck second = await client.CheckAsync("u1", true, CancellationToken.None);
+            Assert.True(second.ShouldEndSession);
+            Assert.Equal(1, _http.Count(StatusPath));
+        }
+
+        [Fact]
+        public async Task Failures_AreNotCached()
+        {
+            int statusCalls = 0;
+            StatusResponder = request =>
             {
-                ApiKey = "partner-key",
-                AppName = "Test App",
-                BaseAddress = new Uri("https://api.test/"),
-                Timeout = timeout,
+                statusCalls++;
+                if (statusCalls == 1)
+                {
+                    return FakeHttpHandler.Json(HttpStatusCode.ServiceUnavailable, "{}");
+                }
+                return FakeHttpHandler.Json(HttpStatusCode.OK, "{\"success\":true,\"Data\":{\"active\":true,\"Reason\":\"active\"}}");
             };
-            return new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock);
+            AnointedSessionStatusClient client = Create();
+            AnointedSessionCheck first = await client.CheckAsync("u1", true, CancellationToken.None);
+            AnointedSessionCheck second = await client.CheckAsync("u1", true, CancellationToken.None);
+            Assert.Equal(AnointedSessionOutcome.Unknown, first.Outcome);
+            Assert.Equal(AnointedSessionOutcome.Active, second.Outcome);
+            Assert.Equal(2, _http.Count(StatusPath));
         }
 
-        /// <summary>A client with the default 3 second timeout.</summary>
-        /// <returns>The client.</returns>
-        private AnointedSessionStatusClient Create()
+        [Fact]
+        public async Task CallerCancellation_Throws()
         {
-            return Create(TimeSpan.FromSeconds(3));
-        }
-
-        /// <summary>Routes a fake request.</summary>
-        /// <param name="request">The request.</param>
-        /// <param name="body">The request body.</param>
-        /// <returns>The response.</returns>
-        private Task<HttpResponseMessage> Respond(HttpRequestMessage request, string? body)
-        {
-            Assert.NotNull(request.RequestUri);
-            if (request.RequestUri.AbsolutePath.EndsWith(TokenPath, StringComparison.Ordinal))
+            using (CancellationTokenSource cancelled = new CancellationTokenSource())
             {
-                _exchanges++;
-                return ExchangeResponder();
+                cancelled.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Create().CheckAsync("u1", true, cancelled.Token));
             }
-            return StatusResponder(request);
         }
 
-        /// <summary>A machine-token response body.</summary>
-        /// <param name="token">The token.</param>
-        /// <param name="expiresAt">Its expiry.</param>
-        /// <returns>The JSON body.</returns>
-        private static string TokenBody(string token, DateTimeOffset expiresAt)
+        [Fact]
+        public async Task EmptyUserId_Throws()
         {
-            return "{\"Data\":{\"token\":\"" + token + "\",\"expiresAt\":\"" + expiresAt.UtcDateTime.ToString("o", CultureInfo.InvariantCulture) + "\"},\"success\":true}";
+            await Assert.ThrowsAsync<ArgumentException>(() => Create().CheckAsync(" ", true, CancellationToken.None));
+        }
+
+        [Theory]
+        [InlineData(null, "App")]
+        [InlineData("", "App")]
+        [InlineData("key", null)]
+        [InlineData("key", " ")]
+        public void Create_MissingRequired_Throws(string? apiKey, string? appName)
+        {
+            AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = apiKey, AppName = appName };
+            Assert.Throws<InvalidOperationException>(() => AnointedSessionStatusClient.Create(options));
+        }
+
+        [Fact]
+        public void Options_HttpBaseAddress_Throws()
+        {
+            AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = "k", AppName = "a", BaseAddress = new Uri("http://api.test/") };
+            Assert.Throws<InvalidOperationException>(() => options.Validate());
+        }
+
+        [Fact]
+        public void Create_ValidOptions_ReturnsClient()
+        {
+            AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = "k", AppName = "a" };
+            Assert.NotNull(AnointedSessionStatusClient.Create(options));
         }
     }
 
     public class AnointedSessionStatusCookieEventsTests
     {
+
         [Fact]
         public async Task Active_Keeps()
         {
@@ -431,7 +432,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
             await AnointedSessionStatusCookieEvents.ValidateIdentityAsync(context, status, true);
             return Tuple.Create(context, status);
         }
-
         /// <summary>A session status stub that returns one fixed answer.</summary>
         private sealed class StubStatus : IAnointedSessionStatus
         {

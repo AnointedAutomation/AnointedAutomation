@@ -20,6 +20,70 @@ namespace AnointedAutomation.Mathematics
     public static class PhysicalTheories
     {
         /// <summary>
+        /// Mass-energy equivalence: mass and energy are equivalent and convertible according to
+        /// E equals m times c squared.
+        /// </summary>
+        public static readonly FoundationalClaim MassEnergyEquivalence = new FoundationalClaim(
+            "MassEnergyEquivalence",
+            "Mass and energy are equivalent and convertible according to E equals m times c squared.",
+            LawDomain.IntraUniverse,
+            new List<Proposition> { UniversalPropositions.MassEnergyEquivalent },
+            new List<Proposition>(),
+            0.95,
+            EpistemicStatus.Theory);
+
+        /// <summary>
+        /// Invariant light speed: the speed of light in a vacuum is the same for every observer,
+        /// regardless of motion.
+        /// </summary>
+        public static readonly FoundationalClaim InvariantLightSpeed = new FoundationalClaim(
+            "InvariantLightSpeed",
+            "The speed of light in a vacuum is the same for every observer, regardless of motion.",
+            LawDomain.IntraUniverse,
+            new List<Proposition> { UniversalPropositions.SpeedOfLightConstant },
+            new List<Proposition>(),
+            0.95,
+            EpistemicStatus.Theory);
+
+        /// <summary>
+        /// Special relativity: the laws of physics are the same in all inertial frames and the
+        /// speed of light is invariant, so space and time measurements depend on relative motion.
+        /// </summary>
+        public static readonly FoundationalClaim SpecialRelativity = new FoundationalClaim(
+            "SpecialRelativity",
+            "The laws of physics are the same in all inertial frames and the speed of light is invariant, so space and time measurements depend on relative motion.",
+            LawDomain.IntraUniverse,
+            new List<Proposition> { UniversalPropositions.SpecialRelativityHolds },
+            new List<Proposition>(),
+            0.95,
+            EpistemicStatus.Theory);
+
+        /// <summary>
+        /// General relativity: gravity is the curvature of spacetime by mass and energy.
+        /// </summary>
+        public static readonly FoundationalClaim GeneralRelativity = new FoundationalClaim(
+            "GeneralRelativity",
+            "Gravity is the curvature of spacetime by mass and energy.",
+            LawDomain.IntraUniverse,
+            new List<Proposition> { UniversalPropositions.GravityIsSpacetimeCurvature },
+            new List<Proposition>(),
+            0.95,
+            EpistemicStatus.Theory);
+
+        /// <summary>
+        /// Quantum mechanics: matter and energy at the smallest scales behave as quantized states
+        /// with probabilistic outcomes.
+        /// </summary>
+        public static readonly FoundationalClaim QuantumMechanics = new FoundationalClaim(
+            "QuantumMechanics",
+            "Matter and energy at the smallest scales behave as quantized states with probabilistic outcomes.",
+            LawDomain.IntraUniverse,
+            new List<Proposition> { UniversalPropositions.MatterEnergyIsQuantized },
+            new List<Proposition>(),
+            0.95,
+            EpistemicStatus.Theory);
+
+        /// <summary>
         /// Atomic theory: all matter is composed of atoms.
         /// </summary>
         public static readonly FoundationalClaim AtomicTheory = new FoundationalClaim(
@@ -45,19 +109,6 @@ namespace AnointedAutomation.Mathematics
             EpistemicStatus.Theory);
 
         /// <summary>
-        /// Cell theory: all living organisms are composed of cells, and all cells arise from
-        /// pre-existing cells.
-        /// </summary>
-        public static readonly FoundationalClaim CellTheory = new FoundationalClaim(
-            "CellTheory",
-            "All living organisms are composed of cells, and all cells arise from pre-existing cells.",
-            LawDomain.IntraUniverse,
-            new List<Proposition> { UniversalPropositions.OrganismsComposedOfCells },
-            new List<Proposition>(),
-            0.95,
-            EpistemicStatus.Theory);
-
-        /// <summary>
         /// Evolution by natural selection: populations of organisms change across generations
         /// through heritable variation and differential reproductive success.
         /// </summary>
@@ -66,18 +117,6 @@ namespace AnointedAutomation.Mathematics
             "Populations of organisms change across generations through heritable variation and differential reproductive success.",
             LawDomain.IntraUniverse,
             new List<Proposition> { UniversalPropositions.PopulationsEvolveByNaturalSelection },
-            new List<Proposition>(),
-            0.95,
-            EpistemicStatus.Theory);
-
-        /// <summary>
-        /// General relativity: gravity is the curvature of spacetime by mass and energy.
-        /// </summary>
-        public static readonly FoundationalClaim GeneralRelativity = new FoundationalClaim(
-            "GeneralRelativity",
-            "Gravity is the curvature of spacetime by mass and energy.",
-            LawDomain.IntraUniverse,
-            new List<Proposition> { UniversalPropositions.GravityIsSpacetimeCurvature },
             new List<Proposition>(),
             0.95,
             EpistemicStatus.Theory);
@@ -95,40 +134,14 @@ namespace AnointedAutomation.Mathematics
             EpistemicStatus.Theory);
 
         /// <summary>
-        /// Invariant light speed: the speed of light in a vacuum is the same for every observer,
-        /// regardless of motion.
+        /// Cell theory: all living organisms are composed of cells, and all cells arise from
+        /// pre-existing cells.
         /// </summary>
-        public static readonly FoundationalClaim InvariantLightSpeed = new FoundationalClaim(
-            "InvariantLightSpeed",
-            "The speed of light in a vacuum is the same for every observer, regardless of motion.",
+        public static readonly FoundationalClaim CellTheory = new FoundationalClaim(
+            "CellTheory",
+            "All living organisms are composed of cells, and all cells arise from pre-existing cells.",
             LawDomain.IntraUniverse,
-            new List<Proposition> { UniversalPropositions.SpeedOfLightConstant },
-            new List<Proposition>(),
-            0.95,
-            EpistemicStatus.Theory);
-
-        /// <summary>
-        /// Kinetic theory of gases: gas pressure and temperature arise from the motion and
-        /// collisions of large numbers of molecules.
-        /// </summary>
-        public static readonly FoundationalClaim KineticTheoryOfGases = new FoundationalClaim(
-            "KineticTheoryOfGases",
-            "Gas pressure and temperature arise from the motion and collisions of large numbers of molecules.",
-            LawDomain.IntraUniverse,
-            new List<Proposition> { UniversalPropositions.GasBehaviorArisesFromMolecularMotion },
-            new List<Proposition>(),
-            0.95,
-            EpistemicStatus.Theory);
-
-        /// <summary>
-        /// Mass-energy equivalence: mass and energy are equivalent and convertible according to
-        /// E equals m times c squared.
-        /// </summary>
-        public static readonly FoundationalClaim MassEnergyEquivalence = new FoundationalClaim(
-            "MassEnergyEquivalence",
-            "Mass and energy are equivalent and convertible according to E equals m times c squared.",
-            LawDomain.IntraUniverse,
-            new List<Proposition> { UniversalPropositions.MassEnergyEquivalent },
+            new List<Proposition> { UniversalPropositions.OrganismsComposedOfCells },
             new List<Proposition>(),
             0.95,
             EpistemicStatus.Theory);
@@ -147,52 +160,35 @@ namespace AnointedAutomation.Mathematics
             EpistemicStatus.Theory);
 
         /// <summary>
-        /// Quantum mechanics: matter and energy at the smallest scales behave as quantized states
-        /// with probabilistic outcomes.
+        /// Kinetic theory of gases: gas pressure and temperature arise from the motion and
+        /// collisions of large numbers of molecules.
         /// </summary>
-        public static readonly FoundationalClaim QuantumMechanics = new FoundationalClaim(
-            "QuantumMechanics",
-            "Matter and energy at the smallest scales behave as quantized states with probabilistic outcomes.",
+        public static readonly FoundationalClaim KineticTheoryOfGases = new FoundationalClaim(
+            "KineticTheoryOfGases",
+            "Gas pressure and temperature arise from the motion and collisions of large numbers of molecules.",
             LawDomain.IntraUniverse,
-            new List<Proposition> { UniversalPropositions.MatterEnergyIsQuantized },
+            new List<Proposition> { UniversalPropositions.GasBehaviorArisesFromMolecularMotion },
             new List<Proposition>(),
             0.95,
             EpistemicStatus.Theory);
 
         /// <summary>
-        /// Special relativity: the laws of physics are the same in all inertial frames and the
-        /// speed of light is invariant, so space and time measurements depend on relative motion.
+        /// Every theory declared by this catalog, in declaration order.
         /// </summary>
-        public static readonly FoundationalClaim SpecialRelativity = new FoundationalClaim(
-            "SpecialRelativity",
-            "The laws of physics are the same in all inertial frames and the speed of light is invariant, so space and time measurements depend on relative motion.",
-            LawDomain.IntraUniverse,
-            new List<Proposition> { UniversalPropositions.SpecialRelativityHolds },
-            new List<Proposition>(),
-            0.95,
-            EpistemicStatus.Theory);
-
-        /// <summary>Returns the entries in their original catalog order.</summary>
-        public static IReadOnlyList<FoundationalClaim> All => Catalog.Entries;
-
-        // Keep list initialization separate from field ordering across partial declarations.
-        private static class Catalog
+        public static readonly IReadOnlyList<FoundationalClaim> All = new List<FoundationalClaim>
         {
-            internal static readonly IReadOnlyList<FoundationalClaim> Entries = new List<FoundationalClaim>
-            {
-                MassEnergyEquivalence,
-                InvariantLightSpeed,
-                SpecialRelativity,
-                GeneralRelativity,
-                QuantumMechanics,
-                AtomicTheory,
-                BigBangCosmology,
-                EvolutionByNaturalSelection,
-                GermTheoryOfDisease,
-                CellTheory,
-                PlateTectonics,
-                KineticTheoryOfGases
-            };
-        }
+            MassEnergyEquivalence,
+            InvariantLightSpeed,
+            SpecialRelativity,
+            GeneralRelativity,
+            QuantumMechanics,
+            AtomicTheory,
+            BigBangCosmology,
+            EvolutionByNaturalSelection,
+            GermTheoryOfDisease,
+            CellTheory,
+            PlateTectonics,
+            KineticTheoryOfGases
+        };
     }
 }

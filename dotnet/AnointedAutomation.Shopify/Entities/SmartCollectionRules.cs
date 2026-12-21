@@ -13,30 +13,26 @@ namespace AnointedAutomation.Shopify;
 public class SmartCollectionRules
 {
     /// <summary>
-    /// The properties of a product that can be used to to populate a collection.
+    /// The relationship between the column choice, and the condition.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("column", Order = 2)]
-    public string? Column { get; set; }
+    [JsonProperty("relation")]
+    public string? Relation { get; set; }
 
     /// <summary>
     /// Select products for a collection using a condition. Conditions are either strings or numbers, depending on the relation.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("condition", Order = 1)]
+    [JsonProperty("condition")]
     public string? Condition { get; set; }
+
+    /// <summary>
+    /// The properties of a product that can be used to to populate a collection.
+    /// </summary>
+    [JsonProperty("column")]
+    public string? Column { get; set; }
 
     /// <summary>
     /// The id of the object that points to additional attributes for the collection rule. This is only required when using metafield definition rules.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-    [JsonProperty("condition_object_id", Order = 3)]
+    [JsonProperty("condition_object_id")]
     public long? ConditionObjectId { get; set; }
-
-    /// <summary>
-    /// The relationship between the column choice, and the condition.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("relation", Order = 0)]
-    public string? Relation { get; set; }
 }

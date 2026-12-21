@@ -149,7 +149,8 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void SacrificingChildren_AsTheNationsDid_IsGraveSin()
         {
-            // Leviticus 18:21 and Deuteronomy 12:31 condemn sacrificing children to Molek.
+            // "Do not give any of your children to be sacrificed to Molek." (Leviticus 18:21;
+            // Deuteronomy 12:31). The practice of the surrounding nations is detestable.
             AssertSin(Witness(new Act("child sacrifice to Molek", new ChildSacrifice(), new Bloodshed())));
         }
 
@@ -184,7 +185,8 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void WelcomingTheStrangerAndHonoringTheVulnerable_IsCoherent()
         {
-            // Deuteronomy 10:18–19 calls for love of the foreigner. Exodus 22:21–22 protects widows and orphans.
+            // "Love the foreigner ... for you were foreigners in Egypt." (Deuteronomy 10:18-19);
+            // care for the widow and the orphan (Exodus 22:21-22).
             AssertRighteous(Witness(new Act("the stranger welcomed",
                 VirtueCatalog.Concept(VirtueId.Hospitality), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable))));
         }

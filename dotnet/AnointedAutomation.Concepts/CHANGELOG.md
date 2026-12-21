@@ -1,17 +1,5 @@
 # Changelog: AnointedAutomation.Concepts
 
-## 5.0.0
-Breaking changes. Implement IBehaviorNode and IConcept instead of inheriting the old abstract contracts. Call InterpretationParser.Parse and FreeTextAnswerParser.Parse statically. Omit parser arguments from both reasoners and catch InterpretationRejectedException.
-
-
-Recompile callers and migrate three constructor argument groups.
-
-- ConscienceResult groups upheld facets, violated facets, sins and scripture into a named `ConscienceEvidence` value.
-- InterpretationEntry groups query key, query and answer into a named `InterpretationExchange` value.
-- VirtueEntry groups Greek term, Hebrew term and note into a named `VirtueTerms` value.
-
-The public property names and JSON output order stay unchanged. Consumers that bind JSON through constructors must migrate that binding.
-
 ## 4.1.0 (breaking, shipped as a minor by owner decision: no major bump)
 
 Adds the virtue catalog and the conscience charter, and folds the virtue classes into the catalog.

@@ -211,8 +211,8 @@ namespace AnointedAutomation.SEO.Sitemaps
     /// </summary>
     public sealed class SitemapAgentResources
     {
-        private readonly List<string> _feeds = new List<string>();
         private readonly List<string> _markdownPages = new List<string>();
+        private readonly List<string> _feeds = new List<string>();
 
         /// <summary>Creates the resource set for an origin.</summary>
         /// <param name="origin">Absolute site origin, for example <c>https://example.com</c>.</param>
@@ -227,41 +227,32 @@ namespace AnointedAutomation.SEO.Sitemaps
             Origin = origin.TrimEnd('/');
         }
 
-        /// <summary>Absolute URL of the API documentation, when the site publishes one.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        public string? ApiDocsUrl { get; set; }
+        /// <summary>The site origin, without a trailing slash.</summary>
+        public string Origin { get; }
 
-        /// <summary>Product feed paths or absolute URLs (ACP, Google Merchant/UCP).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public IList<string> Feeds { get { return _feeds; } }
-
-        /// <summary>When the resources last changed, when known.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
-        public DateTimeOffset? lastModified { get; set; }
+        /// <summary>Include <c>/llms.txt</c>. Default true.</summary>
+        public bool LlmsTxt { get; set; } = true;
 
         /// <summary>Include <c>/llms-full.txt</c>. Default true.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public bool LlmsFullTxt { get; set; } = true;
 
         /// <summary>Include <c>/llms.json</c>. Default true.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public bool LlmsJson { get; set; } = true;
 
-        /// <summary>Include <c>/llms.txt</c>. Default true.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public bool LlmsTxt { get; set; } = true;
-
         /// <summary>Page paths or absolute URLs whose Markdown-for-agents versions are published (the <c>.md</c> URL).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
         public IList<string> MarkdownPages { get { return _markdownPages; } }
 
+        /// <summary>Product feed paths or absolute URLs (ACP, Google Merchant/UCP).</summary>
+        public IList<string> Feeds { get { return _feeds; } }
+
         /// <summary>Absolute URL of the MCP server or its documentation, when the site publishes one.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
         public string? McpUrl { get; set; }
 
-        /// <summary>The site origin, without a trailing slash.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Origin { get; }
+        /// <summary>Absolute URL of the API documentation, when the site publishes one.</summary>
+        public string? ApiDocsUrl { get; set; }
+
+        /// <summary>When the resources last changed, when known.</summary>
+        public DateTimeOffset? lastModified { get; set; }
 
         /// <summary>The absolute URLs this configuration adds, in a stable order, without duplicates.</summary>
         /// <returns>The resource URLs.</returns>
@@ -298,7 +289,16 @@ namespace AnointedAutomation.SEO.Sitemaps
                 urls.Add(ApiDocsUrl);
             }
 
-            return DistinctUrls(urls);
+            List<string> unique = new List<string>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < urls.Count; i++)
+            {
+                if (seen.Add(urls[i]))
+                {
+                    unique.Add(urls[i]);
+                }
+            }
+            return unique;
         }
 
         private string AbsoluteFrom(string value)
@@ -314,20 +314,6 @@ namespace AnointedAutomation.SEO.Sitemaps
             }
             return value.StartsWith("/", StringComparison.Ordinal) ? Origin + value : Origin + "/" + value;
         }
-
-        private static IReadOnlyList<string> DistinctUrls(List<string> urls)
-        {
-            List<string> unique = new List<string>();
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < urls.Count; i++)
-            {
-                if (seen.Add(urls[i]))
-                {
-                    unique.Add(urls[i]);
-                }
-            }
-            return unique;
-        }
     }
 
     /// <summary>
@@ -336,9 +322,9 @@ namespace AnointedAutomation.SEO.Sitemaps
     /// </summary>
     public sealed class SitemapUrl
     {
-        private readonly List<SitemapAlternate> _alternates = new List<SitemapAlternate>();
         private readonly List<SitemapImage> _images = new List<SitemapImage>();
         private readonly List<SitemapVideo> _videos = new List<SitemapVideo>();
+        private readonly List<SitemapAlternate> _alternates = new List<SitemapAlternate>();
 
         /// <summary>Creates an entry.</summary>
         /// <param name="loc">Absolute page URL. Not null or empty.</param>
@@ -354,36 +340,28 @@ namespace AnointedAutomation.SEO.Sitemaps
             this.lastModified = lastModified;
         }
 
-        /// <summary>Hreflang alternates of the page (the xhtml extension).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        public IList<SitemapAlternate> Alternates { get { return _alternates; } }
-
-        /// <summary>How often the page changes; <see cref="ChangeFrequency.None"/> omits the element.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public ChangeFrequency changeFrequency { get; set; }
-
-        /// <summary>Images of the page (the image extension).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public IList<SitemapImage> Images { get { return _images; } }
-
-        /// <summary>When the page last changed, when known.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public DateTimeOffset? lastModified { get; set; }
-
         /// <summary>Absolute page URL.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Loc { get; }
 
-        /// <summary>News entry, for an article published in the last 48 hours.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        public SitemapNews? News { get; set; }
+        /// <summary>When the page last changed, when known.</summary>
+        public DateTimeOffset? lastModified { get; set; }
+
+        /// <summary>How often the page changes; <see cref="ChangeFrequency.None"/> omits the element.</summary>
+        public ChangeFrequency changeFrequency { get; set; }
 
         /// <summary>Priority between 0.0 and 1.0, when set.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public double? priority { get; set; }
 
+        /// <summary>Images of the page (the image extension).</summary>
+        public IList<SitemapImage> Images { get { return _images; } }
+
         /// <summary>Videos of the page (the video extension).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public IList<SitemapVideo> Videos { get { return _videos; } }
+
+        /// <summary>Hreflang alternates of the page (the xhtml extension).</summary>
+        public IList<SitemapAlternate> Alternates { get { return _alternates; } }
+
+        /// <summary>News entry, for an article published in the last 48 hours.</summary>
+        public SitemapNews? News { get; set; }
     }
 }

@@ -16,42 +16,36 @@ public class Collect : ShopifyObject
     /// <summary>
     /// The id of the custom collection containing the product.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
-    [JsonProperty("collection_id", Order = -1000)]
+    [JsonProperty("collection_id")]
     public long? CollectionId { get; set; }
-
-    /// <summary>
-    /// The date and time when the collect was created. The API returns this value in ISO 8601 format.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
-    [JsonProperty("created_at", Order = -998)]
-    public DateTimeOffset? CreatedAt { get; set; }
-
-    /// <summary>
-    /// A number specifying the manually sorted position of this product in a custom collection. The first position is 1. This value only applies when the custom collection is viewed using the Manual sort order.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
-    [JsonProperty("position", Order = -996)]
-    public long? Position { get; set; }
 
     /// <summary>
     /// The unique numeric identifier for the product in the custom collection.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
-    [JsonProperty("product_id", Order = -999)]
+    [JsonProperty("product_id")]
     public long? ProductId { get; set; }
 
     /// <summary>
-    /// This is the same value as position but padded with leading zeroes to make it alphanumeric-sortable.
+    /// The date and time when the collect was created. The API returns this value in ISO 8601 format.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-995)]
-    [JsonProperty("sort_value", Order = -995)]
-    public string? SortValue { get; set; }
+    [JsonProperty("created_at")]
+    public DateTimeOffset? CreatedAt { get; set; }
 
     /// <summary>
     /// The date and time when the collect was last updated. The API returns this value in ISO 8601 format.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
-    [JsonProperty("updated_at", Order = -997)]
+    [JsonProperty("updated_at")]
     public DateTimeOffset? UpdatedAt { get; set; }
+
+    /// <summary>
+    /// A number specifying the manually sorted position of this product in a custom collection. The first position is 1. This value only applies when the custom collection is viewed using the Manual sort order.
+    /// </summary>
+    [JsonProperty("position")]
+    public long? Position { get; set; }
+
+    /// <summary>
+    /// This is the same value as position but padded with leading zeroes to make it alphanumeric-sortable.
+    /// </summary>
+    [JsonProperty("sort_value")]
+    public string? SortValue { get; set; }
 }

@@ -12,7 +12,7 @@ namespace AnointedAutomation.Compliance.Tests
     /// Audits the GDPR fixtures end to end: every known gap in the gap fixture must be flagged, the clean fixture must
     /// contain no failing control, and the controls that need a document must never report a pass.
     /// </summary>
-    public sealed class GdprAuditorTests : IDisposable
+    public class GdprAuditorTests : IDisposable
     {
         /// <summary>
         /// The throwaway roots this test class creates, removed when the class is disposed.

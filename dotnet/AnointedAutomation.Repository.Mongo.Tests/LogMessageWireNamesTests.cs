@@ -26,7 +26,13 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 {
     public class LogMessageWireNamesTests
     {
-        private static readonly string[] BsonValueNames = { "_id", "messageType", "timeStamp", "callerLineNumber" };
+        private static readonly string[] ReferenceNames =
+        {
+            "LocalOperationName", "Message", "MessageSource", "ExceptionType", "CallerMemberName",
+            "CallerFilePath", "Category", "StoreSlug", "Properties",
+        };
+
+        private static readonly string[] ValueNames = { "id", "messageType", "timeStamp", "callerLineNumber" };
 
         private static readonly string[] CamelCasedReferenceNames =
         {
@@ -34,164 +40,36 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             "callerFilePath", "category", "storeSlug", "properties",
         };
 
-        private static readonly string[] CamelCasedStructuredName = { "structuredProperties" };
-        private static readonly string[] ReferenceNames =
-        {
-            "LocalOperationName", "Message", "MessageSource", "ExceptionType", "CallerMemberName",
-            "CallerFilePath", "Category", "StoreSlug", "Properties",
-        };
-
         // The in-memory StructuredProperties (internal setter) is ignored by System.Text.Json but written by Newtonsoft.Json and the driver.
         private static readonly string[] StructuredName = { "StructuredProperties" };
 
-        private static readonly string[] ValueNames = { "id", "messageType", "timeStamp", "callerLineNumber" };
+        private static readonly string[] CamelCasedStructuredName = { "structuredProperties" };
 
-        [Fact]
-        public void Bson_DriverDefaults_WritePascalReferenceAndCamelValueNames()
+        private static readonly string[] BsonValueNames = { "_id", "messageType", "timeStamp", "callerLineNumber" };
+
+        private static LogMessage FullySet()
         {
-            BsonDocument document = ToBson(FullySet(), false);
-
-            Assert.Equal(Expected(BsonValueNames, ReferenceNames, StructuredName), Sorted(document.Names));
+            LogMessage log = LogMessage.Error("boom", new InvalidOperationException("x"), ("orderId", 5));
+            log.StoreSlug = "shop";
+            return log;
         }
 
-        [Fact]
-        public void Bson_HybridConvention_DoesNotWriteTheOldLowercaseReferenceNames()
+        private static string[] Sorted(IEnumerable<string> names)
         {
-            BsonDocument document = ToBson(FullySet(), true);
-
-            Assert.False(document.Contains("message"));
-            Assert.False(document.Contains("messageSource"));
-            Assert.False(document.Contains("localOperationName"));
+            return names.OrderBy(n => n, StringComparer.Ordinal).ToArray();
         }
 
-        [Fact]
-        public void Bson_HybridConvention_RoundTrips()
+        private static string[] Expected(params IEnumerable<string>[] groups)
         {
-            LogMessage original = FullySet();
-
-            LogMessage copy = FromBson(ToBson(original, true), true);
-
-            AssertSameMembers(original, copy);
+            return Sorted(groups.SelectMany(g => g));
         }
 
-        [Fact]
-        public void Bson_HybridConvention_WritesPascalReferenceAndCamelValueNames()
+        private static string[] JsonNames(string json)
         {
-            BsonDocument document = ToBson(FullySet(), true);
-
-            Assert.Equal(Expected(BsonValueNames, ReferenceNames, StructuredName), Sorted(document.Names));
-            Assert.StartsWith("boom", document["Message"].AsString, StringComparison.Ordinal);
-        }
-
-        [Fact]
-        public void Newtonsoft_CamelCaseResolver_WritesAllCamelCaseNames()
-        {
-            string json = JsonConvert.SerializeObject(FullySet(), new JsonSerializerSettings { ContractResolver = new CamelCasePropertyNamesContractResolver() });
-
-            Assert.Equal(Expected(ValueNames, CamelCasedReferenceNames, CamelCasedStructuredName), JsonNames(json));
-        }
-
-        [Fact]
-        public void Newtonsoft_Default_RoundTrips()
-        {
-            LogMessage original = FullySet();
-
-            LogMessage? copy = JsonConvert.DeserializeObject<LogMessage>(JsonConvert.SerializeObject(original));
-
-            AssertSameMembers(original, copy);
-        }
-
-        [Fact]
-        public void Newtonsoft_Default_WritesPascalReferenceAndCamelValueNames()
-        {
-            string json = JsonConvert.SerializeObject(FullySet(), new JsonSerializerSettings { ContractResolver = new DefaultContractResolver() });
-
-            Assert.Equal(Expected(ValueNames, ReferenceNames, StructuredName), JsonNames(json));
-        }
-
-        [Fact]
-        public void Newtonsoft_ReadsThePascalReferenceNames()
-        {
-            string json = "{\"id\":3,\"Message\":\"m\",\"MessageSource\":\"s\",\"LocalOperationName\":\"o\",\"messageType\":1,\"ExceptionType\":\"e\",\"StoreSlug\":\"x\"}";
-
-            LogMessage? log = JsonConvert.DeserializeObject<LogMessage>(json);
-
-            Assert.NotNull(log);
-            Assert.Equal(3, log.id);
-            Assert.Equal("m", log.Message);
-            Assert.Equal("s", log.MessageSource);
-            Assert.Equal("o", log.LocalOperationName);
-            Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Equal("e", log.ExceptionType);
-            Assert.Equal("x", log.StoreSlug);
-        }
-
-        [Fact]
-        public void SystemTextJson_CamelCasePolicy_WritesAllCamelCaseNames()
-        {
-            JsonSerializerOptions options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-
-            string json = System.Text.Json.JsonSerializer.Serialize(FullySet(), options);
-
-            Assert.Equal(Expected(ValueNames, CamelCasedReferenceNames), JsonNames(json));
-        }
-
-        [Fact]
-        public void SystemTextJson_HybridConvention_RoundTrips()
-        {
-            LogMessage original = FullySet();
-
-            LogMessage? copy = System.Text.Json.JsonSerializer.Deserialize<LogMessage>(System.Text.Json.JsonSerializer.Serialize(original, JsonCasingConvention.Options), JsonCasingConvention.Options);
-
-            AssertSameMembers(original, copy);
-        }
-
-        [Fact]
-        public void SystemTextJson_HybridConvention_WritesPascalReferenceAndCamelValueNames()
-        {
-            string json = System.Text.Json.JsonSerializer.Serialize(FullySet(), JsonCasingConvention.Options);
-
-            Assert.Equal(Expected(ValueNames, ReferenceNames), JsonNames(json));
-        }
-
-        [Fact]
-        public void SystemTextJson_Plain_DoesNotWriteTheOldLowercaseReferenceNames()
-        {
-            string json = System.Text.Json.JsonSerializer.Serialize(FullySet());
-
-            string[] names = JsonNames(json);
-            Assert.DoesNotContain("message", names);
-            Assert.DoesNotContain("messageSource", names);
-            Assert.DoesNotContain("localOperationName", names);
-        }
-
-        [Fact]
-        public void SystemTextJson_Plain_RoundTrips()
-        {
-            LogMessage original = FullySet();
-
-            LogMessage? copy = System.Text.Json.JsonSerializer.Deserialize<LogMessage>(System.Text.Json.JsonSerializer.Serialize(original));
-
-            AssertSameMembers(original, copy);
-        }
-
-        [Fact]
-        public void SystemTextJson_Plain_WritesPascalReferenceAndCamelValueNames()
-        {
-            string json = System.Text.Json.JsonSerializer.Serialize(FullySet());
-
-            Assert.Equal(Expected(ValueNames, ReferenceNames), JsonNames(json));
-        }
-
-        [Fact]
-        public void SystemTextJson_StructuredPropertiesStayOutOfTheWire()
-        {
-            LogMessage log = FullySet();
-            Assert.NotNull(log.StructuredProperties);
-
-            string json = System.Text.Json.JsonSerializer.Serialize(log);
-
-            Assert.DoesNotContain("tructuredProperties", json, StringComparison.OrdinalIgnoreCase);
+            using (JsonDocument document = JsonDocument.Parse(json))
+            {
+                return Sorted(document.RootElement.EnumerateObject().Select(p => p.Name));
+            }
         }
 
         private static void AssertSameMembers(LogMessage original, LogMessage? copy)
@@ -225,9 +103,14 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             return new BsonClassMapSerializer<LogMessage>(map);
         }
 
-        private static string[] Expected(params IEnumerable<string>[] groups)
+        private static BsonDocument ToBson(LogMessage log, bool hybrid)
         {
-            return Sorted(groups.SelectMany(g => g));
+            BsonDocument document = new BsonDocument();
+            using (MongoDB.Bson.IO.BsonDocumentWriter writer = new MongoDB.Bson.IO.BsonDocumentWriter(document))
+            {
+                BsonSerializerFor(hybrid).Serialize(BsonSerializationContext.CreateRoot(writer), log);
+            }
+            return document;
         }
 
         private static LogMessage FromBson(BsonDocument document, bool hybrid)
@@ -238,34 +121,152 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             }
         }
 
-        private static LogMessage FullySet()
+        [Fact]
+        public void SystemTextJson_Plain_WritesPascalReferenceAndCamelValueNames()
         {
-            LogMessage log = LogMessage.Error("boom", new InvalidOperationException("x"), ("orderId", 5));
-            log.StoreSlug = "shop";
-            return log;
+            string json = System.Text.Json.JsonSerializer.Serialize(FullySet());
+
+            Assert.Equal(Expected(ValueNames, ReferenceNames), JsonNames(json));
         }
 
-        private static string[] JsonNames(string json)
+        [Fact]
+        public void SystemTextJson_CamelCasePolicy_WritesAllCamelCaseNames()
         {
-            using (JsonDocument document = JsonDocument.Parse(json))
-            {
-                return Sorted(document.RootElement.EnumerateObject().Select(p => p.Name));
-            }
+            JsonSerializerOptions options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+            string json = System.Text.Json.JsonSerializer.Serialize(FullySet(), options);
+
+            Assert.Equal(Expected(ValueNames, CamelCasedReferenceNames), JsonNames(json));
         }
 
-        private static string[] Sorted(IEnumerable<string> names)
+        [Fact]
+        public void SystemTextJson_HybridConvention_WritesPascalReferenceAndCamelValueNames()
         {
-            return names.OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            string json = System.Text.Json.JsonSerializer.Serialize(FullySet(), JsonCasingConvention.Options);
+
+            Assert.Equal(Expected(ValueNames, ReferenceNames), JsonNames(json));
         }
 
-        private static BsonDocument ToBson(LogMessage log, bool hybrid)
+        [Fact]
+        public void SystemTextJson_Plain_DoesNotWriteTheOldLowercaseReferenceNames()
         {
-            BsonDocument document = new BsonDocument();
-            using (MongoDB.Bson.IO.BsonDocumentWriter writer = new MongoDB.Bson.IO.BsonDocumentWriter(document))
-            {
-                BsonSerializerFor(hybrid).Serialize(BsonSerializationContext.CreateRoot(writer), log);
-            }
-            return document;
+            string json = System.Text.Json.JsonSerializer.Serialize(FullySet());
+
+            string[] names = JsonNames(json);
+            Assert.DoesNotContain("message", names);
+            Assert.DoesNotContain("messageSource", names);
+            Assert.DoesNotContain("localOperationName", names);
+        }
+
+        [Fact]
+        public void SystemTextJson_Plain_RoundTrips()
+        {
+            LogMessage original = FullySet();
+
+            LogMessage? copy = System.Text.Json.JsonSerializer.Deserialize<LogMessage>(System.Text.Json.JsonSerializer.Serialize(original));
+
+            AssertSameMembers(original, copy);
+        }
+
+        [Fact]
+        public void SystemTextJson_HybridConvention_RoundTrips()
+        {
+            LogMessage original = FullySet();
+
+            LogMessage? copy = System.Text.Json.JsonSerializer.Deserialize<LogMessage>(System.Text.Json.JsonSerializer.Serialize(original, JsonCasingConvention.Options), JsonCasingConvention.Options);
+
+            AssertSameMembers(original, copy);
+        }
+
+        [Fact]
+        public void SystemTextJson_StructuredPropertiesStayOutOfTheWire()
+        {
+            LogMessage log = FullySet();
+            Assert.NotNull(log.StructuredProperties);
+
+            string json = System.Text.Json.JsonSerializer.Serialize(log);
+
+            Assert.DoesNotContain("tructuredProperties", json, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public void Newtonsoft_Default_WritesPascalReferenceAndCamelValueNames()
+        {
+            string json = JsonConvert.SerializeObject(FullySet(), new JsonSerializerSettings { ContractResolver = new DefaultContractResolver() });
+
+            Assert.Equal(Expected(ValueNames, ReferenceNames, StructuredName), JsonNames(json));
+        }
+
+        [Fact]
+        public void Newtonsoft_CamelCaseResolver_WritesAllCamelCaseNames()
+        {
+            string json = JsonConvert.SerializeObject(FullySet(), new JsonSerializerSettings { ContractResolver = new CamelCasePropertyNamesContractResolver() });
+
+            Assert.Equal(Expected(ValueNames, CamelCasedReferenceNames, CamelCasedStructuredName), JsonNames(json));
+        }
+
+        [Fact]
+        public void Newtonsoft_Default_RoundTrips()
+        {
+            LogMessage original = FullySet();
+
+            LogMessage? copy = JsonConvert.DeserializeObject<LogMessage>(JsonConvert.SerializeObject(original));
+
+            AssertSameMembers(original, copy);
+        }
+
+        [Fact]
+        public void Newtonsoft_ReadsThePascalReferenceNames()
+        {
+            string json = "{\"id\":3,\"Message\":\"m\",\"MessageSource\":\"s\",\"LocalOperationName\":\"o\",\"messageType\":1,\"ExceptionType\":\"e\",\"StoreSlug\":\"x\"}";
+
+            LogMessage? log = JsonConvert.DeserializeObject<LogMessage>(json);
+
+            Assert.NotNull(log);
+            Assert.Equal(3, log.id);
+            Assert.Equal("m", log.Message);
+            Assert.Equal("s", log.MessageSource);
+            Assert.Equal("o", log.LocalOperationName);
+            Assert.Equal(MessageType.Warning, log.messageType);
+            Assert.Equal("e", log.ExceptionType);
+            Assert.Equal("x", log.StoreSlug);
+        }
+
+        [Fact]
+        public void Bson_DriverDefaults_WritePascalReferenceAndCamelValueNames()
+        {
+            BsonDocument document = ToBson(FullySet(), false);
+
+            Assert.Equal(Expected(BsonValueNames, ReferenceNames, StructuredName), Sorted(document.Names));
+        }
+
+        [Fact]
+        public void Bson_HybridConvention_WritesPascalReferenceAndCamelValueNames()
+        {
+            BsonDocument document = ToBson(FullySet(), true);
+
+            Assert.Equal(Expected(BsonValueNames, ReferenceNames, StructuredName), Sorted(document.Names));
+            Assert.StartsWith("boom", document["Message"].AsString, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void Bson_HybridConvention_DoesNotWriteTheOldLowercaseReferenceNames()
+        {
+            BsonDocument document = ToBson(FullySet(), true);
+
+            Assert.False(document.Contains("message"));
+            Assert.False(document.Contains("messageSource"));
+            Assert.False(document.Contains("localOperationName"));
+        }
+
+        [Fact]
+        public void Bson_HybridConvention_RoundTrips()
+        {
+            LogMessage original = FullySet();
+
+            LogMessage copy = FromBson(ToBson(original, true), true);
+
+            AssertSameMembers(original, copy);
         }
     }
 }

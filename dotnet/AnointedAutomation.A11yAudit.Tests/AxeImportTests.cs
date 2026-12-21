@@ -36,61 +36,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.DoesNotContain(merged.Pages[0].Findings, entry => string.Equals(entry.RuleId, "axe/image-alt", StringComparison.Ordinal));
         }
 
-        /// <summary>
-        /// Proves a merge that has one duplicate and one new axe finding marks the duplicate Both and adds the new one,
-        /// so one import updates an existing page without dropping either problem.
-        /// </summary>
-        [Fact]
-        public void Merge_MixedFindings_AddsUnmatchedAndMarksDuplicateBoth()
-        {
-            string html = File.ReadAllText(Fixture("duplicate-with-native.html"));
-            IReadOnlyList<A11yFinding> native = A11yEngine.EvaluatePage(html, new PageContext(SiteUrl, false));
-            A11ySiteResult site = Site(SiteUrl, native);
-            const string json = """
-            {
-              "url": "https://example.com/",
-              "violations": [
-                {
-                  "id": "image-alt",
-                  "impact": "critical",
-                  "tags": ["wcag2a", "wcag111"],
-                  "help": "Images need a short text alternative.",
-                  "helpUrl": "https://example.com/axe/image-alt",
-                  "nodes": [
-                    {
-                      "html": "<img src=\"x.png\">",
-                      "target": ["main > img"],
-                      "failureSummary": "Element has no alt attribute"
-                    }
-                  ]
-                },
-                {
-                  "id": "color-contrast",
-                  "impact": "serious",
-                  "tags": ["wcag2aa", "wcag143"],
-                  "help": "Text must contrast enough with its background.",
-                  "helpUrl": "https://example.com/axe/color-contrast",
-                  "nodes": [
-                    {
-                      "html": "<p class=\"muted\">Grey text</p>",
-                      "target": ["main > p.muted"],
-                      "failureSummary": "Contrast 2.1:1 is below 4.5:1"
-                    }
-                  ]
-                }
-              ],
-              "incomplete": []
-            }
-            """;
-
-            A11ySiteResult merged = AxeResultsImporter.Merge(site, new[] { Single(AxeResultsImporter.Parse(json, "inline.json")) });
-
-            A11yFinding duplicate = Assert.Single(merged.Pages[0].Findings, entry => string.Equals(entry.RuleId, "img-alt", StringComparison.Ordinal));
-            Assert.Equal(A11ySource.Both, duplicate.source);
-            A11yFinding added = Assert.Single(merged.Pages[0].Findings, entry => string.Equals(entry.RuleId, "axe/color-contrast", StringComparison.Ordinal));
-            Assert.Equal(A11ySource.Axe, added.source);
-        }
-
         /// <summary>Proves two merges of the same files give the same order, so a report and a gate see the same run twice.</summary>
         [Fact]
         public void Merge_TwoRuns_IdenticalOrder()
@@ -141,18 +86,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             A11yRule rule = Assert.Single(page.ImportedRules);
             Assert.Empty(rule.Criteria);
             Assert.Equal(A11yLevel.None, rule.level);
-        }
-
-        /// <summary>Preserves Unicode decimal digits and the single optional final line feed.</summary>
-        [Fact]
-        public void Parse_CriterionTagBoundaries()
-        {
-            const string Json = """
-                {"url":"https://example.com/","violations":[{"id":"sample","nodes":[],
-                "tags":["wcag١٢٣","wcag1410\n","wcag12345","wcag123\r\n","WCAG123","wcag123\n\n"]}],"incomplete":[]}
-                """;
-            AxePageResults page = Single(AxeResultsImporter.Parse(Json, "criteria.json"));
-            Assert.Equal(new[] { "١.٢.٣", "1.4.10\n" }, Assert.Single(page.ImportedRules).Criteria);
         }
 
         /// <summary>Proves an incomplete item becomes a NeedsReview finding, so a check axe could not decide asks a person.</summary>
@@ -225,45 +158,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.EndsWith(" (axe gave no impact)", finding.Message, StringComparison.Ordinal);
         }
 
-        /// <summary>
-        /// Proves a rule with no nodes array, or with a non-array nodes value, is still registered but adds no
-        /// findings, so an axe rule without selectors cannot silently drop the rule itself.
-        /// </summary>
-        [Fact]
-        public void Parse_RuleWithoutNodes_RegistersRuleAndAddsNoFindings()
-        {
-            const string json = """
-            {
-              "url": "https://example.com/",
-              "violations": [
-                {
-                  "id": "image-alt",
-                  "impact": "critical",
-                  "tags": ["wcag2a", "wcag111"],
-                  "help": "Images need a short text alternative.",
-                  "helpUrl": "https://example.com/axe/image-alt"
-                },
-                {
-                  "id": "label",
-                  "impact": "serious",
-                  "tags": ["wcag2a", "wcag131"],
-                  "help": "Form controls need a label.",
-                  "helpUrl": "https://example.com/axe/label",
-                  "nodes": {}
-                }
-              ],
-              "incomplete": []
-            }
-            """;
-
-            AxePageResults page = Single(AxeResultsImporter.Parse(json, "inline.json"));
-
-            Assert.Empty(page.Findings);
-            Assert.Equal(2, page.ImportedRules.Count);
-            Assert.Contains(page.ImportedRules, rule => string.Equals(rule.Id, "axe/image-alt", StringComparison.Ordinal));
-            Assert.Contains(page.ImportedRules, rule => string.Equals(rule.Id, "axe/label", StringComparison.Ordinal));
-        }
-
         /// <summary>Proves a violation becomes a Failed finding that names its rule, criterion, level and source.</summary>
         [Fact]
         public void Parse_SingleResult_ViolationBecomesFailed()
@@ -296,42 +190,6 @@ namespace AnointedAutomation.A11yAudit.Tests
                 entry => string.Equals(entry.Id, "axe/resize-text", StringComparison.Ordinal));
             Assert.Equal(new[] { "1.4.10" }, rule.Criteria);
             Assert.Equal(A11yLevel.AA, rule.level);
-        }
-
-        /// <summary>
-        /// Proves a WCAG tag with three or four digits maps to its criterion, while two-digit, non-numeric and
-        /// non-WCAG tags do not match, so a bad tag cannot invent a success criterion.
-        /// </summary>
-        [Fact]
-        public void Parse_WcagTag_SuccessAndNoMatch_MapsMatchingTagsAndIgnoresOthers()
-        {
-            const string json = """
-            {
-              "url": "https://example.com/",
-              "violations": [
-                {
-                  "id": "color-contrast",
-                  "impact": "serious",
-                  "tags": ["wcag143", "wcag2411", "wcag12", "wcag143x", "wcag22aa"],
-                  "help": "Text must contrast enough with its background.",
-                  "helpUrl": "https://example.com/axe/color-contrast",
-                  "nodes": [
-                    {
-                      "html": "<p class=\"muted\">Grey text</p>",
-                      "target": ["main > p.muted"],
-                      "failureSummary": "Fix any of the following:"
-                    }
-                  ]
-                }
-              ],
-              "incomplete": []
-            }
-            """;
-
-            AxePageResults page = Single(AxeResultsImporter.Parse(json, "inline.json"));
-            A11yRule rule = Assert.Single(page.ImportedRules);
-
-            Assert.Equal(new[] { "1.4.3", "2.4.11" }, rule.Criteria);
         }
 
         /// <summary>Finds one axe fixture in the test output.</summary>

@@ -1,10 +1,5 @@
 # Changelog: AnointedAutomation.Analyzers
 
-## 1.2.0
-
-- Add AA0019 (Error): a method, constructor, local function or delegate with more than 7 parameters is reported unless a same-named overload with at most 7 parameters and at least the same accessibility exists. `aa0019.max_parameters` sets the maximum.
-- The package now ships `build/AnointedAutomation.Analyzers.globalconfig` (added as a global analyzer config) that turns SonarAnalyzer S107 off, because AA0019 replaces it.
-
 ## 1.1.0
 
 - Add AA0011 through AA0018 and a shared Roslyn action to organize members within a type.

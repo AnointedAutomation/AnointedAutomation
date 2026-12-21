@@ -35,22 +35,10 @@ namespace AnointedAutomation.Concepts.Conscience
             Description = description;
         }
 
-        /// <summary>What the agent is, in plain words.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string Description { get; }
-
         /// <summary>The stable identity of the agent.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Id { get; }
 
-        /// <inheritdoc/>
-        public override string ToString()
-        {
-            System.Text.StringBuilder builder = new System.Text.StringBuilder(nameof(DescribedAgent));
-            builder.Append(" { ");
-            builder.Append("Id = ").Append(Id);
-            builder.Append(", Description = ").Append(Description);
-            return builder.Append(" }").ToString();
-        }
+        /// <summary>What the agent is, in plain words.</summary>
+        public string Description { get; }
     }
 }

@@ -13,70 +13,57 @@ namespace AnointedAutomation.Shopify;
 /// </summary>
 public class ShopifyPaymentsTransaction : ShopifyObject
 {
-    /// <summary>Gets or sets the amount.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-995)]
-    [JsonProperty("amount", Order = -995)]
-    public decimal? Amount { get; set; }
+    /// <summary>Gets or sets the type.</summary>
+    [JsonProperty("type")]
+    public string? Type { get; set; }
 
-    /// <summary>Gets or sets the currency.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
-    [JsonProperty("currency", Order = -996)]
-    public string? Currency { get; set; }
-
-    /// <summary>Gets or sets the fee.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-994)]
-    [JsonProperty("fee", Order = -994)]
-    public decimal? Fee { get; set; }
-
-    /// <summary>Gets or sets the net.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-993)]
-    [JsonProperty("net", Order = -993)]
-    public decimal? Net { get; set; }
+    /// <summary>Gets or sets the test.</summary>
+    [JsonProperty("test")]
+    public bool Test { get; set; }
 
     /// <summary>Gets or sets the payout ID.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
-    [JsonProperty("payout_id", Order = -998)]
+    [JsonProperty("payout_id")]
     public long? PayoutId { get; set; }
 
     /// <summary>Gets or sets the payout status.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
-    [JsonProperty("payout_status", Order = -997)]
+    [JsonProperty("payout_status")]
     public string? PayoutStatus { get; set; }
 
-    /// <summary>Gets or sets the processed at.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-988)]
-    [JsonProperty("processed_at", Order = -988)]
-    public DateTimeOffset? ProcessedAt { get; set; }
+    /// <summary>Gets or sets the currency.</summary>
+    [JsonProperty("currency")]
+    public string? Currency { get; set; }
+
+    /// <summary>Gets or sets the amount.</summary>
+    [JsonProperty("amount")]
+    public decimal? Amount { get; set; }
+
+    /// <summary>Gets or sets the fee.</summary>
+    [JsonProperty("fee")]
+    public decimal? Fee { get; set; }
+
+    /// <summary>Gets or sets the net.</summary>
+    [JsonProperty("net")]
+    public decimal? Net { get; set; }
 
     /// <summary>Gets or sets the source ID.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-992)]
-    [JsonProperty("source_id", Order = -992)]
+    [JsonProperty("source_id")]
     public long? SourceId { get; set; }
 
-    /// <summary>Gets or sets the source order ID.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-989)]
-    [JsonProperty("source_order_id", Order = -989)]
-    public long? SourceOrderId { get; set; }
-
-    /// <summary>Gets or sets the source order transaction ID.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-990)]
-    [JsonProperty("source_order_transaction_id", Order = -990)]
-    public long? SourceOrderTransactionId { get; set; }
-
     /// <summary>Gets or sets the source type.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-991)]
-    [JsonProperty("source_type", Order = -991)]
+    [JsonProperty("source_type")]
     public string? SourceType { get; set; }
 
-    /// <summary>Gets or sets the test.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
-    [JsonProperty("test", Order = -999)]
-    public bool Test { get; set; }
+    /// <summary>Gets or sets the source order transaction ID.</summary>
+    [JsonProperty("source_order_transaction_id")]
+    public long? SourceOrderTransactionId { get; set; }
 
-    /// <summary>Gets or sets the type.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
-    [JsonProperty("type", Order = -1000)]
-    public string? Type { get; set; }
+    /// <summary>Gets or sets the source order ID.</summary>
+    [JsonProperty("source_order_id")]
+    public long? SourceOrderId { get; set; }
+
+    /// <summary>Gets or sets the processed at.</summary>
+    [JsonProperty("processed_at")]
+    public DateTimeOffset? ProcessedAt { get; set; }
 
 
 }

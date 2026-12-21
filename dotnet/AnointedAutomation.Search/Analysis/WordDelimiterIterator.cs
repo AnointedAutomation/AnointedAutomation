@@ -44,13 +44,19 @@ namespace AnointedAutomation.Search.Analysis
 
         internal static int GetType(char ch)
         {
-            UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory(ch);
-            switch (category)
+            switch (CharUnicodeInfo.GetUnicodeCategory(ch))
             {
                 case UnicodeCategory.UppercaseLetter:
                     return Upper;
                 case UnicodeCategory.LowercaseLetter:
                     return Lower;
+                case UnicodeCategory.TitlecaseLetter:
+                case UnicodeCategory.ModifierLetter:
+                case UnicodeCategory.OtherLetter:
+                case UnicodeCategory.NonSpacingMark:
+                case UnicodeCategory.EnclosingMark:
+                case UnicodeCategory.SpacingCombiningMark:
+                    return Alpha;
                 case UnicodeCategory.DecimalDigitNumber:
                 case UnicodeCategory.LetterNumber:
                 case UnicodeCategory.OtherNumber:
@@ -58,7 +64,7 @@ namespace AnointedAutomation.Search.Analysis
                 case UnicodeCategory.Surrogate:
                     return Alpha | Digit;
                 default:
-                    return GetLetterOrDelimiterType(category);
+                    return SubwordDelim;
             }
         }
 
@@ -92,13 +98,8 @@ namespace AnointedAutomation.Search.Analysis
                 _skipPossessive = false;
             }
             int lastType = 0;
-            while (Current < _endBounds)
+            while (Current < _endBounds && IsSubwordDelim(lastType = CharType(_text[Current])))
             {
-                lastType = CharType(_text[Current]);
-                if (!IsSubwordDelim(lastType))
-                {
-                    break;
-                }
                 Current++;
             }
             if (Current >= _endBounds)
@@ -194,25 +195,6 @@ namespace AnointedAutomation.Search.Analysis
                 && (pos == _endBounds || IsSubwordDelim(CharType(_text[pos])));
         }
 
-        private static int GetLetterOrDelimiterType(UnicodeCategory category)
-        {
-            switch (category)
-            {
-                case UnicodeCategory.TitlecaseLetter:
-                case UnicodeCategory.ModifierLetter:
-                case UnicodeCategory.OtherLetter:
-                case UnicodeCategory.NonSpacingMark:
-                case UnicodeCategory.EnclosingMark:
-                case UnicodeCategory.SpacingCombiningMark:
-                    return Alpha;
-                default:
-                    return SubwordDelim;
-            }
-        }
-
-        private static bool IsAlphaNumericBoundary(int previous, int current) =>
-            (IsAlpha(previous) && IsDigit(current)) || (IsDigit(previous) && IsAlpha(current));
-
         private bool IsBreak(int lastType, int type)
         {
             if ((type & lastType) != 0)
@@ -227,7 +209,7 @@ namespace AnointedAutomation.Search.Analysis
             {
                 return false;
             }
-            else if (!_splitOnNumerics && IsAlphaNumericBoundary(lastType, type))
+            else if (!_splitOnNumerics && ((IsAlpha(lastType) && IsDigit(type)) || (IsDigit(lastType) && IsAlpha(type))))
             {
                 return false;
             }

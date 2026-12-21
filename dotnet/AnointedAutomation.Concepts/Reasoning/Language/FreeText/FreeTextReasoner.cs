@@ -15,14 +15,17 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
     public sealed class FreeTextReasoner
     {
         private readonly IStructuredLanguageModel model;
+        private readonly FreeTextAnswerParser parser;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="FreeTextReasoner"/> class.
         /// </summary>
         /// <param name="model">The language model.</param>
-        public FreeTextReasoner(IStructuredLanguageModel model)
+        /// <param name="parser">The reply parser.</param>
+        public FreeTextReasoner(IStructuredLanguageModel model, FreeTextAnswerParser parser)
         {
             this.model = ReasoningGuard.NotNull(model, nameof(model));
+            this.parser = ReasoningGuard.NotNull(parser, nameof(parser));
         }
 
         /// <summary>
@@ -36,13 +39,13 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         /// <param name="question">The question.</param>
         /// <param name="cancellationToken">Cancellation.</param>
         /// <returns>The answer.</returns>
-        /// <exception cref="InterpretationRejectedException">The reply failed validation.</exception>
+        /// <exception cref="InterpretationRejected">The reply failed validation.</exception>
         public async Task<FreeTextAnswer> Ask(FreeTextQuestion question, CancellationToken cancellationToken)
         {
             ReasoningGuard.NotNull(question, nameof(question));
             ComposedPrompt prompt = FreeTextPromptComposer.Compose(question);
             string reply = await model.Complete(prompt.Text, FreeTextPromptComposer.ReplySchema, cancellationToken).ConfigureAwait(false);
-            return FreeTextAnswerParser.Parse(reply, prompt.Id, model.Name);
+            return parser.Parse(reply, prompt.Id, model.Name);
         }
     }
 }

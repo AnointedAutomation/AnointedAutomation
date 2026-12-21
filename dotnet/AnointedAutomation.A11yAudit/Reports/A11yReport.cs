@@ -19,14 +19,6 @@ namespace AnointedAutomation.A11yAudit
         private readonly List<PageSection> _pages;
         private readonly List<TopFix> _topFixes;
 
-        /// <summary>Creates a report with the detailed and clean pages grouped together.</summary>
-        public A11yReport(string siteUrl, string verdict, DateOnly generatedOn, IReadOnlyList<ImpactCount> counts,
-            IReadOnlyList<TopFix> topFixes, (IReadOnlyList<PageSection> Detailed, IReadOnlyList<string> Clean) pages,
-            IReadOnlyList<CannotCheckItem> cannotCheck)
-            : this(siteUrl, verdict, generatedOn, counts, topFixes, pages.Detailed, pages.Clean, cannotCheck)
-        {
-        }
-
         /// <summary>Creates a report.</summary>
         /// <param name="siteUrl">The site the report is about. Not null or blank.</param>
         /// <param name="verdict">The one-paragraph verdict. Not null or blank.</param>
@@ -39,7 +31,6 @@ namespace AnointedAutomation.A11yAudit
         /// <exception cref="ArgumentException">
         /// The site URL or the verdict is blank, or a list is null.
         /// </exception>
-        [System.Text.Json.Serialization.JsonConstructor]
         public A11yReport(
             string siteUrl,
             string verdict,

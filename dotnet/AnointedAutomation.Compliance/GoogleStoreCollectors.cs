@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.Compliance
@@ -65,8 +64,6 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class GoogleTargetApiCollector : AppStoreCollector
     {
-        private const string TargetSdkKey = "targetSdk";
-
         /// <summary>
         /// Creates the collector.
         /// </summary>
@@ -101,7 +98,7 @@ namespace AnointedAutomation.Compliance
                 result.Findings.Add(At(
                     FindingSeverity.High,
                     "The target API level could not be read from AndroidManifest.xml or the Gradle files.",
-                    TargetSdkKey));
+                    "targetSdk"));
                 return;
             }
 
@@ -111,18 +108,18 @@ namespace AnointedAutomation.Compliance
                 result.Findings.Add(At(
                     FindingSeverity.High,
                     "targetSdkVersion is " + target.Value + " but Google Play requires at least " + AppStoreAuditor.RequiredTargetApiLevel + ".",
-                    TargetSdkKey));
+                    "targetSdk"));
                 return;
             }
 
             result.status = ControlStatus.Pass;
-            ScannedFile? source = Scan.FirstFileContaining(TargetSdkKey);
+            ScannedFile? source = Scan.FirstFileContaining("targetSdk");
             result.Evidence.Add(new EvidenceItem
             {
                 Kind = "build",
                 Description = "The app targets API level " + target.Value + ".",
                 FilePath = source == null ? null : source.Path,
-                line = source == null ? 0 : source.LineOf(TargetSdkKey)
+                line = source == null ? 0 : source.LineOf("targetSdk")
             });
         }
     }
@@ -133,31 +130,15 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class GooglePermissionsCollector : AppStoreCollector
     {
-        private const string SmsManagerName = "SmsManager";
-        private const string TelephonySmsName = "Telephony.Sms";
-
-        /// <summary>
-        /// The permissions that grant broad file access and need Play's all-files declaration.
-        /// </summary>
-        private static readonly string[] AllFilesPermissions = { "MANAGE_EXTERNAL_STORAGE" };
-
-        /// <summary>
-        /// The permissions Play restricts to exceptional use.
-        /// </summary>
-        private static readonly string[] RestrictedPermissions =
-        {
-            "READ_SMS", "SEND_SMS", "RECEIVE_SMS", "RECEIVE_MMS", "READ_CALL_LOG", "WRITE_CALL_LOG", "PROCESS_OUTGOING_CALLS"
-        };
-
         /// <summary>
         /// The permissions that need a code use, with the tokens that show it.
         /// </summary>
         private static readonly Dictionary<string, string[]> SensitivePermissions = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["READ_SMS"] = new[] { SmsManagerName, TelephonySmsName, "content://sms" },
-            ["SEND_SMS"] = new[] { SmsManagerName, TelephonySmsName, "sendTextMessage" },
-            ["RECEIVE_SMS"] = new[] { SmsManagerName, TelephonySmsName, "SMS_RECEIVED" },
-            ["RECEIVE_MMS"] = new[] { SmsManagerName, TelephonySmsName },
+            ["READ_SMS"] = new[] { "SmsManager", "Telephony.Sms", "content://sms" },
+            ["SEND_SMS"] = new[] { "SmsManager", "Telephony.Sms", "sendTextMessage" },
+            ["RECEIVE_SMS"] = new[] { "SmsManager", "Telephony.Sms", "SMS_RECEIVED" },
+            ["RECEIVE_MMS"] = new[] { "SmsManager", "Telephony.Sms" },
             ["READ_CALL_LOG"] = new[] { "CallLog" },
             ["WRITE_CALL_LOG"] = new[] { "CallLog" },
             ["PROCESS_OUTGOING_CALLS"] = new[] { "CallLog", "NEW_OUTGOING_CALL" },
@@ -177,6 +158,19 @@ namespace AnointedAutomation.Compliance
             ["WRITE_EXTERNAL_STORAGE"] = new[] { "Environment.getExternalStorage", "MediaStore" },
             ["POST_NOTIFICATIONS"] = new[] { "POST_NOTIFICATIONS", "NotificationManagerCompat" }
         };
+
+        /// <summary>
+        /// The permissions Play restricts to exceptional use.
+        /// </summary>
+        private static readonly string[] RestrictedPermissions =
+        {
+            "READ_SMS", "SEND_SMS", "RECEIVE_SMS", "RECEIVE_MMS", "READ_CALL_LOG", "WRITE_CALL_LOG", "PROCESS_OUTGOING_CALLS"
+        };
+
+        /// <summary>
+        /// The permissions that grant broad file access and need Play's all-files declaration.
+        /// </summary>
+        private static readonly string[] AllFilesPermissions = { "MANAGE_EXTERNAL_STORAGE" };
 
         /// <summary>
         /// Creates the collector.
@@ -219,62 +213,6 @@ namespace AnointedAutomation.Compliance
                 return;
             }
 
-            List<string> used = CheckPermissions(result, permissions);
-
-            if (result.Findings.Count > 0)
-            {
-                result.status = ControlStatus.Fail;
-                return;
-            }
-
-            if (used.Count > 0)
-            {
-                result.status = ControlStatus.NeedsHumanEvidence;
-                foreach (string permission in used)
-                {
-                    result.HumanEvidenceChecklist.Add("Complete the Play Console declaration for " + permission + " and capture the required demo video if Play asks for one.");
-                }
-
-                result.Evidence.Add(new EvidenceItem
-                {
-                    Kind = "manifest",
-                    Description = "Sensitive permissions used by code: " + string.Join(", ", used) + ".",
-                    FilePath = Scan.AndroidManifests[0].Path,
-                    line = 0
-                });
-                return;
-            }
-
-            result.status = ControlStatus.Pass;
-            result.Evidence.Add(new EvidenceItem
-            {
-                Kind = "manifest",
-                Description = "The manifest declares only ordinary permissions: " + string.Join(", ", permissions) + ".",
-                FilePath = Scan.AndroidManifests[0].Path,
-                line = 0
-            });
-        }
-
-        /// <summary>
-        /// Collects the declared permissions of every manifest without duplicates.
-        /// </summary>
-        /// <returns>The permission names.</returns>
-        private List<string> AllPermissions()
-        {
-            List<string> permissions = new List<string>();
-            foreach (AndroidManifestDocument manifest in Scan.AndroidManifests)
-            {
-                foreach (string permission in manifest.Permissions.Where(permission => !permissions.Contains(permission)))
-                {
-                    permissions.Add(permission);
-                }
-            }
-
-            return permissions;
-        }
-
-        private List<string> CheckPermissions(ControlResult result, List<string> permissions)
-        {
             HashSet<string> flagged = new HashSet<string>(StringComparer.Ordinal);
             foreach (string permission in permissions)
             {
@@ -320,7 +258,60 @@ namespace AnointedAutomation.Compliance
                         permission));
                 }
             }
-            return used;
+
+            if (result.Findings.Count > 0)
+            {
+                result.status = ControlStatus.Fail;
+                return;
+            }
+
+            if (used.Count > 0)
+            {
+                result.status = ControlStatus.NeedsHumanEvidence;
+                foreach (string permission in used)
+                {
+                    result.HumanEvidenceChecklist.Add("Complete the Play Console declaration for " + permission + " and capture the required demo video if Play asks for one.");
+                }
+
+                result.Evidence.Add(new EvidenceItem
+                {
+                    Kind = "manifest",
+                    Description = "Sensitive permissions used by code: " + string.Join(", ", used) + ".",
+                    FilePath = Scan.AndroidManifests[0].Path,
+                    line = 0
+                });
+                return;
+            }
+
+            result.status = ControlStatus.Pass;
+            result.Evidence.Add(new EvidenceItem
+            {
+                Kind = "manifest",
+                Description = "The manifest declares only ordinary permissions: " + string.Join(", ", permissions) + ".",
+                FilePath = Scan.AndroidManifests[0].Path,
+                line = 0
+            });
+        }
+
+        /// <summary>
+        /// Collects the declared permissions of every manifest without duplicates.
+        /// </summary>
+        /// <returns>The permission names.</returns>
+        private List<string> AllPermissions()
+        {
+            List<string> permissions = new List<string>();
+            foreach (AndroidManifestDocument manifest in Scan.AndroidManifests)
+            {
+                foreach (string permission in manifest.Permissions)
+                {
+                    if (!permissions.Contains(permission))
+                    {
+                        permissions.Add(permission);
+                    }
+                }
+            }
+
+            return permissions;
         }
     }
 
@@ -368,11 +359,14 @@ namespace AnointedAutomation.Compliance
             string? serviceName = null;
             foreach (AndroidManifestDocument manifest in Scan.AndroidManifests)
             {
-                AndroidService? service = manifest.Services.FirstOrDefault(service => HasType(service.ForegroundServiceType, "location"));
-                if (service != null)
+                foreach (AndroidService service in manifest.Services)
                 {
-                    hasLocationService = true;
-                    serviceName = service.Name;
+                    if (HasType(service.ForegroundServiceType, "location"))
+                    {
+                        hasLocationService = true;
+                        serviceName = service.Name;
+                        break;
+                    }
                 }
             }
 
@@ -422,9 +416,12 @@ namespace AnointedAutomation.Compliance
             List<string> permissions = new List<string>();
             foreach (AndroidManifestDocument manifest in Scan.AndroidManifests)
             {
-                foreach (string permission in manifest.Permissions.Where(permission => !permissions.Contains(permission)))
+                foreach (string permission in manifest.Permissions)
                 {
-                    permissions.Add(permission);
+                    if (!permissions.Contains(permission))
+                    {
+                        permissions.Add(permission);
+                    }
                 }
             }
 
@@ -444,7 +441,15 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-            return types.Split(',').Any(type => string.Equals(type.Trim(), wanted, StringComparison.OrdinalIgnoreCase));
+            foreach (string type in types.Split(','))
+            {
+                if (string.Equals(type.Trim(), wanted, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 
@@ -482,7 +487,21 @@ namespace AnointedAutomation.Compliance
 
             List<KeyValuePair<AndroidService, string>> services = new List<KeyValuePair<AndroidService, string>>();
             List<string> permissions = new List<string>();
-            CollectServices(services, permissions);
+            foreach (AndroidManifestDocument manifest in Scan.AndroidManifests)
+            {
+                foreach (AndroidService service in manifest.Services)
+                {
+                    services.Add(new KeyValuePair<AndroidService, string>(service, manifest.Path));
+                }
+
+                foreach (string permission in manifest.Permissions)
+                {
+                    if (!permissions.Contains(permission))
+                    {
+                        permissions.Add(permission);
+                    }
+                }
+            }
 
             bool declaresForegroundPermission = permissions.Contains("FOREGROUND_SERVICE");
             if (services.Count == 0 && !declaresForegroundPermission)
@@ -491,37 +510,6 @@ namespace AnointedAutomation.Compliance
                 return;
             }
 
-            CheckServiceDeclarations(result, services, permissions);
-
-            if (declaresForegroundPermission && services.Count == 0 && Scan.CodeContains("startForeground"))
-            {
-                result.Findings.Add(At(
-                    FindingSeverity.Medium,
-                    "The code starts a foreground service but the manifest declares no service.",
-                    "startForeground"));
-            }
-
-            CheckServiceTypes(result, services, permissions);
-
-            if (result.Findings.Count > 0)
-            {
-                result.status = ControlStatus.Fail;
-                return;
-            }
-
-            result.status = ControlStatus.Pass;
-            result.Evidence.Add(new EvidenceItem
-            {
-                Kind = "manifest",
-                Description = "Every declared service carries a foreground service type with its matching permission.",
-                FilePath = Scan.AndroidManifests[0].Path,
-                line = 0
-            });
-        }
-
-        private void CheckServiceDeclarations(ControlResult result, List<KeyValuePair<AndroidService, string>> services, List<string> permissions)
-        {
-            bool declaresForegroundPermission = permissions.Contains("FOREGROUND_SERVICE");
             foreach (KeyValuePair<AndroidService, string> entry in services)
             {
                 AndroidService service = entry.Key;
@@ -540,10 +528,15 @@ namespace AnointedAutomation.Compliance
                         "The service " + service.Name + " uses a foreground service type but the manifest does not request FOREGROUND_SERVICE."));
                 }
             }
-        }
 
-        private void CheckServiceTypes(ControlResult result, List<KeyValuePair<AndroidService, string>> services, List<string> permissions)
-        {
+            if (declaresForegroundPermission && services.Count == 0 && Scan.CodeContains("startForeground"))
+            {
+                result.Findings.Add(At(
+                    FindingSeverity.Medium,
+                    "The code starts a foreground service but the manifest declares no service.",
+                    "startForeground"));
+            }
+
             const string TypePrefix = "FOREGROUND_SERVICE_";
             foreach (string permission in permissions)
             {
@@ -553,7 +546,15 @@ namespace AnointedAutomation.Compliance
                 }
 
                 string type = permission.Substring(TypePrefix.Length);
-                bool found = services.Any(entry => HasType(entry.Key.ForegroundServiceType, type));
+                bool found = false;
+                foreach (KeyValuePair<AndroidService, string> entry in services)
+                {
+                    if (HasType(entry.Key.ForegroundServiceType, type))
+                    {
+                        found = true;
+                        break;
+                    }
+                }
 
                 if (!found)
                 {
@@ -563,22 +564,21 @@ namespace AnointedAutomation.Compliance
                         permission));
                 }
             }
-        }
 
-        private void CollectServices(List<KeyValuePair<AndroidService, string>> services, List<string> permissions)
-        {
-            foreach (AndroidManifestDocument manifest in Scan.AndroidManifests)
+            if (result.Findings.Count > 0)
             {
-                foreach (AndroidService service in manifest.Services)
-                {
-                    services.Add(new KeyValuePair<AndroidService, string>(service, manifest.Path));
-                }
-
-                foreach (string permission in manifest.Permissions.Where(permission => !permissions.Contains(permission)))
-                {
-                    permissions.Add(permission);
-                }
+                result.status = ControlStatus.Fail;
+                return;
             }
+
+            result.status = ControlStatus.Pass;
+            result.Evidence.Add(new EvidenceItem
+            {
+                Kind = "manifest",
+                Description = "Every declared service carries a foreground service type with its matching permission.",
+                FilePath = Scan.AndroidManifests[0].Path,
+                line = 0
+            });
         }
 
         /// <summary>
@@ -594,7 +594,15 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-            return types.Split(',').Any(type => string.Equals(type.Trim(), wanted, StringComparison.OrdinalIgnoreCase));
+            foreach (string type in types.Split(','))
+            {
+                if (string.Equals(type.Trim(), wanted, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 
@@ -604,20 +612,20 @@ namespace AnointedAutomation.Compliance
     internal sealed class GoogleAccountDeletionCollector : AppStoreCollector
     {
         /// <summary>
-        /// The tokens that show the app lets a person delete their account.
-        /// </summary>
-        private static readonly string[] DeletionTokens =
-        {
-            "deleteAccount", "deleteUser", "delete-account", "DeleteAccount", "accountDeletion"
-        };
-
-        /// <summary>
         /// The tokens that show the app lets a person create an account or sign in.
         /// </summary>
         private static readonly string[] SignUpTokens =
         {
             "FirebaseAuth", "createUser", "createUserWithEmailAndPassword", "signUp", "SignUp", "registerUser",
             "GoogleSignIn", "Auth0", "com.google.android.gms.auth"
+        };
+
+        /// <summary>
+        /// The tokens that show the app lets a person delete their account.
+        /// </summary>
+        private static readonly string[] DeletionTokens =
+        {
+            "deleteAccount", "deleteUser", "delete-account", "DeleteAccount", "accountDeletion"
         };
 
         /// <summary>
@@ -684,14 +692,14 @@ namespace AnointedAutomation.Compliance
                 Kind = "source",
                 Description = "In-app account deletion is present.",
                 FilePath = inApp!.Path,
-                line = inApp.LineOfAny(DeletionTokens)
+                line = inApp!.LineOfAny(DeletionTokens)
             });
             result.Evidence.Add(new EvidenceItem
             {
                 Kind = "url",
                 Description = "A public deletion page is referenced by the project.",
                 FilePath = web!.Path,
-                line = web.LineOf("https://")
+                line = web!.LineOf("https://")
             });
         }
 
@@ -701,10 +709,10 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file holding the URL, or null.</returns>
         private ScannedFile? FindDeletionUrl()
         {
-            Regex url = new Regex(@"https?://[^\s""'<>)\(\]]+", RegexOptions.IgnoreCase, System.TimeSpan.FromSeconds(2));
+            Regex url = new Regex(@"https?://[^\s""'<>)\(\]]+", RegexOptions.IgnoreCase);
             foreach (ScannedFile file in Scan.Files)
             {
-                foreach (Match match in url.ReadMatches(file.Text))
+                foreach (Match match in url.Matches(file.Text))
                 {
                     string value = match.Value.ToLowerInvariant();
                     if (value.Contains("delete") && (value.Contains("account") || value.Contains("data")))
@@ -724,19 +732,19 @@ namespace AnointedAutomation.Compliance
     internal sealed class GooglePlayBillingCollector : AppStoreCollector
     {
         /// <summary>
-        /// The tokens that show Play Billing is used.
-        /// </summary>
-        private static readonly string[] BillingTokens =
-        {
-            "com.android.billingclient", "BillingClient", "billing-ktx"
-        };
-
-        /// <summary>
         /// The tokens that show digital goods are sold.
         /// </summary>
         private static readonly string[] DigitalGoodsTokens =
         {
             "subscription", "subscribe", "premium", "in-app", "consumable", "BillingClient", "com.android.billingclient"
+        };
+
+        /// <summary>
+        /// The tokens that show Play Billing is used.
+        /// </summary>
+        private static readonly string[] BillingTokens =
+        {
+            "com.android.billingclient", "BillingClient", "billing-ktx"
         };
 
         /// <summary>
@@ -822,20 +830,20 @@ namespace AnointedAutomation.Compliance
     internal sealed class GoogleFamiliesCollector : AppStoreCollector
     {
         /// <summary>
-        /// The tokens that show the child-directed ad flag is set.
-        /// </summary>
-        private static readonly string[] ChildDirectedTokens =
-        {
-            "tagForChildDirectedTreatment", "setTagForChildDirectedTreatment", "ALLOW_KIDS_APPS"
-        };
-
-        /// <summary>
         /// The tokens that suggest the app may be used by children.
         /// </summary>
         private static readonly string[] ChildSignals =
         {
             "kids", "children", "childDirected", "tagForChildDirectedTreatment", "setTagForUnderAgeOfConsent",
             "targetAudience", "ALLOW_KIDS_APPS", "isChildDirected"
+        };
+
+        /// <summary>
+        /// The tokens that show the child-directed ad flag is set.
+        /// </summary>
+        private static readonly string[] ChildDirectedTokens =
+        {
+            "tagForChildDirectedTreatment", "setTagForChildDirectedTreatment", "ALLOW_KIDS_APPS"
         };
 
         /// <summary>

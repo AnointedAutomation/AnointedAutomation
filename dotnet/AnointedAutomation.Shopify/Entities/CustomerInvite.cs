@@ -12,38 +12,33 @@ namespace AnointedAutomation.Shopify;
 public class CustomerInvite : ShopifyObject
 {
     /// <summary>
-    /// blind copy addresses
+    /// The email address of the customer to be invited
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
-    [JsonProperty("bcc", Order = -996)]
-    public IEnumerable<string>? Bcc { get; set; }
-
-    /// <summary>
-    /// a custom message to include
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
-    [JsonProperty("custom_message", Order = -997)]
-    public string? CustomMessage { get; set; }
+    [JsonProperty("to")]
+    public string? To { get; set; }
 
     /// <summary>
     /// The sender of the email
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
-    [JsonProperty("from", Order = -999)]
+    [JsonProperty("from")]
     public string? From { get; set; }
 
     /// <summary>
     /// the subject
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
-    [JsonProperty("subject", Order = -998)]
+    [JsonProperty("subject")]
     public string? Subject { get; set; }
 
     /// <summary>
-    /// The email address of the customer to be invited
+    /// a custom message to include
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
-    [JsonProperty("to", Order = -1000)]
-    public string? To { get; set; }
+    [JsonProperty("custom_message")]
+    public string? CustomMessage { get; set; }
+
+    /// <summary>
+    /// blind copy addresses
+    /// </summary>
+    [JsonProperty("bcc")]
+    public IEnumerable<string>? Bcc { get; set; }
 
 }

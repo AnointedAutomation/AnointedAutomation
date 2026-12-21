@@ -52,7 +52,7 @@ using AnointedAutomation.Concepts.Reasoning.Hybrid;
 using AnointedAutomation.Concepts.Reasoning.Language;
 
 ILanguageModel claude = services.GetRequiredService<ILanguageModel>();
-LanguageReasoner language = new LanguageReasoner(claude, TimeProvider.System);
+LanguageReasoner language = new LanguageReasoner(claude, new InterpretationParser(), TimeProvider.System);
 InterpretationLedger ledger = new InterpretationLedger(new InMemoryInterpretationStore(), ownerOnlyPolicy, TimeProvider.System);
 HybridReasoner reasoner = new HybridReasoner(new CanonReasoner(TimeProvider.System), language, ledger, new OwnerScope("chat-123"));
 
@@ -67,7 +67,7 @@ policy must allow only the owner's `Reviewer` (there is no default policy).
 
 - One Messages API request per question. The core prompt asks for every field at once, and the reply is constrained
   with structured outputs (`output_config.format`, a JSON schema built from `PromptComposer.ReplySchema`). The core
-  `InterpretationParser` still validates every reply and throws `InterpretationRejectedException` for anything malformed.
+  `InterpretationParser` still validates every reply and throws `InterpretationRejected` for anything malformed.
 - 429, 408, 5xx, overload, network errors and timeouts are retried with exponential backoff (starting at
   `RetryBaseDelayMilliseconds`, capped at 30 seconds) for at most `MaxAttempts` calls in total, then raised as
   `AnthropicTransientException`. A `Retry-After` header on any retried response (429, 408, overloaded, 5xx) wins over the local backoff (still capped). The SDK's own retries are off so there is one bounded policy.

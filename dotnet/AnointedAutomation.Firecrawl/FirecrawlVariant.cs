@@ -14,14 +14,6 @@ namespace AnointedAutomation.Firecrawl
     /// <param name="Availability">The stock state, when present.</param>
     /// <param name="Title">The variant title, when present.</param>
     /// <param name="Gtin">The GTIN, when present.</param>
-    [method: System.Text.Json.Serialization.JsonConstructor]
     public sealed record FirecrawlVariant(string? Id, string? Sku, Dictionary<string, JsonElement>? Values,
-        FirecrawlPrice? Price, FirecrawlSale? Sale, FirecrawlAvailability? Availability, string? Title = null, string? Gtin = null)
-    {
-        /// <summary>Creates a variant with only an identifier and SKU.</summary>
-        public FirecrawlVariant(string? Id, string? Sku)
-            : this(Id, Sku, null, null, null, null, null, null)
-        {
-        }
-    }
+        FirecrawlPrice? Price, FirecrawlSale? Sale, FirecrawlAvailability? Availability, string? Title = null, string? Gtin = null);
 }

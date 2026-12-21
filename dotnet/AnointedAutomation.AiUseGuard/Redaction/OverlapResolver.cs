@@ -81,10 +81,9 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             {
                 return right.length.CompareTo(left.length);
             }
-            int confidenceOrder = right.confidence.CompareTo(left.confidence);
-            if (confidenceOrder != 0)
+            if (left.confidence != right.confidence)
             {
-                return confidenceOrder;
+                return right.confidence.CompareTo(left.confidence);
             }
             if (Strictness(left.category) != Strictness(right.category))
             {
@@ -142,6 +141,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
                     return 1;
                 case RedactionCategory.Custom:
                     return 0;
+                case RedactionCategory.None:
                 default:
                     throw new ArgumentException("A detection never carries the undetermined category.", nameof(category));
             }

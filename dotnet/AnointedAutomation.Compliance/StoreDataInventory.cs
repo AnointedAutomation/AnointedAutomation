@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace AnointedAutomation.Compliance
 {
@@ -15,65 +14,47 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// The Apple privacy label category.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        [Newtonsoft.Json.JsonProperty(Order = 0)]
         public string AppleCategory { get; set; } = string.Empty;
 
         /// <summary>
         /// The Apple privacy label detail.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        [Newtonsoft.Json.JsonProperty(Order = 1)]
         public string AppleDetail { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The Apple purpose, for example <c>App Functionality</c>.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        [Newtonsoft.Json.JsonProperty(Order = 4)]
-        public string ApplePurpose { get; set; } = string.Empty;
 
         /// <summary>
         /// The Google Data safety category.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        [Newtonsoft.Json.JsonProperty(Order = 2)]
         public string GoogleCategory { get; set; } = string.Empty;
 
         /// <summary>
         /// The Google Data safety detail.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        [Newtonsoft.Json.JsonProperty(Order = 3)]
         public string GoogleDetail { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The Apple purpose, for example <c>App Functionality</c>.
+        /// </summary>
+        public string ApplePurpose { get; set; } = string.Empty;
 
         /// <summary>
         /// The Google purpose, for example <c>Analytics</c>.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        [Newtonsoft.Json.JsonProperty(Order = 5)]
         public string GooglePurpose { get; set; } = string.Empty;
 
         /// <summary>
         /// True when the data is linked to the user's identity.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        [Newtonsoft.Json.JsonProperty(Order = 6)]
         public bool LinkedToUser { get; set; }
-
-        /// <summary>
-        /// True when a third-party SDK receives the data.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
-        [Newtonsoft.Json.JsonProperty(Order = 8)]
-        public bool SharedWithThirdParties { get; set; }
 
         /// <summary>
         /// True when the data is used for tracking.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        [Newtonsoft.Json.JsonProperty(Order = 7)]
         public bool UsedForTracking { get; set; }
+
+        /// <summary>
+        /// True when a third-party SDK receives the data.
+        /// </summary>
+        public bool SharedWithThirdParties { get; set; }
     }
 
     /// <summary>
@@ -124,36 +105,42 @@ namespace AnointedAutomation.Compliance
     /// </summary>
     internal sealed class StoreDataInventory
     {
-        private const string ContactsLabel = "Contacts";
+        /// <summary>Equivalent store-specific labels for one kind of collected data.</summary>
+        private sealed record DataLabels(string AppleCategory, string AppleDetail, string GoogleCategory, string GoogleDetail);
+
+        /// <summary>Equivalent store-specific purposes for a data use.</summary>
+        private sealed record PurposeLabels(string Apple, string Google);
 
         private const string LocationLabel = "Location";
+        private const string ContactsLabel = "Contacts";
 
-        private static readonly DataLabels AdvertisingActivity = new DataLabels("Usage Data", "Advertising Data", "App activity", "Other actions");
-        private static readonly DataLabels AdvertisingId = new DataLabels("Identifiers", "Advertising Data", "Device or other IDs", "Advertising ID");
-
-        private static readonly PurposeLabels AdvertisingPurpose = new PurposeLabels("Third-Party Advertising", "Advertising or marketing");
-        private static readonly PurposeLabels AnalyticsPurpose = new PurposeLabels("Analytics", "Analytics");
-        private static readonly DataLabels AudioData = new DataLabels("User Content", "Audio Data", "Audio", "Voice or sound recordings");
-        private static readonly DataLabels CoarseLocation = new DataLabels(LocationLabel, "Coarse Location", LocationLabel, "Approximate location");
-        private static readonly DataLabels ContactName = new DataLabels("Contact Info", "Name", "Personal info", "Name");
-        private static readonly DataLabels Contacts = new DataLabels(ContactsLabel, ContactsLabel, ContactsLabel, ContactsLabel);
-        private static readonly DataLabels CrashData = new DataLabels("Diagnostics", "Crash Data", "App info and performance", "Crash logs");
-        private static readonly DataLabels DeviceId = new DataLabels("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs");
         private static readonly DataLabels EmailAddress = new DataLabels("Contact Info", "Email Address", "Personal info", "Email address");
-        private static readonly PurposeLabels Functionality = new PurposeLabels("App Functionality", "App functionality");
-        private static readonly DataLabels Health = new DataLabels("Health & Fitness", "Health", "Health and fitness", "Health info");
-        private static readonly DataLabels OtherDiagnosticData = new DataLabels("Diagnostics", "Other Diagnostic Data", "App info and performance", "Diagnostics");
-        private static readonly DataLabels PaymentInfo = new DataLabels("Financial Info", "Payment Info", "Financial info", "Payment info");
-        private static readonly DataLabels PhotosOrVideos = new DataLabels("User Content", "Photos or Videos", "Photos and videos", "Photos");
-        private static readonly DataLabels PreciseLocation = new DataLabels(LocationLabel, "Precise Location", LocationLabel, "Precise location");
-        private static readonly DataLabels ProductInteraction = new DataLabels("Usage Data", "Product Interaction", "App activity", "App interactions");
-        private static readonly DataLabels PurchaseHistory = new DataLabels("Purchases", "Purchase History", "Financial info", "Purchase history");
-
+        private static readonly DataLabels ContactName = new DataLabels("Contact Info", "Name", "Personal info", "Name");
         private static readonly DataLabels UserId = new DataLabels("Identifiers", "User ID", "Personal info", "User IDs");
+        private static readonly DataLabels PreciseLocation = new DataLabels(LocationLabel, "Precise Location", LocationLabel, "Precise location");
+        private static readonly DataLabels PhotosOrVideos = new DataLabels("User Content", "Photos or Videos", "Photos and videos", "Photos");
+        private static readonly DataLabels AudioData = new DataLabels("User Content", "Audio Data", "Audio", "Voice or sound recordings");
+        private static readonly DataLabels Contacts = new DataLabels(ContactsLabel, ContactsLabel, ContactsLabel, ContactsLabel);
+        private static readonly DataLabels Health = new DataLabels("Health & Fitness", "Health", "Health and fitness", "Health info");
+        private static readonly DataLabels PurchaseHistory = new DataLabels("Purchases", "Purchase History", "Financial info", "Purchase history");
+        private static readonly DataLabels PaymentInfo = new DataLabels("Financial Info", "Payment Info", "Financial info", "Payment info");
+        private static readonly DataLabels DeviceId = new DataLabels("Identifiers", "Device ID", "Device or other IDs", "Device or other IDs");
+        private static readonly DataLabels ProductInteraction = new DataLabels("Usage Data", "Product Interaction", "App activity", "App interactions");
+        private static readonly DataLabels OtherDiagnosticData = new DataLabels("Diagnostics", "Other Diagnostic Data", "App info and performance", "Diagnostics");
+        private static readonly DataLabels CrashData = new DataLabels("Diagnostics", "Crash Data", "App info and performance", "Crash logs");
+        private static readonly DataLabels AdvertisingId = new DataLabels("Identifiers", "Advertising Data", "Device or other IDs", "Advertising ID");
+        private static readonly DataLabels AdvertisingActivity = new DataLabels("Usage Data", "Advertising Data", "App activity", "Other actions");
+        private static readonly DataLabels CoarseLocation = new DataLabels(LocationLabel, "Coarse Location", LocationLabel, "Approximate location");
+
+        private static readonly PurposeLabels Functionality = new PurposeLabels("App Functionality", "App functionality");
+        private static readonly PurposeLabels AnalyticsPurpose = new PurposeLabels("Analytics", "Analytics");
+        private static readonly PurposeLabels AdvertisingPurpose = new PurposeLabels("Third-Party Advertising", "Advertising or marketing");
+
         /// <summary>
         /// The Apple privacy label data types.
         /// </summary>
         public List<DataCategoryDraft> Apple { get; } = new List<DataCategoryDraft>();
+
         /// <summary>
         /// The Google Data safety collected data types.
         /// </summary>
@@ -208,16 +195,33 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Merges one signal into both store drafts.
+        /// Detects the known third-party SDKs in dependency files and source code and adds their data signals.
         /// </summary>
-        /// <param name="signal">The signal to add.</param>
-        private void Add(DataSignal signal)
+        /// <param name="scan">The checkout scan.</param>
+        private void AddSdks(MobileProjectScan scan)
         {
-            Merge(Apple, signal.AppleCategory, signal.AppleDetail, signal.ApplePurpose, signal.LinkedToUser, signal.UsedForTracking, false);
-            Merge(Google, signal.GoogleCategory, signal.GoogleDetail, signal.GooglePurpose, signal.LinkedToUser, false, signal.SharedWithThirdParties);
-            if (signal.SharedWithThirdParties)
+            foreach (SdkRule rule in SdkRules())
             {
-                Merge(GoogleShared, signal.GoogleCategory, signal.GoogleDetail, signal.GooglePurpose, signal.LinkedToUser, false, true);
+                if (!scan.ContainsAny(rule.Tokens))
+                {
+                    continue;
+                }
+
+                DetectedSdk sdk = new DetectedSdk
+                {
+                    Id = rule.Id,
+                    Name = rule.Name,
+                    CrashReporting = rule.CrashReporting,
+                    Analytics = rule.Analytics,
+                    Advertising = rule.Advertising
+                };
+                foreach (DataSignal signal in rule.Signals())
+                {
+                    sdk.Signals.Add(signal);
+                    Add(signal);
+                }
+
+                Sdks.Add(sdk);
             }
         }
 
@@ -241,7 +245,20 @@ namespace AnointedAutomation.Compliance
                 Add(Signal(PreciseLocation, Functionality, true, false));
             }
 
-            AddMediaData(scan);
+            if (scan.CodeContainsAny("AVCaptureSession", "AVCaptureDevice", "UIImagePickerController", "CameraX", "CameraManager"))
+            {
+                Add(Signal(PhotosOrVideos, Functionality, true, false));
+            }
+
+            if (scan.CodeContainsAny("AVAudioRecorder", "AVAudioEngine", "AudioRecord", "MediaRecorder", "getUserMedia"))
+            {
+                Add(Signal(AudioData, Functionality, true, false));
+            }
+
+            if (scan.CodeContainsAny("PHPhotoLibrary", "PHPickerViewController", "MediaStore.Images", "PickVisualMedia"))
+            {
+                Add(Signal(PhotosOrVideos, Functionality, true, false));
+            }
 
             if (scan.CodeContainsAny("CNContactStore", "ContactsContract"))
             {
@@ -274,52 +291,41 @@ namespace AnointedAutomation.Compliance
             }
         }
 
-        private void AddMediaData(MobileProjectScan scan)
+        /// <summary>
+        /// Reads the privacy manifest's tracking flag and tracking domains into the inventory.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        private void ReadManifest(MobileProjectScan scan)
         {
-            if (scan.CodeContainsAny("AVCaptureSession", "AVCaptureDevice", "UIImagePickerController", "CameraX", "CameraManager"))
+            foreach (PlistDocument manifest in scan.PrivacyManifests)
             {
-                Add(Signal(PhotosOrVideos, Functionality, true, false));
-            }
+                bool? tracking = manifest.GetBoolean("NSPrivacyTracking");
+                if (tracking == true)
+                {
+                    Tracking = true;
+                }
 
-            if (scan.CodeContainsAny("AVAudioRecorder", "AVAudioEngine", "AudioRecord", "MediaRecorder", "getUserMedia"))
-            {
-                Add(Signal(AudioData, Functionality, true, false));
-            }
-
-            if (scan.CodeContainsAny("PHPhotoLibrary", "PHPickerViewController", "MediaStore.Images", "PickVisualMedia"))
-            {
-                Add(Signal(PhotosOrVideos, Functionality, true, false));
+                foreach (string domain in manifest.GetStringArray("NSPrivacyTrackingDomains"))
+                {
+                    if (!string.IsNullOrWhiteSpace(domain) && !TrackingDomains.Contains(domain))
+                    {
+                        TrackingDomains.Add(domain);
+                    }
+                }
             }
         }
 
         /// <summary>
-        /// Detects the known third-party SDKs in dependency files and source code and adds their data signals.
+        /// Merges one signal into both store drafts.
         /// </summary>
-        /// <param name="scan">The checkout scan.</param>
-        private void AddSdks(MobileProjectScan scan)
+        /// <param name="signal">The signal to add.</param>
+        private void Add(DataSignal signal)
         {
-            foreach (SdkRule rule in SdkRules())
+            Merge(Apple, signal.AppleCategory, signal.AppleDetail, signal.ApplePurpose, signal.LinkedToUser, signal.UsedForTracking, false);
+            Merge(Google, signal.GoogleCategory, signal.GoogleDetail, signal.GooglePurpose, signal.LinkedToUser, false, signal.SharedWithThirdParties);
+            if (signal.SharedWithThirdParties)
             {
-                if (!scan.ContainsAny(rule.Tokens))
-                {
-                    continue;
-                }
-
-                DetectedSdk sdk = new DetectedSdk
-                {
-                    Id = rule.Id,
-                    Name = rule.Name,
-                    CrashReporting = rule.CrashReporting,
-                    Analytics = rule.Analytics,
-                    Advertising = rule.Advertising
-                };
-                foreach (DataSignal signal in rule.Signals())
-                {
-                    sdk.Signals.Add(signal);
-                    Add(signal);
-                }
-
-                Sdks.Add(sdk);
+                Merge(GoogleShared, signal.GoogleCategory, signal.GoogleDetail, signal.GooglePurpose, signal.LinkedToUser, false, true);
             }
         }
 
@@ -342,20 +348,21 @@ namespace AnointedAutomation.Compliance
             bool usedForTracking,
             bool shared)
         {
-            DataCategoryDraft? existing = items.FirstOrDefault(existing =>
-                string.Equals(existing.Category, category, StringComparison.Ordinal)
-                && string.Equals(existing.Detail, detail, StringComparison.Ordinal));
-            if (existing != null)
+            foreach (DataCategoryDraft existing in items)
             {
-                if (!existing.Purposes.Contains(purpose))
+                if (string.Equals(existing.Category, category, StringComparison.Ordinal)
+                    && string.Equals(existing.Detail, detail, StringComparison.Ordinal))
                 {
-                    existing.Purposes.Add(purpose);
-                }
+                    if (!existing.Purposes.Contains(purpose))
+                    {
+                        existing.Purposes.Add(purpose);
+                    }
 
-                existing.linkedToUser = existing.linkedToUser || linkedToUser;
-                existing.usedForTracking = existing.usedForTracking || usedForTracking;
-                existing.sharedWithThirdParties = existing.sharedWithThirdParties || shared;
-                return;
+                    existing.linkedToUser = existing.linkedToUser || linkedToUser;
+                    existing.usedForTracking = existing.usedForTracking || usedForTracking;
+                    existing.sharedWithThirdParties = existing.sharedWithThirdParties || shared;
+                    return;
+                }
             }
 
             DataCategoryDraft item = new DataCategoryDraft
@@ -371,24 +378,31 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Reads the privacy manifest's tracking flag and tracking domains into the inventory.
+        /// Builds one signal.
         /// </summary>
-        /// <param name="scan">The checkout scan.</param>
-        private void ReadManifest(MobileProjectScan scan)
+        /// <param name="labels">The category and detail names for both stores.</param>
+        /// <param name="purpose">The purposes for both stores.</param>
+        /// <param name="linkedToUser">Whether the data is linked to the user.</param>
+        /// <param name="tracking">Whether the data is used for tracking.</param>
+        /// <returns>The signal.</returns>
+        private static DataSignal Signal(
+            DataLabels labels,
+            PurposeLabels purpose,
+            bool linkedToUser,
+            bool tracking)
         {
-            foreach (PlistDocument manifest in scan.PrivacyManifests)
+            return new DataSignal
             {
-                bool? tracking = manifest.GetBoolean("NSPrivacyTracking");
-                if (tracking == true)
-                {
-                    Tracking = true;
-                }
-
-                foreach (string domain in manifest.GetStringArray("NSPrivacyTrackingDomains").Where(domain => !string.IsNullOrWhiteSpace(domain) && !TrackingDomains.Contains(domain)))
-                {
-                    TrackingDomains.Add(domain);
-                }
-            }
+                AppleCategory = labels.AppleCategory,
+                AppleDetail = labels.AppleDetail,
+                GoogleCategory = labels.GoogleCategory,
+                GoogleDetail = labels.GoogleDetail,
+                ApplePurpose = purpose.Apple,
+                GooglePurpose = purpose.Google,
+                LinkedToUser = linkedToUser,
+                UsedForTracking = tracking,
+                SharedWithThirdParties = false
+            };
         }
 
         /// <summary>
@@ -657,40 +671,6 @@ namespace AnointedAutomation.Compliance
             signal.UsedForTracking = true;
             return signal;
         }
-
-        /// <summary>
-        /// Builds one signal.
-        /// </summary>
-        /// <param name="labels">The category and detail names for both stores.</param>
-        /// <param name="purpose">The purposes for both stores.</param>
-        /// <param name="linkedToUser">Whether the data is linked to the user.</param>
-        /// <param name="tracking">Whether the data is used for tracking.</param>
-        /// <returns>The signal.</returns>
-        private static DataSignal Signal(
-            DataLabels labels,
-            PurposeLabels purpose,
-            bool linkedToUser,
-            bool tracking)
-        {
-            return new DataSignal
-            {
-                AppleCategory = labels.AppleCategory,
-                AppleDetail = labels.AppleDetail,
-                GoogleCategory = labels.GoogleCategory,
-                GoogleDetail = labels.GoogleDetail,
-                ApplePurpose = purpose.Apple,
-                GooglePurpose = purpose.Google,
-                LinkedToUser = linkedToUser,
-                UsedForTracking = tracking,
-                SharedWithThirdParties = false
-            };
-        }
-
-        /// <summary>Equivalent store-specific labels for one kind of collected data.</summary>
-        private sealed record DataLabels(string AppleCategory, string AppleDetail, string GoogleCategory, string GoogleDetail);
-
-        /// <summary>Equivalent store-specific purposes for a data use.</summary>
-        private sealed record PurposeLabels(string Apple, string Google);
 
         /// <summary>
         /// One SDK detection rule.

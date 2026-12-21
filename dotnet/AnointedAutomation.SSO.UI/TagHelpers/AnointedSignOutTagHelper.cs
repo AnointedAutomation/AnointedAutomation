@@ -23,10 +23,6 @@ namespace AnointedAutomation.SSO.UI.TagHelpers
         [HtmlAttributeName("action")]
         public string? Action { get; set; }
 
-        /// <summary>Button text. Default "Sign out".</summary>
-        [HtmlAttributeName("label")]
-        public string Label { get; set; } = AnointedButtonLook.DefaultSignOutLabel;
-
         /// <summary>Where to land after sign-out. Omit for the server's default.</summary>
         [HtmlAttributeName("return-to")]
         public string? ReturnTo { get; set; }
@@ -34,6 +30,10 @@ namespace AnointedAutomation.SSO.UI.TagHelpers
         /// <summary>The form field your server reads. Default <c>returnTo</c>.</summary>
         [HtmlAttributeName("return-to-param")]
         public string ReturnToParam { get; set; } = AnointedButtonLook.DefaultReturnToParam;
+
+        /// <summary>Button text. Default "Sign out".</summary>
+        [HtmlAttributeName("label")]
+        public string Label { get; set; } = AnointedButtonLook.DefaultSignOutLabel;
 
         /// <summary>The current view context (set by Razor).</summary>
         [ViewContext]

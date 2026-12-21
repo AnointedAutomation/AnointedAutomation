@@ -5,6 +5,7 @@ using AnointedAutomation.AiUseGuard;
 using AnointedAutomation.AiUseGuard.Audit;
 using AnointedAutomation.AiUseGuard.Detectors;
 using AnointedAutomation.AiUseGuard.Guarding;
+using AnointedAutomation.AiUseGuard.Redaction;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -80,6 +81,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
         private static RedactingLanguageModelOptions Options()
         {
             return new RedactingLanguageModelOptions(
+                new RedactionEngine(),
                 new RedactionPolicy(BuiltInDetectors.All(), MaskingKind.Label),
                 new RedactionAuditor(new InMemoryAuditSink(), TestGuards.AuditKey, new FixedTimeProvider()),
                 () => "call-1",

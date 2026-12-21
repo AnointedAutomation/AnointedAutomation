@@ -11,44 +11,38 @@ namespace AnointedAutomation.Shopify;
 public class AssignedFulfillmentOrderLineItem : ShopifyObject
 {
     /// <summary>
-    /// The number of units remaining to be fulfilled.
+    /// The ID of the shop associated with the fulfillment order line item.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-995)]
-    [JsonProperty("fulfillable_quantity", Order = -995)]
-    public long? FulfillableQuantity { get; set; }
+    [JsonProperty("shop_id")]
+    public long? ShopId { get; set; }
 
     /// <summary>
     /// The ID of the fulfillment order associated with this line item.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
-    [JsonProperty("fulfillment_order_id", Order = -999)]
+    [JsonProperty("fulfillment_order_id")]
     public long? FulfillmentOrderId { get; set; }
-
-    /// <summary>
-    /// The ID of the inventory item associated with this fulfillment order line item.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
-    [JsonProperty("inventory_item_id", Order = -997)]
-    public long? InventoryItemId { get; set; }
 
     /// <summary>
     /// The ID of the line item associated with this fulfillment order line item.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
-    [JsonProperty("line_item_id", Order = -998)]
+    [JsonProperty("line_item_id")]
     public long? LineItemId { get; set; }
+
+    /// <summary>
+    /// The ID of the inventory item associated with this fulfillment order line item.
+    /// </summary>
+    [JsonProperty("inventory_item_id")]
+    public long? InventoryItemId { get; set; }
 
     /// <summary>
     /// The total number of units to be fulfilled.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
-    [JsonProperty("quantity", Order = -996)]
+    [JsonProperty("quantity")]
     public long? Quantity { get; set; }
 
     /// <summary>
-    /// The ID of the shop associated with the fulfillment order line item.
+    /// The number of units remaining to be fulfilled.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
-    [JsonProperty("shop_id", Order = -1000)]
-    public long? ShopId { get; set; }
+    [JsonProperty("fulfillable_quantity")]
+    public long? FulfillableQuantity { get; set; }
 }

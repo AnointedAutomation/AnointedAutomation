@@ -18,6 +18,9 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     /// </summary>
     public class DelegatingMongoHelperTests
     {
+
+        private static readonly System.Threading.CancellationTokenSource SampleTokenSource = new System.Threading.CancellationTokenSource();
+
         [Fact]
         public async Task Current_IsResolvedOnEveryCall()
         {
@@ -59,8 +62,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             object? expectedReturn = SampleReturn(closed.ReturnType);
             recorder.ReturnValue = expectedReturn;
             TestHelper helper = new TestHelper(inner);
-            using System.Threading.CancellationTokenSource source = new System.Threading.CancellationTokenSource();
-            object?[] args = closed.GetParameters().Select((p, i) => SampleArg(p.ParameterType, i, source.Token)).ToArray();
+            object?[] args = closed.GetParameters().Select((p, i) => SampleArg(p.ParameterType, i)).ToArray();
 
             object? actual = closed.Invoke(helper, args);
 
@@ -119,12 +121,12 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         private static IEnumerable<MethodInfo> InterfaceMethods() =>
             typeof(IMongoHelper).GetMethods().Where(m => !m.IsSpecialName);
 
-        private static object? SampleArg(Type type, int index, System.Threading.CancellationToken token)
+        private static object? SampleArg(Type type, int index)
         {
             if (type == typeof(string)) return "arg" + index;
             if (type == typeof(int)) return 100 + index;
             if (type == typeof(bool)) return index % 2 == 0;
-            if (type == typeof(System.Threading.CancellationToken)) return token;
+            if (type == typeof(System.Threading.CancellationToken)) return SampleTokenSource.Token;
             if (type.IsValueType) return Activator.CreateInstance(type);
             return null;
         }
@@ -153,8 +155,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         /// <summary>Records the last call made to it and returns a marker value of the method's return type.</summary>
         public class RecordingProxy : DispatchProxy
         {
-            public object?[]? LastArgs { get; private set; }
             public MethodInfo? LastMethod { get; private set; }
+            public object?[]? LastArgs { get; private set; }
             public object? ReturnValue { get; set; }
 
             protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)

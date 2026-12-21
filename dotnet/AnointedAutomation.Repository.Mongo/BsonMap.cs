@@ -15,6 +15,7 @@ namespace AnointedAutomation.Repository.Mongo
     /// </summary>
     public static class BsonMap
     {
+
         /// <summary>
         /// Converts a <see cref="BsonDocument"/> to a <c>Dictionary&lt;string, object?&gt;</c>,
         /// recursively converting every element via <see cref="ToPlain(BsonValue?)"/>.
@@ -36,7 +37,6 @@ namespace AnointedAutomation.Repository.Mongo
             }
             return result;
         }
-
         /// <summary>
         /// Recursively converts a <see cref="BsonValue"/> to a plain .NET object:
         /// <see cref="BsonDocument"/> becomes <c>Dictionary&lt;string, object?&gt;</c>,
@@ -70,15 +70,6 @@ namespace AnointedAutomation.Repository.Mongo
                     }
                     return list;
 
-                default:
-                    return ToScalar(value);
-            }
-        }
-
-        private static object? ToScalar(BsonValue value)
-        {
-            switch (value.BsonType)
-            {
                 case BsonType.String:
                     return value.AsString;
 

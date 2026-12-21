@@ -10,33 +10,27 @@ namespace AnointedAutomation.Shopify;
 /// <summary>Represents a Shopify credit card.</summary>
 public class CreditCard
 {
+    /// <summary>Gets or sets the number.</summary>
+    [JsonProperty("number")]
+    public long? Number { get; set; }
+
     /// <summary>Gets or sets the first name.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("first_name", Order = 1)]
+    [JsonProperty("first_name")]
     public string? FirstName { get; set; }
 
     /// <summary>Gets or sets the last name.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("last_name", Order = 2)]
+    [JsonProperty("last_name")]
     public string? LastName { get; set; }
 
     /// <summary>Gets or sets the month.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-    [JsonProperty("month", Order = 3)]
+    [JsonProperty("month")]
     public long? Month { get; set; }
 
-    /// <summary>Gets or sets the number.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("number", Order = 0)]
-    public long? Number { get; set; }
+    /// <summary>Gets or sets the year.</summary>
+    [JsonProperty("year")]
+    public long? Year { get; set; }
 
     /// <summary>Gets or sets the verification value.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-    [JsonProperty("verification_value", Order = 5)]
+    [JsonProperty("verification_value")]
     public long? VerificationValue { get; set; }
-
-    /// <summary>Gets or sets the year.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-    [JsonProperty("year", Order = 4)]
-    public long? Year { get; set; }
 }

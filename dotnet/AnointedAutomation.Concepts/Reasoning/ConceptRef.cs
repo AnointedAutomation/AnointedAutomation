@@ -10,14 +10,14 @@ namespace AnointedAutomation.Concepts.Reasoning
     public sealed record ConceptRef
     {
         /// <summary>
-        /// The kind used for every other <see cref="MoralConcept"/>.
-        /// </summary>
-        public const string MoralConceptKind = "MoralConcept";
-
-        /// <summary>
         /// The kind used for catalogued sins (<see cref="SinId"/>).
         /// </summary>
         public const string SinKind = "Sin";
+
+        /// <summary>
+        /// The kind used for every other <see cref="MoralConcept"/>.
+        /// </summary>
+        public const string MoralConceptKind = "MoralConcept";
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ConceptRef"/> record.
@@ -31,16 +31,14 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
-        /// The id within <see cref="Kind"/>.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string Id { get; }
-
-        /// <summary>
         /// The concept kind.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string Kind { get; }
+
+        /// <summary>
+        /// The id within <see cref="Kind"/>.
+        /// </summary>
+        public string Id { get; }
 
         /// <summary>
         /// References a catalogued sin by its stable id.

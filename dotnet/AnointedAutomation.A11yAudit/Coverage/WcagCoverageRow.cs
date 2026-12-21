@@ -44,7 +44,18 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A coverage row needs a status.", nameof(status));
             }
-            ValidateRuleIds(ruleIds, status);
+            if (ruleIds == null)
+            {
+                throw new ArgumentNullException(nameof(ruleIds));
+            }
+            if (status == WcagCoverageStatus.NeedsManualReview && ruleIds.Count > 0)
+            {
+                throw new ArgumentException("A manual coverage row names no rule.", nameof(ruleIds));
+            }
+            if (status != WcagCoverageStatus.NeedsManualReview && ruleIds.Count == 0)
+            {
+                throw new ArgumentException("A checked or partly checked coverage row names at least one rule.", nameof(ruleIds));
+            }
             if (string.IsNullOrWhiteSpace(reason))
             {
                 throw new ArgumentException("A coverage row needs the reason for its status.", nameof(reason));
@@ -113,22 +124,6 @@ namespace AnointedAutomation.A11yAudit
             }
 
             return "manual";
-        }
-
-        private static void ValidateRuleIds(IReadOnlyList<string> ruleIds, WcagCoverageStatus status)
-        {
-            if (ruleIds == null)
-            {
-                throw new ArgumentNullException(nameof(ruleIds));
-            }
-            if (status == WcagCoverageStatus.NeedsManualReview && ruleIds.Count > 0)
-            {
-                throw new ArgumentException("A manual coverage row names no rule.", nameof(ruleIds));
-            }
-            if (status != WcagCoverageStatus.NeedsManualReview && ruleIds.Count == 0)
-            {
-                throw new ArgumentException("A checked or partly checked coverage row names at least one rule.", nameof(ruleIds));
-            }
         }
     }
 }

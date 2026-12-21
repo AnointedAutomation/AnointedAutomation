@@ -28,10 +28,22 @@ namespace AnointedAutomation.DonationReceipts.Receipts
         /// </exception>
         public static Receipt Build(Organization organization, Donor donor, Gift gift, ReceiptOptions options)
         {
-            ArgumentNullException.ThrowIfNull(organization);
-            ArgumentNullException.ThrowIfNull(donor);
-            ArgumentNullException.ThrowIfNull(gift);
-            ArgumentNullException.ThrowIfNull(options);
+            if (organization == null)
+            {
+                throw new ArgumentNullException(nameof(organization));
+            }
+            if (donor == null)
+            {
+                throw new ArgumentNullException(nameof(donor));
+            }
+            if (gift == null)
+            {
+                throw new ArgumentNullException(nameof(gift));
+            }
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
             if (!string.Equals(gift.DonorId, donor.Id, StringComparison.Ordinal))
             {
                 throw new ArgumentException("Gift " + gift.Id + " belongs to donor " + gift.DonorId + ", not " + donor.Id + ".");
@@ -100,10 +112,20 @@ namespace AnointedAutomation.DonationReceipts.Receipts
             return new Receipt(
                 receiptNumber,
                 issuedOn,
-                organization,
-                donor,
-                gift,
-                (rules, path, statement, quidProQuoResult),
+                organization.LegalName,
+                organization.Ein,
+                organization.SignerName,
+                organization.SignerTitle,
+                donor.Id,
+                donor.DisplayName,
+                gift.Id,
+                gift.Date,
+                gift.AmountMinor,
+                rules.NonCashDescription,
+                rules.Acknowledgment,
+                path,
+                statement,
+                quidProQuoResult,
                 findings);
         }
 

@@ -17,11 +17,11 @@ namespace AnointedAutomation.Shopify.GraphQL
     /// <summary>A connection's pageInfo.</summary>
     public readonly record struct ShopifyPageInfo(bool HasNextPage, string? EndCursor)
     {
-        /// <summary>True when there is another page AND a cursor to ask for it with.</summary>
-        public bool HasMore => HasNextPage && !string.IsNullOrEmpty(EndCursor);
-
         /// <summary>The last page.</summary>
         public static ShopifyPageInfo Last => new ShopifyPageInfo(false, null);
+
+        /// <summary>True when there is another page AND a cursor to ask for it with.</summary>
+        public bool HasMore => HasNextPage && !string.IsNullOrEmpty(EndCursor);
     }
 
     /// <summary>Cursor pagination helpers.</summary>
@@ -41,9 +41,9 @@ namespace AnointedAutomation.Shopify.GraphQL
         /// declare $first: Int! and $after: String. <paramref name="selectConnection"/> picks the connection out of
         /// data (e.g. data =&gt; data.GetProperty("orders")). Extra <paramref name="variables"/> may be null.
         /// </summary>
-        public static IAsyncEnumerable<JsonElement> EnumerateNodesAsync(ShopifyGraphQlClient client, string query,
+        public static async IAsyncEnumerable<JsonElement> EnumerateNodesAsync(ShopifyGraphQlClient client, string query,
             IReadOnlyDictionary<string, object?>? variables, Func<JsonElement, JsonElement> selectConnection, int pageSize,
-            CancellationToken cancellationToken)
+            [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             if (client == null)
             {
@@ -54,7 +54,36 @@ namespace AnointedAutomation.Shopify.GraphQL
                 throw new ArgumentNullException(nameof(selectConnection));
             }
             ValidatePageSize(pageSize);
-            return ReadPagesAsync(client, query, variables, selectConnection, pageSize, cancellationToken);
+            string? cursor = null;
+            while (true)
+            {
+                Dictionary<string, object?> vars = new Dictionary<string, object?>(StringComparer.Ordinal);
+                if (variables != null)
+                {
+                    foreach (KeyValuePair<string, object?> pair in variables)
+                    {
+                        vars[pair.Key] = pair.Value;
+                    }
+                }
+                vars[FirstVariable] = pageSize;
+                vars[AfterVariable] = cursor;
+                ShopifyGraphQlResponse response = await client.QueryAsync(new ShopifyGraphQlRequest(query, vars), cancellationToken).ConfigureAwait(false);
+                if (!response.TryGetData(out JsonElement data))
+                {
+                    throw new InvalidOperationException("Shopify answered the page query without a data object.");
+                }
+                JsonElement connection = selectConnection(data);
+                foreach (JsonElement node in ReadNodes(connection))
+                {
+                    yield return node;
+                }
+                ShopifyPageInfo page = ReadPageInfo(connection);
+                if (!page.HasMore)
+                {
+                    yield break;
+                }
+                cursor = page.EndCursor;
+            }
         }
 
         /// <summary>The items of one connection page: nodes[], else edges[].node.</summary>
@@ -97,7 +126,9 @@ namespace AnointedAutomation.Shopify.GraphQL
             {
                 throw new InvalidOperationException("The connection has no pageInfo { hasNextPage } object; select pageInfo { hasNextPage endCursor }.");
             }
-            string? cursor = ReadCursor(pageInfo);
+            string? cursor = pageInfo.TryGetProperty("endCursor", out JsonElement ec) && ec.ValueKind == JsonValueKind.String
+                ? ec.GetString()
+                : null;
             bool more = hasNext.ValueKind == JsonValueKind.True;
             if (more && string.IsNullOrEmpty(cursor))
             {
@@ -138,49 +169,6 @@ namespace AnointedAutomation.Shopify.GraphQL
                 if (!page.HasMore || pages >= maxPages)
                 {
                     return pages;
-                }
-                cursor = page.EndCursor;
-            }
-        }
-
-        private static string? ReadCursor(JsonElement pageInfo)
-        {
-            return pageInfo.TryGetProperty("endCursor", out JsonElement ec) && ec.ValueKind == JsonValueKind.String
-                ? ec.GetString()
-                : null;
-        }
-
-        private static async IAsyncEnumerable<JsonElement> ReadPagesAsync(
-            ShopifyGraphQlClient client, string query, IReadOnlyDictionary<string, object?>? variables,
-            Func<JsonElement, JsonElement> selectConnection, int pageSize, [EnumeratorCancellation] CancellationToken cancellationToken)
-        {
-            string? cursor = null;
-            while (true)
-            {
-                Dictionary<string, object?> vars = new Dictionary<string, object?>(StringComparer.Ordinal);
-                if (variables != null)
-                {
-                    foreach (KeyValuePair<string, object?> pair in variables)
-                    {
-                        vars[pair.Key] = pair.Value;
-                    }
-                }
-                vars[FirstVariable] = pageSize;
-                vars[AfterVariable] = cursor;
-                ShopifyGraphQlResponse response = await client.QueryAsync(new ShopifyGraphQlRequest(query, vars), cancellationToken).ConfigureAwait(false);
-                if (!response.TryGetData(out JsonElement data))
-                {
-                    throw new InvalidOperationException("Shopify answered the page query without a data object.");
-                }
-                JsonElement connection = selectConnection(data);
-                foreach (JsonElement node in ReadNodes(connection))
-                {
-                    yield return node;
-                }
-                ShopifyPageInfo page = ReadPageInfo(connection);
-                if (!page.HasMore)
-                {
-                    yield break;
                 }
                 cursor = page.EndCursor;
             }

@@ -29,7 +29,10 @@ namespace AnointedAutomation.SEO.Crawling
         /// </exception>
         public static IReadOnlyList<string> ReadUrls(string sitemapXml)
         {
-            ArgumentNullException.ThrowIfNull(sitemapXml);
+            if (sitemapXml == null)
+            {
+                throw new ArgumentNullException(nameof(sitemapXml));
+            }
             XDocument document = Parse(sitemapXml);
             XElement? root = document.Root;
             if (root == null)
@@ -51,26 +54,21 @@ namespace AnointedAutomation.SEO.Crawling
                 {
                     continue;
                 }
-                AddLocation(entry, urls, seen);
+                foreach (XElement child in entry.Elements())
+                {
+                    if (!string.Equals(child.Name.LocalName, "loc", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    string value = child.Value.Trim();
+                    if (value.Length > 0 && seen.Add(value))
+                    {
+                        urls.Add(value);
+                    }
+                    break;
+                }
             }
             return urls;
-        }
-
-        private static void AddLocation(XElement entry, List<string> urls, HashSet<string> seen)
-        {
-            foreach (XElement child in entry.Elements())
-            {
-                if (!string.Equals(child.Name.LocalName, "loc", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-                string value = child.Value.Trim();
-                if (value.Length > 0 && seen.Add(value))
-                {
-                    urls.Add(value);
-                }
-                break;
-            }
         }
 
         /// <summary>Parses the document, naming the line and position when it is not well formed.</summary>

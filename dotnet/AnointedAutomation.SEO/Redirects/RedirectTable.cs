@@ -26,7 +26,7 @@ namespace AnointedAutomation.SEO.Redirects
             {
                 throw new ArgumentException("A target is required.", nameof(to));
             }
-            if (to[0] == '\\' || HasDoubleSeparator(to))
+            if (to[0] == '\\' || (to.Length >= 2 && (to[0] == '/' || to[0] == '\\') && (to[1] == '/' || to[1] == '\\')))
             {
                 throw new ArgumentException("A target must not start with a double slash or a backslash.", nameof(to));
             }
@@ -61,12 +61,6 @@ namespace AnointedAutomation.SEO.Redirects
         /// <summary>The target path, absolute URL or relative path.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string To { get; }
-
-        internal static bool HasDoubleSeparator(string location)
-        {
-            return location.Length >= 2 && (location[0] == '/' || location[0] == '\\')
-                && (location[1] == '/' || location[1] == '\\');
-        }
     }
 
     /// <summary>

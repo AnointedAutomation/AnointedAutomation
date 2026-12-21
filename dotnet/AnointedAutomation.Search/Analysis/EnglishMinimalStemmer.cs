@@ -20,7 +20,10 @@ namespace AnointedAutomation.Search.Analysis
         /// <returns>The stemmed word.</returns>
         public static string Stem(string word)
         {
-            ArgumentNullException.ThrowIfNull(word);
+            if (word == null)
+            {
+                throw new ArgumentNullException(nameof(word));
+            }
             int len = word.Length;
             if (len < 3 || word[len - 1] != 's')
             {
@@ -32,24 +35,18 @@ namespace AnointedAutomation.Search.Analysis
                 case 's':
                     return word;
                 case 'e':
-                    return StemEs(word);
+                    if (len > 3 && word[len - 3] == 'i' && word[len - 4] != 'a' && word[len - 4] != 'e')
+                    {
+                        return string.Concat(word.AsSpan(0, len - 3), "y");
+                    }
+                    if (word[len - 3] == 'i' || word[len - 3] == 'a' || word[len - 3] == 'o' || word[len - 3] == 'e')
+                    {
+                        return word;
+                    }
+                    return word.Substring(0, len - 1);
                 default:
                     return word.Substring(0, len - 1);
             }
-        }
-
-        private static string StemEs(string word)
-        {
-            int len = word.Length;
-            if (len > 3 && word[len - 3] == 'i' && word[len - 4] != 'a' && word[len - 4] != 'e')
-            {
-                return string.Concat(word.AsSpan(0, len - 3), "y");
-            }
-            if (word[len - 3] == 'i' || word[len - 3] == 'a' || word[len - 3] == 'o' || word[len - 3] == 'e')
-            {
-                return word;
-            }
-            return word.Substring(0, len - 1);
         }
     }
 

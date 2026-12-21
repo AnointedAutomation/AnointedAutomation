@@ -12,14 +12,13 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public sealed class MappedField
     {
-        private const string MappedFieldPrefix = "Mapped field '";
-
         /// <summary>Creates one mapped field.</summary>
         /// <param name="FieldId">The template field id, matching <c>^[a-z0-9][a-z0-9-]{0,63}$</c>.</param>
         /// <param name="SectionId">The template section id, matching <c>^[a-z0-9][a-z0-9-]{0,63}$</c>.</param>
         /// <param name="Text">The text for the funder, or null when the field is missing.</param>
         /// <param name="SourcePath">The program data path the field was filled from, or null.</param>
-        /// <param name="answer">Bank answer id and version, both null for a field without a bank answer.</param>
+        /// <param name="AnswerId">The bank answer id, only when the field is filled from the bank.</param>
+        /// <param name="answerVersion">The answer version used; set exactly when <paramref name="AnswerId"/> is set.</param>
         /// <param name="count">The word or character count against the limit, or null when the field has no limit.</param>
         /// <param name="Limit">The funder's limit, or null when the field has none.</param>
         /// <exception cref="ArgumentException">
@@ -30,17 +29,66 @@ namespace AnointedAutomation.GrantKit.Mapping
             string SectionId,
             string? Text,
             string? SourcePath,
-            (string? AnswerId, int? Version) answer,
+            string? AnswerId,
+            int? answerVersion,
             int? count,
             Limit? Limit)
         {
-            IdRules.Require(FieldId, "Mapped field", nameof(FieldId));
-            ValidateSource(FieldId, SectionId, Text, SourcePath);
-            ValidateAnswer(FieldId, answer.AnswerId, answer.Version);
+            if (FieldId == null)
+            {
+                throw new ArgumentNullException(nameof(FieldId));
+            }
+            if (!IdRules.IsValid(FieldId))
+            {
+                throw new ArgumentException(
+                    "Mapped field id '" + FieldId + "' must match " + IdRules.DisplayPattern + ".");
+            }
+            if (SectionId == null)
+            {
+                throw new ArgumentNullException(nameof(SectionId));
+            }
+            if (!IdRules.IsValid(SectionId))
+            {
+                throw new ArgumentException(
+                    "Mapped section id '" + SectionId + "' must match " + IdRules.DisplayPattern + ".",
+                    nameof(SectionId));
+            }
+            if (Text != null && string.IsNullOrWhiteSpace(Text))
+            {
+                throw new ArgumentException(
+                    "Mapped field '" + FieldId + "' must have text or null, not blank text.", nameof(Text));
+            }
+            if (SourcePath != null && string.IsNullOrWhiteSpace(SourcePath))
+            {
+                throw new ArgumentException(
+                    "Mapped field '" + FieldId + "' must have a source path or null, not a blank one.",
+                    nameof(SourcePath));
+            }
+            if (AnswerId != null && !IdRules.IsValid(AnswerId))
+            {
+                throw new ArgumentException(
+                    "Answer id '" + AnswerId + "' must match " + IdRules.DisplayPattern + ".", nameof(AnswerId));
+            }
+            if (answerVersion != null && answerVersion.Value < 1)
+            {
+                throw new ArgumentException(
+                    "Mapped field '" + FieldId + "' needs an answer version of 1 or more, not " + answerVersion.Value + ".",
+                    nameof(answerVersion));
+            }
+            if (AnswerId == null && answerVersion != null)
+            {
+                throw new ArgumentException(
+                    "Mapped field '" + FieldId + "' has an answer version without an answer id.", nameof(answerVersion));
+            }
+            if (AnswerId != null && answerVersion == null)
+            {
+                throw new ArgumentException(
+                    "Mapped field '" + FieldId + "' has an answer id without an answer version.", nameof(answerVersion));
+            }
             if (count != null && count.Value < 0)
             {
                 throw new ArgumentException(
-                    MappedFieldPrefix + FieldId + "' needs a count of 0 or more, not " + count.Value + ".",
+                    "Mapped field '" + FieldId + "' needs a count of 0 or more, not " + count.Value + ".",
                     nameof(count));
             }
 
@@ -48,8 +96,8 @@ namespace AnointedAutomation.GrantKit.Mapping
             this.SectionId = SectionId;
             this.Text = Text;
             this.SourcePath = SourcePath;
-            this.AnswerId = answer.AnswerId;
-            this.answerVersion = answer.Version;
+            this.AnswerId = AnswerId;
+            this.answerVersion = answerVersion;
             this.count = count;
             this.Limit = Limit;
         }
@@ -77,55 +125,5 @@ namespace AnointedAutomation.GrantKit.Mapping
 
         /// <summary>The text for the funder, or null when the field is missing.</summary>
         public string? Text { get; }
-
-        private static void ValidateAnswer(string FieldId, string? AnswerId, int? answerVersion)
-        {
-            if (AnswerId != null && !IdRules.IsValid(AnswerId))
-            {
-                throw new ArgumentException(
-                    "Answer id '" + AnswerId + "' must match " + IdRules.DisplayPattern + ".", nameof(AnswerId));
-            }
-            if (answerVersion != null && answerVersion.Value < 1)
-            {
-                throw new ArgumentException(
-                    MappedFieldPrefix + FieldId + "' needs an answer version of 1 or more, not " + answerVersion.Value + ".",
-                    nameof(answerVersion));
-            }
-            if (AnswerId == null && answerVersion != null)
-            {
-                throw new ArgumentException(
-                    MappedFieldPrefix + FieldId + "' has an answer version without an answer id.", nameof(answerVersion));
-            }
-            if (AnswerId != null && answerVersion == null)
-            {
-                throw new ArgumentException(
-                    MappedFieldPrefix + FieldId + "' has an answer id without an answer version.", nameof(answerVersion));
-            }
-        }
-
-        private static void ValidateSource(string FieldId, string SectionId, string? Text, string? SourcePath)
-        {
-            if (SectionId == null)
-            {
-                throw new ArgumentNullException(nameof(SectionId));
-            }
-            if (!IdRules.IsValid(SectionId))
-            {
-                throw new ArgumentException(
-                    "Mapped section id '" + SectionId + "' must match " + IdRules.DisplayPattern + ".",
-                    nameof(SectionId));
-            }
-            if (Text != null && string.IsNullOrWhiteSpace(Text))
-            {
-                throw new ArgumentException(
-                    MappedFieldPrefix + FieldId + "' must have text or null, not blank text.", nameof(Text));
-            }
-            if (SourcePath != null && string.IsNullOrWhiteSpace(SourcePath))
-            {
-                throw new ArgumentException(
-                    MappedFieldPrefix + FieldId + "' must have a source path or null, not a blank one.",
-                    nameof(SourcePath));
-            }
-        }
     }
 }

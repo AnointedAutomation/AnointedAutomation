@@ -18,17 +18,16 @@ namespace AnointedAutomation.Voice.Chat
 
         /// <summary>Creates a report from the fields of a Report frame.</summary>
         /// <param name="reporterUserId">The authenticated reporting user id, set by the relay.</param>
-        /// <param name="origin">The sender, message id and relay timestamp.</param>
+        /// <param name="senderUserId">The sender user id the recipient reports.</param>
+        /// <param name="senderDeviceId">The sender device id the recipient reports.</param>
+        /// <param name="messageId">The 16 byte message id.</param>
+        /// <param name="serverTimeMs">The relay receive time the recipient reports.</param>
         /// <param name="commitment">The 32 byte commitment.</param>
         /// <param name="stamp">The 32 byte relay stamp.</param>
         /// <param name="frankingKey">The 32 byte franking key the reporter reveals.</param>
         /// <param name="message">The message bytes the reporter reveals.</param>
-        public ChatReport(string reporterUserId, ChatMessageOrigin origin, byte[] commitment, byte[] stamp, byte[] frankingKey, byte[] message)
+        public ChatReport(string reporterUserId, string senderUserId, string senderDeviceId, byte[] messageId, long serverTimeMs, byte[] commitment, byte[] stamp, byte[] frankingKey, byte[] message)
         {
-            string senderUserId = origin.SenderUserId;
-            string senderDeviceId = origin.SenderDeviceId;
-            byte[] messageId = origin.MessageId;
-            long serverTimeMs = origin.ServerTimeMs;
             ArgumentNullException.ThrowIfNull(reporterUserId);
             ArgumentNullException.ThrowIfNull(senderUserId);
             ArgumentNullException.ThrowIfNull(senderDeviceId);

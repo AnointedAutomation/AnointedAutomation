@@ -45,46 +45,28 @@ namespace AnointedAutomation.Concepts.Reasoning
         }
 
         /// <summary>
-        /// When the answer was produced.
+        /// The engine that produced the answer.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public System.DateTimeOffset At { get; }
+        public AnswerSource Source { get; }
 
         /// <summary>
         /// The engine or model identifier and version.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Model { get; }
 
         /// <summary>
-        /// The canon rule id or prompt id that produced the answer.
+        /// When the answer was produced.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public string RuleOrPromptId { get; }
-
-        /// <summary>
-        /// The engine that produced the answer.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public AnswerSource Source { get; }
+        public System.DateTimeOffset At { get; }
 
         /// <summary>
         /// Whether the answer was checked against canon.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public VerificationStatus Status { get; }
 
-        /// <inheritdoc/>
-        public override string ToString()
-        {
-            System.Text.StringBuilder builder = new System.Text.StringBuilder(nameof(Provenance));
-            builder.Append(" { ");
-            builder.Append("Source = ").Append(Source);
-            builder.Append(", Model = ").Append(Model);
-            builder.Append(", At = ").Append(At);
-            builder.Append(", Status = ").Append(Status);
-            builder.Append(", RuleOrPromptId = ").Append(RuleOrPromptId);
-            return builder.Append(" }").ToString();
-        }
+        /// <summary>
+        /// The canon rule id or prompt id that produced the answer.
+        /// </summary>
+        public string RuleOrPromptId { get; }
     }
 }

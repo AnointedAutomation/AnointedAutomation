@@ -24,7 +24,10 @@ namespace AnointedAutomation.SEO.Crawling
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPages"/> is outside 1 to <see cref="HardPageCeiling"/>.</exception>
         public static CrawlPlan Plan(string siteUrl, IReadOnlyList<string> candidateUrls, int maxPages)
         {
-            ArgumentNullException.ThrowIfNull(candidateUrls);
+            if (candidateUrls == null)
+            {
+                throw new ArgumentNullException(nameof(candidateUrls));
+            }
             if (!IsAbsoluteHttpUrl(siteUrl))
             {
                 throw new ArgumentException("The site URL must be an absolute http or https URL.", nameof(siteUrl));

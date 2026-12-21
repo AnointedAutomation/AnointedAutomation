@@ -264,8 +264,11 @@ namespace AnointedAutomation.Deliverability.Tests
                 "v=DMARC1; p=reject",
                 DmarcRecordSource.Domain,
                 policy,
-                (100, 'r', 'r'),
-                (Array.Empty<string>(), Array.Empty<string>()),
+                100,
+                'r',
+                'r',
+                Array.Empty<string>(),
+                Array.Empty<string>(),
                 findings);
         }
 

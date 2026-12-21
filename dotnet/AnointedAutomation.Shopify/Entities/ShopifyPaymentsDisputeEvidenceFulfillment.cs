@@ -16,17 +16,14 @@ namespace AnointedAutomation.Shopify;
 public class ShopifyPaymentsDisputeEvidenceFulfillment
 {
     /// <summary>Gets or sets the shipping carrier.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("shipping_carrier", Order = 0)]
+    [JsonProperty("shipping_carrier")]
     public string? ShippingCarrier { get; set; }
 
-    /// <summary>Gets or sets the shipping date.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("shipping_date", Order = 2)]
-    public DateTimeOffset? ShippingDate { get; set; }
-
     /// <summary>Gets or sets the shipping tracking number.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("shipping_tracking_number", Order = 1)]
+    [JsonProperty("shipping_tracking_number")]
     public long? ShippingTrackingNumber { get; set; }
+
+    /// <summary>Gets or sets the shipping date.</summary>
+    [JsonProperty("shipping_date")]
+    public DateTimeOffset? ShippingDate { get; set; }
 }

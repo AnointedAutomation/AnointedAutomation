@@ -13,64 +13,55 @@ public class RefundLineItem : ShopifyObject
     /// <summary>
     /// The single <see cref="AnointedAutomation.Shopify.LineItem"/> being returned.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
-    [JsonProperty("line_item", Order = -1000)]
+    [JsonProperty("line_item")]
     public LineItem? LineItem { get; set; }
 
     /// <summary>
     /// The unique identifier of the refund line item.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
-    [JsonProperty("line_item_id", Order = -999)]
+    [JsonProperty("line_item_id")]
     public long? LineItemId { get; set; }
-
-    /// <summary>
-    /// The unique identifier of the location where the items will be restocked.
-    /// Required when restock_type has the value return or cancel.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-992)]
-    [JsonProperty("location_id", Order = -992)]
-    public long? LocationId { get; set; }
 
     /// <summary>
     /// The quantity of the associated line item that was returned.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
-    [JsonProperty("quantity", Order = -998)]
+    [JsonProperty("quantity")]
     public int? Quantity { get; set; }
 
     /// <summary>
-    /// How this refund line item affects inventory levels.
+    /// Tax amount refunded
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-993)]
-    [JsonProperty("restock_type", Order = -993)]
-    public string? RestockType { get; set; }
+    [JsonProperty("total_tax")]
+    public decimal? TotalTax { get; set; }
 
     /// <summary>
     /// Item subtotal
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
-    [JsonProperty("subtotal", Order = -996)]
+    [JsonProperty("subtotal")]
     public decimal? SubTotal { get; set; }
 
     /// <summary>
     /// The subtotal of the refund line item in shop and presentment currencies.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-995)]
-    [JsonProperty("subtotal_set", Order = -995)]
+    [JsonProperty("subtotal_set")]
     public PriceSet? SubTotalTaxSet { get; set; }
-
-    /// <summary>
-    /// Tax amount refunded
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
-    [JsonProperty("total_tax", Order = -997)]
-    public decimal? TotalTax { get; set; }
 
     /// <summary>
     /// The total tax of the line item in shop and presentment currencies.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-994)]
-    [JsonProperty("total_tax_set", Order = -994)]
+    [JsonProperty("total_tax_set")]
     public PriceSet? TotalTaxSet { get; set; }
+
+    /// <summary>
+    /// How this refund line item affects inventory levels.
+    /// </summary>
+    [JsonProperty("restock_type")]
+    public string? RestockType { get; set; }
+
+    /// <summary>
+    /// The unique identifier of the location where the items will be restocked.
+    /// Required when restock_type has the value return or cancel.
+    /// </summary>
+    [JsonProperty("location_id")]
+    public long? LocationId { get; set; }
 }

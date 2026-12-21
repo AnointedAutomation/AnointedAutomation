@@ -41,7 +41,22 @@ namespace AnointedAutomation.Search.Fuzzy
         {
             char[] chars = query.ToCharArray();
             int queryLen = chars.Length;
-            List<KeyValuePair<char, uint[]>> alphabet = BuildAlphabet(chars);
+            // Alphabet: the distinct query chars with their characteristic bit vectors (alphabet.rs).
+            SortedSet<char> distinct = new SortedSet<char>(chars);
+            List<KeyValuePair<char, uint[]>> alphabet = new List<KeyValuePair<char, uint[]>>(distinct.Count);
+            int chunks = (queryLen + 31) / 32;
+            foreach (char c in distinct)
+            {
+                uint[] bits = new uint[chunks + 1];
+                for (int i = 0; i < queryLen; i++)
+                {
+                    if (chars[i] == c)
+                    {
+                        bits[i / 32] |= 1u << (i % 32);
+                    }
+                }
+                alphabet.Add(new KeyValuePair<char, uint[]>(c, bits));
+            }
 
             int numOffsets = queryLen + 1;
             int[] stateIndex = new int[NumShapes * numOffsets];
@@ -113,7 +128,7 @@ namespace AnointedAutomation.Search.Fuzzy
             }
 
             GetOrAllocate(new MultiState());
-            GetOrAllocate(LevenshteinNfa.InitialStates());
+            GetOrAllocate(nfa.InitialStates());
             int diameter = nfa.MultistateDiameter;
             int numChi = 1 << diameter;
             List<int> shapeIds = new List<int>();
@@ -146,28 +161,6 @@ namespace AnointedAutomation.Search.Fuzzy
             int index = _transitionStride * state.ShapeId + chi;
             int dest = _transitionShape[index];
             return new ParametricState(dest, dest == 0 ? 0 : state.Offset + _transitionDelta[index]);
-        }
-
-        private static List<KeyValuePair<char, uint[]>> BuildAlphabet(char[] chars)
-        {
-            int queryLen = chars.Length;
-            // Alphabet: the distinct query chars with their characteristic bit vectors (alphabet.rs).
-            SortedSet<char> distinct = new SortedSet<char>(chars);
-            List<KeyValuePair<char, uint[]>> alphabet = new List<KeyValuePair<char, uint[]>>(distinct.Count);
-            int chunks = (queryLen + 31) / 32;
-            foreach (char c in distinct)
-            {
-                uint[] bits = new uint[chunks + 1];
-                for (int i = 0; i < queryLen; i++)
-                {
-                    if (chars[i] == c)
-                    {
-                        bits[i / 32] |= 1u << (i % 32);
-                    }
-                }
-                alphabet.Add(new KeyValuePair<char, uint[]>(c, bits));
-            }
-            return alphabet;
         }
 
         private LevenshteinDistance Distance(ParametricState state, int queryLen)
@@ -229,9 +222,9 @@ namespace AnointedAutomation.Search.Fuzzy
                 Offset = offset;
             }
 
-            public bool IsDeadEnd => ShapeId == 0;
-            public int Offset { get; }
             public int ShapeId { get; }
+            public int Offset { get; }
+            public bool IsDeadEnd => ShapeId == 0;
         }
     }
 }

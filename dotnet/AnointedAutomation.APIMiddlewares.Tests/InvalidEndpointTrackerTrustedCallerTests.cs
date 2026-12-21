@@ -17,7 +17,7 @@ using Xunit;
 namespace AnointedAutomation.APIMiddlewares.Tests
 {
     [Collection("Sequential")]
-    public sealed class InvalidEndpointTrackerTrustedCallerTests : IDisposable
+    public class InvalidEndpointTrackerTrustedCallerTests : IDisposable
     {
         private const string Ip = "198.51.100.20";
         private readonly TestClock _clock = new TestClock();
@@ -32,7 +32,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         {
             using (System.Threading.CancellationTokenSource cts = new System.Threading.CancellationTokenSource())
             {
-                await cts.CancelAsync();
+                cts.Cancel();
                 IServiceProvider services = Services(context => throw new OperationCanceledException(context.RequestAborted));
                 DefaultHttpContext context = NewContext("/missing", services);
                 context.RequestAborted = cts.Token;

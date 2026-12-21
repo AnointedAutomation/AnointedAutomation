@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.Compliance
@@ -16,7 +15,7 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// Matches a web address.
         /// </summary>
-        private static readonly Regex UrlPattern = new Regex(@"https?://[^\s""'<>)\(\]]+", RegexOptions.IgnoreCase, System.TimeSpan.FromSeconds(2));
+        private static readonly Regex UrlPattern = new Regex(@"https?://[^\s""'<>)\(\]]+", RegexOptions.IgnoreCase);
 
         /// <summary>
         /// Creates the collector.
@@ -75,8 +74,18 @@ namespace AnointedAutomation.Compliance
         /// <returns>The file, or null when no privacy URL was found.</returns>
         private ScannedFile? FindPolicyUrl()
         {
-            return Scan.Files.FirstOrDefault(file => UrlPattern.ReadMatches(file.Text)
-                .Any(match => match.Value.IndexOf("privacy", StringComparison.OrdinalIgnoreCase) >= 0));
+            foreach (ScannedFile file in Scan.Files)
+            {
+                foreach (Match match in UrlPattern.Matches(file.Text))
+                {
+                    if (match.Value.IndexOf("privacy", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return file;
+                    }
+                }
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -106,11 +115,11 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         private static readonly SecretPattern[] Patterns =
         {
-            new SecretPattern("a Google API key", new Regex(@"AIza[0-9A-Za-z_\-]{35}", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2))),
-            new SecretPattern("an AWS access key", new Regex(@"AKIA[0-9A-Z]{16}", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2))),
-            new SecretPattern("a Stripe live secret key", new Regex(@"sk_live_[0-9A-Za-z]{16,}", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2))),
-            new SecretPattern("a private key", new Regex(@"-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----", System.Text.RegularExpressions.RegexOptions.None, System.TimeSpan.FromSeconds(2))),
-            new SecretPattern("a client secret", new Regex(@"client_secret\s*[=:]\s*[""'][^""']{8,}[""']", RegexOptions.IgnoreCase, System.TimeSpan.FromSeconds(2)))
+            new SecretPattern("a Google API key", new Regex(@"AIza[0-9A-Za-z_\-]{35}")),
+            new SecretPattern("an AWS access key", new Regex(@"AKIA[0-9A-Z]{16}")),
+            new SecretPattern("a Stripe live secret key", new Regex(@"sk_live_[0-9A-Za-z]{16,}")),
+            new SecretPattern("a private key", new Regex(@"-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----")),
+            new SecretPattern("a client secret", new Regex(@"client_secret\s*[=:]\s*[""'][^""']{8,}[""']", RegexOptions.IgnoreCase))
         };
 
         /// <summary>
@@ -146,7 +155,7 @@ namespace AnointedAutomation.Compliance
             {
                 foreach (SecretPattern pattern in Patterns)
                 {
-                    if (!pattern.Pattern.CheckedIsMatch(file.Text))
+                    if (!pattern.Pattern.IsMatch(file.Text))
                     {
                         continue;
                     }
@@ -296,7 +305,23 @@ namespace AnointedAutomation.Compliance
             result.status = ControlStatus.NeedsHumanEvidence;
             foreach (DetectedSdk sdk in Inventory.Sdks)
             {
-                string role = DescribeRole(sdk);
+                List<string> roles = new List<string>();
+                if (sdk.Analytics)
+                {
+                    roles.Add("analytics");
+                }
+
+                if (sdk.CrashReporting)
+                {
+                    roles.Add("crash reporting");
+                }
+
+                if (sdk.Advertising)
+                {
+                    roles.Add("advertising");
+                }
+
+                string role = roles.Count == 0 ? "other" : string.Join(" and ", roles);
                 result.Evidence.Add(new EvidenceItem
                 {
                     Kind = "sdk",
@@ -312,27 +337,6 @@ namespace AnointedAutomation.Compliance
             }
 
             result.HumanEvidenceChecklist.Add("Confirm the SDK inventory against the resolved dependency lock files, not only direct dependencies.");
-        }
-
-        private static string DescribeRole(DetectedSdk sdk)
-        {
-            List<string> roles = new List<string>();
-            if (sdk.Analytics)
-            {
-                roles.Add("analytics");
-            }
-
-            if (sdk.CrashReporting)
-            {
-                roles.Add("crash reporting");
-            }
-
-            if (sdk.Advertising)
-            {
-                roles.Add("advertising");
-            }
-
-            return roles.Count == 0 ? "other" : string.Join(" and ", roles);
         }
     }
 }

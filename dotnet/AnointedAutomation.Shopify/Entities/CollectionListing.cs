@@ -17,48 +17,39 @@ namespace AnointedAutomation.Shopify;
 /// </summary>
 public class CollectionListing
 {
-    /// <summary>Gets or sets the body HTML.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("body_html", Order = 1)]
-    public string? BodyHtml { get; set; }
-
     /// <summary>Gets or sets the collection ID.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("collection_id", Order = 0)]
+    [JsonProperty("collection_id")]
     public long? CollectionId { get; set; }
 
+    /// <summary>Gets or sets the body HTML.</summary>
+    [JsonProperty("body_html")]
+    public string? BodyHtml { get; set; }
+
     /// <summary>Gets or sets the default product image.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("default_product_image", Order = 2)]
+    [JsonProperty("default_product_image")]
     public ProductImage? DefaultProductImage { get; set; }
 
-    /// <summary>Gets or sets the handle.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-    [JsonProperty("handle", Order = 4)]
-    public string? Handle { get; set; }
-
     /// <summary>Gets or sets the image.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-    [JsonProperty("image", Order = 3)]
+    [JsonProperty("image")]
     public CollectionImage[]? Image { get; set; }
 
+    /// <summary>Gets or sets the handle.</summary>
+    [JsonProperty("handle")]
+    public string? Handle { get; set; }
+
     /// <summary>Gets or sets the published at.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-    [JsonProperty("published_at", Order = 5)]
+    [JsonProperty("published_at")]
     public DateTimeOffset? PublishedAt { get; set; }
 
-    /// <summary>Gets or sets the sort order.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-    [JsonProperty("sort_order", Order = 7)]
-    public string? SortOrder { get; set; }
-
     /// <summary>Gets or sets the title.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-    [JsonProperty("title", Order = 6)]
+    [JsonProperty("title")]
     public string? Title { get; set; }
 
+    /// <summary>Gets or sets the sort order.</summary>
+    [JsonProperty("sort_order")]
+    public string? SortOrder { get; set; }
+
     /// <summary>Gets or sets the updated at.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(8)]
-    [JsonProperty("updated_at", Order = 8)]
+    [JsonProperty("updated_at")]
     public DateTimeOffset? UpdatedAt { get; set; }
 }

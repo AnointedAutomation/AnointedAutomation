@@ -11,7 +11,7 @@ namespace AnointedAutomation.Compliance.Tests
     /// Audits the fixture apps end to end: every known gap in the gap fixtures must be flagged, and neither clean
     /// fixture may contain a failing control.
     /// </summary>
-    public sealed class AppStoreAuditorTests : IDisposable
+    public class AppStoreAuditorTests : IDisposable
     {
         /// <summary>
         /// The throwaway roots this test class creates, removed when the class is disposed.

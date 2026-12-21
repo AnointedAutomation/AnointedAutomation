@@ -16,39 +16,32 @@ namespace AnointedAutomation.Objects.Amazon
     public class AmazonTokenResponse
     {
         /// <summary>The access token for the user account (max 2048 bytes; never stored).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        [JsonProperty("access_token", Order = 0)]
+        [JsonProperty("access_token")]
         public string? AccessToken { get; set; }
 
-        /// <summary>Error code on a refused exchange (<c>invalid_request</c>, <c>invalid_client</c>,
-        /// <c>invalid_grant</c>, <c>unauthorized_client</c>, <c>unsupported_grant_type</c>, <c>ServerError</c>).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        [JsonProperty("error", Order = 4)]
-        public string? Error { get; set; }
-
-        /// <summary>Human-readable error text for the developer.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        [JsonProperty("error_description", Order = 5)]
-        public string? ErrorDescription { get; set; }
-
-        /// <summary>A URI to a page with more information about the error.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        [JsonProperty("error_uri", Order = 6)]
-        public string? ErrorUri { get; set; }
+        /// <summary>The token type, <c>bearer</c>.</summary>
+        [JsonProperty("token_type")]
+        public string? TokenType { get; set; }
 
         /// <summary>Seconds before the access token becomes invalid.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        [JsonProperty("expires_in", Order = 2)]
+        [JsonProperty("expires_in")]
         public long? ExpiresIn { get; set; }
 
         /// <summary>A refresh token for a new access token (max 2048 bytes; never stored).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        [JsonProperty("refresh_token", Order = 3)]
+        [JsonProperty("refresh_token")]
         public string? RefreshToken { get; set; }
 
-        /// <summary>The token type, <c>bearer</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        [JsonProperty("token_type", Order = 1)]
-        public string? TokenType { get; set; }
+        /// <summary>Error code on a refused exchange (<c>invalid_request</c>, <c>invalid_client</c>,
+        /// <c>invalid_grant</c>, <c>unauthorized_client</c>, <c>unsupported_grant_type</c>, <c>ServerError</c>).</summary>
+        [JsonProperty("error")]
+        public string? Error { get; set; }
+
+        /// <summary>Human-readable error text for the developer.</summary>
+        [JsonProperty("error_description")]
+        public string? ErrorDescription { get; set; }
+
+        /// <summary>A URI to a page with more information about the error.</summary>
+        [JsonProperty("error_uri")]
+        public string? ErrorUri { get; set; }
     }
 }

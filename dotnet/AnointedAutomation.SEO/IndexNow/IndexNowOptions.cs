@@ -96,18 +96,6 @@ namespace AnointedAutomation.SEO.IndexNow
         /// <exception cref="ArgumentException">The key is missing or invalid, or the endpoint is not an absolute http(s) URL.</exception>
         public void Validate()
         {
-            ValidateSettings(Key, KeyLocation, Host, Endpoint);
-        }
-
-        private static bool IsHttpUrl(string? value)
-        {
-            return !string.IsNullOrWhiteSpace(value)
-                && Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
-        }
-
-        private static void ValidateSettings(string? Key, string? KeyLocation, string? Host, string? Endpoint)
-        {
             if (!IndexNowClient.IsValidKey(Key))
             {
                 throw new ArgumentException("An IndexNow key is 8 to 128 letters, digits or dashes.", nameof(Key));
@@ -124,6 +112,13 @@ namespace AnointedAutomation.SEO.IndexNow
             {
                 throw new ArgumentException("The endpoint must be an absolute http or https URL.", nameof(Endpoint));
             }
+        }
+
+        private static bool IsHttpUrl(string? value)
+        {
+            return !string.IsNullOrWhiteSpace(value)
+                && Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
+                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
     }
 
@@ -354,7 +349,7 @@ namespace AnointedAutomation.SEO.IndexNow
             {
                 throw new ArgumentException("An IndexNow key is 8 to 128 letters, digits or dashes.", nameof(key));
             }
-            return key + "\n";
+            return key! + "\n";
         }
     }
 }

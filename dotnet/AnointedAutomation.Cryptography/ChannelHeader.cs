@@ -19,19 +19,15 @@ namespace AnointedAutomation.Cryptography
         }
 
         /// <summary>Gets the keyring epoch the message was encrypted with.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public uint Epoch { get; }
 
-        /// <summary>Gets the 16 byte message identifier.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public ReadOnlyMemory<byte> MessageId { get; }
+        /// <summary>Gets the sender user identifier.</summary>
+        public string SenderUserId { get; }
 
         /// <summary>Gets the sender device identifier.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string SenderDeviceId { get; }
 
-        /// <summary>Gets the sender user identifier.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string SenderUserId { get; }
+        /// <summary>Gets the 16 byte message identifier.</summary>
+        public ReadOnlyMemory<byte> MessageId { get; }
     }
 }

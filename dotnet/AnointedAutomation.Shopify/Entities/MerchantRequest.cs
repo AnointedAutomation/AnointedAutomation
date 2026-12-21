@@ -11,23 +11,20 @@ namespace AnointedAutomation.Shopify;
 public class MerchantRequest
 {
     /// <summary>
-    /// The kind of request. Known valid values: "fulfillment_request", "cancellation_request", or "legacy_fulfill_request".
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("kind", Order = 2)]
-    public string? Kind { get; set; }
-
-    /// <summary>
     /// The message returned by the merchant, if any.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("message", Order = 0)]
+    [JsonProperty("message")]
     public string? Message { get; set; }
 
     /// <summary>
     /// The request options returned by the merchant, if any.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("request_options", Order = 1)]
+    [JsonProperty("request_options")]
     public MerchantRequestOptions? RequestOptions { get; set; }
+
+    /// <summary>
+    /// The kind of request. Known valid values: "fulfillment_request", "cancellation_request", or "legacy_fulfill_request".
+    /// </summary>
+    [JsonProperty("kind")]
+    public string? Kind { get; set; }
 }

@@ -11,7 +11,7 @@ namespace AnointedAutomation.Concepts
     /// so it serves both as a response within a <see cref="Sequence"/> and as a fallback at the end
     /// of a <see cref="Selector"/>.
     /// </summary>
-    public class Deed : IBehaviorNode
+    public class Deed : BehaviorNode
     {
         private readonly LoveAction action;
 
@@ -34,7 +34,7 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="situation">The situation (unused; a deed is unconditional once reached).</param>
         /// <returns>A successful result carrying the deed.</returns>
-        public BehaviorResult Tick(Situation situation)
+        public override BehaviorResult Tick(Situation situation)
         {
             return BehaviorResult.Succeed(action);
         }

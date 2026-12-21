@@ -11,7 +11,7 @@ namespace AnointedAutomation.Concepts
     /// directly, including ones Scripture never described. Two circumstances are the same when they
     /// share a name.
     /// </summary>
-    public class Circumstance : IConcept
+    public class Circumstance : Concept
     {
 
         private readonly string name;
@@ -31,7 +31,7 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <inheritdoc />
-        public virtual string Name
+        public override string Name
         {
             get
             {

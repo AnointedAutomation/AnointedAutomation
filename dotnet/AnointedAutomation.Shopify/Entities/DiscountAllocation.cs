@@ -13,21 +13,18 @@ public class DiscountAllocation
     /// <summary>
     /// The discount amount allocated to the line (not sure why it is a string)
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("amount", Order = 0)]
+    [JsonProperty("amount")]
     public string? Amount { get; set; }
-
-    /// <summary>
-    /// The discount amount allocated to the line item in shop and presentment currencies.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("amount_set", Order = 2)]
-    public PriceSet? AmountSet { get; set; }
 
     /// <summary>
     /// The index of the associated discount application in the order's discount_applications list.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("discount_application_index", Order = 1)]
+    [JsonProperty("discount_application_index")]
     public long DiscountApplicationIndex { get; set; }
+
+    /// <summary>
+    /// The discount amount allocated to the line item in shop and presentment currencies.
+    /// </summary>
+    [JsonProperty("amount_set")]
+    public PriceSet? AmountSet { get; set; }
 }

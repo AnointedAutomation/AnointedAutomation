@@ -14,110 +14,104 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
     /// </summary>
     public static class ColumnMap
     {
-        private const string AdGroupColumn = "Ad group";
-        private const string CampaignColumn = "Campaign";
-        private const string ClicksColumn = "Clicks";
-        private const string ImpressionsColumn = "Impr.";
-        private const string StatusColumn = "Status";
-
-        private static readonly IReadOnlyDictionary<string, string> AdColumns = Map(
-            CampaignColumn,
-            AdGroupColumn,
-            "Ad type",
-            "Ad status");
+        private static readonly IReadOnlyDictionary<string, string> CampaignColumns = Map(
+            "Campaign",
+            "Campaign status",
+            "Campaign type");
 
         private static readonly IReadOnlyDictionary<string, string> AdGroupColumns = Map(
-            CampaignColumn,
-            AdGroupColumn,
+            "Campaign",
+            "Ad group",
             "Ad group status");
 
-        private static readonly IReadOnlyList<string> AdGroupRequired = RequiredList(
-            CampaignColumn,
-            AdGroupColumn,
-            "Ad group status");
-
-        private static readonly IReadOnlyList<string> AdRequired = RequiredList(
-            CampaignColumn,
-            AdGroupColumn,
+        private static readonly IReadOnlyDictionary<string, string> AdColumns = Map(
+            "Campaign",
+            "Ad group",
             "Ad type",
             "Ad status");
 
-        private static readonly IReadOnlyDictionary<string, string> CampaignColumns = Map(
-            CampaignColumn,
-            "Campaign status",
-            "Campaign type");
+        private static readonly IReadOnlyDictionary<string, string> KeywordColumns = Map(
+            "Campaign",
+            "Ad group",
+            "Keyword",
+            "Match type",
+            "Keyword status",
+            "Quality Score",
+            "Impr.",
+            "Clicks");
 
-        private static readonly IReadOnlyList<string> CampaignRequired = RequiredList(
-            CampaignColumn,
-            "Campaign status",
-            "Campaign type");
+        private static readonly IReadOnlyDictionary<string, string> SitelinkAssetColumns = Map(
+            "Sitelink text",
+            "Final URL",
+            "Status",
+            "Campaign");
 
         private static readonly IReadOnlyDictionary<string, string> ConversionColumns = Map(
             "Conversion action",
             "Category",
             "Type",
-            StatusColumn,
+            "Status",
             "Include in \"Conversions\"");
+
+        private static readonly IReadOnlyDictionary<string, string> MonthlyAccountStatsColumns = Map(
+            "Month",
+            "Impr.",
+            "Clicks",
+            "Conversions",
+            "Campaign");
+
+        private static readonly IReadOnlyDictionary<string, string> LocationColumns = Map(
+            "Campaign",
+            "Location",
+            "Targeting");
+
+        private static readonly IReadOnlyList<string> CampaignRequired = RequiredList(
+            "Campaign",
+            "Campaign status",
+            "Campaign type");
+
+        private static readonly IReadOnlyList<string> AdGroupRequired = RequiredList(
+            "Campaign",
+            "Ad group",
+            "Ad group status");
+
+        private static readonly IReadOnlyList<string> AdRequired = RequiredList(
+            "Campaign",
+            "Ad group",
+            "Ad type",
+            "Ad status");
+
+        private static readonly IReadOnlyList<string> KeywordRequired = RequiredList(
+            "Campaign",
+            "Ad group",
+            "Keyword",
+            "Match type",
+            "Keyword status",
+            "Quality Score",
+            "Impr.",
+            "Clicks");
+
+        private static readonly IReadOnlyList<string> SitelinkAssetRequired = RequiredList(
+            "Sitelink text",
+            "Final URL",
+            "Status");
 
         private static readonly IReadOnlyList<string> ConversionRequired = RequiredList(
             "Conversion action",
             "Category",
             "Type",
-            StatusColumn,
+            "Status",
             "Include in \"Conversions\"");
-
-        private static readonly IReadOnlyDictionary<string, string> KeywordColumns = Map(
-            CampaignColumn,
-            AdGroupColumn,
-            "Keyword",
-            "Match type",
-            "Keyword status",
-            "Quality Score",
-            ImpressionsColumn,
-            ClicksColumn);
-
-        private static readonly IReadOnlyList<string> KeywordRequired = RequiredList(
-            CampaignColumn,
-            AdGroupColumn,
-            "Keyword",
-            "Match type",
-            "Keyword status",
-            "Quality Score",
-            ImpressionsColumn,
-            ClicksColumn);
-
-        private static readonly IReadOnlyDictionary<string, string> LocationColumns = Map(
-            CampaignColumn,
-            "Location",
-            "Targeting");
-
-        private static readonly IReadOnlyList<string> LocationRequired = RequiredList(
-            CampaignColumn,
-            "Location");
-
-        private static readonly IReadOnlyDictionary<string, string> MonthlyAccountStatsColumns = Map(
-            "Month",
-            ImpressionsColumn,
-            ClicksColumn,
-            "Conversions",
-            CampaignColumn);
 
         private static readonly IReadOnlyList<string> MonthlyAccountStatsRequired = RequiredList(
             "Month",
-            ImpressionsColumn,
-            ClicksColumn,
+            "Impr.",
+            "Clicks",
             "Conversions");
 
-        private static readonly IReadOnlyDictionary<string, string> SitelinkAssetColumns = Map(
-            "Sitelink text",
-            "Final URL",
-            StatusColumn,
-            CampaignColumn);
-
-        private static readonly IReadOnlyList<string> SitelinkAssetRequired = RequiredList(
-            "Sitelink text",
-            "Final URL",
-            StatusColumn);
+        private static readonly IReadOnlyList<string> LocationRequired = RequiredList(
+            "Campaign",
+            "Location");
 
         /// <summary>The canonical column names of a report and the English header text of each.</summary>
         /// <param name="report">The report. <see cref="ReportType.None"/> is rejected.</param>

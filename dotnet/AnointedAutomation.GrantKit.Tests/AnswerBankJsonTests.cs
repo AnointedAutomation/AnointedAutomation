@@ -368,6 +368,16 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal("$.answers", rootError.Path);
         }
 
+        private static Answer Answer(string id, string title, string text)
+        {
+            List<string> tags = new List<string> { id };
+            List<AnswerVersion> versions = new List<AnswerVersion>
+            {
+                new AnswerVersion(1, text, "staff", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), null),
+            };
+            return new Answer(id, title, tags, versions, 1, false);
+        }
+
         private static void AssertBadValue(string oldValue, string newValue, string messagePart, string path)
         {
             string json = TwoAnswerBankJson().Replace(oldValue, newValue, StringComparison.Ordinal);

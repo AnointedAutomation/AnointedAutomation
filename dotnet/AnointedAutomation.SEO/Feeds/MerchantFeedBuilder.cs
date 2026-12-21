@@ -140,32 +140,27 @@ namespace AnointedAutomation.SEO.Feeds
             }
             foreach (KeyValuePair<string, string> pair in attributes)
             {
-                AppendVariantAxis(xml, pair);
-            }
-        }
-
-        private static void AppendVariantAxis(StringBuilder xml, KeyValuePair<string, string> pair)
-        {
-            string name = pair.Key.Trim().ToLowerInvariant();
-            if (string.Equals(name, "color", StringComparison.Ordinal) || string.Equals(name, "colour", StringComparison.Ordinal))
-            {
-                AppendOptional(xml, "g:color", pair.Value);
-            }
-            else if (string.Equals(name, "size", StringComparison.Ordinal))
-            {
-                AppendOptional(xml, "g:size", pair.Value);
-            }
-            else if (string.Equals(name, "gender", StringComparison.Ordinal))
-            {
-                AppendOptional(xml, "g:gender", pair.Value);
-            }
-            else if (string.Equals(name, "age_group", StringComparison.Ordinal) || string.Equals(name, "agegroup", StringComparison.Ordinal))
-            {
-                AppendOptional(xml, "g:age_group", pair.Value);
-            }
-            else if (!string.IsNullOrWhiteSpace(pair.Key) && !string.IsNullOrWhiteSpace(pair.Value))
-            {
-                AppendElement(xml, "g:custom_label_0", pair.Key + ": " + pair.Value, 6);
+                string name = pair.Key.Trim().ToLowerInvariant();
+                if (string.Equals(name, "color", StringComparison.Ordinal) || string.Equals(name, "colour", StringComparison.Ordinal))
+                {
+                    AppendOptional(xml, "g:color", pair.Value);
+                }
+                else if (string.Equals(name, "size", StringComparison.Ordinal))
+                {
+                    AppendOptional(xml, "g:size", pair.Value);
+                }
+                else if (string.Equals(name, "gender", StringComparison.Ordinal))
+                {
+                    AppendOptional(xml, "g:gender", pair.Value);
+                }
+                else if (string.Equals(name, "age_group", StringComparison.Ordinal) || string.Equals(name, "agegroup", StringComparison.Ordinal))
+                {
+                    AppendOptional(xml, "g:age_group", pair.Value);
+                }
+                else if (!string.IsNullOrWhiteSpace(pair.Key) && !string.IsNullOrWhiteSpace(pair.Value))
+                {
+                    AppendElement(xml, "g:custom_label_0", pair.Key + ": " + pair.Value, 6);
+                }
             }
         }
 

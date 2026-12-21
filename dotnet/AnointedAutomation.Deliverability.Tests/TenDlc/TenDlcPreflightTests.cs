@@ -541,17 +541,29 @@ namespace AnointedAutomation.Deliverability.Tests.TenDlc
         /// <summary>A mutable copy of the complete charity draft, so one field can be changed for a test.</summary>
         private sealed class Draft
         {
-            /// <summary>True when the messages carry age-gated content.</summary>
-            public bool AgeGatedContent { get; set; }
-
             /// <summary>The brand legal name.</summary>
             public string BrandLegalName { get; set; } = string.Empty;
+
+            /// <summary>The EIN, or null.</summary>
+            public string? Ein { get; set; }
+
+            /// <summary>The use case.</summary>
+            public CampaignUseCase UseCase { get; set; }
 
             /// <summary>The description.</summary>
             public string Description { get; set; } = string.Empty;
 
-            /// <summary>The EIN, or null.</summary>
-            public string? Ein { get; set; }
+            /// <summary>The sample messages.</summary>
+            public List<string> SampleMessages { get; set; } = new List<string>();
+
+            /// <summary>The opt-in method.</summary>
+            public OptInMethod OptInMethod { get; set; }
+
+            /// <summary>The opt-in evidence, or null.</summary>
+            public string? OptInEvidence { get; set; }
+
+            /// <summary>The opt-out keywords.</summary>
+            public List<string> OptOutKeywords { get; set; } = new List<string>();
 
             /// <summary>The help keywords.</summary>
             public List<string> HelpKeywords { get; set; } = new List<string>();
@@ -562,38 +574,26 @@ namespace AnointedAutomation.Deliverability.Tests.TenDlc
             /// <summary>The message frequency, or null.</summary>
             public string? MessageFrequency { get; set; }
 
+            /// <summary>The privacy policy URL, or null.</summary>
+            public string? PrivacyPolicyUrl { get; set; }
+
+            /// <summary>The privacy policy text, or null.</summary>
+            public string? PrivacyPolicyText { get; set; }
+
+            /// <summary>The terms URL, or null.</summary>
+            public string? TermsUrl { get; set; }
+
             /// <summary>True when the messages contain links.</summary>
             public bool MessagesContainLinks { get; set; }
 
             /// <summary>True when the messages contain phone numbers.</summary>
             public bool MessagesContainPhoneNumbers { get; set; }
 
-            /// <summary>The opt-in evidence, or null.</summary>
-            public string? OptInEvidence { get; set; }
-
-            /// <summary>The opt-in method.</summary>
-            public OptInMethod OptInMethod { get; set; }
-
-            /// <summary>The opt-out keywords.</summary>
-            public List<string> OptOutKeywords { get; set; } = new List<string>();
-
-            /// <summary>The privacy policy text, or null.</summary>
-            public string? PrivacyPolicyText { get; set; }
-
-            /// <summary>The privacy policy URL, or null.</summary>
-            public string? PrivacyPolicyUrl { get; set; }
+            /// <summary>True when the messages carry age-gated content.</summary>
+            public bool AgeGatedContent { get; set; }
 
             /// <summary>True when the campaign carries prohibited content.</summary>
             public bool ProhibitedContent { get; set; }
-
-            /// <summary>The sample messages.</summary>
-            public List<string> SampleMessages { get; set; } = new List<string>();
-
-            /// <summary>The terms URL, or null.</summary>
-            public string? TermsUrl { get; set; }
-
-            /// <summary>The use case.</summary>
-            public CampaignUseCase UseCase { get; set; }
 
             /// <summary>Builds the immutable registration.</summary>
             /// <returns>The registration.</returns>

@@ -49,7 +49,19 @@ namespace AnointedAutomation.SEO.Redirects
             {
                 return result;
             }
-            string location = NormalizeLocation(result.Location);
+            string location = result.Location;
+            if (location.Length >= 2 && (location[0] == '/' || location[0] == '\\') && (location[1] == '/' || location[1] == '\\'))
+            {
+                location = "/" + location.TrimStart('/', '\\');
+            }
+            else if (location.Length == 0 || (location[0] != '/' && location[0] != '\\'))
+            {
+                location = "/" + location;
+            }
+            else if (location[0] == '\\')
+            {
+                location = "/" + location.TrimStart('\\');
+            }
             return new RedirectResult(true, new Uri(_origin, location).AbsoluteUri, result.statusCode, result.Chain, result.loop);
         }
 
@@ -66,23 +78,6 @@ namespace AnointedAutomation.SEO.Redirects
         {
             canonicalPath = CanonicalUrl.NormalizePath(pathAndQuery, options);
             return !string.Equals(pathAndQuery, canonicalPath, StringComparison.Ordinal);
-        }
-
-        private static string NormalizeLocation(string location)
-        {
-            if (RedirectRule.HasDoubleSeparator(location))
-            {
-                location = "/" + location.TrimStart('/', '\\');
-            }
-            else if (location.Length == 0 || (location[0] != '/' && location[0] != '\\'))
-            {
-                location = "/" + location;
-            }
-            else if (location[0] == '\\')
-            {
-                location = "/" + location.TrimStart('\\');
-            }
-            return location;
         }
     }
 }

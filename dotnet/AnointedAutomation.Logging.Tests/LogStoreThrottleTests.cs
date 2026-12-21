@@ -49,7 +49,7 @@ namespace AnointedAutomation.Logging.Tests
                     }
                 }
             });
-            await stop.CancelAsync();
+            stop.Cancel();
             await sweeper;
             foreach (LogStoreThrottleSummary summary in throttle.TakeSummaries(force: true))
             {

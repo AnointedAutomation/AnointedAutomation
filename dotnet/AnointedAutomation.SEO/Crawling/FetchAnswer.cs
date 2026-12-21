@@ -14,23 +14,29 @@ namespace AnointedAutomation.SEO.Crawling
         private FetchAnswer(
             int? statusCode,
             string? location,
-            (string? Body, bool Truncated, long BytesRead) payload,
-            (string? ContentType, string? Vary, string? Robots) headers,
-            (string Requested, string Final, int Redirects) route,
+            string? body,
+            string? contentType,
+            string? vary,
+            string? xRobotsTag,
+            bool truncated,
+            long bytesRead,
+            string requestedUrl,
+            string finalUrl,
+            int redirectCount,
             string? blockedUrl,
             string? failure)
         {
             this.statusCode = statusCode;
             Location = location;
-            Body = payload.Body;
-            ContentType = headers.ContentType;
-            Vary = headers.Vary;
-            XRobotsTag = headers.Robots;
-            this.truncated = payload.Truncated;
-            this.bytesRead = payload.BytesRead;
-            RequestedUrl = route.Requested;
-            FinalUrl = route.Final;
-            this.redirectCount = route.Redirects;
+            Body = body;
+            ContentType = contentType;
+            Vary = vary;
+            XRobotsTag = xRobotsTag;
+            this.truncated = truncated;
+            this.bytesRead = bytesRead;
+            RequestedUrl = requestedUrl;
+            FinalUrl = finalUrl;
+            this.redirectCount = redirectCount;
             BlockedUrl = blockedUrl;
             Failure = failure;
         }
@@ -108,7 +114,7 @@ namespace AnointedAutomation.SEO.Crawling
         /// <returns>The answer.</returns>
         internal static FetchAnswer Blocked(string url, string reason)
         {
-            return new FetchAnswer(null, null, default, default, (url, string.Empty, 0), url, reason);
+            return new FetchAnswer(null, null, null, null, null, null, false, 0, url, string.Empty, 0, url, reason);
         }
 
         /// <summary>An answer for a request that failed.</summary>
@@ -117,22 +123,61 @@ namespace AnointedAutomation.SEO.Crawling
         /// <returns>The answer.</returns>
         internal static FetchAnswer Failed(string url, string failure)
         {
-            return new FetchAnswer(null, null, default, default, (url, string.Empty, 0), null, failure);
+            return new FetchAnswer(null, null, null, null, null, null, false, 0, url, string.Empty, 0, null, failure);
         }
 
         /// <summary>An answer for a request whose redirects were followed to the final target.</summary>
-        internal static FetchAnswer Followed(FetchAnswer answer, string requestedUrl, string finalUrl, int redirectCount)
+        /// <param name="statusCode">The final HTTP status code.</param>
+        /// <param name="body">The capped body.</param>
+        /// <param name="contentType">The response content type, when there was one.</param>
+        /// <param name="vary">The <c>Vary</c> header, when there was one.</param>
+        /// <param name="xRobotsTag">The <c>X-Robots-Tag</c> header, when there was one.</param>
+        /// <param name="truncated">True when the body was cut at the byte cap.</param>
+        /// <param name="bytesRead">How many body bytes were read.</param>
+        /// <param name="requestedUrl">The URL the caller asked for.</param>
+        /// <param name="finalUrl">The URL that answered.</param>
+        /// <param name="redirectCount">How many redirects were followed.</param>
+        /// <returns>The answer.</returns>
+        internal static FetchAnswer Followed(
+            int statusCode,
+            string? body,
+            string? contentType,
+            string? vary,
+            string? xRobotsTag,
+            bool truncated,
+            long bytesRead,
+            string requestedUrl,
+            string finalUrl,
+            int redirectCount)
         {
-            return new FetchAnswer(answer.statusCode, null, (answer.Body, answer.truncated, answer.bytesRead),
-                (answer.ContentType, answer.Vary, answer.XRobotsTag), (requestedUrl, finalUrl, redirectCount), null, null);
+            return new FetchAnswer(statusCode, null, body, contentType, vary, xRobotsTag, truncated, bytesRead, requestedUrl, finalUrl, redirectCount, null, null);
         }
 
-        /// <summary>An answer for one request without following redirects.</summary>
-        internal static FetchAnswer Once(int statusCode, string? location,
-            (string? Body, bool Truncated, long BytesRead) payload,
-            (string? ContentType, string? Vary, string? Robots) headers, string url)
+        /// <summary>An answer for one request that did not follow its own redirect.</summary>
+        /// <param name="statusCode">The HTTP status code.</param>
+        /// <param name="location">The absolute redirect target, when the answer is a redirect.</param>
+        /// <param name="body">The capped body, when the answer is a 200.</param>
+        /// <param name="contentType">The response content type, when there was one.</param>
+        /// <param name="vary">The <c>Vary</c> header, when there was one.</param>
+        /// <param name="xRobotsTag">The <c>X-Robots-Tag</c> header, when there was one.</param>
+        /// <param name="truncated">True when the body was cut at the byte cap.</param>
+        /// <param name="bytesRead">How many body bytes were read.</param>
+        /// <param name="url">The URL that answered.</param>
+        /// <param name="requestedUrl">The URL the caller asked for.</param>
+        /// <returns>The answer.</returns>
+        internal static FetchAnswer Once(
+            int? statusCode,
+            string? location,
+            string? body,
+            string? contentType,
+            string? vary,
+            string? xRobotsTag,
+            bool truncated,
+            long bytesRead,
+            string url,
+            string requestedUrl)
         {
-            return new FetchAnswer(statusCode, location, payload, headers, (url, url, 0), null, null);
+            return new FetchAnswer(statusCode, location, body, contentType, vary, xRobotsTag, truncated, bytesRead, requestedUrl, url, 0, null, null);
         }
 
         /// <summary>
@@ -150,9 +195,15 @@ namespace AnointedAutomation.SEO.Crawling
             return new FetchAnswer(
                 statusCode,
                 Location,
-                (Body, truncated, bytesRead),
-                (ContentType, Vary, XRobotsTag),
-                (requestedUrl, FinalUrl, redirectCount),
+                Body,
+                ContentType,
+                Vary,
+                XRobotsTag,
+                truncated,
+                bytesRead,
+                requestedUrl,
+                FinalUrl,
+                redirectCount,
                 BlockedUrl,
                 Failure);
         }

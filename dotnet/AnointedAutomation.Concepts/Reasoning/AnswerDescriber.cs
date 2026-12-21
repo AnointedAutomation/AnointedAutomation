@@ -51,21 +51,6 @@ namespace AnointedAutomation.Concepts.Reasoning
             }
 
             text.Append("Classified as: ").Append(classes.Count == 0 ? "none" : string.Join(", ", classes)).Append('\n');
-            AppendReasoning(text, answer);
-
-            text.Append("Explanation: ").Append(answer.Why.Explanation).Append('\n');
-            List<string> verses = new List<string>();
-            foreach (ScriptureReference reference in answer.Why.Scripture)
-            {
-                verses.Add(reference.ToString());
-            }
-
-            text.Append("Scripture: ").Append(verses.Count == 0 ? "none" : string.Join("; ", verses)).Append('\n');
-            return text.ToString();
-        }
-
-        private static void AppendReasoning(StringBuilder text, Answer answer)
-        {
             text.Append("Reasoning:\n");
             if (answer.Why.Steps.Count == 0)
             {
@@ -85,6 +70,16 @@ namespace AnointedAutomation.Concepts.Reasoning
                     text.Append("  - ").Append(fact.Subject).Append(' ').Append(fact.Relation).Append(' ').Append(fact.Object).Append('\n');
                 }
             }
+
+            text.Append("Explanation: ").Append(answer.Why.Explanation).Append('\n');
+            List<string> verses = new List<string>();
+            foreach (ScriptureReference reference in answer.Why.Scripture)
+            {
+                verses.Add(reference.ToString());
+            }
+
+            text.Append("Scripture: ").Append(verses.Count == 0 ? "none" : string.Join("; ", verses)).Append('\n');
+            return text.ToString();
         }
     }
 }

@@ -14,44 +14,38 @@ namespace AnointedAutomation.Shopify;
 public class CustomCollectionImage
 {
     /// <summary>
-    /// Alternative text that describes the collection image.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("alt", Order = 2)]
-    public string? Alt { get; set; }
-
-    /// <summary>
     /// An image attached to a shop's theme returned as Base64-encoded binary data.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("attachment", Order = 0)]
+    [JsonProperty("attachment")]
     public string? Attachment { get; set; }
-
-    /// <summary>
-    /// The date the image was created.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-    [JsonProperty("created_at", Order = 3)]
-    public DateTimeOffset? Created_At { get; set; }
-
-    /// <summary>
-    /// Height of the image in pixels.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-    [JsonProperty("height", Order = 5)]
-    public int? Height { get; set; }
 
     /// <summary>
     /// Source URL that specifies the location of the image.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("src", Order = 1)]
+    [JsonProperty("src")]
     public string? Src { get; set; }
+
+    /// <summary>
+    /// Alternative text that describes the collection image.
+    /// </summary>
+    [JsonProperty("alt")]
+    public string? Alt { get; set; }
+
+    /// <summary>
+    /// The date the image was created.
+    /// </summary>
+    [JsonProperty("created_at")]
+    public DateTimeOffset? Created_At { get; set; }
 
     /// <summary>
     /// Width of the image in pixels.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-    [JsonProperty("width", Order = 4)]
+    [JsonProperty("width")]
     public int? Width { get; set; }
+
+    /// <summary>
+    /// Height of the image in pixels.
+    /// </summary>
+    [JsonProperty("height")]
+    public int? Height { get; set; }
 }

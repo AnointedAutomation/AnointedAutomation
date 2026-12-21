@@ -21,28 +21,6 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <exception cref="ArgumentException">Thrown when a prefix does not start with "/".</exception>
         public PathExemptions(IEnumerable<string>? prefixes)
         {
-            _prefixes = Parse(prefixes);
-        }
-
-        /// <summary>
-        /// Whether the request path is exempt.
-        /// </summary>
-        /// <param name="path">The request path.</param>
-        /// <returns>True when it equals or sits under an exempt prefix.</returns>
-        public bool IsExempt(PathString path)
-        {
-            for (int i = 0; i < _prefixes.Length; i++)
-            {
-                if (path.StartsWithSegments(_prefixes[i], StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        internal static PathString[] Parse(IEnumerable<string>? prefixes)
-        {
             List<PathString> list = new List<PathString>();
             if (prefixes != null)
             {
@@ -60,7 +38,24 @@ namespace AnointedAutomation.APIMiddleware.Security
                     list.Add(new PathString(trimmed));
                 }
             }
-            return list.ToArray();
+            _prefixes = list.ToArray();
+        }
+
+        /// <summary>
+        /// Whether the request path is exempt.
+        /// </summary>
+        /// <param name="path">The request path.</param>
+        /// <returns>True when it equals or sits under an exempt prefix.</returns>
+        public bool IsExempt(PathString path)
+        {
+            for (int i = 0; i < _prefixes.Length; i++)
+            {
+                if (path.StartsWithSegments(_prefixes[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

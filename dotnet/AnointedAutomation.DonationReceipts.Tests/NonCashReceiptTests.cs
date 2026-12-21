@@ -97,8 +97,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 "gift-1",
                 "donor-1",
                 new DateOnly(2026, 12, 1),
-                (kind, amountMinor, "USD"),
-                (description, nonCashCategory),
+                kind,
+                amountMinor,
+                "USD",
+                description,
+                nonCashCategory,
                 null,
                 new List<GiftBenefit>());
         }

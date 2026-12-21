@@ -10,6 +10,9 @@ namespace AnointedAutomation.Cryptography
     /// </summary>
     public sealed class FrankedContent
     {
+        private readonly byte[] _content;
+        private readonly byte[] _commitment;
+
         /// <summary>Creates franked content from the sealed bytes and the sender commitment.</summary>
         /// <param name="content">The franking key followed by the message.</param>
         /// <param name="commitment">The 32 byte commitment.</param>
@@ -29,22 +32,20 @@ namespace AnointedAutomation.Cryptography
                 throw new ArgumentException("A franking commitment must be 32 bytes.", nameof(commitment));
             }
 
-            Content = (byte[])content.Clone();
-            Commitment = (byte[])commitment.Clone();
+            _content = (byte[])content.Clone();
+            _commitment = (byte[])commitment.Clone();
         }
 
-        [System.Text.Json.Serialization.JsonInclude]
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        private byte[] Commitment { get; }
+        /// <summary>The content the sender encrypts: the 32 byte franking key followed by the message.</summary>
+        public byte[] Content
+        {
+            get { return (byte[])_content.Clone(); }
+        }
 
-        [System.Text.Json.Serialization.JsonInclude]
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        private byte[] Content { get; }
-
-        /// <summary>Copies the commitment sent to the relay.</summary>
-        public byte[] CopyCommitment() => (byte[])Commitment.Clone();
-
-        /// <summary>Copies the content for encryption, including the franking key.</summary>
-        public byte[] CopyContent() => (byte[])Content.Clone();
+        /// <summary>The 32 byte commitment the sender sends to the relay beside the envelope.</summary>
+        public byte[] Commitment
+        {
+            get { return (byte[])_commitment.Clone(); }
+        }
     }
 }

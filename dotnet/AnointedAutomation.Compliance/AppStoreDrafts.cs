@@ -15,44 +15,38 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// The store's own data category, for example <c>Identifiers</c> for Apple or <c>Personal info</c> for Google.
         /// </summary>
-        [JsonProperty("category", Order = 0)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("category")]
         public string Category { get; set; } = string.Empty;
 
         /// <summary>
         /// The finer data type inside the category, for example <c>Device ID</c>.
         /// </summary>
-        [JsonProperty("detail", Order = 1)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        [JsonProperty("detail")]
         public string Detail { get; set; } = string.Empty;
-
-        /// <summary>
-        /// True when the data is linked to the user's identity.
-        /// </summary>
-        [JsonProperty("linkedToUser", Order = 3)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public bool linkedToUser { get; set; }
 
         /// <summary>
         /// The purposes the data is used for, for example <c>App Functionality</c> or <c>Analytics</c>.
         /// </summary>
-        [JsonProperty("purposes", Order = 2)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("purposes")]
         public List<string> Purposes { get; set; } = new List<string>();
 
         /// <summary>
-        /// True when the data leaves the app through a third-party SDK, so Google's Data safety form must mark it shared.
+        /// True when the data is linked to the user's identity.
         /// </summary>
-        [JsonProperty("sharedWithThirdParties", Order = 5)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public bool sharedWithThirdParties { get; set; }
+        [JsonProperty("linkedToUser")]
+        public bool linkedToUser { get; set; }
 
         /// <summary>
         /// True when the data is used for tracking across apps or websites.
         /// </summary>
-        [JsonProperty("usedForTracking", Order = 4)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [JsonProperty("usedForTracking")]
         public bool usedForTracking { get; set; }
+
+        /// <summary>
+        /// True when the data leaves the app through a third-party SDK, so Google's Data safety form must mark it shared.
+        /// </summary>
+        [JsonProperty("sharedWithThirdParties")]
+        public bool sharedWithThirdParties { get; set; }
     }
 
     /// <summary>
@@ -62,32 +56,28 @@ namespace AnointedAutomation.Compliance
     public sealed class ApplePrivacyLabelDraft
     {
         /// <summary>
-        /// The data types to declare, in stable order.
-        /// </summary>
-        [JsonProperty("dataCollected", Order = 1)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public List<DataCategoryDraft> DataCollected { get; set; } = new List<DataCategoryDraft>();
-
-        /// <summary>
-        /// The third-party SDKs found in the project.
-        /// </summary>
-        [JsonProperty("thirdPartySdks", Order = 3)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public List<string> ThirdPartySdks { get; set; } = new List<string>();
-
-        /// <summary>
         /// True when any detected data is used for tracking, so the label must declare tracking.
         /// </summary>
-        [JsonProperty("tracking", Order = 0)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        [JsonProperty("tracking")]
         public bool tracking { get; set; }
+
+        /// <summary>
+        /// The data types to declare, in stable order.
+        /// </summary>
+        [JsonProperty("dataCollected")]
+        public List<DataCategoryDraft> DataCollected { get; set; } = new List<DataCategoryDraft>();
 
         /// <summary>
         /// The tracking domains declared in the privacy manifest, if any.
         /// </summary>
-        [JsonProperty("trackingDomains", Order = 2)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("trackingDomains")]
         public List<string> TrackingDomains { get; set; } = new List<string>();
+
+        /// <summary>
+        /// The third-party SDKs found in the project.
+        /// </summary>
+        [JsonProperty("thirdPartySdks")]
+        public List<string> ThirdPartySdks { get; set; } = new List<string>();
 
         /// <summary>
         /// Renders the draft as plain text that can be pasted into an App Privacy worksheet or review notes.

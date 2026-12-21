@@ -12,21 +12,17 @@ namespace AnointedAutomation.SSO
     /// </summary>
     public class AnointedLogout
     {
-        /// <summary>When the Logout Token expires.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public DateTimeOffset ExpiresAt { get; set; }
-
-        /// <summary>The token id. The same logout retried by the provider carries the same jti.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public required string Jti { get; set; }
+        /// <summary>The Anointed Automation user id, or null when the token named only a sid.</summary>
+        public string? Sub { get; set; }
 
         /// <summary>The grant id, or null when the token named only a sub.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string? Sid { get; set; }
 
-        /// <summary>The Anointed Automation user id, or null when the token named only a sid.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string? Sub { get; set; }
+        /// <summary>The token id. The same logout retried by the provider carries the same jti.</summary>
+        public required string Jti { get; set; }
+
+        /// <summary>When the Logout Token expires.</summary>
+        public DateTimeOffset ExpiresAt { get; set; }
     }
 
     /// <summary>
@@ -35,21 +31,17 @@ namespace AnointedAutomation.SSO
     /// </summary>
     public class AnointedLogoutValidationOptions
     {
-        /// <summary>Your client_id; it must be in <c>aud</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string? ClientId { get; set; }
-
-        /// <summary>Allowed clock skew for <c>iat</c> and <c>exp</c>. Default 60 seconds.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public TimeSpan ClockSkew { get; set; } = TimeSpan.FromSeconds(60);
-
         /// <summary>The exact expected <c>iss</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public string? Issuer { get; set; }
 
+        /// <summary>Your client_id; it must be in <c>aud</c>.</summary>
+        public string? ClientId { get; set; }
+
         /// <summary>How old a token may be, measured from <c>iat</c>. Default 5 minutes.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public TimeSpan MaxTokenAge { get; set; } = TimeSpan.FromMinutes(5);
+
+        /// <summary>Allowed clock skew for <c>iat</c> and <c>exp</c>. Default 60 seconds.</summary>
+        public TimeSpan ClockSkew { get; set; } = TimeSpan.FromSeconds(60);
 
         /// <summary>Throws <see cref="InvalidOperationException"/> when a setting is missing or invalid.</summary>
         public void Validate()
@@ -76,31 +68,16 @@ namespace AnointedAutomation.SSO
     /// <summary>The outcome of validating a Logout Token.</summary>
     public class AnointedLogoutValidationResult
     {
-        /// <summary>The first rule that failed when not valid (for your logs, never for the caller); otherwise null.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string? Error { get; private set; }
-
         /// <summary>Whether the token passed every rule.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         [MemberNotNullWhen(true, nameof(Logout))]
         [MemberNotNullWhen(false, nameof(Error))]
         public bool IsValid { get; private set; }
 
         /// <summary>The validated logout when <see cref="IsValid"/>; otherwise null.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public AnointedLogout? Logout { get; private set; }
 
-        /// <summary>A failed result.</summary>
-        /// <param name="error">The rule that failed.</param>
-        /// <returns>An invalid result.</returns>
-        public static AnointedLogoutValidationResult Failure(string error)
-        {
-            if (string.IsNullOrWhiteSpace(error))
-            {
-                throw new ArgumentException("An error description is required.", nameof(error));
-            }
-            return new AnointedLogoutValidationResult { IsValid = false, Error = error };
-        }
+        /// <summary>The first rule that failed when not valid (for your logs, never for the caller); otherwise null.</summary>
+        public string? Error { get; private set; }
 
         /// <summary>A successful result.</summary>
         /// <param name="logout">The validated logout.</param>
@@ -112,6 +89,18 @@ namespace AnointedAutomation.SSO
                 throw new ArgumentNullException(nameof(logout));
             }
             return new AnointedLogoutValidationResult { IsValid = true, Logout = logout };
+        }
+
+        /// <summary>A failed result.</summary>
+        /// <param name="error">The rule that failed.</param>
+        /// <returns>An invalid result.</returns>
+        public static AnointedLogoutValidationResult Failure(string error)
+        {
+            if (string.IsNullOrWhiteSpace(error))
+            {
+                throw new ArgumentException("An error description is required.", nameof(error));
+            }
+            return new AnointedLogoutValidationResult { IsValid = false, Error = error };
         }
     }
 }

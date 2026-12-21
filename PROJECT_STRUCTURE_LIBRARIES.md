@@ -227,7 +227,7 @@ The AnointedAutomation solution contains 11 core libraries targeting .NET 8.0/ne
 
 **Public API Surface:**
 - Base classes: `MongoDocument`, `CreatedMongoDocument`, `TimestampedMongoDocument`, `HistoriedMongoDocument`
-- CRUD operations: `CreateDocumentAsync<T>()`, `GetPagedAsync<T>()`, `UpdateDocumentAsync<T>()`, `DeleteDocumentAsync<T>()`
+- CRUD operations: `CreateDocumentAsync<T>()`, `GetAllDocumentsAsync<T>()`, `UpdateDocumentAsync<T>()`, `DeleteDocumentAsync<T>()`
 - Connection management: `CreateMongoDbInstance()`, `TestConnection()`
 - Utility methods: `ConnectionStringBuilder()`, `GetIdFromObj<T>()`
 - Event system: `LogAdded`, `LogCleared` events
@@ -520,7 +520,6 @@ All billing models include complete XML documentation
 - `SystemTextJson/`: JsonCasingConvention, UtcDateTimeJsonConverter (moved from Objects.API), JsonPresets (read-only option sets), AnointedJson.ConfigureApi.
 - `Newtonsoft/`: TolerantEnumConverter, StringOrBoolConverter, DateFormatConverter, NullOnErrorConverter.
 - `Json/`: JsonElementExtensions (lenient never-throwing readers), ResponseJson.
-- `Wire/` (2.1.0): WireBoundary (Inbound, Outbound, Deserialize, Serialize, OptionsFor), WireKeyMapper, WireProfile, WireStamp, WireResult, WireStyle, WireValueKind, WireKeyException. A lossless vendor key mapper.
 - Consumers: Shopify, Objects, Objects.API, Repository.Mongo. Repository.Mongo 1.3.0 adds namespace `AnointedAutomation.Repository.Mongo.Bson` (BsonValueExtensions, HybridCasing, BsonToleranceRegistrar, LenientStringSerializer); Repository.Mongo 5.3.0 moves the 18 shared accessors out of `BsonValueExtensions` into `Optimization.BsonMap` and keeps only Mongo-specific readers; Shopify adds ShopifyGid and ShopifyMoney.
 
 ### 13. AnointedAutomation.SSO.UI v1.0.0 (`dotnet/AnointedAutomation.SSO.UI/`)
@@ -711,7 +710,7 @@ Prompt-side PII and sensitive-content redaction for .NET, plus a Markdown organi
 - Tests: `AnointedAutomation.AiUseGuard.Tests`.
 - README.md: usage and reference.
 
-### 27. AnointedAutomation.Algorithms v1.1.6 (`dotnet/AnointedAutomation.Algorithms/`)
+### 27. AnointedAutomation.Algorithms v1.1.5 (`dotnet/AnointedAutomation.Algorithms/`)
 Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction, circle arithmetic for anything that wraps around, and scalar math ported from the Stride game engine (lerp, smooth step, clamp, snap, power of two, alignment, angle units, sRGB). Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.
 
 - Tests: `AnointedAutomation.Algorithms.Tests`.
@@ -867,12 +866,6 @@ Typed quantities with explicit units for length, mass, duration and temperature 
 
 - Key types: `Dimension`, `Unit`, `Units`, `Quantity`, `TemperatureKind`
 - Tests: `AnointedAutomation.Units.Tests`.
-
-### 50. AnointedAutomation.Webhooks v1.0.0 (`dotnet/AnointedAutomation.Webhooks/`)
-Provider-independent webhook delivery decisions with no I/O: envelope validation with your payload validator on the original bytes, new/duplicate/expired classification against your receipt state, and bounded retry or give-up decisions. The package holds no state and reads no clock; the caller owns the wiring, the storage and the deduplication, and must atomically claim (source, delivery id) before processing an accepted delivery.
-
-- Key types: `WebhookDelivery`, `IPayloadValidator`, `WebhookIntake`, `IntakeResult`, `IntakeOutcome`, `ReceiptState`, `DuplicateClassifier`, `DeliveryFreshness`, `RetryPolicy`, `RetryPlanner`, `RetryDecision`, `RetryAction`, `FailureKind`
-- Tests: `AnointedAutomation.Webhooks.Tests`.
 - README.md: usage and reference.
 
 ### 50. AnointedAutomation.Firecrawl v1.0.0 (`dotnet/AnointedAutomation.Firecrawl/`)

@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using AnointedAutomation.Enums;
-using System.Linq;
 
 namespace AnointedAutomation.Concepts.Reasoning
 {
@@ -67,9 +66,12 @@ namespace AnointedAutomation.Concepts.Reasoning
                     order.Add(fact.Assertion);
                 }
 
-                foreach (ScriptureReference reference in fact.Scripture.Where(reference => !references.Contains(reference)))
+                foreach (ScriptureReference reference in fact.Scripture)
                 {
-                    references.Add(reference);
+                    if (!references.Contains(reference))
+                    {
+                        references.Add(reference);
+                    }
                 }
             }
 
@@ -338,9 +340,12 @@ namespace AnointedAutomation.Concepts.Reasoning
                 concepts.Add(created);
             }
 
-            foreach (VirtueId id in VirtueCatalog.All.Select(entry => entry.Id).Where(id => id != VirtueId.Love))
+            foreach (VirtueEntry entry in VirtueCatalog.All)
             {
-                concepts.Add(VirtueCatalog.Concept(id));
+                if (entry.Id != VirtueId.Love)
+                {
+                    concepts.Add(VirtueCatalog.Concept(entry.Id));
+                }
             }
 
             return concepts;

@@ -63,7 +63,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                "IpAllowlist blocked " + ip + " " + ApiUtility.DescribeRequest(context) + ": " + matchedRule + "."));
+                "IpAllowlist blocked " + ip + " " + APIUtility.DescribeRequest(context) + ": " + matchedRule + "."));
         }
     }
 }

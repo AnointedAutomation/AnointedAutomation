@@ -21,9 +21,12 @@ namespace AnointedAutomation.Concepts.Reasoning
             }
 
             List<T> copy = new List<T>(items);
-            if (copy.Exists(item => object.ReferenceEquals(item, null)))
+            foreach (T item in copy)
             {
-                throw new System.ArgumentException("The list must not contain null entries.", parameterName);
+                if (item == null)
+                {
+                    throw new System.ArgumentException("The list must not contain null entries.", parameterName);
+                }
             }
 
             return copy.AsReadOnly();

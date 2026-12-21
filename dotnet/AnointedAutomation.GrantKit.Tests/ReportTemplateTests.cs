@@ -93,7 +93,9 @@ namespace AnointedAutomation.GrantKit.Tests
                 "Mission statement",
                 FieldType.Text,
                 true,
-                (null, "mission", null),
+                null,
+                "mission",
+                null,
                 null);
 
             Assert.Null(field.SourcePath);
@@ -105,7 +107,7 @@ namespace AnointedAutomation.GrantKit.Tests
         public void TemplateField_BlankId_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new TemplateField(" ", "Mission", FieldType.Text, true, ("organization.mission", null, null), null));
+                () => new TemplateField(" ", "Mission", FieldType.Text, true, "organization.mission", null, null, null));
         }
 
         /// <summary>A field must take its text from exactly one place.</summary>
@@ -113,7 +115,7 @@ namespace AnointedAutomation.GrantKit.Tests
         public void TemplateField_BothSources_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new TemplateField("mission", "Mission", FieldType.Text, true, ("organization.mission", "mission", null), null));
+                () => new TemplateField("mission", "Mission", FieldType.Text, true, "organization.mission", "mission", null, null));
         }
 
         /// <summary>A field needs a type other than None.</summary>
@@ -121,7 +123,7 @@ namespace AnointedAutomation.GrantKit.Tests
         public void TemplateField_NoneType_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new TemplateField("mission", "Mission", FieldType.None, true, ("organization.mission", null, null), null));
+                () => new TemplateField("mission", "Mission", FieldType.None, true, "organization.mission", null, null, null));
         }
 
         /// <summary>A field with neither a source nor a tag is refused.</summary>
@@ -129,7 +131,7 @@ namespace AnointedAutomation.GrantKit.Tests
         public void TemplateField_NoSource_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new TemplateField("mission", "Mission", FieldType.Text, true, (null, null, null), null));
+                () => new TemplateField("mission", "Mission", FieldType.Text, true, null, null, null, null));
         }
         /// <summary>A source field keeps its type, source, transform, required flag and limit.</summary>
         [Fact]
@@ -142,7 +144,9 @@ namespace AnointedAutomation.GrantKit.Tests
                 "Mission statement",
                 FieldType.Text,
                 true,
-                ("organization.mission", null, "sum"),
+                "organization.mission",
+                null,
+                "sum",
                 limit);
 
             Assert.Equal("mission", field.Id);
@@ -160,7 +164,7 @@ namespace AnointedAutomation.GrantKit.Tests
         public void TemplateField_TransformOnBankTag_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new TemplateField("mission", "Mission", FieldType.Text, true, (null, "mission", "sum"), null));
+                () => new TemplateField("mission", "Mission", FieldType.Text, true, null, "mission", "sum", null));
         }
 
         /// <summary>A section keeps its fields in order.</summary>
@@ -192,7 +196,9 @@ namespace AnointedAutomation.GrantKit.Tests
                 "Label",
                 FieldType.Text,
                 false,
-                ("organization.name", null, null),
+                "organization.name",
+                null,
+                null,
                 null);
         }
 

@@ -13,8 +13,6 @@ namespace AnointedAutomation.Concepts
     /// </summary>
     public class Resolution
     {
-        private readonly System.Collections.Generic.IReadOnlyDictionary<string, double> readings;
-
         /// <summary>
         /// Initializes a new instance of the <see cref="Resolution"/> class.
         /// </summary>
@@ -69,45 +67,15 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Gets how well the witnessed act fits the grounding (its truth), from 0.0 to 1.0.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public double Coherence
-        {
-            get;
-        }
-
-        /// <summary>
-        /// Gets how much disorder the witnessed act introduces into reality (Romans 8:20-22), from 0.0
-        /// to 1.0.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public double Disorder
-        {
-            get;
-        }
-
-        /// <summary>
-        /// Every facet's reading of the witnessed act, keyed by facet name.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public System.Collections.Generic.IReadOnlyDictionary<string, double> Readings
-        {
-            get
-            {
-                return readings;
-            }
-        }
-
-        /// <summary>
         /// How much this deed restores the standing order of reality, from 0.0 (no restoration) to
         /// 1.0 (full restoration). Repentance and atonement heal; a bare deed restores nothing.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public double Restoration
         {
             get;
         }
+
+        private readonly System.Collections.Generic.IReadOnlyDictionary<string, double> readings;
 
         /// <summary>
         /// The reading a single facet of God's character gave the witnessed act.
@@ -132,6 +100,17 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
+        /// Every facet's reading of the witnessed act, keyed by facet name.
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyDictionary<string, double> Readings
+        {
+            get
+            {
+                return readings;
+            }
+        }
+
+        /// <summary>
         /// Confines a reading to the unit range. Reality cannot be more than fully coherent, nor
         /// less than fully incoherent.
         /// </summary>
@@ -150,6 +129,23 @@ namespace AnointedAutomation.Concepts
             }
 
             return value;
+        }
+
+        /// <summary>
+        /// Gets how well the witnessed act fits the grounding (its truth), from 0.0 to 1.0.
+        /// </summary>
+        public double Coherence
+        {
+            get;
+        }
+
+        /// <summary>
+        /// Gets how much disorder the witnessed act introduces into reality (Romans 8:20-22), from 0.0
+        /// to 1.0.
+        /// </summary>
+        public double Disorder
+        {
+            get;
         }
     }
 }

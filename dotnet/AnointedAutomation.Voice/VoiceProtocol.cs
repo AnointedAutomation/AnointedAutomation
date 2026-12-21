@@ -135,7 +135,9 @@ namespace AnointedAutomation.Voice
             for (int i = 0; i < id.Length; i++)
             {
                 char c = id[i];
-                if (!IsIdCharacter(c))
+                bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+                    || c == ':' || c == '_' || c == '-' || c == '.' || c == '@';
+                if (!ok)
                 {
                     return false;
                 }
@@ -256,11 +258,6 @@ namespace AnointedAutomation.Voice
         {
             destination[0] = (byte)type;
             BinaryPrimitives.WriteUInt16BigEndian(destination.Slice(1, 2), (ushort)payloadLength);
-        }
-
-        private static bool IsIdCharacter(char c)
-        {
-            return char.IsAsciiLetterOrDigit(c) || c == ':' || c == '_' || c == '-' || c == '.' || c == '@';
         }
     }
 }

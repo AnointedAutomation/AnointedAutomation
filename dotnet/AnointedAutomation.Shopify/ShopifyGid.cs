@@ -287,9 +287,13 @@ namespace AnointedAutomation.Shopify
             }
 
             string name = rest.Substring(0, slash);
-            if (!IsResourceName(name))
+            for (int i = 0; i < name.Length; i++)
             {
-                return false;
+                char c = name[i];
+                if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')))
+                {
+                    return false;
+                }
             }
 
             string digits = rest.Substring(slash + 1);
@@ -335,18 +339,5 @@ namespace AnointedAutomation.Shopify
             && value.Length <= 19
             && long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out long parsed)
             && parsed > 0;
-
-        private static bool IsResourceName(string name)
-        {
-            for (int i = 0; i < name.Length; i++)
-            {
-                char c = name[i];
-                if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
     }
 }

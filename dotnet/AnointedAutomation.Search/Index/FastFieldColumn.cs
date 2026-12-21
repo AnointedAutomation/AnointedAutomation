@@ -138,50 +138,42 @@ namespace AnointedAutomation.Search.Index
                     return new FastFieldColumn(def.Name, def.Kind, Array.Empty<long>(), values, has, Array.Empty<int[]>(), new Dictionary<string, int>(StringComparer.Ordinal));
                 }
                 case FastFieldKind.Keyword:
-                    return BuildKeywords(def, docs, n);
+                {
+                    Dictionary<string, int> dictionary = new Dictionary<string, int>(StringComparer.Ordinal);
+                    int[][] ordinals = new int[n][];
+                    List<int> buffer = new List<int>();
+                    for (int d = 0; d < n; d++)
+                    {
+                        buffer.Clear();
+                        IEnumerable<string?>? values = def.Keywords(docs[d]);
+                        if (values != null)
+                        {
+                            foreach (string? v in values)
+                            {
+                                if (v == null)
+                                {
+                                    continue;
+                                }
+                                int ord;
+                                if (!dictionary.TryGetValue(v, out ord))
+                                {
+                                    ord = dictionary.Count;
+                                    dictionary[v] = ord;
+                                }
+                                if (!buffer.Contains(ord))
+                                {
+                                    buffer.Add(ord);
+                                }
+                            }
+                        }
+                        buffer.Sort();
+                        ordinals[d] = buffer.ToArray();
+                    }
+                    return new FastFieldColumn(def.Name, def.Kind, Array.Empty<long>(), Array.Empty<decimal>(), Array.Empty<bool>(), ordinals, dictionary);
+                }
                 default:
                     throw new InvalidOperationException("Unsupported fast field kind " + def.Kind + ".");
             }
-        }
-
-        private static void AddKeywords(IEnumerable<string?> values, Dictionary<string, int> dictionary, List<int> buffer)
-        {
-            foreach (string? v in values)
-            {
-                if (v == null)
-                {
-                    continue;
-                }
-                int ord;
-                if (!dictionary.TryGetValue(v, out ord))
-                {
-                    ord = dictionary.Count;
-                    dictionary[v] = ord;
-                }
-                if (!buffer.Contains(ord))
-                {
-                    buffer.Add(ord);
-                }
-            }
-        }
-
-        private static FastFieldColumn BuildKeywords<TDocument>(FastFieldDefinition<TDocument> def, IReadOnlyList<TDocument> docs, int n)
-        {
-            Dictionary<string, int> dictionary = new Dictionary<string, int>(StringComparer.Ordinal);
-            int[][] ordinals = new int[n][];
-            List<int> buffer = new List<int>();
-            for (int d = 0; d < n; d++)
-            {
-                buffer.Clear();
-                IEnumerable<string?>? values = def.Keywords(docs[d]);
-                if (values != null)
-                {
-                    AddKeywords(values, dictionary, buffer);
-                }
-                buffer.Sort();
-                ordinals[d] = buffer.ToArray();
-            }
-            return new FastFieldColumn(def.Name, def.Kind, Array.Empty<long>(), Array.Empty<decimal>(), Array.Empty<bool>(), ordinals, dictionary);
         }
 
         private void RequireKind(FastFieldKind kind)

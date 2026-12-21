@@ -15,7 +15,9 @@ namespace AnointedAutomation.GrantKit.Templates
         /// <param name="Label">The funder's label. Not blank.</param>
         /// <param name="type">What the field holds. <see cref="FieldType.None"/> is rejected.</param>
         /// <param name="required">True when the funder requires the field.</param>
-        /// <param name="source">Either a program path with optional transform, or a bank tag alone.</param>
+        /// <param name="SourcePath">The program data path, or null when the field is filled from the bank.</param>
+        /// <param name="BankTag">The answer bank tag, or null when the field is filled from the program data.</param>
+        /// <param name="Transform">How to rewrite the source value, only with <paramref name="SourcePath"/>.</param>
         /// <param name="Limit">The funder's limit, when there is one.</param>
         /// <exception cref="ArgumentException">An id, label or value rule is broken, or both and neither source are set.</exception>
         public TemplateField(
@@ -23,10 +25,20 @@ namespace AnointedAutomation.GrantKit.Templates
             string Label,
             FieldType type,
             bool required,
-            (string? SourcePath, string? BankTag, string? Transform) source,
+            string? SourcePath,
+            string? BankTag,
+            string? Transform,
             Limit? Limit)
         {
-            IdRules.Require(Id, "Template field", nameof(Id));
+            if (Id == null)
+            {
+                throw new ArgumentNullException(nameof(Id));
+            }
+            if (!IdRules.IsValid(Id))
+            {
+                throw new ArgumentException(
+                    "Template field id '" + Id + "' must match " + IdRules.DisplayPattern + ".");
+            }
             if (string.IsNullOrWhiteSpace(Label))
             {
                 throw new ArgumentException("A template field needs a label.", nameof(Label));
@@ -36,15 +48,34 @@ namespace AnointedAutomation.GrantKit.Templates
                 throw new ArgumentException("A template field needs a type other than None.", nameof(type));
             }
 
-            ValidateSource(source.SourcePath, source.BankTag, source.Transform);
+            bool hasSource = SourcePath != null;
+            bool hasTag = BankTag != null;
+            if (hasSource && string.IsNullOrWhiteSpace(SourcePath))
+            {
+                throw new ArgumentException("A template field source path must not be blank.", nameof(SourcePath));
+            }
+            if (hasTag && string.IsNullOrWhiteSpace(BankTag))
+            {
+                throw new ArgumentException("A template field bank tag must not be blank.", nameof(BankTag));
+            }
+            if (hasSource == hasTag)
+            {
+                throw new ArgumentException(
+                    "A template field needs exactly one of SourcePath or BankTag, not both and not neither.",
+                    nameof(SourcePath));
+            }
+            if (Transform != null && !hasSource)
+            {
+                throw new ArgumentException("A transform needs a source path.", nameof(Transform));
+            }
 
             this.Id = Id;
             this.Label = Label;
             this.type = type;
             this.required = required;
-            this.SourcePath = source.SourcePath;
-            this.BankTag = source.BankTag;
-            this.Transform = source.Transform;
+            this.SourcePath = SourcePath;
+            this.BankTag = BankTag;
+            this.Transform = Transform;
             this.Limit = Limit;
         }
 
@@ -71,29 +102,5 @@ namespace AnointedAutomation.GrantKit.Templates
 
         /// <summary>What the field holds.</summary>
         public FieldType type { get; }
-
-        private static void ValidateSource(string? SourcePath, string? BankTag, string? Transform)
-        {
-            bool hasSource = SourcePath != null;
-            bool hasTag = BankTag != null;
-            if (hasSource && string.IsNullOrWhiteSpace(SourcePath))
-            {
-                throw new ArgumentException("A template field source path must not be blank.", nameof(SourcePath));
-            }
-            if (hasTag && string.IsNullOrWhiteSpace(BankTag))
-            {
-                throw new ArgumentException("A template field bank tag must not be blank.", nameof(BankTag));
-            }
-            if (hasSource == hasTag)
-            {
-                throw new ArgumentException(
-                    "A template field needs exactly one of SourcePath or BankTag, not both and not neither.",
-                    nameof(SourcePath));
-            }
-            if (Transform != null && !hasSource)
-            {
-                throw new ArgumentException("A transform needs a source path.", nameof(Transform));
-            }
-        }
     }
 }

@@ -7,7 +7,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace AnointedAutomation.Search.Analysis
 {
@@ -38,20 +37,40 @@ namespace AnointedAutomation.Search.Analysis
         /// <summary>Builds a map from equivalence groups and one way rules, analyzing every phrase.</summary>
         public static SynonymMap Build(TextAnalyzer analyzer, IEnumerable<IReadOnlyList<string>> groups, IEnumerable<KeyValuePair<string, IReadOnlyList<string>>> oneWay)
         {
-            ArgumentNullException.ThrowIfNull(analyzer);
-            ArgumentNullException.ThrowIfNull(groups);
-            ArgumentNullException.ThrowIfNull(oneWay);
+            if (analyzer == null)
+            {
+                throw new ArgumentNullException(nameof(analyzer));
+            }
+            if (groups == null)
+            {
+                throw new ArgumentNullException(nameof(groups));
+            }
+            if (oneWay == null)
+            {
+                throw new ArgumentNullException(nameof(oneWay));
+            }
             Dictionary<string, List<string[]>> map = new Dictionary<string, List<string[]>>(StringComparer.Ordinal);
             Dictionary<string, HashSet<string>> seen = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
             int maxInput = 0;
             foreach (IReadOnlyList<string> group in groups)
             {
-                List<string[]> phrases = AnalyzeGroup(analyzer, group);
+                List<string[]> phrases = new List<string[]>();
+                foreach (string phrase in group)
+                {
+                    string[] words = Words(analyzer, phrase);
+                    if (words.Length > 0)
+                    {
+                        phrases.Add(words);
+                    }
+                }
                 foreach (string[] input in phrases)
                 {
-                    foreach (string[] output in phrases.Where(output => !ReferenceEquals(input, output)))
+                    foreach (string[] output in phrases)
                     {
-                        maxInput = Math.Max(maxInput, Add(map, seen, input, output));
+                        if (!ReferenceEquals(input, output))
+                        {
+                            maxInput = Math.Max(maxInput, Add(map, seen, input, output));
+                        }
                     }
                 }
             }
@@ -106,20 +125,6 @@ namespace AnointedAutomation.Search.Analysis
                 map[key].Add(output);
             }
             return input.Length;
-        }
-
-        private static List<string[]> AnalyzeGroup(TextAnalyzer analyzer, IReadOnlyList<string> group)
-        {
-            List<string[]> phrases = new List<string[]>();
-            foreach (string phrase in group)
-            {
-                string[] words = Words(analyzer, phrase);
-                if (words.Length > 0)
-                {
-                    phrases.Add(words);
-                }
-            }
-            return phrases;
         }
 
         private static string Key(IReadOnlyList<string> words, int start, int count)

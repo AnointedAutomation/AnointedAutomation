@@ -17,26 +17,26 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
     /// </summary>
     internal static class CanonKit
     {
-        public static readonly ConceptRef Abortion = ConceptRef.Of(SinId.Abortion);
-
-        public static readonly ConceptRef Compassion = Concept("Compassion");
-        public static readonly ConceptRef Faithfulness = new ConceptRef(CanonFacts.AttributeKind, "Faithfulness");
-        public static readonly ConceptRef Justice = new ConceptRef(CanonFacts.AttributeKind, "Justice");
+        public static readonly DateTimeOffset Now = new DateTimeOffset(2026, 11, 12, 0, 0, 0, TimeSpan.Zero);
 
         public static readonly ConceptRef Love = new ConceptRef(CanonFacts.AttributeKind, "Love");
+        public static readonly ConceptRef Justice = new ConceptRef(CanonFacts.AttributeKind, "Justice");
         public static readonly ConceptRef Mercy = new ConceptRef(CanonFacts.AttributeKind, "Mercy");
-        public static readonly ConceptRef Murder = Concept("Murder");
-        public static readonly DateTimeOffset Now = new DateTimeOffset(2026, 11, 12, 0, 0, 0, TimeSpan.Zero);
-        public static readonly ConceptRef Theft = Concept("Theft");
+        public static readonly ConceptRef Faithfulness = new ConceptRef(CanonFacts.AttributeKind, "Faithfulness");
 
-        public static Query Ask(ConceptRef subject, RelationKind relation, ConceptRef @object)
-        {
-            return new Query(new Assertion(subject, relation, @object), new List<Circumstance>());
-        }
+        public static readonly ConceptRef Compassion = Concept("Compassion");
+        public static readonly ConceptRef Murder = Concept("Murder");
+        public static readonly ConceptRef Theft = Concept("Theft");
+        public static readonly ConceptRef Abortion = ConceptRef.Of(SinId.Abortion);
 
         public static ConceptRef Concept(string name)
         {
             return new ConceptRef(ConceptRef.MoralConceptKind, name);
+        }
+
+        public static Query Ask(ConceptRef subject, RelationKind relation, ConceptRef @object)
+        {
+            return new Query(new Assertion(subject, relation, @object), new List<Circumstance>());
         }
 
         public static CanonReasoner Reasoner()

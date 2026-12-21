@@ -10,18 +10,15 @@ namespace AnointedAutomation.Shopify;
 /// <summary>Represents a Shopify checkout shipping rate prices.</summary>
 public class CheckoutShippingRatePrices
 {
-    /// <summary>Gets or sets the subtotal price.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("subtotalPrice", Order = 2)]
-    public string? SubtotalPrice { get; set; }
+    /// <summary>Gets or sets the total tax.</summary>
+    [JsonProperty("totalTax")]
+    public string? TotalTax { get; set; }
 
     /// <summary>Gets or sets the total price.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("totalPrice", Order = 1)]
+    [JsonProperty("totalPrice")]
     public string? TotalPrice { get; set; }
 
-    /// <summary>Gets or sets the total tax.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("totalTax", Order = 0)]
-    public string? TotalTax { get; set; }
+    /// <summary>Gets or sets the subtotal price.</summary>
+    [JsonProperty("subtotalPrice")]
+    public string? SubtotalPrice { get; set; }
 }

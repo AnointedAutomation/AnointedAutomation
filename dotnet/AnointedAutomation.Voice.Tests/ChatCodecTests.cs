@@ -139,7 +139,7 @@ namespace AnointedAutomation.Voice.Tests
         public void WriteBundleResult_DeviceWithPrekey_WritesExactWireLayout()
         {
             // Arrange
-            ChatDeviceBundle device = new ChatDeviceBundle("dev", Fill(1, 32), 7, new ChatSignedPrekey(8, Fill(2, 32), Fill(3, 64)), 9, Fill(4, 32));
+            ChatDeviceBundle device = new ChatDeviceBundle("dev", Fill(1, 32), 7, 8, Fill(2, 32), Fill(3, 64), 9, Fill(4, 32));
 
             // Act
             byte[] result = ChatCodec.WriteBundleResult(ChatStatus.Ok, new[] { device });
@@ -182,7 +182,7 @@ namespace AnointedAutomation.Voice.Tests
             byte[] id = Fill(5, 16);
 
             // Act
-            byte[] result = ChatCodec.WriteMessageResult(id, ChatStatus.Ok);
+            byte[] result = ChatCodec.WriteReportResult(id, ChatStatus.Ok);
 
             // Assert
             Assert.Equal(17, result.Length);

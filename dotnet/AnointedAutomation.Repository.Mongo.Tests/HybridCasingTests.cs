@@ -20,20 +20,20 @@ namespace HybridCasingProbe.Models
     {
         public string? AccountId { get; set; }
         public string? DisplayName { get; set; }
-        public Nested? Inner { get; set; }
         public int LoginCount { get; set; }
+        public Nested? Inner { get; set; }
     }
 
     public class Nested
     {
-        public bool IsOn { get; set; }
         public string? Label { get; set; }
+        public bool IsOn { get; set; }
     }
 
     public class RawBlob
     {
-        public int VendorCount { get; set; }
         public string? VendorField { get; set; }
+        public int VendorCount { get; set; }
     }
 
     public abstract class AbstractThing

@@ -13,23 +13,20 @@ namespace AnointedAutomation.Shopify;
 public class ApplicationCredit: ShopifyObject
 {
     /// <summary>
-    /// The amount refunded by the application credit.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
-    [JsonProperty("amount", Order = -999)]
-    public decimal? Amount { get; set; }
-
-    /// <summary>
     /// The description of the application credit.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
-    [JsonProperty("description", Order = -1000)]
+    [JsonProperty("description")]
     public string? Description { get; set; }
+
+    /// <summary>
+    /// The amount refunded by the application credit.
+    /// </summary>
+    [JsonProperty("amount")]
+    public decimal? Amount { get; set; }
 
     /// <summary>
     /// States whether or not the application credit is a test transaction. Valid values are true or null.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
-    [JsonProperty("test", Order = -998)]
+    [JsonProperty("test")]
     public bool? Test { get; set; }
 }

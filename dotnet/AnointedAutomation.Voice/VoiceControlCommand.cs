@@ -131,33 +131,6 @@ namespace AnointedAutomation.Voice
             return true;
         }
 
-        private static bool HasValidIds(IReadOnlyList<string> ids)
-        {
-            for (int i = 0; i < ids.Count; i++)
-            {
-                if (!VoiceProtocol.IsValidId(ids[i]))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        private static bool HasValidLists(VoiceControlCommand command)
-        {
-            bool takesAdd = command.Op == VoiceControlOp.SetAllowed || command.Op == VoiceControlOp.ChangeAllowed;
-            bool takesRemove = command.Op == VoiceControlOp.ChangeAllowed;
-            if ((!takesAdd && command.Add.Count != 0) || (!takesRemove && command.Remove.Count != 0))
-            {
-                return false;
-            }
-            if (command.Add.Count > MaxIdsPerList || command.Remove.Count > MaxIdsPerList)
-            {
-                return false;
-            }
-            return true;
-        }
-
         private static bool HasValidShape(VoiceControlCommand command)
         {
             if (command == null || command.RoomId == null || command.UserId == null)
@@ -174,7 +147,19 @@ namespace AnointedAutomation.Voice
             {
                 return false;
             }
-            return HasValidLists(command) && HasValidIds(command.Add) && HasValidIds(command.Remove);
+            bool takesAdd = command.Op == VoiceControlOp.SetAllowed || command.Op == VoiceControlOp.ChangeAllowed;
+            bool takesRemove = command.Op == VoiceControlOp.ChangeAllowed;
+            if ((!takesAdd && command.Add.Count != 0) || (!takesRemove && command.Remove.Count != 0))
+            {
+                return false;
+            }
+            if (command.Add.Count > MaxIdsPerList || command.Remove.Count > MaxIdsPerList)
+            {
+                return false;
+            }
+            for (int i = 0; i < command.Add.Count; i++) { if (!VoiceProtocol.IsValidId(command.Add[i])) { return false; } }
+            for (int i = 0; i < command.Remove.Count; i++) { if (!VoiceProtocol.IsValidId(command.Remove[i])) { return false; } }
+            return true;
         }
 
         private static bool TryReadList(ReadOnlySpan<byte> payload, ref int offset, [NotNullWhen(true)] out string[]? values)

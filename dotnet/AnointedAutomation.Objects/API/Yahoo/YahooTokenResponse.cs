@@ -15,45 +15,37 @@ namespace AnointedAutomation.Objects.Yahoo
     public class YahooTokenResponse
     {
         /// <summary>The access token (never stored).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        [JsonProperty("access_token", Order = 0)]
+        [JsonProperty("access_token")]
         public string? AccessToken { get; set; }
+
+        /// <summary>The refresh token (never stored).</summary>
+        [JsonProperty("refresh_token")]
+        public string? RefreshToken { get; set; }
+
+        /// <summary>Seconds until the access token expires.</summary>
+        [JsonProperty("expires_in")]
+        public long? ExpiresIn { get; set; }
+
+        /// <summary>The token type, <c>bearer</c>.</summary>
+        [JsonProperty("token_type")]
+        public string? TokenType { get; set; }
+
+        /// <summary>Yahoo's own GUID for the member (legacy; the OIDC <c>sub</c> is the subject we keep).</summary>
+        [JsonProperty("xoauth_yahoo_guid")]
+        public string? XoauthYahooGuid { get; set; }
+
+        /// <summary>The signed OIDC id_token (present because the <c>openid</c> scope was requested).</summary>
+        [JsonProperty("id_token")]
+        public string? IdToken { get; set; }
 
         /// <summary>Error code on a refused exchange (e.g. <c>invalid_grant</c>). Yahoo's guides document NO error body;
         /// this and <see cref="ErrorDescription"/> are the RFC 6749 section 5.2 standard error fields
         /// (https://datatracker.ietf.org/doc/html/rfc6749#section-5.2).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        [JsonProperty("error", Order = 6)]
+        [JsonProperty("error")]
         public string? Error { get; set; }
 
         /// <summary>Human-readable error text on a refused exchange (RFC 6749 section 5.2, not Yahoo-documented).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        [JsonProperty("error_description", Order = 7)]
+        [JsonProperty("error_description")]
         public string? ErrorDescription { get; set; }
-
-        /// <summary>Seconds until the access token expires.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        [JsonProperty("expires_in", Order = 2)]
-        public long? ExpiresIn { get; set; }
-
-        /// <summary>The signed OIDC id_token (present because the <c>openid</c> scope was requested).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        [JsonProperty("id_token", Order = 5)]
-        public string? IdToken { get; set; }
-
-        /// <summary>The refresh token (never stored).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        [JsonProperty("refresh_token", Order = 1)]
-        public string? RefreshToken { get; set; }
-
-        /// <summary>The token type, <c>bearer</c>.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        [JsonProperty("token_type", Order = 3)]
-        public string? TokenType { get; set; }
-
-        /// <summary>Yahoo's own GUID for the member (legacy; the OIDC <c>sub</c> is the subject we keep).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        [JsonProperty("xoauth_yahoo_guid", Order = 4)]
-        public string? XoauthYahooGuid { get; set; }
     }
 }

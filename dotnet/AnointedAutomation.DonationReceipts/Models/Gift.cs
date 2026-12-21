@@ -17,28 +17,27 @@ namespace AnointedAutomation.DonationReceipts
         /// <param name="id">The caller's stable gift id. Not null or empty.</param>
         /// <param name="donorId">The id of the <see cref="Donor"/> the gift came from.</param>
         /// <param name="date">The calendar date the gift was given, with no time zone.</param>
-        /// <param name="value">Gift kind, amount in minor units (null for non-cash), and ISO 4217 currency.</param>
-        /// <param name="property">Description and category for a non-cash gift.</param>
+        /// <param name="kind">How the gift was given. <see cref="GiftKind.None"/> is rejected.</param>
+        /// <param name="amountMinor">
+        /// The amount in integer minor units of <paramref name="currency"/> (USD cents when the currency is USD).
+        /// Required for a cash-type gift and rejected for a non-cash gift.
+        /// </param>
+        /// <param name="currency">Three-letter upper-case ISO 4217 code.</param>
+        /// <param name="description">What was given; required for a non-cash gift.</param>
+        /// <param name="nonCashCategory">What kind of property, for a non-cash gift.</param>
         /// <param name="fundOrNote">The designated fund or a free note, when there is one.</param>
         /// <param name="benefits">What the donor received in return. The list is copied.</param>
         /// <exception cref="ArgumentException">A field is missing or contradicts the gift kind.</exception>
-        public Gift(
-            string id,
-            string donorId,
-            DateOnly date,
-            (GiftKind Kind, long? AmountMinor, string Currency) value,
-            (string? Description, NonCashCategory Category) property,
-            string? fundOrNote,
-            IReadOnlyList<GiftBenefit> benefits)
+        public Gift(string id, string donorId, DateOnly date, GiftKind kind, long? amountMinor, string currency, string? description, NonCashCategory nonCashCategory, string? fundOrNote, IReadOnlyList<GiftBenefit> benefits)
         {
             Id = id;
             DonorId = donorId;
             Date = date;
-            Kind = value.Kind;
-            AmountMinor = value.AmountMinor;
-            Currency = value.Currency;
-            Description = property.Description;
-            NonCashCategory = property.Category;
+            Kind = kind;
+            AmountMinor = amountMinor;
+            Currency = currency;
+            Description = description;
+            NonCashCategory = nonCashCategory;
             FundOrNote = fundOrNote;
             _benefits = new List<GiftBenefit>(benefits).AsReadOnly();
             ModelValidator.Validate(this);

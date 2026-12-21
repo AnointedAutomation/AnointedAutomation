@@ -11,14 +11,10 @@ namespace AnointedAutomation.Objects.Facebook
     /// </summary>
     public class FacebookLogin
     {
-        /// <summary>The <c>/debug_token</c> data, null if not captured.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        [Newtonsoft.Json.JsonProperty(Order = 1)]
-        public FacebookDebugTokenData? DebugToken { get; set; }
-
         /// <summary>The Graph <c>/me</c> response.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        [Newtonsoft.Json.JsonProperty(Order = 0)]
         public FacebookUser? User { get; set; }
+
+        /// <summary>The <c>/debug_token</c> data, null if not captured.</summary>
+        public FacebookDebugTokenData? DebugToken { get; set; }
     }
 }

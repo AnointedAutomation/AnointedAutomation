@@ -20,12 +20,26 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         /// <summary>The least time between two sweeps of expired windows.</summary>
         public static readonly TimeSpan SweepInterval = TimeSpan.FromSeconds(30);
-        private readonly Func<DateTimeOffset> _clock;
 
         private readonly object _sweepGate = new object();
+        private DateTimeOffset _nextSweep = DateTimeOffset.MinValue;
+
+        /// <summary>Gets the number of tracked keys.</summary>
+        public int Count
+        {
+            get { return _windows.Count; }
+        }
 
         private readonly ConcurrentDictionary<string, Window> _windows = new ConcurrentDictionary<string, Window>(StringComparer.Ordinal);
-        private DateTimeOffset _nextSweep = DateTimeOffset.MinValue;
+        private readonly Func<DateTimeOffset> _clock;
+
+        private sealed class Window
+        {
+            public readonly object Gate = new object();
+            public int Count;
+            public TimeSpan Length;
+            public DateTimeOffset Start;
+        }
 
         /// <summary>Initializes a limiter that uses the system clock.</summary>
         public FixedWindowRateLimiter() : this(() => DateTimeOffset.UtcNow)
@@ -38,12 +52,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         {
             ArgumentNullException.ThrowIfNull(clock);
             _clock = clock;
-        }
-
-        /// <summary>Gets the number of tracked keys.</summary>
-        public int Count
-        {
-            get { return _windows.Count; }
         }
 
         /// <summary>
@@ -116,14 +124,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                     _windows.TryRemove(pair.Key, out removed);
                 }
             }
-        }
-
-        private sealed class Window
-        {
-            public readonly object Gate = new object();
-            public int Count;
-            public TimeSpan Length;
-            public DateTimeOffset Start;
         }
     }
 }

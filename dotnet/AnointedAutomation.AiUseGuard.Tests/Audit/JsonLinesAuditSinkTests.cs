@@ -51,7 +51,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
             JsonLinesAuditSink sink = new JsonLinesAuditSink(stream);
             await Assert.ThrowsAsync<ArgumentNullException>(() => sink.WriteAsync(null!, CancellationToken.None));
 
-            await stream.DisposeAsync();
+            stream.Dispose();
             await Assert.ThrowsAsync<ObjectDisposedException>(() => sink.WriteAsync(Entry("email", RedactionCategory.Email, 0), CancellationToken.None));
         }
         /// <summary>Proves three entries become three UTF-8 lines with a line break after each one.</summary>

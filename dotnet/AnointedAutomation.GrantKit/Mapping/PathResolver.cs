@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
 
 namespace AnointedAutomation.GrantKit.Mapping
@@ -54,7 +53,7 @@ namespace AnointedAutomation.GrantKit.Mapping
 
                 if (next.Count == 0)
                 {
-                    return new PathResult(false, NoValues, string.Join(".", segments.Take(i + 1)));
+                    return new PathResult(false, NoValues, Prefix(segments, i));
                 }
 
                 current = next;
@@ -91,6 +90,22 @@ namespace AnointedAutomation.GrantKit.Mapping
             return string.Equals(text, segment.FilterValue, StringComparison.Ordinal);
         }
 
+        private static string Prefix(IReadOnlyList<DataPathSegment> segments, int last)
+        {
+            string text = string.Empty;
+            for (int i = 0; i <= last; i++)
+            {
+                if (i > 0)
+                {
+                    text = text + ".";
+                }
+
+                text = text + segments[i].ToString();
+            }
+
+            return text;
+        }
+
         private static void Select(JsonElement value, DataPathSegment segment, List<JsonElement> output)
         {
             if (segment.selector == SelectorKind.NoSelector)
@@ -124,9 +139,12 @@ namespace AnointedAutomation.GrantKit.Mapping
 
             if (segment.selector == SelectorKind.Filter)
             {
-                foreach (JsonElement item in value.EnumerateArray().Where(item => Matches(item, segment)))
+                foreach (JsonElement item in value.EnumerateArray())
                 {
-                    output.Add(item);
+                    if (Matches(item, segment))
+                    {
+                        output.Add(item);
+                    }
                 }
             }
         }

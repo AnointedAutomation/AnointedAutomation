@@ -10,7 +10,7 @@ namespace AnointedAutomation.Compliance.Tests
     /// <summary>
     /// Tests for the license collector and the runner, including the runner's guards and failing collectors.
     /// </summary>
-    public sealed class CollectorTests : IDisposable
+    public class CollectorTests : IDisposable
     {
         /// <summary>
         /// The throwaway checkout every test in this class builds.

@@ -13,6 +13,18 @@ namespace AnointedAutomation.Mathematics
     /// </summary>
     public static partial class UniversalLaws
     {
+        /// <summary>
+        /// Pascal's Law: for an idealized incompressible fluid, pressure applied to an enclosed
+        /// fluid is transmitted undiminished throughout the fluid.
+        /// </summary>
+        public static readonly FoundationalClaim PascalsLaw = new FoundationalClaim(
+            "PascalsLaw",
+            "For an idealized incompressible fluid, pressure applied to an enclosed fluid is transmitted undiminished throughout the fluid.",
+            LawDomain.IntraUniverse,
+            new List<Proposition> { UniversalPropositions.PressureTransmittedUndiminishedInEnclosedFluid },
+            new List<Proposition>(),
+            0.9,
+            EpistemicStatus.Law);
 
         /// <summary>
         /// Archimedes' Principle: the buoyant force on a submerged body equals the weight of the
@@ -36,18 +48,6 @@ namespace AnointedAutomation.Mathematics
             "For idealized inviscid, incompressible flow, an increase in fluid speed occurs together with a decrease in pressure or potential energy.",
             LawDomain.IntraUniverse,
             new List<Proposition> { UniversalPropositions.FluidSpeedIncreaseAccompaniesPressureDecrease },
-            new List<Proposition>(),
-            0.9,
-            EpistemicStatus.Law);
-        /// <summary>
-        /// Pascal's Law: for an idealized incompressible fluid, pressure applied to an enclosed
-        /// fluid is transmitted undiminished throughout the fluid.
-        /// </summary>
-        public static readonly FoundationalClaim PascalsLaw = new FoundationalClaim(
-            "PascalsLaw",
-            "For an idealized incompressible fluid, pressure applied to an enclosed fluid is transmitted undiminished throughout the fluid.",
-            LawDomain.IntraUniverse,
-            new List<Proposition> { UniversalPropositions.PressureTransmittedUndiminishedInEnclosedFluid },
             new List<Proposition>(),
             0.9,
             EpistemicStatus.Law);

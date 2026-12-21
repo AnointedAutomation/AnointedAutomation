@@ -45,17 +45,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// Position in the derivation, 1-based.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public int Number
-        {
-            get;
-        }
-
-        /// <summary>
-        /// The line read out in plain words, or its justification.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        public string Reading
         {
             get;
         }
@@ -63,8 +53,15 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// The line in symbolic notation.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string SymbolicForm
+        {
+            get;
+        }
+
+        /// <summary>
+        /// The line read out in plain words, or its justification.
+        /// </summary>
+        public string Reading
         {
             get;
         }

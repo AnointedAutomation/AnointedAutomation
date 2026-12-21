@@ -22,8 +22,8 @@ namespace AnointedAutomation.SEO.Tests
         {
             SeoAuditResult result = await RunAsync();
 
-            string text = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "seo-audit-snapshot.txt"));
-            string json = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "seo-audit-snapshot.json"));
+            string text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "seo-audit-snapshot.txt"));
+            string json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "seo-audit-snapshot.json"));
 
             Assert.Equal(text, result.ToText());
             Assert.Equal(json, result.ToJson());

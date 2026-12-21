@@ -23,7 +23,15 @@ namespace AnointedAutomation.GrantKit.Templates
         /// <exception cref="ArgumentException">An id, name, version, section or field rule is broken.</exception>
         public ReportTemplate(string Id, string Name, int schemaVersion, IReadOnlyList<TemplateSection> Sections)
         {
-            IdRules.Require(Id, "Template", nameof(Id));
+            if (Id == null)
+            {
+                throw new ArgumentNullException(nameof(Id));
+            }
+            if (!IdRules.IsValid(Id))
+            {
+                throw new ArgumentException(
+                    "Template id '" + Id + "' must match " + IdRules.DisplayPattern + ".");
+            }
             if (string.IsNullOrWhiteSpace(Name))
             {
                 throw new ArgumentException("A report template needs a name.", nameof(Name));

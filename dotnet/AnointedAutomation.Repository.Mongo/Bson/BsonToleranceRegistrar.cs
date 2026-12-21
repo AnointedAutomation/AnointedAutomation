@@ -68,7 +68,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
                     cm.SetIgnoreExtraElements(true);
                     BsonClassMap.RegisterClassMap(cm);
                 }
-                catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+                catch (Exception ex)
                 {
                     LogMessage.Warning($"BsonToleranceRegistrar.RegisterIgnoreExtraElements: skipping type {mapped.FullName} that could not be automapped", ex);
                 }

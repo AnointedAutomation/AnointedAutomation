@@ -551,9 +551,10 @@ namespace AnointedAutomation.SEO.Tests
                 return this;
             }
 
-            internal void AddDelayed(string url, string body, int delayMilliseconds)
+            internal FakeHandler AddDelayed(string url, string body, int delayMilliseconds)
             {
                 _answers[url] = new Answer(body, "text/html", 200, null, null, delayMilliseconds);
+                return this;
             }
 
             internal FakeHandler AddDelayedStatus(string url, int statusCode, int delayMilliseconds)

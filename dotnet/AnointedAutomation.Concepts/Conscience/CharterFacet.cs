@@ -77,7 +77,21 @@ namespace AnointedAutomation.Concepts.Conscience
                 throw new ArgumentException("Love has no property named '" + loveMember + "'.", nameof(loveMember));
             }
 
-            ValidateCatalogEntries(virtues, sins);
+            for (int i = 0; i < virtues.Length; i++)
+            {
+                if (!VirtueCatalog.TryGet(virtues[i], out _))
+                {
+                    throw new ArgumentException("No catalogued virtue has id " + (uint)virtues[i] + ".", nameof(virtues));
+                }
+            }
+
+            for (int i = 0; i < sins.Length; i++)
+            {
+                if (!SinCatalog.TryGet(sins[i], out _))
+                {
+                    throw new ArgumentException("No catalogued sin has id " + (uint)sins[i] + ".", nameof(sins));
+                }
+            }
 
             this.Id = id;
             this.Tenet = tenet;
@@ -115,24 +129,5 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <summary>The virtues it upholds.</summary>
         [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public IReadOnlyList<VirtueId> Virtues { get; }
-
-        private static void ValidateCatalogEntries(VirtueId[] virtues, SinId[] sins)
-        {
-            for (int i = 0; i < virtues.Length; i++)
-            {
-                if (!VirtueCatalog.TryGet(virtues[i], out _))
-                {
-                    throw new ArgumentException("No catalogued virtue has id " + (uint)virtues[i] + ".", nameof(virtues));
-                }
-            }
-
-            for (int i = 0; i < sins.Length; i++)
-            {
-                if (!SinCatalog.TryGet(sins[i], out _))
-                {
-                    throw new ArgumentException("No catalogued sin has id " + (uint)sins[i] + ".", nameof(sins));
-                }
-            }
-        }
     }
 }

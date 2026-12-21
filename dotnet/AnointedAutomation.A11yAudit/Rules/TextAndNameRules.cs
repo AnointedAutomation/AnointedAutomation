@@ -110,7 +110,7 @@ namespace AnointedAutomation.A11yAudit.Rules
 
                 string? src = image.GetAttribute("src");
                 string message = "This image has no alt text"
-                    + (string.IsNullOrWhiteSpace(src) ? string.Empty : " (" + Shorten(src) + ")")
+                    + (string.IsNullOrWhiteSpace(src) ? string.Empty : " (" + Shorten(src!) + ")")
                     + ". Screen readers announce the file name or nothing at all.";
                 findings.Add(RuleSupport.Failed(Rule, document, context, image, message));
             }

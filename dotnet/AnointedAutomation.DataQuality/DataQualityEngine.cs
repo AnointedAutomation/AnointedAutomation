@@ -12,8 +12,6 @@ namespace AnointedAutomation.DataQuality
     /// </summary>
     public static class DataQualityEngine
     {
-        private const string NullSuffix = " is null.";
-
 
         /// <summary>
         /// Runs every field check on every row and returns the findings ordered by row, then check order. A field
@@ -28,15 +26,21 @@ namespace AnointedAutomation.DataQuality
             IReadOnlyList<IReadOnlyDictionary<string, string?>> rows,
             IReadOnlyList<IFieldCheck> checks)
         {
-            ArgumentNullException.ThrowIfNull(rows);
+            if (rows == null)
+            {
+                throw new ArgumentNullException(nameof(rows));
+            }
 
-            ArgumentNullException.ThrowIfNull(checks);
+            if (checks == null)
+            {
+                throw new ArgumentNullException(nameof(checks));
+            }
 
             for (int checkIndex = 0; checkIndex < checks.Count; checkIndex++)
             {
                 if (checks[checkIndex] == null)
                 {
-                    throw new ArgumentException("Check " + checkIndex + NullSuffix, nameof(checks));
+                    throw new ArgumentException("Check " + checkIndex + " is null.", nameof(checks));
                 }
             }
 
@@ -46,7 +50,7 @@ namespace AnointedAutomation.DataQuality
                 IReadOnlyDictionary<string, string?> row = rows[rowIndex];
                 if (row == null)
                 {
-                    throw new ArgumentException("Row " + rowIndex + NullSuffix, nameof(rows));
+                    throw new ArgumentException("Row " + rowIndex + " is null.", nameof(rows));
                 }
 
                 for (int checkIndex = 0; checkIndex < checks.Count; checkIndex++)
@@ -78,11 +82,28 @@ namespace AnointedAutomation.DataQuality
             IReadOnlyList<IReadOnlyDictionary<string, string?>> rows,
             IReadOnlyList<string> keyFields)
         {
-            ArgumentNullException.ThrowIfNull(rows);
+            if (rows == null)
+            {
+                throw new ArgumentNullException(nameof(rows));
+            }
 
-            ArgumentNullException.ThrowIfNull(keyFields);
+            if (keyFields == null)
+            {
+                throw new ArgumentNullException(nameof(keyFields));
+            }
 
-            ValidateKeyFields(keyFields);
+            if (keyFields.Count == 0)
+            {
+                throw new ArgumentException("At least one key field is required.", nameof(keyFields));
+            }
+
+            for (int keyIndex = 0; keyIndex < keyFields.Count; keyIndex++)
+            {
+                if (string.IsNullOrWhiteSpace(keyFields[keyIndex]))
+                {
+                    throw new ArgumentException("A key field name must not be blank.", nameof(keyFields));
+                }
+            }
 
             Dictionary<string, List<int>> rowsByKey = new Dictionary<string, List<int>>(StringComparer.Ordinal);
             Dictionary<string, string[]> keyValuesByGroup = new Dictionary<string, string[]>(StringComparer.Ordinal);
@@ -94,11 +115,24 @@ namespace AnointedAutomation.DataQuality
                 IReadOnlyDictionary<string, string?> row = rows[rowIndex];
                 if (row == null)
                 {
-                    throw new ArgumentException("Row " + rowIndex + NullSuffix, nameof(rows));
+                    throw new ArgumentException("Row " + rowIndex + " is null.", nameof(rows));
                 }
 
-                string[]? keyValues = ReadKey(row, keyFields);
-                if (keyValues == null)
+                string[] keyValues = new string[keyFields.Count];
+                bool hasBlankKey = false;
+                for (int keyIndex = 0; keyIndex < keyFields.Count; keyIndex++)
+                {
+                    string? value = row.TryGetValue(keyFields[keyIndex], out string? fieldValue) ? fieldValue : null;
+                    if (string.IsNullOrWhiteSpace(value))
+                    {
+                        hasBlankKey = true;
+                        break;
+                    }
+
+                    keyValues[keyIndex] = value;
+                }
+
+                if (hasBlankKey)
                 {
                     blankKeyRows.Add(rowIndex);
                     continue;
@@ -146,9 +180,15 @@ namespace AnointedAutomation.DataQuality
             IReadOnlyList<IReadOnlyDictionary<string, string?>> rows,
             NormalizationPlan plan)
         {
-            ArgumentNullException.ThrowIfNull(rows);
+            if (rows == null)
+            {
+                throw new ArgumentNullException(nameof(rows));
+            }
 
-            ArgumentNullException.ThrowIfNull(plan);
+            if (plan == null)
+            {
+                throw new ArgumentNullException(nameof(plan));
+            }
 
             List<IReadOnlyDictionary<string, string?>> normalizedRows = new List<IReadOnlyDictionary<string, string?>>(rows.Count);
             for (int rowIndex = 0; rowIndex < rows.Count; rowIndex++)
@@ -156,7 +196,7 @@ namespace AnointedAutomation.DataQuality
                 IReadOnlyDictionary<string, string?> row = rows[rowIndex];
                 if (row == null)
                 {
-                    throw new ArgumentException("Row " + rowIndex + NullSuffix, nameof(rows));
+                    throw new ArgumentException("Row " + rowIndex + " is null.", nameof(rows));
                 }
 
                 Dictionary<string, string?> normalized = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -169,38 +209,6 @@ namespace AnointedAutomation.DataQuality
             }
 
             return normalizedRows.AsReadOnly();
-        }
-
-        private static string[]? ReadKey(IReadOnlyDictionary<string, string?> row, IReadOnlyList<string> keyFields)
-        {
-            string[] values = new string[keyFields.Count];
-            for (int index = 0; index < keyFields.Count; index++)
-            {
-                if (!row.TryGetValue(keyFields[index], out string? value) || string.IsNullOrWhiteSpace(value))
-                {
-                    return null;
-                }
-
-                values[index] = value;
-            }
-
-            return values;
-        }
-
-        private static void ValidateKeyFields(IReadOnlyList<string> keyFields)
-        {
-            if (keyFields.Count == 0)
-            {
-                throw new ArgumentException("At least one key field is required.", nameof(keyFields));
-            }
-
-            for (int keyIndex = 0; keyIndex < keyFields.Count; keyIndex++)
-            {
-                if (string.IsNullOrWhiteSpace(keyFields[keyIndex]))
-                {
-                    throw new ArgumentException("A key field name must not be blank.", nameof(keyFields));
-                }
-            }
         }
     }
 }

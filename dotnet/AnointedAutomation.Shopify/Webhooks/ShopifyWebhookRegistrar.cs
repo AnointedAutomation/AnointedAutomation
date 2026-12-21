@@ -15,7 +15,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Shopify.GraphQL;
 using AnointedAutomation.Optimization.Logging;
-using System.Linq;
 
 namespace AnointedAutomation.Shopify.Webhooks
 {
@@ -109,8 +108,14 @@ namespace AnointedAutomation.Shopify.Webhooks
         public static ShopifyWebhookPlan Diff(IEnumerable<ShopifyWebhookTarget> wanted, IEnumerable<ShopifyWebhookSubscription> existing,
             string managedUriPrefix)
         {
-            ArgumentNullException.ThrowIfNull(wanted);
-            ArgumentNullException.ThrowIfNull(existing);
+            if (wanted == null)
+            {
+                throw new ArgumentNullException(nameof(wanted));
+            }
+            if (existing == null)
+            {
+                throw new ArgumentNullException(nameof(existing));
+            }
             if (string.IsNullOrWhiteSpace(managedUriPrefix))
             {
                 throw new ArgumentException("A managed URI prefix is required (stale deletes are limited to it).", nameof(managedUriPrefix));
@@ -141,9 +146,12 @@ namespace AnointedAutomation.Shopify.Webhooks
                 }
             }
             List<ShopifyWebhookTarget> create = new List<ShopifyWebhookTarget>();
-            foreach (ShopifyWebhookTarget t in wantedList.Where(t => !present.Contains(Key(t.Topic, t.Uri))))
+            foreach (ShopifyWebhookTarget t in wantedList)
             {
-                create.Add(t);
+                if (!present.Contains(Key(t.Topic, t.Uri)))
+                {
+                    create.Add(t);
+                }
             }
             return new ShopifyWebhookPlan(keep, create, delete);
         }

@@ -45,33 +45,33 @@ namespace AnointedAutomation.Deliverability.Cli
     /// </summary>
     internal sealed class DeliverabilityCliOptions
     {
-        internal bool Bulk { get; set; }
-
         internal CliCommand Command { get; set; }
+
+        internal string? Target { get; set; }
+
+        internal List<string> Selectors { get; } = new List<string>();
 
         internal bool DiscoverSelectors { get; set; }
 
-        internal int? FailUnder { get; set; }
-
-        internal bool Help { get; set; }
-
-        internal bool Json { get; set; }
-
-        internal List<string> Nameservers { get; } = new List<string>();
+        internal List<string> SenderIps { get; } = new List<string>();
 
         internal MessageKind Profile { get; set; }
 
         internal bool ProfileGiven { get; set; }
 
-        internal List<string> Selectors { get; } = new List<string>();
-
-        internal List<string> SenderIps { get; } = new List<string>();
+        internal bool Bulk { get; set; }
 
         internal decimal? SpamRatePercent { get; set; }
 
-        internal string? Target { get; set; }
+        internal List<string> Nameservers { get; } = new List<string>();
 
         internal int? TimeoutMs { get; set; }
+
+        internal bool Json { get; set; }
+
+        internal int? FailUnder { get; set; }
+
+        internal bool Help { get; set; }
 
         internal bool Version { get; set; }
     }
@@ -106,7 +106,6 @@ namespace AnointedAutomation.Deliverability.Cli
     internal static class DeliverabilityCli
     {
 
-        private const string CommandRequired = "A command is required.";
         private const string DefaultFix = "Follow the linked document and run the check again.";
         private const int ErrorPenalty = 20;
 
@@ -263,16 +262,125 @@ namespace AnointedAutomation.Deliverability.Cli
             DeliverabilityCliOptions options = new DeliverabilityCliOptions();
             for (int i = 0; i < args.Length; i++)
             {
-                ParseCommand(options, args, ref i);
+                string argument = args[i];
+                switch (argument)
+                {
+                    case "-h":
+                    case "--help":
+                        options.Help = true;
+                        break;
+                    case "--version":
+                        options.Version = true;
+                        break;
+                    case "check":
+                        SetCommand(options, CliCommand.Check, argument);
+                        break;
+                    case "headers":
+                        SetCommand(options, CliCommand.Headers, argument);
+                        break;
+                    case "sms":
+                        SetCommand(options, CliCommand.Sms, argument);
+                        break;
+                    case "--selector":
+                        options.Selectors.Add(Next(args, ref i, argument));
+                        break;
+                    case "--discover-selectors":
+                        options.DiscoverSelectors = true;
+                        break;
+                    case "--sender-ip":
+                        options.SenderIps.Add(Next(args, ref i, argument));
+                        break;
+                    case "--marketing":
+                        SetProfile(options, MessageKind.Marketing, argument);
+                        break;
+                    case "--transactional":
+                        SetProfile(options, MessageKind.Transactional, argument);
+                        break;
+                    case "--bulk":
+                        options.Bulk = true;
+                        break;
+                    case "--spam-rate":
+                        options.SpamRatePercent = ParseSpamRate(Next(args, ref i, argument));
+                        break;
+                    case "--nameserver":
+                        options.Nameservers.Add(Next(args, ref i, argument));
+                        break;
+                    case "--timeout":
+                        options.TimeoutMs = ParseTimeout(Next(args, ref i, argument));
+                        break;
+                    case "--json":
+                        options.Json = true;
+                        break;
+                    case "--fail-under":
+                        options.FailUnder = ParseScore(Next(args, ref i, argument));
+                        break;
+                    case "-":
+                        if (options.Target != null)
+                        {
+                            throw new ArgumentException("Only one target can be given at a time.");
+                        }
+                        options.Target = argument;
+                        break;
+                    default:
+                        if (argument.StartsWith("-", StringComparison.Ordinal))
+                        {
+                            throw new ArgumentException("Unknown option: " + argument + ".");
+                        }
+                        if (options.Target != null)
+                        {
+                            throw new ArgumentException("Only one target can be given at a time.");
+                        }
+                        options.Target = argument;
+                        break;
+                }
             }
 
             if (options.Help || options.Version)
             {
                 return options;
             }
-            ValidateCommand(options);
-            ValidateMode(options);
-            ValidateCheckOptions(options);
+            if (options.Command == CliCommand.None)
+            {
+                throw new ArgumentException("A command is required.");
+            }
+            if (options.Target == null)
+            {
+                if (options.Command == CliCommand.Check)
+                {
+                    throw new ArgumentException("A domain is required.");
+                }
+                if (options.Command == CliCommand.Headers)
+                {
+                    throw new ArgumentException("A header file or - is required.");
+                }
+                throw new ArgumentException("A registration file is required.");
+            }
+
+            bool checkOnly = options.Selectors.Count > 0
+                || options.DiscoverSelectors
+                || options.SenderIps.Count > 0
+                || options.Bulk
+                || options.SpamRatePercent != null
+                || options.FailUnder != null;
+            if (options.Command != CliCommand.Check && checkOnly)
+            {
+                throw new ArgumentException("The DKIM, sender, bulk, --spam-rate and --fail-under options apply only to check.");
+            }
+            if (options.Command == CliCommand.Sms && options.ProfileGiven)
+            {
+                throw new ArgumentException("--marketing and --transactional apply only to check and headers.");
+            }
+            if (options.Command == CliCommand.Check)
+            {
+                if (!options.ProfileGiven)
+                {
+                    throw new ArgumentException("check needs --marketing or --transactional.");
+                }
+                if (options.Selectors.Count == 0 && !options.DiscoverSelectors)
+                {
+                    throw new ArgumentException("check needs --selector or --discover-selectors.");
+                }
+            }
             if (string.Equals(options.Target, "-", StringComparison.Ordinal) && options.Command != CliCommand.Headers)
             {
                 throw new ArgumentException("- reads standard input for headers only.");
@@ -419,11 +527,26 @@ namespace AnointedAutomation.Deliverability.Cli
             Func<DeliverabilityCliOptions, IDnsResolver> createResolver,
             CancellationToken cancellationToken)
         {
-            ArgumentNullException.ThrowIfNull(args);
-            ArgumentNullException.ThrowIfNull(input);
-            ArgumentNullException.ThrowIfNull(output);
-            ArgumentNullException.ThrowIfNull(error);
-            ArgumentNullException.ThrowIfNull(createResolver);
+            if (args == null)
+            {
+                throw new ArgumentNullException(nameof(args));
+            }
+            if (input == null)
+            {
+                throw new ArgumentNullException(nameof(input));
+            }
+            if (output == null)
+            {
+                throw new ArgumentNullException(nameof(output));
+            }
+            if (error == null)
+            {
+                throw new ArgumentNullException(nameof(error));
+            }
+            if (createResolver == null)
+            {
+                throw new ArgumentNullException(nameof(createResolver));
+            }
 
             DeliverabilityCliOptions options;
             try
@@ -432,41 +555,140 @@ namespace AnointedAutomation.Deliverability.Cli
             }
             catch (ArgumentException exception)
             {
-                await LogAsync(error, exception.Message, exception).ConfigureAwait(false);
-                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
-                await error.WriteLineAsync().ConfigureAwait(false);
-                await error.WriteAsync(Usage).ConfigureAwait(false);
+                Log(error, exception.Message, exception);
+                error.WriteLine(exception.Message);
+                error.WriteLine();
+                error.Write(Usage);
                 return new CliRunResult(UsageError, exception.Message);
             }
 
             if (options.Help)
             {
-                await output.WriteAsync(Usage).ConfigureAwait(false);
+                output.Write(Usage);
                 return new CliRunResult(Passed, null);
             }
             if (options.Version)
             {
-                return await WriteVersionAsync(output, error).ConfigureAwait(false);
+                string version;
+                try
+                {
+                    version = Version();
+                }
+                catch (InvalidOperationException exception)
+                {
+                    Log(error, exception.Message, exception);
+                    error.WriteLine(exception.Message);
+                    return new CliRunResult(Failed, exception.Message);
+                }
+                output.WriteLine(version);
+                return new CliRunResult(Passed, null);
             }
 
+            DeliverabilityReport report;
             switch (options.Command)
             {
                 case CliCommand.Check:
-                    return await RunCheckCommandAsync(options, output, error, createResolver, cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        report = await RunCheckAsync(options, createResolver, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (ArgumentException exception)
+                    {
+                        Log(error, exception.Message, exception);
+                        error.WriteLine(exception.Message);
+                        error.WriteLine();
+                        error.Write(Usage);
+                        return new CliRunResult(UsageError, exception.Message);
+                    }
+                    catch (InvalidOperationException exception)
+                    {
+                        // A machine with no system DNS server lands here; the caller can pass --nameserver instead.
+                        Log(error, exception.Message, exception);
+                        error.WriteLine(exception.Message);
+                        return new CliRunResult(UsageError, exception.Message);
+                    }
+                    catch (IOException exception)
+                    {
+                        Log(error, exception.Message, exception);
+                        error.WriteLine(exception.Message);
+                        return new CliRunResult(UsageError, exception.Message);
+                    }
+                    break;
 
                 case CliCommand.Headers:
-                    return await RunHeadersCommandAsync(options, output, error, input).ConfigureAwait(false);
+                    try
+                    {
+                        report = await RunHeadersAsync(options, input).ConfigureAwait(false);
+                    }
+                    catch (IOException exception)
+                    {
+                        return LogUsageFailure(error, options.Target, exception);
+                    }
+                    catch (UnauthorizedAccessException exception)
+                    {
+                        return LogUsageFailure(error, options.Target, exception);
+                    }
+                    break;
 
                 case CliCommand.Sms:
-                    return await RunSmsCommandAsync(options, output, error).ConfigureAwait(false);
+                    try
+                    {
+                        report = RunSms(options);
+                    }
+                    catch (IOException exception)
+                    {
+                        return LogUsageFailure(error, options.Target, exception);
+                    }
+                    catch (UnauthorizedAccessException exception)
+                    {
+                        return LogUsageFailure(error, options.Target, exception);
+                    }
+                    catch (ArgumentException exception)
+                    {
+                        Log(error, exception.Message, exception);
+                        error.WriteLine(exception.Message);
+                        return new CliRunResult(UsageError, exception.Message);
+                    }
+                    catch (JsonException exception)
+                    {
+                        string cause = "Cannot read " + options.Target + ": " + exception.Message;
+                        Log(error, cause, exception);
+                        error.WriteLine(cause);
+                        return new CliRunResult(UsageError, cause);
+                    }
+                    break;
 
                 default:
-                    await LogAsync(error, CommandRequired).ConfigureAwait(false);
-                    await error.WriteLineAsync(CommandRequired).ConfigureAwait(false);
-                    await error.WriteLineAsync().ConfigureAwait(false);
-                    await error.WriteAsync(Usage).ConfigureAwait(false);
-                    return new CliRunResult(UsageError, CommandRequired);
+                    Log(error, "A command is required.");
+                    error.WriteLine("A command is required.");
+                    error.WriteLine();
+                    error.Write(Usage);
+                    return new CliRunResult(UsageError, "A command is required.");
             }
+
+            IReadOnlyList<DeliverabilityFinding> findings = report.Findings;
+            int errorCount = report.ErrorCount;
+            int warningCount = report.WarningCount;
+            int infoCount = report.InfoCount;
+            int score = Score(errorCount, warningCount);
+
+            if (options.Json)
+            {
+                // One final line feed on every platform, so the report reads the same way everywhere.
+                output.Write(RenderJson(options, options.Command == CliCommand.Check ? score : (int?)null, findings, errorCount, warningCount, infoCount));
+                output.Write('\n');
+            }
+            else
+            {
+                output.Write(RenderText(options, options.Command == CliCommand.Check ? score : (int?)null, findings));
+            }
+
+            bool passed = errorCount == 0;
+            if (options.Command == CliCommand.Check && options.FailUnder != null && score < options.FailUnder.Value)
+            {
+                passed = false;
+            }
+            return new CliRunResult(passed ? Passed : Failed, null);
         }
 
         /// <summary>
@@ -501,32 +723,32 @@ namespace AnointedAutomation.Deliverability.Cli
         /// <summary>Logs the handled error at Warning through AnointedAutomation.Logging, then writes the same line for the user.</summary>
         /// <param name="error">Standard error.</param>
         /// <param name="message">The message.</param>
-        private static async Task LogAsync(TextWriter error, string message)
+        private static void Log(TextWriter error, string message)
         {
             LogMessage.Warning(message);
-            await error.WriteLineAsync("warning: " + message).ConfigureAwait(false);
+            error.WriteLine("warning: " + message);
         }
 
         /// <summary>Logs the handled error and the exception behind it at Warning, then writes the line for the user.</summary>
         /// <param name="error">Standard error.</param>
         /// <param name="message">The message.</param>
         /// <param name="exception">The cause the log keeps.</param>
-        private static async Task LogAsync(TextWriter error, string message, Exception exception)
+        private static void Log(TextWriter error, string message, Exception exception)
         {
             LogMessage.Warning(message, exception);
-            await error.WriteLineAsync("warning: " + message).ConfigureAwait(false);
+            error.WriteLine("warning: " + message);
         }
 
-        /// <summary>Logs at Warning, through LogAsync, a file that could not be read with the cause, writes it for the user and returns a usage error.</summary>
+        /// <summary>Logs at Warning, through Log, a file that could not be read with the cause, writes it for the user and returns a usage error.</summary>
         /// <param name="error">Standard error.</param>
         /// <param name="target">The path or <c>-</c> the run tried to read.</param>
         /// <param name="exception">The failure.</param>
         /// <returns>The outcome.</returns>
-        private static async Task<CliRunResult> LogUsageFailureAsync(TextWriter error, string? target, Exception exception)
+        private static CliRunResult LogUsageFailure(TextWriter error, string? target, Exception exception)
         {
             string cause = "Cannot read " + target + ": " + exception.Message;
-            await LogAsync(error, cause, exception).ConfigureAwait(false);
-            await error.WriteLineAsync(cause).ConfigureAwait(false);
+            Log(error, cause, exception);
+            error.WriteLine(cause);
             return new CliRunResult(UsageError, cause);
         }
 
@@ -544,88 +766,6 @@ namespace AnointedAutomation.Deliverability.Cli
             }
             index++;
             return args[index];
-        }
-
-        private static void ParseCommand(DeliverabilityCliOptions options, string[] args, ref int i)
-        {
-            string argument = args[i];
-            switch (argument)
-            {
-                case "-h":
-                case "--help":
-                    options.Help = true;
-                    break;
-                case "--version":
-                    options.Version = true;
-                    break;
-                case "check":
-                    SetCommand(options, CliCommand.Check, argument);
-                    break;
-                case "headers":
-                    SetCommand(options, CliCommand.Headers, argument);
-                    break;
-                case "sms":
-                    SetCommand(options, CliCommand.Sms, argument);
-                    break;
-                default:
-                    ParseDnsOption(options, args, ref i);
-                    break;
-            }
-        }
-
-        private static void ParseDnsOption(DeliverabilityCliOptions options, string[] args, ref int i)
-        {
-            string argument = args[i];
-            switch (argument)
-            {
-                case "--selector":
-                    options.Selectors.Add(Next(args, ref i, argument));
-                    break;
-                case "--discover-selectors":
-                    options.DiscoverSelectors = true;
-                    break;
-                case "--sender-ip":
-                    options.SenderIps.Add(Next(args, ref i, argument));
-                    break;
-                case "--nameserver":
-                    options.Nameservers.Add(Next(args, ref i, argument));
-                    break;
-                case "--timeout":
-                    options.TimeoutMs = ParseTimeout(Next(args, ref i, argument));
-                    break;
-                default:
-                    ParseProfile(options, args, ref i);
-                    break;
-            }
-        }
-
-        private static void ParseProfile(DeliverabilityCliOptions options, string[] args, ref int i)
-        {
-            string argument = args[i];
-            switch (argument)
-            {
-                case "--marketing":
-                    SetProfile(options, MessageKind.Marketing);
-                    break;
-                case "--transactional":
-                    SetProfile(options, MessageKind.Transactional);
-                    break;
-                case "--bulk":
-                    options.Bulk = true;
-                    break;
-                case "--spam-rate":
-                    options.SpamRatePercent = ParseSpamRate(Next(args, ref i, argument));
-                    break;
-                case "--json":
-                    options.Json = true;
-                    break;
-                case "--fail-under":
-                    options.FailUnder = ParseScore(Next(args, ref i, argument));
-                    break;
-                default:
-                    SetTarget(options, argument);
-                    break;
-            }
         }
 
         /// <summary>Reads <c>--fail-under</c>.</summary>
@@ -732,37 +872,6 @@ namespace AnointedAutomation.Deliverability.Cli
             return report;
         }
 
-        private static async Task<CliRunResult> RunCheckCommandAsync(DeliverabilityCliOptions options, TextWriter output, TextWriter error, Func<DeliverabilityCliOptions, IDnsResolver> createResolver, CancellationToken cancellationToken)
-        {
-            DeliverabilityReport report;
-            try
-            {
-                report = await RunCheckAsync(options, createResolver, cancellationToken).ConfigureAwait(false);
-            }
-            catch (ArgumentException exception)
-            {
-                await LogAsync(error, exception.Message, exception).ConfigureAwait(false);
-                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
-                await error.WriteLineAsync().ConfigureAwait(false);
-                await error.WriteAsync(Usage).ConfigureAwait(false);
-                return new CliRunResult(UsageError, exception.Message);
-            }
-            catch (InvalidOperationException exception)
-            {
-                // A machine with no system DNS server lands here; the caller can pass --nameserver instead.
-                await LogAsync(error, exception.Message, exception).ConfigureAwait(false);
-                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
-                return new CliRunResult(UsageError, exception.Message);
-            }
-            catch (IOException exception)
-            {
-                await LogAsync(error, exception.Message, exception).ConfigureAwait(false);
-                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
-                return new CliRunResult(UsageError, exception.Message);
-            }
-            return await WriteReportAsync(options, output, report).ConfigureAwait(false);
-        }
-
         /// <summary>Reads the header block and checks it.</summary>
         /// <param name="options">The parsed command line.</param>
         /// <param name="input">Standard input, read when the target is <c>-</c>.</param>
@@ -778,7 +887,7 @@ namespace AnointedAutomation.Deliverability.Cli
             }
             else
             {
-                block = await File.ReadAllTextAsync(options.Target!, Encoding.UTF8).ConfigureAwait(false);
+                block = File.ReadAllText(options.Target!, Encoding.UTF8);
             }
 
             MessageKind kind = options.ProfileGiven ? options.Profile : MessageKind.Marketing;
@@ -788,24 +897,6 @@ namespace AnointedAutomation.Deliverability.Cli
             return report;
         }
 
-        private static async Task<CliRunResult> RunHeadersCommandAsync(DeliverabilityCliOptions options, TextWriter output, TextWriter error, TextReader input)
-        {
-            DeliverabilityReport report;
-            try
-            {
-                report = await RunHeadersAsync(options, input).ConfigureAwait(false);
-            }
-            catch (IOException exception)
-            {
-                return await LogUsageFailureAsync(error, options.Target, exception).ConfigureAwait(false);
-            }
-            catch (UnauthorizedAccessException exception)
-            {
-                return await LogUsageFailureAsync(error, options.Target, exception).ConfigureAwait(false);
-            }
-            return await WriteReportAsync(options, output, report).ConfigureAwait(false);
-        }
-
         /// <summary>Reads a campaign registration and checks it.</summary>
         /// <param name="options">The parsed command line.</param>
         /// <returns>The report of the preflight.</returns>
@@ -813,45 +904,14 @@ namespace AnointedAutomation.Deliverability.Cli
         /// <exception cref="UnauthorizedAccessException">The file cannot be read.</exception>
         /// <exception cref="ArgumentException">The file is empty.</exception>
         /// <exception cref="JsonException">The file is not a campaign registration.</exception>
-        private static async Task<DeliverabilityReport> RunSmsAsync(DeliverabilityCliOptions options)
+        private static DeliverabilityReport RunSms(DeliverabilityCliOptions options)
         {
-            string json = await File.ReadAllTextAsync(options.Target!, Encoding.UTF8).ConfigureAwait(false);
+            string json = File.ReadAllText(options.Target!, Encoding.UTF8);
             CampaignRegistration registration = CampaignRegistrationJson.Load(json);
             TenDlcResult result = TenDlcPreflight.LoadDefault().Check(registration);
             DeliverabilityReport report = new DeliverabilityReport();
             report.AddRange(result.Findings);
             return report;
-        }
-
-        private static async Task<CliRunResult> RunSmsCommandAsync(DeliverabilityCliOptions options, TextWriter output, TextWriter error)
-        {
-            DeliverabilityReport report;
-            try
-            {
-                report = await RunSmsAsync(options).ConfigureAwait(false);
-            }
-            catch (IOException exception)
-            {
-                return await LogUsageFailureAsync(error, options.Target, exception).ConfigureAwait(false);
-            }
-            catch (UnauthorizedAccessException exception)
-            {
-                return await LogUsageFailureAsync(error, options.Target, exception).ConfigureAwait(false);
-            }
-            catch (ArgumentException exception)
-            {
-                await LogAsync(error, exception.Message, exception).ConfigureAwait(false);
-                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
-                return new CliRunResult(UsageError, exception.Message);
-            }
-            catch (JsonException exception)
-            {
-                string cause = "Cannot read " + options.Target + ": " + exception.Message;
-                await LogAsync(error, cause, exception).ConfigureAwait(false);
-                await error.WriteLineAsync(cause).ConfigureAwait(false);
-                return new CliRunResult(UsageError, cause);
-            }
-            return await WriteReportAsync(options, output, report).ConfigureAwait(false);
         }
 
         /// <summary>Sets the command, rejecting a second one.</summary>
@@ -871,8 +931,9 @@ namespace AnointedAutomation.Deliverability.Cli
         /// <summary>Sets the sender profile, rejecting the other one.</summary>
         /// <param name="options">The parsed options.</param>
         /// <param name="profile">Marketing or transactional.</param>
+        /// <param name="argument">The option that named it.</param>
         /// <exception cref="ArgumentException">A profile was already given.</exception>
-        private static void SetProfile(DeliverabilityCliOptions options, MessageKind profile)
+        private static void SetProfile(DeliverabilityCliOptions options, MessageKind profile, string argument)
         {
             if (options.ProfileGiven && options.Profile != profile)
             {
@@ -880,19 +941,6 @@ namespace AnointedAutomation.Deliverability.Cli
             }
             options.Profile = profile;
             options.ProfileGiven = true;
-        }
-
-        private static void SetTarget(DeliverabilityCliOptions options, string argument)
-        {
-            if (!string.Equals(argument, "-", StringComparison.Ordinal) && argument.StartsWith("-", StringComparison.Ordinal))
-            {
-                throw new ArgumentException("Unknown option: " + argument + ".");
-            }
-            if (options.Target != null)
-            {
-                throw new ArgumentException("Only one target can be given at a time.");
-            }
-            options.Target = argument;
         }
 
         /// <summary>Gives the lower-case severity of the JSON output.</summary>
@@ -927,59 +975,6 @@ namespace AnointedAutomation.Deliverability.Cli
             return "INFO";
         }
 
-        private static void ValidateCheckOptions(DeliverabilityCliOptions options)
-        {
-            if (options.Command == CliCommand.Sms && options.ProfileGiven)
-            {
-                throw new ArgumentException("--marketing and --transactional apply only to check and headers.");
-            }
-            if (options.Command == CliCommand.Check)
-            {
-                if (!options.ProfileGiven)
-                {
-                    throw new ArgumentException("check needs --marketing or --transactional.");
-                }
-                if (options.Selectors.Count == 0 && !options.DiscoverSelectors)
-                {
-                    throw new ArgumentException("check needs --selector or --discover-selectors.");
-                }
-            }
-        }
-
-        private static void ValidateCommand(DeliverabilityCliOptions options)
-        {
-            if (options.Command == CliCommand.None)
-            {
-                throw new ArgumentException(CommandRequired);
-            }
-            if (options.Target == null)
-            {
-                if (options.Command == CliCommand.Check)
-                {
-                    throw new ArgumentException("A domain is required.");
-                }
-                if (options.Command == CliCommand.Headers)
-                {
-                    throw new ArgumentException("A header file or - is required.");
-                }
-                throw new ArgumentException("A registration file is required.");
-            }
-        }
-
-        private static void ValidateMode(DeliverabilityCliOptions options)
-        {
-            bool checkOnly = options.Selectors.Count > 0
-                || options.DiscoverSelectors
-                || options.SenderIps.Count > 0
-                || options.Bulk
-                || options.SpamRatePercent != null
-                || options.FailUnder != null;
-            if (options.Command != CliCommand.Check && checkOnly)
-            {
-                throw new ArgumentException("The DKIM, sender, bulk, --spam-rate and --fail-under options apply only to check.");
-            }
-        }
-
         /// <summary>Gives the tool version.</summary>
         /// <returns>The assembly informational version without the build metadata.</returns>
         /// <exception cref="InvalidOperationException">The assembly carries no informational version, so no version is invented.</exception>
@@ -993,50 +988,6 @@ namespace AnointedAutomation.Deliverability.Cli
             string version = attribute.InformationalVersion;
             int plus = version.IndexOf('+');
             return plus < 0 ? version : version.Substring(0, plus);
-        }
-
-        private static async Task<CliRunResult> WriteReportAsync(DeliverabilityCliOptions options, TextWriter output, DeliverabilityReport report)
-        {
-            IReadOnlyList<DeliverabilityFinding> findings = report.Findings;
-            int errorCount = report.ErrorCount;
-            int warningCount = report.WarningCount;
-            int infoCount = report.InfoCount;
-            int score = Score(errorCount, warningCount);
-
-            if (options.Json)
-            {
-                // One final line feed on every platform, so the report reads the same way everywhere.
-                await output.WriteAsync(RenderJson(options, options.Command == CliCommand.Check ? score : (int?)null, findings, errorCount, warningCount, infoCount)).ConfigureAwait(false);
-                await output.WriteAsync('\n').ConfigureAwait(false);
-            }
-            else
-            {
-                await output.WriteAsync(RenderText(options, options.Command == CliCommand.Check ? score : (int?)null, findings)).ConfigureAwait(false);
-            }
-
-            bool passed = errorCount == 0;
-            if (options.Command == CliCommand.Check && options.FailUnder != null && score < options.FailUnder.Value)
-            {
-                passed = false;
-            }
-            return new CliRunResult(passed ? Passed : Failed, null);
-        }
-
-        private static async Task<CliRunResult> WriteVersionAsync(TextWriter output, TextWriter error)
-        {
-            string version;
-            try
-            {
-                version = Version();
-            }
-            catch (InvalidOperationException exception)
-            {
-                await LogAsync(error, exception.Message, exception).ConfigureAwait(false);
-                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
-                return new CliRunResult(Failed, exception.Message);
-            }
-            await output.WriteLineAsync(version).ConfigureAwait(false);
-            return new CliRunResult(Passed, null);
         }
     }
 }

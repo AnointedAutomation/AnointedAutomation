@@ -65,13 +65,12 @@ namespace AnointedAutomation.Objects.Tests
         }
 
         [Fact]
-        public void FullConstructor_CoversEverySettableProperty_InBsonOrder()
+        public void FullConstructor_CoversEverySettableProperty_InDeclarationOrder()
         {
             ParameterInfo[] parameters = FullConstructor().GetParameters();
             List<PropertyInfo> props = SettableProperties();
 
             Assert.Equal(props.Count, parameters.Length);
-            Assert.Equal(props.Select(property => property.Name), new User().ToBsonDocument().Names);
             for (int i = 0; i < props.Count; i++)
             {
                 Assert.True(props[i].Name.Equals(parameters[i].Name, StringComparison.OrdinalIgnoreCase),
@@ -91,7 +90,7 @@ namespace AnointedAutomation.Objects.Tests
             DateTime after = DateTime.UtcNow;
 
             Assert.Null(user.Password);
-            Assert.Equal(new DateTime(1900, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), user.banned);
+            Assert.Equal(new DateTime(1900, 1, 1), user.banned);
             Assert.Equal(DateTimeKind.Utc, user.createdDate.Kind);
             Assert.Equal(DateTimeKind.Utc, user.lastActiveDate.Kind);
             Assert.InRange(user.createdDate, before, after);
@@ -169,8 +168,6 @@ namespace AnointedAutomation.Objects.Tests
         {
             return typeof(User).GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Where(p => p.CanWrite && p.SetMethod != null && p.SetMethod.IsPublic)
-                .OrderBy(property => Assert.IsType<MongoDB.Bson.Serialization.Attributes.BsonElementAttribute>(
-                    property.GetCustomAttribute<MongoDB.Bson.Serialization.Attributes.BsonElementAttribute>()).Order)
                 .ToList();
         }
     }

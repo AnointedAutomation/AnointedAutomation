@@ -137,7 +137,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             _bans.AddOrUpdate(
                 ip,
                 new BanRecord { Ip = ip, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = now, ExpiresAt = expires },
-                (key, existing) => new BanRecord { Ip = key, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = existing.CreatedAt, ExpiresAt = existing.ExpiresAt > expires ? existing.ExpiresAt : expires });
+                (key, existing) => new BanRecord { Ip = ip, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = existing.CreatedAt, ExpiresAt = existing.ExpiresAt > expires ? existing.ExpiresAt : expires });
             return Task.CompletedTask;
         }
 

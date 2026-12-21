@@ -18,65 +18,56 @@ namespace AnointedAutomation.Shopify;
 public class TenderTransaction : ShopifyObject
 {
     /// <summary>
+    /// The ID of the order that the tender transaction belongs to.
+    /// </summary>
+    [JsonProperty("order_id")]
+    public long? OrderId { get; set; }
+
+    /// <summary>
     /// The amount of the tender transaction in the shop's currency.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-999)]
-    [JsonProperty("amount", Order = -999)]
+    [JsonProperty("amount")]
     public decimal? Amount { get; set; }
 
     /// <summary>
     /// The three letter code (ISO 4217) for the currency used for the tender transaction.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-998)]
-    [JsonProperty("currency", Order = -998)]
+    [JsonProperty("currency")]
     public string? Currency { get; set; }
 
     /// <summary>
-    /// The ID of the order that the tender transaction belongs to.
+    /// The ID of the user logged into the Shopify POS device that processed the tender transaction, if applicable.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-1000)]
-    [JsonProperty("order_id", Order = -1000)]
-    public long? OrderId { get; set; }
+    [JsonProperty("user_id")]
+    public long? UserId { get; set; }
 
     /// <summary>
-    /// An object containing information about the payment instrument used for this transaction.
+    /// Whether the tender transaction is a test transaction.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-993)]
-    [JsonProperty("payment_details", Order = -993)]
-    public PaymentDetails? PaymentDetails { get; set; }
-
-    /// <summary>
-    /// The payment method used for this transaction.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-992)]
-    [JsonProperty("payment_method", Order = -992)]
-    public string? PaymentMethod { get; set; }
+    [JsonProperty("test")]
+    public bool? Test { get; set; }
 
     /// <summary>
     /// The date and time when the tender transaction was processed.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-995)]
-    [JsonProperty("processed_at", Order = -995)]
+    [JsonProperty("processed_at")]
     public DateTimeOffset? ProcessedAt { get; set; }
 
     /// <summary>
     /// The remote (gateway) reference associated with the tender.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-994)]
-    [JsonProperty("remote_reference", Order = -994)]
+    [JsonProperty("remote_reference")]
     public string? RemoteReference { get; set; }
 
     /// <summary>
-    /// Whether the tender transaction is a test transaction.
+    /// An object containing information about the payment instrument used for this transaction.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-996)]
-    [JsonProperty("test", Order = -996)]
-    public bool? Test { get; set; }
+    [JsonProperty("payment_details")]
+    public PaymentDetails? PaymentDetails { get; set; }
 
     /// <summary>
-    /// The ID of the user logged into the Shopify POS device that processed the tender transaction, if applicable.
+    /// The payment method used for this transaction.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(-997)]
-    [JsonProperty("user_id", Order = -997)]
-    public long? UserId { get; set; }
+    [JsonProperty("payment_method")]
+    public string? PaymentMethod { get; set; }
 }

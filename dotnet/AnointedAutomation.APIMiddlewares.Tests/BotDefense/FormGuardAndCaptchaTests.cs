@@ -19,7 +19,7 @@ using Xunit;
 namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 {
     [Collection("Sequential")]
-    public sealed class FormGuardAndCaptchaTests : IDisposable
+    public class FormGuardAndCaptchaTests : IDisposable
     {
         private const string Key = "0123456789abcdef0123456789abcdef";
 
@@ -35,7 +35,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             using (CancellationTokenSource cts = new CancellationTokenSource())
             {
-                await cts.CancelAsync();
+                cts.Cancel();
                 StubHandler handler = new StubHandler { Throw = new OperationCanceledException(cts.Token) };
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Verifier(CaptchaProvider.Turnstile, handler).VerifyAsync("tok", null, cts.Token));
             }
@@ -307,10 +307,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 
         private sealed class StubHandler : HttpMessageHandler
         {
-            public HttpStatusCode Status = HttpStatusCode.OK;
             public string Body = "{}";
-            public string? LastRequest;
+            public HttpStatusCode Status = HttpStatusCode.OK;
             public Exception? Throw;
+            public string? LastRequest;
 
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {

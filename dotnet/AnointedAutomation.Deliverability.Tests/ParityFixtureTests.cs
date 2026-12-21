@@ -14,7 +14,7 @@ namespace AnointedAutomation.Deliverability.Tests
     /// process-wide resolver construction counter.
     /// </summary>
     [CollectionDefinition(ParityCollectionDefinition.Name, DisableParallelization = true)]
-    public static class ParityCollectionDefinition
+    public sealed class ParityCollectionDefinition
     {
         /// <summary>The collection name.</summary>
         public const string Name = "Deliverability parity fixtures";

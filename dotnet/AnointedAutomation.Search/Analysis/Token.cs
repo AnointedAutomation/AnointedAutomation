@@ -69,33 +69,27 @@ namespace AnointedAutomation.Search.Analysis
             Type = type;
         }
 
-        /// <summary>The offset after the last character in the source text.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public int EndOffset { get; }
+        /// <summary>The token text.</summary>
+        public string Term { get; }
         /// <summary>The position of the token in the stream.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public int Position { get; }
         /// <summary>How many positions the token spans.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int PositionLength { get; }
         /// <summary>The offset of the first character in the source text.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
         public int StartOffset { get; }
-        /// <summary>The token text.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string Term { get; }
+        /// <summary>The offset after the last character in the source text.</summary>
+        public int EndOffset { get; }
         /// <summary>What produced the token.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
         public TokenType Type { get; }
 
-        /// <inheritdoc/>
-        public override string ToString() => Term + "@" + Position + (PositionLength > 1 ? "+" + PositionLength : string.Empty);
+        /// <summary>The same token with another term.</summary>
+        public Token WithTerm(string term) => new Token(term, Position, PositionLength, StartOffset, EndOffset, Type);
 
         /// <summary>The same token at another position.</summary>
         public Token WithPosition(int position, int positionLength) =>
             new Token(Term, position, positionLength, StartOffset, EndOffset, Type);
 
-        /// <summary>The same token with another term.</summary>
-        public Token WithTerm(string term) => new Token(term, Position, PositionLength, StartOffset, EndOffset, Type);
+        /// <inheritdoc/>
+        public override string ToString() => Term + "@" + Position + (PositionLength > 1 ? "+" + PositionLength : string.Empty);
     }
 }

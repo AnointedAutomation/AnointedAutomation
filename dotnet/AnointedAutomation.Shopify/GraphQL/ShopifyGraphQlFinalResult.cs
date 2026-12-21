@@ -13,14 +13,13 @@ namespace AnointedAutomation.Shopify.GraphQL
     public sealed class ShopifyGraphQlFinalResult
     {
         /// <summary>Create a result.</summary>
-        public ShopifyGraphQlFinalResult(ShopifyCallOutcome outcome,
-            (int StatusCode, string? Body, ShopifyGraphQlResponse? Response) answer,
+        public ShopifyGraphQlFinalResult(ShopifyCallOutcome outcome, int statusCode, string? body, ShopifyGraphQlResponse? response,
             string? reason, bool throttled, Exception? error, int attempts, DateTimeOffset? retryNotBefore)
         {
             Outcome = outcome;
-            StatusCode = answer.StatusCode;
-            Body = answer.Body;
-            Response = answer.Response;
+            StatusCode = statusCode;
+            Body = body;
+            Response = response;
             Reason = reason;
             Throttled = throttled;
             Error = error;

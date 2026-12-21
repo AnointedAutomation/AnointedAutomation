@@ -30,7 +30,7 @@ namespace AnointedAutomation.Pipelines.Tests
                 })
                 .Build();
             using CancellationTokenSource source = new CancellationTokenSource();
-            await source.CancelAsync();
+            source.Cancel();
 
             PipelineResult<int> result = await pipeline.RunAsync(1, source.Token);
 
@@ -143,22 +143,6 @@ namespace AnointedAutomation.Pipelines.Tests
             Assert.Equal("s2", result.StageId);
             Assert.Equal("bad value", result.Reason);
             Assert.Null(result.Exception);
-        }
-
-        [Fact]
-        public async Task Run_StageRuntimeFailure_Propagates()
-        {
-            OutOfMemoryException thrown = new OutOfMemoryException("synthetic runtime failure");
-            Pipeline<int, int> pipeline = Pipeline.Start<int>()
-                .Then<int>("s1", (value, context) =>
-                {
-                    throw thrown;
-                })
-                .Build();
-
-            OutOfMemoryException observed = await Assert.ThrowsAsync<OutOfMemoryException>(
-                () => pipeline.RunAsync(1, CancellationToken.None).AsTask());
-            Assert.Same(thrown, observed);
         }
 
         /// <summary>

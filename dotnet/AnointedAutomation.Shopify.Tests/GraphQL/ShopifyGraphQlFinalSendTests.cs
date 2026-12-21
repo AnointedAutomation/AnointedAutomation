@@ -137,7 +137,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             dynamic? nullArg = null;
             await Assert.ThrowsAsync<ArgumentNullException>(() => h.Client().SendFinalAsync(nullArg, CancellationToken.None));
             using CancellationTokenSource cts = new CancellationTokenSource();
-            await cts.CancelAsync();
+            cts.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.Client().SendFinalAsync(Query(), cts.Token));
         }
 

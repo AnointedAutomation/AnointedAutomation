@@ -77,14 +77,107 @@ namespace AnointedAutomation.SEO.Feeds
                 ValidateUrl(report, product.Link, "feed.link", page, "Product link");
                 ValidateUrl(report, product.ImageLink, "feed.image_link", page, "Image link");
 
-                ValidateSeller(report, product, requireOpenAiFields);
-                if (requireOpenAiFields)
+                if (requireOpenAiFields && string.IsNullOrWhiteSpace(product.Brand))
                 {
-                    ValidateCountries(report, product);
+                    report.Add(new SeoFinding("feed.brand.missing", SeoSeverity.Error, "A brand is required; the OpenAI product feed will reject a row without one.", page));
                 }
-                ValidatePricing(report, product);
-                ValidateDetails(report, product);
-                ValidateVariants(report, product);
+                if (requireOpenAiFields && string.IsNullOrWhiteSpace(product.SellerName))
+                {
+                    report.Add(new SeoFinding("feed.seller_name.missing", SeoSeverity.Error, "A seller name is required; the OpenAI product feed will reject a row without one.", page));
+                }
+                if (!string.IsNullOrWhiteSpace(product.SellerUrl))
+                {
+                    ValidateUrl(report, product.SellerUrl, "feed.seller_url", page, "Seller URL");
+                }
+
+                IReadOnlyList<string>? targetCountries = product.TargetCountries;
+                if (requireOpenAiFields && (targetCountries == null || targetCountries.Count == 0))
+                {
+                    report.Add(new SeoFinding("feed.target_countries.missing", SeoSeverity.Error, "At least one target country is required for the OpenAI product feed.", page));
+                }
+                else if (requireOpenAiFields && targetCountries != null)
+                {
+                    for (int countryIndex = 0; countryIndex < targetCountries.Count; countryIndex++)
+                    {
+                        if (!IsCountryCode(targetCountries[countryIndex]))
+                        {
+                            report.Add(new SeoFinding("feed.target_countries.invalid", SeoSeverity.Error, "Target countries must be uppercase ISO 3166-1 alpha-2 codes.", page));
+                            break;
+                        }
+                    }
+                }
+                if (requireOpenAiFields && !IsCountryCode(product.StoreCountry))
+                {
+                    report.Add(new SeoFinding("feed.store_country.missing", SeoSeverity.Error, "A store country (uppercase ISO 3166-1 alpha-2) is required for the OpenAI product feed.", page));
+                }
+
+                if (product.priceAmount.HasValue)
+                {
+                    if (product.priceAmount.Value < 0m)
+                    {
+                        report.Add(new SeoFinding("feed.price.negative", SeoSeverity.Error, "Price cannot be negative.", page));
+                    }
+                    if (string.IsNullOrWhiteSpace(product.Currency))
+                    {
+                        report.Add(new SeoFinding("feed.currency.missing", SeoSeverity.Error, "A price needs an ISO 4217 currency.", page));
+                    }
+                }
+                else
+                {
+                    report.Add(new SeoFinding("feed.price.missing", SeoSeverity.Error, "A price is required; agents cannot compare the offer without one.", page));
+                }
+
+                if (product.salePriceAmount.HasValue)
+                {
+                    if (!product.priceAmount.HasValue)
+                    {
+                        report.Add(new SeoFinding("feed.sale_price.without_price", SeoSeverity.Error, "A sale price needs a regular price.", page));
+                    }
+                    else if (product.salePriceAmount.Value >= product.priceAmount.Value)
+                    {
+                        report.Add(new SeoFinding("feed.sale_price.not_lower", SeoSeverity.Warning, "Sale price is not below the regular price.", page));
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(product.Currency) && !IsCurrencyCode(product.Currency))
+                {
+                    report.Add(new SeoFinding("feed.currency.invalid", SeoSeverity.Error, "Currency must be three uppercase ISO 4217 letters.", page));
+                }
+
+                if (!string.IsNullOrWhiteSpace(product.Gtin) && !IsGtin(product.Gtin))
+                {
+                    report.Add(new SeoFinding("feed.gtin.invalid", SeoSeverity.Error, "GTIN must be 8, 12, 13 or 14 digits.", page));
+                }
+
+                if (product.availability == ProductAvailability.None)
+                {
+                    report.Add(new SeoFinding("feed.availability.missing", SeoSeverity.Error, "Availability is required for both the ACP and Google Merchant feeds.", page));
+                }
+
+                if (product.condition == ProductCondition.None)
+                {
+                    report.Add(new SeoFinding("feed.condition.missing", SeoSeverity.Info, "Condition is not set; the feed says new by default.", page));
+                }
+
+                if (product.Description.Length < 50)
+                {
+                    report.Add(new SeoFinding("feed.description.short", SeoSeverity.Info, "Description is under 50 characters; agents have little to read.", page));
+                }
+
+                bool hasVariants = product.VariantAttributes != null && product.VariantAttributes.Count > 0;
+                bool hasGroup = !string.IsNullOrWhiteSpace(product.ItemGroupId);
+                if (hasVariants && !hasGroup)
+                {
+                    report.Add(new SeoFinding("feed.group_id.missing", SeoSeverity.Error, "Variant attributes need a group id so agents can keep the variants together.", page));
+                }
+                else if (hasGroup && !hasVariants)
+                {
+                    report.Add(new SeoFinding("feed.variant_dict.missing", SeoSeverity.Info, "A group id without variant attributes is a group of one; add the selected options.", page));
+                }
+                if (hasGroup && string.Equals(product.ItemGroupId, product.Id, StringComparison.Ordinal))
+                {
+                    report.Add(new SeoFinding("feed.item_group.same_as_id", SeoSeverity.Error, "The group id must differ from the variant id.", page));
+                }
             }
 
             return report;
@@ -131,134 +224,12 @@ namespace AnointedAutomation.SEO.Feeds
             return true;
         }
 
-        private static void ValidateCountries(SeoReport report, FeedProduct product)
-        {
-            string page = product.Id;
-            IReadOnlyList<string>? targetCountries = product.TargetCountries;
-            if (targetCountries == null || targetCountries.Count == 0)
-            {
-                report.Add(new SeoFinding("feed.target_countries.missing", SeoSeverity.Error, "At least one target country is required for the OpenAI product feed.", page));
-            }
-            else
-            {
-                for (int countryIndex = 0; countryIndex < targetCountries.Count; countryIndex++)
-                {
-                    if (!IsCountryCode(targetCountries[countryIndex]))
-                    {
-                        report.Add(new SeoFinding("feed.target_countries.invalid", SeoSeverity.Error, "Target countries must be uppercase ISO 3166-1 alpha-2 codes.", page));
-                        break;
-                    }
-                }
-            }
-            if (!IsCountryCode(product.StoreCountry))
-            {
-                report.Add(new SeoFinding("feed.store_country.missing", SeoSeverity.Error, "A store country (uppercase ISO 3166-1 alpha-2) is required for the OpenAI product feed.", page));
-            }
-        }
-
-        private static void ValidateDetails(SeoReport report, FeedProduct product)
-        {
-            string page = product.Id;
-            if (!string.IsNullOrWhiteSpace(product.Gtin) && !IsGtin(product.Gtin))
-            {
-                report.Add(new SeoFinding("feed.gtin.invalid", SeoSeverity.Error, "GTIN must be 8, 12, 13 or 14 digits.", page));
-            }
-
-            if (product.availability == ProductAvailability.None)
-            {
-                report.Add(new SeoFinding("feed.availability.missing", SeoSeverity.Error, "Availability is required for both the ACP and Google Merchant feeds.", page));
-            }
-
-            if (product.condition == ProductCondition.None)
-            {
-                report.Add(new SeoFinding("feed.condition.missing", SeoSeverity.Info, "Condition is not set; the feed says new by default.", page));
-            }
-
-            if (product.Description.Length < 50)
-            {
-                report.Add(new SeoFinding("feed.description.short", SeoSeverity.Info, "Description is under 50 characters; agents have little to read.", page));
-            }
-        }
-
-        private static void ValidatePricing(SeoReport report, FeedProduct product)
-        {
-            string page = product.Id;
-            if (product.priceAmount.HasValue)
-            {
-                if (product.priceAmount.Value < 0m)
-                {
-                    report.Add(new SeoFinding("feed.price.negative", SeoSeverity.Error, "Price cannot be negative.", page));
-                }
-                if (string.IsNullOrWhiteSpace(product.Currency))
-                {
-                    report.Add(new SeoFinding("feed.currency.missing", SeoSeverity.Error, "A price needs an ISO 4217 currency.", page));
-                }
-            }
-            else
-            {
-                report.Add(new SeoFinding("feed.price.missing", SeoSeverity.Error, "A price is required; agents cannot compare the offer without one.", page));
-            }
-
-            if (product.salePriceAmount.HasValue)
-            {
-                if (!product.priceAmount.HasValue)
-                {
-                    report.Add(new SeoFinding("feed.sale_price.without_price", SeoSeverity.Error, "A sale price needs a regular price.", page));
-                }
-                else if (product.salePriceAmount.Value >= product.priceAmount.Value)
-                {
-                    report.Add(new SeoFinding("feed.sale_price.not_lower", SeoSeverity.Warning, "Sale price is not below the regular price.", page));
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(product.Currency) && !IsCurrencyCode(product.Currency))
-            {
-                report.Add(new SeoFinding("feed.currency.invalid", SeoSeverity.Error, "Currency must be three uppercase ISO 4217 letters.", page));
-            }
-        }
-
-        private static void ValidateSeller(SeoReport report, FeedProduct product, bool requireOpenAiFields)
-        {
-            string page = product.Id;
-            if (requireOpenAiFields && string.IsNullOrWhiteSpace(product.Brand))
-            {
-                report.Add(new SeoFinding("feed.brand.missing", SeoSeverity.Error, "A brand is required; the OpenAI product feed will reject a row without one.", page));
-            }
-            if (requireOpenAiFields && string.IsNullOrWhiteSpace(product.SellerName))
-            {
-                report.Add(new SeoFinding("feed.seller_name.missing", SeoSeverity.Error, "A seller name is required; the OpenAI product feed will reject a row without one.", page));
-            }
-            if (!string.IsNullOrWhiteSpace(product.SellerUrl))
-            {
-                ValidateUrl(report, product.SellerUrl, "feed.seller_url", page, "Seller URL");
-            }
-        }
-
         private static void ValidateUrl(SeoReport report, string value, string code, string page, string label)
         {
             if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
                 || (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)))
             {
                 report.Add(new SeoFinding(code, SeoSeverity.Error, label + " must be an absolute http or https URL.", page));
-            }
-        }
-
-        private static void ValidateVariants(SeoReport report, FeedProduct product)
-        {
-            string page = product.Id;
-            bool hasVariants = product.VariantAttributes != null && product.VariantAttributes.Count > 0;
-            bool hasGroup = !string.IsNullOrWhiteSpace(product.ItemGroupId);
-            if (hasVariants && !hasGroup)
-            {
-                report.Add(new SeoFinding("feed.group_id.missing", SeoSeverity.Error, "Variant attributes need a group id so agents can keep the variants together.", page));
-            }
-            else if (hasGroup && !hasVariants)
-            {
-                report.Add(new SeoFinding("feed.variant_dict.missing", SeoSeverity.Info, "A group id without variant attributes is a group of one; add the selected options.", page));
-            }
-            if (hasGroup && string.Equals(product.ItemGroupId, product.Id, StringComparison.Ordinal))
-            {
-                report.Add(new SeoFinding("feed.item_group.same_as_id", SeoSeverity.Error, "The group id must differ from the variant id.", page));
             }
         }
     }

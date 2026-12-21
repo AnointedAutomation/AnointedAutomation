@@ -11,10 +11,8 @@ namespace AnointedAutomation.GrantKit.Templates
     /// Turns a <see cref="TemplateNode"/> tree into a <see cref="ReportTemplate"/>. Every rule is checked here, before a
     /// model constructor runs, so the error names the cause and carries the file position.
     /// </summary>
-    internal static class TemplateBuilder
+    internal sealed class TemplateBuilder
     {
-        private const string FieldPrefix = "Field '";
-
         private static readonly string[] FieldKeys =
         {
             "id",
@@ -33,12 +31,17 @@ namespace AnointedAutomation.GrantKit.Templates
 
         private static readonly string[] TemplateKeys = { "schemaVersion", "id", "name", "sections" };
 
+        /// <summary>Creates a builder.</summary>
+        internal TemplateBuilder()
+        {
+        }
+
         /// <summary>Validates a template tree and builds the model.</summary>
         /// <param name="root">The root node of one template file. Not null.</param>
         /// <returns>The validated template.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="root"/> is null.</exception>
         /// <exception cref="GrantKitFormatException">The tree breaks a template rule.</exception>
-        internal static ReportTemplate Build(TemplateNode root)
+        internal ReportTemplate Build(TemplateNode root)
         {
             if (root == null)
             {
@@ -96,7 +99,7 @@ namespace AnointedAutomation.GrantKit.Templates
             throw Fail(node, what + " must be true or false, not '" + value + "'.");
         }
 
-        private static TemplateField BuildField(TemplateNode node, HashSet<string> fieldIds)
+        private TemplateField BuildField(TemplateNode node, HashSet<string> fieldIds)
         {
             RequireKind(node, TemplateNodeKind.Mapping, "A template field");
             RequireKnownKeys(node, FieldKeys, "field key");
@@ -112,17 +115,69 @@ namespace AnointedAutomation.GrantKit.Templates
                 throw Fail(idNode, "Template field id '" + id + "' appears in more than one place.");
             }
 
-            TemplateNode labelNode = Require(node, "label", FieldPrefix + id + "' needs a label.");
+            TemplateNode labelNode = Require(node, "label", "Field '" + id + "' needs a label.");
             string label = Text(labelNode, "The label of field '" + id + "'");
 
-            TemplateNode typeNode = Require(node, "type", FieldPrefix + id + "' needs a type.");
+            TemplateNode typeNode = Require(node, "type", "Field '" + id + "' needs a type.");
             FieldType type = FieldTypeOf(typeNode, id);
 
-            TemplateNode requiredNode = Require(node, "required", FieldPrefix + id + "' needs required; write true or false.");
-            bool required = Boolean(requiredNode, FieldPrefix + id + "' required");
+            TemplateNode requiredNode = Require(node, "required", "Field '" + id + "' needs required; write true or false.");
+            bool required = Boolean(requiredNode, "Field '" + id + "' required");
 
-            (string? sourcePath, string? bankTag) = BuildSource(node, id);
-            string? transform = BuildTransform(node, id, bankTag);
+            string? sourcePath = null;
+            TemplateNode? sourceNode = Present(node, "source");
+            if (sourceNode != null)
+            {
+                sourcePath = Text(sourceNode, "Field '" + id + "' source");
+                DataPath? path;
+                string? pathError;
+                if (!DataPath.TryParse(sourcePath, out path, out pathError))
+                {
+                    throw Fail(
+                        sourceNode,
+                        "Field '" + id + "' source '" + sourcePath + "' is not a program data path: "
+                            + pathError);
+                }
+            }
+
+            string? bankTag = null;
+            TemplateNode? tagNode = Present(node, "bankTag");
+            if (tagNode != null)
+            {
+                bankTag = Text(tagNode, "Field '" + id + "' bankTag");
+            }
+
+            bool hasSource = sourcePath != null;
+            bool hasTag = bankTag != null;
+            if (hasSource && hasTag)
+            {
+                throw Fail(node, "Field '" + id + "' has both source and bankTag; keep exactly one.");
+            }
+            if (!hasSource && !hasTag)
+            {
+                throw Fail(node, "Field '" + id + "' has neither source nor bankTag; keep exactly one.");
+            }
+
+            string? transform = null;
+            TemplateNode? transformNode = Present(node, "transform");
+            if (transformNode != null)
+            {
+                transform = Text(transformNode, "Field '" + id + "' transform");
+                if (hasTag)
+                {
+                    throw Fail(
+                        transformNode,
+                        "Field '" + id + "' has a transform with bankTag; a transform needs a source.");
+                }
+                TransformSpec? spec;
+                string? transformError;
+                if (!TransformRegistry.TryParse(transform, out spec, out transformError))
+                {
+                    throw Fail(
+                        transformNode,
+                        "Field '" + id + "' has transform '" + transform + "': " + transformError);
+                }
+            }
 
             Limit? limit = null;
             TemplateNode? limitNode = Present(node, "limit");
@@ -130,15 +185,15 @@ namespace AnointedAutomation.GrantKit.Templates
             {
                 limit = BuildLimit(limitNode, id);
             }
-            return new TemplateField(id, label, type, required, (sourcePath, bankTag, transform), limit);
+            return new TemplateField(id, label, type, required, sourcePath, bankTag, transform, limit);
         }
 
-        private static Limit BuildLimit(TemplateNode node, string fieldId)
+        private Limit BuildLimit(TemplateNode node, string fieldId)
         {
             RequireKind(node, TemplateNodeKind.Mapping, "The limit of field '" + fieldId + "'");
             RequireKnownKeys(node, LimitKeys, "limit key");
 
-            TemplateNode maxNode = Require(node, "max", FieldPrefix + fieldId + "' limit needs max.");
+            TemplateNode maxNode = Require(node, "max", "Field '" + fieldId + "' limit needs max.");
             int max = Integer(maxNode, "The limit max");
             if (max < 1)
             {
@@ -147,12 +202,12 @@ namespace AnointedAutomation.GrantKit.Templates
                     "The limit max must be 1 or more, not " + max.ToString(CultureInfo.InvariantCulture) + ".");
             }
 
-            TemplateNode unitNode = Require(node, "unit", FieldPrefix + fieldId + "' limit needs unit.");
+            TemplateNode unitNode = Require(node, "unit", "Field '" + fieldId + "' limit needs unit.");
             LimitUnit unit = UnitOf(unitNode, fieldId);
             return new Limit(max, unit);
         }
 
-        private static TemplateSection BuildSection(TemplateNode node, HashSet<string> fieldIds)
+        private TemplateSection BuildSection(TemplateNode node, HashSet<string> fieldIds)
         {
             RequireKind(node, TemplateNodeKind.Mapping, "A template section");
             RequireKnownKeys(node, SectionKeys, "section key");
@@ -180,69 +235,6 @@ namespace AnointedAutomation.GrantKit.Templates
                 fields.Add(BuildField(fieldsNode.Items[i], fieldIds));
             }
             return new TemplateSection(id, title, fields);
-        }
-
-        private static (string? Source, string? Tag) BuildSource(TemplateNode node, string id)
-        {
-            string? sourcePath = null;
-            TemplateNode? sourceNode = Present(node, "source");
-            if (sourceNode != null)
-            {
-                sourcePath = Text(sourceNode, FieldPrefix + id + "' source");
-                DataPath? path;
-                string? pathError;
-                if (!DataPath.TryParse(sourcePath, out path, out pathError))
-                {
-                    throw Fail(
-                        sourceNode,
-                        FieldPrefix + id + "' source '" + sourcePath + "' is not a program data path: "
-                            + pathError);
-                }
-            }
-
-            string? bankTag = null;
-            TemplateNode? tagNode = Present(node, "bankTag");
-            if (tagNode != null)
-            {
-                bankTag = Text(tagNode, FieldPrefix + id + "' bankTag");
-            }
-
-            bool hasSource = sourcePath != null;
-            bool hasTag = bankTag != null;
-            if (hasSource && hasTag)
-            {
-                throw Fail(node, FieldPrefix + id + "' has both source and bankTag; keep exactly one.");
-            }
-            if (!hasSource && !hasTag)
-            {
-                throw Fail(node, FieldPrefix + id + "' has neither source nor bankTag; keep exactly one.");
-            }
-            return (sourcePath, bankTag);
-        }
-
-        private static string? BuildTransform(TemplateNode node, string id, string? bankTag)
-        {
-            string? transform = null;
-            TemplateNode? transformNode = Present(node, "transform");
-            if (transformNode != null)
-            {
-                transform = Text(transformNode, FieldPrefix + id + "' transform");
-                if (bankTag != null)
-                {
-                    throw Fail(
-                        transformNode,
-                        FieldPrefix + id + "' has a transform with bankTag; a transform needs a source.");
-                }
-                TransformSpec? spec;
-                string? transformError;
-                if (!TransformRegistry.TryParse(transform, out spec, out transformError))
-                {
-                    throw Fail(
-                        transformNode,
-                        FieldPrefix + id + "' has transform '" + transform + "': " + transformError);
-                }
-            }
-            return transform;
         }
 
         private static GrantKitFormatException Fail(TemplateNode node, string message)

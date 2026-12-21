@@ -84,7 +84,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             Mock<IMongoCollection<BsonDocument>> collection = new Mock<IMongoCollection<BsonDocument>>();
             using CancellationTokenSource cts = new CancellationTokenSource();
-            await cts.CancelAsync();
+            cts.Cancel();
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(
                 () => MongoPaging.GetDocumentIdPageAsync(collection.Object, 1, 3, cts.Token));
@@ -225,7 +225,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             Mock<IMongoCollection<TestDoc>> collection = new Mock<IMongoCollection<TestDoc>>();
             using CancellationTokenSource cts = new CancellationTokenSource();
-            await cts.CancelAsync();
+            cts.Cancel();
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(
                 () => MongoPaging.GetPageAsync(collection.Object, FilterDefinition<TestDoc>.Empty, ByValue, 1, 3, cts.Token));
@@ -343,7 +343,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             string coll = await SeedValuesAsync(3);
             using CancellationTokenSource cts = new CancellationTokenSource();
-            await cts.CancelAsync();
+            cts.Cancel();
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(
                 () => _helper.GetPageAsync(coll, FilterDefinition<TestDoc>.Empty, ByValue, 1, 3, cts.Token));

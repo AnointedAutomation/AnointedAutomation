@@ -93,7 +93,30 @@ namespace AnointedAutomation.Search.Query
         {
             if (Keywords != null)
             {
-                return CompileKeywords(column, Keywords);
+                if (column.Kind != FastFieldKind.Keyword)
+                {
+                    throw new InvalidOperationException("Keyword filter on non keyword field '" + Field + "'.");
+                }
+                List<int> ords = new List<int>();
+                foreach (string k in Keywords)
+                {
+                    int ord = column.Ordinal(k);
+                    if (ord >= 0)
+                    {
+                        ords.Add(ord);
+                    }
+                }
+                int[] wanted = ords.ToArray();
+                bool exclude = Exclude;
+                return doc =>
+                {
+                    bool any = false;
+                    for (int i = 0; i < wanted.Length && !any; i++)
+                    {
+                        any = column.HasOrdinal(doc, wanted[i]);
+                    }
+                    return exclude ? !any : any;
+                };
             }
             if (column.Kind != FastFieldKind.Integer && column.Kind != FastFieldKind.Decimal)
             {
@@ -109,34 +132,6 @@ namespace AnointedAutomation.Search.Query
                 }
                 decimal v = column.Numeric(doc);
                 return (!min.HasValue || v >= min.Value) && (!max.HasValue || v <= max.Value);
-            };
-        }
-
-        private Func<int, bool> CompileKeywords(FastFieldColumn column, IReadOnlyList<string> keywords)
-        {
-            if (column.Kind != FastFieldKind.Keyword)
-            {
-                throw new InvalidOperationException("Keyword filter on non keyword field '" + Field + "'.");
-            }
-            List<int> ords = new List<int>();
-            foreach (string k in keywords)
-            {
-                int ord = column.Ordinal(k);
-                if (ord >= 0)
-                {
-                    ords.Add(ord);
-                }
-            }
-            int[] wanted = ords.ToArray();
-            bool exclude = Exclude;
-            return doc =>
-            {
-                bool any = false;
-                for (int i = 0; i < wanted.Length && !any; i++)
-                {
-                    any = column.HasOrdinal(doc, wanted[i]);
-                }
-                return exclude ? !any : any;
             };
         }
     }

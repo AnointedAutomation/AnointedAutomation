@@ -11,46 +11,40 @@ namespace AnointedAutomation.Compliance
     public sealed class Finding
     {
         /// <summary>
+        /// The id of the rule that produced the finding.
+        /// </summary>
+        [JsonProperty("ruleId")]
+        public string RuleId { get; set; } = string.Empty;
+
+        /// <summary>
+        /// What is wrong.
+        /// </summary>
+        [JsonProperty("message")]
+        public string Message { get; set; } = string.Empty;
+
+        /// <summary>
         /// The repository relative path of the file, with <c>/</c> separators.
         /// </summary>
-        [JsonProperty("filePath", Order = 2)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
+        [JsonProperty("filePath")]
         public string FilePath { get; set; } = string.Empty;
 
         /// <summary>
         /// The one based line number, or 0 for the whole file.
         /// </summary>
-        [JsonProperty("line", Order = 3)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        [JsonProperty("line")]
         public int line { get; set; }
-
-        /// <summary>
-        /// What is wrong.
-        /// </summary>
-        [JsonProperty("message", Order = 1)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        public string Message { get; set; } = string.Empty;
-
-        /// <summary>
-        /// What to change to resolve the finding.
-        /// </summary>
-        [JsonProperty("remediation", Order = 5)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        public string Remediation { get; set; } = string.Empty;
-
-        /// <summary>
-        /// The id of the rule that produced the finding.
-        /// </summary>
-        [JsonProperty("ruleId", Order = 0)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        public string RuleId { get; set; } = string.Empty;
 
         /// <summary>
         /// How serious the finding is.
         /// </summary>
-        [JsonProperty("severity", Order = 4)]
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        [JsonProperty("severity")]
         public FindingSeverity severity { get; set; }
+
+        /// <summary>
+        /// What to change to resolve the finding.
+        /// </summary>
+        [JsonProperty("remediation")]
+        public string Remediation { get; set; } = string.Empty;
 
         /// <summary>
         /// Throws when the finding cannot be acted on: no rule id, a null message, file path or remediation, an undefined

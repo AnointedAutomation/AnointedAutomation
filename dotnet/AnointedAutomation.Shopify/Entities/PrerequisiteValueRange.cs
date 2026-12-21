@@ -10,13 +10,11 @@ namespace AnointedAutomation.Shopify;
 /// <summary>Represents a Shopify prerequisite value range.</summary>
 public class PrerequisiteValueRange
 {
-    /// <summary>Gets or sets the greater than or equal to.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("greater_than_or_equal_to", Order = 1)]
-    public decimal? GreaterThanOrEqualTo { get; set; }
-
     /// <summary>Gets or sets the less than or equal to.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("less_than_or_equal_to", Order = 0)]
+    [JsonProperty("less_than_or_equal_to")]
     public decimal? LessThanOrEqualTo { get; set; }
+
+    /// <summary>Gets or sets the greater than or equal to.</summary>
+    [JsonProperty("greater_than_or_equal_to")]
+    public decimal? GreaterThanOrEqualTo { get; set; }
 }

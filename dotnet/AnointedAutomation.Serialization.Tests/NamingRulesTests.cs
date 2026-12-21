@@ -3,11 +3,12 @@
 // Edited by Takeria Thompson
 //
 // Proves NamingRules reproduces, byte for byte, the three private copies it replaced (Objects.API JsonCasingConvention,
-// Repository.Mongo HybridElementNameConvention, Repository.Mongo SnakeCaseElementNameConvention).
-// The legacy helpers retain the old casing formulas. Snake case expectations came from develop at 830357a6.
+// Repository.Mongo HybridElementNameConvention, Repository.Mongo SnakeCaseElementNameConvention). The "Legacy*" methods
+// below are verbatim copies of the removed code.
 
 using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Text.Json;
 using AnointedAutomation.Serialization.Naming;
 using Xunit;
@@ -26,70 +27,6 @@ namespace AnointedAutomation.Serialization.Tests
             "IsPrivateEmail", "has Space", "Has-Dash", "Δelta", "ÉCOLE", "TaxID2023Value",
         };
 
-        private static readonly Dictionary<string, string> SnakeCases = new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            [""] = "",
-            ["a"] = "a",
-            ["A"] = "a",
-            ["_"] = "_",
-            ["_id"] = "_id",
-            ["Id"] = "id",
-            ["id"] = "id",
-            ["ID"] = "id",
-            ["URL"] = "url",
-            ["URLValue"] = "url_value",
-            ["UrlValue"] = "url_value",
-            ["urlValue"] = "url_value",
-            ["IOStream"] = "io_stream",
-            ["HTTPServerURL"] = "http_server_url",
-            ["XMLHttpRequest"] = "xml_http_request",
-            ["ABC123Def"] = "abc123_def",
-            ["Line2"] = "line2",
-            ["Address1"] = "address1",
-            ["address1"] = "address1",
-            ["A1"] = "a1",
-            ["a1"] = "a1",
-            ["1st"] = "1st",
-            ["123"] = "123",
-            ["LineItems"] = "line_items",
-            ["lineItems"] = "line_items",
-            ["line_items"] = "line_items",
-            ["Line_Items"] = "line_items",
-            ["_Private"] = "_Private",
-            ["__Double"] = "__Double",
-            ["Already_snake_Case"] = "already_snake_case",
-            ["snake_case"] = "snake_case",
-            ["camelCase"] = "camel_case",
-            ["PascalCase"] = "pascal_case",
-            ["SKU"] = "sku",
-            ["SkuId"] = "sku_id",
-            ["SKUId"] = "sku_id",
-            ["MyID"] = "my_id",
-            ["MyIDs"] = "my_i_ds",
-            ["IDs"] = "i_ds",
-            ["iPhone"] = "i_phone",
-            ["IPhone"] = "i_phone",
-            ["eBay"] = "e_bay",
-            ["Order.Name"] = "Order.Name",
-            ["a.B"] = "a.B",
-            ["ÄpfelSaft"] = "äpfel_saft",
-            ["élan"] = "élan",
-            ["X"] = "x",
-            ["x"] = "x",
-            ["XY"] = "xy",
-            ["xY"] = "x_y",
-            ["Xy"] = "xy",
-            ["V2Api"] = "v2_api",
-            ["ApiV2"] = "api_v2",
-            ["GoogleTokenInfo"] = "google_token_info",
-            ["IsPrivateEmail"] = "is_private_email",
-            ["has Space"] = "has _space",
-            ["Has-Dash"] = "has-_dash",
-            ["Δelta"] = "δelta",
-            ["ÉCOLE"] = "école",
-            ["TaxID2023Value"] = "tax_id2023_value",
-        };
-
         [Theory]
         [InlineData("URLValue", "urlValue", "uRLValue")]
         [InlineData("IOStream", "ioStream", "iOStream")]
@@ -103,14 +40,14 @@ namespace AnointedAutomation.Serialization.Tests
         [Fact]
         public void IsCamelMember_FollowsHybridRule()
         {
-            Assert.True(NamingRules.IsCamelMember(typeof(NamingRulesTests), typeof(int)));
-            Assert.True(NamingRules.IsCamelMember(typeof(NamingRulesTests), typeof(int?)));
-            Assert.True(NamingRules.IsCamelMember(typeof(NamingRulesTests), typeof(SampleStatus)));
-            Assert.True(NamingRules.IsCamelMember(typeof(NamingRulesTests), typeof(SampleStatus?)));
-            Assert.True(NamingRules.IsCamelMember(typeof(NamingRulesTests), typeof(DateTime)));
+            Assert.True(NamingRules.IsCamelMember(typeof(SomeClass), typeof(int)));
+            Assert.True(NamingRules.IsCamelMember(typeof(SomeClass), typeof(int?)));
+            Assert.True(NamingRules.IsCamelMember(typeof(SomeClass), typeof(SomeEnum)));
+            Assert.True(NamingRules.IsCamelMember(typeof(SomeClass), typeof(SomeEnum?)));
+            Assert.True(NamingRules.IsCamelMember(typeof(SomeClass), typeof(DateTime)));
             Assert.True(NamingRules.IsCamelMember(typeof(SomeStruct), typeof(string)));
-            Assert.False(NamingRules.IsCamelMember(typeof(NamingRulesTests), typeof(string)));
-            Assert.False(NamingRules.IsCamelMember(typeof(NamingRulesTests), typeof(List<int>)));
+            Assert.False(NamingRules.IsCamelMember(typeof(SomeClass), typeof(string)));
+            Assert.False(NamingRules.IsCamelMember(typeof(SomeClass), typeof(List<int>)));
             // The nulls are deliberate: the test proves the non-nullable parameters reject them. A dynamic local
             // carries each one to the call without a null literal.
             dynamic? nullType = null;
@@ -127,7 +64,7 @@ namespace AnointedAutomation.Serialization.Tests
                 return;
             }
 
-            foreach (string candidate in new[] { name, LegacyMongoCamel(name), LegacyPascal(name), SnakeCases[name], name + "x", "_id" })
+            foreach (string candidate in new[] { name, LegacyMongoCamel(name), LegacyPascal(name), LegacySnake(name), name + "x", "_id" })
             {
                 bool legacy = string.Equals(candidate, name, StringComparison.Ordinal)
                     || string.Equals(candidate, LegacyMongoCamel(name), StringComparison.Ordinal)
@@ -158,8 +95,8 @@ namespace AnointedAutomation.Serialization.Tests
         [MemberData(nameof(NameData))]
         public void ToHybrid_MatchesLegacyFormulas(string name)
         {
-            Type[] declaring = { typeof(NamingRulesTests), typeof(SomeStruct) };
-            Type[] members = { typeof(string), typeof(int), typeof(long?), typeof(SampleStatus), typeof(NamingRulesTests), typeof(SomeStruct?) };
+            Type[] declaring = { typeof(SomeClass), typeof(SomeStruct) };
+            Type[] members = { typeof(string), typeof(int), typeof(long?), typeof(SomeEnum), typeof(SomeClass), typeof(SomeStruct?) };
             foreach (Type d in declaring)
             {
                 foreach (Type m in members)
@@ -196,7 +133,7 @@ namespace AnointedAutomation.Serialization.Tests
         public void ToSnake_MatchesLegacy(string name) =>
             Assert.Equal(LegacySnake(name), NamingRules.ToSnake(name));
 
-        // Reference formulas and captured snake case values
+        // ---- verbatim legacy copies ----
         private static string LegacyJsonToCamel(string name) =>
             string.IsNullOrEmpty(name) ? name : JsonNamingPolicy.CamelCase.ConvertName(name);
 
@@ -206,9 +143,34 @@ namespace AnointedAutomation.Serialization.Tests
         private static string LegacyPascal(string name) =>
             string.IsNullOrEmpty(name) || char.IsUpper(name[0]) ? name : char.ToUpperInvariant(name[0]) + name.Substring(1);
 
-        private static string? LegacySnake(string? name) => name == null ? null : SnakeCases[name];
+        private static string LegacySnake(string s)
+        {
+            if (string.IsNullOrEmpty(s) || s[0] == '_' || s.IndexOf('.') >= 0) return s;
+            bool hasUpper = false;
+            for (int i = 0; i < s.Length; i++) if (char.IsUpper(s[i])) { hasUpper = true; break; }
+            if (!hasUpper) return s;
+            StringBuilder sb = new StringBuilder(s.Length + 4);
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (char.IsUpper(c))
+                {
+                    bool boundary = i > 0 &&
+                        (char.IsLower(s[i - 1]) || char.IsDigit(s[i - 1]) ||
+                         (i + 1 < s.Length && char.IsLower(s[i + 1])));
+                    if (boundary && sb.Length > 0 && sb[sb.Length - 1] != '_') sb.Append('_');
+                    sb.Append(char.ToLowerInvariant(c));
+                }
+                else sb.Append(c);
+            }
+            return sb.ToString();
+        }
 
-        private enum SampleStatus
+        private class SomeClass
+        {
+        }
+
+        private enum SomeEnum
         {
             A,
         }

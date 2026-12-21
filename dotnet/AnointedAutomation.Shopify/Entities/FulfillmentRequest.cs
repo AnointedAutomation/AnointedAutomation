@@ -14,16 +14,14 @@ namespace AnointedAutomation.Shopify;
 public class FulfillmentRequest
 {
     /// <summary>
-    /// The fulfillment order line items to be requested for fulfillment. If left blank, all line items of the fulfillment order are requested for fulfillment.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("fulfillment_order_line_items", Order = 1)]
-    public IEnumerable<FulfillmentRequestOrderLineItem>? FulfillmentRequestOrderLineItems { get; set; }
-
-    /// <summary>
     /// An optional message for the fulfillment request.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("message", Order = 0)]
+    [JsonProperty("message")]
     public string? Message { get; set; }
+
+    /// <summary>
+    /// The fulfillment order line items to be requested for fulfillment. If left blank, all line items of the fulfillment order are requested for fulfillment.
+    /// </summary>
+    [JsonProperty("fulfillment_order_line_items")]
+    public IEnumerable<FulfillmentRequestOrderLineItem>? FulfillmentRequestOrderLineItems { get; set; }
 }

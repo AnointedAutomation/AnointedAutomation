@@ -17,49 +17,41 @@ namespace AnointedAutomation.Objects.LinkedIn
     /// </summary>
     public class LinkedInUserInfo
     {
-        /// <summary>Member's primary email address (optional).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        [JsonProperty("email", Order = 6)]
-        public string? Email { get; set; }
+        /// <summary>Subject identifier (the member's id for this app).</summary>
+        [JsonProperty("sub")]
+        public string? Sub { get; set; }
 
-        /// <summary>Whether the member's primary email has been verified (optional).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        [JsonProperty("email_verified", Order = 7)]
-        public bool? EmailVerified { get; set; }
-
-        /// <summary>Member's last name.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        [JsonProperty("family_name", Order = 3)]
-        public string? FamilyName { get; set; }
+        /// <summary>Full name.</summary>
+        [JsonProperty("name")]
+        public string? Name { get; set; }
 
         /// <summary>Member's first name.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        [JsonProperty("given_name", Order = 2)]
+        [JsonProperty("given_name")]
         public string? GivenName { get; set; }
+
+        /// <summary>Member's last name.</summary>
+        [JsonProperty("family_name")]
+        public string? FamilyName { get; set; }
+
+        /// <summary>Member's profile picture URL.</summary>
+        [JsonProperty("picture")]
+        public string? Picture { get; set; }
 
         /// <summary>
         /// Member's locale. The docs' sample shows a string (<c>"en-US"</c>) while the live endpoint answers an
         /// object (<c>{"country":"US","language":"en"}</c>); both read into <see cref="LinkedInLocale"/>.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        [JsonProperty("locale", Order = 5)]
+        [JsonProperty("locale")]
         [JsonConverter(typeof(LinkedInLocaleConverter))]
         public LinkedInLocale? Locale { get; set; }
 
-        /// <summary>Full name.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        [JsonProperty("name", Order = 1)]
-        public string? Name { get; set; }
+        /// <summary>Member's primary email address (optional).</summary>
+        [JsonProperty("email")]
+        public string? Email { get; set; }
 
-        /// <summary>Member's profile picture URL.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        [JsonProperty("picture", Order = 4)]
-        public string? Picture { get; set; }
-
-        /// <summary>Subject identifier (the member's id for this app).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        [JsonProperty("sub", Order = 0)]
-        public string? Sub { get; set; }
+        /// <summary>Whether the member's primary email has been verified (optional).</summary>
+        [JsonProperty("email_verified")]
+        public bool? EmailVerified { get; set; }
     }
 
     /// <summary>A LinkedIn member locale.</summary>
@@ -94,7 +86,7 @@ namespace AnointedAutomation.Objects.LinkedIn
                 return null;
             }
 
-            string[] parts = value.Split(new[] { '-', '_' }, System.StringSplitOptions.None);
+            string[] parts = value.Split('-', '_');
             return new LinkedInLocale
             {
                 Language = parts[0],

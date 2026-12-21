@@ -15,7 +15,7 @@ using System.Net;
 namespace AnointedAutomation.APIMiddlewares.Tests
 {
     [Collection("Sequential")]
-    public sealed class InvalidEndpointTrackerMiddlewareTests : IDisposable
+    public class InvalidEndpointTrackerMiddlewareTests : IDisposable
     {
         public InvalidEndpointTrackerMiddlewareTests()
         {

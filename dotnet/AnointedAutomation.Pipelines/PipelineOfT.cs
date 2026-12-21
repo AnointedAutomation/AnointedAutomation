@@ -89,7 +89,7 @@ namespace AnointedAutomation.Pipelines
                         ex,
                         context.RunId);
                 }
-                catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+                catch (Exception ex)
                 {
                     LogMessage.Error("Pipeline stage failed", ex, ("stageId", entry.Id), ("runId", context.RunId));
                     return new PipelineResult<TOut>(

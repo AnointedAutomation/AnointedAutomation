@@ -11,24 +11,9 @@ namespace AnointedAutomation.Shopify;
 public class DeliveryMethod
 {
     /// <summary>
-    /// The additional information to consider when performing the delivery.
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-    [JsonProperty("additional_information", Order = 3)]
-    public DeliveryMethodAdditionalInformation? AdditionalInformation { get; set; }
-
-    /// <summary>
-    /// The branded promise that was presented to the customer during checkout. For example, "Shop Promise".
-    /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-    [JsonProperty("branded_promise", Order = 2)]
-    public DeliveryMethodBrandedPromise? BrandedPromise { get; set; }
-
-    /// <summary>
     /// The ID of the delivery method.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("id", Order = 0)]
+    [JsonProperty("id")]
     public long? Id { get; set; }
 
     /// <summary>
@@ -39,21 +24,30 @@ public class DeliveryMethod
     /// <br>retail: A delivery to a retail store</br>
     /// <br>shipping: A delivery to a customer using a shipping carrier</br>
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("method_type", Order = 1)]
+    [JsonProperty("method_type")]
     public string? MethodType { get; set; }
+
+    /// <summary>
+    /// The branded promise that was presented to the customer during checkout. For example, "Shop Promise".
+    /// </summary>
+    [JsonProperty("branded_promise")]
+    public DeliveryMethodBrandedPromise? BrandedPromise { get; set; }
+
+    /// <summary>
+    /// The additional information to consider when performing the delivery.
+    /// </summary>
+    [JsonProperty("additional_information")]
+    public DeliveryMethodAdditionalInformation? AdditionalInformation { get; set; }
 
     /// <summary>
     /// A reference to the shipping method.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-    [JsonProperty("service_code", Order = 4)]
+    [JsonProperty("service_code")]
     public string? ServiceCode { get; set; }
 
     /// <summary>
     /// The promise provider data associated with the delivery promise.
     /// </summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-    [JsonProperty("source_reference", Order = 5)]
+    [JsonProperty("source_reference")]
     public string? SourceReference { get; set; }
 }

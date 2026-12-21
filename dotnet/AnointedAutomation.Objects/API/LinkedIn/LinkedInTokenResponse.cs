@@ -15,50 +15,41 @@ namespace AnointedAutomation.Objects.LinkedIn
     public class LinkedInTokenResponse
     {
         /// <summary>The member access token (never stored).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-        [JsonProperty("access_token", Order = 0)]
+        [JsonProperty("access_token")]
         public string? AccessToken { get; set; }
 
-        /// <summary>Error code on a refused exchange (e.g. <c>invalid_request</c>).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(7)]
-        [JsonProperty("error", Order = 7)]
-        public string? Error { get; set; }
-
-        /// <summary>Human-readable error text on a refused exchange.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(8)]
-        [JsonProperty("error_description", Order = 8)]
-        public string? ErrorDescription { get; set; }
-
         /// <summary>Seconds until the access token expires.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-        [JsonProperty("expires_in", Order = 1)]
+        [JsonProperty("expires_in")]
         public long? ExpiresIn { get; set; }
 
-        /// <summary>The OIDC id_token (returned when the <c>openid</c> scope was granted). Not needed here: the
-        /// identity is read from userinfo with an access token only OUR client secret could obtain.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(6)]
-        [JsonProperty("id_token", Order = 6)]
-        public string? IdToken { get; set; }
-
         /// <summary>The refresh token, for apps approved for programmatic refresh (never stored).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
-        [JsonProperty("refresh_token", Order = 2)]
+        [JsonProperty("refresh_token")]
         public string? RefreshToken { get; set; }
 
         /// <summary>Seconds until the refresh token expires.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        [JsonProperty("refresh_token_expires_in", Order = 3)]
+        [JsonProperty("refresh_token_expires_in")]
         public long? RefreshTokenExpiresIn { get; set; }
 
         /// <summary>The scopes LinkedIn granted.</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        [JsonProperty("scope", Order = 4)]
+        [JsonProperty("scope")]
         public string? Scope { get; set; }
 
         /// <summary>The token type. NOT in LinkedIn's field table; kept because RFC 6749 section 5.1 requires it in
         /// every successful token answer (https://datatracker.ietf.org/doc/html/rfc6749#section-5.1).</summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(5)]
-        [JsonProperty("token_type", Order = 5)]
+        [JsonProperty("token_type")]
         public string? TokenType { get; set; }
+
+        /// <summary>The OIDC id_token (returned when the <c>openid</c> scope was granted). Not needed here: the
+        /// identity is read from userinfo with an access token only OUR client secret could obtain.</summary>
+        [JsonProperty("id_token")]
+        public string? IdToken { get; set; }
+
+        /// <summary>Error code on a refused exchange (e.g. <c>invalid_request</c>).</summary>
+        [JsonProperty("error")]
+        public string? Error { get; set; }
+
+        /// <summary>Human-readable error text on a refused exchange.</summary>
+        [JsonProperty("error_description")]
+        public string? ErrorDescription { get; set; }
     }
 }

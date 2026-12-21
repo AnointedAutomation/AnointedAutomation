@@ -11,16 +11,16 @@ namespace AnointedAutomation.Voice.Chat
     {
         private readonly byte[] _messageId;
 
-        internal ChatReportSummary(ChatReport report)
+        internal ChatReportSummary(string id, string reporterUserId, string senderUserId, string senderDeviceId, byte[] messageId, long serverTimeMs, ChatReportState state, DateTimeOffset createdUtc)
         {
-            Id = report.Id;
-            ReporterUserId = report.ReporterUserId;
-            SenderUserId = report.SenderUserId;
-            SenderDeviceId = report.SenderDeviceId;
-            _messageId = report.MessageId.ToArray();
-            ServerTimeMs = report.ServerTimeMs;
-            State = report.State;
-            CreatedUtc = report.CreatedUtc;
+            Id = id;
+            ReporterUserId = reporterUserId;
+            SenderUserId = senderUserId;
+            SenderDeviceId = senderDeviceId;
+            _messageId = (byte[])messageId.Clone();
+            ServerTimeMs = serverTimeMs;
+            State = state;
+            CreatedUtc = createdUtc;
         }
 
         /// <summary>When the store accepted the report.</summary>

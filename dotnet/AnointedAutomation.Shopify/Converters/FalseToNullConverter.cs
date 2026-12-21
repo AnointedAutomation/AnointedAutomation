@@ -48,7 +48,7 @@ public class FalseToNullConverter : JsonConverter
         if (!bool.TryParse(value.ToString(), out bool parsedBool))
             throw new JsonWriterException("Unable to convert JSON value.");
 
-        if (!parsedBool)
+        if (parsedBool == false)
             writer.WriteNull();
         else
             writer.WriteValue(true);

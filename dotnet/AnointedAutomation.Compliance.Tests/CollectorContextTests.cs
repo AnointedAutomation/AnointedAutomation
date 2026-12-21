@@ -11,7 +11,7 @@ namespace AnointedAutomation.Compliance.Tests
     /// <summary>
     /// Tests for <see cref="CollectorContext"/>: file lookup, path containment, path normalisation and bad input.
     /// </summary>
-    public sealed class CollectorContextTests : IDisposable
+    public class CollectorContextTests : IDisposable
     {
         /// <summary>
         /// The warning the shared lookup logs when a directory that exists cannot be read.

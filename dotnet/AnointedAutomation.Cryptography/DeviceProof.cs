@@ -26,7 +26,7 @@ namespace AnointedAutomation.Cryptography
         public static void Sign(IdentityKeys identity, string deviceId, long unixSeconds, Span<byte> signature)
         {
             ArgumentNullException.ThrowIfNull(identity);
-            if (!IdentityText.IsValidDeviceId(deviceId))
+            if (IdentityText.IsValidDeviceId(deviceId) == false)
             {
                 throw new ArgumentException("A device identifier must be 1 to 128 printable ASCII bytes.", nameof(deviceId));
             }
@@ -48,7 +48,7 @@ namespace AnointedAutomation.Cryptography
         /// <returns>True only when the signature is valid and the timestamp is inside the window.</returns>
         public static bool Verify(ReadOnlySpan<byte> identityPublicKey, string deviceId, long proofUnixSeconds, ReadOnlySpan<byte> signature, long nowUnixSeconds)
         {
-            if (!IdentityText.IsValidDeviceId(deviceId))
+            if (IdentityText.IsValidDeviceId(deviceId) == false)
             {
                 return false;
             }

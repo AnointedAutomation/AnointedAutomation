@@ -28,46 +28,28 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         }
 
         /// <summary>
-        /// Gets the meaning in plain English.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
-        public string Gloss { get; }
-
-        /// <summary>
         /// Gets the language.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public OriginalLanguage Language { get; }
 
         /// <summary>
         /// Gets the word in its own script.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public string Lemma { get; }
-
-        /// <summary>
-        /// Gets a verse where the word appears.
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
-        public ScriptureReference Reference { get; }
 
         /// <summary>
         /// Gets the word in Latin letters.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string Transliteration { get; }
 
-        /// <inheritdoc/>
-        public override string ToString()
-        {
-            System.Text.StringBuilder builder = new System.Text.StringBuilder(nameof(OriginalLanguageWord));
-            builder.Append(" { ");
-            builder.Append("Language = ").Append(Language);
-            builder.Append(", Lemma = ").Append(Lemma);
-            builder.Append(", Transliteration = ").Append(Transliteration);
-            builder.Append(", Gloss = ").Append(Gloss);
-            builder.Append(", Reference = ").Append(Reference);
-            return builder.Append(" }").ToString();
-        }
+        /// <summary>
+        /// Gets the meaning in plain English.
+        /// </summary>
+        public string Gloss { get; }
+
+        /// <summary>
+        /// Gets a verse where the word appears.
+        /// </summary>
+        public ScriptureReference Reference { get; }
     }
 }

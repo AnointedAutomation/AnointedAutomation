@@ -14,22 +14,6 @@ namespace AnointedAutomation.Cryptography.Tests
     /// </summary>
     public class ConstantTimeStructureTests
     {
-        private static readonly HashSet<OpCode> IntegerConstants = new HashSet<OpCode>
-        {
-            OpCodes.Ldc_I4_0,
-            OpCodes.Ldc_I4_1,
-            OpCodes.Ldc_I4_2,
-            OpCodes.Ldc_I4_3,
-            OpCodes.Ldc_I4_4,
-            OpCodes.Ldc_I4_5,
-            OpCodes.Ldc_I4_6,
-            OpCodes.Ldc_I4_7,
-            OpCodes.Ldc_I4_8,
-            OpCodes.Ldc_I4_M1,
-            OpCodes.Ldc_I4_S,
-            OpCodes.Ldc_I4
-        };
-
         private static readonly string[] LoopMethods =
         {
             "AgreeCore",
@@ -138,27 +122,6 @@ namespace AnointedAutomation.Cryptography.Tests
             return instructions;
         }
 
-        private static bool HasLoopComparison(List<Instruction> instructions, int branchIndex)
-        {
-            int earliest = branchIndex - 8;
-            if (earliest < 2)
-            {
-                earliest = 2;
-            }
-
-            for (int index = branchIndex - 1; index >= earliest; index--)
-            {
-                OpCode opcode = instructions[index].Opcode;
-                bool comparison = opcode == OpCodes.Clt || opcode == OpCodes.Clt_Un || opcode == OpCodes.Cgt || opcode == OpCodes.Cgt_Un || opcode == OpCodes.Ceq;
-                if (comparison && IsIntLocalLoad(instructions[index - 2]) && IsIntConstant(instructions[index - 1]))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
         private static void Inspect(MethodInfo method, byte[] il, bool loopMethod, List<string> violations)
         {
             List<Instruction> instructions = Decode(il);
@@ -187,7 +150,15 @@ namespace AnointedAutomation.Cryptography.Tests
 
         private static bool IsIntConstant(Instruction instruction)
         {
-            return IntegerConstants.Contains(instruction.Opcode);
+            OpCode opcode = instruction.Opcode;
+            if (opcode == OpCodes.Ldc_I4_0 || opcode == OpCodes.Ldc_I4_1 || opcode == OpCodes.Ldc_I4_2 || opcode == OpCodes.Ldc_I4_3
+                || opcode == OpCodes.Ldc_I4_4 || opcode == OpCodes.Ldc_I4_5 || opcode == OpCodes.Ldc_I4_6 || opcode == OpCodes.Ldc_I4_7
+                || opcode == OpCodes.Ldc_I4_8 || opcode == OpCodes.Ldc_I4_M1)
+            {
+                return true;
+            }
+
+            return opcode == OpCodes.Ldc_I4_S || opcode == OpCodes.Ldc_I4;
         }
 
         private static bool IsIntLocalLoad(Instruction instruction)
@@ -218,7 +189,23 @@ namespace AnointedAutomation.Cryptography.Tests
                 }
             }
 
-            return HasLoopComparison(instructions, branchIndex);
+            int earliest = branchIndex - 8;
+            if (earliest < 2)
+            {
+                earliest = 2;
+            }
+
+            for (int index = branchIndex - 1; index >= earliest; index--)
+            {
+                OpCode opcode = instructions[index].Opcode;
+                bool comparison = opcode == OpCodes.Clt || opcode == OpCodes.Clt_Un || opcode == OpCodes.Cgt || opcode == OpCodes.Cgt_Un || opcode == OpCodes.Ceq;
+                if (comparison && IsIntLocalLoad(instructions[index - 2]) && IsIntConstant(instructions[index - 1]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static OpCode Lookup(short value)

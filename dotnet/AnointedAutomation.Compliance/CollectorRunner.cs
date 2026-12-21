@@ -97,7 +97,7 @@ namespace AnointedAutomation.Compliance
 
                 return result;
             }
-            catch (Exception ex) when (ExceptionPolicy.CanRecover(ex))
+            catch (Exception ex)
             {
                 LogMessage.Error($"CollectorRunner: collector {collector.ControlId} threw and was recorded as failed.", ex);
 

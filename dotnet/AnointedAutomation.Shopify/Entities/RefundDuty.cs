@@ -10,13 +10,11 @@ namespace AnointedAutomation.Shopify;
 /// <summary>Represents a Shopify refund duty.</summary>
 public class RefundDuty
 {
-    /// <summary>Gets or sets the amount set.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(1)]
-    [JsonProperty("amount_set", Order = 1)]
-    public PriceSet? AmountSet { get; set; }
-
     /// <summary>Gets or sets the duty ID.</summary>
-    [System.Text.Json.Serialization.JsonPropertyOrder(0)]
-    [JsonProperty("duty_id", Order = 0)]
+    [JsonProperty("duty_id")]
     public long? DutyId { get; set; }
+
+    /// <summary>Gets or sets the amount set.</summary>
+    [JsonProperty("amount_set")]
+    public PriceSet? AmountSet { get; set; }
 }

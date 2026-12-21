@@ -72,7 +72,7 @@ namespace AnointedAutomation.Optimization
             {
                 DeleteDirectory(path, deleteContents);
             }
-            catch (Exception e) when (ExceptionPolicy.CanRecover(e))
+            catch (Exception e)
             {
                 LogMessage.Warning($"FileManagement.DeleteDirectoryTry: could not delete directory '{path}' (deleteContents={deleteContents})", e);
                 return e;
@@ -97,7 +97,7 @@ namespace AnointedAutomation.Optimization
             {
                 DeleteFile(path);
             }
-            catch (Exception e) when (ExceptionPolicy.CanRecover(e))
+            catch (Exception e)
             {
                 LogMessage.Warning($"FileManagement.DeleteFileTry: could not delete file '{path}'", e);
                 return e;
