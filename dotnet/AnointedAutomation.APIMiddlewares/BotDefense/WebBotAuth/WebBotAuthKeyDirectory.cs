@@ -15,11 +15,29 @@ using AnointedAutomation.Shared;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 {
-    /// <summary>
-    /// One public key from an agent's key directory: a JWK reduced to what signature verification needs. Every
+    /// <summary>Key reference metadata: the key id used to select the key and the algorithm the directory says it uses.</summary>
+    public sealed class KeyMetadata
+    {
+        /// <summary>Creates key reference metadata.</summary>
+        /// <param name="keyId">The key id, matched against the signature's keyid parameter.</param>
+        /// <param name="algorithm">The algorithm the directory says this key uses, when it says.</param>
+        public KeyMetadata(string? keyId, string? algorithm)
+        {
+            KeyId = keyId;
+            Algorithm = algorithm;
+        }
+
+        /// <summary>The algorithm the directory says this key uses, when it says.</summary>
+        public string? Algorithm { get; }
+
+        /// <summary>The key id, matched against the signature's keyid parameter.</summary>
+        public string? KeyId { get; }
+    }
+
+    /// <summary>One public key from an agent's key directory: a JWK reduced to what signature verification needs. Every
     /// member mirrors the wire name of its JWK field, so the C# name is PascalCase and the JSON name is not derived
-    /// from it.
-    /// </summary>
+    /// from it. <see cref="Kid"/> and <see cref="Alg"/> are the key's reference metadata, kept together because they are
+    /// always read together at verification time (key selection and algorithm resolution).</summary>
     public sealed class WebBotAuthKey
     {
         /// <summary>Creates a key from JWK members.</summary>
@@ -29,18 +47,20 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <param name="y">The Y coordinate for EC keys, base64url.</param>
         /// <param name="n">The RSA modulus, base64url.</param>
         /// <param name="e">The RSA exponent, base64url.</param>
-        /// <param name="kid">The key id, matched against the signature's keyid parameter.</param>
-        /// <param name="alg">The algorithm the directory says this key uses, when it says.</param>
-        public WebBotAuthKey(string kty, string? crv, string? x, string? y, string? n, string? e, string? kid, string? alg)
+        /// <param name="metadata">The key reference metadata: the key id and the algorithm the directory says this key uses.</param>
+        public WebBotAuthKey(string kty, string? crv, string? x, string? y, string? n, string? e, KeyMetadata metadata)
         {
+            if (metadata == null)
+            {
+                throw new ArgumentNullException(nameof(metadata));
+            }
             Kty = kty;
             Crv = crv;
             X = x;
             Y = y;
             N = n;
             E = e;
-            Kid = kid;
-            Alg = alg;
+            _metadata = metadata;
         }
 
         /// <summary>The key type: EC, RSA or OKP.</summary>
@@ -61,11 +81,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <summary>The RSA exponent, base64url.</summary>
         public string? E { get; }
 
-        /// <summary>The key id.</summary>
-        public string? Kid { get; }
+        /// <summary>The key id, matched against the signature's keyid parameter.</summary>
+        public string? Kid => _metadata.KeyId;
 
         /// <summary>The algorithm the directory says this key uses, when it says.</summary>
-        public string? Alg { get; }
+        public string? Alg => _metadata.Algorithm;
+
+        private readonly KeyMetadata _metadata;
 
         /// <summary>Reads one JWK from JSON.</summary>
         /// <param name="json">The JWK object.</param>
@@ -88,8 +110,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 ReadString(json, "y"),
                 ReadString(json, "n"),
                 ReadString(json, "e"),
-                ReadString(json, "kid"),
-                ReadString(json, "alg"));
+                new KeyMetadata(ReadString(json, "kid"), ReadString(json, "alg")));
         }
 
         private static string? ReadString(JsonElement json, string name)
@@ -161,6 +182,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 
         private static readonly TimeSpan FailureCacheFor = TimeSpan.FromSeconds(30);
         private static readonly JsonDocumentOptions DocumentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+        private const string KeyDirectoryPrefix = "The key directory at ";
         private readonly HttpClient _http;
         private readonly WebBotAuthOptions _options;
         private readonly Func<DateTimeOffset> _clock;
@@ -286,13 +308,28 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 LastFailure = null;
                 return keys;
             }
-            catch (Exception ex)
+            catch (HttpRequestException ex)
             {
-                RememberFailure(agent, now);
-                LastFailure = "The key directory at " + agent + " could not be read: " + ex.Message;
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth key directory " + agent + " could not be read.", ex));
+                RecordFetchFailure(agent, now, ex);
                 return null;
             }
+            catch (IOException ex)
+            {
+                RecordFetchFailure(agent, now, ex);
+                return null;
+            }
+            catch (InvalidOperationException ex)
+            {
+                RecordFetchFailure(agent, now, ex);
+                return null;
+            }
+        }
+
+        private void RecordFetchFailure(string agent, DateTimeOffset now, Exception ex)
+        {
+            RememberFailure(agent, now);
+            LastFailure = KeyDirectoryPrefix + agent + " could not be read: " + ex.Message;
+            IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth key directory " + agent + " could not be read.", ex));
         }
 
         private async Task<WebBotAuthKeySet?> FetchCoreAsync(string agent, DateTimeOffset now)
@@ -315,18 +352,18 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None).ConfigureAwait(false);
             if (IsRedirect((int)response.StatusCode))
             {
-                LastFailure = "The key directory at " + url + " answered a redirect, which is not followed.";
+                LastFailure = KeyDirectoryPrefix + url + " answered a redirect, which is not followed.";
                 return null;
             }
             if (!response.IsSuccessStatusCode)
             {
-                LastFailure = "The key directory at " + url + " answered " + (int)response.StatusCode + ".";
+                LastFailure = KeyDirectoryPrefix + url + " answered " + (int)response.StatusCode + ".";
                 return null;
             }
             Uri? finalUri = response.RequestMessage == null ? null : response.RequestMessage.RequestUri;
             if (finalUri == null || !SameOriginAndPath(finalUri, origin, path))
             {
-                LastFailure = "The key directory at " + url + " was served from another origin or path.";
+                LastFailure = KeyDirectoryPrefix + url + " was served from another origin or path.";
                 return null;
             }
             using Stream stream = await response.Content.ReadAsStreamAsync(CancellationToken.None).ConfigureAwait(false);
@@ -334,7 +371,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             WebBotAuthKeySet? keys = Parse(agent, body);
             if (keys == null)
             {
-                LastFailure = "The key directory at " + url + " is not a JWK Set with at least one usable key.";
+                LastFailure = KeyDirectoryPrefix + url + " is not a JWK Set with at least one usable key.";
                 return null;
             }
             Remember(agent, keys, now);
