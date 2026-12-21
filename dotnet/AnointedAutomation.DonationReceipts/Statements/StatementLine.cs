@@ -11,11 +11,11 @@ namespace AnointedAutomation.DonationReceipts.Statements
     /// </summary>
     public sealed class StatementLine
     {
-        /// <summary>Creates a statement line from the gift and the shared rule decision.</summary>
+        /// <summary>Creates a statement line. The builder constructs it; a caller reads it.</summary>
         /// <param name="donorId">The donor the gift belongs to.</param>
-        /// <param name="gift">The gift the line prints. Not null.</param>
-        /// <param name="rules">The shared rule decision for that gift. Not null.</param>
-        /// <param name="deductibleMinor">The deductible part in integer minor units, or null for a non-cash gift.</param>
+        /// <param name="gift">The gift that supplies the line details.</param>
+        /// <param name="rules">The applicable receipt disclosures.</param>
+        /// <param name="deductibleMinor">The deductible part in minor units, or null for a non-cash gift.</param>
         internal StatementLine(string donorId, Gift gift, ReceiptRuleResult rules, long? deductibleMinor)
         {
             DonorId = donorId;

@@ -39,7 +39,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
                 IReadOnlyDictionary<string, double> readings =
                     Reality.Revealed().Witness(new Act(concept.Name, concept)).Readings;
 
-                Assert.True(readings.Values.Any(v => v == 1.0),
+                Assert.True(readings.Values.Contains(1.0),
                     concept.GetType().Name + " drives no facet fully high; it bears on God's character weakly.");
             }
         }

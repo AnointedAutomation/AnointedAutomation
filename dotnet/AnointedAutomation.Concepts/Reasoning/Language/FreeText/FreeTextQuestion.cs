@@ -35,13 +35,25 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
         }
 
         /// <summary>
-        /// Gets the trimmed question text.
-        /// </summary>
-        public string Text { get; }
-
-        /// <summary>
         /// Gets the answer mode.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public AskMode Mode { get; }
+
+        /// <summary>
+        /// Gets the trimmed question text.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public string Text { get; }
+
+        /// <inheritdoc/>
+        public override string ToString()
+        {
+            System.Text.StringBuilder builder = new System.Text.StringBuilder(nameof(FreeTextQuestion));
+            builder.Append(" { ");
+            builder.Append("Text = ").Append(Text);
+            builder.Append(", Mode = ").Append(Mode);
+            return builder.Append(" }").ToString();
+        }
     }
 }

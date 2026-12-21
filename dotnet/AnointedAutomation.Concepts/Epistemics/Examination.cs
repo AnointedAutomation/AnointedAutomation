@@ -53,15 +53,26 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// <summary>
         /// The claim that was examined.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public TheologicalClaim Claim
         {
             get;
         }
 
         /// <summary>
-        /// The verdict reached.
+        /// Minimum confidence along the derivation chain, 0.0 to 1.0.
         /// </summary>
-        public Verdict Verdict
+        [System.Text.Json.Serialization.JsonPropertyOrder(3)]
+        public double Confidence
+        {
+            get;
+        }
+
+        /// <summary>
+        /// The ordered steps that produced the verdict, including recorded domain skips.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(4)]
+        public System.Collections.Generic.IReadOnlyList<DerivationStep> Derivation
         {
             get;
         }
@@ -72,6 +83,7 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// both Unfalsifiable and Undetermined map to <see cref="TruthValue.Unknown"/>. Unknown is
         /// never defaulted away to False.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public TruthValue Standing
         {
             get
@@ -93,17 +105,10 @@ namespace AnointedAutomation.Concepts.Epistemics
         }
 
         /// <summary>
-        /// Minimum confidence along the derivation chain, 0.0 to 1.0.
+        /// The verdict reached.
         /// </summary>
-        public double Confidence
-        {
-            get;
-        }
-
-        /// <summary>
-        /// The ordered steps that produced the verdict, including recorded domain skips.
-        /// </summary>
-        public System.Collections.Generic.IReadOnlyList<DerivationStep> Derivation
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public Verdict Verdict
         {
             get;
         }

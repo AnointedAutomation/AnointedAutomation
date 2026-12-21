@@ -24,6 +24,7 @@ namespace AnointedAutomation.DataMapper
         /// <summary>
         /// Gets a value indicating whether the conversion succeeded.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
         public bool IsSuccess
         {
             get { return _success; }
@@ -32,6 +33,7 @@ namespace AnointedAutomation.DataMapper
         /// <summary>
         /// Gets the failure reason if the conversion failed; otherwise, null.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public string? Reason
         {
             get { return _reason; }
@@ -40,6 +42,7 @@ namespace AnointedAutomation.DataMapper
         /// <summary>
         /// Gets the converted value if the conversion succeeded; otherwise, null.
         /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public JsonNode? Value
         {
             get { return _value; }

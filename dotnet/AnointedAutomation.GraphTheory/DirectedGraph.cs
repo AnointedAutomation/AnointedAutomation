@@ -32,10 +32,7 @@ namespace AnointedAutomation.GraphTheory
         /// <exception cref="ArgumentNullException"><paramref name="comparer"/> is null.</exception>
         public DirectedGraph(IEqualityComparer<TVertex> comparer)
         {
-            if (comparer == null)
-            {
-                throw new ArgumentNullException(nameof(comparer));
-            }
+            ArgumentNullException.ThrowIfNull(comparer);
 
             Comparer = comparer;
             indexes = new Dictionary<TVertex, int>(comparer);
@@ -64,15 +61,9 @@ namespace AnointedAutomation.GraphTheory
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="weight"/> is NaN or infinite.</exception>
         public void AddEdge(TVertex from, TVertex to, double weight)
         {
-            if (from == null)
-            {
-                throw new ArgumentNullException(nameof(from));
-            }
+            ArgumentNullException.ThrowIfNull(from);
 
-            if (to == null)
-            {
-                throw new ArgumentNullException(nameof(to));
-            }
+            ArgumentNullException.ThrowIfNull(to);
 
             int fromIndex;
             if (!indexes.TryGetValue(from, out fromIndex))
@@ -109,10 +100,7 @@ namespace AnointedAutomation.GraphTheory
         /// <exception cref="ArgumentException">The graph already contains an equal vertex.</exception>
         public void AddVertex(TVertex vertex)
         {
-            if (vertex == null)
-            {
-                throw new ArgumentNullException(nameof(vertex));
-            }
+            ArgumentNullException.ThrowIfNull(vertex);
 
             if (indexes.ContainsKey(vertex))
             {
@@ -135,10 +123,7 @@ namespace AnointedAutomation.GraphTheory
         /// <exception cref="ArgumentNullException"><paramref name="vertex"/> is null.</exception>
         public bool ContainsVertex(TVertex vertex)
         {
-            if (vertex == null)
-            {
-                throw new ArgumentNullException(nameof(vertex));
-            }
+            ArgumentNullException.ThrowIfNull(vertex);
 
             return indexes.ContainsKey(vertex);
         }
@@ -152,10 +137,7 @@ namespace AnointedAutomation.GraphTheory
         /// <exception cref="ArgumentException">The vertex is not in the graph.</exception>
         public IReadOnlyList<Edge<TVertex>> OutEdges(TVertex vertex)
         {
-            if (vertex == null)
-            {
-                throw new ArgumentNullException(nameof(vertex));
-            }
+            ArgumentNullException.ThrowIfNull(vertex);
 
             int index;
             if (!indexes.TryGetValue(vertex, out index))

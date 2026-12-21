@@ -95,7 +95,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
             List<Gift> gifts = new List<Gift>
             {
                 CashGift("g0001", new DateOnly(2026, 1, 15), 5000L),
-                GiftOf("g0002", "donor-1", new DateOnly(2026, 2, 15), GiftKind.Cash, 5000L, "EUR", null, NonCashCategory.None, new List<GiftBenefit>())
+                new Gift("g0002", "donor-1", new DateOnly(2026, 2, 15), (GiftKind.Cash, 5000L, "EUR"), (null, NonCashCategory.None), null, new List<GiftBenefit>())
             };
 
             ArgumentException error = Assert.Throws<ArgumentException>(
@@ -129,7 +129,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
         {
             List<Gift> gifts = new List<Gift>
             {
-                GiftOf("g0001", "donor-1", new DateOnly(2026, 1, 15), GiftKind.Cash, 5000L, "EUR", null, NonCashCategory.None, new List<GiftBenefit>())
+                new Gift("g0001", "donor-1", new DateOnly(2026, 1, 15), (GiftKind.Cash, 5000L, "EUR"), (null, NonCashCategory.None), null, new List<GiftBenefit>())
             };
 
             ArgumentException error = Assert.Throws<ArgumentException>(
@@ -194,8 +194,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
             };
             List<Gift> gifts = new List<Gift>
             {
-                GiftOf("g0001", "donor-1", new DateOnly(2026, 2, 1), GiftKind.Cash, 10000L, "USD", null, NonCashCategory.None, new List<GiftBenefit>()),
-                GiftOf("g0002", "donor-2", new DateOnly(2026, 3, 1), GiftKind.Cash, 25000L, "CAD", null, NonCashCategory.None, new List<GiftBenefit>())
+                new Gift("g0001", "donor-1", new DateOnly(2026, 2, 1), (GiftKind.Cash, 10000L, "USD"), (null, NonCashCategory.None), null, new List<GiftBenefit>()),
+                new Gift("g0002", "donor-2", new DateOnly(2026, 3, 1), (GiftKind.Cash, 25000L, "CAD"), (null, NonCashCategory.None), null, new List<GiftBenefit>())
             };
 
             ArgumentException error = Assert.Throws<ArgumentException>(
@@ -218,8 +218,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
             };
             List<Gift> gifts = new List<Gift>
             {
-                GiftOf("g0001", "donor-1", new DateOnly(2026, 2, 1), GiftKind.Cash, 10000L, "USD", null, NonCashCategory.None, new List<GiftBenefit>()),
-                GiftOf("g0002", "donor-2", new DateOnly(2026, 3, 1), GiftKind.Cash, 25000L, "USD", null, NonCashCategory.None, new List<GiftBenefit>())
+                new Gift("g0001", "donor-1", new DateOnly(2026, 2, 1), (GiftKind.Cash, 10000L, "USD"), (null, NonCashCategory.None), null, new List<GiftBenefit>()),
+                new Gift("g0002", "donor-2", new DateOnly(2026, 3, 1), (GiftKind.Cash, 25000L, "USD"), (null, NonCashCategory.None), null, new List<GiftBenefit>())
             };
 
             IReadOnlyList<YearEndStatement> statements = StatementBuilder.Build(
@@ -286,7 +286,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
 
         private static Gift CashGift(string id, DateOnly date, long amountMinor)
         {
-            return new Gift(id, "donor-1", date, GiftKind.Cash, amountMinor, "USD", null, NonCashCategory.None, null, new List<GiftBenefit>());
+            return new Gift(id, "donor-1", date, (GiftKind.Cash, amountMinor, "USD"), (null, NonCashCategory.None), null, new List<GiftBenefit>());
         }
 
         private static Donor Donor(string id, string? householdId)
@@ -301,16 +301,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return new List<Gift>
             {
                 CashGift("g0001", new DateOnly(2026, 1, 15), 5000L),
-                GiftOf("g0002", "donor-1", new DateOnly(2026, 3, 1), GiftKind.Cash, 10000L, "USD", null, NonCashCategory.None, ticket),
-                GiftOf("g0003", "donor-1", new DateOnly(2026, 6, 10), GiftKind.NonCash, null, "USD", "A used piano", NonCashCategory.Property, new List<GiftBenefit>()),
+                new Gift("g0002", "donor-1", new DateOnly(2026, 3, 1), (GiftKind.Cash, 10000L, "USD"), (null, NonCashCategory.None), null, ticket),
+                new Gift("g0003", "donor-1", new DateOnly(2026, 6, 10), (GiftKind.NonCash, null, "USD"), ("A used piano", NonCashCategory.Property), null, new List<GiftBenefit>()),
                 CashGift("g0004", new DateOnly(2026, 9, 12), 30000L),
-                GiftOf("g0005", "donor-1", new DateOnly(2026, 12, 31), GiftKind.Check, 25000L, "USD", null, NonCashCategory.None, new List<GiftBenefit>())
+                new Gift("g0005", "donor-1", new DateOnly(2026, 12, 31), (GiftKind.Check, 25000L, "USD"), (null, NonCashCategory.None), null, new List<GiftBenefit>())
             };
-        }
-
-        private static Gift GiftOf(string giftId, string donorId, DateOnly date, GiftKind kind, long? amountMinor, string currency, string? description, NonCashCategory category, IReadOnlyList<GiftBenefit> benefits)
-        {
-            return new Gift(giftId, donorId, date, kind, amountMinor, currency, description, category, null, benefits);
         }
 
         private static List<Donor> OneDonor()

@@ -587,7 +587,7 @@ namespace AnointedAutomation.GrantKit.Tests
             bool required,
             Limit? limit)
         {
-            return new TemplateField(id, label, FieldType.Text, required, source, bankTag, transform, limit);
+            return new TemplateField(id, label, FieldType.Text, required, (source, bankTag, transform), limit);
         }
 
         private static MappingFinding FindingFor(MappedReport report, string fieldId, string code)

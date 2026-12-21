@@ -55,14 +55,18 @@ namespace AnointedAutomation.Mathematics
             0.0,
             EpistemicStatus.Conjecture);
 
-        /// <summary>
-        /// Every conjecture declared by this catalog, in declaration order.
-        /// </summary>
-        public static readonly IReadOnlyList<FoundationalClaim> All = new List<FoundationalClaim>
+        /// <summary>Returns the entries in their original catalog order.</summary>
+        public static IReadOnlyList<FoundationalClaim> All => Catalog.Entries;
+
+        // Keep list initialization separate from field ordering across partial declarations.
+        private static class Catalog
         {
-            Collatz,
-            Goldbach,
-            RiemannHypothesis
-        };
+            internal static readonly IReadOnlyList<FoundationalClaim> Entries = new List<FoundationalClaim>
+            {
+                Collatz,
+                Goldbach,
+                RiemannHypothesis
+            };
+        }
     }
 }

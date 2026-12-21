@@ -28,19 +28,21 @@ namespace AnointedAutomation.Search.Index
         [System.Text.Json.Serialization.JsonPropertyOrder(1)]
         public required bool Positions { get; init; }
 
-        internal void Validate(string field)
+        internal void Validate(string field) => ValidateScoring(field, Boost, K1, B);
+
+        private static void ValidateScoring(string field, decimal Boost, decimal K1, decimal B)
         {
             if (Boost <= 0m)
             {
-                throw new ArgumentOutOfRangeException(nameof(field), "Field " + field + ": Boost must be positive.");
+                throw new ArgumentOutOfRangeException(nameof(Boost), "Field " + field + ": Boost must be positive.");
             }
             if (K1 <= 0m)
             {
-                throw new ArgumentOutOfRangeException(nameof(field), "Field " + field + ": K1 must be positive.");
+                throw new ArgumentOutOfRangeException(nameof(K1), "Field " + field + ": K1 must be positive.");
             }
             if (B < 0m || B > 1m)
             {
-                throw new ArgumentOutOfRangeException(nameof(field), "Field " + field + ": B must be between 0 and 1.");
+                throw new ArgumentOutOfRangeException(nameof(B), "Field " + field + ": B must be between 0 and 1.");
             }
         }
     }

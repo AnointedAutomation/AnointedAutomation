@@ -1,6 +1,8 @@
 # Changelog: AnointedAutomation.Shopify
 
-## Unreleased
+## 4.0.0 (unreleased, breaking)
+
+Recompile callers after updating their arguments. Pass (Attempt, ThrottledRounds) as progress to ShopifyRetryPolicy.OnResponse. Pass (StatusCode, Body, Response) as answer to ShopifyGraphQlFinalResult. EnumerateNodesAsync and ReadResultsAsync now check arguments at call time. Network requests still wait for enumeration.
 
 - `ShopifyGid.EnsureGidTrimmed` throws instead of inventing an empty gid (#933): `ArgumentNullException` for a null id and
   `ArgumentException` for a blank one. Before, either returned `gid://shopify/{resource}/`, which names no record. Pass a

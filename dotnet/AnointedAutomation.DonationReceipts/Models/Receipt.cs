@@ -18,23 +18,14 @@ namespace AnointedAutomation.DonationReceipts
     {
         private readonly IReadOnlyList<ReceiptFinding> _findings;
 
-        /// <summary>Creates a receipt from the gift, its rule decision and the builder's output.</summary>
-        /// <param name="receiptNumber">The receipt number from the caller's sequence.</param>
-        /// <param name="issuedOn">The date the acknowledgment was issued, from the caller's clock.</param>
-        /// <param name="organization">The charity that issued the acknowledgment. Not null.</param>
-        /// <param name="donor">The donor the gift belongs to. Not null.</param>
-        /// <param name="gift">The gift that was acknowledged. Not null.</param>
-        /// <param name="rules">The shared rule decision for that gift. Not null.</param>
-        /// <param name="details">The statement, disclosure and findings the builder produced. Not null.</param>
-        /// <exception cref="ArgumentNullException">An argument is null.</exception>
         internal Receipt(
             string receiptNumber,
             DateOnly issuedOn,
             Organization organization,
             Donor donor,
             Gift gift,
-            ReceiptRuleResult rules,
-            Details details)
+            (ReceiptRuleResult Rules, ReceiptPath Path, string Statement, QuidProQuoResult? Result) disclosure,
+            IReadOnlyList<ReceiptFinding> findings)
         {
             ReceiptNumber = receiptNumber;
             IssuedOn = issuedOn;
@@ -47,12 +38,12 @@ namespace AnointedAutomation.DonationReceipts
             GiftId = gift.Id;
             GiftDate = gift.Date;
             AmountMinor = gift.AmountMinor;
-            NonCashDescription = rules.NonCashDescription;
-            Acknowledgment = rules.Acknowledgment;
-            Path = rules.Path;
-            Statement = details.Statement;
-            QuidProQuoResult = details.QuidProQuoResult;
-            _findings = new List<ReceiptFinding>(details.Findings).AsReadOnly();
+            NonCashDescription = disclosure.Rules.NonCashDescription;
+            Acknowledgment = disclosure.Rules.Acknowledgment;
+            Path = disclosure.Path;
+            Statement = disclosure.Statement;
+            QuidProQuoResult = disclosure.Result;
+            _findings = new List<ReceiptFinding>(findings).AsReadOnly();
         }
 
         /// <summary>Whether the IRS requires this acknowledgment or only recommends it.</summary>
@@ -135,19 +126,6 @@ namespace AnointedAutomation.DonationReceipts
         public string ToJson()
         {
             return ReceiptJson.Serialize(this);
-        }
-
-        /// <summary>The builder output that is added to the gift and donor data to make a receipt.</summary>
-        internal sealed class Details
-        {
-            /// <summary>The findings the rules produced, ordered by code. Not null.</summary>
-            internal required IReadOnlyList<ReceiptFinding> Findings { get; init; }
-
-            /// <summary>The quid pro quo split and disclosure, or null when no disclosure applies.</summary>
-            internal QuidProQuoResult? QuidProQuoResult { get; init; }
-
-            /// <summary>The goods-or-services statement, with any disclosure appended. Not null.</summary>
-            internal required string Statement { get; init; }
         }
     }
 }

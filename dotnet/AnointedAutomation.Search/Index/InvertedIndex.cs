@@ -17,6 +17,9 @@ namespace AnointedAutomation.Search.Index
     /// <summary>One document's occurrences of one term in one field.</summary>
     public readonly struct Posting
     {
+        private readonly int _docId;
+        private readonly int _termFreq;
+
         /// <summary>
         /// Initializes a new instance of the <see cref="Posting"/> class.
         /// </summary>
@@ -25,17 +28,22 @@ namespace AnointedAutomation.Search.Index
         /// <param name="positions">The positions.</param>
         public Posting(int docId, int termFreq, int[] positions)
         {
-            DocId = docId;
+            _docId = docId;
+            _termFreq = termFreq;
             Positions = positions;
-            TermFreq = termFreq;
         }
 
         /// <summary>The id of the document the term occurs in.</summary>
-        public int DocId { get; }
+        [System.Text.Json.Serialization.JsonPropertyOrder(0)]
+        public int DocId => _docId;
+
         /// <summary>Sorted positions; empty for fields that do not keep them.</summary>
+        [System.Text.Json.Serialization.JsonPropertyOrder(2)]
         public int[] Positions { get; }
+
         /// <summary>How many times the term occurs in the document.</summary>
-        public int TermFreq { get; }
+        [System.Text.Json.Serialization.JsonPropertyOrder(1)]
+        public int TermFreq => _termFreq;
     }
 
     /// <summary>An immutable in-memory inverted index over a fixed list of text fields. Terms are per field
@@ -54,7 +62,38 @@ namespace AnointedAutomation.Search.Index
             _fields = new FieldIndex[fields.Count];
             for (int f = 0; f < fields.Count; f++)
             {
-                _fields[f] = BuildField(f, fields[f], documents, analyzer);
+                Dictionary<string, List<Posting>> building = new Dictionary<string, List<Posting>>(StringComparer.Ordinal);
+                int[] lengths = new int[documents.Count];
+                for (int d = 0; d < documents.Count; d++)
+                {
+                    Dictionary<string, List<int>> occurrences = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+                    lengths[d] = CollectPositions(documents[d][f], analyzer, occurrences);
+                    AddPostings(building, occurrences, d, fields, f);
+                }
+                Dictionary<string, Posting[]> frozen = new Dictionary<string, Posting[]>(building.Count, StringComparer.Ordinal);
+                foreach (KeyValuePair<string, List<Posting>> pair in building)
+                {
+                    frozen[pair.Key] = pair.Value.ToArray();
+                }
+                long total = 0;
+                foreach (int len in lengths)
+                {
+                    total += len;
+                }
+                decimal average = documents.Count == 0 || total == 0 ? 1m : (decimal)total / documents.Count;
+                decimal[] norm = new decimal[documents.Count];
+                for (int d = 0; d < documents.Count; d++)
+                {
+                    norm[d] = Bm25.LengthNorm(fields[f].K1, fields[f].B, lengths[d], average);
+                }
+                _fields[f] = new FieldIndex
+                {
+                    Postings = frozen,
+                    Terms = new TermDictionary(frozen.Keys),
+                    Lengths = lengths,
+                    AverageLength = average,
+                    Norm = norm,
+                };
             }
         }
 
@@ -120,62 +159,25 @@ namespace AnointedAutomation.Search.Index
         /// <summary>BM25 tf factor of a document from the precomputed length norm.</summary>
         public decimal TfWeight(int field, int docId, int tf) => Bm25.TfFactor(Fields[field].K1, tf, _fields[field].Norm[docId]);
 
-        private static FieldIndex BuildField(int fieldIndex, TextFieldOptions options, IReadOnlyList<List<string>[]> documents, TextAnalyzer analyzer)
+        private static void AddPostings(Dictionary<string, List<Posting>> building, Dictionary<string, List<int>> occurrences, int d, IReadOnlyList<TextFieldOptions> fields, int f)
         {
-            Dictionary<string, List<Posting>> building = new Dictionary<string, List<Posting>>(StringComparer.Ordinal);
-            int[] lengths = new int[documents.Count];
-            for (int d = 0; d < documents.Count; d++)
+            foreach (KeyValuePair<string, List<int>> pair in occurrences)
             {
-                int length = ProcessDocument(documents[d][fieldIndex], analyzer, out Dictionary<string, List<int>> occurrences);
-                lengths[d] = length;
-                foreach (KeyValuePair<string, List<int>> pair in occurrences)
+                pair.Value.Sort();
+                List<Posting>? postings;
+                if (!building.TryGetValue(pair.Key, out postings))
                 {
-                    pair.Value.Sort();
-                    List<Posting>? postings;
-                    if (!building.TryGetValue(pair.Key, out postings))
-                    {
-                        postings = new List<Posting>();
-                        building[pair.Key] = postings;
-                    }
-                    postings.Add(new Posting(d, pair.Value.Count, options.Positions ? pair.Value.ToArray() : Array.Empty<int>()));
+                    postings = new List<Posting>();
+                    building[pair.Key] = postings;
                 }
+                postings.Add(new Posting(d, pair.Value.Count, fields[f].Positions ? pair.Value.ToArray() : Array.Empty<int>()));
             }
-            return FinalizeField(building, lengths, documents, options);
         }
 
-        private static FieldIndex FinalizeField(Dictionary<string, List<Posting>> building, int[] lengths, IReadOnlyList<List<string>[]> documents, TextFieldOptions options)
+        private static int CollectPositions(List<string> values, TextAnalyzer analyzer, Dictionary<string, List<int>> occurrences)
         {
-            Dictionary<string, Posting[]> frozen = new Dictionary<string, Posting[]>(building.Count, StringComparer.Ordinal);
-            foreach (KeyValuePair<string, List<Posting>> pair in building)
-            {
-                frozen[pair.Key] = pair.Value.ToArray();
-            }
-            long total = 0;
-            foreach (int len in lengths)
-            {
-                total += len;
-            }
-            decimal average = documents.Count == 0 || total == 0 ? 1m : (decimal)total / documents.Count;
-            decimal[] norm = new decimal[documents.Count];
-            for (int d = 0; d < documents.Count; d++)
-            {
-                norm[d] = Bm25.LengthNorm(options.K1, options.B, lengths[d], average);
-            }
-            return new FieldIndex
-            {
-                Postings = frozen,
-                Terms = new TermDictionary(frozen.Keys),
-                Lengths = lengths,
-                AverageLength = average,
-                Norm = norm,
-            };
-        }
-
-        private static int ProcessDocument(List<string> values, TextAnalyzer analyzer, out Dictionary<string, List<int>> occurrences)
-        {
-            occurrences = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+            int basePosition = 0;
             int length = 0;
-            int position = 0;
             foreach (string value in values)
             {
                 List<Token> tokens = analyzer.Analyze(value);
@@ -186,7 +188,7 @@ namespace AnointedAutomation.Search.Index
                 int end = 0;
                 foreach (Token token in tokens)
                 {
-                    int p = position + token.Position;
+                    int position = basePosition + token.Position;
                     end = Math.Max(end, token.Position + token.PositionLength);
                     List<int>? list;
                     if (!occurrences.TryGetValue(token.Term, out list))
@@ -194,14 +196,14 @@ namespace AnointedAutomation.Search.Index
                         list = new List<int>();
                         occurrences[token.Term] = list;
                     }
-                    if (!list.Contains(p))
+                    // Several tokens at one position (a token graph) are one occurrence.
+                    if (!list.Contains(position))
                     {
-                        // Several tokens at one position (a token graph) are one occurrence.
-                        list.Add(p);
+                        list.Add(position);
                     }
                 }
                 length += end;
-                position += end + SearchSchema<object>.MultiValuePositionGap;
+                basePosition += end + SearchSchema<object>.MultiValuePositionGap;
             }
             return length;
         }

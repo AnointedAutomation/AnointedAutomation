@@ -104,21 +104,48 @@ namespace AnointedAutomation.Search.Index
 
         internal static FastFieldColumn Build<TDocument>(FastFieldDefinition<TDocument> def, IReadOnlyList<TDocument> docs)
         {
-            return def.Kind switch
+            int n = docs.Count;
+            switch (def.Kind)
             {
-                FastFieldKind.Integer => BuildInteger(def, docs),
-                FastFieldKind.Decimal => BuildDecimal(def, docs),
-                FastFieldKind.Keyword => BuildKeyword(def, docs),
-                _ => throw new InvalidOperationException("Unsupported fast field kind " + def.Kind + "."),
-            };
+                case FastFieldKind.Integer:
+                {
+                    long[] values = new long[n];
+                    bool[] has = new bool[n];
+                    for (int d = 0; d < n; d++)
+                    {
+                        long? v = def.Integer(docs[d]);
+                        if (v.HasValue)
+                        {
+                            values[d] = v.Value;
+                            has[d] = true;
+                        }
+                    }
+                    return new FastFieldColumn(def.Name, def.Kind, values, Array.Empty<decimal>(), has, Array.Empty<int[]>(), new Dictionary<string, int>(StringComparer.Ordinal));
+                }
+                case FastFieldKind.Decimal:
+                {
+                    decimal[] values = new decimal[n];
+                    bool[] has = new bool[n];
+                    for (int d = 0; d < n; d++)
+                    {
+                        decimal? v = def.Decimal(docs[d]);
+                        if (v.HasValue)
+                        {
+                            values[d] = v.Value;
+                            has[d] = true;
+                        }
+                    }
+                    return new FastFieldColumn(def.Name, def.Kind, Array.Empty<long>(), values, has, Array.Empty<int[]>(), new Dictionary<string, int>(StringComparer.Ordinal));
+                }
+                case FastFieldKind.Keyword:
+                    return BuildKeywords(def, docs, n);
+                default:
+                    throw new InvalidOperationException("Unsupported fast field kind " + def.Kind + ".");
+            }
         }
 
-        private static void AddKeywordValues(IEnumerable<string?>? values, Dictionary<string, int> dictionary, List<int> buffer)
+        private static void AddKeywords(IEnumerable<string?> values, Dictionary<string, int> dictionary, List<int> buffer)
         {
-            if (values == null)
-            {
-                return;
-            }
             foreach (string? v in values)
             {
                 if (v == null)
@@ -138,50 +165,19 @@ namespace AnointedAutomation.Search.Index
             }
         }
 
-        private static FastFieldColumn BuildDecimal<TDocument>(FastFieldDefinition<TDocument> def, IReadOnlyList<TDocument> docs)
+        private static FastFieldColumn BuildKeywords<TDocument>(FastFieldDefinition<TDocument> def, IReadOnlyList<TDocument> docs, int n)
         {
-            int n = docs.Count;
-            decimal[] values = new decimal[n];
-            bool[] has = new bool[n];
-            for (int d = 0; d < n; d++)
-            {
-                decimal? v = def.Decimal(docs[d]);
-                if (v.HasValue)
-                {
-                    values[d] = v.Value;
-                    has[d] = true;
-                }
-            }
-            return new FastFieldColumn(def.Name, def.Kind, Array.Empty<long>(), values, has, Array.Empty<int[]>(), new Dictionary<string, int>(StringComparer.Ordinal));
-        }
-
-        private static FastFieldColumn BuildInteger<TDocument>(FastFieldDefinition<TDocument> def, IReadOnlyList<TDocument> docs)
-        {
-            int n = docs.Count;
-            long[] values = new long[n];
-            bool[] has = new bool[n];
-            for (int d = 0; d < n; d++)
-            {
-                long? v = def.Integer(docs[d]);
-                if (v.HasValue)
-                {
-                    values[d] = v.Value;
-                    has[d] = true;
-                }
-            }
-            return new FastFieldColumn(def.Name, def.Kind, values, Array.Empty<decimal>(), has, Array.Empty<int[]>(), new Dictionary<string, int>(StringComparer.Ordinal));
-        }
-
-        private static FastFieldColumn BuildKeyword<TDocument>(FastFieldDefinition<TDocument> def, IReadOnlyList<TDocument> docs)
-        {
-            int n = docs.Count;
             Dictionary<string, int> dictionary = new Dictionary<string, int>(StringComparer.Ordinal);
             int[][] ordinals = new int[n][];
             List<int> buffer = new List<int>();
             for (int d = 0; d < n; d++)
             {
                 buffer.Clear();
-                AddKeywordValues(def.Keywords(docs[d]), dictionary, buffer);
+                IEnumerable<string?>? values = def.Keywords(docs[d]);
+                if (values != null)
+                {
+                    AddKeywords(values, dictionary, buffer);
+                }
                 buffer.Sort();
                 ordinals[d] = buffer.ToArray();
             }

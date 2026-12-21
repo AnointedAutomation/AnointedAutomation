@@ -16,9 +16,9 @@ namespace AnointedAutomation.Concepts
     public static partial class SinCatalog
     {
         private static readonly IReadOnlyList<SinEntry> AllEntries;
-        private static readonly Dictionary<SinId, SinEntry> ById;
         private static readonly Dictionary<SinCategory, IReadOnlyList<SinEntry>> ByCategory;
         private static readonly Dictionary<Sin, IReadOnlyList<SinEntry>> ByCoarse;
+        private static readonly Dictionary<SinId, SinEntry> ById;
         private static readonly Dictionary<SinId, CataloguedSin> Concepts;
         private static readonly IReadOnlyList<SinEntry> Empty = Array.AsReadOnly(new SinEntry[0]);
 
@@ -77,22 +77,6 @@ namespace AnointedAutomation.Concepts
         public static IReadOnlyList<SinEntry> All => AllEntries;
 
         /// <summary>
-        /// Gets an entry by id.
-        /// </summary>
-        /// <param name="id">The id.</param>
-        /// <returns>The entry.</returns>
-        /// <exception cref="KeyNotFoundException">Thrown when the id is not catalogued (including default(SinId), which is 0 and not a member).</exception>
-        public static SinEntry Get(SinId id)
-        {
-            if (!ById.TryGetValue(id, out SinEntry? entry))
-            {
-                throw new KeyNotFoundException("No catalogued sin has id " + (uint)id + ".");
-            }
-
-            return entry;
-        }
-
-        /// <summary>
         /// Gets a sin as a <see cref="MoralConcept"/> to put in an <see cref="Act"/> for
         /// <see cref="Reality.Witness(Act)"/>, e.g. <c>new Act("...", SinCatalog.Concept(SinId.Stealing))</c>.
         /// </summary>
@@ -110,12 +94,20 @@ namespace AnointedAutomation.Concepts
         }
 
         /// <summary>
-        /// Tries to get an entry by id.
+        /// Gets an entry by id.
         /// </summary>
         /// <param name="id">The id.</param>
-        /// <param name="entry">The entry when found.</param>
-        /// <returns>True when found.</returns>
-        public static bool TryGet(SinId id, [NotNullWhen(true)] out SinEntry? entry) => ById.TryGetValue(id, out entry);
+        /// <returns>The entry.</returns>
+        /// <exception cref="KeyNotFoundException">Thrown when the id is not catalogued (including default(SinId), which is 0 and not a member).</exception>
+        public static SinEntry Get(SinId id)
+        {
+            if (!ById.TryGetValue(id, out SinEntry? entry))
+            {
+                throw new KeyNotFoundException("No catalogued sin has id " + (uint)id + ".");
+            }
+
+            return entry;
+        }
 
         /// <summary>
         /// Gets the (non-omitted) entries in a category.
@@ -124,6 +116,14 @@ namespace AnointedAutomation.Concepts
         /// <returns>The entries; empty when none.</returns>
         public static IReadOnlyList<SinEntry> InCategory(SinCategory category) =>
             ByCategory.TryGetValue(category, out IReadOnlyList<SinEntry>? list) ? list : Empty;
+
+        /// <summary>
+        /// Tries to get an entry by id.
+        /// </summary>
+        /// <param name="id">The id.</param>
+        /// <param name="entry">The entry when found.</param>
+        /// <returns>True when found.</returns>
+        public static bool TryGet(SinId id, [NotNullWhen(true)] out SinEntry? entry) => ById.TryGetValue(id, out entry);
 
         /// <summary>
         /// Gets the entries that fall under a coarse moderation sin.

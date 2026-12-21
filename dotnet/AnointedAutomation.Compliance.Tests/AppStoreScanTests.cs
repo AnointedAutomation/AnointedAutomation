@@ -11,7 +11,7 @@ namespace AnointedAutomation.Compliance.Tests
     /// Tests for the internals the app-store collectors rely on: extension search, text reading, plist and manifest
     /// parsing, target API discovery and the SDK/data inventory.
     /// </summary>
-    public class AppStoreScanTests : IDisposable
+    public sealed class AppStoreScanTests : IDisposable
     {
         /// <summary>
         /// The throwaway checkout every test builds.

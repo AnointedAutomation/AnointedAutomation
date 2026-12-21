@@ -41,6 +41,9 @@ namespace AnointedAutomation.Reconciliation.Tests
             ReconRecord record = new ReconRecord("L1", keys, "USD", 10.00m);
 
             keys.Add("line", "1");
+            Assert.Equal("INV-1", keys["invoice"]);
+            keys["invoice"] = "INV-2";
+            Assert.Equal("INV-1", record.Keys["invoice"]);
             keys.Remove("invoice");
 
             Assert.Single(record.Keys);

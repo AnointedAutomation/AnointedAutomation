@@ -17,42 +17,6 @@ namespace AnointedAutomation.Mathematics
     public static partial class UniversalLaws
     {
         /// <summary>
-        /// The law of non-contradiction: a statement and its negation cannot both be true.
-        /// </summary>
-        public static readonly FoundationalClaim NonContradiction = new FoundationalClaim(
-            "NonContradiction",
-            "A statement and its negation cannot both be true at the same time and in the same sense.",
-            LawDomain.Unrestricted,
-            new List<Proposition> { UniversalPropositions.NonContradiction },
-            new List<Proposition>(),
-            1.0,
-            EpistemicStatus.Law);
-
-        /// <summary>
-        /// The law of identity: a thing is identical to itself.
-        /// </summary>
-        public static readonly FoundationalClaim Identity = new FoundationalClaim(
-            "Identity",
-            "A thing is identical to itself.",
-            LawDomain.Unrestricted,
-            new List<Proposition> { UniversalPropositions.Identity },
-            new List<Proposition>(),
-            1.0,
-            EpistemicStatus.Law);
-
-        /// <summary>
-        /// The law of excluded middle: for any proposition, either it or its negation holds.
-        /// </summary>
-        public static readonly FoundationalClaim ExcludedMiddle = new FoundationalClaim(
-            "ExcludedMiddle",
-            "For any proposition, either it or its negation holds.",
-            LawDomain.Unrestricted,
-            new List<Proposition> { UniversalPropositions.ExcludedMiddle },
-            new List<Proposition>(),
-            0.98,
-            EpistemicStatus.Law);
-
-        /// <summary>
         /// The law of causality: every effect has a cause, within the universe.
         /// </summary>
         public static readonly FoundationalClaim Causality = new FoundationalClaim(
@@ -90,100 +54,133 @@ namespace AnointedAutomation.Mathematics
             EpistemicStatus.Law);
 
         /// <summary>
-        /// Every law declared by this catalog, in declaration order. Built in an explicit static
-        /// constructor, rather than a field initializer, so it runs after every field initializer
-        /// across all partial declarations of this class, regardless of file order.
+        /// The law of excluded middle: for any proposition, either it or its negation holds.
         /// </summary>
-        public static readonly IReadOnlyList<FoundationalClaim> All;
+        public static readonly FoundationalClaim ExcludedMiddle = new FoundationalClaim(
+            "ExcludedMiddle",
+            "For any proposition, either it or its negation holds.",
+            LawDomain.Unrestricted,
+            new List<Proposition> { UniversalPropositions.ExcludedMiddle },
+            new List<Proposition>(),
+            0.98,
+            EpistemicStatus.Law);
 
-        static UniversalLaws()
+        /// <summary>
+        /// The law of identity: a thing is identical to itself.
+        /// </summary>
+        public static readonly FoundationalClaim Identity = new FoundationalClaim(
+            "Identity",
+            "A thing is identical to itself.",
+            LawDomain.Unrestricted,
+            new List<Proposition> { UniversalPropositions.Identity },
+            new List<Proposition>(),
+            1.0,
+            EpistemicStatus.Law);
+
+        /// <summary>
+        /// The law of non-contradiction: a statement and its negation cannot both be true.
+        /// </summary>
+        public static readonly FoundationalClaim NonContradiction = new FoundationalClaim(
+            "NonContradiction",
+            "A statement and its negation cannot both be true at the same time and in the same sense.",
+            LawDomain.Unrestricted,
+            new List<Proposition> { UniversalPropositions.NonContradiction },
+            new List<Proposition>(),
+            1.0,
+            EpistemicStatus.Law);
+
+        /// <summary>Returns the entries in their original catalog order.</summary>
+        public static IReadOnlyList<FoundationalClaim> All => Catalog.Entries;
+
+        // Keep list initialization separate from field ordering across partial declarations.
+        private static class Catalog
         {
-            All = new List<FoundationalClaim>
-        {
-            // Logic
-            NonContradiction,
-            Identity,
-            ExcludedMiddle,
+            internal static readonly IReadOnlyList<FoundationalClaim> Entries = new List<FoundationalClaim>
+            {
+                // Logic
+                NonContradiction,
+                Identity,
+                ExcludedMiddle,
 
-            // Mechanics
-            Causality,
-            NewtonsFirstLaw,
-            NewtonsSecondLaw,
-            NewtonsThirdLaw,
-            HookesLaw,
-            StokesLaw,
+                // Mechanics
+                Causality,
+                NewtonsFirstLaw,
+                NewtonsSecondLaw,
+                NewtonsThirdLaw,
+                HookesLaw,
+                StokesLaw,
 
-            // Gravitation and astronomy
-            NewtonsLawOfUniversalGravitation,
-            KeplersFirstLaw,
-            KeplersSecondLaw,
-            KeplersThirdLaw,
+                // Gravitation and astronomy
+                NewtonsLawOfUniversalGravitation,
+                KeplersFirstLaw,
+                KeplersSecondLaw,
+                KeplersThirdLaw,
 
-            // Conservation
-            ConservationOfEnergy,
-            ConservationOfMomentum,
-            ConservationOfAngularMomentum,
-            ConservationOfMass,
+                // Conservation
+                ConservationOfEnergy,
+                ConservationOfMomentum,
+                ConservationOfAngularMomentum,
+                ConservationOfMass,
 
-            // Thermodynamics
-            EntropyIncrease,
-            ZerothLawOfThermodynamics,
-            ThirdLawOfThermodynamics,
+                // Thermodynamics
+                EntropyIncrease,
+                ZerothLawOfThermodynamics,
+                ThirdLawOfThermodynamics,
 
-            // Electromagnetism
-            CoulombsLaw,
-            GausssLawElectric,
-            GausssLawMagnetism,
-            FaradaysLawOfInduction,
-            AmperesCircuitalLaw,
-            LenzsLaw,
-            BiotSavartLaw,
-            OhmsLaw,
-            KirchhoffsCurrentLaw,
-            KirchhoffsVoltageLaw,
-            KirchhoffsLawOfThermalRadiation,
-            JoulesFirstLaw,
-            JoulesSecondLaw,
-            CuriesLaw,
+                // Electromagnetism
+                CoulombsLaw,
+                GausssLawElectric,
+                GausssLawMagnetism,
+                FaradaysLawOfInduction,
+                AmperesCircuitalLaw,
+                LenzsLaw,
+                BiotSavartLaw,
+                OhmsLaw,
+                KirchhoffsCurrentLaw,
+                KirchhoffsVoltageLaw,
+                KirchhoffsLawOfThermalRadiation,
+                JoulesFirstLaw,
+                JoulesSecondLaw,
+                CuriesLaw,
 
-            // Optics and radiation
-            SnellsLaw,
-            LawOfReflection,
-            InverseSquareLawOfRadiation,
-            MalussLaw,
-            StefanBoltzmannLaw,
-            WiensDisplacementLaw,
-            PlancksLawOfBlackBodyRadiation,
-            BeerLambertLaw,
+                // Optics and radiation
+                SnellsLaw,
+                LawOfReflection,
+                InverseSquareLawOfRadiation,
+                MalussLaw,
+                StefanBoltzmannLaw,
+                WiensDisplacementLaw,
+                PlancksLawOfBlackBodyRadiation,
+                BeerLambertLaw,
 
-            // Fluids
-            PascalsLaw,
-            ArchimedesPrinciple,
-            BernoullisPrinciple,
-            TorricellisLaw,
+                // Fluids
+                PascalsLaw,
+                ArchimedesPrinciple,
+                BernoullisPrinciple,
+                TorricellisLaw,
 
-            // Gas laws
-            BoylesLaw,
-            CharlessLaw,
-            GayLussacsLaw,
-            AvogadrosLaw,
-            IdealGasLaw,
-            DaltonsLawOfPartialPressures,
-            GrahamsLawOfEffusion,
-            HenrysLaw,
-            RaoultsLaw,
+                // Gas laws
+                BoylesLaw,
+                CharlessLaw,
+                GayLussacsLaw,
+                AvogadrosLaw,
+                IdealGasLaw,
+                DaltonsLawOfPartialPressures,
+                GrahamsLawOfEffusion,
+                HenrysLaw,
+                RaoultsLaw,
 
-            // Chemistry
-            LawOfDefiniteProportions,
-            LawOfMultipleProportions,
-            LawOfReciprocalProportions,
-            HesssLaw,
-            FaradaysLawsOfElectrolysis,
-            LawOfMassAction,
-            FicksFirstLawOfDiffusion,
-            FicksSecondLawOfDiffusion,
-            FouriersLawOfHeatConduction
-        };
+                // Chemistry
+                LawOfDefiniteProportions,
+                LawOfMultipleProportions,
+                LawOfReciprocalProportions,
+                HesssLaw,
+                FaradaysLawsOfElectrolysis,
+                LawOfMassAction,
+                FicksFirstLawOfDiffusion,
+                FicksSecondLawOfDiffusion,
+                FouriersLawOfHeatConduction
+            };
         }
     }
 }

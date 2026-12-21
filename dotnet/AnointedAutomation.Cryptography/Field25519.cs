@@ -23,7 +23,7 @@ namespace AnointedAutomation.Cryptography
     /// Arithmetic in GF(2^255 - 19) with radix 2^51 limbs and <see cref="UInt128"/> products. The final reduction and
     /// the conditional swap are constant time; nothing here branches on a limb value.
     /// </summary>
-    internal static unsafe class Field25519
+    internal static class Field25519
     {
         /// <summary>
         /// The length, in bytes, of a canonical field element encoding.

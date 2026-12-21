@@ -41,8 +41,7 @@ namespace AnointedAutomation.Search.Fuzzy
         {
             char[] chars = query.ToCharArray();
             int queryLen = chars.Length;
-            // Alphabet: the distinct query chars with their characteristic bit vectors (alphabet.rs).
-            List<KeyValuePair<char, uint[]>> alphabet = BuildAlphabet(chars, queryLen);
+            List<KeyValuePair<char, uint[]>> alphabet = BuildAlphabet(chars);
 
             int numOffsets = queryLen + 1;
             int[] stateIndex = new int[NumShapes * numOffsets];
@@ -149,11 +148,13 @@ namespace AnointedAutomation.Search.Fuzzy
             return new ParametricState(dest, dest == 0 ? 0 : state.Offset + _transitionDelta[index]);
         }
 
-        private static List<KeyValuePair<char, uint[]>> BuildAlphabet(char[] chars, int queryLen)
+        private static List<KeyValuePair<char, uint[]>> BuildAlphabet(char[] chars)
         {
+            int queryLen = chars.Length;
+            // Alphabet: the distinct query chars with their characteristic bit vectors (alphabet.rs).
             SortedSet<char> distinct = new SortedSet<char>(chars);
-            int chunks = (queryLen + 31) / 32;
             List<KeyValuePair<char, uint[]>> alphabet = new List<KeyValuePair<char, uint[]>>(distinct.Count);
+            int chunks = (queryLen + 31) / 32;
             foreach (char c in distinct)
             {
                 uint[] bits = new uint[chunks + 1];
@@ -228,9 +229,9 @@ namespace AnointedAutomation.Search.Fuzzy
                 Offset = offset;
             }
 
+            public bool IsDeadEnd => ShapeId == 0;
             public int Offset { get; }
             public int ShapeId { get; }
-            public bool IsDeadEnd => ShapeId == 0;
         }
     }
 }

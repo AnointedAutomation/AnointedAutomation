@@ -110,3 +110,7 @@ This library is free and open source. The best way to support the work is to sho
 - **Everything else:** [https://www.mart.club](https://www.mart.club)
 
 Found a bug or have a request? Open an issue: [https://github.com/AnointedAutomation/AnointedAutomation/issues](https://github.com/AnointedAutomation/AnointedAutomation/issues)
+
+## Migrating to 3.0
+
+Recompile callers of the four catalog classes. Their static `All` members are now read-only properties. Reflection callers should use `GetProperty` instead of `GetField`. Each catalog caches one list and retains the original order and entry instances.
