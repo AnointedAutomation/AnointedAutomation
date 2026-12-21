@@ -535,6 +535,20 @@ namespace AnointedAutomation.A11yAudit.Tests
             return text;
         }
 
+        /// <summary>Reverses the page names.</summary>
+        /// <param name="values">The page names.</param>
+        /// <returns>A new array in the opposite order.</returns>
+        private static string[] Reverse(string[] values)
+        {
+            string[] reversed = new string[values.Length];
+            for (int i = 0; i < values.Length; i++)
+            {
+                reversed[i] = values[values.Length - 1 - i];
+            }
+
+            return reversed;
+        }
+
         /// <summary>Tells whether a registered rule tests a criterion.</summary>
         /// <param name="rule">The registered rule.</param>
         /// <param name="criterion">The criterion to check.</param>
@@ -550,20 +564,6 @@ namespace AnointedAutomation.A11yAudit.Tests
             }
 
             return false;
-        }
-
-        /// <summary>Reverses the page names.</summary>
-        /// <param name="values">The page names.</param>
-        /// <returns>A new array in the opposite order.</returns>
-        private static string[] Reverse(string[] values)
-        {
-            string[] reversed = new string[values.Length];
-            for (int i = 0; i < values.Length; i++)
-            {
-                reversed[i] = values[values.Length - 1 - i];
-            }
-
-            return reversed;
         }
 
         /// <summary>

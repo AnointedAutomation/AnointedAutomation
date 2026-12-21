@@ -160,13 +160,11 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 return value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) : value.ToString();
             }
-            catch (InvalidOperationException ex)
+            catch (Exception ex) when (ex.GetType() != typeof(OutOfMemoryException) && ex.GetType() != typeof(StackOverflowException))
             {
-                return LogToStringFailure(value, ex);
-            }
-            catch (ArgumentException ex)
-            {
-                return LogToStringFailure(value, ex);
+                string? typeName = value.GetType().FullName;
+                LogMessage.Warning($"ToString of a {typeName} log property threw; the type name was logged instead", ex);
+                return "<" + typeName + " ToString threw " + ex.GetType().Name + ">";
             }
         }
 
@@ -202,15 +200,6 @@ namespace AnointedAutomation.Optimization.Logging
                     merged[key] = value;
                 }
             }
-        }
-
-        private static string? LogToStringFailure(object value, Exception ex)
-        {
-            string? typeName = value.GetType().FullName;
-            // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while
-            // another pipeline failure is being logged, so it cannot recurse without end.
-            LoggingFaults.LogFailure($"ToString of a {typeName} log property threw; the type name was logged instead", ex);
-            return "<" + typeName + " ToString threw " + ex.GetType().Name + ">";
         }
 
         private static bool TryWriteInteger(Utf8JsonWriter writer, object value)
