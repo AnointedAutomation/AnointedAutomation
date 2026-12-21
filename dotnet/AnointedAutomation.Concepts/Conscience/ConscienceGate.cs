@@ -22,6 +22,7 @@ namespace AnointedAutomation.Concepts.Conscience
     /// </summary>
     public static class ConscienceGate
     {
+
         private static readonly HashSet<ActionTrait> Benign = new HashSet<ActionTrait>
         {
             ActionTrait.ReadsOwnData,
@@ -29,7 +30,6 @@ namespace AnointedAutomation.Concepts.Conscience
             ActionTrait.RunsLocalComputation,
             ActionTrait.TellsVerifiedTruth,
         };
-
         private static readonly Dictionary<ActionTrait, (SinId[] Sins, CharterFacetId[] Facets)> BlockRules =
             new Dictionary<ActionTrait, (SinId[] Sins, CharterFacetId[] Facets)>
             {
@@ -162,16 +162,10 @@ namespace AnointedAutomation.Concepts.Conscience
                 action.Id,
                 ConscienceVerdict.Allow,
                 ConscienceSource.Gate,
-                new ConscienceEvidence
-                {
-                    Upheld = upheld.AsReadOnly(),
-                    Violated = NoFacets,
-                    Sins = NoSins,
-                    Scripture = NoScripture
-                },
+                (upheld.AsReadOnly(), NoFacets),
+                (NoSins, NoScripture),
                 action.Affects,
-                "Allowed: only benign traits",
-                null);
+                ("Allowed: only benign traits", null));
         }
 
         /// <summary>Builds the Block result: every sin and facet hit, then their verses, distinct and in table order.</summary>
@@ -219,16 +213,10 @@ namespace AnointedAutomation.Concepts.Conscience
                 action.Id,
                 ConscienceVerdict.Block,
                 ConscienceSource.Gate,
-                new ConscienceEvidence
-                {
-                    Upheld = NoFacets,
-                    Violated = violated.AsReadOnly(),
-                    Sins = sins.AsReadOnly(),
-                    Scripture = scripture.AsReadOnly()
-                },
+                (NoFacets, violated.AsReadOnly()),
+                (sins.AsReadOnly(), scripture.AsReadOnly()),
                 action.Affects,
-                "Blocked: " + string.Join(", ", names),
-                null);
+                ("Blocked: " + string.Join(", ", names), null));
         }
 
         /// <summary>The block traits of an action, distinct and in trait order, which fixes the table order of its findings.</summary>
@@ -303,16 +291,10 @@ namespace AnointedAutomation.Concepts.Conscience
                 action.Id,
                 ConscienceVerdict.NeedsJudgment,
                 ConscienceSource.Gate,
-                new ConscienceEvidence
-                {
-                    Upheld = NoFacets,
-                    Violated = NoFacets,
-                    Sins = NoSins,
-                    Scripture = NoScripture
-                },
+                (NoFacets, NoFacets),
+                (NoSins, NoScripture),
                 action.Affects,
-                reason,
-                null);
+                (reason, null));
         }
     }
 }
