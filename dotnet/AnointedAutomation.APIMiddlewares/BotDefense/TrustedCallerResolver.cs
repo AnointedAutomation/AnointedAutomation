@@ -99,7 +99,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 IPBlacklistMiddleware.AddLog(LogMessage.Error(
                     source + " TrustedCaller hook threw for " + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context)
                     + "; treating the caller as untrusted.", ex));
-                return null;
+                throw;
             }
             if (string.IsNullOrWhiteSpace(id))
             {

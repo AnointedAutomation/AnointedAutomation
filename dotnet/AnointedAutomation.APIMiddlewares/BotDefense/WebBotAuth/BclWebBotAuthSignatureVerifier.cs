@@ -50,7 +50,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
     {
 
         /// <summary>Maps a JOSE or RFC 9421 algorithm name to one spelling, lower case without hyphens where they are noise.</summary>
-        /// <param name="algorithm">The algorithm name.</param>
         /// <returns>The normalized name, or an empty string when the name is blank.</returns>
         public static string Normalize(string? algorithm)
         {
@@ -58,22 +57,26 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return string.Empty;
             }
-            string value = algorithm.Trim().ToLowerInvariant();
-            switch (value)
-            {
-                case "ecdsa-p256-sha256":
-                    return "es256";
-                case "ecdsa-p384-sha384":
-                    return "es384";
-                case "ecdsa-p521-sha512":
-                    return "es512";
-                case "ed25519":
-                case "eddsa":
-                    return "eddsa";
-                default:
-                    return value;
-            }
+            return algorithm.Trim().ToLowerInvariant();
         }
+
+        // Maps RFC 9421 algorithm names to their hash algorithm and signature padding for RSA verification.
+        private static readonly Dictionary<string, (HashAlgorithmName hash, RSASignaturePadding padding)> RsaAlgorithmMapping = new()
+        {
+            ["rs256"] = (HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1),
+            ["rs384"] = (HashAlgorithmName.SHA384, RSASignaturePadding.Pkcs1),
+            ["rs512"] = (HashAlgorithmName.SHA512, RSASignaturePadding.Pkcs1),
+            ["ps256"] = (HashAlgorithmName.SHA256, RSASignaturePadding.Pss),
+            ["ps384"] = (HashAlgorithmName.SHA384, RSASignaturePadding.Pss),
+            ["ps512"] = (HashAlgorithmName.SHA512, RSASignaturePadding.Pss),
+            ["rsa-v1_5-sha256"] = (HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1),
+            ["rsa-v1_5-sha384"] = (HashAlgorithmName.SHA384, RSASignaturePadding.Pkcs1),
+            ["rsa-v1_5-sha512"] = (HashAlgorithmName.SHA512, RSASignaturePadding.Pkcs1),
+            ["rsa-pss-sha256"] = (HashAlgorithmName.SHA256, RSASignaturePadding.Pss),
+            ["rsa-pss-sha384"] = (HashAlgorithmName.SHA384, RSASignaturePadding.Pss),
+            ["rsa-pss-sha512"] = (HashAlgorithmName.SHA512, RSASignaturePadding.Pss),
+        };
+
         /// <inheritdoc />
         public WebBotAuthSignatureCheck Verify(string algorithm, WebBotAuthKey key, byte[] signatureBase, byte[] signature)
         {
@@ -90,56 +93,36 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 throw new ArgumentNullException(nameof(signature));
             }
             string normalized = Normalize(algorithm);
-            switch (normalized)
+
+            // ECDSA curves
+            if (normalized.StartsWith("es"))
             {
-                case "es256":
-                    return VerifyEcdsa(key, "P-256", HashAlgorithmName.SHA256, signatureBase, signature);
-                case "es384":
-                    return VerifyEcdsa(key, "P-384", HashAlgorithmName.SHA384, signatureBase, signature);
-                case "es512":
-                    return VerifyEcdsa(key, "P-521", HashAlgorithmName.SHA512, signatureBase, signature);
-                case "rs256":
-                case "rs384":
-                case "rs512":
-                    return VerifyRsa(key, HashFor(normalized), RSASignaturePadding.Pkcs1, signatureBase, signature);
-                case "ps256":
-                case "ps384":
-                case "ps512":
-                    return VerifyRsa(key, HashFor(normalized), RSASignaturePadding.Pss, signatureBase, signature);
-                case "rsa-v1_5-sha256":
-                    return VerifyRsa(key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1, signatureBase, signature);
-                case "rsa-v1_5-sha384":
-                    return VerifyRsa(key, HashAlgorithmName.SHA384, RSASignaturePadding.Pkcs1, signatureBase, signature);
-                case "rsa-v1_5-sha512":
-                    return VerifyRsa(key, HashAlgorithmName.SHA512, RSASignaturePadding.Pkcs1, signatureBase, signature);
-                case "rsa-pss-sha256":
-                    return VerifyRsa(key, HashAlgorithmName.SHA256, RSASignaturePadding.Pss, signatureBase, signature);
-                case "rsa-pss-sha384":
-                    return VerifyRsa(key, HashAlgorithmName.SHA384, RSASignaturePadding.Pss, signatureBase, signature);
-                case "rsa-pss-sha512":
-                    return VerifyRsa(key, HashAlgorithmName.SHA512, RSASignaturePadding.Pss, signatureBase, signature);
-                default:
-                    return WebBotAuthSignatureCheck.Unsupported;
+                return normalized switch
+                {
+                    "es256" => VerifyEcdsa(key, "P-256", HashAlgorithmName.SHA256, signatureBase, signature),
+                    "es384" => VerifyEcdsa(key, "P-384", HashAlgorithmName.SHA384, signatureBase, signature),
+                    "es512" => VerifyEcdsa(key, "P-521", HashAlgorithmName.SHA512, signatureBase, signature),
+                    _ => WebBotAuthSignatureCheck.Unsupported
+                };
             }
+
+            // RSA algorithms
+            if (normalized.StartsWith("rsa"))
+            {
+                if (RsaAlgorithmMapping.TryGetValue(normalized, out var rsaParams))
+                {
+                    return VerifyRsa(key, rsaParams.hash, rsaParams.padding, signatureBase, signature);
+                }
+                return WebBotAuthSignatureCheck.Unsupported;
+            }
+
+            return WebBotAuthSignatureCheck.Unsupported;
         }
 
         private static string FailureMessage(string algorithm, WebBotAuthKey key)
         {
             string keyId = key.Kid == null ? "unknown" : key.Kid;
             return "Web Bot Auth " + algorithm + " verification failed for key '" + keyId + "'.";
-        }
-
-        private static HashAlgorithmName HashFor(string normalized)
-        {
-            switch (normalized.Substring(2))
-            {
-                case "384":
-                    return HashAlgorithmName.SHA384;
-                case "512":
-                    return HashAlgorithmName.SHA512;
-                default:
-                    return HashAlgorithmName.SHA256;
-            }
         }
 
         private static WebBotAuthSignatureCheck VerifyEcdsa(WebBotAuthKey key, string curve, HashAlgorithmName hash, byte[] signatureBase, byte[] signature)

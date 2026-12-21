@@ -86,14 +86,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 return HoneypotCategory.None;
             }
             string[] segments = path.Value.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            foreach (Rule rule in _rules)
-            {
-                if (rule.Matches(path, segments))
-                {
-                    return rule.Category;
-                }
-            }
-            return HoneypotCategory.None;
+            var matchingRule = _rules.Where(rule => rule.Matches(path, segments)).FirstOrDefault();
+            return matchingRule?.Category ?? HoneypotCategory.None;
         }
 
         private sealed class Rule
@@ -124,28 +118,25 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
             public HoneypotCategory Category { get; }
 
-            public bool Matches(PathString path, string[] segments)
+public bool Matches(PathString path, string[] segments)
+        {
+            if (_paths.IsExempt(path))
             {
-                if (_paths.IsExempt(path))
+                return true;
+            }
+            foreach (string segment in segments)
+            {
+                if (_names.Contains(segment))
                 {
                     return true;
                 }
-                foreach (string segment in segments)
+                if (_namePrefixes.Any(prefix => segment.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
                 {
-                    if (_names.Contains(segment))
-                    {
-                        return true;
-                    }
-                    foreach (string prefix in _namePrefixes)
-                    {
-                        if (segment.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                        {
-                            return true;
-                        }
-                    }
+                    return true;
                 }
-                return false;
             }
+            return false;
+        }
         }
     }
 }
