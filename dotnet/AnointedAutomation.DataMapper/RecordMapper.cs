@@ -93,18 +93,13 @@ namespace AnointedAutomation.DataMapper
             }
         }
 
-        private static MapError AddMissingRequiredError(int? rowIndex, DataMap.ParsedMapping mapping, int? elementIndex)
-        {
-            return new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, MissingCode, AppendElementIndex(RequiredField + mapping.SourceSegments.OriginalPath + "' is absent.", elementIndex));
-        }
-
         private static void AddMissingRequiredErrors(List<MappingCursor> cursors, int? rowIndex, int? elementIndex, List<MapError> errors)
         {
             foreach (DataMap.ParsedMapping mapping in cursors.Select(cursor => cursor.Mapping))
             {
                 if (mapping.IsRequired)
                 {
-                    errors.Add(AddMissingRequiredError(rowIndex, mapping, elementIndex));
+                    errors.Add(MissingRequiredError(rowIndex, mapping, elementIndex));
                 }
             }
         }
@@ -148,7 +143,7 @@ namespace AnointedAutomation.DataMapper
                 }
                 else if (mapping.IsRequired)
                 {
-                    errors.Add(AddMissingRequiredError(rowIndex, mapping, elementIndex));
+                    errors.Add(MissingRequiredError(rowIndex, mapping, elementIndex));
                 }
             }
 
@@ -491,7 +486,7 @@ namespace AnointedAutomation.DataMapper
                 }
                 else if (mapping.IsRequired)
                 {
-                    errors.Add(AddMissingRequiredError(rowIndex, mapping, elementIndex));
+                    errors.Add(MissingRequiredError(rowIndex, mapping, elementIndex));
                 }
                 return;
             }
@@ -532,6 +527,11 @@ namespace AnointedAutomation.DataMapper
             }
 
             SetValueAtPath(target, targetSegments, clonedValue, mapping, rowIndex, elementIndex, errors);
+        }
+
+        private static MapError MissingRequiredError(int? rowIndex, DataMap.ParsedMapping mapping, int? elementIndex)
+        {
+            return new MapError(rowIndex, mapping.SourceSegments.OriginalPath, mapping.TargetSegments.OriginalPath, MissingCode, AppendElementIndex(RequiredField + mapping.SourceSegments.OriginalPath + "' is absent.", elementIndex));
         }
 
         private static void SetValueAtPath(JsonObject root, DataMap.PathSegments segments, JsonNode? value, DataMap.ParsedMapping mapping, int? rowIndex, int? elementIndex, List<MapError> errors)
