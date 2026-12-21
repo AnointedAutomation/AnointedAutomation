@@ -38,11 +38,11 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <summary>The five RIR delegated extended files (public, no key).</summary>
         public static readonly string[] RirDataUrls = new string[]
         {
-            "https://ftp.arin.net/pub/stats/arin/delegated-arin-extended-latest",
-            "https://ftp.ripe.net/pub/stats/ripencc/delegated-ripencc-extended-latest",
-            "https://ftp.apnic.net/stats/apnic/delegated-apnic-extended-latest",
-            "https://ftp.lacnic.net/pub/stats/lacnic/delegated-lacnic-extended-latest",
-            "https://ftp.afrinic.net/pub/stats/afrinic/delegated-afrinic-extended-latest"
+            ProviderEndpoints.Get("Arin"),
+            ProviderEndpoints.Get("Ripe"),
+            ProviderEndpoints.Get("Apnic"),
+            ProviderEndpoints.Get("Lacnic"),
+            ProviderEndpoints.Get("Afrinic")
         };
 
         /// <summary>Gets or sets whether loopback and private-network clients skip the check (they have no country).</summary>

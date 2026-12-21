@@ -123,6 +123,36 @@ namespace AnointedAutomation.APIMiddleware.Security
             return null;
         }
 
+        private static void AddIpv4(string[] f, ushort code, List<V4> v4)
+        {
+            IPAddress? start;
+            uint count;
+            if (IPAddress.TryParse(f[3], out start) && start.AddressFamily == AddressFamily.InterNetwork
+                && uint.TryParse(f[4], NumberStyles.None, CultureInfo.InvariantCulture, out count) && count > 0)
+            {
+                byte[] b = start.GetAddressBytes();
+                uint first = ((uint)b[0] << 24) | ((uint)b[1] << 16) | ((uint)b[2] << 8) | b[3];
+                ulong last = (ulong)first + count - 1;
+                if (last <= uint.MaxValue)
+                {
+                    v4.Add(new V4 { Start = first, End = (uint)last, Country = code });
+                }
+            }
+        }
+
+        private static void AddIpv6(string[] f, ushort code, List<V6> v6)
+        {
+            IPAddress? start;
+            int prefix;
+            if (IPAddress.TryParse(f[3], out start) && start.AddressFamily == AddressFamily.InterNetworkV6
+                && int.TryParse(f[4], NumberStyles.None, CultureInfo.InvariantCulture, out prefix) && prefix >= 0 && prefix <= 128)
+            {
+                UInt128 first = ToUInt128(start.GetAddressBytes());
+                UInt128 size = prefix == 0 ? UInt128.MaxValue : (UInt128.One << (128 - prefix)) - 1;
+                v6.Add(new V6 { Start = first, End = first + size, Country = code });
+            }
+        }
+
         private static string Decode(ushort country)
         {
             return new string(new char[] { (char)(country >> 8), (char)(country & 0xFF) });
@@ -131,6 +161,13 @@ namespace AnointedAutomation.APIMiddleware.Security
         private static bool IsLetter(char c)
         {
             return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        }
+
+        private static bool IsUsable(string country, string status)
+        {
+            bool usable = string.Equals(status, "allocated", StringComparison.Ordinal) || string.Equals(status, "assigned", StringComparison.Ordinal);
+            return usable && country.Length == 2 && IsLetter(country[0]) && IsLetter(country[1])
+                && !country.Equals("ZZ", StringComparison.OrdinalIgnoreCase);
         }
 
         private static int LastAtOrBefore<T>(T[] starts, T value) where T : IComparable<T>
@@ -173,39 +210,18 @@ namespace AnointedAutomation.APIMiddleware.Security
                     string country = f[1];
                     string type = f[2];
                     string status = f[6];
-                    bool usable = string.Equals(status, "allocated", StringComparison.Ordinal) || string.Equals(status, "assigned", StringComparison.Ordinal);
-                    if (!usable || country.Length != 2 || !IsLetter(country[0]) || !IsLetter(country[1]) || country.Equals("ZZ", StringComparison.OrdinalIgnoreCase))
+                    if (!IsUsable(country, status))
                     {
                         continue;
                     }
                     ushort code = (ushort)((char.ToUpperInvariant(country[0]) << 8) | char.ToUpperInvariant(country[1]));
                     if (string.Equals(type, "ipv4", StringComparison.Ordinal))
                     {
-                        IPAddress? start;
-                        uint count;
-                        if (IPAddress.TryParse(f[3], out start) && start.AddressFamily == AddressFamily.InterNetwork
-                            && uint.TryParse(f[4], NumberStyles.None, CultureInfo.InvariantCulture, out count) && count > 0)
-                        {
-                            byte[] b = start.GetAddressBytes();
-                            uint first = ((uint)b[0] << 24) | ((uint)b[1] << 16) | ((uint)b[2] << 8) | b[3];
-                            ulong last = (ulong)first + count - 1;
-                            if (last <= uint.MaxValue)
-                            {
-                                v4.Add(new V4 { Start = first, End = (uint)last, Country = code });
-                            }
-                        }
+                        AddIpv4(f, code, v4);
                     }
                     else if (string.Equals(type, "ipv6", StringComparison.Ordinal))
                     {
-                        IPAddress? start;
-                        int prefix;
-                        if (IPAddress.TryParse(f[3], out start) && start.AddressFamily == AddressFamily.InterNetworkV6
-                            && int.TryParse(f[4], NumberStyles.None, CultureInfo.InvariantCulture, out prefix) && prefix >= 0 && prefix <= 128)
-                        {
-                            UInt128 first = ToUInt128(start.GetAddressBytes());
-                            UInt128 size = prefix == 0 ? UInt128.MaxValue : (UInt128.One << (128 - prefix)) - 1;
-                            v6.Add(new V6 { Start = first, End = first + size, Country = code });
-                        }
+                        AddIpv6(f, code, v6);
                     }
                 }
             }

@@ -66,9 +66,9 @@ namespace AnointedAutomation.APIMiddleware.Security
 
         private static readonly Dictionary<string, IpProviderSource> Sources = new Dictionary<string, IpProviderSource>(StringComparer.OrdinalIgnoreCase)
         {
-            { Cloudflare, new IpProviderSource(Cloudflare, new string[] { "https://www.cloudflare.com/ips-v4", "https://www.cloudflare.com/ips-v6" }, IpProviderFormat.LineSeparated) },
-            { Fastly, new IpProviderSource(Fastly, new string[] { "https://api.fastly.com/public-ip-list" }, IpProviderFormat.FastlyJson) },
-            { CloudFront, new IpProviderSource(CloudFront, new string[] { "https://ip-ranges.amazonaws.com/ip-ranges.json" }, IpProviderFormat.AwsCloudFrontJson) }
+            { Cloudflare, new IpProviderSource(Cloudflare, new string[] { ProviderEndpoints.Get("CloudflareV4"), ProviderEndpoints.Get("CloudflareV6") }, IpProviderFormat.LineSeparated) },
+            { Fastly, new IpProviderSource(Fastly, new string[] { ProviderEndpoints.Get("Fastly") }, IpProviderFormat.FastlyJson) },
+            { CloudFront, new IpProviderSource(CloudFront, new string[] { ProviderEndpoints.Get("CloudFront") }, IpProviderFormat.AwsCloudFrontJson) }
         };
 
         /// <summary>Gets the names of all presets.</summary>
